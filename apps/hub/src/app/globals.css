@@ -202,3 +202,9 @@ button.secondary {
 .embed-payoff .hero-value { font-size: 72px; }
 .hero-value.long { font-size: 52px; }
 .embed-payoff .hero-value.long { font-size: 54px; }
+
+.map-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bc-space-2) var(--bc-space-4); margin-top: var(--bc-space-2); font-size: 13px; color: var(--bc-color-muted); }
+.map-legend-item { display: inline-flex; align-items: center; gap: var(--bc-space-2); }
+.chart .map-legend svg { width: auto; display: inline-block; flex: none; overflow: visible; }
+.map-legend-item { white-space: nowrap; }
+.map-legend > span:first-child { flex-basis: 100%; }

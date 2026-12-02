@@ -36,7 +36,12 @@ export function SiteMap({ result, ratio = 0.5 }: { result: SimulatorResult; rati
 
   const max = Math.max(1, ...sites.map((s) => s.count.value ?? 0));
   const radius = (v: number | null) => (v === null ? 3 : v === 0 ? 0 : Math.max(4, Math.sqrt(v / max) * MAX_R));
-  const legendValues = [max, Math.round(max / 4)].filter((v) => v >= 10);
+  // Two round example sizes (e.g. 100 and 400), smaller first.
+  const nice = (v: number) => {
+    const p = 10 ** Math.floor(Math.log10(Math.max(1, v)));
+    return Math.max(10, Math.floor(v / p) * p);
+  };
+  const legendValues = [...new Set([nice(max / 4), nice(max)])].filter((v) => v >= 10 && v <= max).sort((a, b) => a - b);
 
   return (
     <div className="chart" ref={tip.ref}>
@@ -98,28 +103,26 @@ export function SiteMap({ result, ratio = 0.5 }: { result: SimulatorResult; rati
           </g>
         ))}
       </svg>
-      {/* Size legend, outside the map so it never covers a site */}
-      <svg viewBox={`0 0 ${W} ${MAX_R * 2 + 22}`} style={{ marginTop: 8 }} aria-hidden="true">
-        <g transform={`translate(0, ${MAX_R * 2 + 4})`}>
-          <text x={0} y={-MAX_R} dominantBaseline="middle">
-            Patients per site
-          </text>
-          {legendValues.map((v, i) => (
-            <g key={v} transform={`translate(${120 + i * 90}, 0)`}>
-              <circle cx={MAX_R} cy={-radius(v)} r={radius(v)} fill="none" stroke="var(--bc-chart-axis)" />
-              <text x={MAX_R} y={14} textAnchor="middle">
-                {v.toLocaleString("en-GB")}
-              </text>
-            </g>
-          ))}
-          <g transform={`translate(${120 + legendValues.length * 90}, 0)`}>
-            <circle cx={6} cy={-MAX_R} r={3} fill="var(--bc-chart-surface)" stroke="var(--bc-chart-series-1)" strokeWidth={2} />
-            <text x={16} y={-MAX_R} dominantBaseline="middle">
-              fewer than 10
-            </text>
-          </g>
-        </g>
-      </svg>
+      {/* Plain-language legend, outside the map so it never covers a site */}
+      <div className="map-legend">
+        <span>Each blue circle is one synthetic site; bigger means more patients.</span>
+        {legendValues.map((v) => (
+          <span key={v} className="map-legend-item">
+            <svg width={radius(v) * 2 + 4} height={radius(v) * 2 + 4} aria-hidden="true">
+              <circle cx={radius(v) + 2} cy={radius(v) + 2} r={radius(v)} fill="var(--bc-chart-series-1)" fillOpacity={0.78} />
+            </svg>
+            {v.toLocaleString("en-GB")} patients
+          </span>
+        ))}
+        {sites.some((s) => s.count.value === null) && (
+          <span className="map-legend-item">
+            <svg width={12} height={12} aria-hidden="true">
+              <circle cx={6} cy={6} r={4} fill="var(--bc-chart-surface)" stroke="var(--bc-chart-series-1)" strokeWidth={2} />
+            </svg>
+            1 to 9 patients (exact number hidden to protect privacy)
+          </span>
+        )}
+      </div>
       {tip.node}
       <TableView
         caption="Patients by synthetic site"
