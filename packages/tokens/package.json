@@ -1,0 +1,6 @@
+{
+  "name": "@demo-hub/tokens",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Brand tokens. tokens.json is the single source; run pnpm tokens:build from the repo root."
+}

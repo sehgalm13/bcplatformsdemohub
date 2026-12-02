@@ -1,0 +1,71 @@
+/* Slide styles. Use token variables only; no hard-coded colours or fonts. */
+.slidev-layout {
+  font-family: var(--bc-font-sans);
+  color: var(--bc-color-ink);
+  background: var(--bc-color-paper);
+}
+
+.slidev-layout h1 {
+  color: var(--bc-color-ink);
+  font-weight: 600;
+}
+
+.slidev-layout code,
+.slidev-layout pre {
+  font-family: var(--bc-font-mono);
+}
+
+.slidev-layout .lead {
+  opacity: 1 !important;
+  font-size: 1.25em;
+  line-height: 1.5;
+}
+
+.slidev-layout .ask {
+  color: var(--bc-color-accent);
+  font-weight: 600;
+  margin-top: var(--bc-space-6);
+}
+
+.slidev-layout .persona {
+  opacity: 1 !important;
+  display: inline-block;
+  color: var(--bc-color-muted);
+  border: 1px solid var(--bc-color-border);
+  border-radius: var(--bc-radius-sm);
+  padding: var(--bc-space-1) var(--bc-space-2);
+  font-size: 0.8em;
+}
+
+.slidev-layout .caption {
+  color: var(--bc-color-muted);
+  font-size: 0.8em;
+  margin-top: var(--bc-space-6);
+}
+
+/* The default theme fades a paragraph that follows h1; the label must stay fully visible. */
+.label-synthetic {
+  opacity: 1 !important;
+  display: inline-block;
+  color: var(--bc-color-synthetic);
+  border: 1px solid var(--bc-color-synthetic);
+  border-radius: var(--bc-radius-sm);
+  padding: var(--bc-space-1) var(--bc-space-2);
+  font-weight: 600;
+}
+
+.roadmap-tag {
+  display: inline-block;
+  color: var(--bc-color-roadmap);
+  border: 1px solid var(--bc-color-roadmap);
+  border-radius: var(--bc-radius-sm);
+  padding: 0 var(--bc-space-2);
+  font-size: 0.75em;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.slidev-layout .todo {
+  color: var(--bc-color-danger);
+  font-weight: 600;
+}

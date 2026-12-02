@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "offering": {
+            "type": "string",
+            "enum": [
+              "network",
+              "mosaic",
+              "unify",
+              "catalyst",
+              "common"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "available",
+              "roadmap"
+            ]
+          },
+          "claim": {
+            "description": "Claim id that evidences this capability",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "offering",
+          "name",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "capabilities"
+  ],
+  "additionalProperties": false
+}

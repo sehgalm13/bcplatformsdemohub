@@ -1,0 +1,25 @@
+node_modules/
+.next/
+dist/
+.env
+.env.local
+*.log
+
+# Generated synthetic data: never commit data files
+data/build/
+
+# Generated from packages/tokens/tokens.json
+apps/hub/styles/tokens.css
+decks/theme/tokens.css
+
+# Prisma generated client
+apps/hub/src/generated/
+
+# Playwright
+test-results/
+playwright-report/
+tests/e2e/.fixtures/
+
+# Slidev
+decks/.slidev/
+.slidev/

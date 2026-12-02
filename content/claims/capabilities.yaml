@@ -1,0 +1,60 @@
+# yaml-language-server: $schema=../schemas/capabilities.schema.json
+#
+# Only `status: available` capabilities may be shown as today's product.
+# `status: roadmap` items render with a visible "Roadmap" tag via [[cap:<id>]].
+# Every available capability must point at a claim.
+
+capabilities:
+  - id: network-federated-access
+    offering: network
+    name: Federated access to partner data
+    status: available
+    claim: network-federated-access
+
+  - id: mosaic-secure-workspaces
+    offering: mosaic
+    name: Secure research workspaces
+    status: available
+    claim: mosaic-tre
+
+  - id: mosaic-rbac
+    offering: mosaic
+    name: Role-based access
+    status: available
+    claim: mosaic-tre
+
+  - id: mosaic-audit-lineage
+    offering: mosaic
+    name: Audit logging and lineage
+    status: available
+    claim: mosaic-tre
+
+  - id: mosaic-federated-analysis
+    offering: mosaic
+    name: Federated analysis
+    status: available
+    claim: mosaic-tre
+
+  - id: unify-omop-harmonization
+    offering: unify
+    name: Harmonization to OMOP and other standards
+    status: available
+    claim: unify-harmonization
+
+  - id: catalyst-prompt-cohorts
+    offering: catalyst
+    name: Prompt-based cohort building
+    status: available
+    claim: catalyst-analytics
+
+  - id: catalyst-biomarker-intelligence
+    offering: catalyst
+    name: Biomarker intelligence
+    status: available
+    claim: catalyst-analytics
+
+  - id: catalyst-standard-of-care
+    offering: catalyst
+    name: Standard-of-care insights
+    status: available
+    claim: catalyst-analytics

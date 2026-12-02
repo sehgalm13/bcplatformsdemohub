@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "flagship",
+        "offering",
+        "supply-side"
+      ]
+    },
+    "audience": {
+      "type": "object",
+      "properties": {
+        "prospect": {
+          "type": "string",
+          "minLength": 1
+        },
+        "situation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "indication": {
+          "type": "string"
+        },
+        "countries": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "priorities": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "In the prospect's stated order"
+        },
+        "buying_group": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "heor-rwe",
+              "data-science",
+              "translational",
+              "governance-dpo",
+              "it-procurement",
+              "medical-affairs"
+            ]
+          }
+        }
+      },
+      "required": [
+        "prospect",
+        "situation",
+        "priorities",
+        "buying_group"
+      ],
+      "additionalProperties": false
+    },
+    "duration_minutes": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "agenda": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "recap",
+              "payoff",
+              "proof",
+              "trust",
+              "limits",
+              "next-step",
+              "appendix"
+            ]
+          },
+          "minutes": {
+            "type": "number",
+            "minimum": 0,
+            "description": "0 for appendix"
+          },
+          "persona": {
+            "type": "string",
+            "enum": [
+              "heor-rwe",
+              "data-science",
+              "translational",
+              "governance-dpo",
+              "it-procurement",
+              "medical-affairs"
+            ]
+          },
+          "module": {
+            "description": "Path from decks/, e.g. modules/common/recap.md",
+            "type": "string"
+          },
+          "talk_track": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "minutes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "next_step": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "owners": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "description",
+        "owners",
+        "date"
+      ],
+      "additionalProperties": false
+    },
+    "prep_checklist": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "id",
+    "title",
+    "kind",
+    "audience",
+    "duration_minutes",
+    "agenda",
+    "next_step"
+  ],
+  "additionalProperties": false
+}

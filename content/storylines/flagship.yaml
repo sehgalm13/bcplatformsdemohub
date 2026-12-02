@@ -1,0 +1,133 @@
+# yaml-language-server: $schema=../schemas/storyline.schema.json
+#
+# Flagship storyline. Prospect and discovery details are FICTIONAL examples.
+# Regenerate the deck after editing: pnpm deck:assemble flagship
+
+id: flagship
+title: From study question to feasible cohort, without moving the data
+kind: flagship
+
+audience:
+  prospect: Example Biotech (fictional)
+  situation: >-
+    Example Biotech is planning a real-world external comparator for an EGFR-mutated
+    non-small cell lung cancer programme. They need to know quickly whether enough
+    patients exist in their target countries, and their DPO will not approve any
+    design that copies patient-level data out of a partner's environment.
+  indication: nsclc
+  countries: [Finland, Estonia, Spain, Japan]
+  priorities:
+    - Feasibility answer for the external comparator, by country
+    - Data stays under partner control, with a full audit trail
+    - Biomarker-defined subgroup (EGFR-mutated)
+    - Analysts can work on harmonized data with their own methods
+  buying_group: [heor-rwe, governance-dpo, translational, data-science]
+
+duration_minutes: 45
+
+agenda:
+  - id: recap
+    title: Your situation, as we heard it
+    kind: recap
+    minutes: 2
+    module: modules/common/recap.md
+    talk_track: >-
+      Read back the study question, target countries and the DPO constraint.
+      Ask: did we get this right? Adjust before going further.
+
+  - id: payoff
+    title: The answer first - where the patients are
+    kind: payoff
+    minutes: 5
+    module: modules/catalyst/feasibility-payoff.md
+    talk_track: >-
+      Open the feasibility simulator in the hub with the NSCLC preset and the four
+      target countries. Point at the label: illustrative, synthetic data. Then say
+      what the real answer would come from: a scoped feasibility study.
+
+  - id: heor-proof
+    title: Cohort from a plain-language question
+    kind: proof
+    persona: heor-rwe
+    minutes: 6
+    module: modules/catalyst/cohort-prompt.md
+    talk_track: >-
+      Show how the cohort on the payoff screen was defined. Walk the inclusion and
+      exclusion criteria concept by concept, so the HEOR lead can map them to the protocol.
+
+  - id: trust
+    title: The data never leaves the partner
+    kind: trust
+    minutes: 4
+    module: modules/network/federation.md
+    talk_track: >-
+      Explain federation with one picture: the query travels, results come back,
+      patient-level data stays where it is.
+
+  - id: governance-proof
+    title: Who ran what, on which data
+    kind: proof
+    persona: governance-dpo
+    minutes: 5
+    module: modules/mosaic/audit-lineage.md
+    talk_track: >-
+      Open the audit trail for the analysis behind the payoff. Show lineage from
+      source to result. Let the DPO ask the questions.
+
+  - id: translational-proof
+    title: Narrow to the EGFR-mutated subgroup
+    kind: proof
+    persona: translational
+    minutes: 5
+    module: modules/catalyst/biomarker.md
+    talk_track: >-
+      Apply the biomarker filter in the simulator and show the subgroup per country.
+      Same label: illustrative, synthetic data.
+
+  - id: data-science-proof
+    title: Harmonized to OMOP, open to your methods
+    kind: proof
+    persona: data-science
+    minutes: 5
+    module: modules/unify/omop-harmonization.md
+    talk_track: >-
+      Show one source record next to its harmonized OMOP form, then a query on the
+      harmonized tables.
+
+  - id: limits
+    title: What this data cannot answer
+    kind: limits
+    minutes: 3
+    module: modules/common/cannot-answer.md
+    talk_track: >-
+      Be specific. Name the questions that need a different design or data source.
+      This is where trust is won.
+
+  - id: next-step
+    title: Proposed next step - a scoped feasibility study
+    kind: next-step
+    minutes: 5
+    module: modules/common/next-step.md
+    talk_track: >-
+      Propose the scoped feasibility study. Agree owners and dates in the room and
+      write them on the slide before the meeting ends.
+
+  - id: architecture
+    title: Architecture (appendix)
+    kind: appendix
+    minutes: 0
+    module: modules/mosaic/architecture.md
+
+next_step:
+  description: Scoped feasibility study for the external comparator in the target countries.
+  owners:
+    - BC Platforms solutions lead (name TBD)
+    - Example Biotech RWE lead (name TBD)
+  date: TBD - agree in the meeting
+
+prep_checklist:
+  - Confirm discovery notes with the account owner
+  - Run pnpm data:generate and check the NSCLC preset in the simulator
+  - Run pnpm claims:check --strict on this storyline and deck
+  - Rehearse the payoff and limits slides out loud
+  - Prepare the account page draft with next steps left blank for the meeting

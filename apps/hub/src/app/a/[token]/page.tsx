@@ -1,0 +1,100 @@
+import type { Metadata } from "next";
+import { toPublicAccountPage, type PublicAccountPage } from "@/lib/account-page";
+import { db } from "@/lib/db";
+import { hashToken, isWellFormedToken } from "@/lib/tokens";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Your BC Platforms follow-up",
+  robots: { index: false, follow: false, nocache: true },
+  referrer: "no-referrer",
+};
+
+/**
+ * Prospect leave-behind. Public route: the link token is the only credential.
+ * Renders a PublicAccountPage (allowlisted fields) and nothing else.
+ */
+async function resolve(raw: string): Promise<PublicAccountPage | null> {
+  if (!isWellFormedToken(raw)) return null;
+  const token = await db.accessToken.findUnique({
+    where: { tokenHash: hashToken(raw) },
+    include: { page: { include: { account: { select: { name: true } } } } },
+  });
+  if (!token) return null;
+
+  const outcome = token.revokedAt ? "revoked" : token.expiresAt < new Date() ? "expired" : "ok";
+  await db.accessLog.create({ data: { tokenId: token.id, outcome } });
+  if (outcome !== "ok") return null;
+
+  return toPublicAccountPage({
+    accountName: token.page.account.name,
+    storylineId: token.page.storylineId,
+    headline: token.page.headline,
+    summary: token.page.summary,
+    nextSteps: token.page.nextSteps,
+  });
+}
+
+export default async function ProspectPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  const page = await resolve(token);
+
+  if (!page) {
+    // Same response for unknown, expired and revoked links.
+    return (
+      <div className="prospect">
+        <main>
+          <div className="card" data-testid="link-unavailable">
+            <h1>This link is not available</h1>
+            <p>It may have expired. Please contact your BC Platforms team for a new link.</p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div className="prospect">
+      <main>
+        <p className="muted">Prepared for {page.prospect}</p>
+        <h1>{page.headline}</h1>
+        <div className="card">
+          <p style={{ whiteSpace: "pre-wrap" }}>{page.summary}</p>
+        </div>
+        {page.covered.length > 0 && (
+          <div className="card">
+            <h2>What we covered</h2>
+            <ul>
+              {page.covered.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className="card">
+          <h2>Next steps</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Action</th>
+                <th>Owner</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {page.nextSteps.map((s, i) => (
+                <tr key={i}>
+                  <td>{s.action}</td>
+                  <td>{s.owner}</td>
+                  <td>{s.date}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </main>
+      <footer>Private page prepared by BC Platforms for {page.prospect}. Please do not forward.</footer>
+    </div>
+  );
+}

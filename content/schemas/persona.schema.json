@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "enum": [
+        "heor-rwe",
+        "data-science",
+        "translational",
+        "governance-dpo",
+        "it-procurement",
+        "medical-affairs"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cares_about": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "proof_moment": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id",
+    "title",
+    "cares_about",
+    "proof_moment"
+  ],
+  "additionalProperties": false
+}

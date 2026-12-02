@@ -1,0 +1,57 @@
+# Synthetic OMOP cohort configuration. ALL VALUES ARE INVENTED for demo purposes.
+# They are not epidemiological estimates and must never be quoted as facts.
+# Edit with /synthetic-cohort, then run: pnpm data:generate
+#
+# Concept ids >= 2000000000 are local (site-specific) concepts in the OMOP convention,
+# so nothing here depends on a licensed vocabulary.
+
+seed: 20261202
+persons: 80000
+study_period: { start: "2018-01-01", end: "2025-12-31" }
+birth_years: { min: 1930, max: 2004 }
+
+countries:
+  - { code: FI, name: Finland, weight: 0.10, sites: 2 }
+  - { code: EE, name: Estonia, weight: 0.05, sites: 1 }
+  - { code: ES, name: Spain, weight: 0.20, sites: 3 }
+  - { code: JP, name: Japan, weight: 0.25, sites: 3 }
+  - { code: DE, name: Germany, weight: 0.22, sites: 3 }
+  - { code: GB, name: United Kingdom, weight: 0.18, sites: 2 }
+
+indications:
+  - id: nsclc
+    name: Non-small cell lung cancer
+    concept_id: 2000000101
+    prevalence: 0.015
+    min_age: 35
+    biomarkers:
+      - id: egfr
+        name: EGFR mutation
+        concept_id: 2000000201
+        positive_rate: { default: 0.15, JP: 0.40 }
+
+  - id: breast-cancer
+    name: Breast cancer
+    concept_id: 2000000102
+    prevalence: 0.03
+    min_age: 25
+    biomarkers:
+      - id: her2
+        name: HER2 overexpression
+        concept_id: 2000000202
+        positive_rate: { default: 0.18 }
+
+  - id: t2d
+    name: Type 2 diabetes
+    concept_id: 2000000103
+    prevalence: 0.08
+    min_age: 18
+
+  - id: ra
+    name: Rheumatoid arthritis
+    concept_id: 2000000104
+    prevalence: 0.01
+    min_age: 18
+    country_multiplier: { FI: 1.3 }
+
+value_concepts: { detected: 2000000901, not_detected: 2000000902 }

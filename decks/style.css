@@ -1,0 +1,3 @@
+/* Slidev loads this automatically for decks in this folder. */
+@import "./theme/tokens.css";
+@import "./theme/layout.css";

@@ -1,0 +1,70 @@
+// Accounts, private leave-behind pages, internal meeting notes, link tokens and access logs.
+// Prospect-facing fields live on AccountPage only; everything else is internal.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Account {
+  id        String        @id @default(cuid())
+  name      String        @unique
+  createdBy String
+  createdAt DateTime      @default(now())
+  pages     AccountPage[]
+  notes     MeetingNote[]
+}
+
+/// The leave-behind. Only headline, summary and nextSteps are shown to the prospect.
+model AccountPage {
+  id          String        @id @default(cuid())
+  accountId   String
+  account     Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  storylineId String
+  headline    String
+  summary     String
+  /// [{ action, owner, date }]
+  nextSteps   Json
+  createdBy   String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  tokens      AccessToken[]
+}
+
+/// Internal only. Never rendered on the prospect page.
+model MeetingNote {
+  id          String   @id @default(cuid())
+  accountId   String
+  account     Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  meetingDate DateTime
+  body        String
+  author      String
+  createdAt   DateTime @default(now())
+}
+
+/// Only the SHA-256 hash of the link token is stored.
+model AccessToken {
+  id        String      @id @default(cuid())
+  pageId    String
+  page      AccountPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  tokenHash String      @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdBy String
+  createdAt DateTime    @default(now())
+  logs      AccessLog[]
+}
+
+/// One row per prospect page view attempt with a known token. No IP or user agent is stored.
+model AccessLog {
+  id       String      @id @default(cuid())
+  tokenId  String
+  token    AccessToken @relation(fields: [tokenId], references: [id], onDelete: Cascade)
+  viewedAt DateTime    @default(now())
+  /// ok | expired | revoked
+  outcome  String
+}

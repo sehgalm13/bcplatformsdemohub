@@ -1,0 +1,31 @@
+{
+  "hype": [
+    "revolutionary",
+    "revolutionise",
+    "revolutionize",
+    "seamless",
+    "seamlessly",
+    "game-changing",
+    "game changer",
+    "game-changer",
+    "cutting-edge",
+    "best-in-class",
+    "world-class",
+    "unparalleled",
+    "unprecedented",
+    "groundbreaking",
+    "disruptive",
+    "state-of-the-art",
+    "effortless",
+    "effortlessly",
+    "next-generation",
+    "unlock the power"
+  ],
+  "retired_products": ["BC Insight", "BC Rquest"],
+  "competitors": [],
+  "pricing_patterns": [
+    "[€$£]\\s?\\d",
+    "\\d\\s?(EUR|USD|GBP)\\b",
+    "\\b(price|prices|pricing|discount|list price|licen[cs]e fee|quote)\\b"
+  ]
+}

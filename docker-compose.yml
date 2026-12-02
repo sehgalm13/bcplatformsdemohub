@@ -1,0 +1,14 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: demohub
+      POSTGRES_PASSWORD: demohub
+      POSTGRES_DB: demohub
+    ports:
+      - "5432:5432"
+    volumes:
+      - demohub-db:/var/lib/postgresql/data
+
+volumes:
+  demohub-db:

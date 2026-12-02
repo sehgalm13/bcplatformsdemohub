@@ -1,0 +1,108 @@
+import { z } from "zod";
+
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
+
+export const OFFERINGS = ["network", "mosaic", "unify", "catalyst", "common"] as const;
+export const PERSONAS = [
+  "heor-rwe",
+  "data-science",
+  "translational",
+  "governance-dpo",
+  "it-procurement",
+  "medical-affairs",
+] as const;
+
+export const ClaimSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9-]+$/, "Use lowercase kebab-case ids"),
+    kind: z.enum(["capability", "figure", "certification", "customer"]),
+    statement: z.string().min(1).describe("Full sentence, as it may be shown to a prospect"),
+    display: z.string().optional().describe("Short form rendered by [[claim:id]]; defaults to statement"),
+    source: z.string().min(1).describe("Where this is evidenced (document, URL, contract ref)"),
+    owner: z.string().min(1).describe("Person or team accountable for keeping it true"),
+    review_by: isoDate,
+  })
+  .strict();
+
+export const ClaimsFileSchema = z.object({ claims: z.array(ClaimSchema) }).strict();
+
+export const CapabilitySchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9-]+$/),
+    offering: z.enum(OFFERINGS),
+    name: z.string().min(1),
+    status: z.enum(["available", "roadmap"]),
+    claim: z.string().optional().describe("Claim id that evidences this capability"),
+  })
+  .strict();
+
+export const CapabilitiesFileSchema = z
+  .object({ capabilities: z.array(CapabilitySchema) })
+  .strict();
+
+export const AgendaItemSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9-]+$/),
+    title: z.string().min(1),
+    kind: z.enum(["recap", "payoff", "proof", "trust", "limits", "next-step", "appendix"]),
+    minutes: z.number().min(0).describe("0 for appendix"),
+    persona: z.enum(PERSONAS).optional(),
+    module: z.string().optional().describe("Path from decks/, e.g. modules/common/recap.md"),
+    talk_track: z.string().optional(),
+  })
+  .strict();
+
+export const StorylineSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9-]+$/),
+    title: z.string().min(1),
+    kind: z.enum(["flagship", "offering", "supply-side"]),
+    audience: z
+      .object({
+        prospect: z.string().min(1),
+        situation: z.string().min(1),
+        indication: z.string().optional(),
+        countries: z.array(z.string()).default([]),
+        priorities: z.array(z.string()).min(1).describe("In the prospect's stated order"),
+        buying_group: z.array(z.enum(PERSONAS)).min(1),
+      })
+      .strict(),
+    duration_minutes: z.number().positive(),
+    agenda: z.array(AgendaItemSchema).min(1),
+    next_step: z
+      .object({
+        description: z.string().min(1),
+        owners: z.array(z.string()).min(1),
+        date: z.string().min(1),
+      })
+      .strict(),
+    prep_checklist: z.array(z.string()).default([]),
+  })
+  .strict();
+
+export const PersonaFrontmatterSchema = z
+  .object({
+    id: z.enum(PERSONAS),
+    title: z.string().min(1),
+    cares_about: z.array(z.string()).min(1),
+    proof_moment: z.string().min(1),
+  })
+  .strict();
+
+export const BannedTermsSchema = z
+  .object({
+    hype: z.array(z.string()),
+    retired_products: z.array(z.string()),
+    competitors: z.array(z.string()).describe("Never shown on account pages"),
+    pricing_patterns: z.array(z.string()).describe("Regex sources; never shown on account pages"),
+  })
+  .strict();
+
+export type Claim = z.infer<typeof ClaimSchema>;
+export type Capability = z.infer<typeof CapabilitySchema>;
+export type AgendaItem = z.infer<typeof AgendaItemSchema>;
+export type Storyline = z.infer<typeof StorylineSchema>;
+export type PersonaFrontmatter = z.infer<typeof PersonaFrontmatterSchema>;
+export type BannedTerms = z.infer<typeof BannedTermsSchema>;
