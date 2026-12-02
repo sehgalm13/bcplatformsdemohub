@@ -4,6 +4,8 @@ const config: NextConfig = {
   transpilePackages: ["@demo-hub/content"],
   serverExternalPackages: ["@duckdb/node-api", "@duckdb/node-bindings"],
   poweredByHeader: false,
+  // Built Slidev decks live under /decks/<id>/ and need the trailing slash kept.
+  skipTrailingSlashRedirect: true,
   async headers() {
     return [
       {

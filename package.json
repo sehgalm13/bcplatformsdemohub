@@ -13,6 +13,7 @@
     "deck": "pnpm -s tokens:build && slidev",
     "deck:build": "pnpm -s tokens:build && slidev build",
     "deck:assemble": "tsx scripts/assemble-deck.ts",
+    "decks:build": "pnpm -s tokens:build && tsx scripts/build-decks.ts",
     "data:generate": "tsx data/synthetic/generate.ts",
     "db:migrate": "pnpm --filter hub exec prisma migrate dev",
     "db:deploy": "pnpm --filter hub exec prisma migrate deploy",

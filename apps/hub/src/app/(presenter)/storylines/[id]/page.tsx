@@ -85,7 +85,17 @@ export default async function StorylinePage({ params }: { params: Promise<{ id: 
         <h2>Run it</h2>
         <ul>
           <li>
-            Deck: <code>pnpm deck decks/{s.id}.md</code> (rebuild with <code>pnpm deck:assemble {s.id}</code>)
+            Slides:{" "}
+            <a href={`/decks/${s.id}/1`} target="_blank" rel="noopener">
+              open deck
+            </a>{" "}
+            ·{" "}
+            <a href={`/decks/${s.id}/presenter/1`} target="_blank" rel="noopener">
+              presenter view
+            </a>{" "}
+            <span className="muted small">
+              (locally: <code>pnpm deck decks/{s.id}.md</code>)
+            </span>
           </li>
           {indication && (
             <li>

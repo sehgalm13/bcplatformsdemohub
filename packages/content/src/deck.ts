@@ -22,6 +22,8 @@ export function assembleDeck(
     situation: s.audience.situation,
     priorities: s.audience.priorities,
     nextStep: s.next_step,
+    // No third-party font requests; fonts come from the brand tokens.
+    fonts: { provider: "none" },
   };
 
   const slides = s.agenda

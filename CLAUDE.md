@@ -77,6 +77,7 @@ Not built yet (paths reserved): guided tours `apps/hub/src/app/(presenter)/tours
 | `pnpm dev` | Run the hub |
 | `pnpm build` | Build tokens and the hub |
 | `pnpm deck <path>` | Run a Slidev deck, e.g. `pnpm deck decks/flagship.md` |
+| `pnpm decks:build` | Build all storyline decks into `apps/hub/deck-builds/` (served at `/decks/<id>/` to signed-in users) |
 | `pnpm deck:assemble [id]` | Rebuild `decks/<id>.md` from its storyline (run after editing a storyline, module or claim) |
 | `pnpm data:generate` | Build `data/build/omop.duckdb` (seeded, reproducible) |
 | `pnpm db:migrate` / `pnpm db:seed` | Apply Prisma migrations / seed a fictional demo account and the first admin (from `ADMIN_USERNAME`, `ADMIN_INITIAL_PASSWORD`) |
@@ -94,7 +95,7 @@ Update this section whenever commands change.
 - The container start (`scripts/start.sh`) runs `prisma migrate deploy`, creates the first admin only if there are no users, then `next start`.
 - Secrets (`AUTH_SECRET`, `DATABASE_URL`, `ADMIN_INITIAL_PASSWORD`) live in Render's environment settings, never in the repo.
 - Content (storylines, claims, modules) ships inside the image, so content changes go live on the next deploy.
-- Decks are not hosted; presenters run `pnpm deck` locally.
+- Decks are built into the image (`pnpm decks:build`) and served at `/decks/<id>/` (presenter view: `/decks/<id>/presenter/1`) to signed-in users only, listed on the **Slides** page. Decks are internal: never share their links with prospects. Decks load no third-party fonts.
 
 ## Brand
 - One token source: `packages/tokens/tokens.json`. Use the generated CSS variables in the hub and Slidev theme. Do not hard-code colours or fonts.

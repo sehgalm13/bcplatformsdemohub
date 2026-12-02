@@ -1,0 +1,33 @@
+import { expect, test } from "@playwright/test";
+import { signIn } from "./helpers";
+
+test("decks require sign-in", async ({ request }) => {
+  const res = await request.get("/decks/flagship/", { maxRedirects: 0 });
+  expect(res.status()).toBeGreaterThanOrEqual(300);
+  expect(res.status()).toBeLessThan(400);
+  expect(res.headers()["location"]).toBe("/login");
+
+  const asset = await request.get("/decks/flagship/index.html", { maxRedirects: 0 });
+  expect(asset.status()).not.toBe(200);
+});
+
+test("signed-in presenter opens the flagship deck and presenter view", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Slides", exact: true }).click();
+  await expect(page.getByTestId("deck-row")).toHaveCount(1);
+
+  await page.goto("/decks/flagship/2");
+  await expect(page.getByText("An illustrative feasibility view")).toBeVisible();
+  await expect(page.getByText("Illustrative (synthetic data)").first()).toBeVisible();
+
+  await page.goto("/decks/flagship/presenter/1");
+  await expect(page.getByText("Read back the study question").first()).toBeVisible();
+});
+
+test("deck paths cannot escape the deck folder", async ({ page }) => {
+  await signIn(page);
+  const res = await page.request.get("/decks/flagship/..%2F..%2F.env");
+  const body = await res.text();
+  expect(body).not.toContain("AUTH_SECRET");
+  expect(body).not.toContain("DATABASE_URL");
+});

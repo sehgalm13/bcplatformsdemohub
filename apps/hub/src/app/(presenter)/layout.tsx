@@ -17,6 +17,7 @@ export default async function PresenterLayout({ children }: { children: React.Re
         <span className="brand">Demo Hub</span>
         <nav>
           <Link href="/">Storylines</Link>
+          <Link href="/slides">Slides</Link>
           <Link href="/simulator">Feasibility simulator</Link>
           <Link href="/accounts">Account pages</Link>
           {me.isAdmin && <Link href="/admin/users">Users</Link>}

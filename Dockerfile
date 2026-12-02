@@ -20,6 +20,7 @@ RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm install --fr
 COPY . .
 # Synthetic data only: generated from data/synthetic/config.yaml, never real data.
 RUN pnpm data:generate \
+  && pnpm decks:build \
   && DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm build
 
 ENV NODE_ENV=production

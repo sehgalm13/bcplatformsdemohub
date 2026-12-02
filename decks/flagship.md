@@ -15,6 +15,8 @@ nextStep:
     - BC Platforms solutions lead (name TBD)
     - Example Biotech RWE lead (name TBD)
   date: TBD - agree in the meeting
+fonts:
+  provider: none
 layout: default
 class: recap
 ---
