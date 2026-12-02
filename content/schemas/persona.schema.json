@@ -10,7 +10,10 @@
         "translational",
         "governance-dpo",
         "it-procurement",
-        "medical-affairs"
+        "medical-affairs",
+        "partner-research",
+        "partner-dpo",
+        "partner-it"
       ]
     },
     "title": {

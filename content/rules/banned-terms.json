@@ -21,11 +21,26 @@
     "next-generation",
     "unlock the power"
   ],
-  "retired_products": ["BC Insight", "BC Rquest"],
+  "retired_products": [
+    "BC Insight",
+    "BC Rquest"
+  ],
   "competitors": [],
   "pricing_patterns": [
-    "[€$£]\\s?\\d",
+    "[\u20ac$\u00a3]\\s?\\d",
     "\\d\\s?(EUR|USD|GBP)\\b",
     "\\b(price|prices|pricing|discount|list price|licen[cs]e fee|quote)\\b"
+  ],
+  "allowed_names": [
+    "type 1 diabetes",
+    "type 2 diabetes",
+    "HER2",
+    "COVID-19",
+    "SGLT2",
+    "GLP-1",
+    "PD-L1",
+    "BRCA1",
+    "BRCA2",
+    "CDM v5.4"
   ]
 }

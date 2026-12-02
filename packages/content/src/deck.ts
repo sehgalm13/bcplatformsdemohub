@@ -4,7 +4,7 @@ import { stringify } from "yaml";
 import { splitFrontmatter } from "./load";
 import { storylineQuery } from "./preset";
 import { renderRefs } from "./render";
-import type { Capability, Claim, Storyline } from "./schemas";
+import { PERSONA_EYEBROW, type AgendaItem, type Capability, type Claim, type Storyline } from "./schemas";
 
 /**
  * Build a Slidev deck from a storyline: modules are inlined in agenda order,
@@ -34,11 +34,40 @@ export function assembleDeck(
     .map((item, i) => {
       const src = readFileSync(path.join(opts.root, "decks", item.module!), "utf8");
       const { data, body } = splitFrontmatter(src);
-      const fm = { ...(i === 0 ? headmatter : {}), ...(data as object) };
+      const params = renderParams(item.slide, opts);
+      const fm = {
+        ...(i === 0 ? headmatter : {}),
+        ...(data as object),
+        heading: item.heading ?? item.title,
+        eyebrow: eyebrowFor(item),
+        ...(params as object),
+      };
       const rendered = renderRefs(body.trim(), { ...opts, html: true });
       const notes = item.talk_track ? `\n\n<!--\n${item.talk_track.trim()}\n-->` : "";
       return `---\n${stringify(fm, { lineWidth: 0 })}---\n\n${rendered}${notes}\n`;
     });
 
   return slides.join("\n");
+}
+
+const KIND_EYEBROW: Record<string, string> = {
+  recap: "What we heard",
+  payoff: "The answer first",
+  trust: "Trust",
+  limits: "Honest limits",
+  "next-step": "Proposed next step",
+  appendix: "Appendix",
+};
+
+function eyebrowFor(item: AgendaItem): string {
+  return item.persona ? PERSONA_EYEBROW[item.persona] : KIND_EYEBROW[item.kind] ?? "";
+}
+
+/** Render [[claim:id]] / [[cap:id]] in every string of a slide's parameters (plain text: Vue escapes it). */
+function renderParams(value: unknown, opts: { claims: Claim[]; capabilities: Capability[] }): unknown {
+  if (typeof value === "string") return renderRefs(value, { ...opts, html: false });
+  if (Array.isArray(value)) return value.map((v) => renderParams(v, opts));
+  if (value && typeof value === "object")
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, renderParams(v, opts)]));
+  return value;
 }

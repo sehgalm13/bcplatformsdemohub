@@ -3,9 +3,9 @@ layout: default
 class: recap
 ---
 
-<p class="eyebrow">What we heard</p>
+<p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
 
-# Your situation
+# {{ $frontmatter.heading }}
 
 <div class="cols cols-recap">
   <p class="lead">{{ $slidev.configs.situation }}</p>

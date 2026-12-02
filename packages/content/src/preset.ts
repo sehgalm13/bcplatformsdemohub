@@ -16,5 +16,6 @@ export function storylineQuery(s: Storyline, countries: { code: string; name: st
   if (p?.treatment) q.set("treatment", p.treatment);
   if (p?.data_types.length) q.set("data", p.data_types.join(","));
   if (p?.min_follow_up) q.set("followup", String(p.min_follow_up));
+  if (p?.min_age !== undefined || p?.max_age !== undefined) q.set("age", `${p?.min_age ?? 18}-${p?.max_age ?? 120}`);
   return q;
 }

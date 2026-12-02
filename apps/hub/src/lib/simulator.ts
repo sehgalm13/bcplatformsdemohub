@@ -74,7 +74,7 @@ export async function runFeasibility(input: SimulatorRequestInput): Promise<Simu
   const countryNames = countries.map((c) => c.name);
   const steps: { label: string; where: string }[] = [
     {
-      label: `${ind.name}, ${countryNames.length === cfg.countries.length ? "all countries" : countryNames.join(", ")}`,
+      label: `${ind.name}, ${countryNames.length === cfg.countries.length ? "all countries" : countryNames.length > 3 ? `${countryNames.length} countries` : countryNames.join(", ")}`,
       where: `indication = ${quote(ind.id)} AND country_code IN (${countries.map((c) => quote(c.code)).join(", ")})`,
     },
   ];

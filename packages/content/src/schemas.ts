@@ -6,13 +6,31 @@ const isoDate = z
 
 export const OFFERINGS = ["network", "mosaic", "unify", "catalyst", "common"] as const;
 export const PERSONAS = [
+  // Buying group (life-science customers)
   "heor-rwe",
   "data-science",
   "translational",
   "governance-dpo",
   "it-procurement",
   "medical-affairs",
+  // Supply side (hospitals and data partners joining the network)
+  "partner-research",
+  "partner-dpo",
+  "partner-it",
 ] as const;
+
+/** Slide eyebrow per persona. */
+export const PERSONA_EYEBROW: Record<(typeof PERSONAS)[number], string> = {
+  "heor-rwe": "For HEOR / RWE",
+  "data-science": "For data science",
+  translational: "For translational science",
+  "governance-dpo": "For governance / DPO",
+  "it-procurement": "For IT / procurement",
+  "medical-affairs": "For medical affairs",
+  "partner-research": "For research leadership",
+  "partner-dpo": "For your DPO",
+  "partner-it": "For hospital IT",
+};
 
 export const ClaimSchema = z
   .object({
@@ -51,6 +69,11 @@ export const AgendaItemSchema = z
     persona: z.enum(PERSONAS).optional(),
     module: z.string().optional().describe("Path from decks/, e.g. modules/common/recap.md"),
     talk_track: z.string().optional(),
+    heading: z.string().optional().describe("Slide heading; defaults to title"),
+    slide: z
+      .record(z.string(), z.unknown())
+      .default({})
+      .describe("Values for this slide's module (prompt, chart_query, caption, limits, steps...). All text is claims-linted."),
   })
   .strict();
 
@@ -77,6 +100,8 @@ export const StorylineSchema = z
         treatment: z.string().optional(),
         data_types: z.array(z.string()).default([]),
         min_follow_up: z.number().min(0).default(0),
+        min_age: z.number().int().min(0).max(120).optional(),
+        max_age: z.number().int().min(0).max(120).optional(),
       })
       .strict()
       .optional()
@@ -109,6 +134,10 @@ export const BannedTermsSchema = z
     retired_products: z.array(z.string()),
     competitors: z.array(z.string()).describe("Never shown on account pages"),
     pricing_patterns: z.array(z.string()).describe("Regex sources; never shown on account pages"),
+    allowed_names: z
+      .array(z.string())
+      .default([])
+      .describe("Established names that contain a number (e.g. type 2 diabetes); not treated as figures"),
   })
   .strict();
 

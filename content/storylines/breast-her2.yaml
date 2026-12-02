@@ -1,0 +1,168 @@
+# yaml-language-server: $schema=../schemas/storyline.schema.json
+#
+# Offering storyline (BC Catalyst). Prospect and discovery details are FICTIONAL examples.
+# Regenerate the deck after editing: pnpm deck:assemble breast-her2
+
+id: breast-her2
+title: A country-by-country first-line treatment view for HER2-positive metastatic breast cancer
+kind: offering
+
+audience:
+  prospect: Example Oncology Pharma (fictional)
+  situation: >-
+    Example Oncology Pharma's medical affairs team is preparing a launch in
+    HER2-positive metastatic breast cancer. They need a current view of first-line
+    treatment patterns in their launch countries, a defensible patient count, and
+    outcomes by HER2 status. Procurement wants to buy through their existing cloud
+    account.
+  indication: breast-cancer
+  countries: [Germany, Spain, United Kingdom, Japan]
+  priorities:
+    - First-line treatment patterns in each launch country
+    - A defensible count of HER2-positive metastatic patients
+    - Outcomes by HER2 status
+    - Buying through the existing cloud account
+  buying_group: [medical-affairs, heor-rwe, translational, it-procurement]
+
+simulator:
+  stages: [IV]
+  biomarkers: [{ id: her2, status: positive }]
+
+duration_minutes: 45
+
+agenda:
+  - id: recap
+    title: Your situation, as we heard it
+    heading: Your situation
+    kind: recap
+    minutes: 2
+    module: modules/common/recap.md
+    talk_track: >-
+      Read back the launch countries and the three questions: treatment patterns,
+      patient numbers, outcomes. Confirm the procurement route.
+
+  - id: payoff
+    title: The answer first - what a feasibility answer looks like (synthetic data)
+    heading: HER2-positive metastatic patients, by site
+    kind: payoff
+    minutes: 4
+    module: modules/catalyst/feasibility-payoff.md
+    slide:
+      caption: "[[cap:catalyst-prompt-cohorts]]"
+    talk_track: >-
+      Lead with the map. Point at the label: illustrative, synthetic data. The real
+      answer comes from a scoped study across partner sites.
+
+  - id: medical-affairs-proof
+    title: First-line treatment, country by country
+    kind: proof
+    persona: medical-affairs
+    minutes: 6
+    module: modules/catalyst/standard-of-care.md
+    slide:
+      caption: HER2-positive metastatic patients only. Shares come from the synthetic configuration, not observed practice.
+    talk_track: >-
+      Compare countries side by side. Say plainly that these differences are
+      configured in the synthetic data, not observed. Ask what they would expect a
+      real study to show.
+
+  - id: heor-proof
+    title: From a plain-language question to a cohort you can defend
+    kind: proof
+    persona: heor-rwe
+    minutes: 5
+    module: modules/catalyst/cohort-prompt.md
+    slide:
+      prompt: >-
+        Women with HER2-positive breast cancer, metastatic at diagnosis, in our
+        launch countries.
+    talk_track: >-
+      Walk the funnel step by step: stage, HER2 testing, HER2 result. Each step is a
+      criterion the HEOR lead can map to the protocol.
+
+  - id: translational-proof
+    title: Outcomes by HER2 status
+    kind: proof
+    persona: translational
+    minutes: 5
+    module: modules/catalyst/biomarker.md
+    slide:
+      chart_query: biomarkers=her2:tested&survivalBy=biomarker:her2
+      caption: Metastatic patients tested for HER2, split by result.
+    talk_track: >-
+      Compare the curves and the medians. Same label: illustrative, synthetic data.
+      Ask which subgroup they would want to examine next.
+
+  - id: trust
+    title: Partners keep ownership of their data
+    kind: trust
+    minutes: 3
+    module: modules/network/federation.md
+    talk_track: >-
+      One picture: the query travels, results return, data stays with the partner.
+      Use the approved claim wording only.
+
+  - id: it-proof
+    title: How you would buy it and run it
+    kind: proof
+    persona: it-procurement
+    minutes: 4
+    module: modules/mosaic/deployment.md
+    slide:
+      steps:
+        - { title: "Procure", text: "Confirm your buying route. Marketplace availability is shown above." }
+        - { title: "Review", text: "We propose to include your security review in the scope." }
+        - { title: "Use", text: "Your analysts work inside a governed workspace." }
+    talk_track: >-
+      Keep it short and factual. Confirm the procurement route and who runs the
+      security review on their side.
+
+  - id: limits
+    title: What this data cannot answer
+    kind: limits
+    minutes: 3
+    module: modules/common/cannot-answer.md
+    slide:
+      limits:
+        - { title: "Real patient numbers today", text: "The demo runs on synthetic data. A scoped study gives real counts." }
+        - { title: "Why a treatment was chosen", text: "Prescribing reasons are rarely recorded. Patterns show what happened, not why." }
+        - { title: "Uniform HER2 testing", text: "Testing practice differs by site and year. Untested patients cannot be classified." }
+        - { title: "Causation", text: "Outcome differences between groups are not treatment effects without a pre-specified design." }
+      ask: Which of these matter most for your launch questions?
+    talk_track: >-
+      Be specific about HER2 testing gaps. This is where medical affairs decides
+      whether the data is fit for purpose.
+
+  - id: next-step
+    title: Proposed next step - a standard-of-care landscape study
+    kind: next-step
+    minutes: 5
+    module: modules/common/next-step.md
+    slide:
+      steps:
+        - { title: "Scope", text: "Agree countries, time window and treatment definitions." }
+        - { title: "Run", text: "Federated analysis across partner sites that hold relevant data. Data stays with partners." }
+        - { title: "Read out", text: "Treatment patterns by country where partner sites hold data, counts, and what the data cannot answer." }
+    talk_track: >-
+      Propose the landscape study. Agree owners and a date in the room.
+
+  - id: architecture
+    title: Architecture (appendix)
+    kind: appendix
+    minutes: 0
+    module: modules/mosaic/architecture.md
+
+next_step:
+  description: Standard-of-care landscape study for HER2-positive metastatic breast cancer.
+  owners:
+    - BC Platforms solutions lead (name TBD)
+    - Example Oncology Pharma medical affairs lead (name TBD)
+  date: TBD - agree in the meeting
+
+prep_checklist:
+  - Confirm launch countries with the account owner
+  - Open the simulator with this storyline's question and check the map
+  - Run pnpm claims:check --strict on this storyline and deck
+  - Rehearse the treatment-pattern and limits slides out loud
+  - Confirm who on their side owns the security review
+  - Confirm whether they buy through AWS before showing the procurement slide

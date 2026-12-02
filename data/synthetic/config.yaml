@@ -73,16 +73,17 @@ indications:
   - id: breast-cancer
     name: Breast cancer
     concept_id: 2000000102
-    prevalence: 0.03
+    prevalence: 0.05
     min_age: 25
+    sex: F
     stages: { I: 0.40, II: 0.33, III: 0.17, IV: 0.10 }
     biomarkers:
       - { id: hr, name: Hormone receptor, concept_id: 2000000205, tested: { default: 0.92 }, positive: { default: 0.72 } }
       - { id: her2, name: HER2 overexpression, concept_id: 2000000202, tested: { default: 0.90 }, positive: { default: 0.18 } }
     treatments:
       - { id: surgery, name: Surgery, concept_id: 2000000310, stages: [I, II], share: 0.85 }
-      - { id: anti-her2, name: Anti-HER2 therapy, concept_id: 2000000311, requires: her2, share: 0.85 }
-      - { id: endocrine, name: Endocrine therapy, concept_id: 2000000312, requires: hr, share: 0.80 }
+      - { id: anti-her2, name: Anti-HER2 therapy, concept_id: 2000000311, requires: her2, share: { default: 0.85, DE: 0.92, JP: 0.78 } }
+      - { id: endocrine, name: Endocrine therapy, concept_id: 2000000312, requires: hr, share: { default: 0.80, JP: 0.65, ES: 0.72 } }
       - { id: chemo, name: Chemotherapy, concept_id: 2000000313, share: 0.70 }
       - { id: none, name: No systemic therapy, concept_id: 2000000314, share: 1.0 }
     survival:
@@ -94,11 +95,13 @@ indications:
     concept_id: 2000000103
     prevalence: 0.08
     min_age: 18
+    biomarkers:
+      - { id: hba1c-high, name: HbA1c above target, concept_id: 2000000206, tested: { default: 0.85, EE: 0.7 }, positive: { default: 0.45, GB: 0.38 } }
     treatments:
-      - { id: metformin, name: Metformin, concept_id: 2000000320, share: 0.62 }
-      - { id: sglt2, name: SGLT2 inhibitor, concept_id: 2000000321, share: 0.35 }
-      - { id: glp1, name: GLP-1 receptor agonist, concept_id: 2000000322, share: 0.40 }
-      - { id: insulin, name: Insulin, concept_id: 2000000323, share: 0.30 }
+      - { id: metformin, name: Metformin, concept_id: 2000000320, share: { default: 0.62, GB: 0.55, JP: 0.48, DE: 0.58 } }
+      - { id: sglt2, name: SGLT2 inhibitor, concept_id: 2000000321, share: { default: 0.30, GB: 0.42, DE: 0.40, EE: 0.18 } }
+      - { id: glp1, name: GLP-1 receptor agonist, concept_id: 2000000322, share: { default: 0.35, GB: 0.45, FI: 0.40, JP: 0.20 } }
+      - { id: insulin, name: Insulin, concept_id: 2000000323, share: { default: 0.30, JP: 0.40, EE: 0.38 } }
       - { id: lifestyle, name: Lifestyle only, concept_id: 2000000324, share: 1.0 }
 
   - id: ra
@@ -107,8 +110,10 @@ indications:
     prevalence: 0.01
     min_age: 18
     country_multiplier: { FI: 1.3 }
+    biomarkers:
+      - { id: anti-ccp, name: Anti-CCP antibodies, concept_id: 2000000207, tested: { default: 0.75, FI: 0.9 }, positive: { default: 0.65 } }
     treatments:
-      - { id: csdmard, name: Conventional DMARD, concept_id: 2000000330, share: 0.70 }
-      - { id: biologic, name: Biologic DMARD, concept_id: 2000000331, share: 0.60 }
-      - { id: jak, name: JAK inhibitor, concept_id: 2000000332, share: 0.50 }
+      - { id: csdmard, name: Conventional DMARD, concept_id: 2000000330, share: { default: 0.70, FI: 0.62, DE: 0.60, EE: 0.80 } }
+      - { id: biologic, name: Biologic DMARD, concept_id: 2000000331, share: { default: 0.55, FI: 0.65, DE: 0.62, EE: 0.40 } }
+      - { id: jak, name: JAK inhibitor, concept_id: 2000000332, share: { default: 0.45, ES: 0.60, DE: 0.55 } }
       - { id: other, name: Other or none, concept_id: 2000000333, share: 1.0 }

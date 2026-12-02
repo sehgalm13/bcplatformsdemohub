@@ -3,10 +3,10 @@ layout: default
 class: proof
 ---
 
-<p class="eyebrow">For translational science</p>
+<p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
 
-# Compare a biomarker-defined subgroup
+# {{ $frontmatter.heading }}
 
-<HubChart chart="survival" query="biomarkers=egfr:tested&survivalBy=biomarker:egfr" height="360px" />
+<HubChart chart="survival" :query="$frontmatter.chart_query" height="360px" />
 
-<p class="caption">Same cohort, split by EGFR status among tested patients. [[cap:catalyst-biomarker-intelligence]]</p>
+<p class="caption">{{ $frontmatter.caption }} [[cap:catalyst-biomarker-intelligence]]</p>

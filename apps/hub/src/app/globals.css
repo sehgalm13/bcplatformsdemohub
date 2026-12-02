@@ -200,3 +200,5 @@ button.secondary {
 .embed .chart-table { display: none; }
 .embed-payoff { display: grid; grid-template-columns: minmax(200px, 0.8fr) 2.4fr; gap: var(--bc-space-6); align-items: center; }
 .embed-payoff .hero-value { font-size: 72px; }
+.hero-value.long { font-size: 52px; }
+.embed-payoff .hero-value.long { font-size: 54px; }

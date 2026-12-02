@@ -1,0 +1,158 @@
+# yaml-language-server: $schema=../schemas/storyline.schema.json
+#
+# Offering storyline (BC Mosaic). Prospect and discovery details are FICTIONAL examples.
+# Regenerate the deck after editing: pnpm deck:assemble ra-immunology
+
+id: ra-immunology
+title: Seropositive rheumatoid arthritis, analysed inside a governed environment
+kind: offering
+
+audience:
+  prospect: Example Immunology Pharma (fictional)
+  situation: >-
+    Example Immunology Pharma wants to understand how biologics and JAK inhibitors
+    are used for seropositive rheumatoid arthritis in Finland, Estonia, Spain and
+    Germany. Their legal team will only approve analyses that run inside a governed
+    environment with a full audit trail. IT wants a short procurement route.
+  indication: ra
+  countries: [Finland, Estonia, Spain, Germany]
+  priorities:
+    - Analyses run in a governed environment with an audit trail
+    - Treatment landscape for biologics and JAK inhibitors by country
+    - A cohort size the HEOR team can plan with
+    - A short procurement route
+  buying_group: [governance-dpo, medical-affairs, heor-rwe, it-procurement]
+
+simulator:
+  biomarkers: [{ id: anti-ccp, status: positive }]
+
+duration_minutes: 45
+
+agenda:
+  - id: recap
+    title: Your situation, as we heard it
+    heading: Your situation
+    kind: recap
+    minutes: 2
+    module: modules/common/recap.md
+    talk_track: >-
+      Read back the legal team's condition first: governed environment, full audit
+      trail. Everything else depends on it.
+
+  - id: payoff
+    title: The answer first - what a feasibility answer looks like (synthetic data)
+    heading: Seropositive RA patients, by site
+    kind: payoff
+    minutes: 4
+    module: modules/catalyst/feasibility-payoff.md
+    slide:
+      caption: "[[cap:catalyst-prompt-cohorts]]"
+    talk_track: >-
+      Show the map and the headline number. Point at the label: illustrative,
+      synthetic data.
+
+  - id: governance-proof
+    title: Who ran what, on which data
+    kind: proof
+    persona: governance-dpo
+    minutes: 6
+    module: modules/mosaic/audit-lineage.md
+    talk_track: >-
+      Show the audit trail behind the number on the previous slide. Let legal and the
+      DPO ask their questions; answer from approved claims only.
+
+  - id: medical-affairs-proof
+    title: Biologics and JAK inhibitors, country by country
+    kind: proof
+    persona: medical-affairs
+    minutes: 6
+    module: modules/catalyst/standard-of-care.md
+    slide:
+      caption: Seropositive patients, first-line treatment in the study period.
+    talk_track: >-
+      Compare biologic and JAK shares across countries. Say that these differences are
+      configured in the synthetic data, not observed. Ask what a real study should check.
+
+  - id: heor-proof
+    title: From a plain-language question to a cohort you can defend
+    kind: proof
+    persona: heor-rwe
+    minutes: 5
+    module: modules/catalyst/cohort-prompt.md
+    slide:
+      prompt: >-
+        Adults with rheumatoid arthritis who tested positive for anti-CCP
+        antibodies, in Finland, Estonia, Spain and Germany.
+    talk_track: >-
+      Walk the funnel: testing first, then the result. Untested patients drop out;
+      say so plainly.
+
+  - id: trust
+    title: Partners keep ownership of their data
+    kind: trust
+    minutes: 3
+    module: modules/network/federation.md
+    talk_track: >-
+      One picture: the query travels, results return, data stays with the partner.
+
+  - id: it-proof
+    title: How you would buy it and run it
+    kind: proof
+    persona: it-procurement
+    minutes: 4
+    module: modules/mosaic/deployment.md
+    slide:
+      steps:
+        - { title: "Procure", text: "Confirm your buying route. Marketplace availability is shown above." }
+        - { title: "Review", text: "We propose to include your security review in the scope." }
+        - { title: "Use", text: "Your analysts work inside a governed workspace." }
+    talk_track: >-
+      Confirm the procurement route and the owner of the security review.
+
+  - id: limits
+    title: What this data cannot answer
+    kind: limits
+    minutes: 3
+    module: modules/common/cannot-answer.md
+    slide:
+      limits:
+        - { title: "Real patient numbers today", text: "The demo runs on synthetic data. A scoped study gives real counts." }
+        - { title: "Disease activity", text: "Activity scores are often not recorded in routine data." }
+        - { title: "Switching reasons", text: "Why a patient moved to another treatment is rarely recorded." }
+        - { title: "Causation", text: "Comparing treatments needs a pre-specified study design." }
+      ask: Which of these would block your study?
+    talk_track: >-
+      Disease activity scores are the usual surprise. Raise it before they do.
+
+  - id: next-step
+    title: Proposed next step - a scoped treatment-landscape study
+    kind: next-step
+    minutes: 5
+    module: modules/common/next-step.md
+    slide:
+      steps:
+        - { title: "Scope", text: "Agree countries, treatment definitions and the governance setup." }
+        - { title: "Run", text: "Analysis inside a governed workspace across partner sites that hold relevant data." }
+        - { title: "Read out", text: "Treatment landscape by country where partner sites hold data, counts, and what the data cannot answer." }
+    talk_track: >-
+      Propose the study and the governance setup together. Agree owners and a date.
+
+  - id: architecture
+    title: Architecture (appendix)
+    kind: appendix
+    minutes: 0
+    module: modules/mosaic/architecture.md
+
+next_step:
+  description: Scoped treatment-landscape study for seropositive rheumatoid arthritis.
+  owners:
+    - BC Platforms solutions lead (name TBD)
+    - Example Immunology Pharma medical affairs lead (name TBD)
+  date: TBD - agree in the meeting
+
+prep_checklist:
+  - Ask legal for their governance requirements in writing before the meeting
+  - Open the simulator with this storyline's question and check the treatment chart
+  - Run pnpm claims:check --strict on this storyline and deck
+  - Rehearse the audit-trail slide with someone playing the DPO
+  - Confirm whether they buy through AWS before showing the procurement slide

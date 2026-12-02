@@ -15,7 +15,9 @@ Input: discovery notes (prospect situation, stated priorities, buying group, ind
    - Proof items in the prospect's priority order, exactly one per buying-group persona.
    - Exactly one `trust` and one `limits` item. Main flow ends with `next-step` (owners and date).
    - 6 to 10 main slides (appendix not counted). Architecture goes in an `appendix` item.
-   - Reuse modules from `decks/modules/`. If a new one is needed, create it with `/slide-module`.
+   - Reuse modules from `decks/modules/` (they are generic layouts). Give each item its slide text with `heading:` and `slide:` (prompt, chart_query, caption, limits, steps, values). See `content/storylines/breast-her2.yaml` for every module in use. Quote text with commas inside `{ title: ..., text: ... }`.
+   - Set the storyline's `simulator:` block so the payoff and live charts show the prospect's question. Check the numbers in the hub simulator first.
+   - If a new layout is needed, create it with `/slide-module`.
    - Talk tracks: plain sentences, no figures unless they reference `[[claim:id]]`. Use `TODO-CLAIM` where a fact is missing.
    - Prospect name and details must be what the user gave. If it is an example, label it "(fictional)".
 4. Run `pnpm deck:assemble <id>`, `pnpm content:validate`, `pnpm claims:check`. Fix every error.

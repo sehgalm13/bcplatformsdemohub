@@ -87,6 +87,7 @@ export function lintText(text: string, opts: LintOptions): Issue[] {
   prepare(text).forEach((line, i) => {
     const n = i + 1;
     let scan = line;
+    for (const name of opts.banned.allowed_names) scan = scan.replace(termRe(name), " ");
 
     if (scan.includes("TODO-CLAIM")) {
       add(strict ? "error" : "warning", "todo-claim", "TODO-CLAIM marker: a claim entry is still needed", n);

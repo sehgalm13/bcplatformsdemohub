@@ -36,6 +36,7 @@ agenda:
     kind: recap
     minutes: 2
     module: modules/common/recap.md
+    heading: Your situation
     talk_track: >-
       Read back the study question, target countries and the DPO constraint.
       Ask: did we get this right? Adjust before going further.
@@ -45,6 +46,9 @@ agenda:
     kind: payoff
     minutes: 5
     module: modules/catalyst/feasibility-payoff.md
+    heading: What a feasibility answer looks like
+    slide:
+      caption: "[[cap:catalyst-prompt-cohorts]]"
     talk_track: >-
       Open the feasibility simulator in the hub with the NSCLC preset and the four
       target countries. Point at the label: illustrative, synthetic data. Then say
@@ -56,6 +60,10 @@ agenda:
     persona: heor-rwe
     minutes: 6
     module: modules/catalyst/cohort-prompt.md
+    slide:
+      prompt: >-
+        Adults with advanced EGFR-mutated adenocarcinoma of the lung, diagnosed in
+        the study period, in our target countries.
     talk_track: >-
       Show how the cohort on the payoff screen was defined. Walk the inclusion and
       exclusion criteria concept by concept, so the HEOR lead can map them to the protocol.
@@ -84,6 +92,9 @@ agenda:
     persona: translational
     minutes: 5
     module: modules/catalyst/biomarker.md
+    slide:
+      chart_query: biomarkers=egfr:tested&survivalBy=biomarker:egfr
+      caption: Same cohort, split by EGFR status among tested patients.
     talk_track: >-
       Split the cohort by EGFR status among tested patients and compare survival.
       Same label: illustrative, synthetic data.
@@ -94,6 +105,9 @@ agenda:
     persona: data-science
     minutes: 5
     module: modules/unify/omop-harmonization.md
+    slide:
+      source: ['dx_text: "NSCLC adenocarcinoma"', 'egfr: "positive, exon deletion"']
+      omop: ["condition_occurrence: NSCLC concept", "measurement: EGFR mutation, Detected"]
     talk_track: >-
       Show one source record next to its harmonized OMOP form, then how a completeness
       view would show which sites hold which data (synthetic here).
@@ -103,6 +117,12 @@ agenda:
     kind: limits
     minutes: 3
     module: modules/common/cannot-answer.md
+    slide:
+      limits:
+        - { title: "Real patient numbers today", text: "The demo runs on synthetic data. A scoped study gives real counts." }
+        - { title: "Enrolment", text: "A feasibility count is not an enrolment number. Eligibility still needs protocol-level criteria." }
+        - { title: "Uniform coverage", text: "Sites differ in what they capture. A scoped study's completeness view shows where." }
+        - { title: "Causation", text: "Comparative effectiveness needs a pre-specified study design." }
     talk_track: >-
       Be specific. Name the questions that need a different design or data source.
       This is where trust is won.
@@ -112,6 +132,11 @@ agenda:
     kind: next-step
     minutes: 5
     module: modules/common/next-step.md
+    slide:
+      steps:
+        - { title: "Scope", text: "Agree the protocol synopsis, criteria and countries." }
+        - { title: "Run", text: "Federated feasibility across partner sites that hold relevant data. Data stays with partners." }
+        - { title: "Read out", text: "Counts by site, data completeness, and what the data cannot answer." }
     talk_track: >-
       Propose the scoped feasibility study. Agree owners and dates in the room and
       write them on the slide before the meeting ends.

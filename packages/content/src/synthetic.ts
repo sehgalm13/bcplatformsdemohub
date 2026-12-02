@@ -43,6 +43,8 @@ export const SyntheticConfigSchema = z
             concept_id: z.number().int(),
             prevalence: rate,
             min_age: z.number().int().default(0),
+            /** Restrict to one sex (prevalence then applies within that sex). */
+            sex: z.enum(["F", "M"]).optional(),
             country_multiplier: z.record(z.string(), z.number().positive()).default({}),
             stages: distribution.optional(),
             subtypes: z.object({ name: z.string(), values: distribution }).strict().optional(),
@@ -72,8 +74,8 @@ export const SyntheticConfigSchema = z
                     requires: id.optional(),
                     /** Only for these stages. */
                     stages: z.array(z.string()).optional(),
-                    /** Probability of this treatment among eligible patients still unassigned. */
-                    share: rate,
+                    /** Probability of this treatment among eligible patients still unassigned; may vary by country. */
+                    share: z.union([rate, countryRate]),
                   })
                   .strict(),
               )

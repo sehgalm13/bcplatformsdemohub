@@ -58,7 +58,10 @@
               "translational",
               "governance-dpo",
               "it-procurement",
-              "medical-affairs"
+              "medical-affairs",
+              "partner-research",
+              "partner-dpo",
+              "partner-it"
             ]
           }
         }
@@ -128,6 +131,16 @@
           "default": 0,
           "type": "number",
           "minimum": 0
+        },
+        "min_age": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120
+        },
+        "max_age": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120
         }
       },
       "additionalProperties": false
@@ -175,7 +188,10 @@
               "translational",
               "governance-dpo",
               "it-procurement",
-              "medical-affairs"
+              "medical-affairs",
+              "partner-research",
+              "partner-dpo",
+              "partner-it"
             ]
           },
           "module": {
@@ -184,6 +200,19 @@
           },
           "talk_track": {
             "type": "string"
+          },
+          "heading": {
+            "description": "Slide heading; defaults to title",
+            "type": "string"
+          },
+          "slide": {
+            "default": {},
+            "description": "Values for this slide's module (prompt, chart_query, caption, limits, steps...). All text is claims-linted.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
           }
         },
         "required": [

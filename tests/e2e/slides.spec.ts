@@ -14,7 +14,7 @@ test("decks require sign-in", async ({ request }) => {
 test("signed-in presenter opens the flagship deck and presenter view", async ({ page }) => {
   await signIn(page);
   await page.getByRole("link", { name: "Slides", exact: true }).click();
-  await expect(page.getByTestId("deck-row")).toHaveCount(1);
+  await expect(page.getByTestId("deck-row")).toHaveCount(5);
 
   await page.goto("/decks/flagship/2");
   await expect(page.getByRole("heading", { name: "What a feasibility answer looks like" })).toBeVisible();
@@ -25,6 +25,18 @@ test("signed-in presenter opens the flagship deck and presenter view", async ({ 
 
   await page.goto("/decks/flagship/presenter/1");
   await expect(page.getByText("Read back the study question").first()).toBeVisible();
+});
+
+test("every storyline deck opens with its first slide and live payoff", async ({ page }) => {
+  await signIn(page);
+  for (const deck of ["breast-her2", "t2d-cardiometabolic", "ra-immunology", "supply-side-partner"]) {
+    await page.goto(`/decks/${deck}/1`);
+    await expect(page.getByRole("heading", { name: "Your situation" })).toBeVisible();
+    await page.goto(`/decks/${deck}/2`);
+    const chart = page.frameLocator("iframe.hub-chart").first();
+    await expect(chart.getByTestId("synthetic-label").first()).toBeVisible({ timeout: 20000 });
+    await expect(chart.getByTestId("hero-value")).toHaveText(/^[\d,]+$/);
+  }
 });
 
 test("deck paths cannot escape the deck folder", async ({ page }) => {

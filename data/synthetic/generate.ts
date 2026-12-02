@@ -135,11 +135,12 @@ const periodStart = Date.parse(cfg.study_period.start);
 const periodEnd = Date.parse(cfg.study_period.end);
 const isoDate = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
-function assignTreatment(ind: SyntheticIndication, stage: string | null, positive: Set<string>) {
+function assignTreatment(ind: SyntheticIndication, stage: string | null, positive: Set<string>, country: string) {
   for (const t of ind.treatments) {
     if (t.stages && (!stage || !t.stages.includes(stage))) continue;
     if (t.requires && !positive.has(t.requires)) continue;
-    if (rand() < t.share) return t;
+    const share = typeof t.share === "number" ? t.share : countryRate(t.share, country);
+    if (rand() < share) return t;
   }
   return ind.treatments[ind.treatments.length - 1];
 }
@@ -158,6 +159,7 @@ for (let personId = 1; personId <= cfg.persons; personId++) {
   for (const ind of cfg.indications) {
     const p = ind.prevalence * (ind.country_multiplier[country.code] ?? 1);
     if (rand() >= p) continue;
+    if (ind.sex && ind.sex !== (female ? "F" : "M")) continue;
     const dxMs = periodStart + rand() * (periodEnd - periodStart);
     const dxDate = isoDate(dxMs);
     const dxYear = Number(dxDate.slice(0, 4));
@@ -177,7 +179,7 @@ for (let personId = 1; personId <= cfg.persons; personId++) {
       if (pos) positive.add(b.id);
       csv.measurement.row([++measurementId, personId, b.concept_id, dxDate, pos ? cfg.value_concepts.detected : cfg.value_concepts.not_detected]);
     }
-    const treatment = assignTreatment(ind, stage, positive);
+    const treatment = assignTreatment(ind, stage, positive, country.code);
     if (treatment.id.includes("surgery")) csv.procedure_occurrence.row([++procedureId, personId, treatment.concept_id, dxDate]);
     else csv.drug_exposure.row([++drugId, personId, treatment.concept_id, dxDate]);
 

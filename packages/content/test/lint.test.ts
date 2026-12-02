@@ -87,3 +87,17 @@ test("flagship storyline passes the demo-principle checks", () => {
   const found = checkStoryline(broken, { root }).map((i) => i.rule);
   for (const rule of ["recap-length", "no-overview", "limits"]) assert.ok(found.includes(rule), rule);
 });
+
+test("established names with numbers are not figures", () => {
+  assert.deepEqual(rules("Adults with type 2 diabetes on SGLT2 inhibitors"), []);
+  assert.deepEqual(rules("Type 2 diabetes in 2 countries"), ["error:unreferenced-figure"]);
+});
+
+test("a comma-truncated slide parameter is caught", () => {
+  const root = findRepoRoot();
+  const flagship = structuredClone(loadStorylines(root).find((s) => s.id === "flagship")!);
+  const item = flagship.agenda.find((i) => i.kind === "limits")!;
+  // What YAML produces for { title: A, text: one, two }: an extra key with a null value.
+  item.slide = { limits: [{ title: "A", text: "one", " two": null }] };
+  assert.ok(checkStoryline(flagship, { root }).some((i) => i.rule === "slide-param"));
+});

@@ -71,31 +71,32 @@ export function SiteMap({ result, ratio = 0.5 }: { result: SimulatorResult; rati
               );
             })}
         </g>
-        {/* Country totals beside each cluster */}
-        {result.byCountry.map((c) => {
-          const mine = sites.filter((s) => s.country === c.code);
-          const pts = mine.map((s) => project(s.lon, s.lat)).filter(Boolean) as [number, number][];
-          if (!pts.length) return null;
-          const right = Math.max(...pts.map((p) => p[0]));
-          const left = Math.min(...pts.map((p) => p[0]));
-          // Label to the right of the cluster, or to the left when it would run off the edge.
-          const flip = right + 140 > W;
-          const x = flip ? left - 34 : right + 16;
-          const y = pts.reduce((n, p) => n + p[1], 0) / pts.length;
-          return (
+        {/* Country totals beside each cluster, nudged apart so they never overlap */}
+        {placeLabels(
+          result.byCountry.flatMap((c) => {
+            const pts = sites
+              .filter((s) => s.country === c.code)
+              .map((s) => project(s.lon, s.lat))
+              .filter(Boolean) as [number, number][];
+            if (!pts.length || (c.count.value === 0)) return [];
+            return [{ code: c.code, value: c.count.display, name: c.name, pts }];
+          }),
+          W,
+        ).map((l) => (
+          <g key={l.code}>
+            {l.moved && <line x1={l.ax} y1={l.ay} x2={l.x + (l.flip ? 4 : -4)} y2={l.y} stroke="var(--bc-chart-axis)" strokeWidth={1} />}
             <text
-              key={c.code}
-              x={x}
-              y={y}
-              textAnchor={flip ? "end" : "start"}
+              x={l.x}
+              y={l.y}
+              textAnchor={l.flip ? "end" : "start"}
               dominantBaseline="middle"
               style={{ paintOrder: "stroke", stroke: "var(--bc-chart-surface)", strokeWidth: 4 }}
             >
-              <tspan className="strong">{c.count.display}</tspan>
-              <tspan dx={5}>{c.name}</tspan>
+              <tspan className="strong">{l.value}</tspan>
+              <tspan dx={5}>{l.name}</tspan>
             </text>
-          );
-        })}
+          </g>
+        ))}
       </svg>
       {/* Size legend, outside the map so it never covers a site */}
       <svg viewBox={`0 0 ${W} ${MAX_R * 2 + 22}`} style={{ marginTop: 8 }} aria-hidden="true">
@@ -127,4 +128,43 @@ export function SiteMap({ result, ratio = 0.5 }: { result: SimulatorResult; rati
       />
     </div>
   );
+}
+
+interface LabelIn {
+  code: string;
+  value: string;
+  name: string;
+  pts: [number, number][];
+}
+
+/** Place country labels right of their cluster (left near the edge); shift down until no overlap. */
+function placeLabels(items: LabelIn[], W: number) {
+  const LINE = 16;
+  const placed: { x0: number; x1: number; y: number }[] = [];
+  return items
+    .map((it) => {
+      const right = Math.max(...it.pts.map((p) => p[0]));
+      const left = Math.min(...it.pts.map((p) => p[0]));
+      const cy = it.pts.reduce((n, p) => n + p[1], 0) / it.pts.length;
+      const width = (it.value.length + it.name.length + 1) * 6.8 + 6;
+      const flip = right + width + 40 > W;
+      return { ...it, cy, width, flip, left, right };
+    })
+    // Clusters that sit close together share one label column, right of the whole group.
+    .map((l, _i, all) => {
+      const group = all.filter((o) => !o.flip && !l.flip && Math.abs(o.right - l.right) < 150 && Math.abs(o.cy - l.cy) < 150);
+      const colRight = l.flip ? l.right : Math.max(l.right, ...group.map((o) => o.right));
+      const x = l.flip ? l.left - 34 : colRight + 22;
+      return { ...l, x, ax: l.flip ? l.left - 6 : l.right + 6 };
+    })
+    .sort((a, b) => a.cy - b.cy)
+    .map((l) => {
+      const x0 = l.flip ? l.x - l.width : l.x;
+      const x1 = l.flip ? l.x : l.x + l.width;
+      let y = l.cy;
+      const clash = (yy: number) => placed.some((p) => p.x0 < x1 && x0 < p.x1 && Math.abs(p.y - yy) < LINE);
+      for (let k = 0; k < 12 && clash(y); k++) y += LINE;
+      placed.push({ x0, x1, y });
+      return { code: l.code, value: l.value, name: l.name, x: l.x, y, flip: l.flip, moved: Math.abs(y - l.cy) > 2 || Math.abs(l.x - l.ax) > 24, ax: l.ax, ay: l.cy };
+    });
 }

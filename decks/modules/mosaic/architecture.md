@@ -3,7 +3,9 @@ layout: default
 class: appendix
 ---
 
-# Architecture (appendix)
+<p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
+
+# {{ $frontmatter.heading }}
 
 ```mermaid
 flowchart LR

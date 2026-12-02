@@ -3,12 +3,12 @@ layout: default
 class: trust
 ---
 
-<p class="eyebrow">Trust</p>
+<p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
 
-# Partners keep ownership of their data
+# {{ $frontmatter.heading }}
 
 <div class="fed">
-  <div class="fed-node fed-you">Your research team<span>asks the question</span></div>
+  <div class="fed-node fed-you">{{ $frontmatter.asker ?? "Your research team" }}<span>asks the question</span></div>
   <div class="fed-flow">
     <div class="fed-arrow">query travels →</div>
     <div class="fed-arrow back">← results return</div>

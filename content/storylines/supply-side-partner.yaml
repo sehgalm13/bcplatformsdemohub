@@ -1,0 +1,148 @@
+# yaml-language-server: $schema=../schemas/storyline.schema.json
+#
+# Supply-side storyline: inviting a hospital to join the network as a data partner.
+# Prospect and discovery details are FICTIONAL examples.
+# Most partner benefits still need approved claims: see the TODO-CLAIM markers.
+# Regenerate the deck after editing: pnpm deck:assemble supply-side-partner
+
+id: supply-side-partner
+title: Join the network without giving up control of your data
+kind: supply-side
+
+audience:
+  prospect: Example University Hospital (fictional)
+  situation: >-
+    Example University Hospital wants its clinicians to take part in more
+    international research. Its data protection officer will not allow patient-level
+    data to leave the hospital, and its IT team has little capacity for new systems.
+    The research office wants to know what the hospital would gain.
+  countries: [Finland, Estonia, Spain, Japan, Germany, United Kingdom]
+  indication: t2d
+  priorities:
+    - Patient-level data never leaves the hospital
+    - Clear benefits for the hospital's research
+    - A light load on hospital IT
+  buying_group: [partner-dpo, partner-research, partner-it]
+
+simulator:
+  biomarkers: [{ id: hba1c-high, status: positive }]
+
+duration_minutes: 40
+
+agenda:
+  - id: recap
+    title: Your situation, as we heard it
+    heading: Your situation
+    kind: recap
+    minutes: 2
+    module: modules/common/recap.md
+    talk_track: >-
+      Read back the DPO's condition first. Then the research office's question:
+      what does the hospital gain?
+
+  - id: payoff
+    title: The answer first - how a research question meets partner sites (synthetic data)
+    heading: How a researcher's question reaches sites (synthetic example)
+    kind: payoff
+    minutes: 4
+    module: modules/catalyst/feasibility-payoff.md
+    slide:
+      caption: An example question about adults with type 2 diabetes.
+    talk_track: >-
+      Show how one feasibility question returns counts per site. Point at the label:
+      synthetic sites, not the real network. Their hospital would be one of the
+      circles; patient-level data would stay with them.
+
+  - id: trust
+    title: Partners keep ownership of their data
+    kind: trust
+    minutes: 4
+    module: modules/network/federation.md
+    slide:
+      asker: A life-science research team
+    talk_track: >-
+      This is the DPO's slide. The query travels to the hospital; results return;
+      patient-level data stays. Use the approved claim wording only.
+
+  - id: dpo-proof
+    title: Queries are logged and traceable
+    kind: proof
+    persona: partner-dpo
+    minutes: 5
+    module: modules/mosaic/audit-lineage.md
+    talk_track: >-
+      Show the audit trail. Then say what still needs to be confirmed in writing:
+      who approves which studies run on the hospital's data.
+
+  - id: research-proof
+    title: What the hospital could gain
+    kind: proof
+    persona: partner-research
+    minutes: 6
+    module: modules/network/partner-value.md
+    slide:
+      chart_query: indication=t2d
+      values:
+        - { title: "Research collaborations", text: "TODO-CLAIM: how partners take part in studies that use their data." }
+        - { title: "Visibility", text: "TODO-CLAIM: how partner sites are presented to research sponsors." }
+        - { title: "Return for the hospital", text: "TODO-CLAIM: the partner model and what partners receive." }
+    talk_track: >-
+      Do not improvise numbers or terms here. Every card still needs an approved
+      claim. Say that the partnership terms come in writing.
+
+  - id: it-proof
+    title: From your source systems to federated access
+    kind: proof
+    persona: partner-it
+    minutes: 5
+    module: modules/unify/partner-onboarding.md
+    slide:
+      steps:
+        - { title: "Assess", text: "Map your source systems and the data they hold." }
+        - { title: "Harmonize", text: "Your data is mapped to OMOP. TODO-CLAIM: where harmonization runs." }
+        - { title: "Connect", text: "Federated access only. [[claim:network-data-stays]]." }
+        - { title: "Operate", text: "TODO-CLAIM: support model and ongoing effort for hospital IT." }
+    talk_track: >-
+      Walk one step at a time. Do not estimate effort or timelines without an
+      approved claim; make them part of the assessment.
+
+  - id: limits
+    title: What joining does not change
+    kind: limits
+    minutes: 3
+    module: modules/common/cannot-answer.md
+    slide:
+      limits:
+        - { title: "Your approvals", text: "Who holds consent, legal basis and ethics approvals is confirmed in writing." }
+        - { title: "Data you do not capture", text: "Harmonization maps what exists. It cannot fill gaps in the source systems." }
+        - { title: "Study volume", text: "We cannot promise how many studies will use your data." }
+        - { title: "Clinical workload", text: "Research participation still needs your clinicians' time." }
+      ask: Which of these needs a written answer before you decide?
+    talk_track: >-
+      Honest limits win the DPO and the research director. Do not soften them.
+
+  - id: next-step
+    title: Proposed next step - a data partnership assessment
+    kind: next-step
+    minutes: 5
+    module: modules/common/next-step.md
+    slide:
+      steps:
+        - { title: "Assess", text: "Review source systems, data coverage and governance requirements." }
+        - { title: "Pilot", text: "Harmonize a defined data scope, with the set-up confirmed in writing." }
+        - { title: "Decide", text: "The hospital decides on joining, with the partnership terms in writing." }
+    talk_track: >-
+      Propose the assessment. Agree owners on both sides and a date.
+
+next_step:
+  description: Data partnership assessment with Example University Hospital.
+  owners:
+    - BC Platforms partnerships lead (name TBD)
+    - Example University Hospital research director (name TBD)
+  date: TBD - agree in the meeting
+
+prep_checklist:
+  - Get approved claims for the open claim cards before using this deck externally
+  - Ask the DPO for their conditions in writing before the meeting
+  - Run pnpm claims:check --strict on this storyline and deck
+  - Rehearse the limits slide with someone playing the DPO

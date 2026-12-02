@@ -1,0 +1,143 @@
+# yaml-language-server: $schema=../schemas/storyline.schema.json
+#
+# Offering storyline (BC Unify). Prospect and discovery details are FICTIONAL examples.
+# Regenerate the deck after editing: pnpm deck:assemble t2d-cardiometabolic
+
+id: t2d-cardiometabolic
+title: A lab-rich type 2 diabetes cohort, harmonized and ready for analysis
+kind: offering
+
+audience:
+  prospect: Example Cardiometabolic Pharma (fictional)
+  situation: >-
+    Example Cardiometabolic Pharma is planning real-world studies of adults with
+    type 2 diabetes whose HbA1c is above target. Their data science team has been
+    burned before by sources with missing lab values, so lab completeness matters
+    more than raw size. Medical affairs wants to see how newer agents are used
+    across countries.
+  indication: t2d
+  countries: [Finland, Germany, United Kingdom]
+  priorities:
+    - Lab results that are actually there, site by site
+    - A cohort size that holds up after the lab criteria
+    - How newer glucose-lowering agents are used by country
+  buying_group: [data-science, heor-rwe, medical-affairs]
+
+simulator:
+  min_age: 40
+  max_age: 75
+  biomarkers: [{ id: hba1c-high, status: positive }]
+  data_types: [labs]
+
+duration_minutes: 40
+
+agenda:
+  - id: recap
+    title: Your situation, as we heard it
+    heading: Your situation
+    kind: recap
+    minutes: 2
+    module: modules/common/recap.md
+    talk_track: >-
+      Read back the lab-completeness concern first. It is their main worry; say it
+      in their words.
+
+  - id: payoff
+    title: The answer first - what a feasibility answer looks like (synthetic data)
+    heading: Adults with HbA1c above target and lab results, by site
+    kind: payoff
+    minutes: 4
+    module: modules/catalyst/feasibility-payoff.md
+    slide:
+      caption: "[[cap:catalyst-prompt-cohorts]]"
+    talk_track: >-
+      Show the map, then say the number already includes the lab-results criterion.
+      Point at the label: illustrative, synthetic data.
+
+  - id: data-science-proof
+    title: Harmonized to OMOP, with the gaps in plain view
+    kind: proof
+    persona: data-science
+    minutes: 7
+    module: modules/unify/omop-harmonization.md
+    slide:
+      source: ['diag: "T2DM, poorly controlled"', 'lab: "HbA1c, above target"']
+      omop: ["condition_occurrence: Type 2 diabetes concept", "measurement: HbA1c above target, Detected"]
+    talk_track: >-
+      Show the source record and its OMOP form, then the completeness view. Point at
+      the lab column first: that is the question they came with.
+
+  - id: heor-proof
+    title: From a plain-language question to a cohort you can defend
+    kind: proof
+    persona: heor-rwe
+    minutes: 5
+    module: modules/catalyst/cohort-prompt.md
+    slide:
+      prompt: >-
+        Adults in our target age range with type 2 diabetes, HbA1c above target,
+        and lab results available, in Finland, Germany and the UK.
+    talk_track: >-
+      Walk the funnel. The step to watch is lab results: it shows how much a lab
+      requirement costs in cohort size.
+
+  - id: medical-affairs-proof
+    title: How newer agents are used, country by country
+    kind: proof
+    persona: medical-affairs
+    minutes: 5
+    module: modules/catalyst/standard-of-care.md
+    slide:
+      caption: First-line treatment for the same cohort, before any treatment criterion.
+    talk_track: >-
+      Compare SGLT2 and GLP-1 shares across countries. Say that these differences are
+      configured in the synthetic data, not observed. Ask what a real study should check.
+
+  - id: trust
+    title: Partners keep ownership of their data
+    kind: trust
+    minutes: 3
+    module: modules/network/federation.md
+    talk_track: >-
+      One picture: the query travels, results return, data stays with the partner.
+
+  - id: limits
+    title: What this data cannot answer
+    kind: limits
+    minutes: 3
+    module: modules/common/cannot-answer.md
+    slide:
+      limits:
+        - { title: "Real patient numbers today", text: "The demo runs on synthetic data. A scoped study gives real counts." }
+        - { title: "Labs outside the source systems", text: "Tests done elsewhere may be missing. Completeness shows what each site holds." }
+        - { title: "Adherence", text: "A prescription record does not show whether the medicine was taken." }
+        - { title: "Causation", text: "Comparing agents needs a pre-specified study design." }
+      ask: Which gaps would change your study design?
+    talk_track: >-
+      Lead with labs outside the source systems; it ties back to their main concern.
+
+  - id: next-step
+    title: Proposed next step - a lab-completeness assessment
+    kind: next-step
+    minutes: 5
+    module: modules/common/next-step.md
+    slide:
+      steps:
+        - { title: "Scope", text: "Agree the lab variables, age range and countries." }
+        - { title: "Assess", text: "Completeness and counts per partner site that holds relevant data. Data stays with partners." }
+        - { title: "Decide", text: "Which sites are fit for the study, and what the data cannot answer." }
+    talk_track: >-
+      Propose the assessment. Agree owners and a date before the meeting ends.
+
+next_step:
+  description: Lab-completeness assessment for an adult type 2 diabetes cohort.
+  owners:
+    - BC Platforms data science lead (name TBD)
+    - Example Cardiometabolic Pharma data science lead (name TBD)
+  date: TBD - agree in the meeting
+
+prep_checklist:
+  - Confirm the lab variables that matter most to them
+  - Open the simulator with this storyline's question and check the lab step in the funnel
+  - Run pnpm claims:check --strict on this storyline and deck
+  - Rehearse the completeness slide; expect detailed questions

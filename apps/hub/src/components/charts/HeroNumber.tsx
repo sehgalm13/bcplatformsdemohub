@@ -10,7 +10,7 @@ export function HeroNumber({ result, caption = true }: { result: SimulatorResult
   return (
     <div className="hero" data-testid="hero">
       <SyntheticLabel />
-      <div className="hero-value" data-testid="hero-value">
+      <div className={`hero-value${result.total.display.length > 5 ? " long" : ""}`} data-testid="hero-value">
         {result.total.display}
       </div>
       {caption && (

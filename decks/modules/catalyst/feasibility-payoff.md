@@ -3,10 +3,10 @@ layout: default
 class: payoff
 ---
 
-<p class="eyebrow">The answer first</p>
+<p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
 
-# What a feasibility answer looks like
+# {{ $frontmatter.heading }}
 
-<HubChart chart="payoff" height="400px" />
+<HubChart chart="payoff" :query="$frontmatter.chart_query" height="400px" />
 
-<p class="caption">Sites and countries are synthetic, not the partner network. [[cap:catalyst-prompt-cohorts]]</p>
+<p class="caption">Sites and countries are synthetic, not the partner network. {{ $frontmatter.caption }}</p>

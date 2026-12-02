@@ -5,13 +5,13 @@ import { TableView, TipRow, pct, useTooltip, useWidth } from "./common";
 
 const ROW = 40;
 const BAR = 22;
-const VALUE_W = 120;
+const VALUE_W = 104;
 
 /** Attrition funnel: how each criterion narrows the cohort. Single series, one hue. */
 export function Funnel({ result }: { result: SimulatorResult }) {
   const tip = useTooltip();
   const W = useWidth(tip.ref);
-  const LABEL_W = Math.min(340, Math.round(W * 0.38));
+  const LABEL_W = Math.min(340, Math.round(W * 0.44));
   const steps = result.funnel;
   const first = steps[0]?.count.value ?? 0;
   const plotW = W - LABEL_W - VALUE_W;
@@ -41,7 +41,11 @@ export function Funnel({ result }: { result: SimulatorResult }) {
             >
               <rect x={0} y={i * ROW} width={W} height={ROW} fill="transparent" />
               <text x={LABEL_W - 12} y={y + BAR / 2} textAnchor="end" dominantBaseline="middle" className={i === steps.length - 1 ? "strong" : "ink"}>
-                {fit(s.label, LABEL_W - 16)}
+                {wrap(s.label, LABEL_W - 16).map((line, k, lines) => (
+                  <tspan key={k} x={LABEL_W - 12} dy={k === 0 ? `${-(lines.length - 1) * 0.6}em` : "1.2em"}>
+                    {line}
+                  </tspan>
+                ))}
                 <title>{s.label}</title>
               </text>
               {/* Square at the baseline, 4px rounded data end */}
@@ -71,4 +75,15 @@ export function Funnel({ result }: { result: SimulatorResult }) {
 function fit(label: string, width: number): string {
   const max = Math.floor(width / 6.6);
   return label.length <= max ? label : `${label.slice(0, Math.max(1, max - 1)).trimEnd()}…`;
+}
+
+/** Up to two lines at a word boundary; anything longer is shortened (full text in tooltip and table). */
+function wrap(label: string, width: number): string[] {
+  const max = Math.floor(width / 6.6);
+  if (label.length <= max) return [label];
+  const words = label.split(" ");
+  let first = "";
+  while (words.length && `${first} ${words[0]}`.trim().length <= max) first = `${first} ${words.shift()}`.trim();
+  if (!first) return [fit(label, width)];
+  return [first, fit(words.join(" "), width)];
 }

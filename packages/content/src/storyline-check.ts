@@ -75,6 +75,13 @@ export function checkStoryline(s: Storyline, opts: { root: string; file?: string
       add("error", "one-message", `Module ${item.module} has more than one slide`);
   }
 
+  // Slide parameters: a null value almost always means an unquoted comma in a YAML
+  // flow mapping ({ title: X, text: a, b }) that silently cut the text short.
+  for (const item of agenda) {
+    for (const path of nullPaths(item.slide, `agenda.${item.id}.slide`))
+      add("error", "slide-param", `${path} is empty. Quote text that contains commas.`);
+  }
+
   // Timing.
   const total = agenda.filter((i) => i.kind !== "appendix").reduce((n, i) => n + i.minutes, 0);
   if (total > s.duration_minutes)
@@ -91,9 +98,27 @@ export function storylineProse(s: Storyline): { field: string; text: string }[] 
     ...s.audience.priorities.map((text, i) => ({ field: `audience.priorities[${i}]`, text })),
     ...s.agenda.flatMap((item) => [
       { field: `agenda.${item.id}.title`, text: item.title },
+      { field: `agenda.${item.id}.heading`, text: item.heading ?? "" },
       { field: `agenda.${item.id}.talk_track`, text: item.talk_track ?? "" },
+      ...stringLeaves(item.slide, `agenda.${item.id}.slide`),
     ]),
     { field: "next_step.description", text: s.next_step.description },
     ...s.prep_checklist.map((text, i) => ({ field: `prep_checklist[${i}]`, text })),
   ];
+}
+
+/** Every string inside slide parameters, except chart queries (simulator criteria, not prose). */
+function stringLeaves(value: unknown, field: string): { field: string; text: string }[] {
+  if (typeof value === "string") return field.endsWith("_query") ? [] : [{ field, text: value }];
+  if (Array.isArray(value)) return value.flatMap((v, i) => stringLeaves(v, `${field}[${i}]`));
+  if (value && typeof value === "object")
+    return Object.entries(value).flatMap(([k, v]) => stringLeaves(v, `${field}.${k}`));
+  return [];
+}
+
+function nullPaths(value: unknown, field: string): string[] {
+  if (value === null || value === undefined) return [field];
+  if (Array.isArray(value)) return value.flatMap((v, i) => nullPaths(v, `${field}[${i}]`));
+  if (typeof value === "object") return Object.entries(value).flatMap(([k, v]) => nullPaths(v, `${field}.${k}`));
+  return [];
 }
