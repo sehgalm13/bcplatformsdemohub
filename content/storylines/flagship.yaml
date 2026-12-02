@@ -36,7 +36,7 @@ agenda:
       Ask: did we get this right? Adjust before going further.
 
   - id: payoff
-    title: The answer first - where the patients are
+    title: The answer first - an illustrative feasibility view (synthetic data)
     kind: payoff
     minutes: 5
     module: modules/catalyst/feasibility-payoff.md
@@ -56,13 +56,13 @@ agenda:
       exclusion criteria concept by concept, so the HEOR lead can map them to the protocol.
 
   - id: trust
-    title: The data never leaves the partner
+    title: Partners keep ownership of their data
     kind: trust
     minutes: 4
     module: modules/network/federation.md
     talk_track: >-
-      Explain federation with one picture: the query travels, results come back,
-      patient-level data stays where it is.
+      Explain federation with one picture: data is accessed where it sits and is
+      never physically shared. Use the approved claim wording only.
 
   - id: governance-proof
     title: Who ran what, on which data
@@ -71,8 +71,7 @@ agenda:
     minutes: 5
     module: modules/mosaic/audit-lineage.md
     talk_track: >-
-      Open the audit trail for the analysis behind the payoff. Show lineage from
-      source to result. Let the DPO ask the questions.
+      Show the audit log and lineage for this analysis. Let the DPO ask the questions.
 
   - id: translational-proof
     title: Narrow to the EGFR-mutated subgroup
@@ -85,7 +84,7 @@ agenda:
       Same label: illustrative, synthetic data.
 
   - id: data-science-proof
-    title: Harmonized to OMOP, open to your methods
+    title: Harmonized to OMOP
     kind: proof
     persona: data-science
     minutes: 5

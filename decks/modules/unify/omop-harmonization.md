@@ -3,7 +3,7 @@ layout: two-cols
 class: proof
 ---
 
-# Harmonized to OMOP, open to your methods
+# Harmonized to OMOP
 
 <p class="persona">For data science</p>
 

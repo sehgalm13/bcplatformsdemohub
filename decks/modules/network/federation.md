@@ -3,7 +3,7 @@ layout: default
 class: trust
 ---
 
-# The data never leaves the partner
+# Partners keep ownership of their data
 
 ```mermaid
 flowchart LR

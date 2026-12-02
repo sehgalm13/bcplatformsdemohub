@@ -39,13 +39,13 @@ layout: center
 class: payoff
 ---
 
-# Where the patients are
+# An illustrative feasibility view
 
 <p class="label-synthetic">Illustrative (synthetic data)</p>
 
 Live in the hub: **Feasibility simulator**, indication and countries from your brief.
 
-<p class="caption">Prompt-based cohort building · Federated access to partner data</p>
+<p class="caption">The simulator uses a synthetic extract, not partner data. Prompt-based cohort building</p>
 
 <!--
 Open the feasibility simulator in the hub with the NSCLC preset and the four target countries. Point at the label: illustrative, synthetic data. Then say what the real answer would come from: a scoped feasibility study.
@@ -84,7 +84,7 @@ layout: default
 class: trust
 ---
 
-# The data never leaves the partner
+# Partners keep ownership of their data
 
 ```mermaid
 flowchart LR
@@ -97,7 +97,7 @@ flowchart LR
 <p class="caption">Partners keep ownership; data is accessed, never physically shared</p>
 
 <!--
-Explain federation with one picture: the query travels, results come back, patient-level data stays where it is.
+Explain federation with one picture: data is accessed where it sits and is never physically shared. Use the approved claim wording only.
 -->
 
 ---
@@ -116,7 +116,7 @@ class: proof
 **Live:** open the audit trail for the analysis behind the payoff.
 
 <!--
-Open the audit trail for the analysis behind the payoff. Show lineage from source to result. Let the DPO ask the questions.
+Show the audit log and lineage for this analysis. Let the DPO ask the questions.
 -->
 
 ---
@@ -143,7 +143,7 @@ layout: two-cols
 class: proof
 ---
 
-# Harmonized to OMOP, open to your methods
+# Harmonized to OMOP
 
 <p class="persona">For data science</p>
 
