@@ -26,3 +26,6 @@ decks/.slidev/
 
 # Built decks served by the hub (pnpm decks:build)
 apps/hub/deck-builds/
+
+# TypeScript incremental build cache
+*.tsbuildinfo
