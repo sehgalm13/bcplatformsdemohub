@@ -1,0 +1,70 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { CompletenessHeatmap } from "@/components/charts/CompletenessHeatmap";
+import { Funnel } from "@/components/charts/Funnel";
+import { HeroNumber } from "@/components/charts/HeroNumber";
+import { SiteMap } from "@/components/charts/SiteMap";
+import { SurvivalCurves } from "@/components/charts/SurvivalCurves";
+import { TreatmentBars } from "@/components/charts/TreatmentBars";
+import { SyntheticLabel } from "@/components/charts/common";
+import { requirePresenter } from "@/lib/session";
+import { SimulatorError, runFeasibility } from "@/lib/simulator";
+import { fromSearchParams } from "@/lib/simulator-query";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { robots: { index: false, follow: false } };
+
+const CHARTS = ["payoff", "hero", "map", "funnel", "treatments", "survival", "completeness"] as const;
+type Chart = (typeof CHARTS)[number];
+
+/**
+ * One live chart, no chrome, for slides. Same-origin framing only (see next.config.ts).
+ * Signed-in presenters only, like the rest of the hub.
+ */
+export default async function EmbedPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ chart: string }>;
+  searchParams: Promise<Record<string, string>>;
+}) {
+  await requirePresenter();
+  const { chart } = await params;
+  if (!CHARTS.includes(chart as Chart)) notFound();
+  const q = new URLSearchParams(await searchParams);
+
+  let result;
+  try {
+    result = await runFeasibility(fromSearchParams(q));
+  } catch (e) {
+    if (e instanceof SimulatorError) return <div className="embed issue-error">{e.message}</div>;
+    throw e;
+  }
+  const title = q.get("title");
+  // Height the slide gives the frame, minus the title row and legend.
+  const frame = Number(q.get("ch")) || 0;
+  const chartHeight = frame > 200 ? frame - 96 : undefined;
+
+  return (
+    <div className="embed" data-testid={`embed-${chart}`}>
+      {chart !== "payoff" && chart !== "hero" && (
+        <div className="embed-head">
+          <span className="embed-title">{title ?? (chart === "survival" ? result.survival?.title : "")}</span>
+          <SyntheticLabel />
+        </div>
+      )}
+      {chart === "payoff" && (
+        <div className="embed-payoff">
+          <HeroNumber result={result} />
+          <SiteMap result={result} ratio={0.42} />
+        </div>
+      )}
+      {chart === "hero" && <HeroNumber result={result} />}
+      {chart === "map" && <SiteMap result={result} />}
+      {chart === "funnel" && <Funnel result={result} />}
+      {chart === "treatments" && <TreatmentBars result={result} />}
+      {chart === "survival" && <SurvivalCurves result={result} height={chartHeight} />}
+      {chart === "completeness" && <CompletenessHeatmap result={result} level={q.get("level") === "country" ? "country" : "site"} />}
+    </div>
+  );
+}

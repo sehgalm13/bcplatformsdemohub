@@ -4,6 +4,11 @@ import { parse } from "yaml";
 import { z } from "zod";
 
 const rate = z.number().min(0).max(1);
+const id = z.string().regex(/^[a-z0-9-]+$/);
+/** A rate with an optional per-country override: { default: 0.2, JP: 0.4 }. */
+const countryRate = z.object({ default: rate }).catchall(rate);
+/** Named categories with weights, e.g. { I: 0.2, II: 0.1 }. */
+const distribution = z.record(z.string(), z.number().positive());
 
 export const SyntheticConfigSchema = z
   .object({
@@ -18,42 +23,78 @@ export const SyntheticConfigSchema = z
             code: z.string().regex(/^[A-Z]{2}$/),
             name: z.string(),
             weight: z.number().positive(),
-            sites: z.number().int().positive(),
+            /** One [lat, lon] per synthetic site (city-level, for the map). */
+            sites: z.array(z.tuple([z.number(), z.number()])).min(1),
           })
           .strict(),
       )
       .min(1),
+    data_types: z
+      .array(z.object({ id, name: z.string(), short: z.string().optional(), base: rate }).strict())
+      .min(1)
+      .describe("Share of a site's patients with this data; each site varies around the base"),
+    value_concepts: z.object({ detected: z.number().int(), not_detected: z.number().int() }).strict(),
     indications: z
       .array(
         z
           .object({
-            id: z.string().regex(/^[a-z0-9-]+$/),
+            id,
             name: z.string(),
             concept_id: z.number().int(),
             prevalence: rate,
             min_age: z.number().int().default(0),
             country_multiplier: z.record(z.string(), z.number().positive()).default({}),
+            stages: distribution.optional(),
+            subtypes: z.object({ name: z.string(), values: distribution }).strict().optional(),
             biomarkers: z
               .array(
                 z
                   .object({
-                    id: z.string().regex(/^[a-z0-9-]+$/),
+                    id,
                     name: z.string(),
                     concept_id: z.number().int(),
-                    positive_rate: z.object({ default: rate }).catchall(rate),
+                    tested: countryRate,
+                    positive: countryRate,
+                    /** Multiplies the positive rate for a subtype, e.g. { Squamous: 0.1 }. */
+                    subtype_factor: z.record(z.string(), z.number().min(0)).default({}),
                   })
                   .strict(),
               )
               .default([]),
+            treatments: z
+              .array(
+                z
+                  .object({
+                    id,
+                    name: z.string(),
+                    concept_id: z.number().int(),
+                    /** Only for patients positive for this biomarker. */
+                    requires: id.optional(),
+                    /** Only for these stages. */
+                    stages: z.array(z.string()).optional(),
+                    /** Probability of this treatment among eligible patients still unassigned. */
+                    share: rate,
+                  })
+                  .strict(),
+              )
+              .min(1)
+              .describe("First-line treatment rules, checked in order; the last one is the fallback"),
+            survival: z
+              .object({
+                median_months: z.union([z.number().positive(), distribution]),
+                hazard_ratio: z.record(z.string(), z.number().positive()).default({}),
+              })
+              .strict()
+              .optional(),
           })
           .strict(),
       )
       .min(1),
-    value_concepts: z.object({ detected: z.number().int(), not_detected: z.number().int() }).strict(),
   })
   .strict();
 
 export type SyntheticConfig = z.infer<typeof SyntheticConfigSchema>;
+export type SyntheticIndication = SyntheticConfig["indications"][number];
 
 export function loadSyntheticConfig(root: string): SyntheticConfig {
   const file = path.join(root, "data/synthetic/config.yaml");
@@ -63,3 +104,10 @@ export function loadSyntheticConfig(root: string): SyntheticConfig {
 export function duckdbPath(root: string): string {
   return process.env.DUCKDB_PATH ?? path.join(root, "data/build/omop.duckdb");
 }
+
+/** SQL-safe column name for a config id ("pd-l1" -> "pd_l1"). */
+export function col(id: string): string {
+  return id.replace(/-/g, "_");
+}
+
+export const SITE_NAME = (country: string, n: number) => `Synthetic site ${country}-${n}`;

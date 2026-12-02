@@ -22,7 +22,7 @@
     "content:schemas": "tsx scripts/content-schemas.ts",
     "content:validate": "tsx scripts/content-validate.ts",
     "claims:check": "tsx scripts/claims-check.ts",
-    "test:unit": "tsx --test packages/content/test/*.test.ts",
+    "test:unit": "tsx --test packages/content/test/*.test.ts apps/hub/test/*.test.ts",
     "test:e2e": "playwright test --trace off",
     "typecheck": "tsc -p tsconfig.json --noEmit && pnpm --filter hub typecheck"
   },

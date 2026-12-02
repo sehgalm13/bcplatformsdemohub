@@ -99,16 +99,7 @@ export default async function StorylinePage({ params }: { params: Promise<{ id: 
           </li>
           {indication && (
             <li>
-              Payoff: <Link href={`/simulator?${simulatorPreset(s, c)}`}>open the simulator preset</Link>
-              {indication.biomarkers[0] && (
-                <>
-                  {" "}
-                  ·{" "}
-                  <Link href={`/simulator?${simulatorPreset(s, c, indication.biomarkers[0].id)}`}>
-                    with {indication.biomarkers[0].name}
-                  </Link>
-                </>
-              )}
+              Payoff: <Link href={`/simulator?${simulatorPreset(s, c)}`}>open the simulator with this storyline&apos;s question</Link>
             </li>
           )}
           <li>

@@ -15,6 +15,7 @@ import {
   loadClaims,
   loadPersonas,
   loadStoryline,
+  loadSyntheticConfig,
   type Issue,
 } from "@demo-hub/content";
 import { report } from "./report";
@@ -58,7 +59,7 @@ for (const file of listStorylineFiles(root)) {
 
   if (claims && capabilities && !issues.some((i) => i.rule === "module-missing" && i.file === rel(file))) {
     const deckFile = path.join(root, "decks", `${s.id}.md`);
-    const expected = assembleDeck(s, { root, claims, capabilities });
+    const expected = assembleDeck(s, { root, claims, capabilities, countries: loadSyntheticConfig(root).countries });
     if (!existsSync(deckFile) || readFileSync(deckFile, "utf8") !== expected) {
       issues.push({
         level: "error",

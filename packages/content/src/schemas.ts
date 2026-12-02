@@ -69,6 +69,18 @@ export const StorylineSchema = z
         buying_group: z.array(z.enum(PERSONAS)).min(1),
       })
       .strict(),
+    simulator: z
+      .object({
+        stages: z.array(z.string()).default([]),
+        subtypes: z.array(z.string()).default([]),
+        biomarkers: z.array(z.object({ id: z.string(), status: z.enum(["tested", "positive", "negative"]) }).strict()).default([]),
+        treatment: z.string().optional(),
+        data_types: z.array(z.string()).default([]),
+        min_follow_up: z.number().min(0).default(0),
+      })
+      .strict()
+      .optional()
+      .describe("Feasibility question for the payoff; indication and countries come from audience"),
     duration_minutes: z.number().positive(),
     agenda: z.array(AgendaItemSchema).min(1),
     next_step: z

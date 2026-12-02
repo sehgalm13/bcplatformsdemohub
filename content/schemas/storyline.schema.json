@@ -71,6 +71,67 @@
       ],
       "additionalProperties": false
     },
+    "simulator": {
+      "description": "Feasibility question for the payoff; indication and countries come from audience",
+      "type": "object",
+      "properties": {
+        "stages": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "subtypes": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "biomarkers": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "tested",
+                  "positive",
+                  "negative"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "status"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "treatment": {
+          "type": "string"
+        },
+        "data_types": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "min_follow_up": {
+          "default": 0,
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
     "duration_minutes": {
       "type": "number",
       "exclusiveMinimum": 0

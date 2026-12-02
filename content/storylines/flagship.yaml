@@ -23,6 +23,11 @@ audience:
     - Analysts can work on harmonized data with their own methods
   buying_group: [heor-rwe, governance-dpo, translational, data-science]
 
+simulator:
+  stages: [III, IV]
+  subtypes: [Adenocarcinoma]
+  biomarkers: [{ id: egfr, status: positive }]
+
 duration_minutes: 45
 
 agenda:
@@ -36,7 +41,7 @@ agenda:
       Ask: did we get this right? Adjust before going further.
 
   - id: payoff
-    title: The answer first - an illustrative feasibility view (synthetic data)
+    title: The answer first - what a feasibility answer looks like (synthetic data)
     kind: payoff
     minutes: 5
     module: modules/catalyst/feasibility-payoff.md
@@ -46,7 +51,7 @@ agenda:
       what the real answer would come from: a scoped feasibility study.
 
   - id: heor-proof
-    title: Cohort from a plain-language question
+    title: From a plain-language question to a cohort you can defend
     kind: proof
     persona: heor-rwe
     minutes: 6
@@ -74,24 +79,24 @@ agenda:
       Show the audit log and lineage for this analysis. Let the DPO ask the questions.
 
   - id: translational-proof
-    title: Narrow to the EGFR-mutated subgroup
+    title: Compare a biomarker-defined subgroup
     kind: proof
     persona: translational
     minutes: 5
     module: modules/catalyst/biomarker.md
     talk_track: >-
-      Apply the biomarker filter in the simulator and show the subgroup per country.
+      Split the cohort by EGFR status among tested patients and compare survival.
       Same label: illustrative, synthetic data.
 
   - id: data-science-proof
-    title: Harmonized to OMOP
+    title: Harmonized to OMOP, with the gaps in plain view
     kind: proof
     persona: data-science
     minutes: 5
     module: modules/unify/omop-harmonization.md
     talk_track: >-
-      Show one source record next to its harmonized OMOP form, then a query on the
-      harmonized tables.
+      Show one source record next to its harmonized OMOP form, then how a completeness
+      view would show which sites hold which data (synthetic here).
 
   - id: limits
     title: What this data cannot answer
@@ -118,7 +123,7 @@ agenda:
     module: modules/mosaic/architecture.md
 
 next_step:
-  description: Scoped feasibility study for the external comparator in the target countries.
+  description: Scoped feasibility study for the external comparator.
   owners:
     - BC Platforms solutions lead (name TBD)
     - Example Biotech RWE lead (name TBD)

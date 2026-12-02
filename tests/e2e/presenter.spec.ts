@@ -11,20 +11,34 @@ test("presenter pages and APIs require sign-in", async ({ page, request }) => {
   expect(api.status()).toBe(401);
 });
 
-test("flagship storyline passes checks and links to the simulator preset", async ({ page }) => {
+test("flagship storyline opens its feasibility question in the simulator", async ({ page }) => {
   await signIn(page);
   await page.getByRole("link", { name: /From study question/ }).click();
   await expect(page.getByText("All checks pass.")).toBeVisible();
-  await expect(page.getByText("pnpm deck decks/flagship.md")).toBeVisible();
 
-  await page.getByRole("link", { name: "with EGFR mutation" }).click();
+  await page.getByRole("link", { name: /open the simulator with this storyline/ }).click();
   const result = page.getByTestId("simulator-result");
   await expect(result).toBeVisible();
-  await expect(result.getByTestId("synthetic-label")).toHaveText("Illustrative (synthetic data)");
-  await expect(result).toContainText("EGFR mutation detected");
-  for (const country of ["Finland", "Estonia", "Spain", "Japan"]) {
-    await expect(result.getByRole("cell", { name: country, exact: true })).toBeVisible();
+  await expect(result.getByTestId("synthetic-label").first()).toHaveText("Illustrative (synthetic data)");
+  await expect(result.getByTestId("hero-value")).toHaveText(/^[\d,]+$/);
+  for (const step of ["Stage III or IV", "Histology: Adenocarcinoma", "EGFR mutation detected"]) {
+    await expect(result.locator(".criteria-list")).toContainText(step);
   }
+  // Every chart renders and labels itself as synthetic.
+  for (const title of ["Where the patients are", "How each criterion narrows the cohort", "First-line treatment", "Data completeness by site"]) {
+    await expect(result.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  }
+  expect(await result.getByTestId("synthetic-label").count()).toBeGreaterThanOrEqual(5);
+});
+
+test("changing a criterion re-runs the simulator", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/simulator?indication=nsclc&countries=FI,EE,ES,JP&stages=III,IV");
+  const hero = page.getByTestId("hero-value");
+  const before = await hero.innerText();
+  await page.getByRole("combobox", { name: "EGFR mutation", exact: true }).selectOption("positive");
+  await expect(hero).not.toHaveText(before);
+  await expect(page).toHaveURL(/biomarkers=egfr%3Apositive|biomarkers=egfr:positive/);
 });
 
 test("simulator API always labels results and rejects unknown inputs", async ({ page }) => {
@@ -35,10 +49,32 @@ test("simulator API always labels results and rejects unknown inputs", async ({ 
   expect(ok.status()).toBe(200);
   const body = await ok.json();
   expect(body.label).toBe("Illustrative (synthetic data)");
-  expect(body.rows).toHaveLength(2);
+  expect(body.byCountry).toHaveLength(2);
+  expect(body.funnel[0].count.value).toBeGreaterThan(0);
 
-  const bad = await page.request.post("/api/simulator", {
-    data: { indication: "nsclc", countries: ["FI'; DROP TABLE person; --"] },
-  });
-  expect(bad.status()).toBe(400);
+  for (const bad of [
+    { indication: "nsclc", countries: ["FI'; DROP TABLE person; --"] },
+    { indication: "nsclc", countries: ["FI"], stages: ["V'--"] },
+    { indication: "nsclc", countries: ["FI"], biomarkers: [{ id: "x) OR 1=1 --", status: "positive" }] },
+    { indication: "nsclc", countries: ["FI"], dataTypes: ["genomics; DROP"] },
+  ]) {
+    const res = await page.request.post("/api/simulator", { data: bad });
+    expect(res.status(), JSON.stringify(bad)).toBe(400);
+  }
+});
+
+test("live chart embeds: signed-in only, framable by the hub only", async ({ page, request }) => {
+  const anon = await request.get("/embed/funnel?indication=nsclc&countries=FI", { maxRedirects: 0 });
+  expect(anon.status()).toBeGreaterThanOrEqual(300);
+  expect(anon.status()).toBeLessThan(400);
+
+  await signIn(page);
+  const res = await page.goto("/embed/funnel?indication=nsclc&countries=FI,JP&biomarkers=egfr:positive");
+  expect(res!.headers()["x-frame-options"]).toBe("SAMEORIGIN");
+  expect(res!.headers()["content-security-policy"]).toContain("frame-ancestors 'self'");
+  await expect(page.getByTestId("synthetic-label")).toBeVisible();
+  await expect(page.locator("svg text").filter({ hasText: "EGFR mutation detected" }).first()).toBeVisible();
+
+  const other = await page.goto("/simulator");
+  expect(other!.headers()["x-frame-options"]).toBe("DENY");
 });

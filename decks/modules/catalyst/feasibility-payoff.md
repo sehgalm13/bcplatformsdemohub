@@ -1,12 +1,12 @@
 ---
-layout: center
+layout: default
 class: payoff
 ---
 
-# An illustrative feasibility view
+<p class="eyebrow">The answer first</p>
 
-<p class="label-synthetic">Illustrative (synthetic data)</p>
+# What a feasibility answer looks like
 
-Live in the hub: **Feasibility simulator**, indication and countries from your brief.
+<HubChart chart="payoff" height="400px" />
 
-<p class="caption">The simulator uses a synthetic extract, not partner data. [[cap:catalyst-prompt-cohorts]]</p>
+<p class="caption">Sites and countries are synthetic, not the partner network. [[cap:catalyst-prompt-cohorts]]</p>

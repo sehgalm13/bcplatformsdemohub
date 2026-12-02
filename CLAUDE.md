@@ -70,7 +70,10 @@ Not built yet (paths reserved): guided tours `apps/hub/src/app/(presenter)/tours
 - Node 20+, pnpm workspaces. Next.js + TypeScript for the hub. Slidev for decks.
 - Postgres + Prisma 7 (pg adapter) for accounts, account pages, meeting notes, link tokens and access logs. `docker compose up -d db` for local Postgres; copy `apps/hub/.env.example` to `apps/hub/.env`.
 - Auth.js credentials sign-in against the `Presenter` table (scrypt password hashes, 5 failed attempts lock the account for 15 minutes, 12-hour sessions). Admins manage users at `/admin/users`; new and reset accounts must choose their own password at first sign-in. No SSO.
-- DuckDB for the synthetic OMOP extract used by the feasibility simulator.
+- DuckDB for the synthetic OMOP extract used by the feasibility simulator. `data/synthetic/generate.ts` builds OMOP-shaped tables plus a denormalised `feasibility_cohort` table (stage, subtype, biomarkers, first-line treatment, follow-up and survival, per-site data coverage) from `data/synthetic/config.yaml`. Sites sit at city-level coordinates but are synthetic: never present the map as the partner network.
+- Simulator (`apps/hub/src/lib/simulator.ts`): criteria -> funnel, site map, treatment mix, Kaplan-Meier survival, data completeness. Counts 1-9 show as "<10". Every identifier is checked against the config before it reaches SQL.
+- Charts (`apps/hub/src/components/charts/`) are hand-written SVG following the dataviz rules: validated categorical order and sequential ramp in `tokens.json` (`--bc-chart-*`), tooltips, table views, a synthetic label on every chart. The map uses d3-geo, topojson-client and world-atlas (Natural Earth, public domain).
+- Live charts for slides: `/embed/<chart>?<simulator query>` (payoff, hero, map, funnel, treatments, survival, completeness), framable only by the hub itself. In decks use `<HubChart chart="funnel" query="..." height="340px" />`; the storyline's `simulator:` block sets the shared question.
 
 | Command | What it does |
 |---|---|
@@ -85,7 +88,7 @@ Not built yet (paths reserved): guided tours `apps/hub/src/app/(presenter)/tours
 | `pnpm content:validate` | Validate content, demo principles, and that decks are up to date |
 | `pnpm content:schemas` | Regenerate JSON Schemas after changing `packages/content/src/schemas.ts` |
 | `pnpm claims:check [--strict]` | Figures, claim expiry, TODO-CLAIM, banned terms |
-| `pnpm test:unit` | Unit tests for claims lint and storyline checks |
+| `pnpm test:unit` | Unit tests: claims lint, storyline checks, Kaplan-Meier, simulator query format |
 | `pnpm test:e2e` | Playwright end-to-end checks (needs Postgres; starts the dev server) |
 
 Update this section whenever commands change.

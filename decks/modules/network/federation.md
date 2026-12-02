@@ -3,14 +3,21 @@ layout: default
 class: trust
 ---
 
+<p class="eyebrow">Trust</p>
+
 # Partners keep ownership of their data
 
-```mermaid
-flowchart LR
-  R[Your researcher] -->|query| P1[Partner site A]
-  R -->|query| P2[Partner site B]
-  P1 -->|results| R
-  P2 -->|results| R
-```
+<div class="fed">
+  <div class="fed-node fed-you">Your research team<span>asks the question</span></div>
+  <div class="fed-flow">
+    <div class="fed-arrow">query travels →</div>
+    <div class="fed-arrow back">← results return</div>
+  </div>
+  <div class="fed-sites">
+    <div class="fed-node">Partner site<span>data stays here</span></div>
+    <div class="fed-node">Partner site<span>data stays here</span></div>
+    <div class="fed-node">Partner site<span>data stays here</span></div>
+  </div>
+</div>
 
-<p class="caption">[[claim:network-data-stays]]</p>
+<p class="statement">[[claim:network-data-stays]].</p>

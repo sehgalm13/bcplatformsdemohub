@@ -1,4 +1,5 @@
 import "server-only";
+import { storylineQuery } from "@demo-hub/content";
 import {
   checkStoryline,
   lintText,
@@ -40,14 +41,7 @@ export function storylineIssues(s: Storyline, c: Content): Issue[] {
   return [...structural, ...prose];
 }
 
-/** Map a storyline's audience to a simulator preset query string. */
-export function simulatorPreset(s: Storyline, c: Content, biomarker?: string): string {
-  const codes = c.synthetic.countries
-    .filter((country) => s.audience.countries.includes(country.name))
-    .map((country) => country.code);
-  const q = new URLSearchParams();
-  if (s.audience.indication) q.set("indication", s.audience.indication);
-  if (codes.length) q.set("countries", codes.join(","));
-  if (biomarker) q.set("biomarker", biomarker);
-  return q.toString();
+/** A storyline's feasibility question as a simulator query string (also used by slide embeds). */
+export function simulatorPreset(s: Storyline, c: Content): string {
+  return storylineQuery(s, c.synthetic.countries).toString();
 }

@@ -17,8 +17,11 @@ test("signed-in presenter opens the flagship deck and presenter view", async ({ 
   await expect(page.getByTestId("deck-row")).toHaveCount(1);
 
   await page.goto("/decks/flagship/2");
-  await expect(page.getByText("An illustrative feasibility view")).toBeVisible();
-  await expect(page.getByText("Illustrative (synthetic data)").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What a feasibility answer looks like" })).toBeVisible();
+  // The payoff slide frames the live chart, which carries the synthetic label.
+  const chart = page.frameLocator("iframe.hub-chart").first();
+  await expect(chart.getByTestId("synthetic-label").first()).toBeVisible({ timeout: 20000 });
+  await expect(chart.getByTestId("hero-value")).toHaveText(/^[\d,]+$/);
 
   await page.goto("/decks/flagship/presenter/1");
   await expect(page.getByText("Read back the study question").first()).toBeVisible();

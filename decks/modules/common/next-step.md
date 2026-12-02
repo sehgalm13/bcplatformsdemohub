@@ -3,13 +3,17 @@ layout: default
 class: next-step
 ---
 
-# Proposed next step
+<p class="eyebrow">Proposed next step</p>
 
-<p class="lead">{{ $slidev.configs.nextStep.description }}</p>
+# {{ $slidev.configs.nextStep.description }}
 
-<table>
-  <thead><tr><th>Owner</th></tr></thead>
-  <tbody><tr v-for="o in $slidev.configs.nextStep.owners" :key="o"><td>{{ o }}</td></tr></tbody>
-</table>
+<div class="steps">
+  <div class="step"><span class="step-n">Scope</span>Agree the protocol synopsis, criteria and countries.</div>
+  <div class="step"><span class="step-n">Run</span>Federated feasibility across partner sites that hold relevant data. Data stays with partners.</div>
+  <div class="step"><span class="step-n">Read out</span>Counts by site, data completeness, and what the data cannot answer.</div>
+</div>
 
-<p><strong>Target date:</strong> {{ $slidev.configs.nextStep.date }}</p>
+<div class="owners">
+  <div><span class="muted">Owners</span><span v-for="o in $slidev.configs.nextStep.owners" :key="o" class="owner">{{ o }}</span></div>
+  <div><span class="muted">Target date</span><span class="owner">{{ $slidev.configs.nextStep.date }}</span></div>
+</div>

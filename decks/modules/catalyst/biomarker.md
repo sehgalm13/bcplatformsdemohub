@@ -1,14 +1,12 @@
 ---
-layout: center
+layout: default
 class: proof
 ---
 
-# The EGFR-mutated subgroup
+<p class="eyebrow">For translational science</p>
 
-<p class="persona">For translational science</p>
+# Compare a biomarker-defined subgroup
 
-Same cohort, one more filter. The subgroup is shown per country in the simulator.
+<HubChart chart="survival" query="biomarkers=egfr:tested&survivalBy=biomarker:egfr" height="360px" />
 
-<p class="label-synthetic">Illustrative (synthetic data)</p>
-
-<p class="caption">[[cap:catalyst-biomarker-intelligence]]</p>
+<p class="caption">Same cohort, split by EGFR status among tested patients. [[cap:catalyst-biomarker-intelligence]]</p>

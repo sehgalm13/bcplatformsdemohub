@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { stringify } from "yaml";
 import { splitFrontmatter } from "./load";
+import { storylineQuery } from "./preset";
 import { renderRefs } from "./render";
 import type { Capability, Claim, Storyline } from "./schemas";
 
@@ -12,7 +13,7 @@ import type { Capability, Claim, Storyline } from "./schemas";
  */
 export function assembleDeck(
   s: Storyline,
-  opts: { root: string; claims: Claim[]; capabilities: Capability[] },
+  opts: { root: string; claims: Claim[]; capabilities: Capability[]; countries: { code: string; name: string }[] },
 ): string {
   const headmatter = {
     theme: "default",
@@ -22,6 +23,8 @@ export function assembleDeck(
     situation: s.audience.situation,
     priorities: s.audience.priorities,
     nextStep: s.next_step,
+    // The storyline's feasibility question; <HubChart> slides render it live from the hub.
+    hubQuery: storylineQuery(s, opts.countries).toString(),
     // No third-party font requests; fonts come from the brand tokens.
     fonts: { provider: "none" },
   };

@@ -10,25 +10,28 @@ priorities:
   - Biomarker-defined subgroup (EGFR-mutated)
   - Analysts can work on harmonized data with their own methods
 nextStep:
-  description: Scoped feasibility study for the external comparator in the target countries.
+  description: Scoped feasibility study for the external comparator.
   owners:
     - BC Platforms solutions lead (name TBD)
     - Example Biotech RWE lead (name TBD)
   date: TBD - agree in the meeting
+hubQuery: indication=nsclc&countries=FI%2CEE%2CES%2CJP&stages=III%2CIV&subtypes=Adenocarcinoma&biomarkers=egfr%3Apositive
 fonts:
   provider: none
 layout: default
 class: recap
 ---
 
-# Your situation, as we heard it
+<p class="eyebrow">What we heard</p>
 
-<p class="lead">{{ $slidev.configs.situation }}</p>
+# Your situation
 
-<h3>Your priorities, in your order</h3>
-<ol>
-  <li v-for="p in $slidev.configs.priorities" :key="p">{{ p }}</li>
-</ol>
+<div class="cols cols-recap">
+  <p class="lead">{{ $slidev.configs.situation }}</p>
+  <ol class="priority-list">
+    <li v-for="p in $slidev.configs.priorities" :key="p">{{ p }}</li>
+  </ol>
+</div>
 
 <p class="ask">Did we get this right?</p>
 
@@ -37,45 +40,38 @@ Read back the study question, target countries and the DPO constraint. Ask: did 
 -->
 
 ---
-layout: center
+layout: default
 class: payoff
 ---
 
-# An illustrative feasibility view
+<p class="eyebrow">The answer first</p>
 
-<p class="label-synthetic">Illustrative (synthetic data)</p>
+# What a feasibility answer looks like
 
-Live in the hub: **Feasibility simulator**, indication and countries from your brief.
+<HubChart chart="payoff" height="400px" />
 
-<p class="caption">The simulator uses a synthetic extract, not partner data. Prompt-based cohort building</p>
+<p class="caption">Sites and countries are synthetic, not the partner network. Prompt-based cohort building</p>
 
 <!--
 Open the feasibility simulator in the hub with the NSCLC preset and the four target countries. Point at the label: illustrative, synthetic data. Then say what the real answer would come from: a scoped feasibility study.
 -->
 
 ---
-layout: two-cols
+layout: default
 class: proof
 ---
 
-# From question to cohort
+<p class="eyebrow">For HEOR / RWE</p>
 
-<p class="persona">For HEOR / RWE</p>
+# From a plain-language question to a cohort you can defend
 
-**The question, in plain language**
-
-> Adults with EGFR-mutated non-small cell lung cancer, diagnosed in the study period, in our target countries.
-
-::right::
-
-**The cohort definition behind it**
-
-- Condition: non-small cell lung cancer
-- Biomarker: EGFR mutation detected
-- Age: adults
-- Countries: from your brief
-
-<p class="caption">Prompt-based cohort building</p>
+<div class="cols cols-prompt">
+  <div>
+    <div class="prompt-bubble">Adults with advanced EGFR-mutated adenocarcinoma of the lung, diagnosed in the study period, in our target countries.</div>
+    <p class="caption">Funnel: simulator view on synthetic data. Prompt-based cohort building</p>
+  </div>
+  <HubChart chart="funnel" height="330px" title="How each criterion narrows the cohort" />
+</div>
 
 <!--
 Show how the cohort on the payoff screen was defined. Walk the inclusion and exclusion criteria concept by concept, so the HEOR lead can map them to the protocol.
@@ -86,17 +82,24 @@ layout: default
 class: trust
 ---
 
+<p class="eyebrow">Trust</p>
+
 # Partners keep ownership of their data
 
-```mermaid
-flowchart LR
-  R[Your researcher] -->|query| P1[Partner site A]
-  R -->|query| P2[Partner site B]
-  P1 -->|results| R
-  P2 -->|results| R
-```
+<div class="fed">
+  <div class="fed-node fed-you">Your research team<span>asks the question</span></div>
+  <div class="fed-flow">
+    <div class="fed-arrow">query travels →</div>
+    <div class="fed-arrow back">← results return</div>
+  </div>
+  <div class="fed-sites">
+    <div class="fed-node">Partner site<span>data stays here</span></div>
+    <div class="fed-node">Partner site<span>data stays here</span></div>
+    <div class="fed-node">Partner site<span>data stays here</span></div>
+  </div>
+</div>
 
-<p class="caption">Partners keep ownership; data is accessed, never physically shared</p>
+<p class="statement">Partners keep ownership; data is accessed, never physically shared.</p>
 
 <!--
 Explain federation with one picture: data is accessed where it sits and is never physically shared. Use the approved claim wording only.
@@ -107,71 +110,77 @@ layout: default
 class: proof
 ---
 
+<p class="eyebrow">For governance / DPO</p>
+
 # Who ran what, on which data
 
-<p class="persona">For governance / DPO</p>
+<div class="audit">
+  <div class="audit-row audit-head"><span>Who</span><span>Action</span><span>Data</span><span>Outcome</span></div>
+  <div class="audit-row"><span>RWE analyst</span><span>Cohort defined</span><span>Harmonized NSCLC tables</span><span>Logged</span></div>
+  <div class="audit-row"><span>RWE analyst</span><span>Feasibility counts</span><span>All target sites</span><span>Logged</span></div>
+  <div class="audit-row"><span>Data steward</span><span>Roles assigned</span><span>Workspace</span><span>Logged</span></div>
+  <div class="audit-row"><span>Biostatistician</span><span>Survival analysis</span><span>Cohort, outcomes</span><span>Lineage recorded</span></div>
+</div>
 
-- Audit logging and lineage
-- Role-based access
-- Secure research workspaces
+<p class="label-synthetic">Illustrative (synthetic data)</p>
 
-**Live:** open the audit trail for the analysis behind the payoff.
+<div class="chips-row">
+  <span class="cap-chip">Audit logging and lineage</span>
+  <span class="cap-chip">Role-based access</span>
+  <span class="cap-chip">Secure research workspaces</span>
+</div>
 
 <!--
 Show the audit log and lineage for this analysis. Let the DPO ask the questions.
 -->
 
 ---
-layout: center
+layout: default
 class: proof
 ---
 
-# The EGFR-mutated subgroup
+<p class="eyebrow">For translational science</p>
 
-<p class="persona">For translational science</p>
+# Compare a biomarker-defined subgroup
 
-Same cohort, one more filter. The subgroup is shown per country in the simulator.
+<HubChart chart="survival" query="biomarkers=egfr:tested&survivalBy=biomarker:egfr" height="360px" />
 
-<p class="label-synthetic">Illustrative (synthetic data)</p>
-
-<p class="caption">Biomarker intelligence</p>
+<p class="caption">Same cohort, split by EGFR status among tested patients. Biomarker intelligence</p>
 
 <!--
-Apply the biomarker filter in the simulator and show the subgroup per country. Same label: illustrative, synthetic data.
+Split the cohort by EGFR status among tested patients and compare survival. Same label: illustrative, synthetic data.
 -->
 
 ---
-layout: two-cols
+layout: default
 class: proof
 ---
 
-# Harmonized to OMOP
+<p class="eyebrow">For data science</p>
 
-<p class="persona">For data science</p>
+# Harmonized to OMOP, with the gaps in plain view
 
-**Source record (synthetic)**
-
-```text
-pt_ref: SYN-00042
-dx_text: "NSCLC adenocarcinoma"
-egfr: "positive (exon 19 del)"
-```
-
-::right::
-
-**Harmonized (OMOP CDM, synthetic)**
-
-```text
-person_id: 42
-condition_concept_id: <NSCLC concept>
-measurement_concept_id: <EGFR mutation concept>
-value_as_concept_id: <Detected>
-```
+<div class="cols cols-omop">
+  <div class="omop">
+    <div class="omop-card">
+      <div class="omop-title">Source record (synthetic)</div>
+      <div><code>dx_text</code> "NSCLC adenocarcinoma"</div>
+      <div><code>egfr</code> "positive, exon deletion"</div>
+    </div>
+    <div class="omop-arrow">↓ harmonized</div>
+    <div class="omop-card omop-target">
+      <div class="omop-title">OMOP CDM</div>
+      <div><code>condition_occurrence</code> NSCLC concept</div>
+      <div><code>measurement</code> EGFR mutation · Detected</div>
+    </div>
+  </div>
+  <HubChart chart="completeness" query="level=country" height="260px" title="Share of the cohort with each data type, by country" />
+</div>
 
 <p class="caption">Harmonization to OMOP and other standards</p>
 
 <!--
-Show one source record next to its harmonized OMOP form, then a query on the harmonized tables.
+Show one source record next to its harmonized OMOP form, then how a completeness view would show which sites hold which data (synthetic here).
 -->
 
 ---
@@ -179,12 +188,16 @@ layout: default
 class: limits
 ---
 
+<p class="eyebrow">Honest limits</p>
+
 # What this data cannot answer
 
-- **Today's demo numbers are not real.** They come from a synthetic extract and say nothing about actual patient counts.
-- **A feasibility count is not an enrolment number.** Eligibility still needs protocol-level criteria and, where relevant, chart review.
-- **Coverage differs by partner and country.** Some variables are not captured in every source.
-- **Association is not causation.** Comparative effectiveness needs a pre-specified study design.
+<div class="card-grid">
+  <div class="limit-card"><strong>Real patient numbers today</strong>The demo runs on synthetic data. A scoped study gives real counts.</div>
+  <div class="limit-card"><strong>Enrolment</strong>A feasibility count is not an enrolment number. Eligibility still needs protocol-level criteria.</div>
+  <div class="limit-card"><strong>Uniform coverage</strong>Sites differ in what they capture. A scoped study's completeness view shows where.</div>
+  <div class="limit-card"><strong>Causation</strong>Comparative effectiveness needs a pre-specified study design.</div>
+</div>
 
 <p class="ask">Which of these matter most for your study?</p>
 
@@ -197,16 +210,20 @@ layout: default
 class: next-step
 ---
 
-# Proposed next step
+<p class="eyebrow">Proposed next step</p>
 
-<p class="lead">{{ $slidev.configs.nextStep.description }}</p>
+# {{ $slidev.configs.nextStep.description }}
 
-<table>
-  <thead><tr><th>Owner</th></tr></thead>
-  <tbody><tr v-for="o in $slidev.configs.nextStep.owners" :key="o"><td>{{ o }}</td></tr></tbody>
-</table>
+<div class="steps">
+  <div class="step"><span class="step-n">Scope</span>Agree the protocol synopsis, criteria and countries.</div>
+  <div class="step"><span class="step-n">Run</span>Federated feasibility across partner sites that hold relevant data. Data stays with partners.</div>
+  <div class="step"><span class="step-n">Read out</span>Counts by site, data completeness, and what the data cannot answer.</div>
+</div>
 
-<p><strong>Target date:</strong> {{ $slidev.configs.nextStep.date }}</p>
+<div class="owners">
+  <div><span class="muted">Owners</span><span v-for="o in $slidev.configs.nextStep.owners" :key="o" class="owner">{{ o }}</span></div>
+  <div><span class="muted">Target date</span><span class="owner">{{ $slidev.configs.nextStep.date }}</span></div>
+</div>
 
 <!--
 Propose the scoped feasibility study. Agree owners and dates in the room and write them on the slide before the meeting ends.

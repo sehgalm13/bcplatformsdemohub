@@ -1,22 +1,35 @@
 # Synthetic OMOP cohort configuration. ALL VALUES ARE INVENTED for demo purposes.
 # They are not epidemiological estimates and must never be quoted as facts.
+# Countries and site counts do NOT describe the real partner network; align them with
+# an approved claim before showing the map to prospects as anything but illustrative.
 # Edit with /synthetic-cohort, then run: pnpm data:generate
 #
 # Concept ids >= 2000000000 are local (site-specific) concepts in the OMOP convention,
 # so nothing here depends on a licensed vocabulary.
 
 seed: 20261202
-persons: 80000
-study_period: { start: "2018-01-01", end: "2025-12-31" }
-birth_years: { min: 1930, max: 2004 }
+persons: 2500000
+study_period: { start: "2016-01-01", end: "2025-12-31" }
+birth_years: { min: 1925, max: 2006 }
 
 countries:
-  - { code: FI, name: Finland, weight: 0.10, sites: 2 }
-  - { code: EE, name: Estonia, weight: 0.05, sites: 1 }
-  - { code: ES, name: Spain, weight: 0.20, sites: 3 }
-  - { code: JP, name: Japan, weight: 0.25, sites: 3 }
-  - { code: DE, name: Germany, weight: 0.22, sites: 3 }
-  - { code: GB, name: United Kingdom, weight: 0.18, sites: 2 }
+  # sites: one [lat, lon] per synthetic site, placed at city level for the map.
+  - { code: FI, name: Finland, weight: 0.10, sites: [[60.17, 24.94], [61.50, 23.76], [65.01, 25.47]] }
+  - { code: EE, name: Estonia, weight: 0.05, sites: [[59.44, 24.75], [58.38, 26.72]] }
+  - { code: ES, name: Spain, weight: 0.18, sites: [[40.42, -3.70], [41.39, 2.17], [39.47, -0.38], [37.39, -5.98]] }
+  - { code: JP, name: Japan, weight: 0.24, sites: [[35.68, 139.69], [34.69, 135.50], [35.18, 136.91], [33.59, 130.40]] }
+  - { code: DE, name: Germany, weight: 0.24, sites: [[52.52, 13.40], [48.14, 11.58], [53.55, 9.99], [50.94, 6.96]] }
+  - { code: GB, name: United Kingdom, weight: 0.19, sites: [[51.51, -0.13], [53.48, -2.24], [55.95, -3.19]] }
+
+data_types:
+  - { id: diagnoses, name: Diagnoses, short: Dx, base: 1.0 }
+  - { id: medications, name: Medications, short: Meds, base: 0.9 }
+  - { id: labs, name: Lab results, short: Labs, base: 0.75 }
+  - { id: outcomes, name: Mortality follow-up, short: Mortality, base: 0.8 }
+  - { id: genomics, name: Genomic profiles, short: Genomics, base: 0.4 }
+  - { id: imaging, name: Imaging, short: Imaging, base: 0.3 }
+
+value_concepts: { detected: 2000000901, not_detected: 2000000902 }
 
 indications:
   - id: nsclc
@@ -24,28 +37,69 @@ indications:
     concept_id: 2000000101
     prevalence: 0.015
     min_age: 35
+    country_multiplier: { JP: 1.2 }
+    stages: { I: 0.18, II: 0.10, III: 0.20, IV: 0.52 }
+    subtypes: { name: Histology, values: { Adenocarcinoma: 0.60, Squamous: 0.28, Other: 0.12 } }
     biomarkers:
       - id: egfr
         name: EGFR mutation
         concept_id: 2000000201
-        positive_rate: { default: 0.15, JP: 0.40 }
+        tested: { default: 0.70, JP: 0.90 }
+        positive: { default: 0.15, JP: 0.42 }
+        subtype_factor: { Squamous: 0.1 }
+      - id: alk
+        name: ALK fusion
+        concept_id: 2000000203
+        tested: { default: 0.60 }
+        positive: { default: 0.05 }
+        subtype_factor: { Squamous: 0.1 }
+      - id: pdl1
+        name: PD-L1 high
+        concept_id: 2000000204
+        tested: { default: 0.65 }
+        positive: { default: 0.30 }
+    treatments:
+      - { id: surgery, name: Surgery, concept_id: 2000000300, stages: [I, II], share: 0.80 }
+      - { id: egfr-tki, name: EGFR TKI, concept_id: 2000000301, requires: egfr, share: 0.85 }
+      - { id: alk-tki, name: ALK TKI, concept_id: 2000000302, requires: alk, share: 0.85 }
+      - { id: io-mono, name: Immunotherapy, concept_id: 2000000303, requires: pdl1, share: 0.55 }
+      - { id: chemo-io, name: Chemo-immunotherapy, concept_id: 2000000304, share: 0.50 }
+      - { id: chemo, name: Chemotherapy, concept_id: 2000000305, share: 0.65 }
+      - { id: none, name: No systemic therapy, concept_id: 2000000306, share: 1.0 }
+    survival:
+      median_months: { I: 70, II: 45, III: 22, IV: 11 }
+      hazard_ratio: { surgery: 0.7, egfr-tki: 0.55, alk-tki: 0.5, io-mono: 0.75, chemo-io: 0.8, chemo: 1.0, none: 1.8 }
 
   - id: breast-cancer
     name: Breast cancer
     concept_id: 2000000102
     prevalence: 0.03
     min_age: 25
+    stages: { I: 0.40, II: 0.33, III: 0.17, IV: 0.10 }
     biomarkers:
-      - id: her2
-        name: HER2 overexpression
-        concept_id: 2000000202
-        positive_rate: { default: 0.18 }
+      - { id: hr, name: Hormone receptor, concept_id: 2000000205, tested: { default: 0.92 }, positive: { default: 0.72 } }
+      - { id: her2, name: HER2 overexpression, concept_id: 2000000202, tested: { default: 0.90 }, positive: { default: 0.18 } }
+    treatments:
+      - { id: surgery, name: Surgery, concept_id: 2000000310, stages: [I, II], share: 0.85 }
+      - { id: anti-her2, name: Anti-HER2 therapy, concept_id: 2000000311, requires: her2, share: 0.85 }
+      - { id: endocrine, name: Endocrine therapy, concept_id: 2000000312, requires: hr, share: 0.80 }
+      - { id: chemo, name: Chemotherapy, concept_id: 2000000313, share: 0.70 }
+      - { id: none, name: No systemic therapy, concept_id: 2000000314, share: 1.0 }
+    survival:
+      median_months: { I: 400, II: 220, III: 90, IV: 36 }
+      hazard_ratio: { surgery: 0.8, anti-her2: 0.7, endocrine: 0.8, chemo: 1.0, none: 1.5 }
 
   - id: t2d
     name: Type 2 diabetes
     concept_id: 2000000103
     prevalence: 0.08
     min_age: 18
+    treatments:
+      - { id: metformin, name: Metformin, concept_id: 2000000320, share: 0.62 }
+      - { id: sglt2, name: SGLT2 inhibitor, concept_id: 2000000321, share: 0.35 }
+      - { id: glp1, name: GLP-1 receptor agonist, concept_id: 2000000322, share: 0.40 }
+      - { id: insulin, name: Insulin, concept_id: 2000000323, share: 0.30 }
+      - { id: lifestyle, name: Lifestyle only, concept_id: 2000000324, share: 1.0 }
 
   - id: ra
     name: Rheumatoid arthritis
@@ -53,5 +107,8 @@ indications:
     prevalence: 0.01
     min_age: 18
     country_multiplier: { FI: 1.3 }
-
-value_concepts: { detected: 2000000901, not_detected: 2000000902 }
+    treatments:
+      - { id: csdmard, name: Conventional DMARD, concept_id: 2000000330, share: 0.70 }
+      - { id: biologic, name: Biologic DMARD, concept_id: 2000000331, share: 0.60 }
+      - { id: jak, name: JAK inhibitor, concept_id: 2000000332, share: 0.50 }
+      - { id: other, name: Other or none, concept_id: 2000000333, share: 1.0 }
