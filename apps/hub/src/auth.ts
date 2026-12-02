@@ -1,38 +1,56 @@
 import NextAuth from "next-auth";
-import type { Provider } from "next-auth/providers";
 import Credentials from "next-auth/providers/credentials";
+import { db } from "@/lib/db";
+import { normaliseUsername, verifyPassword } from "@/lib/passwords";
+
+export const MAX_FAILED_LOGINS = 5;
+export const LOCK_MINUTES = 15;
 
 /**
- * Dev-only sign-in stub. Never active in production builds, whatever DEV_LOGIN says.
- * Remove once the company SSO provider is configured below.
+ * Username and password sign-in. Accounts live in the Presenter table and are
+ * managed by admins at /admin/users. Repeated failures lock the account briefly.
  */
-export const devLoginEnabled =
-  process.env.NODE_ENV !== "production" && process.env.DEV_LOGIN === "1";
-
-const providers: Provider[] = [];
-
-if (devLoginEnabled) {
-  providers.push(
+export const { handlers, auth, signIn, signOut } = NextAuth({
+  providers: [
     Credentials({
-      id: "dev",
-      name: "Dev login",
-      credentials: { email: { label: "Email", type: "email" } },
+      id: "password",
+      name: "Username and password",
+      credentials: { username: { label: "Username" }, password: { label: "Password", type: "password" } },
       authorize: async (input) => {
-        const email = String(input?.email ?? "").trim().toLowerCase();
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return null;
-        return { id: email, email, name: email.split("@")[0] };
+        const username = normaliseUsername(String(input?.username ?? ""));
+        const password = String(input?.password ?? "");
+        if (!username || !password) return null;
+
+        const presenter = await db.presenter.findUnique({ where: { username } });
+        if (!presenter || presenter.disabledAt) return null;
+        if (presenter.lockedUntil && presenter.lockedUntil > new Date()) return null;
+
+        if (!(await verifyPassword(password, presenter.passwordHash))) {
+          const failed = presenter.failedLogins + 1;
+          await db.presenter.update({
+            where: { id: presenter.id },
+            data:
+              failed >= MAX_FAILED_LOGINS
+                ? { failedLogins: 0, lockedUntil: new Date(Date.now() + LOCK_MINUTES * 60_000) }
+                : { failedLogins: failed },
+          });
+          return null;
+        }
+
+        await db.presenter.update({
+          where: { id: presenter.id },
+          data: { failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() },
+        });
+        return { id: presenter.id, name: presenter.username };
       },
     }),
-  );
-}
-
-// SSO: add the chosen provider here once decided, e.g.
-//   import MicrosoftEntraID from "next-auth/providers/microsoft-entra-id";
-//   providers.push(MicrosoftEntraID({ ... }));
-// and restrict sign-in to the company tenant/domain in callbacks.signIn.
-
-export const { handlers, auth, signIn, signOut } = NextAuth({
-  providers,
-  session: { strategy: "jwt" },
+  ],
+  session: { strategy: "jwt", maxAge: 12 * 60 * 60 },
   pages: { signIn: "/login" },
+  callbacks: {
+    session: ({ session, token }) => {
+      if (session.user && token.sub) session.user.id = token.sub;
+      return session;
+    },
+  },
 });

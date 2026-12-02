@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { signOut } from "@/auth";
-import { requirePresenter } from "@/lib/session";
+import { requirePresenter, requireSignedIn } from "@/lib/session";
 
 async function doSignOut() {
   "use server";
@@ -9,7 +9,8 @@ async function doSignOut() {
 
 /** Everything under (presenter) is internal and requires sign-in. */
 export default async function PresenterLayout({ children }: { children: React.ReactNode }) {
-  const email = await requirePresenter();
+  await requirePresenter();
+  const me = await requireSignedIn();
   return (
     <>
       <header className="top">
@@ -18,10 +19,15 @@ export default async function PresenterLayout({ children }: { children: React.Re
           <Link href="/">Storylines</Link>
           <Link href="/simulator">Feasibility simulator</Link>
           <Link href="/accounts">Account pages</Link>
+          {me.isAdmin && <Link href="/admin/users">Users</Link>}
         </nav>
-        <span className="who">{email}</span>
+        <Link className="who" href="/password" title="Change password">
+          {me.username}
+        </Link>
         <form action={doSignOut}>
-          <button className="secondary" type="submit">Sign out</button>
+          <button className="secondary" type="submit">
+            Sign out
+          </button>
         </form>
       </header>
       <main>{children}</main>

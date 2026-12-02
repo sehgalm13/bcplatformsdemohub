@@ -8,7 +8,8 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "typecheck": "prisma generate && tsc --noEmit",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "user:bootstrap": "tsx scripts/bootstrap-admin.ts"
   },
   "dependencies": {
     "@demo-hub/content": "workspace:*",

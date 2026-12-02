@@ -1,43 +1,45 @@
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
-import { devLoginEnabled, signIn } from "@/auth";
+import { LOCK_MINUTES, MAX_FAILED_LOGINS, signIn } from "@/auth";
 
-async function devSignIn(formData: FormData) {
+async function passwordSignIn(formData: FormData) {
   "use server";
   try {
-    await signIn("dev", { email: formData.get("email"), redirectTo: "/" });
+    await signIn("password", {
+      username: formData.get("username"),
+      password: formData.get("password"),
+      redirectTo: "/",
+    });
   } catch (e) {
     if (e instanceof AuthError) redirect("/login?error=1");
     throw e;
   }
 }
 
-export default async function LoginPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ error?: string }>;
-}) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
   return (
     <main>
-      <div className="card">
+      <div className="card" style={{ maxWidth: 480, margin: "48px auto" }}>
         <h1>BC Platforms Demo Hub</h1>
-        <p className="muted">Sign in with company SSO.</p>
-        {devLoginEnabled ? (
-          <form action={devSignIn} className="stack">
-            <p className="small issue-warning">
-              Development sign-in. Not available in production. SSO provider not configured yet.
+        <form action={passwordSignIn} className="stack">
+          <label>
+            Username
+            <input name="username" autoComplete="username" required autoFocus />
+          </label>
+          <label>
+            Password
+            <input name="password" type="password" autoComplete="current-password" required />
+          </label>
+          {error && (
+            <p className="issue-error" data-testid="login-error">
+              Wrong username or password. After {MAX_FAILED_LOGINS} failed attempts the account is locked for{" "}
+              {LOCK_MINUTES} minutes.
             </p>
-            <label>
-              Work email
-              <input name="email" type="email" required placeholder="name@example.com" />
-            </label>
-            {error && <p className="issue-error">Enter a valid email address.</p>}
-            <button type="submit">Sign in</button>
-          </form>
-        ) : (
-          <p className="issue-error">No sign-in provider is configured. See src/auth.ts.</p>
-        )}
+          )}
+          <button type="submit">Sign in</button>
+        </form>
+        <p className="muted small">No account? Ask a Demo Hub admin.</p>
       </div>
     </main>
   );

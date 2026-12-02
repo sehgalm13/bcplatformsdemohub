@@ -1,0 +1,13 @@
+node_modules
+**/node_modules
+**/.next
+.git
+data/build
+**/.env
+**/.env.*
+!apps/hub/.env.example
+test-results
+playwright-report
+tests/e2e/.fixtures
+apps/hub/src/generated
+decks/.slidev

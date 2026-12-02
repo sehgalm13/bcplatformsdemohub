@@ -13,11 +13,9 @@ export default defineConfig({
     trace: "off",
   },
   webServer: {
-    // Dev server: the dev sign-in stub is disabled in production builds by design.
     command: `pnpm tokens:build && pnpm --filter hub exec next dev --port ${PORT}`,
     url: `http://localhost:${PORT}/login`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
-    env: { DEV_LOGIN: "1" },
   },
 });

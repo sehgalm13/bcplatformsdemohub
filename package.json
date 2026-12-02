@@ -16,7 +16,7 @@
     "data:generate": "tsx data/synthetic/generate.ts",
     "db:migrate": "pnpm --filter hub exec prisma migrate dev",
     "db:deploy": "pnpm --filter hub exec prisma migrate deploy",
-    "db:seed": "pnpm --filter hub exec tsx prisma/seed.ts",
+    "db:seed": "pnpm --filter hub exec tsx prisma/seed.ts && pnpm --filter hub user:bootstrap",
     "tokens:build": "tsx scripts/build-tokens.ts",
     "content:schemas": "tsx scripts/content-schemas.ts",
     "content:validate": "tsx scripts/content-validate.ts",

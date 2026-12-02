@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { hashPassword } from "../src/lib/passwords";
 import { newLinkToken } from "../src/lib/tokens";
 
 if (process.env.NODE_ENV === "production") throw new Error("Refusing to create fixtures in production");
@@ -16,6 +17,17 @@ export const SENTINEL = "INTERNAL-NOTE-SENTINEL";
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
 
 await db.account.deleteMany({ where: { name: { startsWith: "E2E " } } });
+await db.presenter.deleteMany({ where: { username: { startsWith: "e2e-" } } });
+
+// Test users. Passwords are random per run and only written to the gitignored fixtures file.
+const presenterPassword = `e2e-${Math.random().toString(36).slice(2)}-pw`;
+const adminPassword = `e2e-${Math.random().toString(36).slice(2)}-admin`;
+await db.presenter.create({
+  data: { username: "e2e-presenter", passwordHash: await hashPassword(presenterPassword), mustChangePassword: false, createdBy: "e2e" },
+});
+await db.presenter.create({
+  data: { username: "e2e-admin", passwordHash: await hashPassword(adminPassword), isAdmin: true, mustChangePassword: false, createdBy: "e2e" },
+});
 
 const account = await db.account.create({
   data: {
@@ -58,6 +70,8 @@ const tokens = {
   expired: await make(new Date(Date.now() - day)),
   revoked: await make(new Date(Date.now() + day), new Date()),
   sentinel: SENTINEL,
+  presenterPassword,
+  adminPassword,
 };
 
 const out = path.resolve(import.meta.dirname, "../../../tests/e2e/.fixtures/tokens.json");

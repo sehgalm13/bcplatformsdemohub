@@ -3,7 +3,7 @@
 Internal web app and content library that every BC Platforms presenter (sales, consulting, solutions) uses to prepare, deliver and follow up on customer demos and presentations.
 
 ## Who uses it
-- **Presenters** sign in with company SSO to build a storyline, pull slide modules, run the feasibility simulator and create account pages.
+- **Presenters** sign in with a username and password to build a storyline, pull slide modules, run the feasibility simulator and create account pages.
 - **Prospects** see only their own private account page (leave-behind) through an unguessable, expiring link. They never see internal content.
 
 ## What we demo
@@ -16,7 +16,7 @@ Do not describe BC Insight or BC Rquest as current products. `pnpm claims:check`
 
 ## Non-negotiable rules
 - **Synthetic data only.** Never add, generate from, or reference real patient, partner or customer data. Everything under `data/` is synthetic. Generated files go to `data/build/` (gitignored). Never commit data files.
-- **Every static figure comes from `content/claims/claims.yaml`.** No number, certification, customer name or capability claim may appear in a slide, page or talk track unless it has an entry there with `source`, `owner` and `review_by`. Reference it as `{{claim:<id>}}`. If a claim is missing, write `TODO-CLAIM` and flag it. Do not invent one.
+- **Every static figure comes from `content/claims/claims.yaml`.** No number, certification, customer name or capability claim may appear in a slide, page or talk track unless it has an entry there with `source`, `owner` and `review_by`. Reference it as `[[claim:<id>]]`. If a claim is missing, write `TODO-CLAIM` and flag it. Do not invent one.
 - **Simulator output is the only exemption.** Numbers computed at runtime from the synthetic extract don't need a claim, but must carry the label "Illustrative (synthetic data)". A simulator number copied into a slide is a static figure: it needs the label *and* a claim entry.
 - **Today vs roadmap.** Only show capabilities listed as `status: available` in `content/claims/capabilities.yaml`. Roadmap items need `status: roadmap` and a visible "Roadmap" tag.
 - **Account pages** contain no internal pricing, competitor commentary, meeting notes or other prospects' names. The prospect page renders an allowlist of fields only.
@@ -69,7 +69,7 @@ Not built yet (paths reserved): guided tours `apps/hub/src/app/(presenter)/tours
 ## Stack and commands
 - Node 20+, pnpm workspaces. Next.js + TypeScript for the hub. Slidev for decks.
 - Postgres + Prisma 7 (pg adapter) for accounts, account pages, meeting notes, link tokens and access logs. `docker compose up -d db` for local Postgres; copy `apps/hub/.env.example` to `apps/hub/.env`.
-- Auth.js for presenter sign-in. SSO provider not chosen yet; a credentials stub (`DEV_LOGIN=1`) works only when `NODE_ENV !== "production"`.
+- Auth.js credentials sign-in against the `Presenter` table (scrypt password hashes, 5 failed attempts lock the account for 15 minutes, 12-hour sessions). Admins manage users at `/admin/users`; new and reset accounts must choose their own password at first sign-in. No SSO.
 - DuckDB for the synthetic OMOP extract used by the feasibility simulator.
 
 | Command | What it does |
@@ -79,7 +79,7 @@ Not built yet (paths reserved): guided tours `apps/hub/src/app/(presenter)/tours
 | `pnpm deck <path>` | Run a Slidev deck, e.g. `pnpm deck decks/flagship.md` |
 | `pnpm deck:assemble [id]` | Rebuild `decks/<id>.md` from its storyline (run after editing a storyline, module or claim) |
 | `pnpm data:generate` | Build `data/build/omop.duckdb` (seeded, reproducible) |
-| `pnpm db:migrate` / `pnpm db:seed` | Apply Prisma migrations / seed a fictional demo account |
+| `pnpm db:migrate` / `pnpm db:seed` | Apply Prisma migrations / seed a fictional demo account and the first admin (from `ADMIN_USERNAME`, `ADMIN_INITIAL_PASSWORD`) |
 | `pnpm tokens:build` | Regenerate CSS from `packages/tokens/tokens.json` |
 | `pnpm content:validate` | Validate content, demo principles, and that decks are up to date |
 | `pnpm content:schemas` | Regenerate JSON Schemas after changing `packages/content/src/schemas.ts` |
@@ -88,6 +88,13 @@ Not built yet (paths reserved): guided tours `apps/hub/src/app/(presenter)/tours
 | `pnpm test:e2e` | Playwright end-to-end checks (needs Postgres; starts the dev server) |
 
 Update this section whenever commands change.
+
+## Hosting
+- Render, Frankfurt region, from `render.yaml`: the `Dockerfile` image plus a Postgres database. Pushing to `main` redeploys.
+- The container start (`scripts/start.sh`) runs `prisma migrate deploy`, creates the first admin only if there are no users, then `next start`.
+- Secrets (`AUTH_SECRET`, `DATABASE_URL`, `ADMIN_INITIAL_PASSWORD`) live in Render's environment settings, never in the repo.
+- Content (storylines, claims, modules) ships inside the image, so content changes go live on the next deploy.
+- Decks are not hosted; presenters run `pnpm deck` locally.
 
 ## Brand
 - One token source: `packages/tokens/tokens.json`. Use the generated CSS variables in the hub and Slidev theme. Do not hard-code colours or fonts.

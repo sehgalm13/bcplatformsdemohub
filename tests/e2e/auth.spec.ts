@@ -1,0 +1,50 @@
+import { expect, test } from "@playwright/test";
+import { signIn, signInAs } from "./helpers";
+
+test("wrong password is rejected with a generic message", async ({ page }) => {
+  await signInAs(page, "e2e-presenter", "definitely-not-the-password");
+  await expect(page.getByTestId("login-error")).toBeVisible();
+  await expect(page).toHaveURL(/\/login/);
+});
+
+test("non-admins cannot open user management", async ({ page }) => {
+  await signIn(page);
+  await expect(page.getByRole("link", { name: "Users" })).toHaveCount(0);
+  await page.goto("/admin/users");
+  await expect(page.getByRole("heading", { name: "Storylines" })).toBeVisible();
+});
+
+test("admin adds a user, who must change the temporary password", async ({ page, browser }) => {
+  await signIn(page, "admin");
+  await page.getByRole("link", { name: "Users" }).click();
+  const username = `e2e-new-${Date.now().toString(36)}`;
+  await page.getByLabel("Username").fill(username);
+  await page.getByRole("button", { name: "Add user" }).click();
+  const temp = (await page.getByTestId("temp-password").locator(".link-box").innerText()).trim();
+  expect(temp.length).toBeGreaterThanOrEqual(12);
+
+  const ctx = await browser.newContext();
+  const user = await ctx.newPage();
+  await signInAs(user, username, temp);
+  await expect(user).toHaveURL(/\/password/);
+  await user.goto("/accounts");
+  await expect(user).toHaveURL(/\/password/);
+
+  const newPassword = "a-new-password-for-e2e";
+  await user.getByLabel("Current password").fill(temp);
+  await user.getByLabel(/^New password/).fill(newPassword);
+  await user.getByLabel("Repeat new password").fill(newPassword);
+  await user.getByRole("button", { name: "Save password" }).click();
+  await expect(user.getByRole("heading", { name: "Storylines" })).toBeVisible();
+  await ctx.close();
+
+  // Disabled users can no longer sign in.
+  const row = page.getByTestId("user-row").filter({ hasText: username });
+  await row.getByRole("button", { name: "Disable" }).click();
+  await expect(row).toContainText("Disabled");
+  const ctx2 = await browser.newContext();
+  const again = await ctx2.newPage();
+  await signInAs(again, username, newPassword);
+  await expect(again.getByTestId("login-error")).toBeVisible();
+  await ctx2.close();
+});
