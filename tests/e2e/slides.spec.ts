@@ -34,3 +34,17 @@ test("deck paths cannot escape the deck folder", async ({ page }) => {
   expect(body).not.toContain("AUTH_SECRET");
   expect(body).not.toContain("DATABASE_URL");
 });
+
+test("deck navigation: visible buttons, and arrow keys still work after clicking a live chart", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/decks/flagship/1");
+  await expect(page.locator(".deck-nav")).toContainText("1 / 10");
+  await page.getByRole("button", { name: "Next slide", exact: true }).click();
+  await expect(page).toHaveURL(/\/decks\/flagship\/2$/);
+
+  // Clicking into a framed chart must not trap the keyboard.
+  const chart = page.frameLocator("iframe.hub-chart").first();
+  await chart.locator("svg").first().click();
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(/\/decks\/flagship\/3$/);
+});

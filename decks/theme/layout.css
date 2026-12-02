@@ -157,3 +157,18 @@
 .owners > div { display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; }
 .owners .muted { color: var(--bc-color-muted); min-width: 7rem; }
 .owner { border: 1px solid var(--bc-color-border); border-radius: 999px; padding: 0.15rem 0.8rem; }
+
+/* Always-visible navigation (decks/global-bottom.vue) */
+.deck-nav {
+  position: absolute; right: 1rem; bottom: 0.8rem; z-index: 20;
+  display: flex; align-items: center; gap: 0.4rem;
+  font-family: var(--bc-font-sans); font-size: 0.75rem; color: var(--bc-color-muted);
+  background: var(--bc-color-paper); border: 1px solid var(--bc-color-border);
+  border-radius: 999px; padding: 0.1rem 0.4rem;
+}
+.deck-nav button {
+  border: 0; background: transparent; color: var(--bc-color-ink);
+  font-size: 1.1rem; line-height: 1; padding: 0.1rem 0.4rem; cursor: pointer; border-radius: 999px;
+}
+.deck-nav button:hover:not(:disabled) { background: var(--bc-color-surface); }
+.deck-nav button:disabled { opacity: 0.3; cursor: default; }

@@ -15,7 +15,8 @@ export default async function SlidesPage() {
       <h1>Slides</h1>
       <p className="muted">
         Each storyline&apos;s deck. Open <strong>Presenter view</strong> on your laptop (slides, speaker notes, timer)
-        and <strong>Slides</strong> on the projector. Use the arrow keys to move.
+        and <strong>Slides</strong> on the projector. Move with the arrow keys, the space bar, or the ‹ › buttons at
+        the bottom right of each slide.
       </p>
       <div className="card">
         <table>

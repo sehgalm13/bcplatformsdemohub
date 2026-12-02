@@ -10,6 +10,7 @@ import { SyntheticLabel } from "@/components/charts/common";
 import { requirePresenter } from "@/lib/session";
 import { SimulatorError, runFeasibility } from "@/lib/simulator";
 import { fromSearchParams } from "@/lib/simulator-query";
+import { KeyForwarder } from "./KeyForwarder";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -47,6 +48,7 @@ export default async function EmbedPage({
 
   return (
     <div className="embed" data-testid={`embed-${chart}`}>
+      <KeyForwarder />
       {chart !== "payoff" && chart !== "hero" && (
         <div className="embed-head">
           <span className="embed-title">{title ?? (chart === "survival" ? result.survival?.title : "")}</span>
