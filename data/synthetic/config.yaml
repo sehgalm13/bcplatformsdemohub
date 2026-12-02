@@ -14,12 +14,33 @@ birth_years: { min: 1925, max: 2006 }
 
 countries:
   # sites: one [lat, lon] per synthetic site, placed at city level for the map.
-  - { code: FI, name: Finland, weight: 0.10, sites: [[60.17, 24.94], [61.50, 23.76], [65.01, 25.47]] }
-  - { code: EE, name: Estonia, weight: 0.05, sites: [[59.44, 24.75], [58.38, 26.72]] }
-  - { code: ES, name: Spain, weight: 0.18, sites: [[40.42, -3.70], [41.39, 2.17], [39.47, -0.38], [37.39, -5.98]] }
-  - { code: JP, name: Japan, weight: 0.24, sites: [[35.68, 139.69], [34.69, 135.50], [35.18, 136.91], [33.59, 130.40]] }
-  - { code: DE, name: Germany, weight: 0.24, sites: [[52.52, 13.40], [48.14, 11.58], [53.55, 9.99], [50.94, 6.96]] }
-  - { code: GB, name: United Kingdom, weight: 0.19, sites: [[51.51, -0.13], [53.48, -2.24], [55.95, -3.19]] }
+  # [lat, lon, size] fixes a site's relative size (about 1 = typical hospital). Each country
+  # has three small clinics of very different sizes, so that whatever the question, some
+  # sites fall in the 1-9 range and the map shows how small counts are hidden.
+  - code: FI
+    name: Finland
+    weight: 0.10
+    sites: [[60.17, 24.94], [61.50, 23.76], [65.01, 25.47], [60.45, 22.27, 0.003], [62.24, 25.75, 0.025], [62.89, 27.68, 0.2]]
+  - code: EE
+    name: Estonia
+    weight: 0.05
+    sites: [[59.44, 24.75], [58.38, 26.72], [58.39, 24.50, 0.003], [59.38, 28.19, 0.025], [58.36, 25.59, 0.2]]
+  - code: ES
+    name: Spain
+    weight: 0.18
+    sites: [[40.42, -3.70], [41.39, 2.17], [39.47, -0.38], [37.39, -5.98], [43.26, -2.93, 0.003], [41.65, -0.89, 0.025], [36.72, -4.42, 0.2]]
+  - code: JP
+    name: Japan
+    weight: 0.24
+    sites: [[35.68, 139.69], [34.69, 135.50], [35.18, 136.91], [33.59, 130.40], [43.06, 141.35, 0.003], [38.27, 140.87, 0.025], [34.39, 132.46, 0.2]]
+  - code: DE
+    name: Germany
+    weight: 0.24
+    sites: [[52.52, 13.40], [48.14, 11.58], [53.55, 9.99], [50.94, 6.96], [50.11, 8.68, 0.003], [51.34, 12.37, 0.025], [48.78, 9.18, 0.2]]
+  - code: GB
+    name: United Kingdom
+    weight: 0.19
+    sites: [[51.51, -0.13], [53.48, -2.24], [55.95, -3.19], [52.49, -1.89, 0.003], [51.45, -2.59, 0.025], [55.86, -4.25, 0.2]]
 
 data_types:
   - { id: diagnoses, name: Diagnoses, short: Dx, base: 1.0 }

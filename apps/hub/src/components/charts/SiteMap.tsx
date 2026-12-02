@@ -35,7 +35,7 @@ export function SiteMap({ result, ratio = 0.5 }: { result: SimulatorResult; rati
   }, [sites, height, W]);
 
   const max = Math.max(1, ...sites.map((s) => s.count.value ?? 0));
-  const radius = (v: number | null) => (v === null ? 3 : v === 0 ? 0 : Math.max(4, Math.sqrt(v / max) * MAX_R));
+  const radius = (v: number | null) => (v === null ? 5 : v === 0 ? 0 : Math.max(6, Math.sqrt(v / max) * MAX_R));
   // Two round example sizes (e.g. 100 and 400), smaller first.
   const nice = (v: number) => {
     const p = 10 ** Math.floor(Math.log10(Math.max(1, v)));
@@ -116,8 +116,8 @@ export function SiteMap({ result, ratio = 0.5 }: { result: SimulatorResult; rati
         ))}
         {sites.some((s) => s.count.value === null) && (
           <span className="map-legend-item">
-            <svg width={12} height={12} aria-hidden="true">
-              <circle cx={6} cy={6} r={4} fill="var(--bc-chart-surface)" stroke="var(--bc-chart-series-1)" strokeWidth={2} />
+            <svg width={14} height={14} aria-hidden="true">
+              <circle cx={7} cy={7} r={5} fill="var(--bc-chart-surface)" stroke="var(--bc-chart-series-1)" strokeWidth={2} />
             </svg>
             1 to 9 patients (exact number hidden to protect privacy)
           </span>

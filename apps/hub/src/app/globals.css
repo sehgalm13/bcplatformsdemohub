@@ -208,3 +208,5 @@ button.secondary {
 .chart .map-legend svg { width: auto; display: inline-block; flex: none; overflow: visible; }
 .map-legend-item { white-space: nowrap; }
 .map-legend > span:first-child { flex-basis: 100%; }
+.embed-payoff .map-legend { font-size: 12px; gap: var(--bc-space-1) var(--bc-space-3); margin-top: var(--bc-space-1); }
+.embed-payoff .map-legend > span:first-child { flex-basis: auto; }

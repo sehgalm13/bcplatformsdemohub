@@ -58,7 +58,7 @@ export default async function EmbedPage({
       {chart === "payoff" && (
         <div className="embed-payoff">
           <HeroNumber result={result} />
-          <SiteMap result={result} ratio={0.42} />
+          <SiteMap result={result} ratio={0.36} />
         </div>
       )}
       {chart === "hero" && <HeroNumber result={result} />}

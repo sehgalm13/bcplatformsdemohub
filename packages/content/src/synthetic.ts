@@ -23,8 +23,11 @@ export const SyntheticConfigSchema = z
             code: z.string().regex(/^[A-Z]{2}$/),
             name: z.string(),
             weight: z.number().positive(),
-            /** One [lat, lon] per synthetic site (city-level, for the map). */
-            sites: z.array(z.tuple([z.number(), z.number()])).min(1),
+            /**
+             * One [lat, lon] per synthetic site (city-level, for the map), or [lat, lon, size]
+             * to fix a site's relative size (about 1 is a typical hospital).
+             */
+            sites: z.array(z.union([z.tuple([z.number(), z.number()]), z.tuple([z.number(), z.number(), z.number().positive()])])).min(1),
           })
           .strict(),
       )

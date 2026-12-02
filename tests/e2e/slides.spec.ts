@@ -36,6 +36,8 @@ test("every storyline deck opens with its first slide and live payoff", async ({
     const chart = page.frameLocator("iframe.hub-chart").first();
     await expect(chart.getByTestId("synthetic-label").first()).toBeVisible({ timeout: 20000 });
     await expect(chart.getByTestId("hero-value")).toHaveText(/^[\d,]+$/);
+    // Every payoff map shows some small sites and explains them.
+    await expect(chart.getByText("1 to 9 patients (exact number hidden to protect privacy)")).toBeVisible();
   }
 });
 

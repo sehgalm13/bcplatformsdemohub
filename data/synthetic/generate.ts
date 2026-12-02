@@ -116,7 +116,7 @@ let siteId = 0;
 cfg.countries.forEach((c, i) => {
   const locationId = i + 1;
   csv.location.row([locationId, c.code, c.name]);
-  const sites: Site[] = c.sites.map(([lat, lon], n) => {
+  const sites: Site[] = c.sites.map(([lat, lon, size], n) => {
     siteId++;
     csv.care_site.row([siteId, SITE_NAME(c.code, n + 1), locationId, c.code, lat, lon]);
     const coverage: Record<string, number> = {};
@@ -125,7 +125,8 @@ cfg.countries.forEach((c, i) => {
       coverage[d.id] = d.base >= 1 ? 1 : Math.min(1, Math.max(0.02, d.base * (0.45 + 1.1 * rand())));
       csv.site_data_coverage.row([siteId, d.id, coverage[d.id].toFixed(3)]);
     }
-    return { id: siteId, country: c.code, weight: 0.4 + rand() * 1.2, coverage };
+    const typical = 0.4 + rand() * 1.2;
+    return { id: siteId, country: c.code, weight: size ?? typical, coverage };
   });
   sitesByCountry.set(c.code, sites);
 });
