@@ -2,6 +2,7 @@
 #
 # Flagship storyline. Prospect and discovery details are FICTIONAL examples.
 # Regenerate the deck after editing: pnpm deck:assemble flagship
+# Quote any text that contains ": " or a comma inside { } entries.
 
 id: flagship
 title: From study question to feasible cohort, without moving the data
@@ -30,32 +31,61 @@ simulator:
 
 duration_minutes: 45
 
+discovery_questions:
+  - Which countries are in scope, and in what order of priority?
+  - How does the protocol synopsis define the comparator population?
+  - What has the DPO already approved or ruled out?
+  - Who from the buying group will attend, and who decides?
+  - Which analysis tools does the data science team use today?
+
 agenda:
   - id: recap
     title: Your situation, as we heard it
+    heading: Your situation
     kind: recap
     minutes: 2
     module: modules/common/recap.md
-    heading: Your situation
-    talk_track: >-
-      Read back the study question, target countries and the DPO constraint.
-      Ask: did we get this right? Adjust before going further.
+    talk_track: Confirm the situation and the order of priorities before showing anything.
+    demo:
+      say: "Before we show anything, let us check that we understood your situation."
+      show:
+        - "Read the situation aloud, then each priority in order."
+        - "Pause on the DPO condition. It shapes everything that follows."
+      ask: "Did we get this right, and is the order of priorities still the same?"
+      if_asked:
+        - q: "Can we skip ahead to the numbers?"
+          a: "Yes. The next slide is the answer. The rest explains how we got there."
+      transition: "Here is what an answer to your first priority looks like."
 
   - id: payoff
-    title: The answer first - what a feasibility answer looks like (synthetic data)
+    title: Where the patients are, by site (synthetic example)
+    heading: What a feasibility answer looks like
     kind: payoff
     minutes: 5
     module: modules/catalyst/feasibility-payoff.md
-    heading: What a feasibility answer looks like
     slide:
       caption: "[[cap:catalyst-prompt-cohorts]]"
-    talk_track: >-
-      Open the feasibility simulator in the hub with the NSCLC preset and the four
-      target countries. Point at the label: illustrative, synthetic data. Then say
-      what the real answer would come from: a scoped feasibility study.
+    talk_track: Lead with the answer. Make the synthetic label and the hidden small counts explicit.
+    demo:
+      say: "This is what a feasibility answer looks like for your question, before any workflow."
+      show:
+        - "Point at the label first: illustrative, synthetic data."
+        - "Read the headline number, then the country totals beside the map."
+        - "Point at a hollow circle: a site whose small count is hidden to protect privacy."
+        - "For a what-if question, click Open in simulator and change one criterion live."
+      ask: "If this were your real data, which country would you look at first?"
+      if_asked:
+        - q: "Are these real patient numbers?"
+          a: "No. They come from a synthetic extract. Real counts come from a scoped feasibility study across partner sites."
+        - q: "Are these your actual partner sites?"
+          a: "No. Sites and countries here are synthetic. Which partners hold relevant data is part of the scoped study."
+        - q: "Why are some circles hollow?"
+          a: "Those sites have a small number of matching patients. Small counts are hidden to reduce the risk of re-identification."
+      transition: "So how do we get from your question to this number?"
 
   - id: heor-proof
-    title: From a plain-language question to a cohort you can defend
+    title: From a plain-language question to a defensible cohort
+    heading: From a plain-language question to a cohort you can defend
     kind: proof
     persona: heor-rwe
     minutes: 6
@@ -64,18 +94,43 @@ agenda:
       prompt: >-
         Adults with advanced EGFR-mutated adenocarcinoma of the lung, diagnosed in
         the study period, in our target countries.
-    talk_track: >-
-      Show how the cohort on the payoff screen was defined. Walk the inclusion and
-      exclusion criteria concept by concept, so the HEOR lead can map them to the protocol.
+    talk_track: Show the question in plain language and the cohort definition behind it, step by step.
+    demo:
+      say: "This is the question in plain language, and the cohort definition behind it."
+      show:
+        - "Read the prompt aloud."
+        - "Walk the funnel from top to bottom: stage, histology, EGFR testing, EGFR result."
+        - "Stop on the testing step. Untested patients cannot be classified, and the funnel shows what that costs."
+      ask: "Which of these criteria would your protocol define differently?"
+      if_asked:
+        - q: "Can we add our own inclusion criteria?"
+          a: "In the simulator, yes. Click Open in simulator and add a criterion live. In a real study the definition is agreed with you during scoping."
+        - q: "How is a concept like EGFR mutation mapped?"
+          a: "Through harmonization to OMOP. The data science slide shows a record before and after."
+        - q: "What about the study period?"
+          a: "The synthetic data covers a fixed period. A real study sets the window with you."
+      transition: "Before the numbers go any further, here is where the data actually sits."
 
   - id: trust
     title: Partners keep ownership of their data
     kind: trust
     minutes: 4
     module: modules/network/federation.md
-    talk_track: >-
-      Explain federation with one picture: data is accessed where it sits and is
-      never physically shared. Use the approved claim wording only.
+    talk_track: Answer the DPO condition with one picture and the approved wording.
+    demo:
+      say: "Your DPO's condition is the design principle here."
+      show:
+        - "Follow the arrows: the query travels to the partner site and results return."
+        - "Read the statement at the bottom. It is our approved wording."
+      ask: "Is this what your DPO needs to see?"
+      if_asked:
+        - q: "Does any patient-level data leave the partner?"
+          a: "[[claim:network-data-stays]]."
+        - q: "What exactly comes back to us?"
+          a: "We will confirm the output controls for your study in writing."
+        - q: "Which legal basis applies?"
+          a: "That depends on the partner and the country. It is part of the scoped study."
+      transition: "Your DPO will also want to know who did what. That is next."
 
   - id: governance-proof
     title: Who ran what, on which data
@@ -83,11 +138,24 @@ agenda:
     persona: governance-dpo
     minutes: 5
     module: modules/mosaic/audit-lineage.md
-    talk_track: >-
-      Show the audit log and lineage for this analysis. Let the DPO ask the questions.
+    talk_track: Show the audit trail behind the payoff and let the DPO lead the questions.
+    demo:
+      say: "Here is the trail behind the number you saw at the start."
+      show:
+        - "Read one row across: who, what action, on which data, the outcome."
+        - "Point at the label: this is an illustrative mock-up with synthetic entries."
+        - "Point at the three capability tags under the table."
+      ask: "What would your DPO want to see in this trail that is not here?"
+      if_asked:
+        - q: "Can our DPO see the audit log directly?"
+          a: "We will confirm who can see the audit log, and how, in writing."
+        - q: "Is this the real product screen?"
+          a: "No. It is an illustrative mock-up. We can arrange a walkthrough of the environment in a follow-up session."
+      transition: "Now to your third priority: the EGFR-mutated subgroup."
 
   - id: translational-proof
-    title: Compare a biomarker-defined subgroup
+    title: Comparing the EGFR-mutated subgroup
+    heading: Compare a biomarker-defined subgroup
     kind: proof
     persona: translational
     minutes: 5
@@ -95,12 +163,26 @@ agenda:
     slide:
       chart_query: biomarkers=egfr:tested&survivalBy=biomarker:egfr
       caption: Same cohort, split by EGFR status among tested patients.
-    talk_track: >-
-      Split the cohort by EGFR status among tested patients and compare survival.
-      Same label: illustrative, synthetic data.
+    talk_track: Split the cohort by EGFR status and compare survival, with the synthetic label in view.
+    demo:
+      say: "Same cohort, one more split: EGFR status among tested patients."
+      show:
+        - "Point at the label: illustrative, synthetic data."
+        - "Compare the two curves, then the medians in the legend."
+        - "Hover over a curve to read survival at that month."
+      ask: "Which subgroup would you want to examine next?"
+      if_asked:
+        - q: "Is this a treatment effect?"
+          a: "No. It compares groups. A treatment effect needs a pre-specified study design."
+        - q: "Why do the groups differ?"
+          a: "The synthetic data is set up so that groups differ, to show how the comparison works. It is not a finding."
+        - q: "Can we split by another biomarker?"
+          a: "Yes. Click Open in simulator and pick another biomarker under Compare by."
+      transition: "All of this depends on harmonized data. Here is what that means."
 
   - id: data-science-proof
-    title: Harmonized to OMOP, with the gaps in plain view
+    title: Harmonized data, with the gaps in plain view
+    heading: Harmonized to OMOP, with the gaps in plain view
     kind: proof
     persona: data-science
     minutes: 5
@@ -108,9 +190,20 @@ agenda:
     slide:
       source: ['dx_text: "NSCLC adenocarcinoma"', 'egfr: "positive, exon deletion"']
       omop: ["condition_occurrence: NSCLC concept", "measurement: EGFR mutation, Detected"]
-    talk_track: >-
-      Show one source record next to its harmonized OMOP form, then how a completeness
-      view would show which sites hold which data (synthetic here).
+    talk_track: Show one record before and after harmonization, then which data each country holds.
+    demo:
+      say: "This is one synthetic source record, and the same record after harmonization."
+      show:
+        - "Read the source lines, then the OMOP lines below them."
+        - "Move to the completeness view: share of the cohort with each data type, by country."
+        - "Point at the lightest cell and say what it would mean for a study."
+      ask: "Which data type matters most for your analysis plan?"
+      if_asked:
+        - q: "Can our analysts use their own methods and code?"
+          a: "We will confirm the analysis options for your team in writing. Today you see the harmonized data they would work on."
+        - q: "How good is the mapping?"
+          a: "Mapping quality is part of the scoped study read-out. We do not quote accuracy figures without a source."
+      transition: "Before we propose a next step, here is what this data cannot answer."
 
   - id: limits
     title: What this data cannot answer
@@ -123,12 +216,20 @@ agenda:
         - { title: "Enrolment", text: "A feasibility count is not an enrolment number. Eligibility still needs protocol-level criteria." }
         - { title: "Uniform coverage", text: "Sites differ in what they capture. A scoped study's completeness view shows where." }
         - { title: "Causation", text: "Comparative effectiveness needs a pre-specified study design." }
-    talk_track: >-
-      Be specific. Name the questions that need a different design or data source.
-      This is where trust is won.
+    talk_track: Name the limits plainly. This is where trust is won.
+    demo:
+      say: "Here is where this data stops."
+      show:
+        - "Read each card in one sentence."
+        - "Stop on the card that matches their biggest risk."
+      ask: "Which of these matter most for your study?"
+      if_asked:
+        - q: "So what can we rely on?"
+          a: "The questions the data fits. The scoped study shows which those are, site by site."
+      transition: "That leads straight to the next step."
 
   - id: next-step
-    title: Proposed next step - a scoped feasibility study
+    title: "Proposed next step: a scoped feasibility study"
     kind: next-step
     minutes: 5
     module: modules/common/next-step.md
@@ -137,15 +238,25 @@ agenda:
         - { title: "Scope", text: "Agree the protocol synopsis, criteria and countries." }
         - { title: "Run", text: "Federated feasibility across partner sites that hold relevant data. Data stays with partners." }
         - { title: "Read out", text: "Counts by site, data completeness, and what the data cannot answer." }
-    talk_track: >-
-      Propose the scoped feasibility study. Agree owners and dates in the room and
-      write them on the slide before the meeting ends.
+    talk_track: Propose the study and agree owners and a date in the room.
+    demo:
+      say: "We propose a scoped feasibility study, in three steps, with owners on both sides."
+      show:
+        - "Walk scope, run and read out."
+        - "Agree the owners and the date with them, and note them on the account page afterwards."
+      ask: "Who on your side owns this, and when should we meet next?"
+      if_asked:
+        - q: "What does it cost?"
+          a: "We will send a proposal after this meeting. Pricing is not part of this deck."
+        - q: "How long does it take?"
+          a: "The proposal will include a timeline once the scope is agreed."
 
   - id: architecture
     title: Architecture (appendix)
     kind: appendix
     minutes: 0
     module: modules/mosaic/architecture.md
+    talk_track: Only if asked. The diagram still needs review by solutions architecture.
 
 next_step:
   description: Scoped feasibility study for the external comparator.
@@ -155,8 +266,20 @@ next_step:
   date: TBD - agree in the meeting
 
 prep_checklist:
-  - Confirm discovery notes with the account owner
-  - Run pnpm data:generate and check the NSCLC preset in the simulator
-  - Run pnpm claims:check --strict on this storyline and deck
+  - Confirm the discovery answers with the account owner
+  - Open the deck from the Slides page and click through it once
+  - Open the simulator from this page and check that the numbers load
   - Rehearse the payoff and limits slides out loud
-  - Prepare the account page draft with next steps left blank for the meeting
+  - Draft the account page from the leave-behind below; leave dates open for the meeting
+
+leave_behind:
+  headline: From study question to feasible cohort, without moving the data
+  summary: >-
+    You are planning a real-world external comparator for EGFR-mutated non-small
+    cell lung cancer, and patient-level data must stay with data partners. We showed
+    what a feasibility answer looks like on synthetic data, how the cohort is defined
+    step by step, how federation keeps data with partners, and what this data cannot
+    answer.
+  next_steps:
+    - { action: "Scoped feasibility study proposal", owner: "BC Platforms solutions lead", date: "TBD" }
+    - { action: "Share the protocol synopsis and target countries", owner: "Example Biotech RWE lead", date: "TBD" }

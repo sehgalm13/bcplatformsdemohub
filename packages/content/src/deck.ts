@@ -43,7 +43,8 @@ export function assembleDeck(
         ...(params as object),
       };
       const rendered = renderRefs(body.trim(), { ...opts, html: true });
-      const notes = item.talk_track ? `\n\n<!--\n${item.talk_track.trim()}\n-->` : "";
+      const noteText = speakerNotes(item, opts);
+      const notes = noteText ? `\n\n<!--\n${noteText}\n-->` : "";
       return `---\n${stringify(fm, { lineWidth: 0 })}---\n\n${rendered}${notes}\n`;
     });
 
@@ -70,4 +71,21 @@ function renderParams(value: unknown, opts: { claims: Claim[]; capabilities: Cap
   if (value && typeof value === "object")
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, renderParams(v, opts)]));
   return value;
+}
+
+/** Speaker notes: the talk track plus the structured demo notes, as Markdown (Slidev renders it). */
+function speakerNotes(item: AgendaItem, opts: { claims: Claim[]; capabilities: Capability[] }): string {
+  const r = (t: string) => renderRefs(t.trim(), { ...opts, html: false }).replace(/-->/g, "→");
+  const parts: string[] = [];
+  const d = item.demo;
+  if (d) {
+    parts.push(`**Say:** ${r(d.say)}`);
+    if (d.show.length) parts.push(`**Show:**\n${d.show.map((x) => `- ${r(x)}`).join("\n")}`);
+    if (d.ask) parts.push(`**Ask:** ${r(d.ask)}`);
+    if (d.if_asked.length) parts.push(`**If asked:**\n${d.if_asked.map((x) => `- *${r(x.q)}* ${r(x.a)}`).join("\n")}`);
+    if (d.transition) parts.push(`**Next:** ${r(d.transition)}`);
+  } else if (item.talk_track) {
+    parts.push(r(item.talk_track));
+  }
+  return parts.join("\n\n");
 }

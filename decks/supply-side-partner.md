@@ -37,13 +37,24 @@ eyebrow: What we heard
 <p class="ask">Did we get this right?</p>
 
 <!--
-Read back the DPO's condition first. Then the research office's question: what does the hospital gain?
+**Say:** We heard three conditions, and the DPO's comes first.
+
+**Show:**
+- Read the situation, then the three priorities in order.
+- Name the research office's question out loud: what would the hospital gain?
+
+**Ask:** Did we get the order right?
+
+**If asked:**
+- *Is this a sales pitch?* It is an invitation to assess a partnership. The hospital decides whether to join, and the terms come in writing.
+
+**Next:** First, what a researcher's question looks like when it reaches partner sites.
 -->
 
 ---
 layout: default
 class: payoff
-heading: How a researcher's question reaches sites (synthetic example)
+heading: How a research question reaches sites
 eyebrow: The answer first
 caption: An example question about adults with type 2 diabetes.
 ---
@@ -52,12 +63,25 @@ caption: An example question about adults with type 2 diabetes.
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="payoff" :query="$frontmatter.chart_query" height="400px" />
+<HubChart chart="payoff" :query="$frontmatter.chart_query" height="345px" />
 
 <p class="caption">Sites and countries are synthetic, not the partner network. {{ $frontmatter.caption }}</p>
 
 <!--
-Show how one feasibility question returns counts per site. Point at the label: synthetic sites, not the real network. Their hospital would be one of the circles; patient-level data would stay with them.
+**Say:** This is what happens when a researcher asks a feasibility question across sites.
+
+**Show:**
+- Point at the label: illustrative, synthetic data. These are not real hospitals.
+- Explain that each circle is a site that received the same question.
+- Point at a hollow circle: small counts are hidden to reduce the risk of re-identification.
+
+**Ask:** Would your clinicians want to see questions like this?
+
+**If asked:**
+- *Are these real hospitals?* No. Sites and countries here are synthetic.
+- *Would researchers see our patient records?* No. Partners keep ownership; data is accessed, never physically shared.
+
+**Next:** That leads to your DPO's first question: where does the data go?
 -->
 
 ---
@@ -88,13 +112,25 @@ asker: A life-science research team
 <p class="statement">Partners keep ownership; data is accessed, never physically shared.</p>
 
 <!--
-This is the DPO's slide. The query travels to the hospital; results return; patient-level data stays. Use the approved claim wording only.
+**Say:** This is the core of the model, and the DPO's slide.
+
+**Show:**
+- Follow the arrows: the query travels to the hospital, results return.
+- Read the statement at the bottom. It is our approved wording.
+
+**Ask:** What would your DPO need in writing about this model?
+
+**If asked:**
+- *Who approves which queries run on our data?* We will confirm the approval model for partners in writing.
+- *Which legal basis applies?* We will confirm who holds the legal basis in writing. It is also on the limits slide.
+
+**Next:** Next, how the DPO can see what ran on the hospital's data.
 -->
 
 ---
 layout: default
 class: proof
-heading: Queries are logged and traceable
+heading: Audit logging and lineage in BC Mosaic
 eyebrow: For your DPO
 ---
 
@@ -119,7 +155,18 @@ eyebrow: For your DPO
 </div>
 
 <!--
-Show the audit trail. Then say what still needs to be confirmed in writing: who approves which studies run on the hospital's data.
+**Say:** Here is what audit logging and lineage look like in BC Mosaic.
+
+**Show:**
+- Read one row across: who, what action, on which data, the outcome.
+- Point at the label: an illustrative mock-up with synthetic entries.
+
+**Ask:** Who at the hospital would review this trail?
+
+**If asked:**
+- *Can the hospital see this audit trail?* We will confirm what partners can see, and how, in writing.
+
+**Next:** Now the research office's question: what would the hospital gain?
 -->
 
 ---
@@ -143,13 +190,25 @@ values:
 
 <div class="cols cols-prompt">
   <div class="card-grid card-grid-1">
-    <div class="feature-card" v-for="v in $frontmatter.values" :key="v.title"><strong>{{ v.title }}</strong>{{ v.text }}</div>
+    <div class="feature-card" v-for="v in $frontmatter.values" :key="v.title"><strong>{{ v.title }}</strong><ClaimText :text="v.text" /></div>
   </div>
   <HubChart chart="map" :query="$frontmatter.chart_query" height="330px" title="How one feasibility question reaches sites (synthetic example)" />
 </div>
 
 <!--
-Do not improvise numbers or terms here. Every card still needs an approved claim. Say that the partnership terms come in writing.
+**Say:** These are the three areas the research office asked about. Our written terms will cover each one.
+
+**Show:**
+- Point at the pending tags: say plainly that these terms come in writing.
+- Use the map to show how one question reaches sites (synthetic example).
+
+**Ask:** Which of these three matters most to the research office?
+
+**If asked:**
+- *How many studies would use our data?* We cannot promise a number. We cover that on the limits slide.
+- *Would the hospital be paid?* The partner model is part of the written terms. We will not quote it before it is approved.
+
+**Next:** Your IT team's question is next: what does joining involve?
 -->
 
 ---
@@ -175,7 +234,7 @@ steps:
 <div class="flow">
   <div class="flow-step" v-for="(s, i) in $frontmatter.steps" :key="s.title">
     <span class="flow-n">{{ s.title }}</span>
-    <span>{{ s.text }}</span>
+    <span><ClaimText :text="s.text" /></span>
   </div>
 </div>
 
@@ -185,7 +244,19 @@ steps:
 </div>
 
 <!--
-Walk one step at a time. Do not estimate effort or timelines without an approved claim; make them part of the assessment.
+**Say:** Joining has four steps. Two of them we will confirm in writing.
+
+**Show:**
+- Walk assess, harmonize, connect and operate.
+- Point at the pending tags on harmonize and operate.
+
+**Ask:** Which source systems would we start with?
+
+**If asked:**
+- *How much IT time does this take?* We do not estimate effort before the assessment. It is the first thing the assessment answers.
+- *Do you install anything in our network?* We will confirm the technical setup in writing as part of the assessment.
+
+**Next:** Before the next step, here is what joining does not change.
 -->
 
 ---
@@ -210,19 +281,30 @@ ask: Which of these needs a written answer before you decide?
 # {{ $frontmatter.heading }}
 
 <div class="card-grid">
-  <div class="limit-card" v-for="l in $frontmatter.limits" :key="l.title"><strong>{{ l.title }}</strong>{{ l.text }}</div>
+  <div class="limit-card" v-for="l in $frontmatter.limits" :key="l.title"><strong>{{ l.title }}</strong><ClaimText :text="l.text" /></div>
 </div>
 
 <p class="ask">{{ $frontmatter.ask ?? "Which of these matter most for your study?" }}</p>
 
 <!--
-Honest limits win the DPO and the research director. Do not soften them.
+**Say:** Here is what joining does not change, in plain words.
+
+**Show:**
+- Read each card in one sentence.
+- Stop on study volume. Being clear here builds trust.
+
+**Ask:** Which of these needs a written answer before you decide?
+
+**If asked:**
+- *Then why join?* That is what the assessment answers for this hospital, with the terms in writing.
+
+**Next:** That is why we propose an assessment first.
 -->
 
 ---
 layout: default
 class: next-step
-heading: Proposed next step - a data partnership assessment
+heading: "Proposed next step: a data partnership assessment"
 eyebrow: Proposed next step
 steps:
   - title: Assess
@@ -238,7 +320,7 @@ steps:
 # {{ $slidev.configs.nextStep.description }}
 
 <div class="steps">
-  <div class="step" v-for="s in $frontmatter.steps" :key="s.title"><span class="step-n">{{ s.title }}</span>{{ s.text }}</div>
+  <div class="step" v-for="s in $frontmatter.steps" :key="s.title"><span class="step-n">{{ s.title }}</span><ClaimText :text="s.text" /></div>
 </div>
 
 <div class="owners">
@@ -247,5 +329,14 @@ steps:
 </div>
 
 <!--
-Propose the assessment. Agree owners on both sides and a date.
+**Say:** We propose a data partnership assessment. The hospital decides at the end.
+
+**Show:**
+- Walk assess, pilot and decide.
+- Agree owners on both sides, including the DPO.
+
+**Ask:** Who should lead the assessment at the hospital?
+
+**If asked:**
+- *Can we stop after the assessment?* We will confirm each exit point in the written terms.
 -->

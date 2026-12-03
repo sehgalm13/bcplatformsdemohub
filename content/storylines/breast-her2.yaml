@@ -2,6 +2,7 @@
 #
 # Offering storyline (BC Catalyst). Prospect and discovery details are FICTIONAL examples.
 # Regenerate the deck after editing: pnpm deck:assemble breast-her2
+# Quote any text that contains ": " or a comma inside { } entries.
 
 id: breast-her2
 title: A country-by-country first-line treatment view for HER2-positive metastatic breast cancer
@@ -30,6 +31,13 @@ simulator:
 
 duration_minutes: 45
 
+discovery_questions:
+  - Which launch countries come first, and when?
+  - Which first-line regimens does medical affairs need to see separately?
+  - How do they define metastatic at diagnosis versus recurrent disease?
+  - Which cloud provider and procurement route do they use?
+  - Who owns the security review on their side?
+
 agenda:
   - id: recap
     title: Your situation, as we heard it
@@ -37,21 +45,40 @@ agenda:
     kind: recap
     minutes: 2
     module: modules/common/recap.md
-    talk_track: >-
-      Read back the launch countries and the three questions: treatment patterns,
-      patient numbers, outcomes. Confirm the procurement route.
+    talk_track: Confirm the launch countries, the three questions and the procurement route.
+    demo:
+      say: "Before we start, let us check what we heard about your launch."
+      show:
+        - "Read the situation, then the four priorities in order."
+        - "Confirm the launch countries by name."
+      ask: "Is treatment patterns still the first question, ahead of patient numbers?"
+      if_asked:
+        - q: "Can you include another country?"
+          a: "If it is in the demo data, yes, live in the simulator. Otherwise we include it in scoping."
+      transition: "Here is the patient picture for your launch countries first."
 
   - id: payoff
-    title: The answer first - what a feasibility answer looks like (synthetic data)
+    title: HER2-positive metastatic patients, by site (synthetic example)
     heading: HER2-positive metastatic patients, by site
     kind: payoff
     minutes: 4
     module: modules/catalyst/feasibility-payoff.md
     slide:
       caption: "[[cap:catalyst-prompt-cohorts]]"
-    talk_track: >-
-      Lead with the map. Point at the label: illustrative, synthetic data. The real
-      answer comes from a scoped study across partner sites.
+    talk_track: Lead with the map and the number, with the synthetic label and hidden small counts explained.
+    demo:
+      say: "This is the shape of the answer for your launch countries, on synthetic data."
+      show:
+        - "Point at the label: illustrative, synthetic data."
+        - "Read the headline number, then the country totals."
+        - "Point at a hollow circle: a site whose small count is hidden to protect privacy."
+      ask: "Does this country spread match where you expect most of your patients?"
+      if_asked:
+        - q: "Are these real numbers?"
+          a: "No. They come from a synthetic extract. A landscape study gives real counts from partner sites that hold relevant data."
+        - q: "Are these your partner sites?"
+          a: "No. Sites and countries here are synthetic."
+      transition: "Now your first priority: how these patients are treated first line."
 
   - id: medical-affairs-proof
     title: First-line treatment, country by country
@@ -60,14 +87,27 @@ agenda:
     minutes: 6
     module: modules/catalyst/standard-of-care.md
     slide:
-      caption: HER2-positive metastatic patients only. Shares come from the synthetic configuration, not observed practice.
-    talk_track: >-
-      Compare countries side by side. Say plainly that these differences are
-      configured in the synthetic data, not observed. Ask what they would expect a
-      real study to show.
+      caption: "HER2-positive metastatic patients. Shares are configured in the synthetic data, not observed."
+    talk_track: Compare first-line treatment across countries, and say clearly that the differences are configured.
+    demo:
+      say: "This is the first-line view medical affairs asked for, side by side by country."
+      show:
+        - "Point at the label and the caption: these shares are configured, not observed."
+        - "Compare the anti-HER2 share across the four countries."
+        - "Hover over a segment to read its exact share."
+      ask: "What would you expect a real study to show for your launch countries?"
+      if_asked:
+        - q: "Can we see second-line treatment?"
+          a: "Not in this demo data. Whether partner data supports lines of therapy is checked during scoping, and we confirm it in writing."
+        - q: "Why does one country differ?"
+          a: "In this demo, because the synthetic data was set up that way. A real study would show whether that holds."
+        - q: "Can we split by hormone receptor status?"
+          a: "Yes. Click Open in simulator and set the hormone receptor filter."
+      transition: "Patterns need a defensible denominator. Here is how the count is built."
 
   - id: heor-proof
-    title: From a plain-language question to a cohort you can defend
+    title: From a plain-language question to a defensible cohort
+    heading: From a plain-language question to a cohort you can defend
     kind: proof
     persona: heor-rwe
     minutes: 5
@@ -76,9 +116,20 @@ agenda:
       prompt: >-
         Women with HER2-positive breast cancer, metastatic at diagnosis, in our
         launch countries.
-    talk_track: >-
-      Walk the funnel step by step: stage, HER2 testing, HER2 result. Each step is a
-      criterion the HEOR lead can map to the protocol.
+    talk_track: Walk the funnel so the HEOR lead can map each criterion to the protocol.
+    demo:
+      say: "Here is the question in plain language, and each step that narrows it."
+      show:
+        - "Read the prompt aloud."
+        - "Walk the funnel: stage, HER2 testing, HER2 result."
+        - "Stop on the testing step. Untested patients cannot be classified as HER2-positive."
+      ask: "Is metastatic at diagnosis the right definition, or do you need recurrent disease too?"
+      if_asked:
+        - q: "Can we include recurrent metastatic disease?"
+          a: "Not in this demo data. It is a definition we would agree during scoping."
+        - q: "How is HER2 status recorded?"
+          a: "In this demo data, as a measurement with a detected or not detected value. A real study confirms how each site records it."
+      transition: "With the cohort defined, the next question is outcomes by HER2 status."
 
   - id: translational-proof
     title: Outcomes by HER2 status
@@ -89,18 +140,37 @@ agenda:
     slide:
       chart_query: biomarkers=her2:tested&survivalBy=biomarker:her2
       caption: Metastatic patients tested for HER2, split by result.
-    talk_track: >-
-      Compare the curves and the medians. Same label: illustrative, synthetic data.
-      Ask which subgroup they would want to examine next.
+    talk_track: Compare survival by HER2 status, and say what the comparison is and is not.
+    demo:
+      say: "Same metastatic cohort, tested for HER2, split by the result."
+      show:
+        - "Point at the label: illustrative, synthetic data."
+        - "Compare the two curves and the medians in the legend."
+        - "Hover over a curve to read survival at a given month."
+      ask: "Which subgroup would you want to examine next?"
+      if_asked:
+        - q: "Is the difference a treatment effect?"
+          a: "No. It compares groups. A treatment effect needs a pre-specified study design."
+        - q: "Can we compare by first-line treatment instead?"
+          a: "Yes. Click Open in simulator and choose first-line treatment under Compare by."
+      transition: "Before procurement, a word on where the data sits."
 
   - id: trust
     title: Partners keep ownership of their data
     kind: trust
     minutes: 3
     module: modules/network/federation.md
-    talk_track: >-
-      One picture: the query travels, results return, data stays with the partner.
-      Use the approved claim wording only.
+    talk_track: One picture and the approved wording.
+    demo:
+      say: "One principle sits under everything you have seen."
+      show:
+        - "Follow the arrows: the query travels, results return."
+        - "Read the statement at the bottom. It is our approved wording."
+      ask: "Will your legal team want to review this model?"
+      if_asked:
+        - q: "Does patient-level data leave the partner?"
+          a: "[[claim:network-data-stays]]."
+      transition: "Finally, how you would buy it and run it."
 
   - id: it-proof
     title: How you would buy it and run it
@@ -113,9 +183,19 @@ agenda:
         - { title: "Procure", text: "Confirm your buying route. Marketplace availability is shown above." }
         - { title: "Review", text: "We propose to include your security review in the scope." }
         - { title: "Use", text: "Your analysts work inside a governed workspace." }
-    talk_track: >-
-      Keep it short and factual. Confirm the procurement route and who runs the
-      security review on their side.
+    talk_track: Short and factual. Confirm the buying route and the security review owner.
+    demo:
+      say: "Three facts for procurement and IT."
+      show:
+        - "Read the top row: buy, work, trace."
+        - "Then the bottom row: procure, review, use."
+      ask: "Do you buy through AWS, and who runs your security review?"
+      if_asked:
+        - q: "Can we buy through another cloud marketplace?"
+          a: "Our approved claim covers AWS Marketplace. We will confirm other routes in writing."
+        - q: "Do you have security certifications?"
+          a: "We will answer that in writing as part of your security review. It is not part of today's approved material."
+      transition: "Before the next step, here is what this data cannot answer."
 
   - id: limits
     title: What this data cannot answer
@@ -129,12 +209,20 @@ agenda:
         - { title: "Uniform HER2 testing", text: "Testing practice differs by site and year. Untested patients cannot be classified." }
         - { title: "Causation", text: "Outcome differences between groups are not treatment effects without a pre-specified design." }
       ask: Which of these matter most for your launch questions?
-    talk_track: >-
-      Be specific about HER2 testing gaps. This is where medical affairs decides
-      whether the data is fit for purpose.
+    talk_track: Be specific about HER2 testing gaps and prescribing reasons.
+    demo:
+      say: "Here is where this data stops, for launch questions like yours."
+      show:
+        - "Read each card in one sentence."
+        - "Spend the most time on HER2 testing. It decides whether the data is fit for purpose."
+      ask: "Which of these would change how you use the results?"
+      if_asked:
+        - q: "Can you fill testing gaps?"
+          a: "No. Untested patients stay unclassified. The study reports how many there are, site by site."
+      transition: "That shapes the next step we propose."
 
   - id: next-step
-    title: Proposed next step - a standard-of-care landscape study
+    title: "Proposed next step: a standard-of-care landscape study"
     kind: next-step
     minutes: 5
     module: modules/common/next-step.md
@@ -143,14 +231,23 @@ agenda:
         - { title: "Scope", text: "Agree countries, time window and treatment definitions." }
         - { title: "Run", text: "Federated analysis across partner sites that hold relevant data. Data stays with partners." }
         - { title: "Read out", text: "Treatment patterns by country where partner sites hold data, counts, and what the data cannot answer." }
-    talk_track: >-
-      Propose the landscape study. Agree owners and a date in the room.
+    talk_track: Propose the landscape study and agree owners and a date.
+    demo:
+      say: "We propose a standard-of-care landscape study for your launch countries."
+      show:
+        - "Walk scope, run and read out."
+        - "Agree owners and a date in the room, and note them on the account page afterwards."
+      ask: "Who leads this on your side, and when should we meet next?"
+      if_asked:
+        - q: "What does it cost?"
+          a: "We will send a proposal after this meeting. Pricing is not part of this deck."
 
   - id: architecture
     title: Architecture (appendix)
     kind: appendix
     minutes: 0
     module: modules/mosaic/architecture.md
+    talk_track: Only if asked. The diagram still needs review by solutions architecture.
 
 next_step:
   description: Standard-of-care landscape study for HER2-positive metastatic breast cancer.
@@ -160,9 +257,21 @@ next_step:
   date: TBD - agree in the meeting
 
 prep_checklist:
-  - Confirm launch countries with the account owner
-  - Open the simulator with this storyline's question and check the map
-  - Run pnpm claims:check --strict on this storyline and deck
-  - Rehearse the treatment-pattern and limits slides out loud
-  - Confirm who on their side owns the security review
+  - Confirm the launch countries and their order with the account owner
   - Confirm whether they buy through AWS before showing the procurement slide
+  - Open the deck from the Slides page and click through it once
+  - Open the simulator from this page and try the hormone receptor filter
+  - Rehearse the treatment-pattern and limits slides out loud
+  - Draft the account page from the leave-behind below
+
+leave_behind:
+  headline: First-line treatment patterns for HER2-positive metastatic breast cancer
+  summary: >-
+    You are preparing a launch in HER2-positive metastatic breast cancer and need a
+    current view of first-line treatment by country, a defensible patient count and
+    outcomes by HER2 status. We showed what that view looks like on synthetic data,
+    how the cohort is defined step by step, and what this data cannot answer.
+  next_steps:
+    - { action: "Landscape study proposal", owner: "BC Platforms solutions lead", date: "TBD" }
+    - { action: "Confirm launch countries and treatment definitions", owner: "Example Oncology Pharma medical affairs lead", date: "TBD" }
+    - { action: "Confirm procurement route and security review owner", owner: "Example Oncology Pharma IT", date: "TBD" }

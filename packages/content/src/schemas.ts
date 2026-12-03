@@ -60,6 +60,29 @@ export const CapabilitiesFileSchema = z
   .object({ capabilities: z.array(CapabilitySchema) })
   .strict();
 
+/** What the presenter says and does on one slide. Rendered into speaker notes and the run sheet. */
+export const DemoNotesSchema = z
+  .object({
+    say: z.string().min(1).describe("Opening line, in the presenter's words"),
+    show: z.array(z.string()).default([]).describe("Click path: what to open, point at or change"),
+    ask: z.string().optional().describe("Question to the room"),
+    if_asked: z
+      .array(z.object({ q: z.string().min(1), a: z.string().min(1) }).strict())
+      .default([])
+      .describe("Likely questions with answers that stay within approved claims"),
+    transition: z.string().optional().describe("Line that leads into the next slide"),
+  })
+  .strict();
+
+export const LeaveBehindSchema = z
+  .object({
+    headline: z.string().min(1),
+    summary: z.string().min(1),
+    next_steps: z.array(z.object({ action: z.string().min(1), owner: z.string().min(1), date: z.string().min(1) }).strict()).min(1),
+  })
+  .strict()
+  .describe("Draft for the prospect's account page; checked with the account-page rules");
+
 export const AgendaItemSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9-]+$/),
@@ -70,6 +93,7 @@ export const AgendaItemSchema = z
     module: z.string().optional().describe("Path from decks/, e.g. modules/common/recap.md"),
     talk_track: z.string().optional(),
     heading: z.string().optional().describe("Slide heading; defaults to title"),
+    demo: DemoNotesSchema.optional(),
     slide: z
       .record(z.string(), z.unknown())
       .default({})
@@ -116,6 +140,8 @@ export const StorylineSchema = z
       })
       .strict(),
     prep_checklist: z.array(z.string()).default([]),
+    discovery_questions: z.array(z.string()).default([]).describe("Confirm these with the prospect before the meeting"),
+    leave_behind: LeaveBehindSchema.optional(),
   })
   .strict();
 

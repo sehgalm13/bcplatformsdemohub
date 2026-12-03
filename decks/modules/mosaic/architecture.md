@@ -21,4 +21,4 @@ flowchart LR
 
 <p class="caption">[[claim:mosaic-tre]]</p>
 
-<p class="todo">TODO-CLAIM: diagram needs review and a claim entry from solutions architecture.</p>
+<p class="todo-line"><ClaimText>TODO-CLAIM: diagram needs review and a claim entry from solutions architecture.</ClaimText></p>

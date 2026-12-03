@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatNextSteps, NextStepSchema } from "@/lib/account-page";
-import { getContent } from "@/lib/content";
+import { getContent, render } from "@/lib/content";
 import { db } from "@/lib/db";
 import { requirePresenter } from "@/lib/session";
 import { z } from "zod";
@@ -37,7 +37,8 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
   });
   if (!account) notFound();
 
-  const { storylines } = getContent();
+  const content = getContent();
+  const { storylines } = content;
   const page = account.pages[0] ?? null;
   const steps = page ? z.array(NextStepSchema).safeParse(page.nextSteps) : null;
 
@@ -52,7 +53,19 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
         <h2>Leave-behind page</h2>
         <PageEditor
           accountId={account.id}
-          storylines={storylines.map((s) => ({ id: s.id, title: s.title }))}
+          storylines={storylines.map((s) => ({ id: s.id, title: render(s.title, content) }))}
+          templates={Object.fromEntries(
+            storylines
+              .filter((s) => s.leave_behind)
+              .map((s) => [
+                s.id,
+                {
+                  headline: render(s.leave_behind!.headline, content),
+                  summary: render(s.leave_behind!.summary, content),
+                  nextSteps: formatNextSteps(s.leave_behind!.next_steps.map((n) => ({ action: render(n.action, content), owner: n.owner, date: n.date }))),
+                },
+              ]),
+          )}
           page={
             page && {
               id: page.id,

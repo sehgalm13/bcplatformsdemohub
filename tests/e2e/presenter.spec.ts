@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./helpers";
+import { fixtures, signIn } from "./helpers";
 
 test("presenter pages and APIs require sign-in", async ({ page, request }) => {
   await page.goto("/");
@@ -14,9 +14,10 @@ test("presenter pages and APIs require sign-in", async ({ page, request }) => {
 test("flagship storyline opens its feasibility question in the simulator", async ({ page }) => {
   await signIn(page);
   await page.getByRole("link", { name: /From study question/ }).click();
-  await expect(page.getByText("All checks pass.")).toBeVisible();
+  await page.waitForURL(/\/storylines\/flagship$/);
+  await expect(page.locator("summary").getByText("Demo principles and claims pass")).toBeVisible();
 
-  await page.getByRole("link", { name: /open the simulator with this storyline/ }).click();
+  await page.getByRole("link", { name: "Open simulator" }).click();
   const result = page.getByTestId("simulator-result");
   await expect(result).toBeVisible();
   await expect(result.getByTestId("synthetic-label").first()).toHaveText("Illustrative (synthetic data)");
@@ -77,4 +78,28 @@ test("live chart embeds: signed-in only, framable by the hub only", async ({ pag
 
   const other = await page.goto("/simulator");
   expect(other!.headers()["x-frame-options"]).toBe("DENY");
+});
+
+test("every storyline has a run sheet with demo notes, discovery questions and a leave-behind", async ({ page }) => {
+  await signIn(page);
+  await expect(page.getByTestId("story-card")).toHaveCount(5);
+  for (const id of ["flagship", "breast-her2", "t2d-cardiometabolic", "ra-immunology", "supply-side-partner"]) {
+    await page.goto(`/storylines/${id}`);
+    await expect(page.getByRole("heading", { name: "Run of show" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Confirm before the meeting" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Leave-behind draft" })).toBeVisible();
+    expect(await page.locator(".rs-say").count()).toBeGreaterThanOrEqual(8);
+    await expect(page.getByRole("link", { name: "Open slides" })).toBeVisible();
+  }
+});
+
+test("account page editor fills from the storyline's leave-behind draft", async ({ page }) => {
+  const f = fixtures();
+  await signIn(page);
+  await page.goto(`/accounts/${f.accountId}`);
+  const editor = page.getByTestId("page-editor");
+  await editor.getByRole("combobox", { name: "Storyline" }).selectOption("ra-immunology");
+  await editor.getByRole("button", { name: "Fill from storyline" }).click();
+  await expect(editor.getByLabel("Headline")).toHaveValue("Seropositive rheumatoid arthritis, analysed inside a governed environment");
+  await expect(editor.getByLabel(/Next steps/)).toHaveValue(/Share legal's governance requirements/);
 });

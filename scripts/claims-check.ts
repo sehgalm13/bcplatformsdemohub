@@ -15,6 +15,7 @@ import {
   loadStoryline,
   splitFrontmatter,
   storylineProse,
+  leaveBehindProse,
   type Issue,
 } from "@demo-hub/content";
 import { report } from "./report";
@@ -36,6 +37,12 @@ for (const file of listStorylineFiles(root)) {
   const s = loadStoryline(file);
   for (const { field, text } of storylineProse(s)) {
     for (const issue of lintText(text, { ...base, file: rel(file) })) {
+      issues.push({ ...issue, line: undefined, message: `${field}: ${issue.message}` });
+    }
+  }
+  // The leave-behind goes to the prospect: account-page rules (no TODO-CLAIM, pricing, competitors).
+  for (const { field, text } of leaveBehindProse(s)) {
+    for (const issue of lintText(text, { ...base, mode: "account-page", file: rel(file) })) {
       issues.push({ ...issue, line: undefined, message: `${field}: ${issue.message}` });
     }
   }

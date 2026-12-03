@@ -20,5 +20,10 @@ Input: discovery notes (prospect situation, stated priorities, buying group, ind
    - If a new layout is needed, create it with `/slide-module`.
    - Talk tracks: plain sentences, no figures unless they reference `[[claim:id]]`. Use `TODO-CLAIM` where a fact is missing.
    - Prospect name and details must be what the user gave. If it is an example, label it "(fictional)".
-4. Run `pnpm deck:assemble <id>`, `pnpm content:validate`, `pnpm claims:check`. Fix every error.
-5. Report: agenda with timings, any TODO-CLAIM items, and the commands to run the deck (`pnpm deck decks/<id>.md`) and open the storyline in the hub.
+4. Make it demo-ready (content:validate warns otherwise):
+   - Give every main-flow agenda item `demo:` notes: `say` (opening line), `show` (click path, including "Open in simulator" for what-ifs), `ask` (one question to the room), `if_asked` (likely questions with answers that stay within approved claims; otherwise "we will confirm in writing"), `transition`.
+   - Add `discovery_questions` (what to confirm before the meeting) and a presenter-facing `prep_checklist` (hub actions, not pnpm commands).
+   - Add a `leave_behind` draft (headline, summary, next steps). It goes to the prospect: no figures, pricing, TODO-CLAIM or other prospects.
+   - Agenda titles appear on the prospect's page under "What we covered": make them read well on their own.
+5. Run `pnpm deck:assemble <id>`, `pnpm content:validate`, `pnpm claims:check`. Fix every error.
+6. Report: agenda with timings, any TODO-CLAIM items, and the commands to run the deck (`pnpm deck decks/<id>.md`) and open the storyline in the hub.

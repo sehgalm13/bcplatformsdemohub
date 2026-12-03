@@ -82,6 +82,14 @@ export function checkStoryline(s: Storyline, opts: { root: string; file?: string
       add("error", "slide-param", `${path} is empty. Quote text that contains commas.`);
   }
 
+  // Presenter depth: every slide in the main flow needs demo notes; the storyline needs a leave-behind.
+  for (const item of agenda) {
+    if (item.kind !== "appendix" && !item.demo)
+      add("warning", "demo-notes", `Agenda item "${item.id}" has no demo notes (say, show, ask, if_asked)`);
+  }
+  if (!s.leave_behind) add("warning", "leave-behind", "No leave_behind draft for the account page");
+  if (s.discovery_questions.length === 0) add("warning", "discovery", "No discovery questions");
+
   // Timing.
   const total = agenda.filter((i) => i.kind !== "appendix").reduce((n, i) => n + i.minutes, 0);
   if (total > s.duration_minutes)
@@ -100,10 +108,12 @@ export function storylineProse(s: Storyline): { field: string; text: string }[] 
       { field: `agenda.${item.id}.title`, text: item.title },
       { field: `agenda.${item.id}.heading`, text: item.heading ?? "" },
       { field: `agenda.${item.id}.talk_track`, text: item.talk_track ?? "" },
+      ...demoProse(item),
       ...stringLeaves(item.slide, `agenda.${item.id}.slide`),
     ]),
     { field: "next_step.description", text: s.next_step.description },
     ...s.prep_checklist.map((text, i) => ({ field: `prep_checklist[${i}]`, text })),
+    ...s.discovery_questions.map((text, i) => ({ field: `discovery_questions[${i}]`, text })),
   ];
 }
 
@@ -121,4 +131,31 @@ function nullPaths(value: unknown, field: string): string[] {
   if (Array.isArray(value)) return value.flatMap((v, i) => nullPaths(v, `${field}[${i}]`));
   if (typeof value === "object") return Object.entries(value).flatMap(([k, v]) => nullPaths(v, `${field}.${k}`));
   return [];
+}
+
+function demoProse(item: Storyline["agenda"][number]): { field: string; text: string }[] {
+  const d = item.demo;
+  if (!d) return [];
+  const f = `agenda.${item.id}.demo`;
+  return [
+    { field: `${f}.say`, text: d.say },
+    ...d.show.map((text, i) => ({ field: `${f}.show[${i}]`, text })),
+    { field: `${f}.ask`, text: d.ask ?? "" },
+    ...d.if_asked.flatMap((x, i) => [
+      { field: `${f}.if_asked[${i}].q`, text: x.q },
+      { field: `${f}.if_asked[${i}].a`, text: x.a },
+    ]),
+    { field: `${f}.transition`, text: d.transition ?? "" },
+  ];
+}
+
+/** The leave-behind draft as prose, for the stricter account-page lint. */
+export function leaveBehindProse(s: Storyline): { field: string; text: string }[] {
+  const lb = s.leave_behind;
+  if (!lb) return [];
+  return [
+    { field: "leave_behind.headline", text: lb.headline },
+    { field: "leave_behind.summary", text: lb.summary },
+    ...lb.next_steps.map((n, i) => ({ field: `leave_behind.next_steps[${i}].action`, text: n.action })),
+  ];
 }

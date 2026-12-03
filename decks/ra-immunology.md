@@ -38,7 +38,18 @@ eyebrow: What we heard
 <p class="ask">Did we get this right?</p>
 
 <!--
-Read back the legal team's condition first: governed environment, full audit trail. Everything else depends on it.
+**Say:** We heard that nothing moves without legal's approval of the environment.
+
+**Show:**
+- Read the situation, then the four priorities in order.
+- Pause on the governed environment and the audit trail.
+
+**Ask:** Did legal give you their requirements in writing?
+
+**If asked:**
+- *Can legal join a follow-up session?* Yes. We can arrange a session focused on governance.
+
+**Next:** Here is the answer first, then how it was produced and governed.
 -->
 
 ---
@@ -53,12 +64,25 @@ caption: Prompt-based cohort building
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="payoff" :query="$frontmatter.chart_query" height="400px" />
+<HubChart chart="payoff" :query="$frontmatter.chart_query" height="345px" />
 
 <p class="caption">Sites and countries are synthetic, not the partner network. {{ $frontmatter.caption }}</p>
 
 <!--
-Show the map and the headline number. Point at the label: illustrative, synthetic data.
+**Say:** This is the shape of the answer for your four countries, on synthetic data.
+
+**Show:**
+- Point at the label: illustrative, synthetic data.
+- Read the headline number, then the country totals.
+- Point at a hollow circle: a site whose small count is hidden to protect privacy.
+
+**Ask:** Does this spread match where you expect your patients?
+
+**If asked:**
+- *Are these real numbers?* No. They come from a synthetic extract. A scoped study gives real counts.
+- *Are these real partner sites?* No. Sites and countries here are synthetic.
+
+**Next:** Legal will ask who produced this number, and how. Here is the trail.
 -->
 
 ---
@@ -89,7 +113,21 @@ eyebrow: For governance / DPO
 </div>
 
 <!--
-Show the audit trail behind the number on the previous slide. Let legal and the DPO ask their questions; answer from approved claims only.
+**Say:** Here is the trail behind the number you just saw.
+
+**Show:**
+- Read one row across: who, what action, on which data, the outcome.
+- Point at the label: an illustrative mock-up with synthetic entries.
+- Point at the three capability tags under the table.
+
+**Ask:** What would legal need to see before approving an analysis?
+
+**If asked:**
+- *Who can see the audit trail?* We will confirm the roles and access for your team in writing.
+- *Can we export the audit log?* We will confirm export options in writing. It is not part of today's approved material.
+- *Is this the real product screen?* No. It is an illustrative mock-up. We can arrange a walkthrough of the environment.
+
+**Next:** With governance covered, here is the treatment landscape medical affairs asked for.
 -->
 
 ---
@@ -97,7 +135,7 @@ layout: default
 class: proof
 heading: Biologics and JAK inhibitors, country by country
 eyebrow: For medical affairs
-caption: Seropositive patients, first-line treatment in the study period.
+caption: Seropositive patients. Shares are configured in the synthetic data, not observed.
 ---
 
 <p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
@@ -109,7 +147,20 @@ caption: Seropositive patients, first-line treatment in the study period.
 <p class="caption">{{ $frontmatter.caption }} Standard-of-care insights</p>
 
 <!--
-Compare biologic and JAK shares across countries. Say that these differences are configured in the synthetic data, not observed. Ask what a real study should check.
+**Say:** This is first-line treatment for seropositive patients, by country.
+
+**Show:**
+- Point at the caption: the shares are configured, not observed.
+- Compare the biologic share between Finland and Estonia.
+- Hover over a segment to read the exact share.
+
+**Ask:** What would you expect a real study to show for biologics and JAK inhibitors?
+
+**If asked:**
+- *Can we see switching between agents?* Not in this demo data, which has one first-line record per patient. Whether partner data supports treatment sequences is checked during scoping, and we confirm it in writing.
+- *Can we see seronegative patients too?* Yes. Click Open in simulator and set anti-CCP to not detected.
+
+**Next:** The HEOR team needs to know how far this cohort narrows. Here is the funnel.
 -->
 
 ---
@@ -133,7 +184,20 @@ prompt: Adults with rheumatoid arthritis who tested positive for anti-CCP antibo
 </div>
 
 <!--
-Walk the funnel: testing first, then the result. Untested patients drop out; say so plainly.
+**Say:** Here is the question in plain language, and each step that narrows it.
+
+**Show:**
+- Read the prompt aloud.
+- Walk the funnel: testing first, then the result.
+- Stop on the testing step. Untested patients drop out of a seropositive cohort.
+
+**Ask:** Is anti-CCP the right marker, or do you also need rheumatoid factor?
+
+**If asked:**
+- *Can we add rheumatoid factor?* Not in this demo data. Whether partner data holds other markers is checked during scoping, and we confirm it in writing.
+- *What about disease activity scores?* They are often not recorded in routine data. We cover that on the limits slide.
+
+**Next:** Before procurement, a word on where the data sits.
 -->
 
 ---
@@ -163,7 +227,18 @@ eyebrow: Trust
 <p class="statement">Partners keep ownership; data is accessed, never physically shared.</p>
 
 <!--
-One picture: the query travels, results return, data stays with the partner.
+**Say:** The governed environment sits on one principle about data.
+
+**Show:**
+- Follow the arrows: the query travels, results return.
+- Read the statement at the bottom. It is our approved wording.
+
+**Ask:** Does this answer legal's first question?
+
+**If asked:**
+- *Does patient-level data leave the partner?* Partners keep ownership; data is accessed, never physically shared.
+
+**Next:** Finally, how you would buy it and run it.
 -->
 
 ---
@@ -191,11 +266,23 @@ steps:
 </div>
 
 <div class="steps steps-tight">
-  <div class="step" v-for="s in $frontmatter.steps" :key="s.title"><span class="step-n">{{ s.title }}</span>{{ s.text }}</div>
+  <div class="step" v-for="s in $frontmatter.steps" :key="s.title"><span class="step-n">{{ s.title }}</span><ClaimText :text="s.text" /></div>
 </div>
 
 <!--
-Confirm the procurement route and the owner of the security review.
+**Say:** Three facts for procurement and IT.
+
+**Show:**
+- Read the top row: buy, work, trace.
+- Then the bottom row: procure, review, use.
+
+**Ask:** Do you buy through AWS, and who runs your security review?
+
+**If asked:**
+- *Can we buy through another cloud marketplace?* Our approved claim covers AWS Marketplace. We will confirm other routes in writing.
+- *Do you have security certifications?* We will answer that in writing as part of your security review.
+
+**Next:** Here is what this data cannot answer.
 -->
 
 ---
@@ -220,19 +307,30 @@ ask: Which of these would block your study?
 # {{ $frontmatter.heading }}
 
 <div class="card-grid">
-  <div class="limit-card" v-for="l in $frontmatter.limits" :key="l.title"><strong>{{ l.title }}</strong>{{ l.text }}</div>
+  <div class="limit-card" v-for="l in $frontmatter.limits" :key="l.title"><strong>{{ l.title }}</strong><ClaimText :text="l.text" /></div>
 </div>
 
 <p class="ask">{{ $frontmatter.ask ?? "Which of these matter most for your study?" }}</p>
 
 <!--
-Disease activity scores are the usual surprise. Raise it before they do.
+**Say:** Here is where this data stops.
+
+**Show:**
+- Start with disease activity. It is the usual surprise.
+- Then switching reasons, which matter for any biologic comparison.
+
+**Ask:** Which of these would block your study?
+
+**If asked:**
+- *Could a partner site record activity scores?* Some may. Which sites do is part of the scoped study.
+
+**Next:** That shapes the next step we propose.
 -->
 
 ---
 layout: default
 class: next-step
-heading: Proposed next step - a scoped treatment-landscape study
+heading: "Proposed next step: a scoped treatment-landscape study"
 eyebrow: Proposed next step
 steps:
   - title: Scope
@@ -248,7 +346,7 @@ steps:
 # {{ $slidev.configs.nextStep.description }}
 
 <div class="steps">
-  <div class="step" v-for="s in $frontmatter.steps" :key="s.title"><span class="step-n">{{ s.title }}</span>{{ s.text }}</div>
+  <div class="step" v-for="s in $frontmatter.steps" :key="s.title"><span class="step-n">{{ s.title }}</span><ClaimText :text="s.text" /></div>
 </div>
 
 <div class="owners">
@@ -257,7 +355,16 @@ steps:
 </div>
 
 <!--
-Propose the study and the governance setup together. Agree owners and a date.
+**Say:** We propose the treatment-landscape study and the governance setup together.
+
+**Show:**
+- Walk scope, run and read out.
+- Agree owners on both sides, including someone from legal.
+
+**Ask:** Who from legal should join the scoping session?
+
+**If asked:**
+- *What does it cost?* We will send a proposal after this meeting. Pricing is not part of this deck.
 -->
 
 ---
@@ -285,4 +392,8 @@ flowchart LR
 
 <p class="caption">BC Mosaic trusted research environment</p>
 
-<p class="todo">TODO-CLAIM: diagram needs review and a claim entry from solutions architecture.</p>
+<p class="todo-line"><ClaimText>TODO-CLAIM: diagram needs review and a claim entry from solutions architecture.</ClaimText></p>
+
+<!--
+Only if asked. The diagram still needs review by solutions architecture.
+-->

@@ -76,6 +76,10 @@ Not built yet (paths reserved): guided tours `apps/hub/src/app/(presenter)/tours
 - Live charts for slides: `/embed/<chart>?<simulator query>` (payoff, hero, map, funnel, treatments, survival, completeness), framable only by the hub itself. In decks use `<HubChart chart="funnel" query="..." height="340px" />`; the storyline's `simulator:` block sets the shared question.
 - Slide modules are generic layouts. Each agenda item supplies the slide's text through `heading` and `slide:` (prompt, chart_query, caption, limits, steps, values, source/omop lines); `pnpm deck:assemble` writes them into the slide frontmatter and modules read them as `$frontmatter.*`. The eyebrow comes from the persona (or the item kind). All `slide:` text is claims-linted, except keys ending in `_query`.
 - In storyline YAML, quote any text that contains a comma inside `{ title: ..., text: ... }`; unquoted commas cut the text short (content:validate fails on it).
+- Demo-ready storylines: every main-flow agenda item has `demo:` notes (`say`, `show` click path, `ask`, `if_asked` Q&A, `transition`), rendered into speaker notes and the hub run sheet (`/storylines/<id>`, printable). Each storyline also has `discovery_questions` and a `leave_behind` draft (prefills the account page; checked with the account-page rules). content:validate warns when any is missing.
+- `if_asked` answers must stay within approved claims. When unsure, the answer is "we will confirm in writing", never an improvised capability, figure or term.
+- On slides, `TODO-CLAIM:` in slide text renders as a "Claim pending approval" tag (`decks/components/ClaimText.vue`); the marker stays in the source for claims:check. Storylines with pending claims are marked "internal use only" in the hub.
+- Live chart slides carry an "Open in simulator" link that opens the same question in the hub for what-if questions.
 - Names that contain a number (type 2 diabetes, HER2, SGLT2...) are listed in `content/rules/banned-terms.json` `allowed_names` so they are not treated as figures.
 
 | Command | What it does |

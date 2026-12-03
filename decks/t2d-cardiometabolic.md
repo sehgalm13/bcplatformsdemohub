@@ -37,13 +37,24 @@ eyebrow: What we heard
 <p class="ask">Did we get this right?</p>
 
 <!--
-Read back the lab-completeness concern first. It is their main worry; say it in their words.
+**Say:** We heard one concern above all: lab values that are missing when you need them.
+
+**Show:**
+- Read the situation, then the three priorities in order.
+- Pause on lab completeness. It is the thread through this meeting.
+
+**Ask:** Is lab completeness still the deciding factor for you?
+
+**If asked:**
+- *Which labs do you cover?* The demo shows HbA1c and a general lab results flag. Which lab values each site holds is part of the assessment.
+
+**Next:** Here is the answer first, with the lab requirement already applied.
 -->
 
 ---
 layout: default
 class: payoff
-heading: Adults with HbA1c above target and lab results, by site
+heading: Lab-ready patients, by site
 eyebrow: The answer first
 caption: Prompt-based cohort building
 ---
@@ -52,12 +63,25 @@ caption: Prompt-based cohort building
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="payoff" :query="$frontmatter.chart_query" height="400px" />
+<HubChart chart="payoff" :query="$frontmatter.chart_query" height="345px" />
 
 <p class="caption">Sites and countries are synthetic, not the partner network. {{ $frontmatter.caption }}</p>
 
 <!--
-Show the map, then say the number already includes the lab-results criterion. Point at the label: illustrative, synthetic data.
+**Say:** This number already includes your lab requirement. It is what is left after it.
+
+**Show:**
+- Point at the label: illustrative, synthetic data.
+- Read the headline number, then the three country totals.
+- Point at a hollow circle: a site whose small count is hidden to protect privacy.
+
+**Ask:** Is this the kind of size you need, after the lab criterion?
+
+**If asked:**
+- *Are these real numbers?* No. They come from a synthetic extract. The assessment gives real counts.
+- *Are these real partner sites?* No. Sites and countries here are synthetic.
+
+**Next:** Your first priority was whether the labs are really there. Let us look.
 -->
 
 ---
@@ -95,7 +119,21 @@ omop:
 <p class="caption">Harmonization to OMOP and other standards</p>
 
 <!--
-Show the source record and its OMOP form, then the completeness view. Point at the lab column first: that is the question they came with.
+**Say:** This is one synthetic record before and after harmonization, and then the question you came with.
+
+**Show:**
+- Read the source lines, then the OMOP lines.
+- Move to the completeness view and point at the Labs column first.
+- Compare it with the Meds column: completeness differs by data type, not only by site.
+
+**Ask:** Which of these columns would you need at close to complete?
+
+**If asked:**
+- *Can we see completeness by site instead of country?* Yes. Click Open in simulator; the completeness chart there is by site.
+- *How good is the mapping?* Mapping quality is part of the assessment read-out. We do not quote accuracy figures without a source.
+- *Can our analysts use their own tools?* We will confirm the analysis options for your team in writing.
+
+**Next:** Lab completeness has a cost in cohort size. Here is how much.
 -->
 
 ---
@@ -119,7 +157,20 @@ prompt: Adults in our target age range with type 2 diabetes, HbA1c above target,
 </div>
 
 <!--
-Walk the funnel. The step to watch is lab results: it shows how much a lab requirement costs in cohort size.
+**Say:** Here is the same question in plain language, and each step that narrows it.
+
+**Show:**
+- Read the prompt aloud.
+- Walk the funnel: age, HbA1c testing, HbA1c above target, lab results.
+- Stop on the last step. That is the cost of the lab requirement.
+
+**Ask:** Is that cost acceptable, or should we relax a criterion?
+
+**If asked:**
+- *What if we widen the age range?* Click Open in simulator and change the age range live.
+- *How is above target defined?* In the demo data it is a single flag. A real study agrees the threshold with you during scoping.
+
+**Next:** Now medical affairs' question: how newer agents are used.
 -->
 
 ---
@@ -127,7 +178,7 @@ layout: default
 class: proof
 heading: How newer agents are used, country by country
 eyebrow: For medical affairs
-caption: First-line treatment for the same cohort, before any treatment criterion.
+caption: Same cohort. Shares are configured in the synthetic data, not observed.
 ---
 
 <p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
@@ -139,7 +190,19 @@ caption: First-line treatment for the same cohort, before any treatment criterio
 <p class="caption">{{ $frontmatter.caption }} Standard-of-care insights</p>
 
 <!--
-Compare SGLT2 and GLP-1 shares across countries. Say that these differences are configured in the synthetic data, not observed. Ask what a real study should check.
+**Say:** This is first-line treatment for the same cohort, by country.
+
+**Show:**
+- Point at the caption: the shares are configured, not observed.
+- Compare SGLT2 inhibitors and GLP-1 receptor agonists across the countries.
+- Hover over a segment to read the exact share.
+
+**Ask:** What would you expect a real study to show for these agents?
+
+**If asked:**
+- *Can we see switching or add-on therapy?* Not in this demo data, which has one first-line record per patient. Whether partner data supports treatment sequences is checked during scoping, and we confirm it in writing.
+
+**Next:** Before the next step, a word on where the data sits.
 -->
 
 ---
@@ -169,7 +232,18 @@ eyebrow: Trust
 <p class="statement">Partners keep ownership; data is accessed, never physically shared.</p>
 
 <!--
-One picture: the query travels, results return, data stays with the partner.
+**Say:** Everything you have seen runs on one principle.
+
+**Show:**
+- Follow the arrows: the query travels, results return.
+- Read the statement at the bottom. It is our approved wording.
+
+**Ask:** Who on your side needs to review this model?
+
+**If asked:**
+- *Does patient-level data leave the partner?* Partners keep ownership; data is accessed, never physically shared.
+
+**Next:** Here is what this data cannot answer.
 -->
 
 ---
@@ -194,19 +268,30 @@ ask: Which gaps would change your study design?
 # {{ $frontmatter.heading }}
 
 <div class="card-grid">
-  <div class="limit-card" v-for="l in $frontmatter.limits" :key="l.title"><strong>{{ l.title }}</strong>{{ l.text }}</div>
+  <div class="limit-card" v-for="l in $frontmatter.limits" :key="l.title"><strong>{{ l.title }}</strong><ClaimText :text="l.text" /></div>
 </div>
 
 <p class="ask">{{ $frontmatter.ask ?? "Which of these matter most for your study?" }}</p>
 
 <!--
-Lead with labs outside the source systems; it ties back to their main concern.
+**Say:** Here is where this data stops.
+
+**Show:**
+- Start with labs outside the source systems. It is their main concern.
+- Then adherence, which matters for any agent comparison.
+
+**Ask:** Which gaps would change your study design?
+
+**If asked:**
+- *Can you link to primary care labs?* Which sources each partner holds is part of the assessment. We do not promise linkage in advance.
+
+**Next:** That is why we propose an assessment first.
 -->
 
 ---
 layout: default
 class: next-step
-heading: Proposed next step - a lab-completeness assessment
+heading: "Proposed next step: a lab-completeness assessment"
 eyebrow: Proposed next step
 steps:
   - title: Scope
@@ -222,7 +307,7 @@ steps:
 # {{ $slidev.configs.nextStep.description }}
 
 <div class="steps">
-  <div class="step" v-for="s in $frontmatter.steps" :key="s.title"><span class="step-n">{{ s.title }}</span>{{ s.text }}</div>
+  <div class="step" v-for="s in $frontmatter.steps" :key="s.title"><span class="step-n">{{ s.title }}</span><ClaimText :text="s.text" /></div>
 </div>
 
 <div class="owners">
@@ -231,5 +316,14 @@ steps:
 </div>
 
 <!--
-Propose the assessment. Agree owners and a date before the meeting ends.
+**Say:** We propose a lab-completeness assessment before any study commitment.
+
+**Show:**
+- Walk scope, assess and decide.
+- Agree owners and a date in the room.
+
+**Ask:** Who owns the lab variable list on your side?
+
+**If asked:**
+- *What does it cost?* We will send a proposal after this meeting. Pricing is not part of this deck.
 -->

@@ -38,7 +38,18 @@ eyebrow: What we heard
 <p class="ask">Did we get this right?</p>
 
 <!--
-Read back the launch countries and the three questions: treatment patterns, patient numbers, outcomes. Confirm the procurement route.
+**Say:** Before we start, let us check what we heard about your launch.
+
+**Show:**
+- Read the situation, then the four priorities in order.
+- Confirm the launch countries by name.
+
+**Ask:** Is treatment patterns still the first question, ahead of patient numbers?
+
+**If asked:**
+- *Can you include another country?* If it is in the demo data, yes, live in the simulator. Otherwise we include it in scoping.
+
+**Next:** Here is the patient picture for your launch countries first.
 -->
 
 ---
@@ -53,12 +64,25 @@ caption: Prompt-based cohort building
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="payoff" :query="$frontmatter.chart_query" height="400px" />
+<HubChart chart="payoff" :query="$frontmatter.chart_query" height="345px" />
 
 <p class="caption">Sites and countries are synthetic, not the partner network. {{ $frontmatter.caption }}</p>
 
 <!--
-Lead with the map. Point at the label: illustrative, synthetic data. The real answer comes from a scoped study across partner sites.
+**Say:** This is the shape of the answer for your launch countries, on synthetic data.
+
+**Show:**
+- Point at the label: illustrative, synthetic data.
+- Read the headline number, then the country totals.
+- Point at a hollow circle: a site whose small count is hidden to protect privacy.
+
+**Ask:** Does this country spread match where you expect most of your patients?
+
+**If asked:**
+- *Are these real numbers?* No. They come from a synthetic extract. A landscape study gives real counts from partner sites that hold relevant data.
+- *Are these your partner sites?* No. Sites and countries here are synthetic.
+
+**Next:** Now your first priority: how these patients are treated first line.
 -->
 
 ---
@@ -66,7 +90,7 @@ layout: default
 class: proof
 heading: First-line treatment, country by country
 eyebrow: For medical affairs
-caption: HER2-positive metastatic patients only. Shares come from the synthetic configuration, not observed practice.
+caption: HER2-positive metastatic patients. Shares are configured in the synthetic data, not observed.
 ---
 
 <p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
@@ -78,7 +102,21 @@ caption: HER2-positive metastatic patients only. Shares come from the synthetic 
 <p class="caption">{{ $frontmatter.caption }} Standard-of-care insights</p>
 
 <!--
-Compare countries side by side. Say plainly that these differences are configured in the synthetic data, not observed. Ask what they would expect a real study to show.
+**Say:** This is the first-line view medical affairs asked for, side by side by country.
+
+**Show:**
+- Point at the label and the caption: these shares are configured, not observed.
+- Compare the anti-HER2 share across the four countries.
+- Hover over a segment to read its exact share.
+
+**Ask:** What would you expect a real study to show for your launch countries?
+
+**If asked:**
+- *Can we see second-line treatment?* Not in this demo data. Whether partner data supports lines of therapy is checked during scoping, and we confirm it in writing.
+- *Why does one country differ?* In this demo, because the synthetic data was set up that way. A real study would show whether that holds.
+- *Can we split by hormone receptor status?* Yes. Click Open in simulator and set the hormone receptor filter.
+
+**Next:** Patterns need a defensible denominator. Here is how the count is built.
 -->
 
 ---
@@ -102,7 +140,20 @@ prompt: Women with HER2-positive breast cancer, metastatic at diagnosis, in our 
 </div>
 
 <!--
-Walk the funnel step by step: stage, HER2 testing, HER2 result. Each step is a criterion the HEOR lead can map to the protocol.
+**Say:** Here is the question in plain language, and each step that narrows it.
+
+**Show:**
+- Read the prompt aloud.
+- Walk the funnel: stage, HER2 testing, HER2 result.
+- Stop on the testing step. Untested patients cannot be classified as HER2-positive.
+
+**Ask:** Is metastatic at diagnosis the right definition, or do you need recurrent disease too?
+
+**If asked:**
+- *Can we include recurrent metastatic disease?* Not in this demo data. It is a definition we would agree during scoping.
+- *How is HER2 status recorded?* In this demo data, as a measurement with a detected or not detected value. A real study confirms how each site records it.
+
+**Next:** With the cohort defined, the next question is outcomes by HER2 status.
 -->
 
 ---
@@ -123,7 +174,20 @@ caption: Metastatic patients tested for HER2, split by result.
 <p class="caption">{{ $frontmatter.caption }} Biomarker intelligence</p>
 
 <!--
-Compare the curves and the medians. Same label: illustrative, synthetic data. Ask which subgroup they would want to examine next.
+**Say:** Same metastatic cohort, tested for HER2, split by the result.
+
+**Show:**
+- Point at the label: illustrative, synthetic data.
+- Compare the two curves and the medians in the legend.
+- Hover over a curve to read survival at a given month.
+
+**Ask:** Which subgroup would you want to examine next?
+
+**If asked:**
+- *Is the difference a treatment effect?* No. It compares groups. A treatment effect needs a pre-specified study design.
+- *Can we compare by first-line treatment instead?* Yes. Click Open in simulator and choose first-line treatment under Compare by.
+
+**Next:** Before procurement, a word on where the data sits.
 -->
 
 ---
@@ -153,7 +217,18 @@ eyebrow: Trust
 <p class="statement">Partners keep ownership; data is accessed, never physically shared.</p>
 
 <!--
-One picture: the query travels, results return, data stays with the partner. Use the approved claim wording only.
+**Say:** One principle sits under everything you have seen.
+
+**Show:**
+- Follow the arrows: the query travels, results return.
+- Read the statement at the bottom. It is our approved wording.
+
+**Ask:** Will your legal team want to review this model?
+
+**If asked:**
+- *Does patient-level data leave the partner?* Partners keep ownership; data is accessed, never physically shared.
+
+**Next:** Finally, how you would buy it and run it.
 -->
 
 ---
@@ -181,11 +256,23 @@ steps:
 </div>
 
 <div class="steps steps-tight">
-  <div class="step" v-for="s in $frontmatter.steps" :key="s.title"><span class="step-n">{{ s.title }}</span>{{ s.text }}</div>
+  <div class="step" v-for="s in $frontmatter.steps" :key="s.title"><span class="step-n">{{ s.title }}</span><ClaimText :text="s.text" /></div>
 </div>
 
 <!--
-Keep it short and factual. Confirm the procurement route and who runs the security review on their side.
+**Say:** Three facts for procurement and IT.
+
+**Show:**
+- Read the top row: buy, work, trace.
+- Then the bottom row: procure, review, use.
+
+**Ask:** Do you buy through AWS, and who runs your security review?
+
+**If asked:**
+- *Can we buy through another cloud marketplace?* Our approved claim covers AWS Marketplace. We will confirm other routes in writing.
+- *Do you have security certifications?* We will answer that in writing as part of your security review. It is not part of today's approved material.
+
+**Next:** Before the next step, here is what this data cannot answer.
 -->
 
 ---
@@ -210,19 +297,30 @@ ask: Which of these matter most for your launch questions?
 # {{ $frontmatter.heading }}
 
 <div class="card-grid">
-  <div class="limit-card" v-for="l in $frontmatter.limits" :key="l.title"><strong>{{ l.title }}</strong>{{ l.text }}</div>
+  <div class="limit-card" v-for="l in $frontmatter.limits" :key="l.title"><strong>{{ l.title }}</strong><ClaimText :text="l.text" /></div>
 </div>
 
 <p class="ask">{{ $frontmatter.ask ?? "Which of these matter most for your study?" }}</p>
 
 <!--
-Be specific about HER2 testing gaps. This is where medical affairs decides whether the data is fit for purpose.
+**Say:** Here is where this data stops, for launch questions like yours.
+
+**Show:**
+- Read each card in one sentence.
+- Spend the most time on HER2 testing. It decides whether the data is fit for purpose.
+
+**Ask:** Which of these would change how you use the results?
+
+**If asked:**
+- *Can you fill testing gaps?* No. Untested patients stay unclassified. The study reports how many there are, site by site.
+
+**Next:** That shapes the next step we propose.
 -->
 
 ---
 layout: default
 class: next-step
-heading: Proposed next step - a standard-of-care landscape study
+heading: "Proposed next step: a standard-of-care landscape study"
 eyebrow: Proposed next step
 steps:
   - title: Scope
@@ -238,7 +336,7 @@ steps:
 # {{ $slidev.configs.nextStep.description }}
 
 <div class="steps">
-  <div class="step" v-for="s in $frontmatter.steps" :key="s.title"><span class="step-n">{{ s.title }}</span>{{ s.text }}</div>
+  <div class="step" v-for="s in $frontmatter.steps" :key="s.title"><span class="step-n">{{ s.title }}</span><ClaimText :text="s.text" /></div>
 </div>
 
 <div class="owners">
@@ -247,7 +345,16 @@ steps:
 </div>
 
 <!--
-Propose the landscape study. Agree owners and a date in the room.
+**Say:** We propose a standard-of-care landscape study for your launch countries.
+
+**Show:**
+- Walk scope, run and read out.
+- Agree owners and a date in the room, and note them on the account page afterwards.
+
+**Ask:** Who leads this on your side, and when should we meet next?
+
+**If asked:**
+- *What does it cost?* We will send a proposal after this meeting. Pricing is not part of this deck.
 -->
 
 ---
@@ -275,4 +382,8 @@ flowchart LR
 
 <p class="caption">BC Mosaic trusted research environment</p>
 
-<p class="todo">TODO-CLAIM: diagram needs review and a claim entry from solutions architecture.</p>
+<p class="todo-line"><ClaimText>TODO-CLAIM: diagram needs review and a claim entry from solutions architecture.</ClaimText></p>
+
+<!--
+Only if asked. The diagram still needs review by solutions architecture.
+-->

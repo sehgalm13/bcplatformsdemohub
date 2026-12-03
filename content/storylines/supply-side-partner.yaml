@@ -4,6 +4,7 @@
 # Prospect and discovery details are FICTIONAL examples.
 # Most partner benefits still need approved claims: see the TODO-CLAIM markers.
 # Regenerate the deck after editing: pnpm deck:assemble supply-side-partner
+# Quote any text that contains ": " or a comma inside { } entries.
 
 id: supply-side-partner
 title: Join the network without giving up control of your data
@@ -29,6 +30,13 @@ simulator:
 
 duration_minutes: 40
 
+discovery_questions:
+  - What has the DPO already said about external research collaborations?
+  - Which source systems hold the data, and who maintains them?
+  - What does the research office count as a benefit for the hospital?
+  - Which ethics and approval steps apply to each new study?
+  - How much IT time could the hospital commit to an assessment?
+
 agenda:
   - id: recap
     title: Your situation, as we heard it
@@ -36,22 +44,40 @@ agenda:
     kind: recap
     minutes: 2
     module: modules/common/recap.md
-    talk_track: >-
-      Read back the DPO's condition first. Then the research office's question:
-      what does the hospital gain?
+    talk_track: Lead with the DPO's condition, then the research office's question.
+    demo:
+      say: "We heard three conditions, and the DPO's comes first."
+      show:
+        - "Read the situation, then the three priorities in order."
+        - "Name the research office's question out loud: what would the hospital gain?"
+      ask: "Did we get the order right?"
+      if_asked:
+        - q: "Is this a sales pitch?"
+          a: "It is an invitation to assess a partnership. The hospital decides whether to join, and the terms come in writing."
+      transition: "First, what a researcher's question looks like when it reaches partner sites."
 
   - id: payoff
-    title: The answer first - how a research question meets partner sites (synthetic data)
-    heading: How a researcher's question reaches sites (synthetic example)
+    title: How a research question reaches sites (synthetic example)
+    heading: How a research question reaches sites
     kind: payoff
     minutes: 4
     module: modules/catalyst/feasibility-payoff.md
     slide:
       caption: An example question about adults with type 2 diabetes.
-    talk_track: >-
-      Show how one feasibility question returns counts per site. Point at the label:
-      synthetic sites, not the real network. Their hospital would be one of the
-      circles; patient-level data would stay with them.
+    talk_track: Show how one question returns counts per site, with the synthetic label explained.
+    demo:
+      say: "This is what happens when a researcher asks a feasibility question across sites."
+      show:
+        - "Point at the label: illustrative, synthetic data. These are not real hospitals."
+        - "Explain that each circle is a site that received the same question."
+        - "Point at a hollow circle: small counts are hidden to reduce the risk of re-identification."
+      ask: "Would your clinicians want to see questions like this?"
+      if_asked:
+        - q: "Are these real hospitals?"
+          a: "No. Sites and countries here are synthetic."
+        - q: "Would researchers see our patient records?"
+          a: "No. [[claim:network-data-stays]]."
+      transition: "That leads to your DPO's first question: where does the data go?"
 
   - id: trust
     title: Partners keep ownership of their data
@@ -60,19 +86,37 @@ agenda:
     module: modules/network/federation.md
     slide:
       asker: A life-science research team
-    talk_track: >-
-      This is the DPO's slide. The query travels to the hospital; results return;
-      patient-level data stays. Use the approved claim wording only.
+    talk_track: This is the DPO's slide. Use the approved claim wording only.
+    demo:
+      say: "This is the core of the model, and the DPO's slide."
+      show:
+        - "Follow the arrows: the query travels to the hospital, results return."
+        - "Read the statement at the bottom. It is our approved wording."
+      ask: "What would your DPO need in writing about this model?"
+      if_asked:
+        - q: "Who approves which queries run on our data?"
+          a: "We will confirm the approval model for partners in writing."
+        - q: "Which legal basis applies?"
+          a: "We will confirm who holds the legal basis in writing. It is also on the limits slide."
+      transition: "Next, how the DPO can see what ran on the hospital's data."
 
   - id: dpo-proof
-    title: Queries are logged and traceable
+    title: Audit logging and lineage in BC Mosaic
     kind: proof
     persona: partner-dpo
     minutes: 5
     module: modules/mosaic/audit-lineage.md
-    talk_track: >-
-      Show the audit trail. Then say what still needs to be confirmed in writing:
-      who approves which studies run on the hospital's data.
+    talk_track: Show the audit trail, then say what still needs to be confirmed in writing.
+    demo:
+      say: "Here is what audit logging and lineage look like in BC Mosaic."
+      show:
+        - "Read one row across: who, what action, on which data, the outcome."
+        - "Point at the label: an illustrative mock-up with synthetic entries."
+      ask: "Who at the hospital would review this trail?"
+      if_asked:
+        - q: "Can the hospital see this audit trail?"
+          a: "We will confirm what partners can see, and how, in writing."
+      transition: "Now the research office's question: what would the hospital gain?"
 
   - id: research-proof
     title: What the hospital could gain
@@ -86,9 +130,19 @@ agenda:
         - { title: "Research collaborations", text: "TODO-CLAIM: how partners take part in studies that use their data." }
         - { title: "Visibility", text: "TODO-CLAIM: how partner sites are presented to research sponsors." }
         - { title: "Return for the hospital", text: "TODO-CLAIM: the partner model and what partners receive." }
-    talk_track: >-
-      Do not improvise numbers or terms here. Every card still needs an approved
-      claim. Say that the partnership terms come in writing.
+    talk_track: Every card is still pending approval. Do not improvise terms or numbers.
+    demo:
+      say: "These are the three areas the research office asked about. Our written terms will cover each one."
+      show:
+        - "Point at the pending tags: say plainly that these terms come in writing."
+        - "Use the map to show how one question reaches sites (synthetic example)."
+      ask: "Which of these three matters most to the research office?"
+      if_asked:
+        - q: "How many studies would use our data?"
+          a: "We cannot promise a number. We cover that on the limits slide."
+        - q: "Would the hospital be paid?"
+          a: "The partner model is part of the written terms. We will not quote it before it is approved."
+      transition: "Your IT team's question is next: what does joining involve?"
 
   - id: it-proof
     title: From your source systems to federated access
@@ -102,9 +156,19 @@ agenda:
         - { title: "Harmonize", text: "Your data is mapped to OMOP. TODO-CLAIM: where harmonization runs." }
         - { title: "Connect", text: "Federated access only. [[claim:network-data-stays]]." }
         - { title: "Operate", text: "TODO-CLAIM: support model and ongoing effort for hospital IT." }
-    talk_track: >-
-      Walk one step at a time. Do not estimate effort or timelines without an
-      approved claim; make them part of the assessment.
+    talk_track: Walk one step at a time. No effort or timeline estimates without an approved claim.
+    demo:
+      say: "Joining has four steps. Two of them we will confirm in writing."
+      show:
+        - "Walk assess, harmonize, connect and operate."
+        - "Point at the pending tags on harmonize and operate."
+      ask: "Which source systems would we start with?"
+      if_asked:
+        - q: "How much IT time does this take?"
+          a: "We do not estimate effort before the assessment. It is the first thing the assessment answers."
+        - q: "Do you install anything in our network?"
+          a: "We will confirm the technical setup in writing as part of the assessment."
+      transition: "Before the next step, here is what joining does not change."
 
   - id: limits
     title: What joining does not change
@@ -118,11 +182,20 @@ agenda:
         - { title: "Study volume", text: "We cannot promise how many studies will use your data." }
         - { title: "Clinical workload", text: "Research participation still needs your clinicians' time." }
       ask: Which of these needs a written answer before you decide?
-    talk_track: >-
-      Honest limits win the DPO and the research director. Do not soften them.
+    talk_track: Honest limits win the DPO and the research director. Do not soften them.
+    demo:
+      say: "Here is what joining does not change, in plain words."
+      show:
+        - "Read each card in one sentence."
+        - "Stop on study volume. Being clear here builds trust."
+      ask: "Which of these needs a written answer before you decide?"
+      if_asked:
+        - q: "Then why join?"
+          a: "That is what the assessment answers for this hospital, with the terms in writing."
+      transition: "That is why we propose an assessment first."
 
   - id: next-step
-    title: Proposed next step - a data partnership assessment
+    title: "Proposed next step: a data partnership assessment"
     kind: next-step
     minutes: 5
     module: modules/common/next-step.md
@@ -131,8 +204,16 @@ agenda:
         - { title: "Assess", text: "Review source systems, data coverage and governance requirements." }
         - { title: "Pilot", text: "Harmonize a defined data scope, with the set-up confirmed in writing." }
         - { title: "Decide", text: "The hospital decides on joining, with the partnership terms in writing." }
-    talk_track: >-
-      Propose the assessment. Agree owners on both sides and a date.
+    talk_track: Propose the assessment and agree owners on both sides.
+    demo:
+      say: "We propose a data partnership assessment. The hospital decides at the end."
+      show:
+        - "Walk assess, pilot and decide."
+        - "Agree owners on both sides, including the DPO."
+      ask: "Who should lead the assessment at the hospital?"
+      if_asked:
+        - q: "Can we stop after the assessment?"
+          a: "We will confirm each exit point in the written terms."
 
 next_step:
   description: Data partnership assessment with Example University Hospital.
@@ -144,5 +225,19 @@ next_step:
 prep_checklist:
   - Get approved claims for the open claim cards before using this deck externally
   - Ask the DPO for their conditions in writing before the meeting
-  - Run pnpm claims:check --strict on this storyline and deck
+  - Open the deck from the Slides page and click through it once
+  - Rehearse the partner-value slide so that nothing is improvised
   - Rehearse the limits slide with someone playing the DPO
+  - Draft the account page from the leave-behind below
+
+leave_behind:
+  headline: Joining the network without giving up control of your data
+  summary: >-
+    Example University Hospital wants its clinicians to take part in more
+    international research, while patient-level data stays in the hospital. We showed
+    how a research question reaches partner sites, how federation keeps data with
+    partners, the steps to join, and what joining does not change. The partnership
+    terms follow in writing.
+  next_steps:
+    - { action: "Data partnership assessment proposal with written terms", owner: "BC Platforms partnerships lead", date: "TBD" }
+    - { action: "Share the DPO's conditions and the list of source systems", owner: "Example University Hospital research director", date: "TBD" }

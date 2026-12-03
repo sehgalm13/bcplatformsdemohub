@@ -205,6 +205,59 @@
             "description": "Slide heading; defaults to title",
             "type": "string"
           },
+          "demo": {
+            "type": "object",
+            "properties": {
+              "say": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Opening line, in the presenter's words"
+              },
+              "show": {
+                "default": [],
+                "description": "Click path: what to open, point at or change",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "ask": {
+                "description": "Question to the room",
+                "type": "string"
+              },
+              "if_asked": {
+                "default": [],
+                "description": "Likely questions with answers that stay within approved claims",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "q": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "a": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "q",
+                    "a"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "transition": {
+                "description": "Line that leads into the next slide",
+                "type": "string"
+              }
+            },
+            "required": [
+              "say"
+            ],
+            "additionalProperties": false
+          },
           "slide": {
             "default": {},
             "description": "Values for this slide's module (prompt, chart_query, caption, limits, steps...). All text is claims-linted.",
@@ -256,6 +309,61 @@
       "items": {
         "type": "string"
       }
+    },
+    "discovery_questions": {
+      "default": [],
+      "description": "Confirm these with the prospect before the meeting",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "leave_behind": {
+      "type": "object",
+      "properties": {
+        "headline": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "next_steps": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "minLength": 1
+              },
+              "owner": {
+                "type": "string",
+                "minLength": 1
+              },
+              "date": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "action",
+              "owner",
+              "date"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "headline",
+        "summary",
+        "next_steps"
+      ],
+      "additionalProperties": false,
+      "description": "Draft for the prospect's account page; checked with the account-page rules"
     }
   },
   "required": [

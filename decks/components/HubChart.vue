@@ -3,6 +3,7 @@
  * A live chart from the Demo Hub simulator, for this storyline's feasibility question
  * (headmatter `hubQuery`). `query` adds or overrides criteria for this slide only.
  * Works when the deck is opened from the hub (Slides page); locally it shows a placeholder.
+ * "Open in simulator" opens the same question in the hub, for live what-if questions.
  */
 import { computed } from "vue";
 import { useSlideContext } from "@slidev/client";
@@ -10,18 +11,30 @@ import { useSlideContext } from "@slidev/client";
 const props = defineProps<{ chart: string; query?: string; height?: string; title?: string }>();
 const { $slidev } = useSlideContext();
 
-const src = computed(() => {
-  const q = new URLSearchParams(($slidev.configs as Record<string, unknown>).hubQuery as string ?? "");
+const criteria = computed(() => {
+  const q = new URLSearchParams((($slidev.configs as Record<string, unknown>).hubQuery as string) ?? "");
   for (const [k, v] of new URLSearchParams(props.query ?? "")) q.set(k, v);
+  return q;
+});
+const src = computed(() => {
+  const q = new URLSearchParams(criteria.value);
   if (props.title) q.set("title", props.title);
   q.set("ch", String(parseInt(props.height ?? "340", 10)));
   return `/embed/${props.chart}?${q}`;
+});
+const simulatorHref = computed(() => {
+  const q = new URLSearchParams(criteria.value);
+  q.delete("level");
+  return `/simulator?${q}`;
 });
 const hosted = typeof window !== "undefined" && window.location.pathname.startsWith("/decks/");
 </script>
 
 <template>
-  <iframe v-if="hosted" :src="src" class="hub-chart" :style="{ height: height ?? '340px' }" loading="lazy" />
+  <div v-if="hosted" class="hub-chart-wrap">
+    <iframe :src="src" class="hub-chart" :style="{ height: height ?? '340px' }" loading="lazy" />
+    <a class="hub-open" :href="simulatorHref" target="_blank" rel="noopener" title="Open this question in the simulator, to change criteria live">Open in simulator ↗</a>
+  </div>
   <div v-else class="hub-chart hub-chart-placeholder" :style="{ height: height ?? '340px' }">
     Live chart ({{ chart }}). Open this deck from the Demo Hub's Slides page to see it.
   </div>

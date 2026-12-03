@@ -13,7 +13,7 @@ test("decks require sign-in", async ({ request }) => {
 
 test("signed-in presenter opens the flagship deck and presenter view", async ({ page }) => {
   await signIn(page);
-  await page.getByRole("link", { name: "Slides", exact: true }).click();
+  await page.locator("header nav").getByRole("link", { name: "Slides", exact: true }).click();
   await expect(page.getByTestId("deck-row")).toHaveCount(5);
 
   await page.goto("/decks/flagship/2");
@@ -24,7 +24,9 @@ test("signed-in presenter opens the flagship deck and presenter view", async ({ 
   await expect(chart.getByTestId("hero-value")).toHaveText(/^[\d,]+$/);
 
   await page.goto("/decks/flagship/presenter/1");
-  await expect(page.getByText("Read back the study question").first()).toBeVisible();
+  // Speaker notes carry the structured demo script.
+  await expect(page.getByText("Before we show anything, let us check").first()).toBeVisible();
+  await expect(page.getByText("If asked:").first()).toBeVisible();
 });
 
 test("every storyline deck opens with its first slide and live payoff", async ({ page }) => {
@@ -36,6 +38,8 @@ test("every storyline deck opens with its first slide and live payoff", async ({
     const chart = page.frameLocator("iframe.hub-chart").first();
     await expect(chart.getByTestId("synthetic-label").first()).toBeVisible({ timeout: 20000 });
     await expect(chart.getByTestId("hero-value")).toHaveText(/^[\d,]+$/);
+    // Presenters can pivot from the slide into the live simulator.
+    await expect(page.getByRole("link", { name: /Open in simulator/ })).toHaveAttribute("href", /^\/simulator\?indication=/);
     // Every payoff map shows some small sites and explains them.
     await expect(chart.getByText("1 to 9 patients (exact number hidden to protect privacy)")).toBeVisible();
   }

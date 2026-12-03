@@ -185,3 +185,27 @@
 .flow { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.8rem; margin: 0.8rem 0 1.2rem; }
 .flow-step { position: relative; background: var(--bc-color-surface); border-radius: var(--bc-radius-md); padding: 1rem; border-top: 4px solid var(--bc-color-accent); font-size: 0.9em; display: grid; gap: 0.3rem; }
 .flow-n { font-weight: 700; }
+
+/* Open claims: visibly flagged, but tidy (decks/components/ClaimText.vue) */
+.claim-pending {
+  display: inline-block;
+  white-space: nowrap;
+  font-size: 0.7em; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--bc-color-danger); border: 1px solid var(--bc-color-danger);
+  border-radius: var(--bc-radius-sm); padding: 0 0.4rem; margin-right: 0.3rem; vertical-align: 0.1em;
+}
+.slidev-layout .todo-line { color: var(--bc-color-muted); font-size: 0.85em; margin-top: 1rem; }
+
+/* Live chart wrapper with the "Open in simulator" pivot */
+.hub-chart-wrap { position: relative; }
+.hub-open {
+  position: absolute; right: 0.5rem; bottom: 0.4rem; z-index: 2;
+  font-size: 0.65rem; font-weight: 600; text-decoration: none;
+  color: var(--bc-color-accent); background: var(--bc-color-paper);
+  border: 1px solid var(--bc-color-border); border-radius: 999px; padding: 0.1rem 0.6rem;
+  opacity: 0.85;
+}
+.hub-open:hover { opacity: 1; border-color: var(--bc-color-accent); }
+
+/* Keep captions clear of the slide navigation control at the bottom right */
+.slidev-layout .caption { max-width: 80%; }

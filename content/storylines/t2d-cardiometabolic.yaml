@@ -2,6 +2,7 @@
 #
 # Offering storyline (BC Unify). Prospect and discovery details are FICTIONAL examples.
 # Regenerate the deck after editing: pnpm deck:assemble t2d-cardiometabolic
+# Quote any text that contains ": " or a comma inside { } entries.
 
 id: t2d-cardiometabolic
 title: A lab-rich type 2 diabetes cohort, harmonized and ready for analysis
@@ -31,6 +32,13 @@ simulator:
 
 duration_minutes: 40
 
+discovery_questions:
+  - Which lab values does the analysis plan depend on, beyond HbA1c?
+  - Which age range and countries are in scope?
+  - What went wrong with lab completeness in their previous sources?
+  - Which glucose-lowering agents does medical affairs track?
+  - Who signs off on data fitness, data science or HEOR?
+
 agenda:
   - id: recap
     title: Your situation, as we heard it
@@ -38,24 +46,44 @@ agenda:
     kind: recap
     minutes: 2
     module: modules/common/recap.md
-    talk_track: >-
-      Read back the lab-completeness concern first. It is their main worry; say it
-      in their words.
+    talk_track: Lead with their lab-completeness concern, in their words.
+    demo:
+      say: "We heard one concern above all: lab values that are missing when you need them."
+      show:
+        - "Read the situation, then the three priorities in order."
+        - "Pause on lab completeness. It is the thread through this meeting."
+      ask: "Is lab completeness still the deciding factor for you?"
+      if_asked:
+        - q: "Which labs do you cover?"
+          a: "The demo shows HbA1c and a general lab results flag. Which lab values each site holds is part of the assessment."
+      transition: "Here is the answer first, with the lab requirement already applied."
 
   - id: payoff
-    title: The answer first - what a feasibility answer looks like (synthetic data)
-    heading: Adults with HbA1c above target and lab results, by site
+    title: Lab-ready type 2 diabetes patients, by site (synthetic example)
+    heading: Lab-ready patients, by site
     kind: payoff
     minutes: 4
     module: modules/catalyst/feasibility-payoff.md
     slide:
       caption: "[[cap:catalyst-prompt-cohorts]]"
-    talk_track: >-
-      Show the map, then say the number already includes the lab-results criterion.
-      Point at the label: illustrative, synthetic data.
+    talk_track: Show the map, and say that the number already includes the lab requirement.
+    demo:
+      say: "This number already includes your lab requirement. It is what is left after it."
+      show:
+        - "Point at the label: illustrative, synthetic data."
+        - "Read the headline number, then the three country totals."
+        - "Point at a hollow circle: a site whose small count is hidden to protect privacy."
+      ask: "Is this the kind of size you need, after the lab criterion?"
+      if_asked:
+        - q: "Are these real numbers?"
+          a: "No. They come from a synthetic extract. The assessment gives real counts."
+        - q: "Are these real partner sites?"
+          a: "No. Sites and countries here are synthetic."
+      transition: "Your first priority was whether the labs are really there. Let us look."
 
   - id: data-science-proof
-    title: Harmonized to OMOP, with the gaps in plain view
+    title: Harmonized data, with the gaps in plain view
+    heading: Harmonized to OMOP, with the gaps in plain view
     kind: proof
     persona: data-science
     minutes: 7
@@ -63,12 +91,26 @@ agenda:
     slide:
       source: ['diag: "T2DM, poorly controlled"', 'lab: "HbA1c, above target"']
       omop: ["condition_occurrence: Type 2 diabetes concept", "measurement: HbA1c above target, Detected"]
-    talk_track: >-
-      Show the source record and its OMOP form, then the completeness view. Point at
-      the lab column first: that is the question they came with.
+    talk_track: Show the record before and after harmonization, then lab completeness by country.
+    demo:
+      say: "This is one synthetic record before and after harmonization, and then the question you came with."
+      show:
+        - "Read the source lines, then the OMOP lines."
+        - "Move to the completeness view and point at the Labs column first."
+        - "Compare it with the Meds column: completeness differs by data type, not only by site."
+      ask: "Which of these columns would you need at close to complete?"
+      if_asked:
+        - q: "Can we see completeness by site instead of country?"
+          a: "Yes. Click Open in simulator; the completeness chart there is by site."
+        - q: "How good is the mapping?"
+          a: "Mapping quality is part of the assessment read-out. We do not quote accuracy figures without a source."
+        - q: "Can our analysts use their own tools?"
+          a: "We will confirm the analysis options for your team in writing."
+      transition: "Lab completeness has a cost in cohort size. Here is how much."
 
   - id: heor-proof
-    title: From a plain-language question to a cohort you can defend
+    title: From a plain-language question to a defensible cohort
+    heading: From a plain-language question to a cohort you can defend
     kind: proof
     persona: heor-rwe
     minutes: 5
@@ -77,9 +119,20 @@ agenda:
       prompt: >-
         Adults in our target age range with type 2 diabetes, HbA1c above target,
         and lab results available, in Finland, Germany and the UK.
-    talk_track: >-
-      Walk the funnel. The step to watch is lab results: it shows how much a lab
-      requirement costs in cohort size.
+    talk_track: Walk the funnel and show what the lab requirement costs in cohort size.
+    demo:
+      say: "Here is the same question in plain language, and each step that narrows it."
+      show:
+        - "Read the prompt aloud."
+        - "Walk the funnel: age, HbA1c testing, HbA1c above target, lab results."
+        - "Stop on the last step. That is the cost of the lab requirement."
+      ask: "Is that cost acceptable, or should we relax a criterion?"
+      if_asked:
+        - q: "What if we widen the age range?"
+          a: "Click Open in simulator and change the age range live."
+        - q: "How is above target defined?"
+          a: "In the demo data it is a single flag. A real study agrees the threshold with you during scoping."
+      transition: "Now medical affairs' question: how newer agents are used."
 
   - id: medical-affairs-proof
     title: How newer agents are used, country by country
@@ -88,18 +141,36 @@ agenda:
     minutes: 5
     module: modules/catalyst/standard-of-care.md
     slide:
-      caption: First-line treatment for the same cohort, before any treatment criterion.
-    talk_track: >-
-      Compare SGLT2 and GLP-1 shares across countries. Say that these differences are
-      configured in the synthetic data, not observed. Ask what a real study should check.
+      caption: "Same cohort. Shares are configured in the synthetic data, not observed."
+    talk_track: Compare SGLT2 and GLP-1 shares by country, and say the differences are configured.
+    demo:
+      say: "This is first-line treatment for the same cohort, by country."
+      show:
+        - "Point at the caption: the shares are configured, not observed."
+        - "Compare SGLT2 inhibitors and GLP-1 receptor agonists across the countries."
+        - "Hover over a segment to read the exact share."
+      ask: "What would you expect a real study to show for these agents?"
+      if_asked:
+        - q: "Can we see switching or add-on therapy?"
+          a: "Not in this demo data, which has one first-line record per patient. Whether partner data supports treatment sequences is checked during scoping, and we confirm it in writing."
+      transition: "Before the next step, a word on where the data sits."
 
   - id: trust
     title: Partners keep ownership of their data
     kind: trust
     minutes: 3
     module: modules/network/federation.md
-    talk_track: >-
-      One picture: the query travels, results return, data stays with the partner.
+    talk_track: One picture and the approved wording.
+    demo:
+      say: "Everything you have seen runs on one principle."
+      show:
+        - "Follow the arrows: the query travels, results return."
+        - "Read the statement at the bottom. It is our approved wording."
+      ask: "Who on your side needs to review this model?"
+      if_asked:
+        - q: "Does patient-level data leave the partner?"
+          a: "[[claim:network-data-stays]]."
+      transition: "Here is what this data cannot answer."
 
   - id: limits
     title: What this data cannot answer
@@ -113,11 +184,20 @@ agenda:
         - { title: "Adherence", text: "A prescription record does not show whether the medicine was taken." }
         - { title: "Causation", text: "Comparing agents needs a pre-specified study design." }
       ask: Which gaps would change your study design?
-    talk_track: >-
-      Lead with labs outside the source systems; it ties back to their main concern.
+    talk_track: Lead with labs outside the source systems. It ties back to their main concern.
+    demo:
+      say: "Here is where this data stops."
+      show:
+        - "Start with labs outside the source systems. It is their main concern."
+        - "Then adherence, which matters for any agent comparison."
+      ask: "Which gaps would change your study design?"
+      if_asked:
+        - q: "Can you link to primary care labs?"
+          a: "Which sources each partner holds is part of the assessment. We do not promise linkage in advance."
+      transition: "That is why we propose an assessment first."
 
   - id: next-step
-    title: Proposed next step - a lab-completeness assessment
+    title: "Proposed next step: a lab-completeness assessment"
     kind: next-step
     minutes: 5
     module: modules/common/next-step.md
@@ -126,8 +206,16 @@ agenda:
         - { title: "Scope", text: "Agree the lab variables, age range and countries." }
         - { title: "Assess", text: "Completeness and counts per partner site that holds relevant data. Data stays with partners." }
         - { title: "Decide", text: "Which sites are fit for the study, and what the data cannot answer." }
-    talk_track: >-
-      Propose the assessment. Agree owners and a date before the meeting ends.
+    talk_track: Propose the assessment and agree owners and a date.
+    demo:
+      say: "We propose a lab-completeness assessment before any study commitment."
+      show:
+        - "Walk scope, assess and decide."
+        - "Agree owners and a date in the room."
+      ask: "Who owns the lab variable list on your side?"
+      if_asked:
+        - q: "What does it cost?"
+          a: "We will send a proposal after this meeting. Pricing is not part of this deck."
 
 next_step:
   description: Lab-completeness assessment for an adult type 2 diabetes cohort.
@@ -137,7 +225,20 @@ next_step:
   date: TBD - agree in the meeting
 
 prep_checklist:
-  - Confirm the lab variables that matter most to them
-  - Open the simulator with this storyline's question and check the lab step in the funnel
-  - Run pnpm claims:check --strict on this storyline and deck
+  - Ask for their list of required lab values before the meeting
+  - Open the deck from the Slides page and click through it once
+  - Open the simulator from this page and try a wider age range
   - Rehearse the completeness slide; expect detailed questions
+  - Draft the account page from the leave-behind below
+
+leave_behind:
+  headline: Type 2 diabetes cohorts, with lab completeness in plain view
+  summary: >-
+    You are planning real-world studies of adults with type 2 diabetes and HbA1c
+    above target, and lab completeness matters more than raw size. We showed what a
+    lab-ready cohort looks like on synthetic data, how completeness differs by data
+    type, how the lab requirement changes cohort size, and what this data cannot
+    answer.
+  next_steps:
+    - { action: "Lab-completeness assessment proposal", owner: "BC Platforms data science lead", date: "TBD" }
+    - { action: "Share the required lab variables and age range", owner: "Example Cardiometabolic Pharma data science lead", date: "TBD" }
