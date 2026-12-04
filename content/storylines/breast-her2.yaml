@@ -128,7 +128,7 @@ agenda:
         - q: "Can we include recurrent metastatic disease?"
           a: "Not in this demo data. It is a definition we would agree during scoping."
         - q: "How is HER2 status recorded?"
-          a: "In this demo data, as a measurement with a detected or not detected value. A real study confirms how each site records it."
+          a: "In this demo data, as a measurement with a positive or negative value. A real study confirms how each site records it."
       transition: "With the cohort defined, the next question is outcomes by HER2 status."
 
   - id: translational-proof

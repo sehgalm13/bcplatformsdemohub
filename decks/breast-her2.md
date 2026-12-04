@@ -151,7 +151,7 @@ prompt: Women with HER2-positive breast cancer, metastatic at diagnosis, in our 
 
 **If asked:**
 - *Can we include recurrent metastatic disease?* Not in this demo data. It is a definition we would agree during scoping.
-- *How is HER2 status recorded?* In this demo data, as a measurement with a detected or not detected value. A real study confirms how each site records it.
+- *How is HER2 status recorded?* In this demo data, as a measurement with a positive or negative value. A real study confirms how each site records it.
 
 **Next:** With the cohort defined, the next question is outcomes by HER2 status.
 -->

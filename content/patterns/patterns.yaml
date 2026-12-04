@@ -34,7 +34,7 @@ patterns:
       sees_records: Each data holder, for its own data only
       holder_approves: The question and the counts it returns
     travels: The cohort definition, as structured criteria on OMOP concepts. Nothing runs beyond counting.
-    returns: "One count per data holder, for the full cohort and for each step of the criteria. In this pattern small counts are usually suppressed."
+    returns: "One count per data holder, for the full cohort and for each step of the criteria. In this demo, small counts are suppressed at each data holder before they leave."
     evidence:
       - { persona: heor-rwe, use: Study feasibility and site selection, question: "Is there a large enough cohort for the study, and where are the patients?" }
       - { persona: translational, use: Biomarker testing patterns, question: "How many patients were tested for the biomarker, and how many were positive?" }
@@ -43,8 +43,8 @@ patterns:
     steps:
       - { send: query, dir: out, caption: The question goes out to every data holder. }
       - { local: Counting, caption: "Each data holder runs it on its own data, inside its own boundary." }
-      - { send: counts, dir: in, caption: Only counts come back. In this pattern small counts are usually suppressed before they leave. }
-      - { hub: Adds up the counts, caption: The portal adds up the counts. No patient record has left a data holder. }
+      - { send: counts, dir: in, caption: "Only counts come back. In this demo, small counts are suppressed at each data holder before they leave." }
+      - { hub: Adds up the counts, caption: The portal adds up the released counts. No patient record has left a data holder. }
 
   - id: federated-analysis
     title: Federated analysis
@@ -56,7 +56,7 @@ patterns:
       leaves_holder: Aggregate results only
       sees_records: Each data holder, for its own data only
       holder_approves: The analysis code and the aggregates it returns
-    travels: "Analysis code that builds the same cohort, then summarises treatment and survival inside each data holder."
+    travels: "Analysis code that builds the same cohort, then summarises treatment, survival and data completeness inside each data holder."
     returns: "Aggregate tables from each data holder: patients by first-line treatment, a monthly life table by treatment (patients at risk and deaths), and data completeness. The workspace combines them."
     evidence:
       - { persona: medical-affairs, use: Treatment patterns and standard of care, question: "How are patients treated in routine care, by country?" }
@@ -66,7 +66,7 @@ patterns:
     steps:
       - { send: code, dir: out, caption: The analyst's code goes out to every data holder. }
       - { local: Running the analysis, caption: Each data holder runs the code on its own data. }
-      - { send: aggregates, dir: in, caption: "Only aggregate results come back, such as survival estimates or model coefficients." }
+      - { send: aggregates, dir: in, caption: "Only aggregate tables come back: patient counts, life tables and data completeness." }
       - { hub: Combines the results, caption: The workspace combines the results into one answer. Patient records stay where they are. }
 
   - id: federated-learning
@@ -86,10 +86,10 @@ patterns:
       - { persona: translational, use: Model consistency across sites, question: Do the same risk factors hold at each data holder? }
     products: [mosaic-federated-learning]
     steps:
-      - { send: model, dir: out, caption: The coordinating server sends the current model to every data holder. }
+      - { send: model, dir: out, caption: The coordinating server sends the model specification to every data holder. }
       - { local: Training locally, caption: Each data holder trains the model on its own data. }
       - { send: updates, dir: in, caption: Only the model updates come back. }
-      - { hub: Combines the updates, caption: The server combines the updates into an updated model. The cycle repeats until the model is ready. }
+      - { hub: Combines the updates, caption: "The server combines the updates into one model. In practice, rounds repeat until the model stops changing; this demo shows one round." }
 
   - id: central-tre
     title: Centralised TRE

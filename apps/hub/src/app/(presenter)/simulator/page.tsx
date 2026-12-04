@@ -17,7 +17,7 @@ export default async function SimulatorPage({ searchParams }: { searchParams: Pr
     minAge: i.min_age,
     stages: i.stages ? Object.keys(i.stages) : [],
     subtypes: i.subtypes ? { name: i.subtypes.name, values: Object.keys(i.subtypes.values) } : null,
-    biomarkers: i.biomarkers.map((b) => ({ id: b.id, name: b.name })),
+    biomarkers: i.biomarkers.map((b) => ({ id: b.id, name: b.name, labels: b.labels })),
     treatments: i.treatments.map((t) => ({ id: t.id, name: t.name })),
     survival: Boolean(i.survival),
   }));

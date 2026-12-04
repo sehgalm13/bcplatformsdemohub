@@ -158,7 +158,7 @@ caption: Seropositive patients. Shares are configured in the synthetic data, not
 
 **If asked:**
 - *Can we see switching between agents?* Not in this demo data, which has one first-line record per patient. Whether partner data supports treatment sequences is checked during scoping, and we confirm it in writing.
-- *Can we see seronegative patients too?* Yes. Click Open in simulator and set anti-CCP to not detected.
+- *Can we see seronegative patients too?* Yes. Click Open in simulator and set anti-CCP antibodies to negative.
 
 **Next:** The HEOR team needs to know how far this cohort narrows. Here is the funnel.
 -->

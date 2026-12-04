@@ -1,7 +1,7 @@
 import "server-only";
 import { existsSync } from "node:fs";
 import { DuckDBInstance } from "@duckdb/node-api";
-import { col, duckdbPath, findRepoRoot, loadSyntheticConfig } from "@demo-hub/content";
+import { biomarkerResult, col, duckdbPath, findRepoRoot, loadSyntheticConfig } from "@demo-hub/content";
 import { kaplanMeier } from "./km";
 import {
   SIMULATOR_LABEL,
@@ -97,8 +97,8 @@ export function buildCohort(input: SimulatorRequestInput) {
   for (const b of biomarkers) {
     const c = col(b.id);
     steps.push({ label: `${b.def.name} tested`, where: `bm_${c}_tested` });
-    if (b.status === "positive") steps.push({ label: `${b.def.name} detected`, where: `bm_${c}_pos` });
-    if (b.status === "negative") steps.push({ label: `${b.def.name} not detected`, where: `NOT bm_${c}_pos` });
+    if (b.status === "positive") steps.push({ label: biomarkerResult(b.def, true), where: `bm_${c}_pos` });
+    if (b.status === "negative") steps.push({ label: biomarkerResult(b.def, false), where: `NOT bm_${c}_pos` });
   }
   const treatmentStep = treatment ? { label: `First line: ${treatment.name}`, where: `treatment = ${quote(treatment.id)}` } : null;
   if (treatmentStep) steps.push(treatmentStep);
@@ -186,7 +186,7 @@ export async function runFeasibility(input: SimulatorRequestInput): Promise<Simu
         if (!bm) throw bad(`Unknown biomarker "${req.survivalBy.slice(10)}"`);
         groupExpr = `CASE WHEN NOT bm_${col(bm.id)}_tested THEN NULL WHEN bm_${col(bm.id)}_pos THEN 'detected' ELSE 'not-detected' END`;
         title = `Overall survival by ${bm.name} status`;
-        labelOf = (k) => `${bm.name} ${k === "detected" ? "detected" : "not detected"}`;
+        labelOf = (k) => biomarkerResult(bm, k === "detected");
       }
       const km = await rows(`
         SELECT ${groupExpr} AS g, followup_months AS t, died AS e FROM feasibility_cohort

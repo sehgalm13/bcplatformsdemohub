@@ -8,6 +8,8 @@ import type { SimulatorResult } from "@/lib/simulator-query";
 import { saveRequest, type RequestFormState } from "./actions";
 import type { FormOptions } from "./options";
 
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
 type Req = StorylineRequestInput;
 type Status = "tested" | "positive" | "negative";
 
@@ -320,8 +322,8 @@ export function RequestForm({ id, initial, options }: { id?: string; initial: Re
                     >
                       <option value="">Any</option>
                       <option value="tested">Tested</option>
-                      <option value="positive">Detected</option>
-                      <option value="negative">Not detected</option>
+                      <option value="positive">{cap(b.labels.positive)}</option>
+                      <option value="negative">{cap(b.labels.negative)}</option>
                     </select>
                   </label>
                 ))}

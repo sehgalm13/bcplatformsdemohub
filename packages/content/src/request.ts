@@ -7,7 +7,7 @@ import { stringify } from "yaml";
 import { z } from "zod";
 import { storylineQuery } from "./preset";
 import { PERSONAS, PERSONA_EYEBROW, type Storyline } from "./schemas";
-import type { SyntheticConfig } from "./synthetic";
+import { biomarkerResult, type SyntheticConfig } from "./synthetic";
 
 const text = (min = 1) => z.string().trim().min(min);
 
@@ -114,8 +114,9 @@ export function questionInWords(req: StorylineRequest, cfg: SyntheticConfig): st
   if (q.stages.length) parts.push(`stage ${q.stages.join(" or ")}`);
   if (q.subtypes.length) parts.push(q.subtypes.join(" or ").toLowerCase());
   for (const b of q.biomarkers) {
-    const name = ind?.biomarkers.find((x) => x.id === b.id)?.name ?? b.id;
-    parts.push(b.status === "tested" ? `tested for ${name}` : b.status === "positive" ? `${name} detected` : `${name} not detected`);
+    const def = ind?.biomarkers.find((x) => x.id === b.id);
+    const name = def?.name ?? b.id;
+    parts.push(b.status === "tested" ? `tested for ${name}` : def ? biomarkerResult(def, b.status === "positive") : `${name} ${b.status}`);
   }
   if (q.treatment) parts.push(`treated first line with ${ind?.treatments.find((t) => t.id === q.treatment)?.name ?? q.treatment}`);
   for (const d of q.data_types) parts.push(`with ${cfg.data_types.find((x) => x.id === d)?.name.toLowerCase() ?? d}`);

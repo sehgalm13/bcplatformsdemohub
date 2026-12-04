@@ -1,5 +1,5 @@
 import "server-only";
-import { col } from "@demo-hub/content";
+import { biomarkerResult, col, valueConceptName } from "@demo-hub/content";
 import { addLifeTables, curveFromLifeTable, kaplanMeier, lifeTable, type LifeTable } from "./km";
 import { fitLogistic } from "./logistic";
 import { buildCohort, querySynthetic, quote, runFeasibility } from "./simulator";
@@ -33,6 +33,8 @@ export interface EvidenceSite {
 export interface Evidence {
   question: string[];
   indication: { id: string; name: string };
+  /** Federated queries: per step, the sum of the counts sites release and how many sites reported under SMALL_CELL. */
+  federatedQuery: { steps: { label: string; released: number; small: number; sites: number }[] };
   /** The cohort definition as it travels: each criterion with its OMOP domain and concept. */
   definition: { criterion: string; domain: string; concept: string }[];
   totalSites: number;
@@ -55,6 +57,8 @@ export interface Evidence {
   /** Federated learning. */
   model: {
     outcome: string;
+    /** The outcome window, in months. */
+    months: number;
     features: string[];
     federated: number[];
     pooled: number[];
@@ -66,6 +70,18 @@ export interface Evidence {
 }
 
 const cache = new Map<string, Evidence>();
+
+/** The synthetic vocabulary (concept ids by name and domain), read once. */
+let vocab: Promise<{ id: number; name: string; domain: string }[]> | null = null;
+function synthConcepts() {
+  vocab ??= querySynthetic("SELECT concept_id AS id, concept_name AS name, domain_id AS domain FROM concept")
+    .then((rows) => rows.map((r) => ({ id: Number(r.id), name: String(r.name), domain: String(r.domain) })))
+    .catch((e) => {
+      vocab = null;
+      throw e;
+    });
+  return vocab;
+}
 
 /** OMOP row counts per site do not depend on the question: computed once, for every site. */
 let inventory: Promise<{ table: string; label: string; rows: Record<string, unknown>[] }[]> | null = null;
@@ -102,7 +118,7 @@ export async function evidenceFor(input: SimulatorRequestInput): Promise<Evidenc
   if (hit) return hit;
 
   const result = await runFeasibility(input);
-  const { req, cfg, ind, countries, all } = buildCohort(input);
+  const { req, cfg, ind, countries, all, steps } = buildCohort(input);
 
   const known = result.bySite
     .filter((s) => s.count.value !== null && s.count.value >= SMALL_CELL)
@@ -142,7 +158,7 @@ export async function evidenceFor(input: SimulatorRequestInput): Promise<Evidenc
   const featureDefs = [
     { label: "Aged 65+ at diagnosis", sql: "age_at_dx >= 65" },
     ...(lastStage && !fixedStages ? [{ label: `Stage ${lastStage}`, sql: `stage = ${quote(lastStage)}` }] : []),
-    ...(freeBm ? [{ label: `${freeBm.name} detected`, sql: `coalesce(bm_${col(freeBm.id)}_tested AND bm_${col(freeBm.id)}_pos, false)` }] : []),
+    ...(freeBm ? [{ label: biomarkerResult(freeBm, true), sql: `coalesce(bm_${col(freeBm.id)}_tested AND bm_${col(freeBm.id)}_pos, false)` }] : []),
     ...(req.treatment ? [] : [{ label: `First line: ${fallback.name}`, sql: `treatment = ${quote(fallback.id)}` }]),
   ];
   const modelRows = ind.survival
@@ -187,7 +203,7 @@ export async function evidenceFor(input: SimulatorRequestInput): Promise<Evidenc
             group: tName(g),
             n: count(v.length),
             events: count(km.events),
-            median: small ? "suppressed" : km.medianMonths === null ? "not reached" : `${km.medianMonths} months`,
+            median: small ? "withheld" : km.medianMonths === null ? "not reached" : `${km.medianMonths} months`,
           };
         });
     }
@@ -240,13 +256,17 @@ export async function evidenceFor(input: SimulatorRequestInput): Promise<Evidenc
           byG.get(g)!.push({ time: Number(r.t), event: Boolean(r.e) });
         }
         for (const [g, v] of byG) {
-          if (!perSite.has(g)) perSite.set(g, []);
-          perSite.get(g)!.push(lifeTable(v));
+          // Release rule: a treatment group's life table leaves a site only if the group has at
+          // least SMALL_CELL patients with mortality follow-up. Pooled records (TRE) are all used.
+          if (v.length >= SMALL_CELL) {
+            if (!perSite.has(g)) perSite.set(g, []);
+            perSite.get(g)!.push(lifeTable(v));
+          }
           rowsByG.set(g, [...(rowsByG.get(g) ?? []), ...v]);
         }
       }
       const top = [...rowsByG.entries()]
-        .filter(([, v]) => v.length >= 20)
+        .filter(([k, v]) => v.length >= 20 && (perSite.get(k)?.length ?? 0) > 0)
         .sort((a, b) => b[1].length - a[1].length)
         .slice(0, 3)
         .map(([k]) => k);
@@ -284,6 +304,7 @@ export async function evidenceFor(input: SimulatorRequestInput): Promise<Evidenc
     const pooledBeta = fitLogistic(pooledGroups, active.length);
     model = {
       outcome: `Death within ${MODEL_MONTHS} months of diagnosis`,
+      months: MODEL_MONTHS,
       features: active.map((i) => featureDefs[i].label),
       federated,
       pooled: pooledBeta ? pooledBeta.slice(1).map(Math.exp) : [],
@@ -299,7 +320,10 @@ export async function evidenceFor(input: SimulatorRequestInput): Promise<Evidenc
      ORDER BY hash(person_id) LIMIT 6`,
   );
   const siteName = (id: number) => (known.find((s) => s.id === id)?.name ?? String(id)).replace("Synthetic site ", "");
-  const bmCell = (r: Record<string, unknown>, id: string) => (!r[`t_${id}`] ? "not tested" : r[`p_${id}`] ? "detected" : "not detected");
+  const bmCell = (r: Record<string, unknown>, id: string) => {
+    const b = ind.biomarkers.find((x) => x.id === id)!;
+    return !r[`t_${id}`] ? "not tested" : r[`p_${id}`] ? b.labels.positive : b.labels.negative;
+  };
   const pooled = {
     columns: [
       "Synthetic ID",
@@ -363,6 +387,10 @@ export async function evidenceFor(input: SimulatorRequestInput): Promise<Evidenc
           ...(ind.subtypes ? [{ label: ind.subtypes.name, value: String(p.subtype) }] : []),
           { label: "First-line treatment", value: tName(String(p.treatment)) },
           { label: "Follow-up", value: `${Number(p.followup_months).toFixed(1)} months` },
+          {
+            label: "Vital status",
+            value: p.died === null ? "Unknown (no linked mortality data)" : p.died ? "Died (see death record)" : "Alive at last follow-up",
+          },
         ],
         events: ev.map((e) => ({ table: String(e.tbl), date: String(e.d).slice(0, 10), what: String(e.what), value: String(e.v) })),
       };
@@ -370,35 +398,76 @@ export async function evidenceFor(input: SimulatorRequestInput): Promise<Evidenc
   }
 
   // ---- The cohort definition, as it travels to each data holder ----
+  // Concept ids come from the synthetic vocabulary (local ids, not standard OMOP vocabularies).
+  const conceptRows = await synthConcepts();
+  const conceptId = (name: string, domain: string) => conceptRows.find((c) => c.name === name && c.domain === domain)?.id;
+  const concept = (name: string, domain: string) => {
+    const id = conceptId(name, domain);
+    return id ? `${name} (synthetic concept ${id})` : name;
+  };
+  const allCountries = countries.length === cfg.countries.length;
   const definition: Evidence["definition"] = [
-    { criterion: ind.name, domain: "Condition", concept: `${ind.name} (${ind.concept_id})` },
+    { criterion: ind.name, domain: "Condition occurrence", concept: concept(ind.name, "Condition") },
     {
-      criterion:
-        countries.length === cfg.countries.length
-          ? "Treated at a synthetic site in any country of the extract"
-          : `Treated at a site in: ${countries.map((c) => c.name).join(", ")}`,
-      domain: "Care site / location",
-      concept: "country of the care site",
+      criterion: allCountries ? "Treated at a synthetic site in any country of the extract" : `Treated at a site in: ${countries.map((c) => c.name).join(", ")}`,
+      domain: "Care site",
+      concept: "country of the person's care site",
     },
-    { criterion: `Aged ${req.minAge}${req.maxAge < 120 ? `-${req.maxAge}` : "+"} at diagnosis`, domain: "Person", concept: "year of birth" },
-    ...(req.stages.length ? [{ criterion: `Stage ${req.stages.join(" or ")}`, domain: "Condition modifier", concept: "tumour stage" }] : []),
-    ...(req.subtypes.length ? [{ criterion: `${ind.subtypes!.name}: ${req.subtypes.join(" or ")}`, domain: "Condition modifier", concept: ind.subtypes!.name.toLowerCase() }] : []),
+    {
+      criterion: `Aged ${req.minAge}${req.maxAge < 120 ? `-${req.maxAge}` : "+"} at diagnosis`,
+      domain: "Person, condition occurrence",
+      concept: "year of birth and diagnosis date",
+    },
+    ...(req.stages.length
+      ? [{ criterion: `Stage ${req.stages.join(" or ")}`, domain: "Measurement", concept: `${concept("Tumour stage", "Measurement")}, value ${req.stages.map((x) => `Stage ${x}`).join(" or ")}` }]
+      : []),
+    ...(req.subtypes.length
+      ? [
+          {
+            criterion: `${ind.subtypes!.name}: ${req.subtypes.join(" or ")}`,
+            domain: "Measurement",
+            concept: `${concept(ind.subtypes!.name, "Measurement")}, value ${req.subtypes.join(" or ")}`,
+          },
+        ]
+      : []),
     ...req.biomarkers.map((b) => {
       const def = ind.biomarkers.find((x) => x.id === b.id)!;
+      const value = b.status === "tested" ? "any result" : `value ${valueConceptName(b.status === "positive" ? def.labels.positive : def.labels.negative)}`;
       return {
-        criterion: `${def.name} ${b.status === "positive" ? "detected" : b.status === "negative" ? "not detected" : "tested"}`,
+        criterion: b.status === "tested" ? `${def.name} tested` : biomarkerResult(def, b.status === "positive"),
         domain: "Measurement",
-        concept: `${def.name} (${def.concept_id})${b.status === "tested" ? "" : `, value ${b.status === "positive" ? "Detected" : "Not detected"}`}`,
+        concept: `${concept(def.name, "Measurement")}, ${value}`,
       };
     }),
     ...(req.treatment
-      ? [{ criterion: `First line: ${tName(req.treatment)}`, domain: "Drug exposure or procedure", concept: `${tName(req.treatment)} (${ind.treatments.find((t) => t.id === req.treatment)!.concept_id})` }]
+      ? (() => {
+          const t = ind.treatments.find((x) => x.id === req.treatment)!;
+          const dom = conceptRows.find((c) => c.id === t.concept_id)?.domain ?? "Drug";
+          return [{ criterion: `First line: ${t.name}`, domain: dom === "Procedure" ? "Procedure occurrence" : "Drug exposure", concept: concept(t.name, dom) }];
+        })()
       : []),
-    ...req.dataTypes.map((d) => ({ criterion: `With ${cfg.data_types.find((x) => x.id === d)!.name.toLowerCase()}`, domain: "Data availability", concept: d })),
-    ...(req.minFollowUp ? [{ criterion: `At least ${req.minFollowUp} months of follow-up`, domain: "Observation period", concept: "observation period end" }] : []),
+    ...req.dataTypes.map((d) => ({ criterion: `With ${cfg.data_types.find((x) => x.id === d)!.name.toLowerCase()}`, domain: "Data availability at the site", concept: d })),
+    ...(req.minFollowUp
+      ? [{ criterion: `At least ${req.minFollowUp} months of follow-up`, domain: "Observation period", concept: "observation period end, or death" }]
+      : []),
   ];
 
+  // ---- Federated queries: each data holder returns a count per step; counts under SMALL_CELL
+  // are suppressed at the site, so the portal can only add up released counts. ----
+  const stepSql = steps.map((st, i) => `count(*) FILTER (WHERE ${steps.slice(0, i + 1).map((x) => `(${x.where})`).join(" AND ")}) AS s${i}`).join(", ");
+  const perSiteSteps = await querySynthetic(
+    `SELECT care_site_id AS id, ${stepSql} FROM feasibility_cohort WHERE indication = ${quote(ind.id)} GROUP BY 1`,
+  );
+  const federatedQuery = {
+    steps: steps.map((st, i) => {
+      const vals = perSiteSteps.map((r) => Number(r[`s${i}`])).filter((v) => v > 0);
+      const released = vals.filter((v) => v >= SMALL_CELL).reduce((a, v) => a + v, 0);
+      return { label: st.label, released, small: vals.filter((v) => v < SMALL_CELL).length, sites: vals.length };
+    }),
+  };
+
   const evidence: Evidence = {
+    federatedQuery,
     question: result.criteria,
     indication: result.indication,
     definition,

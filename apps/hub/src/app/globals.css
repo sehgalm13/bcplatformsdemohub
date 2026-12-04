@@ -611,3 +611,8 @@ body:has(.wb) .wb, body:has(.wb) .wb { height: auto; flex: 1; min-height: 460px;
 .ev-compact .ev-same { font-size: 12px; padding: 4px 8px; }
 .ev-lane-line { margin: 0; font-size: 13px; }
 .ev-compact:has(.ev-lanes) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+.ev-code { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+@media (max-height: 760px), (max-width: 1200px) {
+  /* Compact windows: footnotes move into the column headers' hover text. */
+  .wb .ev-footnote, .wb .ev-n-note { display: none; }
+}

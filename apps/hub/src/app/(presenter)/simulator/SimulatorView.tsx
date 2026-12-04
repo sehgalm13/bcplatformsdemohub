@@ -10,13 +10,15 @@ import { TreatmentBars } from "@/components/charts/TreatmentBars";
 import { SyntheticLabel } from "@/components/charts/common";
 import { toSearchParams, type SimulatorRequestInput, type SimulatorResult } from "@/lib/simulator-query";
 
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
 export interface IndicationMeta {
   id: string;
   name: string;
   minAge: number;
   stages: string[];
   subtypes: { name: string; values: string[] } | null;
-  biomarkers: { id: string; name: string }[];
+  biomarkers: { id: string; name: string; labels: { positive: string; negative: string } }[];
   treatments: { id: string; name: string }[];
   survival: boolean;
 }
@@ -161,8 +163,8 @@ export function SimulatorView({ indications, countries, dataTypes, initial, init
               >
                 <option value="">Any</option>
                 <option value="tested">Tested</option>
-                <option value="positive">Detected</option>
-                <option value="negative">Not detected</option>
+                <option value="positive">{cap(b.labels.positive)}</option>
+                <option value="negative">{cap(b.labels.negative)}</option>
               </select>
             </label>
           ))}

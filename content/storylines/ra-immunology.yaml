@@ -121,7 +121,7 @@ agenda:
         - q: "Can we see switching between agents?"
           a: "Not in this demo data, which has one first-line record per patient. Whether partner data supports treatment sequences is checked during scoping, and we confirm it in writing."
         - q: "Can we see seronegative patients too?"
-          a: "Yes. Click Open in simulator and set anti-CCP to not detected."
+          a: "Yes. Click Open in simulator and set anti-CCP antibodies to negative."
       transition: "The HEOR team needs to know how far this cohort narrows. Here is the funnel."
 
   - id: heor-proof
@@ -282,7 +282,7 @@ prep_checklist:
   - Ask legal for their governance requirements in writing before the meeting
   - Confirm whether they buy through AWS before showing the procurement slide
   - Open the deck from the Slides page and click through it once
-  - Open the simulator from this page and try anti-CCP not detected
+  - Open the simulator from this page and try anti-CCP antibodies negative
   - Rehearse the audit-trail slide with someone playing the DPO
   - Draft the account page from the leave-behind below
 

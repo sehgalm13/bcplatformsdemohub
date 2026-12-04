@@ -62,6 +62,11 @@ export const SyntheticConfigSchema = z
                     concept_id: z.number().int(),
                     tested: countryRate,
                     positive: countryRate,
+                    /** How a result is reported, e.g. { positive: "high", negative: "low" }. */
+                    labels: z
+                      .object({ positive: z.string(), negative: z.string() })
+                      .strict()
+                      .default({ positive: "detected", negative: "not detected" }),
                     /** Multiplies the positive rate for a subtype, e.g. { Squamous: 0.1 }. */
                     subtype_factor: z.record(z.string(), z.number().min(0)).default({}),
                   })
@@ -90,6 +95,8 @@ export const SyntheticConfigSchema = z
               .object({
                 median_months: z.union([z.number().positive(), distribution]),
                 hazard_ratio: z.record(z.string(), z.number().positive()).default({}),
+                /** Hazard multiplier per year of age at diagnosis above 60 (below 60, the inverse). */
+                age_hr_per_year: z.number().positive().default(1.02),
               })
               .strict()
               .optional(),
@@ -118,3 +125,13 @@ export function col(id: string): string {
 }
 
 export const SITE_NAME = (country: string, n: number) => `Synthetic site ${country}-${n}`;
+
+/** "EGFR mutation detected", "PD-L1 expression high": a biomarker and one of its result labels. */
+export function biomarkerResult(b: { name: string; labels: { positive: string; negative: string } }, positive: boolean): string {
+  return `${b.name} ${positive ? b.labels.positive : b.labels.negative}`;
+}
+
+/** OMOP value concept name for a result label: "not detected" -> "Not detected". */
+export function valueConceptName(label: string): string {
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}

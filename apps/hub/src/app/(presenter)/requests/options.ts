@@ -9,7 +9,7 @@ export interface FormOptions {
     minAge: number;
     stages: string[];
     subtypes: { name: string; values: string[] } | null;
-    biomarkers: { id: string; name: string }[];
+    biomarkers: { id: string; name: string; labels: { positive: string; negative: string } }[];
     treatments: { id: string; name: string }[];
     survival: boolean;
   }[];
@@ -28,7 +28,7 @@ export function formOptions(): FormOptions {
       minAge: i.min_age,
       stages: i.stages ? Object.keys(i.stages) : [],
       subtypes: i.subtypes ? { name: i.subtypes.name, values: Object.keys(i.subtypes.values) } : null,
-      biomarkers: i.biomarkers.map((b) => ({ id: b.id, name: b.name })),
+      biomarkers: i.biomarkers.map((b) => ({ id: b.id, name: b.name, labels: b.labels })),
       treatments: i.treatments.map((t) => ({ id: t.id, name: t.name })),
       survival: Boolean(i.survival),
     })),

@@ -1,6 +1,5 @@
 "use client";
 
-import { Funnel } from "@/components/charts/Funnel";
 import { SurvivalCurves } from "@/components/charts/SurvivalCurves";
 import { SyntheticLabel } from "@/components/charts/common";
 import { Fragment } from "react";
@@ -418,7 +417,7 @@ function HybridBack({
               {top.map((t) => (
                 <th key={t.name} scope="col">
                   {t.name}
-                  <span className="muted"> ({survival ? "patients · median" : "patients"})</span>
+                  <span className="muted"> ({survival ? "patients · median survival*" : "patients"})</span>
                 </th>
               ))}
             </tr>
@@ -454,6 +453,7 @@ function HybridBack({
           </tbody>
         </table>
       </div>
+      {survival && <p className="small muted ev-footnote">{MEDIAN_NOTE}</p>}
       {!pool.members.length && <p className="small muted">No site pools data under the current rules: route A is empty.</p>}
       {!code.members.length && <p className="small muted">Every site pools data under the current rules: route B is empty.</p>}
       {!compact && (
@@ -478,6 +478,9 @@ function HybridBack({
   );
 }
 
+const MEDIAN_NOTE =
+  "* Kaplan-Meier median survival, estimated from patients with linked mortality data; withheld when a group has fewer than 10 such patients.";
+
 /** Federated analysis, dense: one table with what each data holder returns, side by side. */
 function MergedSiteTable({ sites, survival, completeness = true }: { sites: EvidenceSite[]; survival: boolean; completeness?: boolean }) {
   const names = [...new Set(sites.flatMap((s) => s.aggregates.treatments.map((t) => t.name)))];
@@ -499,7 +502,7 @@ function MergedSiteTable({ sites, survival, completeness = true }: { sites: Evid
             {sites.map((s) => (
               <Fragment key={s.id}>
                 <th scope="col">Patients</th>
-                {survival && <th scope="col">Median</th>}
+                {survival && <th scope="col" title={MEDIAN_NOTE}>Median survival*</th>}
               </Fragment>
             ))}
           </tr>
@@ -535,6 +538,7 @@ function MergedSiteTable({ sites, survival, completeness = true }: { sites: Evid
           </tr>}
         </tbody>
       </table>
+      {survival && <p className="small muted ev-footnote">{MEDIAN_NOTE}</p>}
     </div>
   );
 }
@@ -655,12 +659,20 @@ function Definition({ ev, dense = false }: { ev: Evidence; dense?: boolean }) {
   );
 }
 
-const ANALYSIS_CODE = (ev: Evidence) => `# Pseudocode. Runs inside each data holder, on its own OMOP tables.
-cohort <- build_cohort(definition)          # the definition on the left
-counts <- table(cohort$first_line_treatment)
-${ev.combined.survival ? "km     <- survfit(Surv(follow_up_months, died) ~ first_line_treatment, cohort)\n" : ""}completeness <- colMeans(has_data_type(cohort))
-return(suppress_small(list(counts${ev.combined.survival ? ", life_table(km)" : ""}, completeness)))
-# In this demo: aggregates only; cells under 10 shown as <10.`;
+const ANALYSIS_CODE = (ev: Evidence) => `# Pseudocode of the analysis sent to each data holder. It runs on the
+# data holder's own OMOP tables; only the released tables leave the site.
+cohort <- build_cohort(cdm, definition)          # the cohort definition above
+counts <- count(cohort, first_line_treatment)    # patients by first-line treatment
+known  <- filter(cohort, mortality_follow_up)    # patients whose vital status is known
+life   <- monthly_life_table(known,              # per treatment, months 0 to 59:
+            time  = months_from_diagnosis,       #   patients at risk, deaths
+            event = died,
+            by    = first_line_treatment)
+compl  <- completeness(cohort, data_types)       # share of patients with each data type
+release(suppress_under(counts, 10),              # counts 1 to 9 become "<10"
+        groups_with_at_least(life, 10),          # life tables of groups with 10+ patients
+        compl)
+`;
 
 function TravelsOut({
   pattern,
@@ -729,6 +741,13 @@ function TravelsOut({
           <div>
             <dt>Inputs</dt>
             <dd>{ev.model.features.join(", ")}</dd>
+          </div>
+          <div>
+            <dt>Patients</dt>
+            <dd>
+              Those whose outcome at {ev.model.months} months is known: died within {ev.model.months} months, or followed for at least{" "}
+              {ev.model.months} months
+            </dd>
           </div>
           <div>
             <dt>Training</dt>
@@ -815,9 +834,13 @@ function Combined({
   height?: number;
 }) {
   const survival = pooled ? ev.pooledSurvival : hybrid ? ev.hybridCombined.survival : ev.combined.survival;
+  const note = pooled
+    ? "n: pooled patients with mortality follow-up."
+    : "n: patients with mortality follow-up, from the life tables the data holders released.";
   return (
     <div className="ev-combined">
       <p className="ev-site-name">{title}</p>
+      {survival && survival.groups.length > 0 && <p className="small muted ev-n-note">{note}</p>}
       {survival && survival.groups.length > 0 ? (
         <SurvivalCurves result={{ ...ev.result, survival }} height={height} />
       ) : (
@@ -858,14 +881,18 @@ function ComesBack({
   const chartH = chartHeight ?? (dense ? 150 : 260);
   const survival = Boolean(ev.combined.survival);
   switch (pattern.id) {
-    case "federated-query":
+    case "federated-query": {
+      const fq = ev.federatedQuery;
+      const last = fq.steps.at(-1)!;
+      const released = (st: { released: number; small: number }) =>
+        `${st.released.toLocaleString("en-GB")}${st.small ? ` + ${st.small} site${st.small === 1 ? "" : "s"} with <10` : ""}`;
       return (
         <div className="ev-two">
           <table className="ev-table" data-testid="ev-counts">
             <thead>
               <tr>
                 <th scope="col">Data holder</th>
-                <th scope="col">Patients matching the question</th>
+                <th scope="col">Count returned</th>
               </tr>
             </thead>
             <tbody>
@@ -876,17 +903,40 @@ function ComesBack({
                 </tr>
               ))}
               <tr className="ev-strong">
-                <td>All {ev.totalSites} matching synthetic sites</td>
-                <td>{ev.result.total.display}</td>
+                <td>All {last.sites} synthetic data holders with matching patients</td>
+                <td>{released(last)}</td>
               </tr>
             </tbody>
           </table>
-          <div>
-            <p className="ev-site-name">Count at each step of the criteria, summed across data holders</p>
-            <Funnel result={ev.result} />
-          </div>
+          {!compact && (
+            <div>
+              <p className="ev-site-name">Count at each step of the criteria, as the portal adds them up</p>
+              <table className="ev-table" data-testid="ev-fq-steps">
+                <thead>
+                  <tr>
+                    <th scope="col">Step</th>
+                    <th scope="col">Sum of released counts</th>
+                    <th scope="col">Sites with &lt;10</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {fq.steps.map((st) => (
+                    <tr key={st.label}>
+                      <td>{st.label}</td>
+                      <td>{st.released.toLocaleString("en-GB")}</td>
+                      <td>{st.small}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="small muted">
+                Each data holder reports counts from 1 to 9 as &quot;&lt;10&quot; before they leave, so the portal adds up released counts only.
+              </p>
+            </div>
+          )}
         </div>
       );
+    }
 
     case "federated-analysis":
       if (dense)
@@ -929,9 +979,9 @@ function ComesBack({
             <table className="ev-table" data-testid="ev-model">
               <thead>
                 <tr>
-                  <th scope="col">Model weights returned (odds ratios)</th>
-                  <th scope="col">Patients</th>
-                  <th scope="col">Deaths</th>
+                  <th scope="col">Data holder (odds ratios returned)</th>
+                  <th scope="col">Patients in the model</th>
+                  <th scope="col">Deaths within {`${ev.model.months} months`}</th>
                   {ev.model.features.map((f) => (
                     <th key={f} scope="col">
                       {f}
@@ -970,8 +1020,10 @@ function ComesBack({
             </table>
           </div>
           <p className="small muted">
-            Odds ratios above 1 mean a higher chance of {ev.model.outcome.toLowerCase()}. In this demo, each data holder returns only these numbers:
-            patients, deaths and odds ratios. Agreement with the pooled fit on synthetic data does not show agreement on real data.
+            The model uses patients whose outcome at {`${ev.model.months} months`} is known: they died within {`${ev.model.months} months`}, or were followed for
+            at least {`${ev.model.months} months`}. Odds ratios above 1 mean a higher chance of {ev.model.outcome.toLowerCase()}. The combined model
+            averages each data holder&apos;s log odds ratios, weighted by patients in the model. In this demo, each data holder returns
+            only these numbers. Agreement with the pooled fit on synthetic data does not show agreement on real data.
           </p>
         </>
       );

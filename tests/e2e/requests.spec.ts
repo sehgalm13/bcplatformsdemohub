@@ -69,8 +69,9 @@ test("the form only offers choices the synthetic data supports", async ({ page }
   await indication.selectOption("t2d");
   await expect(f.getByRole("checkbox", { name: "IV", exact: true })).toHaveCount(0);
   await expect(f.getByRole("combobox", { name: "EGFR mutation", exact: true })).toHaveCount(0);
-  await expect(f.getByRole("combobox", { name: "HbA1c above target", exact: true })).toBeVisible();
-  await expect(f.getByRole("combobox", { name: "Compare survival by", exact: true })).toHaveCount(0);
+  await expect(f.getByRole("combobox", { name: "HbA1c", exact: true })).toBeVisible();
+  // All-cause mortality is in the synthetic data for every indication.
+  await expect(f.getByRole("combobox", { name: "Compare survival by", exact: true })).toBeVisible();
 
   // Supply-side storylines offer the partner-side personas only.
   await f.getByRole("combobox", { name: "Storyline type", exact: true }).selectOption("supply-side");

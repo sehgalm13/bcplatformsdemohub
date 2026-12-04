@@ -94,7 +94,7 @@ source:
   - 'lab: "HbA1c, above target"'
 omop:
   - "condition_occurrence: Type 2 diabetes concept"
-  - "measurement: HbA1c above target, Detected"
+  - "measurement: HbA1c, value Above target"
 ---
 
 <p class="eyebrow">{{ $frontmatter.eyebrow }}</p>

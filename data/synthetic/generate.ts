@@ -11,6 +11,7 @@ import path from "node:path";
 import { DuckDBInstance } from "@duckdb/node-api";
 import {
   SITE_NAME,
+  valueConceptName,
   col,
   duckdbPath,
   findRepoRoot,
@@ -97,17 +98,51 @@ const csv = {
   ]),
 };
 
-// ---- Vocabulary ----
-csv.concept.row([MALE, "MALE", "Gender", "Gender"]);
-csv.concept.row([FEMALE, "FEMALE", "Gender", "Gender"]);
-csv.concept.row([cfg.value_concepts.detected, "Detected", "Meas Value", "DemoHubSynthetic"]);
-csv.concept.row([cfg.value_concepts.not_detected, "Not detected", "Meas Value", "DemoHubSynthetic"]);
+// ---- Vocabulary (each concept once) ----
+const concepts = new Map<number, [string, string]>();
+const addConcept = (id: number, name: string, domain: string) => {
+  const prev = concepts.get(id);
+  if (prev && (prev[0] !== name || prev[1] !== domain)) throw new Error(`Concept ${id} defined twice: ${prev[0]} / ${name}`);
+  concepts.set(id, [name, domain]);
+};
+addConcept(MALE, "MALE", "Gender");
+addConcept(FEMALE, "FEMALE", "Gender");
+// Result values: one concept per label ("Detected", "High", "Above target"...), numbered in config order.
+const valueConcept = new Map<string, number>([
+  ["Detected", cfg.value_concepts.detected],
+  ["Not detected", cfg.value_concepts.not_detected],
+]);
+let nextValueConcept = 2000000903;
+const valueId = (label: string) => {
+  const name = valueConceptName(label);
+  if (!valueConcept.has(name)) valueConcept.set(name, nextValueConcept++);
+  return valueConcept.get(name)!;
+};
+// Cancer modifiers recorded as measurements: tumour stage and the indication's subtype (e.g. histology).
+const STAGE_CONCEPT = 2000000600;
+addConcept(STAGE_CONCEPT, "Tumour stage", "Measurement");
+const subtypeConcept = new Map<string, number>();
+let nextSubtypeConcept = 2000000601;
 for (const ind of cfg.indications) {
-  csv.concept.row([ind.concept_id, ind.name, "Condition", "DemoHubSynthetic"]);
-  for (const b of ind.biomarkers) csv.concept.row([b.concept_id, b.name, "Measurement", "DemoHubSynthetic"]);
+  addConcept(ind.concept_id, ind.name, "Condition");
+  for (const b of ind.biomarkers) {
+    addConcept(b.concept_id, b.name, "Measurement");
+    valueId(b.labels.positive);
+    valueId(b.labels.negative);
+  }
   for (const t of ind.treatments)
-    csv.concept.row([t.concept_id, t.name, t.id.includes("surgery") ? "Procedure" : "Drug", "DemoHubSynthetic"]);
+    addConcept(t.concept_id, t.name, t.id.includes("surgery") || t.id === "local" ? "Procedure" : "Drug");
+  if (ind.stages) for (const st of Object.keys(ind.stages)) valueId(`Stage ${st}`);
+  if (ind.subtypes) {
+    if (!subtypeConcept.has(ind.subtypes.name)) {
+      subtypeConcept.set(ind.subtypes.name, nextSubtypeConcept);
+      addConcept(nextSubtypeConcept++, ind.subtypes.name, "Measurement");
+    }
+    for (const v of Object.keys(ind.subtypes.values)) valueId(v);
+  }
 }
+for (const [name, id] of valueConcept) addConcept(id, name, "Meas Value");
+for (const [id, [name, domain]] of concepts) csv.concept.row([id, name, domain, "DemoHubSynthetic"]);
 
 // ---- Locations, sites and per-site data coverage ----
 interface Site { id: number; country: string; weight: number; coverage: Record<string, number> }
@@ -154,73 +189,88 @@ for (let personId = 1; personId <= cfg.persons; personId++) {
   const female = rand() < 0.5;
   const yob = randInt(cfg.birth_years.min, cfg.birth_years.max);
   csv.person.row([personId, female ? FEMALE : MALE, yob, locationId, site.id]);
-  csv.observation_period.row([personId, cfg.study_period.start, cfg.study_period.end]);
 
-  let deathMs: number | null = null;
+  // What this person's site holds for them (one draw per person, so all their diagnoses agree).
+  const has: Record<string, boolean> = {};
+  for (const d of cfg.data_types) has[d.id] = rand() < site.coverage[d.id];
+  // Some people leave follow-up (move away, change provider) before the end of the study period.
+  const lostMs = rand() < 0.12 ? periodStart + rand() * (periodEnd - periodStart) : periodEnd;
+
+  // Diagnoses, in date order.
+  const diagnoses: { ind: SyntheticIndication; dxMs: number }[] = [];
   for (const ind of cfg.indications) {
     const p = ind.prevalence * (ind.country_multiplier[country.code] ?? 1);
     if (rand() >= p) continue;
     if (ind.sex && ind.sex !== (female ? "F" : "M")) continue;
     const dxMs = periodStart + rand() * (periodEnd - periodStart);
-    const dxDate = isoDate(dxMs);
-    const dxYear = Number(dxDate.slice(0, 4));
-    const age = dxYear - yob;
-    if (age < ind.min_age) continue;
+    if (Number(isoDate(dxMs).slice(0, 4)) - yob < ind.min_age) continue;
+    diagnoses.push({ ind, dxMs });
+  }
+  diagnoses.sort((a, b) => a.dxMs - b.dxMs);
 
+  // One death date per person: the earliest death implied by any of their diagnoses. Nobody is
+  // diagnosed after they died or after they left follow-up.
+  let deathMs = Infinity;
+  const rows: { ind: SyntheticIndication; dxMs: number; stage: string | null; subtype: string | null; tested: Set<string>; positive: Set<string>; treatment: SyntheticIndication["treatments"][number] }[] = [];
+  for (const { ind, dxMs } of diagnoses) {
+    if (dxMs >= deathMs || dxMs >= lostMs) break;
+    const age = Number(isoDate(dxMs).slice(0, 4)) - yob;
     const stage = ind.stages ? pickFrom(ind.stages) : null;
     const subtype = ind.subtypes ? pickFrom(ind.subtypes.values) : null;
-
     const tested = new Set<string>();
     const positive = new Set<string>();
     for (const b of ind.biomarkers) {
       if (rand() >= countryRate(b.tested, country.code)) continue;
       tested.add(b.id);
       const pr = countryRate(b.positive, country.code) * (subtype ? b.subtype_factor[subtype] ?? 1 : 1);
-      const pos = rand() < pr;
-      if (pos) positive.add(b.id);
-      csv.measurement.row([++measurementId, personId, b.concept_id, dxDate, pos ? cfg.value_concepts.detected : cfg.value_concepts.not_detected]);
+      if (rand() < pr) positive.add(b.id);
     }
     const treatment = assignTreatment(ind, stage, positive, country.code);
-    if (treatment.id.includes("surgery")) csv.procedure_occurrence.row([++procedureId, personId, treatment.concept_id, dxDate]);
-    else csv.drug_exposure.row([++drugId, personId, treatment.concept_id, dxDate]);
-
-    const has: Record<string, boolean> = {};
-    for (const d of cfg.data_types) has[d.id] = rand() < site.coverage[d.id];
-
-    // Follow-up and survival: exponential survival scaled by stage and treatment, with
-    // administrative censoring at the end of the study period and some loss to follow-up.
-    const adminCensor = (periodEnd - dxMs) / MONTH_MS;
-    const censor = rand() < 0.12 ? rand() * adminCensor : adminCensor;
-    let followup = censor;
-    let died: boolean | null = null;
-    if (ind.survival && has.outcomes !== false) {
+    if (ind.survival) {
+      // Exponential survival from diagnosis, scaled by stage, first-line treatment and age.
       const m = ind.survival.median_months;
       const median = typeof m === "number" ? m : m[stage ?? ""] ?? Object.values(m)[0];
-      const hr = ind.survival.hazard_ratio[treatment.id] ?? 1;
+      const hr = (ind.survival.hazard_ratio[treatment.id] ?? 1) * ind.survival.age_hr_per_year ** (age - 60);
       const t = (-Math.log(1 - rand()) * median) / Math.LN2 / hr;
-      died = t <= censor;
-      followup = Math.min(t, censor);
-      if (died) {
-        const dMs = dxMs + t * MONTH_MS;
-        if (deathMs === null || dMs < deathMs) deathMs = dMs;
-      }
+      deathMs = Math.min(deathMs, dxMs + t * MONTH_MS);
     }
+    rows.push({ ind, dxMs, stage, subtype, tested, positive, treatment });
+  }
 
-    csv.condition_occurrence.row([++conditionId, personId, ind.concept_id, dxDate]);
+  const endMs = Math.min(deathMs, lostMs); // end of follow-up: death, loss to follow-up or study end
+  const died = deathMs <= lostMs; // within follow-up (lostMs is the study end for most people)
+  csv.observation_period.row([personId, cfg.study_period.start, isoDate(endMs)]);
+  if (died && has.outcomes) {
+    csv.death.row([personId, isoDate(deathMs)]);
+    deaths++;
+  }
+
+  for (const r of rows) {
+    const dxDate = isoDate(r.dxMs);
+    const age = Number(dxDate.slice(0, 4)) - yob;
+    csv.condition_occurrence.row([++conditionId, personId, r.ind.concept_id, dxDate]);
+    if (r.stage) csv.measurement.row([++measurementId, personId, STAGE_CONCEPT, dxDate, valueId(`Stage ${r.stage}`)]);
+    if (r.subtype) csv.measurement.row([++measurementId, personId, subtypeConcept.get(r.ind.subtypes!.name)!, dxDate, valueId(r.subtype)]);
+    for (const b of r.ind.biomarkers) {
+      if (!r.tested.has(b.id)) continue;
+      const label = r.positive.has(b.id) ? b.labels.positive : b.labels.negative;
+      csv.measurement.row([++measurementId, personId, b.concept_id, dxDate, valueId(label)]);
+    }
+    if (concepts.get(r.treatment.concept_id)?.[1] === "Procedure") csv.procedure_occurrence.row([++procedureId, personId, r.treatment.concept_id, dxDate]);
+    else csv.drug_exposure.row([++drugId, personId, r.treatment.concept_id, dxDate]);
+
+    // Without linked mortality data, vital status is unknown (died is null).
+    const followup = (endMs - r.dxMs) / MONTH_MS;
     csv.feasibility_cohort.row([
-      personId, ind.id, country.code, site.id, female ? "F" : "M", age, dxDate, dxYear,
-      stage, subtype, treatment.id, followup.toFixed(1), died,
+      personId, r.ind.id, country.code, site.id, female ? "F" : "M", age, dxDate, Number(dxDate.slice(0, 4)),
+      r.stage, r.subtype, r.treatment.id, followup.toFixed(1), has.outcomes ? died : null,
       ...biomarkerIds.flatMap((b) => {
-        const applies = ind.biomarkers.some((x) => x.id === b);
-        return applies ? [tested.has(b), positive.has(b)] : [null, null];
+        const applies = r.ind.biomarkers.some((x) => x.id === b);
+        return applies ? [r.tested.has(b), r.positive.has(b)] : [null, null];
       }),
       ...dataTypeIds.map((d) => has[d]),
     ]);
     cohortRows++;
-  }
-  if (deathMs !== null) {
-    csv.death.row([personId, isoDate(deathMs)]);
-    deaths++;
   }
 }
 for (const c of Object.values(csv)) c.close();
@@ -238,6 +288,30 @@ const configHash = createHash("sha256").update(readFileSync(path.join(root, "dat
 await conn.run(
   `CREATE TABLE _metadata AS SELECT 'Illustrative (synthetic data)' AS label, ${cfg.seed} AS seed, '${configHash}' AS config_hash, ${cfg.persons} AS persons`,
 );
+// ---- Coherence checks: the extract must be internally consistent, or generation fails ----
+const scalar = async (sql: string) => Number(Object.values((await conn.runAndReadAll(sql)).getRowObjectsJS()[0])[0]);
+const modifierNames = ["Tumour stage", ...subtypeConcept.keys()].map((n) => `'${n.replace(/'/g, "''")}'`).join(", ");
+const checks: Record<string, string> = {
+  "duplicate concept ids": "SELECT count(*) FROM (SELECT concept_id FROM concept GROUP BY 1 HAVING count(*) > 1)",
+  "follow-up does not end at the death date": `SELECT count(*) FROM feasibility_cohort f JOIN death d USING (person_id)
+    WHERE f.died AND abs(date_diff('day', f.dx_date, d.death_date) / 30.4375 - f.followup_months) > 0.1`,
+  "died without a death record": "SELECT count(*) FROM feasibility_cohort WHERE died AND person_id NOT IN (SELECT person_id FROM death)",
+  "death record but alive or unknown": "SELECT count(*) FROM feasibility_cohort WHERE coalesce(died, false) = false AND person_id IN (SELECT person_id FROM death)",
+  "diagnosis after death": "SELECT count(*) FROM feasibility_cohort f JOIN death d USING (person_id) WHERE f.dx_date > d.death_date",
+  "observation period does not match follow-up": `SELECT count(*) FROM feasibility_cohort f JOIN observation_period o USING (person_id)
+    WHERE abs(date_diff('day', f.dx_date, o.observation_period_end_date) / 30.4375 - f.followup_months) > 0.1`,
+  "vital status without mortality data, or the reverse": "SELECT count(*) FROM feasibility_cohort WHERE (has_outcomes AND died IS NULL) OR (NOT has_outcomes AND died IS NOT NULL)",
+  "stage rows do not match staged diagnoses": `SELECT abs((SELECT count(*) FROM measurement WHERE measurement_concept_id = ${STAGE_CONCEPT})
+    - (SELECT count(*) FROM feasibility_cohort WHERE stage IS NOT NULL))`,
+  "biomarker rows do not match tested flags": `SELECT abs((SELECT count(*) FROM measurement m JOIN concept c ON c.concept_id = m.measurement_concept_id
+    WHERE c.concept_name NOT IN (${modifierNames})) - (${biomarkerIds.map((b) => `(SELECT count(*) FROM feasibility_cohort WHERE bm_${col(b)}_tested)`).join(" + ")}))`,
+  "treatment rows do not match diagnoses": "SELECT abs((SELECT count(*) FROM drug_exposure) + (SELECT count(*) FROM procedure_occurrence) - (SELECT count(*) FROM feasibility_cohort))",
+};
+for (const [name, sql] of Object.entries(checks)) {
+  const n = await scalar(sql);
+  if (n) throw new Error(`Synthetic data check failed: ${name} (${n})`);
+}
+
 await conn.run("CHECKPOINT");
 conn.closeSync();
 instance.closeSync();
