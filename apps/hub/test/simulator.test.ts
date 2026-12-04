@@ -67,3 +67,16 @@ test("logistic regression on grouped data recovers known odds ratios", async () 
   // An input that never varies cannot be estimated.
   assert.equal(fitLogistic([{ x: [1], n: 100, y: 30 }], 1), null);
 });
+
+test("life tables from separate data holders add up to the life table of all patients", async () => {
+  const { lifeTable, addLifeTables, curveFromLifeTable } = await import("../src/lib/km");
+  const rows = Array.from({ length: 400 }, (_, i) => ({ time: (i * 7.3) % 70, event: i % 3 !== 0 }));
+  const a = lifeTable(rows.slice(0, 150));
+  const b = lifeTable(rows.slice(150));
+  const whole = lifeTable(rows);
+  assert.deepEqual(addLifeTables([a, b]), whole);
+  const curve = curveFromLifeTable(whole);
+  assert.equal(curve.points[0].s, 1);
+  assert.ok(curve.points.every((p, i) => i === 0 || p.s <= curve.points[i - 1].s));
+  assert.equal(curve.n, 400);
+});

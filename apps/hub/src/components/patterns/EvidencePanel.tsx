@@ -54,6 +54,7 @@ export function EvidencePanel({
             <SyntheticLabel />
           </div>
           <ComesBack pattern={pattern} ev={ev} sites={sites} analysis={analysis} modes={modes} compact />
+          <p className="small muted">Sites are synthetic, not the partner network.</p>
         </section>
       </div>
     );
@@ -76,7 +77,7 @@ export function EvidencePanel({
             <span className="ev-n">1</span> Inside each data holder
           </h3>
           <p className="small muted">
-            Hospital data in OMOP tables, for everyone with a record at the site. The analysis runs on this data where
+            Synthetic hospital-style records in OMOP tables, for everyone with a record at the synthetic site. The analysis runs on this data where
             it sits{pattern.steps.some((s) => s.send === "data") ? ", or on records pooled in the TRE where the rules permit" : ""}.
           </p>
           <Inventory sites={analysis} />
@@ -101,7 +102,7 @@ export function EvidencePanel({
 
         <section className="ev-section card ev-wide" data-testid="ev-supports">
           <h3>
-            <span className="ev-n">4</span> Evidence this supports
+            <span className="ev-n">4</span> Evidence questions this pattern is typically used for
           </h3>
           <ul className="ev-questions">
             {pattern.evidence.map((e) => (
@@ -128,7 +129,7 @@ function Inventory({ sites }: { sites: EvidenceSite[] }) {
             <th scope="col">OMOP table</th>
             {sites.map((s) => (
               <th key={s.id} scope="col">
-                {s.name.replace("Synthetic site ", "")}
+                {s.name}
               </th>
             ))}
           </tr>
@@ -164,7 +165,7 @@ function Record({ ev, pattern, modes }: { ev: Evidence; pattern: PatternView; mo
       <summary>
         One synthetic patient record ({r.id}){" "}
         <span className={moves ? "moved-yes" : "moved-none"}>
-          {moves ? "· in this pattern, a record like this moves into the TRE" : "· in this pattern, it never leaves the data holder"}
+          {moves ? "· in this pattern, a record like this moves into the TRE" : "· in this pattern, the record stays at the data holder"}
         </span>
       </summary>
       <dl className="ev-dl">
@@ -228,8 +229,8 @@ const ANALYSIS_CODE = (ev: Evidence) => `# Pseudocode. Runs inside each data hol
 cohort <- build_cohort(definition)          # the definition on the left
 counts <- table(cohort$first_line_treatment)
 ${ev.combined.survival ? "km     <- survfit(Surv(follow_up_months, died) ~ first_line_treatment, cohort)\n" : ""}completeness <- colMeans(has_data_type(cohort))
-return(suppress_small(list(counts${ev.combined.survival ? ", summary(km)" : ""}, completeness)))
-# No patient rows are returned.`;
+return(suppress_small(list(counts${ev.combined.survival ? ", life_table(km)" : ""}, completeness)))
+# In this demo: aggregates only; cells under 10 shown as <10.`;
 
 function TravelsOut({ pattern, ev, compact = false }: { pattern: PatternView; ev: Evidence; compact?: boolean }) {
   const def = !compact && <Definition ev={ev} />;
@@ -242,7 +243,7 @@ function TravelsOut({ pattern, ev, compact = false }: { pattern: PatternView; ev
           <p className="small">{ev.question.join(" · ")}</p>
           <p className="small">
             The code counts patients by first-line treatment{ev.combined.survival ? ", estimates survival by treatment" : ""} and
-            measures data completeness. It returns no patient rows.
+            measures data completeness. In this demo, the code returns aggregate tables only.
           </p>
         </>
       ) : (
@@ -337,6 +338,9 @@ function SiteAggregates({ s, survival }: { s: EvidenceSite; survival: boolean })
           })}
         </tbody>
       </table>
+      {survival && (
+        <p className="small muted">Also returned: a monthly life table per treatment (patients at risk and deaths, month by month).</p>
+      )}
       {s.coverage && (
         <p className="small muted">
           Data completeness: {s.coverage.filter((c) => c.name !== "Diagnoses").map((c) => `${c.name} ${pct(c.rate)}`).join(" · ")}
@@ -346,12 +350,13 @@ function SiteAggregates({ s, survival }: { s: EvidenceSite; survival: boolean })
   );
 }
 
-function Combined({ ev, title }: { ev: Evidence; title: string }) {
+function Combined({ ev, title, pooled = false }: { ev: Evidence; title: string; pooled?: boolean }) {
+  const survival = pooled ? ev.pooledSurvival : ev.combined.survival;
   return (
     <div className="ev-combined">
       <p className="ev-site-name">{title}</p>
-      {ev.combined.survival && ev.combined.survival.groups.length > 0 ? (
-        <SurvivalCurves result={{ ...ev.result, survival: ev.combined.survival }} height={260} />
+      {survival && survival.groups.length > 0 ? (
+        <SurvivalCurves result={{ ...ev.result, survival }} height={260} />
       ) : (
         <table className="ev-table">
           <tbody>
@@ -429,7 +434,7 @@ function ComesBack({
               same table. The workspace combines them.
             </p>
           )}
-          {!compact && <Combined ev={ev} title="Combined in the analyst workspace from the returned tables" />}
+          {!compact && <Combined ev={ev} title="Combined in the analyst workspace from the returned life tables" />}
         </>
       );
 
@@ -482,8 +487,8 @@ function ComesBack({
             </table>
           </div>
           <p className="small muted">
-            Odds ratios above 1 mean a higher chance of {ev.model.outcome.toLowerCase()}. Only these numbers leave each data
-            holder.
+            Odds ratios above 1 mean a higher chance of {ev.model.outcome.toLowerCase()}. In this demo, each data holder returns only these numbers:
+            patients, deaths and odds ratios. Agreement with the pooled fit on synthetic data does not show agreement on real data.
           </p>
         </>
       );
@@ -516,7 +521,7 @@ function ComesBack({
               </tbody>
             </table>
           </div>
-          {!compact && <Combined ev={ev} title="Out of the TRE, after review: aggregate results only" />}
+          {!compact && <Combined ev={ev} pooled title="Out of the TRE, as approved for export: aggregate results" />}
         </>
       );
 

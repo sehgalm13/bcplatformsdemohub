@@ -57,7 +57,7 @@ patterns:
       sees_records: Each data holder, for its own data only
       holder_approves: The analysis code and the aggregates it returns
     travels: "Analysis code that builds the same cohort, then summarises treatment and survival inside each data holder."
-    returns: "Aggregate tables from each data holder: patients by first-line treatment, deaths and median survival by treatment, and data completeness. The workspace combines them."
+    returns: "Aggregate tables from each data holder: patients by first-line treatment, a monthly life table by treatment (patients at risk and deaths), and data completeness. The workspace combines them."
     evidence:
       - { persona: medical-affairs, use: Treatment patterns and standard of care, question: "How are patients treated in routine care, by country?" }
       - { persona: heor-rwe, use: Outcomes and natural history, question: How long do patients live on each first-line treatment? }
@@ -79,10 +79,10 @@ patterns:
       leaves_holder: Model updates (weights), not records
       sees_records: Each data holder, for its own data only
       holder_approves: The model and what its updates may reveal
-    travels: "A model specification: the outcome, the inputs and the starting weights."
-    returns: "Updated model weights from each data holder. The coordinating server averages them, weighted by the number of patients."
+    travels: "A model specification: the outcome and the inputs."
+    returns: "Model weights from each data holder. In this demo, each data holder fits the model once and the server takes a patient-weighted average."
     evidence:
-      - { persona: data-science, use: Risk prediction, question: Which patients are at higher risk of early death? }
+      - { persona: data-science, use: Training prediction models, question: "Which patients are at higher risk of early death? (the example in this demo)" }
       - { persona: translational, use: Model consistency across sites, question: Do the same risk factors hold at each data holder? }
     products: [mosaic-federated-learning]
     steps:
@@ -102,15 +102,15 @@ patterns:
       sees_records: Approved analysts, inside the TRE
       holder_approves: "Which data is pooled, who may use it, and what may be exported"
     travels: "Patient-level records for the agreed variables, as each data holder's rules permit."
-    returns: "Only reviewed results leave the TRE: aggregate tables and curves, with small cells suppressed in this demo."
+    returns: "In this pattern, only results the data holders approve for export leave the TRE: aggregate tables and curves. Small cells are suppressed in this demo."
     evidence:
-      - { persona: heor-rwe, use: Comparative effectiveness and external comparator studies, question: "Which analyses need patient-level records, such as matched comparator cohorts and sensitivity analyses?" }
+      - { persona: heor-rwe, use: Analyses that need patient-level records, question: "Which analyses need patient-level records, such as matched cohorts and sensitivity analyses?" }
       - { persona: governance-dpo, use: Governance of pooled data, question: "Who may use the pooled records, and what may be exported?" }
     products: [mosaic-central-tre, mosaic-secure-workspaces, mosaic-audit-lineage]
     steps:
       - { send: data, dir: in, caption: "Each data holder sends patient-level records into the TRE, as its rules permit." }
       - { hub: Analysis inside the TRE, caption: Approved analysts work on the records inside the TRE. }
-      - { export: Approved results, caption: Only approved results leave the TRE. }
+      - { export: Approved results, caption: Only results approved for export leave the TRE. }
 
   - id: federated-tre
     title: Federated TRE (hybrid)
@@ -131,7 +131,7 @@ patterns:
     returns: "Records from the pooling sites and aggregate results from the others, combined in one study inside the TRE."
     evidence:
       - { persona: governance-dpo, use: Multi-site studies across governance models, question: Can one study include sites with different data-sharing rules? }
-      - { persona: it-procurement, use: Growing the network without pooling, question: How do we add a site that will not pool its data? }
+      - { persona: it-procurement, use: Including a site that will not pool its data, question: How can a study include a site that will not pool its data? }
     products: [mosaic-federated-tre, mosaic-federated-analysis]
     steps:
       - { send: data, dir: in, who: pooled, caption: Sites whose rules permit pooling send patient-level records into the TRE. }
@@ -139,4 +139,4 @@ patterns:
       - { local: Running the analysis, who: code, caption: Those sites run the code on their own data. }
       - { send: results, dir: in, who: code, caption: Only their results come back. }
       - { hub: Combines pooled data and results, caption: The TRE combines pooled data and returned results in one study. }
-      - { export: Approved results, caption: Only approved results leave the TRE. }
+      - { export: Approved results, caption: Only results approved for export leave the TRE. }

@@ -167,7 +167,7 @@ export function PatternExplorer({
             </label>
           )}
         </div>
-        {fq && <SyntheticLabel />}
+        {(fq || siteNames.some(Boolean)) && <SyntheticLabel />}
       </div>
 
       <Diagram pattern={pattern} modes={modes} step={step} t={t} counts={fq} siteNames={siteNames} onToggle={(i) => {

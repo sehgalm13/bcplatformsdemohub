@@ -242,7 +242,7 @@ agenda:
     talk_track: >-
       Only if asked what the analysis returns. Left, what goes to each data holder; right, what
       comes back, computed live on synthetic data. Open in hub for the full view, including the
-      hospital data each analysis runs on and the evidence questions it answers.
+      synthetic OMOP data each analysis runs on and the evidence questions it answers.
 
 next_step:
   description: Lab-completeness assessment for an adult type 2 diabetes cohort.

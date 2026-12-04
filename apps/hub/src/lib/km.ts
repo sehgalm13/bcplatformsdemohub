@@ -55,3 +55,57 @@ export function kaplanMeier(rows: KmInput[], horizon = 60): KmCurve {
     atRisk: marks.map((t) => ({ t, n: sorted.filter((r) => r.time >= t).length })),
   };
 }
+
+/**
+ * Federated survival: each data holder returns a monthly life table (patients at risk at the
+ * start of each month, deaths during it) instead of patient rows. Tables add up across data
+ * holders, and the combined curve is the product-limit estimate on the monthly grid.
+ */
+export interface LifeTable {
+  n: number;
+  /** atRisk[m], deaths[m] for months m = 0..horizon-1 */
+  atRisk: number[];
+  deaths: number[];
+}
+
+export function lifeTable(rows: KmInput[], horizon = 60): LifeTable {
+  const atRisk = new Array(horizon).fill(0);
+  const deaths = new Array(horizon).fill(0);
+  for (const r of rows) {
+    const last = Math.min(horizon - 1, Math.floor(r.time));
+    for (let m = 0; m <= last; m++) atRisk[m]++;
+    if (r.event && r.time < horizon) deaths[Math.floor(r.time)]++;
+  }
+  return { n: rows.length, atRisk, deaths };
+}
+
+export function addLifeTables(tables: LifeTable[]): LifeTable {
+  const h = Math.max(0, ...tables.map((t) => t.atRisk.length));
+  const sum = (k: "atRisk" | "deaths", m: number) => tables.reduce((a, t) => a + (t[k][m] ?? 0), 0);
+  return {
+    n: tables.reduce((a, t) => a + t.n, 0),
+    atRisk: Array.from({ length: h }, (_, m) => sum("atRisk", m)),
+    deaths: Array.from({ length: h }, (_, m) => sum("deaths", m)),
+  };
+}
+
+/** A survival curve from a (combined) life table, in the same shape as kaplanMeier(). */
+export function curveFromLifeTable(lt: LifeTable): KmCurve {
+  const h = lt.atRisk.length;
+  let s = 1;
+  const points = [{ t: 0, s: 1 }];
+  let median: number | null = null;
+  for (let m = 0; m < h; m++) {
+    if (lt.atRisk[m] > 0) s *= 1 - lt.deaths[m] / lt.atRisk[m];
+    if (median === null && s <= 0.5) median = m + 1;
+    points.push({ t: m + 1, s });
+  }
+  const marks = Array.from({ length: Math.floor(h / 12) + 1 }, (_, k) => k * 12);
+  return {
+    n: lt.n,
+    events: lt.deaths.reduce((a, b) => a + b, 0),
+    medianMonths: median,
+    points,
+    atRisk: marks.map((t) => ({ t, n: t === 0 ? lt.n : lt.atRisk[t] ?? 0 })),
+  };
+}

@@ -1,6 +1,6 @@
 import "server-only";
 import { col } from "@demo-hub/content";
-import { kaplanMeier } from "./km";
+import { addLifeTables, curveFromLifeTable, kaplanMeier, lifeTable, type LifeTable } from "./km";
 import { fitLogistic } from "./logistic";
 import { buildCohort, querySynthetic, quote, runFeasibility } from "./simulator";
 import { SMALL_CELL, count, type Count, type SimulatorRequestInput, type SimulatorResult } from "./simulator-query";
@@ -46,7 +46,10 @@ export interface Evidence {
     events: { table: string; date: string; what: string; value: string }[];
   } | null;
   /** Combined result across the analysis sites (federated analysis, read out in the workspace). */
+  /** Federated analysis: curves from the life tables the data holders return. */
   combined: { survival: SimulatorResult["survival"]; treatments: { name: string; n: Count }[] };
+  /** Centralised TRE: curves computed inside the TRE from pooled records. */
+  pooledSurvival: SimulatorResult["survival"];
   /** Federated learning. */
   model: {
     outcome: string;
@@ -219,22 +222,41 @@ export async function evidenceFor(input: SimulatorRequestInput): Promise<Evidenc
       n: count(txRows.filter((r) => analysis.has(Number(r.id)) && r.treatment === t.id).reduce((a, r) => a + Number(r.n), 0)),
     }))
     .filter((t) => t.n.display !== "0");
+  // Federated analysis: each data holder returns a monthly life table per treatment (patients at
+  // risk and deaths, month by month); the workspace adds the tables up. No patient rows are used.
+  // Centralised TRE: the same curves computed inside the TRE from the pooled records.
   let combinedSurvival: SimulatorResult["survival"] = null;
+  let pooledSurvival: SimulatorResult["survival"] = null;
   if (ind.survival) {
-    const byG = new Map<string, { time: number; event: boolean }[]>();
-    for (const r of kmRows.filter((x) => analysis.has(Number(x.id)))) {
-      const g = String(r.g);
-      if (!byG.has(g)) byG.set(g, []);
-      byG.get(g)!.push({ time: Number(r.t), event: Boolean(r.e) });
+    const perSite = new Map<string, LifeTable[]>();
+    const pooledRows = new Map<string, { time: number; event: boolean }[]>();
+    for (const id of analysis) {
+      const byG = new Map<string, { time: number; event: boolean }[]>();
+      for (const r of kmRows.filter((x) => Number(x.id) === id)) {
+        const g = String(r.g);
+        if (!byG.has(g)) byG.set(g, []);
+        byG.get(g)!.push({ time: Number(r.t), event: Boolean(r.e) });
+      }
+      for (const [g, v] of byG) {
+        if (!perSite.has(g)) perSite.set(g, []);
+        perSite.get(g)!.push(lifeTable(v));
+        pooledRows.set(g, [...(pooledRows.get(g) ?? []), ...v]);
+      }
     }
+    const top = [...pooledRows.entries()]
+      .filter(([, v]) => v.length >= 20)
+      .sort((a, b) => b[1].length - a[1].length)
+      .slice(0, 3)
+      .map(([k]) => k);
     combinedSurvival = {
       by: "treatment",
-      title: "Overall survival by first-line treatment, combined from the returned results",
-      groups: [...byG.entries()]
-        .filter(([, v]) => v.length >= 20)
-        .sort((a, b) => b[1].length - a[1].length)
-        .slice(0, 3)
-        .map(([k, v]) => ({ key: k, label: tName(k), ...kaplanMeier(v) })),
+      title: "Overall survival by first-line treatment, combined from the returned life tables",
+      groups: top.map((k) => ({ key: k, label: tName(k), ...curveFromLifeTable(addLifeTables(perSite.get(k)!)) })),
+    };
+    pooledSurvival = {
+      by: "treatment",
+      title: "Overall survival by first-line treatment, computed inside the TRE",
+      groups: top.map((k) => ({ key: k, label: tName(k), ...kaplanMeier(pooledRows.get(k)!) })),
     };
   }
 
@@ -342,7 +364,7 @@ export async function evidenceFor(input: SimulatorRequestInput): Promise<Evidenc
     {
       criterion:
         countries.length === cfg.countries.length
-          ? `Treated at a site in any of the ${countries.length} countries`
+          ? "Treated at a synthetic site in any country of the extract"
           : `Treated at a site in: ${countries.map((c) => c.name).join(", ")}`,
       domain: "Care site / location",
       concept: "country of the care site",
@@ -374,6 +396,7 @@ export async function evidenceFor(input: SimulatorRequestInput): Promise<Evidenc
     small: smallSite ? { name: smallSite.name, display: smallSite.count.display } : null,
     record,
     combined: { survival: combinedSurvival, treatments: combinedTx },
+    pooledSurvival,
     model,
     pooled,
     result,

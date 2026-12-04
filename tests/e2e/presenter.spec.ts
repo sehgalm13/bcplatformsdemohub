@@ -158,7 +158,7 @@ test("the evidence view shows the hospital data, what travels out and what comes
   // 1. Inside each data holder: OMOP tables and one synthetic record.
   await expect(ev.getByTestId("ev-inventory")).toContainText("condition_occurrence");
   await expect(ev.getByText(/One synthetic patient record \(SYN-\d+\)/)).toBeVisible();
-  await expect(ev.getByText("in this pattern, it never leaves the data holder")).toBeVisible();
+  await expect(ev.getByText("in this pattern, the record stays at the data holder")).toBeVisible();
   // 2. The cohort definition with OMOP domains; 3. counts per data holder.
   await expect(ev.getByTestId("ev-definition")).toContainText("Measurement");
   await expect(ev.getByTestId("ev-counts")).toContainText("<10");
