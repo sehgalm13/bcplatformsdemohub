@@ -7,8 +7,9 @@ description: Tune the synthetic OMOP cohort (indication, biomarkers, countries) 
 
 1. Read `data/synthetic/config.yaml` and `CLAUDE.md` (synthetic data rules).
 2. Edit only `data/synthetic/config.yaml`:
-   - Add or change `countries` (ISO code, name, weight, number of synthetic sites).
-   - Add or change `indications` with a local concept id (>= 2000000000), `prevalence`, `min_age`, optional `country_multiplier` and `biomarkers` with `positive_rate`.
+   - First check whether the indication and countries already exist (ten indications, twelve countries). Prefer adding depth to an existing indication over adding a new one.
+   - Add or change `countries` (ISO code, name, weight, sites as `[lat, lon]` or `[lat, lon, size]`; keep three small clinics per country so maps show "<10" sites).
+   - Add or change `indications` with a local concept id (>= 2000000000), `prevalence`, `min_age`, optional `sex` (M or F), optional `country_multiplier`, `stages`, `subtypes`, `biomarkers` with `tested` and `positive` rates, `treatments` (`requires`, `stages`, `share` as one rate or per country) and `survival`.
    - Values are invented for demos. Never copy rates from real patient, partner or customer data, and never present them as estimates.
 3. Run `pnpm data:generate` (writes `data/build/omop.duckdb`, which is gitignored). Never commit generated files.
 4. If a storyline uses the indication, set `audience.indication` to the new id and check the simulator preset link on the storyline page.

@@ -81,12 +81,16 @@ export function SiteMap({ result, ratio = 0.5 }: { result: SimulatorResult; rati
           result.byCountry.flatMap((c) => {
             const pts = sites
               .filter((s) => s.country === c.code)
-              .map((s) => project(s.lon, s.lat))
-              .filter(Boolean) as [number, number][];
+              .map((s) => {
+                const p = project(s.lon, s.lat);
+                return p ? ([p[0], p[1], radius(s.count.value)] as [number, number, number]) : null;
+              })
+              .filter((p): p is [number, number, number] => p !== null);
             if (!pts.length || (c.count.value === 0)) return [];
             return [{ code: c.code, value: c.count.display, name: c.name, pts }];
           }),
           W,
+          height,
         ).map((l) => (
           <g key={l.code}>
             {l.moved && <line x1={l.ax} y1={l.ay} x2={l.x + (l.flip ? 4 : -4)} y2={l.y} stroke="var(--bc-chart-axis)" strokeWidth={1} />}
@@ -137,37 +141,68 @@ interface LabelIn {
   code: string;
   value: string;
   name: string;
-  pts: [number, number][];
+  /** Projected site circles: x, y, radius. */
+  pts: [number, number, number][];
 }
 
-/** Place country labels right of their cluster (left near the edge); shift down until no overlap. */
-function placeLabels(items: LabelIn[], W: number) {
+/**
+ * Place country labels beside their cluster: right of it, else left of it, nudged up or down
+ * until the label overlaps no other label and no circle, and stays inside the map.
+ */
+function placeLabels(items: LabelIn[], W: number, H: number) {
   const LINE = 16;
   const placed: { x0: number; x1: number; y: number }[] = [];
-  return items
-    .map((it) => {
-      const right = Math.max(...it.pts.map((p) => p[0]));
-      const left = Math.min(...it.pts.map((p) => p[0]));
-      const cy = it.pts.reduce((n, p) => n + p[1], 0) / it.pts.length;
-      const width = (it.value.length + it.name.length + 1) * 6.8 + 6;
-      const flip = right + width + 40 > W;
-      return { ...it, cy, width, flip, left, right };
-    })
-    // Clusters that sit close together share one label column, right of the whole group.
-    .map((l, _i, all) => {
-      const group = all.filter((o) => !o.flip && !l.flip && Math.abs(o.right - l.right) < 150 && Math.abs(o.cy - l.cy) < 150);
-      const colRight = l.flip ? l.right : Math.max(l.right, ...group.map((o) => o.right));
-      const x = l.flip ? l.left - 34 : colRight + 22;
-      return { ...l, x, ax: l.flip ? l.left - 6 : l.right + 6 };
-    })
+  const circles = items.flatMap((it) => it.pts);
+  const fits = (x0: number, x1: number, y: number, avoidCircles: boolean) =>
+    y > 10 &&
+    y < H - 10 &&
+    x0 >= 4 &&
+    x1 <= W - 4 &&
+    !placed.some((p) => p.x0 < x1 && x0 < p.x1 && Math.abs(p.y - y) < LINE) &&
+    !(avoidCircles && circles.some(([cx, cy, r]) => cx + r > x0 - 2 && cx - r < x1 + 2 && Math.abs(cy - y) < r + 7));
+  const measured = items.map((it) => ({
+    ...it,
+    right: Math.max(...it.pts.map((p) => p[0] + p[2])),
+    left: Math.min(...it.pts.map((p) => p[0] - p[2])),
+    cy: it.pts.reduce((n, p) => n + p[1], 0) / it.pts.length,
+    width: (it.value.length + it.name.length + 1) * 6.8 + 6,
+  }));
+  return measured
     .sort((a, b) => a.cy - b.cy)
     .map((l) => {
-      const x0 = l.flip ? l.x - l.width : l.x;
-      const x1 = l.flip ? l.x : l.x + l.width;
-      let y = l.cy;
-      const clash = (yy: number) => placed.some((p) => p.x0 < x1 && x0 < p.x1 && Math.abs(p.y - yy) < LINE);
-      for (let k = 0; k < 12 && clash(y); k++) y += LINE;
-      placed.push({ x0, x1, y });
-      return { code: l.code, value: l.value, name: l.name, x: l.x, y, flip: l.flip, moved: Math.abs(y - l.cy) > 2 || Math.abs(l.x - l.ax) > 24, ax: l.ax, ay: l.cy };
+      const candidates = [
+        { x: l.right + 8, flip: false },
+        { x: l.left - 8, flip: true },
+      ];
+      const span = (c: { x: number; flip: boolean }) => (c.flip ? [c.x - l.width, c.x] : [c.x, c.x + l.width]);
+      let choice: { x: number; flip: boolean; y: number } | null = null;
+      for (const avoidCircles of [true, false]) {
+        for (let k = 0; k <= 12 && !choice; k++) {
+          for (const dy of k === 0 ? [0] : [k * LINE, -k * LINE]) {
+            const c = candidates.find((c) => fits(span(c)[0], span(c)[1], l.cy + dy, avoidCircles));
+            if (c) {
+              choice = { ...c, y: l.cy + dy };
+              break;
+            }
+          }
+        }
+        if (choice) break;
+      }
+      choice ??= { ...candidates[0], y: Math.min(Math.max(l.cy, 12), H - 12) };
+      const [x0, x1] = span(choice);
+      placed.push({ x0, x1, y: choice.y });
+      // Leader line from the nearest edge of the cluster when the label moved away from it.
+      const ax = choice.flip ? l.left : l.right;
+      return {
+        code: l.code,
+        value: l.value,
+        name: l.name,
+        x: choice.x,
+        y: choice.y,
+        flip: choice.flip,
+        moved: Math.abs(choice.y - l.cy) > 2,
+        ax,
+        ay: l.cy,
+      };
     });
 }
