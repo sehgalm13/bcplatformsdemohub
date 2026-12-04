@@ -571,3 +571,27 @@ main:has(> .wb) { max-width: 1760px; padding: var(--bc-space-3) var(--bc-space-6
 body:has(.wb) { height: 100dvh; display: flex; flex-direction: column; }
 body:has(.wb) > main { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
 body:has(.wb) .wb, body:has(.wb) .wb { height: auto; flex: 1; min-height: 460px; }
+
+/* Left half: diagram at its natural size, then the controls and the legend, spaced evenly */
+.wb-grid2 .wb-walk { gap: var(--bc-space-2); }
+.wb-walk-body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-evenly; gap: var(--bc-space-3); }
+.wb-walk-group { display: flex; flex-direction: column; gap: var(--bc-space-2); }
+.wb-grid2 .wb-walk .pattern-controls button { padding: 6px 16px; font-size: 15px; }
+.wb-grid2 .wb-walk .pattern-moved { font-size: 14px; }
+.wb-grid2 .wb-walk .pattern-caption { font-size: 1.1em; margin: 0; }
+.wb-grid2 .wb-walk .pattern-legend { font-size: 13px; margin: 0; }
+.wb-grid2 .wb-walk .pattern-products { font-size: 13px; padding-top: var(--bc-space-2); }
+.wb-grid2 .wb-walk .pattern-products-head { display: block; margin: 0 0 2px; }
+@media (max-height: 760px) {
+  .wb-grid2 .wb-walk .pattern-controls button { padding: 4px 12px; font-size: 14px; }
+  .wb-grid2 .wb-walk .pattern-caption { font-size: 1em; }
+  .wb-grid2 .wb-walk .pattern-legend { display: flex; font-size: 12px; }
+  .wb-grid2 .wb-walk .pattern-products { font-size: 12px; }
+  .wb-grid2 .wb-walk .pattern-products-head { display: none; }
+  .wb-walk-body { gap: var(--bc-space-2); }
+}
+/* The diagram keeps its proportions: natural size when there is room, smaller (never overlapping) when not. */
+.wb-grid2 .wb-diagram { flex: 0 1 auto; min-height: 120px; width: 100%; max-height: none; display: flex; justify-content: center; }
+.wb-grid2 .wb-diagram .pattern-diagram { flex: 1; height: 100%; display: flex; }
+.wb-grid2 .wb-diagram .pattern-diagram svg { width: 100%; height: 100%; max-height: none; }
+.wb-grid2 .wb-walk { overflow: auto; }

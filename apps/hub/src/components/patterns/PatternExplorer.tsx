@@ -307,11 +307,19 @@ export function PatternExplorer({
                 <SyntheticLabel />
               </span>
             </div>
-            <div className="wb-diagram">{diagram}</div>
-            {controls}
-            {captionEl}
-            <Legend pattern={pattern} />
-            {products}
+            <div className="wb-walk-body">
+              <div className="wb-diagram" style={{ aspectRatio: `760 / ${pattern.rulesEditable ? 370 : 324}` }}>
+                {diagram}
+              </div>
+              <div className="wb-walk-group">
+                {controls}
+                {captionEl}
+              </div>
+              <div className="wb-walk-group">
+                <Legend pattern={pattern} />
+                {products}
+              </div>
+            </div>
           </section>
           {ev ? (
             <EvidenceCarousel
