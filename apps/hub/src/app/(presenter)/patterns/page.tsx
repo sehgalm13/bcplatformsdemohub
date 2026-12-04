@@ -18,9 +18,7 @@ export default async function PatternsPage({ searchParams }: { searchParams: Pro
         through one request and watch what crosses each data holder&apos;s boundary: a question, code, a model, results, or the
         patient-level records themselves. Use it when a client asks where their data goes.
       </p>
-      <section className="card">
-        <PatternExplorer {...props} initial={q.get("pattern") ?? undefined} />
-      </section>
+      <PatternExplorer {...props} initial={q.get("pattern") ?? undefined} />
 
       <section className="card" aria-labelledby="compare-h">
         <h2 id="compare-h">The patterns side by side</h2>

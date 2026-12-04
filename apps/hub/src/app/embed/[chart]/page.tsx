@@ -7,6 +7,7 @@ import { SiteMap } from "@/components/charts/SiteMap";
 import { SurvivalCurves } from "@/components/charts/SurvivalCurves";
 import { TreatmentBars } from "@/components/charts/TreatmentBars";
 import { SyntheticLabel } from "@/components/charts/common";
+import { EvidencePanel } from "@/components/patterns/EvidencePanel";
 import { PatternExplorer } from "@/components/patterns/PatternExplorer";
 import { patternsProps } from "@/lib/patterns";
 import { requirePresenter } from "@/lib/session";
@@ -17,7 +18,7 @@ import { KeyForwarder } from "./KeyForwarder";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-const CHARTS = ["payoff", "hero", "map", "funnel", "treatments", "survival", "completeness", "patterns"] as const;
+const CHARTS = ["payoff", "hero", "map", "funnel", "treatments", "survival", "completeness", "patterns", "evidence"] as const;
 type Chart = (typeof CHARTS)[number];
 
 /**
@@ -43,6 +44,22 @@ export default async function EmbedPage({
       <div className="embed" data-testid="embed-patterns">
         <KeyForwarder />
         <PatternExplorer {...props} initial={q.get("pattern") ?? undefined} embed />
+      </div>
+    );
+  }
+
+  // What travels out and what comes back, for one data access pattern.
+  if (chart === "evidence") {
+    const props = await patternsProps(q);
+    const pattern = props.patterns.find((p) => p.id === q.get("pattern")) ?? props.patterns[0];
+    if (!props.evidence) return <div className="embed issue-error">Synthetic extract missing.</div>;
+    return (
+      <div className="embed" data-testid="embed-evidence">
+        <KeyForwarder />
+        <p className="embed-title" style={{ margin: "0 0 8px" }}>
+          {pattern.title}: {pattern.tagline.toLowerCase()}
+        </p>
+        <EvidencePanel pattern={pattern} ev={props.evidence} modes={pattern.nodes.map((n) => n.mode ?? "code")} phase={null} compact />
       </div>
     );
   }

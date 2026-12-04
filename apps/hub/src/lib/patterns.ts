@@ -1,7 +1,8 @@
 import "server-only";
-import { REF_RE, loadPatterns, renderRefs, type Capability } from "@demo-hub/content";
+import { PERSONA_EYEBROW, REF_RE, loadPatterns, renderRefs, type Capability } from "@demo-hub/content";
 import { getContent, simulatorPreset } from "./content";
-import { SimulatorError, runFeasibility } from "./simulator";
+import { evidenceFor, type Evidence } from "./evidence";
+import { SimulatorError } from "./simulator";
 import { fromSearchParams } from "./simulator-query";
 
 /** Product names per offering, for the "How BC Platforms supports this" line. */
@@ -21,6 +22,9 @@ export interface PatternView {
   rulesEditable: boolean;
   nodes: { kind: "holder" | "tre" | "platform"; label?: string; mode?: "pooled" | "code" }[];
   typicalUse: string;
+  travels: string;
+  returns: string;
+  evidence: { persona: string; use: string; question: string }[];
   compare: { leaves_holder: string; sees_records: string; holder_approves: string };
   products: { product: string; name: string; roadmap: boolean }[];
   steps: {
@@ -47,6 +51,10 @@ export interface PatternsProps {
   atDataHolder: { product: string; text: string };
   pending: string[];
   counts: FederatedCounts | null;
+  /** The in-depth evidence view for the current question (null if the extract is missing). */
+  evidence: Evidence | null;
+  indications: { id: string; name: string }[];
+  indication: string;
 }
 
 /**
@@ -67,6 +75,13 @@ export async function patternsProps(query: URLSearchParams): Promise<PatternsPro
     rulesEditable: p.rules_editable,
     nodes: p.nodes.map((n) => ({ kind: n.kind, label: n.label && plain(n.label), mode: n.mode })),
     typicalUse: plain(p.typical_use),
+    travels: plain(p.travels),
+    returns: plain(p.returns),
+    evidence: p.evidence.map((e) => ({
+      persona: PERSONA_EYEBROW[e.persona].replace(/^For /, ""),
+      use: plain(e.use),
+      question: plain(e.question),
+    })),
     compare: {
       leaves_holder: plain(p.compare.leaves_holder),
       sees_records: plain(p.compare.sees_records),
@@ -100,11 +115,12 @@ export async function patternsProps(query: URLSearchParams): Promise<PatternsPro
     atDataHolder,
     // The marker stays in the YAML for claims:check; the page shows a "Claim pending approval" tag.
     pending: file.pending.map((t) => plain(t).replace(/^TODO-CLAIM:?\s*/, "")),
-    counts: await federatedCounts(query, c),
+    ...(await evidenceProps(query, c)),
   };
 }
 
-async function federatedCounts(query: URLSearchParams, c: ReturnType<typeof getContent>): Promise<FederatedCounts | null> {
+/** The question: from the query, or the flagship storyline's question by default; all countries unless given. */
+async function evidenceProps(query: URLSearchParams, c: ReturnType<typeof getContent>) {
   let q = query;
   if (!q.get("indication")) {
     const flagship = c.storylines.find((s) => s.kind === "flagship" && s.audience.indication);
@@ -112,21 +128,30 @@ async function federatedCounts(query: URLSearchParams, c: ReturnType<typeof getC
   }
   const input = fromSearchParams(q);
   if (!input.countries.length) input.countries = c.synthetic.countries.map((x) => x.code);
+  const indications = c.synthetic.indications.map((i) => ({ id: i.id, name: i.name }));
+  let evidence: Evidence | null = null;
   try {
-    const r = await runFeasibility(input);
-    const known = r.bySite.filter((s) => s.count.value !== null && s.count.value > 0).sort((a, b) => b.count.value! - a.count.value!);
-    const small = r.bySite.find((s) => s.count.value === null);
-    // Two of the largest sites and, where there is one, a small site to show suppression.
-    const picked = [known[0], known[1], small ?? known[2]].filter(Boolean);
-    if (picked.length < 3) return null;
-    const sum = picked.reduce((n, s) => n + (s.count.value ?? 0), 0);
-    return {
-      sites: picked.map((s) => ({ name: s.name, display: s.count.display })),
-      total: `${sum.toLocaleString("en-GB")}${small ? " plus <10" : ""}`,
-      question: r.criteria.join(" · "),
-    };
+    evidence = await evidenceFor(input);
   } catch (e) {
-    if (e instanceof SimulatorError) return null;
-    throw e;
+    if (!(e instanceof SimulatorError)) throw e;
   }
+  // Federated query nodes: two of the largest sites and, where there is one, a small site.
+  let counts: FederatedCounts | null = null;
+  if (evidence && evidence.sites.length >= 2) {
+    const picked = [
+      ...evidence.sites.slice(0, 2).map((s) => ({ name: s.name, display: s.n.display, value: s.n.value ?? 0 })),
+      evidence.small
+        ? { ...evidence.small, value: 0 }
+        : evidence.sites[2] && { name: evidence.sites[2].name, display: evidence.sites[2].n.display, value: evidence.sites[2].n.value ?? 0 },
+    ].filter(Boolean) as { name: string; display: string; value: number }[];
+    if (picked.length === 3) {
+      const sum = picked.reduce((n, s) => n + s.value, 0);
+      counts = {
+        sites: picked.map(({ name, display }) => ({ name, display })),
+        total: `${sum.toLocaleString("en-GB")}${evidence.small ? " plus <10" : ""}`,
+        question: evidence.question.join(" · "),
+      };
+    }
+  }
+  return { evidence, counts, indications, indication: input.indication };
 }

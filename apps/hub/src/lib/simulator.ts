@@ -25,7 +25,7 @@ const SURVIVAL_MAX_GROUPS = 3;
 
 let instance: Promise<DuckDBInstance> | null = null;
 function getDb(path: string) {
-  instance ??= DuckDBInstance.create(path, { access_mode: "READ_ONLY", threads: "2", memory_limit: "256MB" });
+  instance ??= DuckDBInstance.create(path, { access_mode: "READ_ONLY", threads: "2", memory_limit: "192MB" });
   return instance;
 }
 
@@ -43,17 +43,15 @@ export async function querySynthetic(sql: string): Promise<Record<string, unknow
   }
 }
 
-const quote = (s: string) => `'${s.replace(/'/g, "''")}'`;
+export const quote = (s: string) => `'${s.replace(/'/g, "''")}'`;
 
 /**
- * Runs a feasibility question against the synthetic extract. Every identifier that reaches
- * SQL is checked against data/synthetic/config.yaml first; anything else is rejected.
+ * Validates a question and turns it into SQL filters on feasibility_cohort. Every identifier
+ * that reaches SQL is checked against data/synthetic/config.yaml first; anything else is rejected.
+ * Shared by the simulator and the evidence view, so both run exactly the same cohort.
  */
-export async function runFeasibility(input: SimulatorRequestInput): Promise<SimulatorResult> {
+export function buildCohort(input: SimulatorRequestInput) {
   const req = SimulatorRequest.parse(input);
-  const key = JSON.stringify(req);
-  const hit = cache.get(key);
-  if (hit) return hit;
 
   const root = findRepoRoot();
   const cfg = loadSyntheticConfig(root);
@@ -110,6 +108,16 @@ export async function runFeasibility(input: SimulatorRequestInput): Promise<Simu
 
   const all = steps.map((s) => `(${s.where})`).join(" AND ");
   const beforeTreatment = steps.filter((s) => s !== treatmentStep).map((s) => `(${s.where})`).join(" AND ");
+  return { req, cfg, ind, countries, biomarkers, treatment, dataTypes, steps, all, beforeTreatment, file, bad };
+}
+
+/** Runs a feasibility question against the synthetic extract. */
+export async function runFeasibility(input: SimulatorRequestInput): Promise<SimulatorResult> {
+  const req = SimulatorRequest.parse(input);
+  const key = JSON.stringify(req);
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const { cfg, ind, countries, steps, all, beforeTreatment, file, bad } = buildCohort(req);
 
   const conn = await (await getDb(file)).connect();
   const rows = async (sql: string) => (await conn.runAndReadAll(sql)).getRowObjectsJS();

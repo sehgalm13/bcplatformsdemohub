@@ -386,3 +386,48 @@ pre.brief { white-space: pre-wrap; font-family: var(--bc-font-mono); font-size: 
 .pattern-embed .pattern-moved { font-size: 13px; }
 .pattern-embed .pattern-products-head { display: none; }
 .pattern-embed .pattern-products { border-top: 0; }
+
+/* Evidence view (patterns page and "What comes back" slide) */
+.ev { margin-bottom: var(--bc-space-6); }
+.ev > .chart-head h2 { margin: 0; }
+.ev-picker { display: inline-flex; align-items: center; gap: var(--bc-space-2); margin-top: var(--bc-space-2); font-size: 0.9em; font-weight: 600; }
+.ev-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--bc-space-4); margin-top: var(--bc-space-3); }
+.ev-wide { grid-column: 1 / -1; }
+.ev-section { margin-bottom: 0; border-left: 3px solid transparent; transition: border-color 0.3s, box-shadow 0.3s; min-width: 0; }
+.ev-section h3 { display: flex; align-items: center; gap: var(--bc-space-2); margin: 0 0 var(--bc-space-2); }
+.ev-section.ev-active { border-left-color: var(--bc-color-accent); box-shadow: 0 0 0 2px var(--bc-chart-seq-100); }
+.ev-n { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--bc-color-accent); color: var(--bc-color-accent-ink); font-size: 0.8em; }
+.ev-table { border-collapse: collapse; width: 100%; font-size: 0.85em; font-variant-numeric: tabular-nums; margin-bottom: var(--bc-space-2); }
+.ev-table th, .ev-table td { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--bc-chart-grid); vertical-align: top; }
+.ev-table thead th { color: var(--bc-color-muted); font-weight: 600; }
+.ev-table th[scope="row"] { font-weight: 400; }
+.ev-table code, .ev-record code { font-family: var(--bc-font-mono); font-size: 0.85em; color: var(--bc-color-muted); }
+.ev-strong td, .ev-strong th { font-weight: 600; }
+.ev-record { margin-top: var(--bc-space-3); }
+.ev-record summary { cursor: pointer; font-weight: 600; margin-bottom: var(--bc-space-2); }
+.ev-dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--bc-space-2); margin: 0 0 var(--bc-space-2); font-size: 0.85em; }
+.ev-dl dt { color: var(--bc-color-muted); font-size: 0.85em; }
+.ev-dl dd { margin: 0; font-weight: 600; }
+.ev-dl-wide { grid-template-columns: max-content 1fr; }
+.ev-dl-wide > div { display: contents; }
+.ev-code { background: var(--bc-color-surface); border: 1px solid var(--bc-color-border); border-radius: var(--bc-radius-md); padding: var(--bc-space-3); font-family: var(--bc-font-mono); font-size: 0.8em; white-space: pre-wrap; margin: var(--bc-space-2) 0 0; }
+.ev-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--bc-space-4); align-items: start; }
+.ev-sites { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--bc-space-4); }
+.ev-site-name { font-weight: 600; margin: 0 0 var(--bc-space-1); }
+.ev-combined { margin-top: var(--bc-space-4); }
+.ev-questions { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--bc-space-3); }
+.ev-questions li { display: grid; gap: 4px; align-content: start; padding: var(--bc-space-3); border: 1px solid var(--bc-color-border); border-radius: var(--bc-radius-md); }
+.ev-questions .tag { justify-self: start; }
+.pattern.card { margin-bottom: var(--bc-space-4); }
+@media (max-width: 900px) { .ev-grid, .ev-two { grid-template-columns: 1fr; } }
+/* Slide: two columns, small type */
+.ev-compact { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr); gap: var(--bc-space-3); font-size: 13px; }
+.ev-compact .ev-section { padding: var(--bc-space-3); }
+.ev-compact h3 { font-size: 15px; margin-bottom: 6px; }
+.ev-compact p { margin: 0 0 6px; }
+.ev-compact .ev-table { font-size: 12px; }
+.ev-compact .ev-sites { grid-template-columns: 1fr 1fr; gap: var(--bc-space-2); }
+.ev-nowrap-first td:first-child { white-space: nowrap; }
+.ev-site .ev-table td:nth-child(n+2) { white-space: nowrap; }
+.ev-compact .ev-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--bc-space-3); }
+.ev-compact .chart-table { display: none; }

@@ -99,6 +99,54 @@
             ],
             "additionalProperties": false
           },
+          "travels": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What travels out to the data holders, in one or two sentences"
+          },
+          "returns": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What comes back, in one or two sentences"
+          },
+          "evidence": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "persona": {
+                  "type": "string",
+                  "enum": [
+                    "heor-rwe",
+                    "data-science",
+                    "translational",
+                    "governance-dpo",
+                    "it-procurement",
+                    "medical-affairs",
+                    "partner-research",
+                    "partner-dpo",
+                    "partner-it"
+                  ]
+                },
+                "use": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "question": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "persona",
+                "use",
+                "question"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Pharma evidence questions this pattern answers"
+          },
           "products": {
             "default": [],
             "description": "Capability ids from capabilities.yaml",
@@ -172,6 +220,9 @@
           "nodes",
           "typical_use",
           "compare",
+          "travels",
+          "returns",
+          "evidence",
           "steps"
         ],
         "additionalProperties": false

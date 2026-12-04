@@ -308,6 +308,15 @@ export function requestToStoryline(req: StorylineRequest, cfg: SyntheticConfig):
     heading: "How data moves, and where it stays",
     slide: { pattern: supply ? "federated-tre" : "federated-query" },
   });
+  agenda.push({
+    id: "evidence-returned",
+    title: "What comes back (appendix)",
+    kind: "appendix",
+    minutes: 0,
+    module: "modules/network/evidence-returned.md",
+    heading: "What travels out, and what comes back",
+    slide: { pattern: supply ? "federated-tre" : "federated-analysis" },
+  });
 
   const prospect = req.meeting.fictional && !/fictional/i.test(req.meeting.prospect) ? `${req.meeting.prospect} (fictional)` : req.meeting.prospect;
   return {

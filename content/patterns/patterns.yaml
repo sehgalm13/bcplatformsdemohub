@@ -33,6 +33,12 @@ patterns:
       leaves_holder: Counts only. Small counts are usually suppressed before they leave.
       sees_records: Each data holder, for its own data only
       holder_approves: The question and the counts it returns
+    travels: The cohort definition, as structured criteria on OMOP concepts. Nothing runs beyond counting.
+    returns: "One count per data holder, for the full cohort and for each step of the criteria. In this pattern small counts are usually suppressed."
+    evidence:
+      - { persona: heor-rwe, use: Study feasibility and site selection, question: "Is there a large enough cohort for the study, and where are the patients?" }
+      - { persona: translational, use: Biomarker testing patterns, question: "How many patients were tested for the biomarker, and how many were positive?" }
+      - { persona: medical-affairs, use: Country and site planning, question: Which countries should a trial or observational study include? }
     products: [network-federated-access, catalyst-prompt-cohorts]
     steps:
       - { send: query, dir: out, caption: The question goes out to every data holder. }
@@ -50,6 +56,12 @@ patterns:
       leaves_holder: Aggregate results only
       sees_records: Each data holder, for its own data only
       holder_approves: The analysis code and the aggregates it returns
+    travels: "Analysis code that builds the same cohort, then summarises treatment and survival inside each data holder."
+    returns: "Aggregate tables from each data holder: patients by first-line treatment, deaths and median survival by treatment, and data completeness. The workspace combines them."
+    evidence:
+      - { persona: medical-affairs, use: Treatment patterns and standard of care, question: "How are patients treated in routine care, by country?" }
+      - { persona: heor-rwe, use: Outcomes and natural history, question: How long do patients live on each first-line treatment? }
+      - { persona: data-science, use: Data quality assessment, question: Is the data complete enough for the study? }
     products: [mosaic-federated-analysis]
     steps:
       - { send: code, dir: out, caption: The analyst's code goes out to every data holder. }
@@ -67,6 +79,11 @@ patterns:
       leaves_holder: Model updates (weights), not records
       sees_records: Each data holder, for its own data only
       holder_approves: The model and what its updates may reveal
+    travels: "A model specification: the outcome, the inputs and the starting weights."
+    returns: "Updated model weights from each data holder. The coordinating server averages them, weighted by the number of patients."
+    evidence:
+      - { persona: data-science, use: Risk prediction, question: Which patients are at higher risk of early death? }
+      - { persona: translational, use: Model consistency across sites, question: Do the same risk factors hold at each data holder? }
     products: [mosaic-federated-learning]
     steps:
       - { send: model, dir: out, caption: The coordinating server sends the current model to every data holder. }
@@ -84,6 +101,11 @@ patterns:
       leaves_holder: "Patient-level records, into the TRE only, as the data holder's rules permit"
       sees_records: Approved analysts, inside the TRE
       holder_approves: "Which data is pooled, who may use it, and what may be exported"
+    travels: "Patient-level records for the agreed variables, as each data holder's rules permit."
+    returns: "Only reviewed results leave the TRE: aggregate tables and curves, with small cells suppressed in this demo."
+    evidence:
+      - { persona: heor-rwe, use: Comparative effectiveness and external comparator studies, question: "Which analyses need patient-level records, such as matched comparator cohorts and sensitivity analyses?" }
+      - { persona: governance-dpo, use: Governance of pooled data, question: "Who may use the pooled records, and what may be exported?" }
     products: [mosaic-central-tre, mosaic-secure-workspaces, mosaic-audit-lineage]
     steps:
       - { send: data, dir: in, caption: "Each data holder sends patient-level records into the TRE, as its rules permit." }
@@ -105,6 +127,11 @@ patterns:
       leaves_holder: "Records from sites that permit pooling; results from the others"
       sees_records: "Approved analysts for pooled data; each site for its own data"
       holder_approves: "Its own rule: pool, or keep data in place and run code"
+    travels: "Patient-level records from sites that permit pooling; analysis code to the others."
+    returns: "Records from the pooling sites and aggregate results from the others, combined in one study inside the TRE."
+    evidence:
+      - { persona: governance-dpo, use: Multi-site studies across governance models, question: Can one study include sites with different data-sharing rules? }
+      - { persona: it-procurement, use: Growing the network without pooling, question: How do we add a site that will not pool its data? }
     products: [mosaic-federated-tre, mosaic-federated-analysis]
     steps:
       - { send: data, dir: in, who: pooled, caption: Sites whose rules permit pooling send patient-level records into the TRE. }

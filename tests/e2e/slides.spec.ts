@@ -56,7 +56,7 @@ test("deck paths cannot escape the deck folder", async ({ page }) => {
 test("deck navigation: visible buttons, and arrow keys still work after clicking a live chart", async ({ page }) => {
   await signIn(page);
   await page.goto("/decks/flagship/1");
-  await expect(page.locator(".deck-nav")).toContainText("1 / 11");
+  await expect(page.locator(".deck-nav")).toContainText("1 / 12");
   await page.getByRole("button", { name: "Next slide", exact: true }).click();
   await expect(page).toHaveURL(/\/decks\/flagship\/2$/);
 
@@ -70,7 +70,7 @@ test("deck navigation: visible buttons, and arrow keys still work after clicking
 test("the data access patterns slide steps with the deck's arrow keys", async ({ page }) => {
   await signIn(page);
   await page.goto("/decks/flagship/11");
-  const frame = page.frameLocator("iframe.hub-chart").first();
+  const frame = page.frameLocator('iframe[src^="/embed/patterns"]');
   await expect(frame.getByRole("tab", { name: /Federated queries/ })).toHaveAttribute("aria-selected", "true", { timeout: 20000 });
   await expect(frame.getByTestId("pattern-caption")).toContainText("Press Next");
   await page.keyboard.press("ArrowRight");
@@ -79,5 +79,18 @@ test("the data access patterns slide steps with the deck's arrow keys", async ({
   await expect(frame.getByTestId("pattern-caption")).toContainText("Each data holder runs it on its own data");
   await expect(frame.getByTestId("pattern-moved")).toContainText("none");
   await expect(page).toHaveURL(/\/decks\/flagship\/11\?clicks=2$/);
+  await expect(page.getByRole("link", { name: /Open in hub/ }).first()).toHaveAttribute("href", /^\/patterns\?/);
+});
+
+test("the evidence slide shows what travels out and what comes back", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/decks/breast-her2/12");
+  // Slidev also renders the neighbouring slide, so pick the evidence frame by its address.
+  const frame = page.frameLocator('iframe[src^="/embed/evidence"]');
+  await expect(frame.getByTestId("evidence-panel")).toBeVisible({ timeout: 20000 });
+  await expect(frame.getByText("What travels out")).toBeVisible();
+  await expect(frame.getByTestId("synthetic-label")).toBeVisible();
+  // Federated analysis: per-site aggregate tables, no patient rows.
+  await expect(frame.getByTestId("ev-site-aggregates").first()).toContainText("First-line treatment");
   await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", /^\/patterns\?/);
 });

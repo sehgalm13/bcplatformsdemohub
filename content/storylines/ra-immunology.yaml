@@ -258,6 +258,19 @@ agenda:
       learning, no patient record crosses it. In the TRE patterns, records cross only where the
       data holder's rules permit pooling. Which pattern applies depends on each data holder's governance.
 
+  - id: evidence-returned
+    title: What comes back (appendix)
+    kind: appendix
+    minutes: 0
+    module: modules/network/evidence-returned.md
+    heading: What travels out, and what comes back
+    slide:
+      pattern: central-tre
+    talk_track: >-
+      Only if asked what the analysis returns. Left, what goes to each data holder; right, what
+      comes back, computed live on synthetic data. Open in hub for the full view, including the
+      hospital data each analysis runs on and the evidence questions it answers.
+
 next_step:
   description: Scoped treatment-landscape study for seropositive rheumatoid arthritis.
   owners:

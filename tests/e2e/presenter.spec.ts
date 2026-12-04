@@ -149,3 +149,32 @@ test("data access patterns show what crosses each data holder's boundary", async
   // Side-by-side comparison, products from the capabilities file only.
   await expect(page.getByTestId("pattern-compare").locator("tbody tr")).toHaveCount(5);
 });
+
+test("the evidence view shows the hospital data, what travels out and what comes back", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/patterns");
+  const ev = page.getByTestId("evidence-panel");
+  await expect(ev.getByTestId("synthetic-label")).toBeVisible();
+  // 1. Inside each data holder: OMOP tables and one synthetic record.
+  await expect(ev.getByTestId("ev-inventory")).toContainText("condition_occurrence");
+  await expect(ev.getByText(/One synthetic patient record \(SYN-\d+\)/)).toBeVisible();
+  await expect(ev.getByText("in this pattern, it never leaves the data holder")).toBeVisible();
+  // 2. The cohort definition with OMOP domains; 3. counts per data holder.
+  await expect(ev.getByTestId("ev-definition")).toContainText("Measurement");
+  await expect(ev.getByTestId("ev-counts")).toContainText("<10");
+  // The section the current step is about is highlighted.
+  await page.getByTestId("pattern-next").click();
+  await expect(page.getByTestId("ev-out")).toHaveClass(/ev-active/);
+
+  // Another indication, and the model weights each data holder returns.
+  await page.getByTestId("pattern-indication").selectOption("colorectal-cancer");
+  await expect(page).toHaveURL(/indication=colorectal-cancer/);
+  await page.getByRole("tab", { name: /Federated learning/ }).click();
+  await expect(ev.getByTestId("ev-model")).toContainText("Combined model (weighted average)");
+  // Centralised TRE: pooled patient-level rows, then aggregate results only.
+  await page.getByRole("tab", { name: /Centralised TRE/ }).click();
+  await expect(ev.getByTestId("ev-pooled").locator("tbody tr")).toHaveCount(6);
+  await expect(ev.getByText("in this pattern, a record like this moves into the TRE")).toBeVisible();
+  // 4. Evidence questions for pharma, by persona.
+  await expect(ev.getByTestId("ev-supports")).toContainText("HEOR / RWE");
+});

@@ -416,3 +416,21 @@ clicks: 3
 <!--
 Only if asked where the data goes. Each click is one step; the tabs switch between the patterns. Watch the boundary around each data holder: in federated queries, analysis and learning, no patient record crosses it. In the TRE patterns, records cross only where the data holder's rules permit pooling. Which pattern applies depends on each data holder's governance.
 -->
+
+---
+layout: default
+class: evidence
+heading: What travels out, and what comes back
+eyebrow: Appendix
+pattern: central-tre
+---
+
+<p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
+
+# {{ $frontmatter.heading }}
+
+<HubChart chart="evidence" :query="'pattern=' + ($frontmatter.pattern ?? 'federated-query')" height="390px" />
+
+<!--
+Only if asked what the analysis returns. Left, what goes to each data holder; right, what comes back, computed live on synthetic data. Open in hub for the full view, including the hospital data each analysis runs on and the evidence questions it answers.
+-->

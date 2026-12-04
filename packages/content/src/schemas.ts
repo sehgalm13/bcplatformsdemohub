@@ -217,6 +217,12 @@ export const PatternSchema = z
     compare: z
       .object({ leaves_holder: z.string(), sees_records: z.string(), holder_approves: z.string() })
       .strict(),
+    travels: z.string().min(1).describe("What travels out to the data holders, in one or two sentences"),
+    returns: z.string().min(1).describe("What comes back, in one or two sentences"),
+    evidence: z
+      .array(z.object({ persona: z.enum(PERSONAS), use: z.string().min(1), question: z.string().min(1) }).strict())
+      .min(1)
+      .describe("Pharma evidence questions this pattern answers"),
     products: z.array(z.string()).default([]).describe("Capability ids from capabilities.yaml"),
     steps: z.array(PatternStepSchema).min(2),
   })
@@ -249,6 +255,12 @@ export function patternsProse(f: PatternsFile): { field: string; text: string }[
       { field: at("tagline"), text: p.tagline },
       { field: at("hub"), text: p.hub },
       { field: at("typical_use"), text: p.typical_use },
+      { field: at("travels"), text: p.travels },
+      { field: at("returns"), text: p.returns },
+      ...p.evidence.flatMap((e, i) => [
+        { field: at(`evidence[${i}].use`), text: e.use },
+        { field: at(`evidence[${i}].question`), text: e.question },
+      ]),
       ...Object.entries(p.compare).map(([k, text]) => ({ field: at(`compare.${k}`), text })),
       ...p.nodes.filter((n) => n.label).map((n, i) => ({ field: at(`nodes[${i}].label`), text: n.label! })),
     );

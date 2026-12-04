@@ -49,9 +49,9 @@ test("supply-side requests use partner personas and pass the checks", () => {
   assert.deepEqual(checkRequestChoices(req, cfg), []);
   const s = requestToStoryline(req, cfg);
   assert.deepEqual(checkStoryline(s, { root }).filter((i) => i.level === "error"), []);
-  // Main flow ends with the next step; the only appendix slide is the data access patterns view.
+  // Main flow ends with the next step; the appendix holds the data access patterns and evidence slides.
   assert.equal(s.agenda.filter((i) => i.kind !== "appendix").at(-1)?.kind, "next-step");
-  assert.deepEqual(s.agenda.filter((i) => i.kind === "appendix").map((i) => i.id), ["data-access-patterns"]);
+  assert.deepEqual(s.agenda.filter((i) => i.kind === "appendix").map((i) => i.id), ["data-access-patterns", "evidence-returned"]);
 });
 
 test("choices the synthetic data cannot show are rejected", () => {

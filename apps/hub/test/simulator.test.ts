@@ -51,3 +51,19 @@ test("simulator query survives a URL round trip", () => {
   };
   assert.deepEqual(fromSearchParams(toSearchParams(req)), req);
 });
+
+test("logistic regression on grouped data recovers known odds ratios", async () => {
+  const { fitLogistic } = await import("../src/lib/logistic");
+  const truth = [-1, 0.7, -0.4];
+  // Expected (noise-free) counts for each combination of two binary inputs.
+  const groups = [0, 1].flatMap((a) =>
+    [0, 1].map((b) => {
+      const p = 1 / (1 + Math.exp(-(truth[0] + truth[1] * a + truth[2] * b)));
+      return { x: [a, b], n: 10000, y: 10000 * p };
+    }),
+  );
+  const beta = fitLogistic(groups, 2)!;
+  beta.forEach((v, i) => assert.ok(Math.abs(v - truth[i]) < 1e-6, `beta ${i}: ${v}`));
+  // An input that never varies cannot be estimated.
+  assert.equal(fitLogistic([{ x: [1], n: 100, y: 30 }], 1), null);
+});

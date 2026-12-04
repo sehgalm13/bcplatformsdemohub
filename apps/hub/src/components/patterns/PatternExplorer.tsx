@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { SyntheticLabel } from "@/components/charts/common";
+import { EvidencePanel, nodeSites, type Phase } from "./EvidencePanel";
 import type { FederatedCounts, PatternView, PatternsProps } from "@/lib/patterns";
 
 /** Token kinds: shape and colour (from the validated chart palette), so colour is never the only cue. */
@@ -43,9 +45,14 @@ export function PatternExplorer({
   atDataHolder,
   pending,
   footer,
+  evidence,
+  indications,
+  indication,
   initial,
   embed = false,
 }: PatternsProps & { initial?: string; embed?: boolean }) {
+  const router = useRouter();
+  const [loading, startTransition] = useTransition();
   const [id, setId] = useState(initial && patterns.some((p) => p.id === initial) ? initial : patterns[0].id);
   const pattern = patterns.find((p) => p.id === id)!;
   const [modes, setModes] = useState<Mode[]>(() => pattern.nodes.map((n) => n.mode ?? "code"));
@@ -106,9 +113,20 @@ export function PatternExplorer({
   const last = pattern.steps.length - 1;
   const fq = pattern.id === "federated-query" ? counts : null;
   const caption = step < 0 ? `${pattern.tagline}. Press Next to follow one request step by step.` : pattern.steps[step].caption;
+  const siteNames = evidence ? nodeSites(pattern, evidence).map((s) => s?.name ?? null) : pattern.nodes.map(() => null);
+  // Which evidence section the current step is about.
+  const cur = step >= 0 ? pattern.steps[step] : null;
+  const phase: Phase = !cur
+    ? null
+    : cur.local
+      ? "inside"
+      : cur.send && (cur.dir === "out" || cur.send === "data")
+        ? "out"
+        : "back";
 
   return (
-    <div className={`pattern ${embed ? "pattern-embed" : ""}`} data-testid="pattern-explorer">
+    <>
+    <div className={`pattern ${embed ? "pattern-embed" : "card"} ${loading ? "refetching" : ""}`} data-testid="pattern-explorer">
       <div className="pattern-tabs" role="tablist" aria-label="Data access patterns">
         {patterns.map((p, i) => (
           <button
@@ -130,11 +148,29 @@ export function PatternExplorer({
           <p className="muted">
             {pattern.tagline}. Typical use: {pattern.typicalUse.toLowerCase()}.
           </p>
+          {!embed && (
+            <label className="ev-picker">
+              Question on synthetic data:{" "}
+              <select
+                value={indication}
+                data-testid="pattern-indication"
+                onChange={(e) =>
+                  startTransition(() => router.push(`/patterns?indication=${e.target.value}&pattern=${id}`, { scroll: false }))
+                }
+              >
+                {indications.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
         {fq && <SyntheticLabel />}
       </div>
 
-      <Diagram pattern={pattern} modes={modes} step={step} t={t} counts={fq} onToggle={(i) => {
+      <Diagram pattern={pattern} modes={modes} step={step} t={t} counts={fq} siteNames={siteNames} onToggle={(i) => {
         setModes((m) => m.map((x, k) => (k === i ? (x === "pooled" ? "code" : "pooled") : x)));
         setStep(-1);
         setT(1);
@@ -190,6 +226,8 @@ export function PatternExplorer({
       </div>
       <p className="muted small pattern-footer">{footer}</p>
     </div>
+    {!embed && evidence && <EvidencePanel pattern={pattern} ev={evidence} modes={modes} phase={phase} />}
+    </>
   );
 }
 
@@ -221,6 +259,7 @@ function Diagram({
   step,
   t,
   counts,
+  siteNames,
   onToggle,
 }: {
   pattern: PatternView;
@@ -228,6 +267,7 @@ function Diagram({
   step: number;
   t: number;
   counts: FederatedCounts | null;
+  siteNames: (string | null)[];
   onToggle: (i: number) => void;
 }) {
   const n = pattern.nodes.length;
@@ -263,7 +303,7 @@ function Diagram({
     if (counts && step >= countsStep && countsStep >= 0) return `${counts.sites[i]?.display ?? ""} patients`;
     if (cur?.local && takesPart(cur.who, nd.mode)) return cur.local;
     if (pattern.rulesEditable) return nd.mode === "pooled" ? "Pooling permitted" : "Keeps data in place";
-    return nd.kind === "holder" ? "Hospital or registry" : "Holds its own data";
+    return siteNames[i] ?? (nd.kind === "holder" ? "Hospital or registry" : "Holds its own data");
   };
   const hubStatus = () => {
     if (cur?.hub || (hubStepIdx >= 0 && step > hubStepIdx)) {

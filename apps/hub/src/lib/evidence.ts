@@ -1,0 +1,384 @@
+import "server-only";
+import { col } from "@demo-hub/content";
+import { kaplanMeier } from "./km";
+import { fitLogistic } from "./logistic";
+import { buildCohort, querySynthetic, quote, runFeasibility } from "./simulator";
+import { SMALL_CELL, count, type Count, type SimulatorRequestInput, type SimulatorResult } from "./simulator-query";
+
+/**
+ * The evidence view: for one question on the synthetic extract, what sits inside each data
+ * holder, what travels out, and what comes back in each data access pattern. Everything here
+ * is computed at runtime from synthetic data and is shown with the synthetic label.
+ */
+
+export interface EvidenceSite {
+  id: number;
+  name: string;
+  country: string;
+  /** Patients matching the question at this site. */
+  n: Count;
+  /** Rows in each OMOP table for people with a record at this site. */
+  inventory: { table: string; label: string; rows: string }[];
+  /** Share of matching patients with each data type. */
+  coverage: { name: string; rate: number }[] | null;
+  /** Federated analysis: what this site returns. */
+  aggregates: {
+    treatments: { name: string; n: Count }[];
+    survival: { group: string; n: Count; events: Count; median: string }[] | null;
+  };
+  /** Federated learning: this site's model update (odds ratios), or null when too small to train. */
+  model: { n: Count; events: Count; oddsRatios: number[] } | null;
+}
+
+export interface Evidence {
+  question: string[];
+  indication: { id: string; name: string };
+  /** The cohort definition as it travels: each criterion with its OMOP domain and concept. */
+  definition: { criterion: string; domain: string; concept: string }[];
+  totalSites: number;
+  /** Sites with at least SMALL_CELL patients, largest first (up to four), and one small site. */
+  sites: EvidenceSite[];
+  small: { name: string; display: string } | null;
+  /** One synthetic patient-level record from the first site: what stays inside the boundary. */
+  record: {
+    id: string;
+    summary: { label: string; value: string }[];
+    events: { table: string; date: string; what: string; value: string }[];
+  } | null;
+  /** Combined result across the analysis sites (federated analysis, read out in the workspace). */
+  combined: { survival: SimulatorResult["survival"]; treatments: { name: string; n: Count }[] };
+  /** Federated learning. */
+  model: {
+    outcome: string;
+    features: string[];
+    federated: number[];
+    pooled: number[];
+  } | null;
+  /** Centralised TRE: a sample of pooled patient-level rows and the row count per site. */
+  pooled: { columns: string[]; rows: string[][]; perSite: { name: string; rows: Count }[] };
+  /** The full simulator result, for the existing charts (funnel). */
+  result: SimulatorResult;
+}
+
+const cache = new Map<string, Evidence>();
+
+/** OMOP row counts per site do not depend on the question: computed once, for every site. */
+let inventory: Promise<{ table: string; label: string; rows: Record<string, unknown>[] }[]> | null = null;
+function siteInventory() {
+  inventory ??= (async () => {
+    const tables: [string, string][] = [
+      ["person", "People"],
+      ["condition_occurrence", "Diagnoses"],
+      ["measurement", "Lab and biomarker results"],
+      ["drug_exposure", "Drug exposures"],
+      ["procedure_occurrence", "Procedures"],
+      ["death", "Deaths"],
+    ];
+    const out = [];
+    for (const [table, label] of tables) {
+      const sql =
+        table === "person"
+          ? "SELECT care_site_id AS id, count(*) AS n FROM person GROUP BY 1"
+          : `SELECT p.care_site_id AS id, count(*) AS n FROM ${table} x JOIN person p USING (person_id) GROUP BY 1`;
+      out.push({ table, label, rows: await querySynthetic(sql) });
+    }
+    return out;
+  })().catch((e) => {
+    inventory = null;
+    throw e;
+  });
+  return inventory;
+}
+const MODEL_MONTHS = 24;
+
+export async function evidenceFor(input: SimulatorRequestInput): Promise<Evidence> {
+  const key = JSON.stringify(input);
+  const hit = cache.get(key);
+  if (hit) return hit;
+
+  const result = await runFeasibility(input);
+  const { req, cfg, ind, countries, all } = buildCohort(input);
+
+  const known = result.bySite
+    .filter((s) => s.count.value !== null && s.count.value >= SMALL_CELL)
+    .sort((a, b) => b.count.value! - a.count.value!)
+    .slice(0, 4);
+  const smallSite = result.bySite.find((s) => s.count.value === null);
+  const ids = known.map((s) => s.id);
+  const idList = ids.length ? ids.join(", ") : "-1";
+
+  // ---- Inside each data holder: OMOP tables for people with a record at the site ----
+  const inv = await siteInventory();
+
+  // ---- Federated analysis: per-site aggregates ----
+  const txRows = await querySynthetic(
+    `SELECT care_site_id AS id, treatment, count(*) AS n FROM feasibility_cohort WHERE ${all} AND care_site_id IN (${idList}) GROUP BY ALL`,
+  );
+  const tName = (id: string) => ind.treatments.find((t) => t.id === id)?.name ?? id;
+  const kmRows = ind.survival
+    ? await querySynthetic(
+        `SELECT care_site_id AS id, treatment AS g, followup_months AS t, died AS e FROM feasibility_cohort
+         WHERE ${all} AND care_site_id IN (${idList}) AND has_outcomes AND died IS NOT NULL`,
+      )
+    : [];
+  const covRows = await querySynthetic(
+    `SELECT care_site_id AS id, count(*) AS n, ${cfg.data_types.map((d) => `avg(has_${col(d.id)}::INT) AS "r_${d.id}"`).join(", ")}
+     FROM feasibility_cohort WHERE ${all} AND care_site_id IN (${idList}) GROUP BY 1`,
+  );
+
+  // ---- Federated learning: grouped data for a small logistic regression ----
+  const fixedStages = req.stages.length === 1;
+  const lastStage = ind.stages ? Object.keys(ind.stages).at(-1)! : null;
+  // The most common biomarker the question does not fix, so each data holder has enough patients on both sides.
+  const freeBm = ind.biomarkers
+    .filter((b) => !req.biomarkers.some((x) => x.id === b.id && x.status !== "tested"))
+    .sort((a, b) => (b.positive.default ?? 0) - (a.positive.default ?? 0))[0];
+  const fallback = ind.treatments.at(-1)!;
+  const featureDefs = [
+    { label: "Aged 65+ at diagnosis", sql: "age_at_dx >= 65" },
+    ...(lastStage && !fixedStages ? [{ label: `Stage ${lastStage}`, sql: `stage = ${quote(lastStage)}` }] : []),
+    ...(freeBm ? [{ label: `${freeBm.name} detected`, sql: `coalesce(bm_${col(freeBm.id)}_tested AND bm_${col(freeBm.id)}_pos, false)` }] : []),
+    ...(req.treatment ? [] : [{ label: `First line: ${fallback.name}`, sql: `treatment = ${quote(fallback.id)}` }]),
+  ];
+  const modelRows = ind.survival
+    ? await querySynthetic(
+        `SELECT care_site_id AS id, ${featureDefs.map((f, i) => `(${f.sql})::INT AS f${i}`).join(", ")},
+           count(*) AS n, count(*) FILTER (WHERE died AND followup_months <= ${MODEL_MONTHS}) AS y
+         FROM feasibility_cohort
+         WHERE ${all} AND care_site_id IN (${idList}) AND has_outcomes AND died IS NOT NULL
+           AND (died OR followup_months >= ${MODEL_MONTHS})
+         GROUP BY ALL`,
+      )
+    : [];
+  // Keep only inputs that vary in this cohort (e.g. no stage input when the question fixes one stage).
+  const levelN = (rows: Record<string, unknown>[], i: number, v: number) =>
+    rows.filter((r) => Number(r[`f${i}`]) === v).reduce((a, r) => a + Number(r.n), 0);
+  const totalModelN = modelRows.reduce((a, r) => a + Number(r.n), 0);
+  const active = featureDefs
+    .map((_, i) => i)
+    .filter((i) => [0, 1].every((v) => levelN(modelRows, i, v) >= Math.max(30, 0.05 * totalModelN)));
+  const groupsOf = (rows: Record<string, unknown>[]) =>
+    rows.map((r) => ({ x: active.map((i) => Number(r[`f${i}`])), n: Number(r.n), y: Number(r.y) }));
+
+  const sites: EvidenceSite[] = known.map((s) => {
+    const mineTx = txRows.filter((r) => Number(r.id) === s.id);
+    const treatments = ind.treatments
+      .map((t) => ({ name: t.name, n: count(Number(mineTx.find((r) => r.treatment === t.id)?.n ?? 0)) }))
+      .filter((t) => t.n.display !== "0");
+    let survival: EvidenceSite["aggregates"]["survival"] = null;
+    if (ind.survival) {
+      const byG = new Map<string, { time: number; event: boolean }[]>();
+      for (const r of kmRows.filter((x) => Number(x.id) === s.id)) {
+        const g = String(r.g);
+        if (!byG.has(g)) byG.set(g, []);
+        byG.get(g)!.push({ time: Number(r.t), event: Boolean(r.e) });
+      }
+      survival = [...byG.entries()]
+        .sort((a, b) => b[1].length - a[1].length)
+        .map(([g, v]) => {
+          const km = kaplanMeier(v);
+          const small = v.length < SMALL_CELL;
+          return {
+            group: tName(g),
+            n: count(v.length),
+            events: count(km.events),
+            median: small ? "suppressed" : km.medianMonths === null ? "not reached" : `${km.medianMonths} months`,
+          };
+        });
+    }
+    const cov = covRows.find((r) => Number(r.id) === s.id);
+    const siteRows = modelRows.filter((r) => Number(r.id) === s.id);
+    const groups = groupsOf(siteRows);
+    const n = groups.reduce((a, g) => a + g.n, 0);
+    const y = groups.reduce((a, g) => a + g.y, 0);
+    // Train only with enough patients and events, and enough patients on both sides of every input.
+    const enough = n >= 50 && y >= SMALL_CELL && n - y >= SMALL_CELL && active.every((i) => [0, 1].every((v) => levelN(siteRows, i, v) >= 20));
+    const fit = enough ? fitLogistic(groups, active.length) : null;
+    const beta = fit && fit.slice(1).every((b) => Math.abs(b) <= 5) ? fit : null;
+    return {
+      id: s.id,
+      name: s.name,
+      country: countries.find((c) => c.code === s.country)?.name ?? s.country,
+      n: s.count,
+      inventory: inv.map((t) => ({
+        table: t.table,
+        label: t.label,
+        rows: Number(t.rows.find((r) => Number(r.id) === s.id)?.n ?? 0).toLocaleString("en-GB"),
+      })),
+      coverage: cov && Number(cov.n) >= SMALL_CELL ? cfg.data_types.map((d) => ({ name: d.name, rate: Number(cov[`r_${d.id}`]) })) : null,
+      aggregates: { treatments, survival },
+      model: beta ? { n: count(n), events: count(y), oddsRatios: beta.slice(1).map(Math.exp) } : null,
+    };
+  });
+
+  // ---- Combined across the analysis sites (first three) ----
+  const analysis = new Set(ids.slice(0, 3));
+  const combinedTx = ind.treatments
+    .map((t) => ({
+      name: t.name,
+      n: count(txRows.filter((r) => analysis.has(Number(r.id)) && r.treatment === t.id).reduce((a, r) => a + Number(r.n), 0)),
+    }))
+    .filter((t) => t.n.display !== "0");
+  let combinedSurvival: SimulatorResult["survival"] = null;
+  if (ind.survival) {
+    const byG = new Map<string, { time: number; event: boolean }[]>();
+    for (const r of kmRows.filter((x) => analysis.has(Number(x.id)))) {
+      const g = String(r.g);
+      if (!byG.has(g)) byG.set(g, []);
+      byG.get(g)!.push({ time: Number(r.t), event: Boolean(r.e) });
+    }
+    combinedSurvival = {
+      by: "treatment",
+      title: "Overall survival by first-line treatment, combined from the returned results",
+      groups: [...byG.entries()]
+        .filter(([, v]) => v.length >= 20)
+        .sort((a, b) => b[1].length - a[1].length)
+        .slice(0, 3)
+        .map(([k, v]) => ({ key: k, label: tName(k), ...kaplanMeier(v) })),
+    };
+  }
+
+  // ---- Federated average and pooled fit ----
+  let model: Evidence["model"] = null;
+  const trained = sites.slice(0, 3).filter((s) => s.model);
+  if (ind.survival && active.length && trained.length >= 2) {
+    const weights = trained.map((s) => s.model!.n.value ?? 0);
+    const total = weights.reduce((a, b) => a + b, 0);
+    const federated = active.map((_, j) =>
+      Math.exp(trained.reduce((a, s, k) => a + (weights[k] / total) * Math.log(s.model!.oddsRatios[j]), 0)),
+    );
+    const pooledGroups = groupsOf(modelRows.filter((r) => trained.some((s) => s.id === Number(r.id))));
+    const pooledBeta = fitLogistic(pooledGroups, active.length);
+    model = {
+      outcome: `Death within ${MODEL_MONTHS} months of diagnosis`,
+      features: active.map((i) => featureDefs[i].label),
+      federated,
+      pooled: pooledBeta ? pooledBeta.slice(1).map(Math.exp) : [],
+    };
+  }
+
+  // ---- Centralised TRE: what pooling moves ----
+  const bmCols = ind.biomarkers.slice(0, 2);
+  const sample = await querySynthetic(
+    `SELECT person_id, care_site_id, sex, age_at_dx, stage, subtype, treatment, followup_months, died,
+       ${bmCols.map((b) => `bm_${col(b.id)}_tested AS "t_${b.id}", bm_${col(b.id)}_pos AS "p_${b.id}"`).join(", ") || "NULL AS none"}
+     FROM feasibility_cohort WHERE ${all} AND care_site_id IN (${[...analysis].join(", ") || "-1"})
+     ORDER BY hash(person_id) LIMIT 6`,
+  );
+  const siteName = (id: number) => (known.find((s) => s.id === id)?.name ?? String(id)).replace("Synthetic site ", "");
+  const bmCell = (r: Record<string, unknown>, id: string) => (!r[`t_${id}`] ? "not tested" : r[`p_${id}`] ? "detected" : "not detected");
+  const pooled = {
+    columns: [
+      "Synthetic ID",
+      "Site",
+      "Sex",
+      "Age at diagnosis",
+      ...(ind.stages ? ["Stage"] : []),
+      ...(ind.subtypes ? [ind.subtypes.name] : []),
+      ...bmCols.map((b) => b.name),
+      "First-line treatment",
+      "Follow-up (months)",
+      ...(ind.survival ? ["Died"] : []),
+    ],
+    rows: sample.map((r) => [
+      `SYN-${r.person_id}`,
+      siteName(Number(r.care_site_id)),
+      String(r.sex),
+      String(r.age_at_dx),
+      ...(ind.stages ? [String(r.stage ?? "")] : []),
+      ...(ind.subtypes ? [String(r.subtype ?? "")] : []),
+      ...bmCols.map((b) => bmCell(r, b.id)),
+      tName(String(r.treatment)),
+      Number(r.followup_months).toFixed(1),
+      ...(ind.survival ? [r.died === null ? "unknown" : r.died ? "yes" : "no"] : []),
+    ]),
+    perSite: sites.slice(0, 3).map((s) => ({ name: s.name, rows: s.n })),
+  };
+
+  // ---- One synthetic patient-level record, as the data holder holds it ----
+  let record: Evidence["record"] = null;
+  if (known[0]) {
+    const [p] = await querySynthetic(
+      `SELECT * FROM feasibility_cohort WHERE ${all} AND care_site_id = ${known[0].id} ORDER BY person_id LIMIT 1`,
+    );
+    if (p) {
+      const pid = Number(p.person_id);
+      const ev = await querySynthetic(`
+        SELECT 'condition_occurrence' AS tbl, condition_start_date::VARCHAR AS d, c.concept_name AS what, '' AS v
+          FROM condition_occurrence x JOIN concept c ON c.concept_id = x.condition_concept_id WHERE person_id = ${pid}
+        UNION ALL
+        SELECT 'measurement', measurement_date::VARCHAR, c.concept_name, coalesce(v.concept_name, '')
+          FROM measurement x JOIN concept c ON c.concept_id = x.measurement_concept_id
+          LEFT JOIN concept v ON v.concept_id = x.value_as_concept_id WHERE person_id = ${pid}
+        UNION ALL
+        SELECT 'drug_exposure', drug_exposure_start_date::VARCHAR, c.concept_name, ''
+          FROM drug_exposure x JOIN concept c ON c.concept_id = x.drug_concept_id WHERE person_id = ${pid}
+        UNION ALL
+        SELECT 'procedure_occurrence', procedure_date::VARCHAR, c.concept_name, ''
+          FROM procedure_occurrence x JOIN concept c ON c.concept_id = x.procedure_concept_id WHERE person_id = ${pid}
+        UNION ALL
+        SELECT 'death', death_date::VARCHAR, 'Death', '' FROM death WHERE person_id = ${pid}
+        ORDER BY 2, 1`);
+      record = {
+        id: `SYN-${pid}`,
+        summary: [
+          { label: "Site", value: known[0].name },
+          { label: "Sex", value: String(p.sex) },
+          { label: "Age at diagnosis", value: String(p.age_at_dx) },
+          { label: "Diagnosis date", value: p.dx_date instanceof Date ? p.dx_date.toISOString().slice(0, 10) : String(p.dx_date).slice(0, 10) },
+          ...(ind.stages ? [{ label: "Stage", value: String(p.stage) }] : []),
+          ...(ind.subtypes ? [{ label: ind.subtypes.name, value: String(p.subtype) }] : []),
+          { label: "First-line treatment", value: tName(String(p.treatment)) },
+          { label: "Follow-up", value: `${Number(p.followup_months).toFixed(1)} months` },
+        ],
+        events: ev.map((e) => ({ table: String(e.tbl), date: String(e.d).slice(0, 10), what: String(e.what), value: String(e.v) })),
+      };
+    }
+  }
+
+  // ---- The cohort definition, as it travels to each data holder ----
+  const definition: Evidence["definition"] = [
+    { criterion: ind.name, domain: "Condition", concept: `${ind.name} (${ind.concept_id})` },
+    {
+      criterion:
+        countries.length === cfg.countries.length
+          ? `Treated at a site in any of the ${countries.length} countries`
+          : `Treated at a site in: ${countries.map((c) => c.name).join(", ")}`,
+      domain: "Care site / location",
+      concept: "country of the care site",
+    },
+    { criterion: `Aged ${req.minAge}${req.maxAge < 120 ? `-${req.maxAge}` : "+"} at diagnosis`, domain: "Person", concept: "year of birth" },
+    ...(req.stages.length ? [{ criterion: `Stage ${req.stages.join(" or ")}`, domain: "Condition modifier", concept: "tumour stage" }] : []),
+    ...(req.subtypes.length ? [{ criterion: `${ind.subtypes!.name}: ${req.subtypes.join(" or ")}`, domain: "Condition modifier", concept: ind.subtypes!.name.toLowerCase() }] : []),
+    ...req.biomarkers.map((b) => {
+      const def = ind.biomarkers.find((x) => x.id === b.id)!;
+      return {
+        criterion: `${def.name} ${b.status === "positive" ? "detected" : b.status === "negative" ? "not detected" : "tested"}`,
+        domain: "Measurement",
+        concept: `${def.name} (${def.concept_id})${b.status === "tested" ? "" : `, value ${b.status === "positive" ? "Detected" : "Not detected"}`}`,
+      };
+    }),
+    ...(req.treatment
+      ? [{ criterion: `First line: ${tName(req.treatment)}`, domain: "Drug exposure or procedure", concept: `${tName(req.treatment)} (${ind.treatments.find((t) => t.id === req.treatment)!.concept_id})` }]
+      : []),
+    ...req.dataTypes.map((d) => ({ criterion: `With ${cfg.data_types.find((x) => x.id === d)!.name.toLowerCase()}`, domain: "Data availability", concept: d })),
+    ...(req.minFollowUp ? [{ criterion: `At least ${req.minFollowUp} months of follow-up`, domain: "Observation period", concept: "observation period end" }] : []),
+  ];
+
+  const evidence: Evidence = {
+    question: result.criteria,
+    indication: result.indication,
+    definition,
+    totalSites: result.bySite.filter((s) => s.count.display !== "0").length,
+    sites,
+    small: smallSite ? { name: smallSite.name, display: smallSite.count.display } : null,
+    record,
+    combined: { survival: combinedSurvival, treatments: combinedTx },
+    model,
+    pooled,
+    result,
+  };
+  if (cache.size > 50) cache.clear();
+  cache.set(key, evidence);
+  return evidence;
+}
