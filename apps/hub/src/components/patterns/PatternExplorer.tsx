@@ -66,8 +66,12 @@ export function PatternExplorer({
   const reduce = useReducedMotion();
   // Taller screens get open records and code and taller charts in the evidence panel.
   const [tall, setTall] = useState(true);
+  const [short, setShort] = useState(false);
   useEffect(() => {
-    const on = () => setTall(window.innerHeight >= 860);
+    const on = () => {
+      setTall(window.innerHeight >= 860);
+      setShort(window.innerHeight < 760 || window.innerWidth < 1200);
+    };
     on();
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
@@ -256,7 +260,7 @@ export function PatternExplorer({
 
   // On the hub page: one screen. Top row: the walkthrough and what comes back.
   // Bottom row: the data inside each data holder, what travels out, the evidence questions.
-  const ev = evidence ? evidenceSections({ pattern, ev: evidence, modes, phase, step, roomy: tall }) : null;
+  const ev = evidence ? evidenceSections({ pattern, ev: evidence, modes, phase, step, roomy: tall, short }) : null;
   return (
     <div className={`wb ${loading ? "refetching" : ""}`} data-testid="pattern-explorer">
       <div className="wb-top">

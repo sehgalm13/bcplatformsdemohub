@@ -434,7 +434,7 @@ pre.brief { white-space: pre-wrap; font-family: var(--bc-font-mono); font-size: 
 
 /* Data access patterns page: one screen (walkthrough, data, analysis and results together) */
 main:has(> .wb) { max-width: 1760px; padding: var(--bc-space-3) var(--bc-space-6); }
-.wb { display: flex; flex-direction: column; gap: var(--bc-space-2); height: calc(100vh - 92px); min-height: 640px; }
+.wb { display: flex; flex-direction: column; gap: var(--bc-space-2); height: calc(100vh - 92px); min-height: 460px; }
 .wb-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bc-space-2) var(--bc-space-4); }
 .wb-top h1 { font-size: 1.3em; margin: 0; }
 .wb-top .pattern-tabs { margin: 0; gap: 4px; }
@@ -486,7 +486,7 @@ main:has(> .wb) { max-width: 1760px; padding: var(--bc-space-3) var(--bc-space-6
 .ev-questions-dense li { padding: 6px 8px; gap: 2px; }
 .wb-compare-view { flex: 1; overflow: auto; margin: 0; }
 .wb-foot { margin: 0; font-size: 11px; }
-@media (max-width: 1180px), (max-height: 680px) {
+@media (max-width: 900px) {
   .wb { height: auto; }
   .wb-grid { grid-template-columns: 1fr; grid-template-rows: none; }
   .wb-walk, .wb-inside, .wb-out, .wb-right { grid-column: 1; grid-row: auto; }
@@ -546,7 +546,28 @@ main:has(> .wb) { max-width: 1760px; padding: var(--bc-space-3) var(--bc-space-6
 .wb-car-slide .ev-questions-dense { grid-template-columns: 1fr; gap: var(--bc-space-2); }
 .wb-car-slide .ev-questions-dense li { padding: var(--bc-space-2) var(--bc-space-3); font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .wb-car-track { transition: none; } }
-@media (max-width: 1180px), (max-height: 680px) {
+@media (max-width: 900px) {
   .wb-grid2 { grid-template-columns: 1fr; }
   .wb-carousel { min-height: 560px; }
 }
+
+/* Short browser windows (laptops with browser bars, zoom): keep the two halves, tighten instead of stacking */
+@media (max-height: 760px) {
+  main:has(> .wb) { padding-top: var(--bc-space-2); padding-bottom: var(--bc-space-2); }
+  .wb { height: calc(100vh - 80px); gap: 6px; }
+  .wb-top h1 { font-size: 1.1em; }
+  .wb-grid2 .wb-diagram { min-height: 150px; }
+  .wb-walk .pattern-caption { font-size: 0.92em; }
+  .wb-walk .pattern-legend { display: none; }
+  .wb-walk .pattern-products-head { display: none; }
+  .wb-walk .pattern-products { font-size: 11px; }
+  .wb-foot { display: none; }
+}
+@media (max-width: 1180px) {
+  .wb-walk-head > .muted { display: none; }
+  .wb-car-tabs button { font-size: 12px; padding: 2px 8px; }
+}
+/* The patterns page fills the window under the header, whatever the header's height. */
+body:has(.wb) { height: 100dvh; display: flex; flex-direction: column; }
+body:has(.wb) > main { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
+body:has(.wb) .wb, body:has(.wb) .wb { height: auto; flex: 1; min-height: 460px; }

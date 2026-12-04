@@ -136,6 +136,7 @@ export function evidenceSections({
   phase,
   step = -1,
   roomy = false,
+  short = false,
 }: {
   pattern: PatternView;
   ev: Evidence;
@@ -144,6 +145,8 @@ export function evidenceSections({
   step?: number;
   /** One panel at a time (carousel): records open, code open, taller charts. */
   roomy?: boolean;
+  /** Small windows: no intro sentences, shorter charts. */
+  short?: boolean;
 }) {
   const hybrid = pattern.id === "federated-tre";
   const sites = nodeSites(pattern, ev);
@@ -182,7 +185,7 @@ export function evidenceSections({
         <h3>
           <span className="ev-n">2</span> What travels out
         </h3>
-        {(!hybrid || roomy) && <p className="small">{pattern.travels}</p>}
+        {(!hybrid || roomy) && !short && <p className="small">{pattern.travels}</p>}
         {hybrid ? <HybridOut pattern={pattern} ev={ev} modes={modes} step={step} open={roomy} /> : <TravelsOut pattern={pattern} ev={ev} dense open={roomy} />}
       </section>
     ),
@@ -191,11 +194,11 @@ export function evidenceSections({
         <h3>
           <span className="ev-n">3</span> What comes back
         </h3>
-        {(!hybrid || roomy) && <p className="small">{pattern.returns}</p>}
+        {(!hybrid || roomy) && !short && <p className="small">{pattern.returns}</p>}
         {hybrid ? (
-          <HybridBack pattern={pattern} ev={ev} modes={modes} step={step} chartH={roomy ? 210 : 95} />
+          <HybridBack pattern={pattern} ev={ev} modes={modes} step={step} chartH={roomy ? 210 : short ? 0 : 95} />
         ) : (
-          <ComesBack pattern={pattern} ev={ev} sites={sites} analysis={analysis} modes={modes} dense chartHeight={roomy ? 230 : undefined} />
+          <ComesBack pattern={pattern} ev={ev} sites={sites} analysis={analysis} modes={modes} dense chartHeight={roomy ? 230 : short ? 110 : undefined} />
         )}
       </section>
     ),
@@ -405,6 +408,25 @@ function HybridBack({
         "ev-hybrid-aggregates",
       )}
       {!compact &&
+        chartH === 0 &&
+        part(
+          step >= st.combine,
+          <>
+            <p className="ev-site-name">
+              <StepTag i={st.combine} /> Combined in the TRE; only approved aggregate results leave it
+            </p>
+            <p className="small">
+              {ev.combined.survival?.groups.length
+                ? ev.combined.survival.groups
+                    .map((g) => `${g.label}: ${g.n.toLocaleString("en-GB")} patients, median ${g.medianMonths === null ? "not reached" : `${g.medianMonths} months`}`)
+                    .join(" · ")
+                : ev.combined.treatments.map((t) => `${t.name}: ${t.n.display}`).join(" · ")}
+            </p>
+          </>,
+          "ev-hybrid-combined",
+        )}
+      {!compact &&
+        chartH > 0 &&
         part(
           step >= st.combine,
           <Combined

@@ -225,3 +225,14 @@ test("the evidence panel slides to the table for each step", async ({ page }) =>
   await expect(car).toHaveAttribute("data-panel", "out");
   expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
 });
+
+test("the patterns page stays side by side in a typical laptop browser window", async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1366, height: 650 });
+  await page.goto("/patterns");
+  const walk = await page.locator(".wb-walk").boundingBox();
+  const car = await page.getByTestId("evidence-carousel").boundingBox();
+  expect(car!.x).toBeGreaterThan(walk!.x + walk!.width - 5);
+  expect(Math.abs(car!.y - walk!.y)).toBeLessThan(5);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+});
