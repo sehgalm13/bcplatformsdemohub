@@ -135,12 +135,15 @@ export function evidenceSections({
   modes,
   phase,
   step = -1,
+  roomy = false,
 }: {
   pattern: PatternView;
   ev: Evidence;
   modes: Mode[];
   phase: Phase;
   step?: number;
+  /** One panel at a time (carousel): records open, code open, taller charts. */
+  roomy?: boolean;
 }) {
   const hybrid = pattern.id === "federated-tre";
   const sites = nodeSites(pattern, ev);
@@ -171,7 +174,7 @@ export function evidenceSections({
         </h3>
         <p className="small muted">Synthetic records per site; hover a row for its OMOP table.</p>
         <Inventory sites={holders} dense />
-        {ev.record && <Record ev={ev} pattern={pattern} modes={modes} open={false} />}
+        {ev.record && <Record ev={ev} pattern={pattern} modes={modes} open={roomy} />}
       </section>
     ),
     out: (
@@ -179,8 +182,8 @@ export function evidenceSections({
         <h3>
           <span className="ev-n">2</span> What travels out
         </h3>
-        {!hybrid && <p className="small">{pattern.travels}</p>}
-        {hybrid ? <HybridOut pattern={pattern} ev={ev} modes={modes} step={step} /> : <TravelsOut pattern={pattern} ev={ev} dense />}
+        {(!hybrid || roomy) && <p className="small">{pattern.travels}</p>}
+        {hybrid ? <HybridOut pattern={pattern} ev={ev} modes={modes} step={step} open={roomy} /> : <TravelsOut pattern={pattern} ev={ev} dense open={roomy} />}
       </section>
     ),
     back: (
@@ -188,11 +191,11 @@ export function evidenceSections({
         <h3>
           <span className="ev-n">3</span> What comes back
         </h3>
-        {!hybrid && <p className="small">{pattern.returns}</p>}
+        {(!hybrid || roomy) && <p className="small">{pattern.returns}</p>}
         {hybrid ? (
-          <HybridBack pattern={pattern} ev={ev} modes={modes} step={step} chartH={135} />
+          <HybridBack pattern={pattern} ev={ev} modes={modes} step={step} chartH={roomy ? 210 : 95} />
         ) : (
-          <ComesBack pattern={pattern} ev={ev} sites={sites} analysis={analysis} modes={modes} dense />
+          <ComesBack pattern={pattern} ev={ev} sites={sites} analysis={analysis} modes={modes} dense chartHeight={roomy ? 230 : undefined} />
         )}
       </section>
     ),
@@ -258,7 +261,21 @@ function LaneMembers({ lane }: { lane: Lane }) {
   );
 }
 
-function HybridOut({ pattern, ev, modes, step, compact = false }: { pattern: PatternView; ev: Evidence; modes: Mode[]; step: number; compact?: boolean }) {
+function HybridOut({
+  pattern,
+  ev,
+  modes,
+  step,
+  compact = false,
+  open = false,
+}: {
+  pattern: PatternView;
+  ev: Evidence;
+  modes: Mode[];
+  step: number;
+  compact?: boolean;
+  open?: boolean;
+}) {
   const st = hybridSteps(pattern);
   const [pool, code] = hybridLanes(pattern, ev, modes);
   const row = (i: number, label: string, text: React.ReactNode) => (
@@ -292,7 +309,7 @@ function HybridOut({ pattern, ev, modes, step, compact = false }: { pattern: Pat
         {row(st.results, "Send", "aggregate tables only to the TRE.")}
       </div>
       {!compact && (
-        <details className="ev-code-toggle">
+        <details className="ev-code-toggle" open={open}>
           <summary>Cohort definition, pooled variables and analysis code</summary>
           <Definition ev={ev} dense />
           <p className="small">
@@ -585,10 +602,22 @@ ${ev.combined.survival ? "km     <- survfit(Surv(follow_up_months, died) ~ first
 return(suppress_small(list(counts${ev.combined.survival ? ", life_table(km)" : ""}, completeness)))
 # In this demo: aggregates only; cells under 10 shown as <10.`;
 
-function TravelsOut({ pattern, ev, compact = false, dense = false }: { pattern: PatternView; ev: Evidence; compact?: boolean; dense?: boolean }) {
+function TravelsOut({
+  pattern,
+  ev,
+  compact = false,
+  dense = false,
+  open = false,
+}: {
+  pattern: PatternView;
+  ev: Evidence;
+  compact?: boolean;
+  dense?: boolean;
+  open?: boolean;
+}) {
   const def = !compact && <Definition ev={ev} dense={dense} />;
   const code = dense ? (
-    <details className="ev-code-toggle">
+    <details className="ev-code-toggle" open={open}>
       <summary>Analysis code (pseudocode)</summary>
       <pre className="ev-code">{ANALYSIS_CODE(ev)}</pre>
     </details>
@@ -743,6 +772,7 @@ function ComesBack({
   modes,
   compact = false,
   dense = false,
+  chartHeight,
 }: {
   pattern: PatternView;
   ev: Evidence;
@@ -751,8 +781,9 @@ function ComesBack({
   modes: Mode[];
   compact?: boolean;
   dense?: boolean;
+  chartHeight?: number;
 }) {
-  const chartH = dense ? 150 : 260;
+  const chartH = chartHeight ?? (dense ? 150 : 260);
   const survival = Boolean(ev.combined.survival);
   switch (pattern.id) {
     case "federated-query":

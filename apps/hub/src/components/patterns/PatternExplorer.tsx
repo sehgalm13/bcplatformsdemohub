@@ -60,7 +60,18 @@ export function PatternExplorer({
   const [modes, setModes] = useState<Mode[]>(() => pattern.nodes.map((n) => n.mode ?? "code"));
   const [step, setStep] = useState(-1);
   const [t, setT] = useState(1);
+  // Evidence carousel (hub page): follows the step; the presenter can pin a panel with its tabs.
+  const [questionsShown, setQuestionsShown] = useState(false);
+  const [pinned, setPinned] = useState<number | null>(null);
   const reduce = useReducedMotion();
+  // Taller screens get open records and code and taller charts in the evidence panel.
+  const [tall, setTall] = useState(true);
+  useEffect(() => {
+    const on = () => setTall(window.innerHeight >= 860);
+    on();
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
   const raf = useRef(0);
 
   const choose = (next: string) => {
@@ -69,6 +80,8 @@ export function PatternExplorer({
     setModes(p.nodes.map((n) => n.mode ?? "code"));
     setStep(-1);
     setT(1);
+    setQuestionsShown(false);
+    setPinned(null);
   };
 
   // Animate the current step's movement from t=0 to 1 (instant with reduced motion).
@@ -76,6 +89,8 @@ export function PatternExplorer({
     (next: number, animate: boolean) => {
       cancelAnimationFrame(raf.current);
       setStep(next);
+      setQuestionsShown(false);
+      setPinned(null);
       if (!animate || reduce || next < 0) {
         setT(1);
         return;
@@ -114,7 +129,12 @@ export function PatternExplorer({
 
   const last = pattern.steps.length - 1;
   const fq = pattern.id === "federated-query" ? counts : null;
-  const caption = step < 0 ? `${pattern.tagline}. Press Next to follow one request step by step.` : pattern.steps[step].caption;
+  const caption =
+    step < 0
+      ? `${pattern.tagline}. Press Next to follow one request step by step.`
+      : questionsShown
+        ? "The evidence questions this pattern is typically used for."
+        : pattern.steps[step].caption;
   const siteNames = evidence ? nodeSites(pattern, evidence).map((s) => s?.name ?? null) : pattern.nodes.map(() => null);
   // Which evidence section the current step is about.
   const cur = step >= 0 ? pattern.steps[step] : null;
@@ -146,26 +166,38 @@ export function PatternExplorer({
     </div>
   );
   const diagram = (
-    <Diagram pattern={pattern} modes={modes} step={step} t={t} counts={fq} siteNames={siteNames} tight={!embed} onToggle={(i) => {
+    <Diagram pattern={pattern} modes={modes} step={step} t={t} counts={fq} siteNames={siteNames} onToggle={(i) => {
       setModes((m) => m.map((x, k) => (k === i ? (x === "pooled" ? "code" : "pooled") : x)));
       setStep(-1);
       setT(1);
+      setQuestionsShown(false);
+      setPinned(null);
     }} />
   );
   const controls = (
     <div className="pattern-bar">
       <div className="pattern-controls">
-        <button type="button" className="secondary" onClick={() => go(step - 1, false)} disabled={step < 0}>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => (questionsShown ? (setQuestionsShown(false), setPinned(null)) : go(step - 1, false))}
+          disabled={step < 0}
+        >
           ‹ Back
         </button>
-        <button type="button" onClick={() => go(step + 1, true)} disabled={step >= last} data-testid="pattern-next">
+        <button
+          type="button"
+          onClick={() => (step < last ? go(step + 1, true) : (setQuestionsShown(true), setPinned(null)))}
+          disabled={step >= last && (embed || questionsShown)}
+          data-testid="pattern-next"
+        >
           Next ›
         </button>
         <button type="button" className="secondary" onClick={() => go(-1, false)} disabled={step < 0}>
           Restart
         </button>
         <span className="muted small" aria-live="polite">
-          {step < 0 ? `${pattern.steps.length} steps` : `Step ${step + 1} of ${pattern.steps.length}`}
+          {step < 0 ? `${pattern.steps.length} steps` : questionsShown ? "Evidence questions" : `Step ${step + 1} of ${pattern.steps.length}`}
         </span>
       </div>
       <Moved pattern={pattern} modes={modes} step={step} t={t} />
@@ -224,7 +256,7 @@ export function PatternExplorer({
 
   // On the hub page: one screen. Top row: the walkthrough and what comes back.
   // Bottom row: the data inside each data holder, what travels out, the evidence questions.
-  const ev = evidence ? evidenceSections({ pattern, ev: evidence, modes, phase, step }) : null;
+  const ev = evidence ? evidenceSections({ pattern, ev: evidence, modes, phase, step, roomy: tall }) : null;
   return (
     <div className={`wb ${loading ? "refetching" : ""}`} data-testid="pattern-explorer">
       <div className="wb-top">
@@ -255,7 +287,7 @@ export function PatternExplorer({
       {comparing ? (
         <div className="wb-compare-view card">{compare}</div>
       ) : (
-        <div className="wb-grid">
+        <div className="wb-grid2">
           <section className="card wb-panel wb-walk" aria-label={`${pattern.title} walkthrough`}>
             <div className="wb-walk-head">
               <h2 className="pattern-title">{pattern.title}</h2>
@@ -278,14 +310,16 @@ export function PatternExplorer({
             {products}
           </section>
           {ev ? (
-            <>
-              <div className="wb-inside">{ev.inside}</div>
-              <div className="wb-out">{ev.out}</div>
-              <div className="wb-right">
-                <div className="wb-back">{ev.back}</div>
-                <div className="wb-questions">{ev.questions}</div>
-              </div>
-            </>
+            <EvidenceCarousel
+              panels={[
+                { key: "inside", title: "Inside each data holder", node: ev.inside },
+                { key: "out", title: "What travels out", node: ev.out },
+                { key: "back", title: "What comes back", node: ev.back },
+                { key: "questions", title: "Evidence questions", node: ev.questions },
+              ]}
+              index={pinned ?? (questionsShown ? 3 : phase === "out" ? 1 : phase === "back" ? 2 : 0)}
+              onPick={setPinned}
+            />
           ) : (
             <p className="issue-error">The synthetic extract is missing. Run: pnpm data:generate</p>
           )}
@@ -295,6 +329,48 @@ export function PatternExplorer({
         {footer} Question: {evidence?.question.join(" · ")}. Sites and counts are synthetic, not the partner network.
       </p>
     </div>
+  );
+}
+
+/**
+ * One evidence panel at a time, sliding sideways as the walkthrough moves on, so the relevant
+ * table is always in view next to the diagram. Tabs jump to any panel.
+ */
+function EvidenceCarousel({
+  panels,
+  index,
+  onPick,
+}: {
+  panels: { key: string; title: string; node: React.ReactNode }[];
+  index: number;
+  onPick: (i: number) => void;
+}) {
+  return (
+    <section className="card wb-carousel" aria-label="Evidence" data-testid="evidence-carousel" data-panel={panels[index].key}>
+      <div className="wb-car-tabs" role="tablist" aria-label="Evidence panels">
+        {panels.map((p, i) => (
+          <button
+            key={p.key}
+            type="button"
+            role="tab"
+            aria-selected={i === index}
+            className={i === index ? "active" : ""}
+            onClick={() => onPick(i)}
+          >
+            <span className="ev-n">{i + 1}</span> {p.title}
+          </button>
+        ))}
+      </div>
+      <div className="wb-car-viewport">
+        <div className="wb-car-track" style={{ transform: `translateX(-${index * 100}%)` }}>
+          {panels.map((p, i) => (
+            <div key={p.key} className="wb-car-slide" inert={i !== index} aria-hidden={i !== index}>
+              {p.node}
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
 

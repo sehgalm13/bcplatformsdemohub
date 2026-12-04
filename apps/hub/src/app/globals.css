@@ -526,3 +526,27 @@ main:has(> .wb) { max-width: 1760px; padding: var(--bc-space-3) var(--bc-space-6
 .ev-row-active { background: var(--bc-chart-seq-100); }
 .ev-part { border-radius: var(--bc-radius-sm); padding: 2px 4px; margin-bottom: 4px; }
 .ev-part .ev-site-name .ev-step { margin-right: 4px; }
+
+/* Patterns page: diagram left, evidence carousel right (one panel at a time, slides with Next) */
+.wb-grid2 { flex: 1; min-height: 0; display: grid; gap: var(--bc-space-3); grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+.wb-grid2 .wb-walk { grid-column: auto; grid-row: auto; justify-content: flex-start; }
+.wb-grid2 .wb-diagram { flex: 1 1 auto; max-height: none; min-height: 220px; }
+.wb-carousel { margin: 0; padding: var(--bc-space-2) var(--bc-space-3) 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.wb-car-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: var(--bc-space-2); border-bottom: 1px solid var(--bc-color-border); }
+.wb-car-tabs button { background: var(--bc-color-paper); color: var(--bc-color-ink); border: 1px solid var(--bc-color-border); border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+.wb-car-tabs button .ev-n { width: 1.4em; height: 1.4em; font-size: 0.75em; }
+.wb-car-tabs button.active { background: var(--bc-color-accent); color: var(--bc-color-accent-ink); border-color: var(--bc-color-accent); }
+.wb-car-tabs button.active .ev-n { background: var(--bc-color-accent-ink); color: var(--bc-color-accent); }
+.wb-car-viewport { flex: 1; min-height: 0; overflow: hidden; }
+.wb-car-track { display: flex; height: 100%; transition: transform 0.45s ease; }
+.wb-car-slide { flex: 0 0 100%; min-width: 0; height: 100%; display: flex; }
+.wb-car-slide > section { flex: 1; border: 0; box-shadow: none; border-radius: 0; margin: 0; padding: var(--bc-space-3) 2px; overflow: auto; background: transparent; }
+.wb-car-slide > section.ev-active { box-shadow: none; }
+.wb-car-slide > section > h3 { display: none; }
+.wb-car-slide .ev-questions-dense { grid-template-columns: 1fr; gap: var(--bc-space-2); }
+.wb-car-slide .ev-questions-dense li { padding: var(--bc-space-2) var(--bc-space-3); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .wb-car-track { transition: none; } }
+@media (max-width: 1180px), (max-height: 680px) {
+  .wb-grid2 { grid-template-columns: 1fr; }
+  .wb-carousel { min-height: 560px; }
+}

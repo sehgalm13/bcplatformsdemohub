@@ -202,3 +202,26 @@ test("the hybrid pattern shows both routes, by each site's rule", async ({ page 
   await expect(pooled.locator("tbody tr")).toHaveCount(1);
   await expect(page.getByTestId("ev-hybrid-aggregates")).toContainText("Back from sites that keep data in place");
 });
+
+test("the evidence panel slides to the table for each step", async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/patterns?pattern=federated-analysis");
+  const car = page.getByTestId("evidence-carousel");
+  const next = page.getByTestId("pattern-next");
+  await expect(car).toHaveAttribute("data-panel", "inside");
+  await next.click(); // code goes out
+  await expect(car).toHaveAttribute("data-panel", "out");
+  await next.click(); // runs on local data
+  await expect(car).toHaveAttribute("data-panel", "inside");
+  await next.click(); // aggregates come back
+  await expect(car).toHaveAttribute("data-panel", "back");
+  await next.click();
+  await next.click(); // after the last step: evidence questions
+  await expect(car).toHaveAttribute("data-panel", "questions");
+  await expect(page.getByTestId("pattern-caption")).toHaveText("The evidence questions this pattern is typically used for.");
+  // The tabs jump to any panel; the page never scrolls.
+  await car.getByRole("tab", { name: /What travels out/ }).click();
+  await expect(car).toHaveAttribute("data-panel", "out");
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+});
