@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "footer": {
+      "type": "string"
+    },
+    "at_data_holder": {
+      "type": "string"
+    },
+    "pending": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "patterns": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tagline": {
+            "type": "string",
+            "minLength": 1
+          },
+          "hub": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Label of the analysis-side box"
+          },
+          "rules_editable": {
+            "default": false,
+            "description": "Presenters can switch each node between pooled and code-only",
+            "type": "boolean"
+          },
+          "nodes": {
+            "minItems": 2,
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "holder",
+                    "tre",
+                    "platform"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "pooled",
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "typical_use": {
+            "type": "string",
+            "minLength": 1
+          },
+          "compare": {
+            "type": "object",
+            "properties": {
+              "leaves_holder": {
+                "type": "string"
+              },
+              "sees_records": {
+                "type": "string"
+              },
+              "holder_approves": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "leaves_holder",
+              "sees_records",
+              "holder_approves"
+            ],
+            "additionalProperties": false
+          },
+          "products": {
+            "default": [],
+            "description": "Capability ids from capabilities.yaml",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "steps": {
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "caption": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "One plain sentence shown under the diagram for this step"
+                },
+                "send": {
+                  "type": "string",
+                  "enum": [
+                    "query",
+                    "code",
+                    "model",
+                    "data",
+                    "counts",
+                    "aggregates",
+                    "updates",
+                    "results"
+                  ]
+                },
+                "dir": {
+                  "type": "string",
+                  "enum": [
+                    "out",
+                    "in"
+                  ]
+                },
+                "who": {
+                  "default": "all",
+                  "type": "string",
+                  "enum": [
+                    "all",
+                    "pooled",
+                    "code"
+                  ]
+                },
+                "local": {
+                  "type": "string"
+                },
+                "hub": {
+                  "type": "string"
+                },
+                "export": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "caption"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "tagline",
+          "hub",
+          "nodes",
+          "typical_use",
+          "compare",
+          "steps"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "footer",
+    "at_data_holder",
+    "patterns"
+  ],
+  "additionalProperties": false
+}

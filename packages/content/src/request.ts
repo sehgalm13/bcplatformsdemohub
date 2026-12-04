@@ -221,7 +221,7 @@ function proofFor(persona: (typeof PERSONAS)[number], req: StorylineRequest, cfg
 
 /**
  * A storyline skeleton from a request: recap, payoff, one proof per persona in the
- * requested order, one trust slide, one limits slide, next step, architecture appendix.
+ * requested order, one trust slide, one limits slide, next step, architecture and data access patterns appendix.
  * Slide text that needs a writer is marked TODO; /new-storyline fills it in.
  */
 export function requestToStoryline(req: StorylineRequest, cfg: SyntheticConfig): Storyline {
@@ -298,6 +298,16 @@ export function requestToStoryline(req: StorylineRequest, cfg: SyntheticConfig):
   ];
   if (!supply)
     agenda.push({ id: "architecture", title: "Architecture (appendix)", kind: "appendix", minutes: 0, module: "modules/mosaic/architecture.md", slide: {} });
+  // Every storyline can answer "where does our data go?" with the data access patterns slide.
+  agenda.push({
+    id: "data-access-patterns",
+    title: "How data moves, and where it stays (appendix)",
+    kind: "appendix",
+    minutes: 0,
+    module: "modules/network/access-patterns.md",
+    heading: "How data moves, and where it stays",
+    slide: { pattern: supply ? "federated-tre" : "federated-query" },
+  });
 
   const prospect = req.meeting.fictional && !/fictional/i.test(req.meeting.prospect) ? `${req.meeting.prospect} (fictional)` : req.meeting.prospect;
   return {

@@ -118,3 +118,34 @@ test("the synthetic data catalog lists every indication and starts a prefilled r
   await expect(page.getByRole("heading", { name: "New storyline request" })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Indication", exact: true })).toHaveValue("melanoma");
 });
+
+test("data access patterns show what crosses each data holder's boundary", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Data access patterns", exact: true }).click();
+  const ex = page.getByTestId("pattern-explorer");
+  await expect(ex.getByRole("tab", { name: /Federated queries/ })).toHaveAttribute("aria-selected", "true");
+  // Real counts from the synthetic extract, labelled.
+  await expect(ex.getByTestId("synthetic-label")).toBeVisible();
+  for (let i = 0; i < 4; i++) await ex.getByTestId("pattern-next").click();
+  await expect(ex.getByTestId("pattern-caption")).toContainText("No patient record has left a data holder");
+  await expect(ex.getByTestId("pattern-moved")).toContainText("none");
+  await expect(ex.getByText(/^Total [\d,]+/)).toBeVisible();
+
+  // Centralised TRE: records move into the TRE.
+  await ex.getByRole("tab", { name: /Centralised TRE/ }).click();
+  await ex.getByTestId("pattern-next").click();
+  await expect(ex.getByTestId("pattern-moved")).toContainText("from 3 of 3, into the TRE");
+  await expect(ex.getByTestId("pattern-products")).toContainText("BC Mosaic · Centralised trusted research environment");
+
+  // Hybrid: each data holder's rule decides whether its records move.
+  await ex.getByRole("tab", { name: /hybrid/ }).click();
+  await ex.getByTestId("pattern-next").click();
+  await expect(ex.getByTestId("pattern-moved")).toContainText("from 2 of 4");
+  await ex.getByRole("button", { name: /Data platform.*Switch rule/ }).click();
+  await ex.getByTestId("pattern-next").click();
+  await expect(ex.getByTestId("pattern-moved")).toContainText("from 3 of 4");
+  await expect(ex.getByTestId("pattern-products")).toContainText("Claim pending approval");
+
+  // Side-by-side comparison, products from the capabilities file only.
+  await expect(page.getByTestId("pattern-compare").locator("tbody tr")).toHaveCount(5);
+});

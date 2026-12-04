@@ -5,10 +5,10 @@
  * Works when the deck is opened from the hub (Slides page); locally it shows a placeholder.
  * "Open in simulator" opens the same question in the hub, for live what-if questions.
  */
-import { computed } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useSlideContext } from "@slidev/client";
 
-const props = defineProps<{ chart: string; query?: string; height?: string; title?: string }>();
+const props = defineProps<{ chart: string; query?: string; height?: string; title?: string; step?: number }>();
 const { $slidev } = useSlideContext();
 
 const criteria = computed(() => {
@@ -25,15 +25,28 @@ const src = computed(() => {
 const simulatorHref = computed(() => {
   const q = new URLSearchParams(criteria.value);
   q.delete("level");
-  return `/simulator?${q}`;
+  return props.chart === "patterns" ? `/patterns?${q}` : `/simulator?${q}`;
 });
 const hosted = typeof window !== "undefined" && window.location.pathname.startsWith("/decks/");
+
+// Stepped charts (data access patterns): each slide click is one step, sent to the frame.
+const frame = ref<HTMLIFrameElement | null>(null);
+const sendStep = () => {
+  if (props.step === undefined) return;
+  frame.value?.contentWindow?.postMessage({ type: "bc-pattern-step", step: props.step }, window.location.origin);
+};
+watch(() => props.step, sendStep);
+const onReady = (e: MessageEvent) => {
+  if (e.origin === window.location.origin && e.source === frame.value?.contentWindow && e.data?.type === "bc-pattern-ready") sendStep();
+};
+onMounted(() => window.addEventListener("message", onReady));
+onBeforeUnmount(() => window.removeEventListener("message", onReady));
 </script>
 
 <template>
   <div v-if="hosted" class="hub-chart-wrap">
-    <iframe :src="src" class="hub-chart" :style="{ height: height ?? '340px' }" loading="lazy" />
-    <a class="hub-open" :href="simulatorHref" target="_blank" rel="noopener" title="Open this question in the simulator, to change criteria live">Open in simulator ↗</a>
+    <iframe ref="frame" :src="src" class="hub-chart" :style="{ height: height ?? '340px' }" loading="lazy" />
+    <a class="hub-open" :href="simulatorHref" target="_blank" rel="noopener" :title="chart === 'patterns' ? 'Open the data access patterns page in the hub' : 'Open this question in the simulator, to change criteria live'">{{ chart === "patterns" ? "Open in hub ↗" : "Open in simulator ↗" }}</a>
   </div>
   <div v-else class="hub-chart hub-chart-placeholder" :style="{ height: height ?? '340px' }">
     Live chart ({{ chart }}). Open this deck from the Demo Hub's Slides page to see it.

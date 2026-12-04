@@ -12,6 +12,8 @@ import {
   lintText,
   listStorylineFiles,
   loadContent,
+  loadPatterns,
+  patternsProse,
   loadStoryline,
   splitFrontmatter,
   storylineProse,
@@ -71,6 +73,14 @@ for (const file of deckFiles) {
   const offset = src.split("\n").length - body.split("\n").length;
   for (const issue of lintText(body, { ...base, file: rel(file) })) {
     issues.push({ ...issue, line: issue.line ? issue.line + offset : undefined });
+  }
+}
+
+// Data access patterns (hub page and slide module).
+{
+  const file = "content/patterns/patterns.yaml";
+  for (const { field, text } of patternsProse(loadPatterns(root))) {
+    for (const issue of lintText(text, { ...base, file })) issues.push({ ...issue, line: undefined, message: `${field}: ${issue.message}` });
   }
 }
 

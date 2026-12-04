@@ -173,3 +173,91 @@ export type AgendaItem = z.infer<typeof AgendaItemSchema>;
 export type Storyline = z.infer<typeof StorylineSchema>;
 export type PersonaFrontmatter = z.infer<typeof PersonaFrontmatterSchema>;
 export type BannedTerms = z.infer<typeof BannedTermsSchema>;
+
+// ---- Data access patterns (content/patterns/patterns.yaml) ----
+
+export const TOKEN_KINDS = ["query", "code", "model", "data", "counts", "aggregates", "updates", "results"] as const;
+
+const PatternStepSchema = z
+  .object({
+    caption: z.string().min(1).describe("One plain sentence shown under the diagram for this step"),
+    send: z.enum(TOKEN_KINDS).optional(),
+    dir: z.enum(["out", "in"]).optional(),
+    who: z.enum(["all", "pooled", "code"]).default("all"),
+    local: z.string().optional(),
+    hub: z.string().optional(),
+    export: z.string().optional(),
+  })
+  .strict()
+  .refine((s) => [s.send, s.local, s.hub, s.export].filter((x) => x !== undefined).length === 1, {
+    message: "Each step has exactly one of send, local, hub or export",
+  })
+  .refine((s) => !s.send || s.dir, { message: "A send step needs dir: out or in" });
+
+export const PatternSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9-]+$/),
+    title: z.string().min(1),
+    tagline: z.string().min(1),
+    hub: z.string().min(1).describe("Label of the analysis-side box"),
+    rules_editable: z.boolean().default(false).describe("Presenters can switch each node between pooled and code-only"),
+    nodes: z
+      .array(
+        z
+          .object({
+            kind: z.enum(["holder", "tre", "platform"]),
+            label: z.string().optional(),
+            mode: z.enum(["pooled", "code"]).optional(),
+          })
+          .strict(),
+      )
+      .min(2)
+      .max(5),
+    typical_use: z.string().min(1),
+    compare: z
+      .object({ leaves_holder: z.string(), sees_records: z.string(), holder_approves: z.string() })
+      .strict(),
+    products: z.array(z.string()).default([]).describe("Capability ids from capabilities.yaml"),
+    steps: z.array(PatternStepSchema).min(2),
+  })
+  .strict();
+
+export const PatternsFileSchema = z
+  .object({
+    footer: z.string(),
+    at_data_holder: z.string(),
+    pending: z.array(z.string()).default([]),
+    patterns: z.array(PatternSchema).min(1),
+  })
+  .strict();
+
+export type Pattern = z.infer<typeof PatternSchema>;
+export type PatternStep = Pattern["steps"][number];
+export type PatternsFile = z.infer<typeof PatternsFileSchema>;
+
+/** Every text field of the patterns file, for claims:check. */
+export function patternsProse(f: PatternsFile): { field: string; text: string }[] {
+  const out: { field: string; text: string }[] = [
+    { field: "footer", text: f.footer },
+    { field: "at_data_holder", text: f.at_data_holder },
+    ...f.pending.map((text, i) => ({ field: `pending[${i}]`, text })),
+  ];
+  for (const p of f.patterns) {
+    const at = (k: string) => `${p.id}.${k}`;
+    out.push(
+      { field: at("title"), text: p.title },
+      { field: at("tagline"), text: p.tagline },
+      { field: at("hub"), text: p.hub },
+      { field: at("typical_use"), text: p.typical_use },
+      ...Object.entries(p.compare).map(([k, text]) => ({ field: at(`compare.${k}`), text })),
+      ...p.nodes.filter((n) => n.label).map((n, i) => ({ field: at(`nodes[${i}].label`), text: n.label! })),
+    );
+    p.steps.forEach((s, i) => {
+      for (const k of ["caption", "local", "hub", "export"] as const) {
+        const text = s[k];
+        if (text) out.push({ field: at(`steps[${i}].${k}`), text });
+      }
+    });
+  }
+  return out;
+}

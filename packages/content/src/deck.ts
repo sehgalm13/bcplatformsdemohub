@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { stringify } from "yaml";
-import { splitFrontmatter } from "./load";
+import { loadPatterns, splitFrontmatter } from "./load";
 import { storylineQuery } from "./preset";
 import { renderRefs } from "./render";
 import { PERSONA_EYEBROW, type AgendaItem, type Capability, type Claim, type Storyline } from "./schemas";
@@ -35,13 +35,22 @@ export function assembleDeck(
       const src = readFileSync(path.join(opts.root, "decks", item.module!), "utf8");
       const { data, body } = splitFrontmatter(src);
       const params = renderParams(item.slide, opts);
-      const fm = {
+      const { pattern_clicks, ...moduleFm } = (data ?? {}) as { pattern_clicks?: boolean } & Record<string, unknown>;
+      const fm: Record<string, unknown> = {
         ...(i === 0 ? headmatter : {}),
-        ...(data as object),
+        ...moduleFm,
         heading: item.heading ?? item.title,
         eyebrow: eyebrowFor(item),
         ...(params as object),
       };
+      // Stepped pattern slides: one click per step of the chosen data access pattern.
+      if (pattern_clicks) {
+        const id = (fm.pattern as string | undefined) ?? "federated-query";
+        const p = loadPatterns(opts.root).patterns.find((x) => x.id === id);
+        if (!p) throw new Error(`Unknown data access pattern "${id}" in ${item.module}`);
+        fm.pattern = id;
+        fm.clicks = p.steps.length;
+      }
       const rendered = renderRefs(body.trim(), { ...opts, html: true });
       const noteText = speakerNotes(item, opts);
       const notes = noteText ? `\n\n<!--\n${noteText}\n-->` : "";

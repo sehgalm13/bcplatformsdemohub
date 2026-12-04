@@ -327,3 +327,22 @@ steps:
 **If asked:**
 - *What does it cost?* We will send a proposal after this meeting. Pricing is not part of this deck.
 -->
+
+---
+layout: default
+class: patterns
+heading: How data moves, and where it stays
+eyebrow: Appendix
+pattern: federated-tre
+clicks: 6
+---
+
+<p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
+
+# {{ $frontmatter.heading }}
+
+<HubChart chart="patterns" :query="'pattern=' + $frontmatter.pattern" :step="$clicks" height="390px" />
+
+<!--
+Only if asked where the data goes. Each click is one step; the tabs switch between the patterns. Watch the boundary around each data holder: in federated queries, analysis and learning, no patient record crosses it. In the TRE patterns, records cross only where the data holder's rules permit pooling. Which pattern applies depends on each data holder's governance.
+-->

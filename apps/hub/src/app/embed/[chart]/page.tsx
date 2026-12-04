@@ -7,6 +7,8 @@ import { SiteMap } from "@/components/charts/SiteMap";
 import { SurvivalCurves } from "@/components/charts/SurvivalCurves";
 import { TreatmentBars } from "@/components/charts/TreatmentBars";
 import { SyntheticLabel } from "@/components/charts/common";
+import { PatternExplorer } from "@/components/patterns/PatternExplorer";
+import { patternsProps } from "@/lib/patterns";
 import { requirePresenter } from "@/lib/session";
 import { SimulatorError, runFeasibility } from "@/lib/simulator";
 import { fromSearchParams } from "@/lib/simulator-query";
@@ -15,7 +17,7 @@ import { KeyForwarder } from "./KeyForwarder";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-const CHARTS = ["payoff", "hero", "map", "funnel", "treatments", "survival", "completeness"] as const;
+const CHARTS = ["payoff", "hero", "map", "funnel", "treatments", "survival", "completeness", "patterns"] as const;
 type Chart = (typeof CHARTS)[number];
 
 /**
@@ -33,6 +35,17 @@ export default async function EmbedPage({
   const { chart } = await params;
   if (!CHARTS.includes(chart as Chart)) notFound();
   const q = new URLSearchParams(await searchParams);
+
+  // Data access patterns: the deck drives the steps (one click per step).
+  if (chart === "patterns") {
+    const props = await patternsProps(q);
+    return (
+      <div className="embed" data-testid="embed-patterns">
+        <KeyForwarder />
+        <PatternExplorer {...props} initial={q.get("pattern") ?? undefined} embed />
+      </div>
+    );
+  }
 
   let result;
   try {

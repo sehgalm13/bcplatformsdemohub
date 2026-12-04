@@ -58,3 +58,21 @@ capabilities:
     name: Standard-of-care insights
     status: available
     claim: catalyst-analytics
+
+  - id: mosaic-central-tre
+    offering: mosaic
+    name: Centralised trusted research environment
+    status: available
+    claim: mosaic-deployment-patterns
+
+  - id: mosaic-federated-tre
+    offering: mosaic
+    name: Federated trusted research environment (hybrid)
+    status: available
+    claim: mosaic-deployment-patterns
+
+  - id: mosaic-federated-learning
+    offering: mosaic
+    name: Federated learning
+    status: available
+    claim: mosaic-deployment-patterns

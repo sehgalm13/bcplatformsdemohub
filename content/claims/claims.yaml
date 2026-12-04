@@ -54,3 +54,12 @@ claims:
     source: TODO-SOURCE (restated from CLAUDE.md product summary; needs a primary source)
     owner: TODO-OWNER
     review_by: "2027-03-02"
+
+  # Data access patterns (/patterns page and the network/access-patterns slide module).
+  - id: mosaic-deployment-patterns
+    kind: capability
+    statement: BC Mosaic can run as a centralised trusted research environment, as a federated (hybrid) trusted research environment, and for federated learning.
+    display: BC Mosaic as a centralised TRE, a federated TRE and for federated learning
+    source: TODO-SOURCE (presenter instruction for the data access patterns page, 2026-12-04; needs a primary source)
+    owner: TODO-OWNER
+    review_by: "2027-03-04"

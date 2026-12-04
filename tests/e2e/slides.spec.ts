@@ -56,7 +56,7 @@ test("deck paths cannot escape the deck folder", async ({ page }) => {
 test("deck navigation: visible buttons, and arrow keys still work after clicking a live chart", async ({ page }) => {
   await signIn(page);
   await page.goto("/decks/flagship/1");
-  await expect(page.locator(".deck-nav")).toContainText("1 / 10");
+  await expect(page.locator(".deck-nav")).toContainText("1 / 11");
   await page.getByRole("button", { name: "Next slide", exact: true }).click();
   await expect(page).toHaveURL(/\/decks\/flagship\/2$/);
 
@@ -65,4 +65,19 @@ test("deck navigation: visible buttons, and arrow keys still work after clicking
   await chart.locator("svg").first().click();
   await page.keyboard.press("ArrowRight");
   await expect(page).toHaveURL(/\/decks\/flagship\/3$/);
+});
+
+test("the data access patterns slide steps with the deck's arrow keys", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/decks/flagship/11");
+  const frame = page.frameLocator("iframe.hub-chart").first();
+  await expect(frame.getByRole("tab", { name: /Federated queries/ })).toHaveAttribute("aria-selected", "true", { timeout: 20000 });
+  await expect(frame.getByTestId("pattern-caption")).toContainText("Press Next");
+  await page.keyboard.press("ArrowRight");
+  await expect(frame.getByTestId("pattern-caption")).toHaveText("The question goes out to every data holder.");
+  await page.keyboard.press("ArrowRight");
+  await expect(frame.getByTestId("pattern-caption")).toContainText("Each data holder runs it on its own data");
+  await expect(frame.getByTestId("pattern-moved")).toContainText("none");
+  await expect(page).toHaveURL(/\/decks\/flagship\/11\?clicks=2$/);
+  await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", /^\/patterns\?/);
 });

@@ -1,0 +1,115 @@
+# yaml-language-server: $schema=../schemas/patterns.schema.json
+#
+# Data access patterns shown on the hub's Data access patterns page (/patterns) and the
+# network/access-patterns slide module. Conceptual: which pattern applies depends on each
+# data holder's governance. All text is claims-linted (pnpm claims:check): no figures,
+# no hype words. Products are capability ids from content/claims/capabilities.yaml.
+#
+# Steps, in order. Each step is one of:
+#   send:   a token kind travels along the arrows. dir: out (to the nodes) or in (to the hub).
+#           who: all (default), pooled or code (hybrid pattern only).
+#   local:  short label; the nodes work on their own data, inside their boundary.
+#   hub:    short label; the hub side works.
+#   export: short label; the hub releases approved results.
+# Token kinds: query, code, model, data (patient-level records), counts, aggregates, updates, results.
+
+footer: Conceptual patterns; which apply depends on each data holder's governance.
+
+# Shown under every pattern: what happens at each data holder before any pattern runs.
+at_data_holder: "[[cap:unify-omop-harmonization]] at each data holder, so the same question or code means the same thing everywhere."
+
+# Products whose role is not yet confirmed. Shown with a "Claim pending approval" tag.
+pending:
+  - "TODO-CLAIM: BC Image. Its role in these patterns is still to be confirmed by the product team."
+
+patterns:
+  - id: federated-query
+    title: Federated queries
+    tagline: Query goes out, counts come back
+    hub: Query portal
+    nodes: [{ kind: holder }, { kind: holder }, { kind: holder }]
+    typical_use: Feasibility counts
+    compare:
+      leaves_holder: Counts only. Small counts are usually suppressed before they leave.
+      sees_records: Each data holder, for its own data only
+      holder_approves: The question and the counts it returns
+    products: [network-federated-access, catalyst-prompt-cohorts]
+    steps:
+      - { send: query, dir: out, caption: The question goes out to every data holder. }
+      - { local: Counting, caption: "Each data holder runs it on its own data, inside its own boundary." }
+      - { send: counts, dir: in, caption: Only counts come back. In this pattern small counts are usually suppressed before they leave. }
+      - { hub: Adds up the counts, caption: The portal adds up the counts. No patient record has left a data holder. }
+
+  - id: federated-analysis
+    title: Federated analysis
+    tagline: Code goes out, aggregates come back
+    hub: Analyst workspace
+    nodes: [{ kind: holder }, { kind: holder }, { kind: holder }]
+    typical_use: Multi-site outcome studies
+    compare:
+      leaves_holder: Aggregate results only
+      sees_records: Each data holder, for its own data only
+      holder_approves: The analysis code and the aggregates it returns
+    products: [mosaic-federated-analysis]
+    steps:
+      - { send: code, dir: out, caption: The analyst's code goes out to every data holder. }
+      - { local: Running the analysis, caption: Each data holder runs the code on its own data. }
+      - { send: aggregates, dir: in, caption: "Only aggregate results come back, such as survival estimates or model coefficients." }
+      - { hub: Combines the results, caption: The workspace combines the results into one answer. Patient records stay where they are. }
+
+  - id: federated-learning
+    title: Federated learning
+    tagline: Model goes out, updates come back
+    hub: Coordinating server
+    nodes: [{ kind: holder }, { kind: holder }, { kind: holder }]
+    typical_use: Training prediction models
+    compare:
+      leaves_holder: Model updates (weights), not records
+      sees_records: Each data holder, for its own data only
+      holder_approves: The model and what its updates may reveal
+    products: [mosaic-federated-learning]
+    steps:
+      - { send: model, dir: out, caption: The coordinating server sends the current model to every data holder. }
+      - { local: Training locally, caption: Each data holder trains the model on its own data. }
+      - { send: updates, dir: in, caption: Only the model updates come back. }
+      - { hub: Combines the updates, caption: The server combines the updates into an updated model. The cycle repeats until the model is ready. }
+
+  - id: central-tre
+    title: Centralised TRE
+    tagline: Data pooled, approved results exported
+    hub: Central TRE
+    nodes: [{ kind: holder }, { kind: holder }, { kind: holder }]
+    typical_use: Detailed patient-level analysis
+    compare:
+      leaves_holder: "Patient-level records, into the TRE only, as the data holder's rules permit"
+      sees_records: Approved analysts, inside the TRE
+      holder_approves: "Which data is pooled, who may use it, and what may be exported"
+    products: [mosaic-central-tre, mosaic-secure-workspaces, mosaic-audit-lineage]
+    steps:
+      - { send: data, dir: in, caption: "Each data holder sends patient-level records into the TRE, as its rules permit." }
+      - { hub: Analysis inside the TRE, caption: Approved analysts work on the records inside the TRE. }
+      - { export: Approved results, caption: Only approved results leave the TRE. }
+
+  - id: federated-tre
+    title: Federated TRE (hybrid)
+    tagline: Pool data where permitted, send code out elsewhere
+    hub: TRE (analysis hub)
+    rules_editable: true
+    nodes:
+      - { kind: holder, mode: pooled }
+      - { kind: holder, mode: pooled }
+      - { kind: tre, label: Other TRE, mode: code }
+      - { kind: platform, label: Data platform, mode: code }
+    typical_use: One study across sites with different rules
+    compare:
+      leaves_holder: "Records from sites that permit pooling; results from the others"
+      sees_records: "Approved analysts for pooled data; each site for its own data"
+      holder_approves: "Its own rule: pool, or keep data in place and run code"
+    products: [mosaic-federated-tre, mosaic-federated-analysis]
+    steps:
+      - { send: data, dir: in, who: pooled, caption: Sites whose rules permit pooling send patient-level records into the TRE. }
+      - { send: code, dir: out, who: code, caption: Sites whose rules keep data in place receive the analysis code instead. }
+      - { local: Running the analysis, who: code, caption: Those sites run the code on their own data. }
+      - { send: results, dir: in, who: code, caption: Only their results come back. }
+      - { hub: Combines pooled data and results, caption: The TRE combines pooled data and returned results in one study. }
+      - { export: Approved results, caption: Only approved results leave the TRE. }

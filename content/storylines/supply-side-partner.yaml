@@ -215,6 +215,20 @@ agenda:
         - q: "Can we stop after the assessment?"
           a: "We will confirm each exit point in the written terms."
 
+  - id: data-access-patterns
+    title: Your rules decide what leaves your hospital (appendix)
+    kind: appendix
+    minutes: 0
+    module: modules/network/access-patterns.md
+    heading: How data moves, and where it stays
+    slide:
+      pattern: federated-tre
+    talk_track: >-
+      Only if asked where the data goes. Each click is one step; the tabs switch between the
+      patterns. Watch the boundary around each data holder: in federated queries, analysis and
+      learning, no patient record crosses it. In the TRE patterns, records cross only where the
+      data holder's rules permit pooling. Which pattern applies depends on each data holder's governance.
+
 next_step:
   description: Data partnership assessment with Example University Hospital.
   owners:

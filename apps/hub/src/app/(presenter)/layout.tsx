@@ -20,6 +20,7 @@ export default async function PresenterLayout({ children }: { children: React.Re
           <Link href="/slides">Slides</Link>
           <Link href="/simulator">Feasibility simulator</Link>
           <Link href="/data">Data catalog</Link>
+          <Link href="/patterns">Data access patterns</Link>
           <Link href="/accounts">Account pages</Link>
           <Link href="/requests">Requests</Link>
           {me.isAdmin && <Link href="/admin/users">Users</Link>}

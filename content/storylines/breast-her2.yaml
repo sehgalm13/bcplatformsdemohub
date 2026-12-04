@@ -249,6 +249,20 @@ agenda:
     module: modules/mosaic/architecture.md
     talk_track: Only if asked. The diagram still needs review by solutions architecture.
 
+  - id: data-access-patterns
+    title: How the analysis reaches data holders (appendix)
+    kind: appendix
+    minutes: 0
+    module: modules/network/access-patterns.md
+    heading: How data moves, and where it stays
+    slide:
+      pattern: federated-analysis
+    talk_track: >-
+      Only if asked where the data goes. Each click is one step; the tabs switch between the
+      patterns. Watch the boundary around each data holder: in federated queries, analysis and
+      learning, no patient record crosses it. In the TRE patterns, records cross only where the
+      data holder's rules permit pooling. Which pattern applies depends on each data holder's governance.
+
 next_step:
   description: Standard-of-care landscape study for HER2-positive metastatic breast cancer.
   owners:

@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   CapabilitiesFileSchema,
   ClaimsFileSchema,
+  PatternsFileSchema,
   PersonaFrontmatterSchema,
   StorylineSchema,
   findRepoRoot,
@@ -16,6 +17,7 @@ const schemas = {
   "capabilities.schema.json": CapabilitiesFileSchema,
   "storyline.schema.json": StorylineSchema,
   "persona.schema.json": PersonaFrontmatterSchema,
+  "patterns.schema.json": PatternsFileSchema,
 };
 for (const [file, schema] of Object.entries(schemas)) {
   const json = z.toJSONSchema(schema, { io: "input" });

@@ -5,11 +5,13 @@ import {
   BannedTermsSchema,
   CapabilitiesFileSchema,
   ClaimsFileSchema,
+  PatternsFileSchema,
   PersonaFrontmatterSchema,
   StorylineSchema,
   type BannedTerms,
   type Capability,
   type Claim,
+  type PatternsFile,
   type PersonaFrontmatter,
   type Storyline,
 } from "./schemas";
@@ -93,4 +95,8 @@ export function loadContent(root = findRepoRoot()) {
     capabilities: loadCapabilities(root),
     banned: loadBannedTerms(root),
   };
+}
+
+export function loadPatterns(root = findRepoRoot()): PatternsFile {
+  return PatternsFileSchema.parse(readYaml(contentPath(root, "patterns", "patterns.yaml")));
 }
