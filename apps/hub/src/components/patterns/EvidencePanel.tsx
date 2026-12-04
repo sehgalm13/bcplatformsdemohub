@@ -46,15 +46,23 @@ export function EvidencePanel({
       <div className="ev ev-compact" data-testid="evidence-panel">
         <section className={cls("out")}>
           <h3>What travels out</h3>
-          <p>{pattern.travels}</p>
-          <TravelsOut pattern={pattern} ev={ev} compact />
+          {pattern.id !== "federated-tre" && <p>{pattern.travels}</p>}
+          {pattern.id === "federated-tre" ? (
+            <HybridOut pattern={pattern} ev={ev} modes={modes} step={-1} compact />
+          ) : (
+            <TravelsOut pattern={pattern} ev={ev} compact />
+          )}
         </section>
         <section className={cls("back")}>
           <div className="chart-head">
             <h3>What comes back</h3>
             <SyntheticLabel />
           </div>
-          <ComesBack pattern={pattern} ev={ev} sites={sites} analysis={analysis} modes={modes} compact />
+          {pattern.id === "federated-tre" ? (
+            <HybridBack pattern={pattern} ev={ev} modes={modes} step={-1} chartH={150} compact />
+          ) : (
+            <ComesBack pattern={pattern} ev={ev} sites={sites} analysis={analysis} modes={modes} compact />
+          )}
           <p className="small muted">Sites are synthetic, not the partner network.</p>
         </section>
       </div>
@@ -121,7 +129,20 @@ export function EvidencePanel({
 }
 
 /** The four evidence sections as separate panels, for the one-screen layout of the hub page. */
-export function evidenceSections({ pattern, ev, modes, phase }: { pattern: PatternView; ev: Evidence; modes: Mode[]; phase: Phase }) {
+export function evidenceSections({
+  pattern,
+  ev,
+  modes,
+  phase,
+  step = -1,
+}: {
+  pattern: PatternView;
+  ev: Evidence;
+  modes: Mode[];
+  phase: Phase;
+  step?: number;
+}) {
+  const hybrid = pattern.id === "federated-tre";
   const sites = nodeSites(pattern, ev);
   const analysis = pattern.id === "federated-tre" ? ev.sites.slice(0, 4) : ev.sites.slice(0, 3);
   const cls = (p: Phase) => `ev-section card wb-panel ${phase === p ? "ev-active" : ""}`;
@@ -158,8 +179,8 @@ export function evidenceSections({ pattern, ev, modes, phase }: { pattern: Patte
         <h3>
           <span className="ev-n">2</span> What travels out
         </h3>
-        <p className="small">{pattern.travels}</p>
-        <TravelsOut pattern={pattern} ev={ev} dense />
+        {!hybrid && <p className="small">{pattern.travels}</p>}
+        {hybrid ? <HybridOut pattern={pattern} ev={ev} modes={modes} step={step} /> : <TravelsOut pattern={pattern} ev={ev} dense />}
       </section>
     ),
     back: (
@@ -167,8 +188,12 @@ export function evidenceSections({ pattern, ev, modes, phase }: { pattern: Patte
         <h3>
           <span className="ev-n">3</span> What comes back
         </h3>
-        <p className="small">{pattern.returns}</p>
-        <ComesBack pattern={pattern} ev={ev} sites={sites} analysis={analysis} modes={modes} dense />
+        {!hybrid && <p className="small">{pattern.returns}</p>}
+        {hybrid ? (
+          <HybridBack pattern={pattern} ev={ev} modes={modes} step={step} chartH={135} />
+        ) : (
+          <ComesBack pattern={pattern} ev={ev} sites={sites} analysis={analysis} modes={modes} dense />
+        )}
       </section>
     ),
     questions: (
@@ -190,8 +215,194 @@ export function evidenceSections({ pattern, ev, modes, phase }: { pattern: Patte
   };
 }
 
+/** Federated TRE (hybrid): the two routes, by each site's rule, tied to the diagram's step numbers. */
+type Lane = { mode: Mode; title: string; members: { label: string; site: EvidenceSite | null }[] };
+
+function hybridLanes(pattern: PatternView, ev: Evidence, modes: Mode[]): Lane[] {
+  const sites = nodeSites(pattern, ev);
+  const members = (m: Mode) =>
+    pattern.nodes.map((nd, i) => ({ label: nd.label ?? `Data holder ${i + 1}`, site: sites[i], mode: modes[i] })).filter((x) => x.mode === m);
+  return [
+    { mode: "pooled", title: "Sites that pool data", members: members("pooled") },
+    { mode: "code", title: "Sites that keep data in place", members: members("code") },
+  ];
+}
+
+/** 1-based step numbers of the hybrid pattern, read from its steps so they match the diagram. */
+function hybridSteps(pattern: PatternView) {
+  const at = (f: (s: PatternView["steps"][number]) => boolean) => pattern.steps.findIndex(f);
+  return {
+    pool: at((s) => s.send === "data"),
+    code: at((s) => s.send === "code"),
+    local: at((s) => Boolean(s.local)),
+    results: at((s) => s.send === "results"),
+    combine: at((s) => Boolean(s.hub)),
+    export: at((s) => Boolean(s.export)),
+  };
+}
+
+function StepTag({ i }: { i: number }) {
+  return <span className="ev-step">Step {i + 1}</span>;
+}
+
+function LaneMembers({ lane }: { lane: Lane }) {
+  if (!lane.members.length) return <span className="muted">none. Switch a rule in the diagram.</span>;
+  return (
+    <>
+      {lane.members.map((m) => (
+        <span key={m.label} className="tag" title={m.site ? `${m.label}: ${m.site.name}` : m.label}>
+          {m.site ? m.site.name.replace("Synthetic site ", "") : m.label}
+        </span>
+      ))}
+    </>
+  );
+}
+
+function HybridOut({ pattern, ev, modes, step, compact = false }: { pattern: PatternView; ev: Evidence; modes: Mode[]; step: number; compact?: boolean }) {
+  const st = hybridSteps(pattern);
+  const [pool, code] = hybridLanes(pattern, ev, modes);
+  const row = (i: number, label: string, text: React.ReactNode) => (
+    <div className={`ev-lane-row ${step === i ? "ev-row-active" : ""}`}>
+      <StepTag i={i} />
+      <span>
+        <strong>{label}</strong> {text}
+      </span>
+    </div>
+  );
+  return (
+    <div className="ev-lanes" data-testid="ev-hybrid-out">
+      <div className="ev-lane ev-lane-pooled">
+        <p className="ev-lane-head">
+          <strong>{pool.title}</strong> <LaneMembers lane={pool} />
+        </p>
+        <div className="ev-lane-row">
+          <span className="ev-step ev-step-muted">Before</span>
+          <span>
+            <strong>Receive</strong> a request for the agreed variables.
+          </span>
+        </div>
+        {row(st.pool, "Send", "their matching patient-level records to the TRE.")}
+      </div>
+      <div className="ev-lane ev-lane-code">
+        <p className="ev-lane-head">
+          <strong>{code.title}</strong> <LaneMembers lane={code} />
+        </p>
+        {row(st.code, "Receive", "the analysis code.")}
+        {row(st.local, "Run it", "on their own records.")}
+        {row(st.results, "Send", "aggregate tables only to the TRE.")}
+      </div>
+      {!compact && (
+        <details className="ev-code-toggle">
+          <summary>Cohort definition, pooled variables and analysis code</summary>
+          <Definition ev={ev} dense />
+          <p className="small">
+            <strong>Variables per patient:</strong> {ev.pooled.columns.join(", ")}
+          </p>
+          <pre className="ev-code">{ANALYSIS_CODE(ev)}</pre>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function HybridBack({
+  pattern,
+  ev,
+  modes,
+  step,
+  chartH,
+  compact = false,
+}: {
+  pattern: PatternView;
+  ev: Evidence;
+  modes: Mode[];
+  step: number;
+  chartH: number;
+  compact?: boolean;
+}) {
+  const st = hybridSteps(pattern);
+  const [pool, code] = hybridLanes(pattern, ev, modes);
+  const survival = Boolean(ev.combined.survival);
+  const codeSites = code.members.map((m) => m.site).filter((x): x is EvidenceSite => Boolean(x));
+  const part = (active: boolean, children: React.ReactNode, testid: string) => (
+    <div className={`ev-part ${active ? "ev-row-active" : ""}`} data-testid={testid}>
+      {children}
+    </div>
+  );
+  return (
+    <div data-testid="ev-hybrid">
+      {part(
+        step === st.pool,
+        <>
+          <p className="ev-site-name">
+            <StepTag i={st.pool} /> Into the TRE, from {pool.title.toLowerCase()}: patient-level records
+          </p>
+          {pool.members.length ? (
+            <table className="ev-table">
+              <tbody>
+                {pool.members.map((m) => (
+                  <tr key={m.label}>
+                    <td>
+                      {m.label}
+                      {m.site && m.label !== m.site.name && <span className="muted"> ({m.site.name})</span>}
+                    </td>
+                    <td>{m.site ? `${m.site.n.display} records` : "–"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="small muted">No site pools data under the current rules.</p>
+          )}
+        </>,
+        "ev-hybrid-pooled",
+      )}
+      {part(
+        step === st.results,
+        <>
+          <p className="ev-site-name">
+            <StepTag i={st.results} /> Back from {code.title.toLowerCase()}: aggregate tables only
+          </p>
+          {codeSites.length ? (
+            compact ? (
+              <table className="ev-table">
+                <tbody>
+                  {code.members.map((m) => (
+                    <tr key={m.label}>
+                      <td>
+                        {m.label}
+                        {m.site && <span className="muted"> ({m.site.name})</span>}
+                      </td>
+                      <td>Patients by treatment{survival ? ", life tables" : ""}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <MergedSiteTable sites={codeSites} survival={survival} completeness={false} />
+            )
+          ) : (
+            <p className="small muted">No site keeps its data in place under the current rules.</p>
+          )}
+        </>,
+        "ev-hybrid-aggregates",
+      )}
+      {!compact &&
+        part(
+          step >= st.combine,
+          <Combined
+            ev={ev}
+            height={chartH}
+            title={`Steps ${st.combine + 1}-${st.export + 1}: combined in the TRE; approved aggregate results leave it`}
+          />,
+          "ev-hybrid-combined",
+        )}
+    </div>
+  );
+}
+
 /** Federated analysis, dense: one table with what each data holder returns, side by side. */
-function MergedSiteTable({ sites, survival }: { sites: EvidenceSite[]; survival: boolean }) {
+function MergedSiteTable({ sites, survival, completeness = true }: { sites: EvidenceSite[]; survival: boolean; completeness?: boolean }) {
   const names = [...new Set(sites.flatMap((s) => s.aggregates.treatments.map((t) => t.name)))];
   return (
     <div className="table-scroll">
@@ -232,7 +443,7 @@ function MergedSiteTable({ sites, survival }: { sites: EvidenceSite[]; survival:
               })}
             </tr>
           ))}
-          <tr className="muted">
+          {completeness && <tr className="muted">
             <td>Labs · genomics data</td>
             {sites.map((s) => {
               const r = (n: string) => s.coverage?.find((c) => c.name === n)?.rate;
@@ -244,7 +455,7 @@ function MergedSiteTable({ sites, survival }: { sites: EvidenceSite[]; survival:
                 </td>
               );
             })}
-          </tr>
+          </tr>}
         </tbody>
       </table>
     </div>

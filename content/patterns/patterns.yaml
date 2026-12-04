@@ -127,8 +127,8 @@ patterns:
       leaves_holder: "Records from sites that permit pooling; results from the others"
       sees_records: "Approved analysts for pooled data; each site for its own data"
       holder_approves: "Its own rule: pool, or keep data in place and run code"
-    travels: "Patient-level records from sites that permit pooling; analysis code to the others."
-    returns: "Records from the pooling sites and aggregate results from the others, combined in one study inside the TRE."
+    travels: "It depends on each site's rule. Sites that pool receive a request for the agreed variables. Sites that keep data in place receive the analysis code."
+    returns: "Two routes into the TRE: patient-level records from sites that pool, aggregate tables from the others. The TRE combines them in one study."
     evidence:
       - { persona: governance-dpo, use: Multi-site studies across governance models, question: Can one study include sites with different data-sharing rules? }
       - { persona: it-procurement, use: Including a site that will not pool its data, question: How can a study include a site that will not pool its data? }

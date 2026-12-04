@@ -184,3 +184,21 @@ test("the evidence view shows the hospital data, what travels out and what comes
   // 4. Evidence questions for pharma, by persona.
   await expect(ev.getByTestId("ev-supports")).toContainText("HEOR / RWE");
 });
+
+test("the hybrid pattern shows both routes, by each site's rule", async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/patterns?pattern=federated-tre");
+  const out = page.getByTestId("ev-hybrid-out");
+  await expect(out).toContainText("Sites that pool data");
+  await expect(out).toContainText("Sites that keep data in place");
+  const pooled = page.getByTestId("ev-hybrid-pooled");
+  await expect(pooled.locator("tbody tr")).toHaveCount(2);
+  // Step 1 (records into the TRE) is highlighted while it runs.
+  await page.getByTestId("pattern-next").click();
+  await expect(pooled).toHaveClass(/ev-row-active/);
+  // Switching a site to "code only" moves it to the other route.
+  await page.getByRole("button", { name: /Data holder \(Synthetic site [A-Z]{2}-\d\): pooling permitted\. Switch rule/ }).first().click();
+  await expect(pooled.locator("tbody tr")).toHaveCount(1);
+  await expect(page.getByTestId("ev-hybrid-aggregates")).toContainText("Back from sites that keep data in place");
+});

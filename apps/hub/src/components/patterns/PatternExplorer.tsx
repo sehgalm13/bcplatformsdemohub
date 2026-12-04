@@ -224,7 +224,7 @@ export function PatternExplorer({
 
   // On the hub page: one screen. Top row: the walkthrough and what comes back.
   // Bottom row: the data inside each data holder, what travels out, the evidence questions.
-  const ev = evidence ? evidenceSections({ pattern, ev: evidence, modes, phase }) : null;
+  const ev = evidence ? evidenceSections({ pattern, ev: evidence, modes, phase, step }) : null;
   return (
     <div className={`wb ${loading ? "refetching" : ""}`} data-testid="pattern-explorer">
       <div className="wb-top">
@@ -471,7 +471,7 @@ function Diagram({
                   className="pat-toggle"
                   role="button"
                   tabIndex={0}
-                  aria-label={`${nodeName(nd, i)}: ${nd.mode === "pooled" ? "pooling permitted" : "keeps data in place"}. Switch rule`}
+                  aria-label={`${nodeName(nd, i)}${siteNames[i] ? ` (${siteNames[i]})` : ` ${i + 1}`}: ${nd.mode === "pooled" ? "pooling permitted" : "keeps data in place"}. Switch rule`}
                   onClick={() => onToggle(i)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {

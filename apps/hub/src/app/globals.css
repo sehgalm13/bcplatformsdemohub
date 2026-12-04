@@ -513,3 +513,16 @@ main:has(> .wb) { max-width: 1760px; padding: var(--bc-space-3) var(--bc-space-6
 .wb-panel p { margin-bottom: 4px; }
 .wb-panel .ev-record { margin-top: 2px; }
 .wb-panel .ev-record:not([open]) summary { margin-bottom: 0; }
+
+/* Federated TRE (hybrid): two routes */
+.ev-lanes { display: grid; gap: 6px; }
+.ev-lane { border: 1px solid var(--bc-color-border); border-left: 4px solid var(--bc-chart-series-2); border-radius: var(--bc-radius-md); padding: 4px 8px; }
+.ev-lane-code { border-left-color: var(--bc-chart-series-7); }
+.ev-lane-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 0 2px; font-size: 12.5px; }
+.ev-lane-head .tag { font-size: 11px; padding: 0 5px; }
+.ev-lane-row { display: grid; grid-template-columns: 48px 1fr; gap: 6px; align-items: baseline; font-size: 12px; padding: 1px 4px; border-radius: var(--bc-radius-sm); }
+.ev-step { display: inline-block; font-size: 10.5px; font-weight: 700; color: var(--bc-color-accent); white-space: nowrap; }
+.ev-step-muted { color: var(--bc-color-muted); font-weight: 600; }
+.ev-row-active { background: var(--bc-chart-seq-100); }
+.ev-part { border-radius: var(--bc-radius-sm); padding: 2px 4px; margin-bottom: 4px; }
+.ev-part .ev-site-name .ev-step { margin-right: 4px; }
