@@ -125,6 +125,23 @@ export function evidenceSections({ pattern, ev, modes, phase }: { pattern: Patte
   const sites = nodeSites(pattern, ev);
   const analysis = pattern.id === "federated-tre" ? ev.sites.slice(0, 4) : ev.sites.slice(0, 3);
   const cls = (p: Phase) => `ev-section card wb-panel ${phase === p ? "ev-active" : ""}`;
+  // Federated queries: the same data holders as the diagram, including the small site.
+  const holders: EvidenceSite[] =
+    pattern.id === "federated-query" && ev.small
+      ? [
+          ...ev.sites.slice(0, 2),
+          {
+            id: -1,
+            name: ev.small.name,
+            country: "",
+            n: { value: null, display: ev.small.display },
+            inventory: ev.small.inventory,
+            coverage: null,
+            aggregates: { treatments: [], survival: null },
+            model: null,
+          },
+        ]
+      : analysis;
   return {
     inside: (
       <section className={cls("inside")} data-testid="ev-inside">
@@ -132,7 +149,7 @@ export function evidenceSections({ pattern, ev, modes, phase }: { pattern: Patte
           <span className="ev-n">1</span> Inside each data holder
         </h3>
         <p className="small muted">Synthetic records per site; hover a row for its OMOP table.</p>
-        <Inventory sites={analysis} dense />
+        <Inventory sites={holders} dense />
         {ev.record && <Record ev={ev} pattern={pattern} modes={modes} open={false} />}
       </section>
     ),

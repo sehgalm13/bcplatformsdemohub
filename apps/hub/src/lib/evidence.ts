@@ -38,7 +38,7 @@ export interface Evidence {
   totalSites: number;
   /** Sites with at least SMALL_CELL patients, largest first (up to four), and one small site. */
   sites: EvidenceSite[];
-  small: { name: string; display: string } | null;
+  small: { name: string; display: string; inventory: EvidenceSite["inventory"] } | null;
   /** One synthetic patient-level record from the first site: what stays inside the boundary. */
   record: {
     id: string;
@@ -393,7 +393,17 @@ export async function evidenceFor(input: SimulatorRequestInput): Promise<Evidenc
     definition,
     totalSites: result.bySite.filter((s) => s.count.display !== "0").length,
     sites,
-    small: smallSite ? { name: smallSite.name, display: smallSite.count.display } : null,
+    small: smallSite
+      ? {
+          name: smallSite.name,
+          display: smallSite.count.display,
+          inventory: inv.map((t) => ({
+            table: t.table,
+            label: t.label,
+            rows: Number(t.rows.find((r) => Number(r.id) === smallSite.id)?.n ?? 0).toLocaleString("en-GB"),
+          })),
+        }
+      : null,
     record,
     combined: { survival: combinedSurvival, treatments: combinedTx },
     pooledSurvival,
