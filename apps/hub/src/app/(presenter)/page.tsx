@@ -19,7 +19,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   return (
     <>
       {password === "changed" && <p className="ok">Your password is saved.</p>}
-      <h1>Storylines</h1>
+      <div className="chart-head">
+        <h1>Storylines</h1>
+        <Link className="btn" href="/requests/new">
+          Request a new storyline
+        </Link>
+      </div>
       <p className="muted">
         Pick the storyline closest to your meeting. Open its run sheet to prepare: discovery questions, a
         minute-by-minute script with likely questions, and a leave-behind draft.
@@ -78,7 +83,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
         })}
       </div>
       <p className="muted small">
-        Storylines live in <code>content/storylines/</code>. Create one with <code>/new-storyline</code>.
+        Need a storyline that is not here? <Link href="/requests/new">Fill in the standard request form</Link>.
       </p>
     </>
   );

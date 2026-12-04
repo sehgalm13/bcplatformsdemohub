@@ -5,8 +5,9 @@ description: Turn discovery notes into a storyline YAML (agenda with timings, ta
 
 # New storyline
 
-Input: discovery notes (prospect situation, stated priorities, buying group, indication, countries, meeting length).
+Input: preferably a **brief from the hub's storyline request form** (Requests → a submitted request → Copy brief). Otherwise discovery notes (prospect situation, stated priorities, buying group, indication, countries, meeting length).
 
+0. If the input is a request brief: save the skeleton from its YAML block as `content/storylines/<id>.yaml` and keep its structure (agenda order, modules, personas, simulator question). Your job is to fill every `TODO`, replace the generated slide text where it can be better, and add `demo:` notes, `leave_behind`, discovery questions and talk tracks. Treat every statement under "Claims needed" as `TODO-CLAIM` unless it already has an approved entry. Afterwards tell the user which request id to mark as done, with the storyline id.
 1. Read `CLAUDE.md` (demo principles), `content/personas/*.md`, `content/claims/claims.yaml`, `content/claims/capabilities.yaml`, and `content/storylines/flagship.yaml` as the reference example.
 2. If any of these are missing from the notes, ask before writing: priorities in the prospect's order, buying group, meeting length. Do not guess them.
 3. Write `content/storylines/<id>.yaml` (schema: `content/schemas/storyline.schema.json`):

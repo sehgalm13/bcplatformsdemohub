@@ -59,7 +59,7 @@ content/rules/             banned-terms.json (hype words, retired products, comp
 data/synthetic/            Seeded OMOP generator; optional Synthea config in data/synthetic/synthea/
 data/build/                Generated DuckDB extract (gitignored)
 scripts/                   claims-check, content-validate, deck assembly, token build
-tests/e2e/                 Playwright checks: account pages, auth, simulator label, storyline preset
+tests/e2e/                 Playwright checks: account pages, auth, simulator, slides, run sheets, storyline requests
 packages/content/test/     Unit tests for lint rules and storyline checks
 .claude/skills/            Project skills (see below)
 .claude/agents/            Subagents (claims-reviewer)
@@ -68,7 +68,7 @@ Not built yet (paths reserved): guided tours `apps/hub/src/app/(presenter)/tours
 
 ## Stack and commands
 - Node 20+, pnpm workspaces. Next.js + TypeScript for the hub. Slidev for decks.
-- Postgres + Prisma 7 (pg adapter) for accounts, account pages, meeting notes, link tokens and access logs. `docker compose up -d db` for local Postgres; copy `apps/hub/.env.example` to `apps/hub/.env`.
+- Postgres + Prisma 7 (pg adapter) for accounts, account pages, meeting notes, link tokens, access logs and storyline requests. `docker compose up -d db` for local Postgres; copy `apps/hub/.env.example` to `apps/hub/.env`.
 - Auth.js credentials sign-in against the `Presenter` table (scrypt password hashes, 5 failed attempts lock the account for 15 minutes, 12-hour sessions). Admins manage users at `/admin/users`; new and reset accounts must choose their own password at first sign-in. No SSO.
 - DuckDB for the synthetic OMOP extract used by the feasibility simulator. `data/synthetic/generate.ts` builds OMOP-shaped tables plus a denormalised `feasibility_cohort` table (stage, subtype, biomarkers, first-line treatment, follow-up and survival, per-site data coverage) from `data/synthetic/config.yaml`. Sites sit at city-level coordinates but are synthetic: never present the map as the partner network.
 - Simulator (`apps/hub/src/lib/simulator.ts`): criteria -> funnel, site map, treatment mix, Kaplan-Meier survival, data completeness. Counts 1-9 show as "<10". Every identifier is checked against the config before it reaches SQL.
@@ -80,6 +80,7 @@ Not built yet (paths reserved): guided tours `apps/hub/src/app/(presenter)/tours
 - `if_asked` answers must stay within approved claims. When unsure, the answer is "we will confirm in writing", never an improvised capability, figure or term.
 - On slides, `TODO-CLAIM:` in slide text renders as a "Claim pending approval" tag (`decks/components/ClaimText.vue`); the marker stays in the source for claims:check. Storylines with pending claims are marked "internal use only" in the hub.
 - Live chart slides carry an "Open in simulator" link that opens the same question in the hub for what-if questions.
+- New storylines start from the hub's **storyline request form** (`/requests/new`): ten sections, choices limited to what the synthetic data supports, a live simulator preview, drafts and submit. A submitted request produces a brief with a storyline skeleton (`packages/content/src/request.ts`: `requestToStoryline`, `requestBrief`) that already meets the demo principles; `/new-storyline` fills it in. Admins set the status (in progress, done with the storyline id, declined with a note) on the request page.
 - Names that contain a number (type 2 diabetes, HER2, SGLT2...) are listed in `content/rules/banned-terms.json` `allowed_names` so they are not treated as figures.
 
 | Command | What it does |
@@ -112,7 +113,7 @@ Update this section whenever commands change.
 - Plain, scientific tone. Short sentences. No hype words ("revolutionary", "seamless", "game-changing"; full list in `content/rules/banned-terms.json`).
 
 ## Project skills
-- `/new-storyline`: discovery notes -> storyline YAML, agenda with timings, talk track, prep checklist.
+- `/new-storyline`: a request brief from the hub (or discovery notes) -> storyline YAML, slides, demo scripts, leave-behind.
 - `/slide-module`: create a Slidev module for an offering or persona, using approved claims only.
 - `/account-page`: storyline + meeting notes -> private leave-behind page with next steps.
 - `/synthetic-cohort`: tune the synthetic OMOP cohort to an indication and countries.

@@ -84,3 +84,21 @@ model Presenter {
   createdBy          String
   createdAt          DateTime  @default(now())
 }
+
+/// A presenter's "New storyline" request (the standard intake form). `data` follows
+/// StorylineRequestSchema in packages/content/src/request.ts.
+model StorylineRequest {
+  id          String   @id @default(cuid())
+  title       String
+  /// draft | submitted | in_progress | done | declined
+  status      String   @default("draft")
+  data        Json
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  submittedAt DateTime?
+  /// Storyline id once built (content/storylines/<id>.yaml)
+  storylineId String?
+  /// Admin's note to the requester (why declined, what changed)
+  reviewNote  String   @default("")
+}
