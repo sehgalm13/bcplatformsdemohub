@@ -466,7 +466,9 @@ function Diagram({
   const hubStatus = () => {
     if (cur?.hub || (hubStepIdx >= 0 && step > hubStepIdx)) {
       if (counts && pattern.id === "federated-query") return `Total ${counts.total}`;
-      return pattern.steps[hubStepIdx].hub;
+      // The latest analysis-side step so far (a pattern can have more than one).
+      const lastHub = pattern.steps.map((s, i) => (s.hub && i <= step ? i : -1)).filter((i) => i >= 0).at(-1) ?? hubStepIdx;
+      return pattern.steps[lastHub].hub;
     }
     return "Analysis side";
   };

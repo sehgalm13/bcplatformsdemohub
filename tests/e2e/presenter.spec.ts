@@ -185,22 +185,27 @@ test("the evidence view shows the hospital data, what travels out and what comes
   await expect(ev.getByTestId("ev-supports")).toContainText("HEOR / RWE");
 });
 
-test("the hybrid pattern shows both routes, by each site's rule", async ({ page }) => {
+test("the hybrid pattern: the same aggregate results from every site, produced two ways", async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/patterns?pattern=federated-tre");
+  await expect(page.getByTestId("ev-hybrid-same")).toContainText("The same for every site");
   const out = page.getByTestId("ev-hybrid-out");
-  await expect(out).toContainText("Sites that pool data");
-  await expect(out).toContainText("Sites that keep data in place");
-  const pooled = page.getByTestId("ev-hybrid-pooled");
-  await expect(pooled.locator("tbody tr")).toHaveCount(2);
-  // Step 1 (records into the TRE) is highlighted while it runs.
+  await expect(out).toContainText("Route A · Sites that pool data");
+  await expect(out).toContainText("Route B · Sites that keep data in place");
+  const results = page.getByTestId("ev-hybrid-results");
+  const routeA = results.locator('tbody tr[data-route="A"]');
+  await expect(routeA).toHaveCount(2);
+  await expect(results.locator('tbody tr[data-route="B"]')).toHaveCount(2);
+  await expect(routeA.first()).toContainText("In the TRE, from");
+  await expect(results.locator('tbody tr[data-route="B"]').first()).toContainText("At the site; only these numbers sent");
+  // Step 1 (records into the TRE) highlights route A.
   await page.getByTestId("pattern-next").click();
-  await expect(pooled).toHaveClass(/ev-row-active/);
-  // Switching a site to "code only" moves it to the other route.
+  await expect(routeA.first()).toHaveClass(/ev-row-active/);
+  // Switching a site to "code only" moves it to route B.
   await page.getByRole("button", { name: /Data holder \(Synthetic site [A-Z]{2}-\d\): pooling permitted\. Switch rule/ }).first().click();
-  await expect(pooled.locator("tbody tr")).toHaveCount(1);
-  await expect(page.getByTestId("ev-hybrid-aggregates")).toContainText("Back from sites that keep data in place");
+  await expect(routeA).toHaveCount(1);
+  await expect(results.locator('tbody tr[data-route="B"]')).toHaveCount(3);
 });
 
 test("the evidence panel slides to the table for each step", async ({ page }) => {

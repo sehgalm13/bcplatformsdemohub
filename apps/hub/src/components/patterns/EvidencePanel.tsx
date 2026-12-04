@@ -196,7 +196,7 @@ export function evidenceSections({
         </h3>
         {(!hybrid || roomy) && !short && <p className="small">{pattern.returns}</p>}
         {hybrid ? (
-          <HybridBack pattern={pattern} ev={ev} modes={modes} step={step} chartH={roomy ? 210 : short ? 0 : 95} />
+          <HybridBack pattern={pattern} ev={ev} modes={modes} step={step} chartH={roomy ? 210 : short ? 0 : 150} />
         ) : (
           <ComesBack pattern={pattern} ev={ev} sites={sites} analysis={analysis} modes={modes} dense chartHeight={roomy ? 230 : short ? 110 : undefined} />
         )}
@@ -237,12 +237,16 @@ function hybridLanes(pattern: PatternView, ev: Evidence, modes: Mode[]): Lane[] 
 /** 1-based step numbers of the hybrid pattern, read from its steps so they match the diagram. */
 function hybridSteps(pattern: PatternView) {
   const at = (f: (s: PatternView["steps"][number]) => boolean) => pattern.steps.findIndex(f);
+  const hubs = pattern.steps.map((s, i) => (s.hub ? i : -1)).filter((i) => i >= 0);
   return {
     pool: at((s) => s.send === "data"),
     code: at((s) => s.send === "code"),
     local: at((s) => Boolean(s.local)),
     results: at((s) => s.send === "results"),
-    combine: at((s) => Boolean(s.hub)),
+    /** The TRE computes the aggregates from pooled records. */
+    aggregate: hubs[0] ?? -1,
+    /** The TRE combines both routes. */
+    combine: hubs.at(-1) ?? -1,
     export: at((s) => Boolean(s.export)),
   };
 }
@@ -262,6 +266,15 @@ function LaneMembers({ lane }: { lane: Lane }) {
       ))}
     </>
   );
+}
+
+/** The aggregate results the study needs from every site, whichever way they are produced. */
+function studyAggregates(ev: Evidence) {
+  return [
+    "Patients by first-line treatment",
+    ...(ev.hybridCombined.survival ? ["A monthly life table by treatment (patients at risk, deaths), for the survival curves"] : []),
+    "Data completeness by data type",
+  ];
 }
 
 function HybridOut({
@@ -291,29 +304,65 @@ function HybridOut({
   );
   return (
     <div className="ev-lanes" data-testid="ev-hybrid-out">
+      <div className="ev-same" data-testid="ev-hybrid-same">
+        {compact ? (
+          <p>
+            <strong>Same for every site:</strong> the question, the variables, the aggregate results.
+          </p>
+        ) : (
+          <>
+            <p>
+              <strong>The same for every site:</strong> the question, the cohort definition and the variables. The study
+              needs these aggregate results from each site:
+            </p>
+            <ul>
+              {studyAggregates(ev).map((a) => (
+                <li key={a}>{a}</li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+      {!compact && (
+        <p className="ev-lane-intro">
+          <strong>Two ways to produce them</strong>
+        </p>
+      )}
       <div className="ev-lane ev-lane-pooled">
         <p className="ev-lane-head">
-          <strong>{pool.title}</strong> <LaneMembers lane={pool} />
+          <strong>Route A · {pool.title}</strong> <LaneMembers lane={pool} />
         </p>
-        <div className="ev-lane-row">
-          <span className="ev-step ev-step-muted">Before</span>
-          <span>
-            <strong>Receive</strong> a request for the agreed variables.
-          </span>
-        </div>
-        {row(st.pool, "Send", "their matching patient-level records to the TRE.")}
+        {compact ? (
+          <p className="ev-lane-line">
+            Records go into the TRE (step {st.pool + 1}); the TRE computes the aggregates (step {st.aggregate + 1}).
+          </p>
+        ) : (
+          <>
+            {row(st.pool, "Send", "patient-level records for the agreed variables to the TRE.")}
+            {row(st.aggregate, "The TRE computes", "the aggregate results from those records.")}
+          </>
+        )}
       </div>
       <div className="ev-lane ev-lane-code">
         <p className="ev-lane-head">
-          <strong>{code.title}</strong> <LaneMembers lane={code} />
+          <strong>Route B · {code.title}</strong> <LaneMembers lane={code} />
         </p>
-        {row(st.code, "Receive", "the analysis code.")}
-        {row(st.local, "Run it", "on their own records.")}
-        {row(st.results, "Send", "aggregate tables only to the TRE.")}
+        {compact ? (
+          <p className="ev-lane-line">
+            The code goes to the site (step {st.code + 1}); the site computes the aggregates (step {st.local + 1}) and sends only
+            those (step {st.results + 1}).
+          </p>
+        ) : (
+          <>
+            {row(st.code, "Receive", "the analysis code.")}
+            {row(st.local, "Compute", "the aggregate results on their own records.")}
+            {row(st.results, "Send", "only the aggregate results to the TRE.")}
+          </>
+        )}
       </div>
       {!compact && (
         <details className="ev-code-toggle" open={open}>
-          <summary>Cohort definition, pooled variables and analysis code</summary>
+          <summary>Cohort definition, variables and analysis code</summary>
           <Definition ev={ev} dense />
           <p className="small">
             <strong>Variables per patient:</strong> {ev.pooled.columns.join(", ")}
@@ -342,100 +391,89 @@ function HybridBack({
 }) {
   const st = hybridSteps(pattern);
   const [pool, code] = hybridLanes(pattern, ev, modes);
-  const survival = Boolean(ev.combined.survival);
-  const codeSites = code.members.map((m) => m.site).filter((x): x is EvidenceSite => Boolean(x));
-  const part = (active: boolean, children: React.ReactNode, testid: string) => (
-    <div className={`ev-part ${active ? "ev-row-active" : ""}`} data-testid={testid}>
-      {children}
-    </div>
-  );
+  const survival = Boolean(ev.hybridCombined.survival);
+  // The largest first-line treatments across these sites, as columns of the results table.
+  const top = [...ev.hybridCombined.treatments].sort((a, b) => (b.n.value ?? 0) - (a.n.value ?? 0)).slice(0, compact ? 2 : 3);
+  const cell = (site: EvidenceSite, name: string) => {
+    const n = site.aggregates.treatments.find((t) => t.name === name)?.n.display ?? "–";
+    const sv = site.aggregates.survival?.find((x) => x.group === name);
+    return survival && sv ? `${n} · ${sv.median.replace(" months", " mo")}` : n;
+  };
+  const rows = [
+    ...pool.members.map((m) => ({ ...m, route: "A" as const })),
+    ...code.members.map((m) => ({ ...m, route: "B" as const })),
+  ];
+  const active = (route: "A" | "B") =>
+    route === "A" ? step === st.pool || step === st.aggregate : step === st.code || step === st.local || step === st.results;
+  const combinedTitle = `Step ${st.combine + 1}: combined into one study. Step ${st.export + 1}: only approved aggregate results leave the TRE.`;
   return (
     <div data-testid="ev-hybrid">
-      {part(
-        step === st.pool,
-        <>
-          <p className="ev-site-name">
-            <StepTag i={st.pool} /> Into the TRE, from {pool.title.toLowerCase()}: patient-level records
-          </p>
-          {pool.members.length ? (
-            <table className="ev-table">
-              <tbody>
-                {pool.members.map((m) => (
-                  <tr key={m.label}>
-                    <td>
-                      {m.label}
-                      {m.site && m.label !== m.site.name && <span className="muted"> ({m.site.name})</span>}
-                    </td>
-                    <td>{m.site ? `${m.site.n.display} records` : "–"}</td>
-                  </tr>
+      <p className="ev-site-name">The same aggregate results from every site</p>
+      <div className="table-scroll">
+        <table className="ev-table ev-hy-table" data-testid="ev-hybrid-results">
+          <thead>
+            <tr>
+              <th scope="col">Site</th>
+              <th scope="col">How the aggregates were produced</th>
+              {top.map((t) => (
+                <th key={t.name} scope="col">
+                  {t.name}
+                  <span className="muted"> ({survival ? "patients · median" : "patients"})</span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.label} className={`ev-route-${r.route} ${active(r.route) ? "ev-row-active" : ""}`} data-route={r.route}>
+                <td>
+                  <span className={`ev-route-tag ev-route-tag-${r.route}`}>{r.route}</span> {r.site ? r.site.name.replace("Synthetic site ", "") : r.label}
+                </td>
+                <td>
+                  {r.route === "A" ? (
+                    <>
+                      In the TRE, from {r.site?.n.display ?? "–"} pooled records{" "}
+                      <span className="ev-step">
+                        Steps {st.pool + 1}, {st.aggregate + 1}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      At the site; only these numbers sent{" "}
+                      <span className="ev-step">
+                        Steps {st.local + 1}-{st.results + 1}
+                      </span>
+                    </>
+                  )}
+                </td>
+                {top.map((t) => (
+                  <td key={t.name}>{r.site ? cell(r.site, t.name) : "–"}</td>
                 ))}
-              </tbody>
-            </table>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!pool.members.length && <p className="small muted">No site pools data under the current rules: route A is empty.</p>}
+      {!code.members.length && <p className="small muted">Every site pools data under the current rules: route B is empty.</p>}
+      {!compact && (
+        <div className={`ev-part ${step >= st.combine ? "ev-row-active" : ""}`} data-testid="ev-hybrid-combined">
+          {chartH > 0 && ev.hybridCombined.survival?.groups.length ? (
+            <Combined ev={ev} hybrid height={chartH} title={combinedTitle} />
           ) : (
-            <p className="small muted">No site pools data under the current rules.</p>
+            <>
+              <p className="ev-site-name">{combinedTitle}</p>
+              <p className="small">
+                {ev.hybridCombined.survival?.groups.length
+                  ? ev.hybridCombined.survival.groups
+                      .map((g) => `${g.label}: ${g.n.toLocaleString("en-GB")} patients, median ${g.medianMonths === null ? "not reached" : `${g.medianMonths} months`}`)
+                      .join(" · ")
+                  : ev.hybridCombined.treatments.map((t) => `${t.name}: ${t.n.display}`).join(" · ")}
+              </p>
+            </>
           )}
-        </>,
-        "ev-hybrid-pooled",
+        </div>
       )}
-      {part(
-        step === st.results,
-        <>
-          <p className="ev-site-name">
-            <StepTag i={st.results} /> Back from {code.title.toLowerCase()}: aggregate tables only
-          </p>
-          {codeSites.length ? (
-            compact ? (
-              <table className="ev-table">
-                <tbody>
-                  {code.members.map((m) => (
-                    <tr key={m.label}>
-                      <td>
-                        {m.label}
-                        {m.site && <span className="muted"> ({m.site.name})</span>}
-                      </td>
-                      <td>Patients by treatment{survival ? ", life tables" : ""}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <MergedSiteTable sites={codeSites} survival={survival} completeness={false} />
-            )
-          ) : (
-            <p className="small muted">No site keeps its data in place under the current rules.</p>
-          )}
-        </>,
-        "ev-hybrid-aggregates",
-      )}
-      {!compact &&
-        chartH === 0 &&
-        part(
-          step >= st.combine,
-          <>
-            <p className="ev-site-name">
-              <StepTag i={st.combine} /> Combined in the TRE; only approved aggregate results leave it
-            </p>
-            <p className="small">
-              {ev.combined.survival?.groups.length
-                ? ev.combined.survival.groups
-                    .map((g) => `${g.label}: ${g.n.toLocaleString("en-GB")} patients, median ${g.medianMonths === null ? "not reached" : `${g.medianMonths} months`}`)
-                    .join(" · ")
-                : ev.combined.treatments.map((t) => `${t.name}: ${t.n.display}`).join(" · ")}
-            </p>
-          </>,
-          "ev-hybrid-combined",
-        )}
-      {!compact &&
-        chartH > 0 &&
-        part(
-          step >= st.combine,
-          <Combined
-            ev={ev}
-            height={chartH}
-            title={`Steps ${st.combine + 1}-${st.export + 1}: combined in the TRE; approved aggregate results leave it`}
-          />,
-          "ev-hybrid-combined",
-        )}
     </div>
   );
 }
@@ -763,8 +801,20 @@ function SiteAggregates({ s, survival }: { s: EvidenceSite; survival: boolean })
   );
 }
 
-function Combined({ ev, title, pooled = false, height = 260 }: { ev: Evidence; title: string; pooled?: boolean; height?: number }) {
-  const survival = pooled ? ev.pooledSurvival : ev.combined.survival;
+function Combined({
+  ev,
+  title,
+  pooled = false,
+  hybrid = false,
+  height = 260,
+}: {
+  ev: Evidence;
+  title: string;
+  pooled?: boolean;
+  hybrid?: boolean;
+  height?: number;
+}) {
+  const survival = pooled ? ev.pooledSurvival : hybrid ? ev.hybridCombined.survival : ev.combined.survival;
   return (
     <div className="ev-combined">
       <p className="ev-site-name">{title}</p>

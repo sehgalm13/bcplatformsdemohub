@@ -334,7 +334,7 @@ class: patterns
 heading: How data moves, and where it stays
 eyebrow: Appendix
 pattern: federated-tre
-clicks: 6
+clicks: 7
 ---
 
 <p class="eyebrow">{{ $frontmatter.eyebrow }}</p>

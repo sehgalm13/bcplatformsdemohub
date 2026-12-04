@@ -50,6 +50,8 @@ export interface Evidence {
   combined: { survival: SimulatorResult["survival"]; treatments: { name: string; n: Count }[] };
   /** Centralised TRE: curves computed inside the TRE from pooled records. */
   pooledSurvival: SimulatorResult["survival"];
+  /** Federated TRE (hybrid): the same aggregates from all four sites, combined. */
+  hybridCombined: { survival: SimulatorResult["survival"]; treatments: { name: string; n: Count }[] };
   /** Federated learning. */
   model: {
     outcome: string;
@@ -214,51 +216,60 @@ export async function evidenceFor(input: SimulatorRequestInput): Promise<Evidenc
     };
   });
 
-  // ---- Combined across the analysis sites (first three) ----
-  const analysis = new Set(ids.slice(0, 3));
-  const combinedTx = ind.treatments
-    .map((t) => ({
-      name: t.name,
-      n: count(txRows.filter((r) => analysis.has(Number(r.id)) && r.treatment === t.id).reduce((a, r) => a + Number(r.n), 0)),
-    }))
-    .filter((t) => t.n.display !== "0");
+  // ---- Combined results ----
   // Federated analysis: each data holder returns a monthly life table per treatment (patients at
   // risk and deaths, month by month); the workspace adds the tables up. No patient rows are used.
   // Centralised TRE: the same curves computed inside the TRE from the pooled records.
-  let combinedSurvival: SimulatorResult["survival"] = null;
-  let pooledSurvival: SimulatorResult["survival"] = null;
-  if (ind.survival) {
-    const perSite = new Map<string, LifeTable[]>();
-    const pooledRows = new Map<string, { time: number; event: boolean }[]>();
-    for (const id of analysis) {
-      const byG = new Map<string, { time: number; event: boolean }[]>();
-      for (const r of kmRows.filter((x) => Number(x.id) === id)) {
-        const g = String(r.g);
-        if (!byG.has(g)) byG.set(g, []);
-        byG.get(g)!.push({ time: Number(r.t), event: Boolean(r.e) });
+  const combine = (idSet: Set<number>) => {
+    const treatments = ind.treatments
+      .map((t) => ({
+        name: t.name,
+        n: count(txRows.filter((r) => idSet.has(Number(r.id)) && r.treatment === t.id).reduce((a, r) => a + Number(r.n), 0)),
+      }))
+      .filter((t) => t.n.display !== "0");
+    let fromLifeTables: SimulatorResult["survival"] = null;
+    let fromRows: SimulatorResult["survival"] = null;
+    if (ind.survival) {
+      const perSite = new Map<string, LifeTable[]>();
+      const rowsByG = new Map<string, { time: number; event: boolean }[]>();
+      for (const id of idSet) {
+        const byG = new Map<string, { time: number; event: boolean }[]>();
+        for (const r of kmRows.filter((x) => Number(x.id) === id)) {
+          const g = String(r.g);
+          if (!byG.has(g)) byG.set(g, []);
+          byG.get(g)!.push({ time: Number(r.t), event: Boolean(r.e) });
+        }
+        for (const [g, v] of byG) {
+          if (!perSite.has(g)) perSite.set(g, []);
+          perSite.get(g)!.push(lifeTable(v));
+          rowsByG.set(g, [...(rowsByG.get(g) ?? []), ...v]);
+        }
       }
-      for (const [g, v] of byG) {
-        if (!perSite.has(g)) perSite.set(g, []);
-        perSite.get(g)!.push(lifeTable(v));
-        pooledRows.set(g, [...(pooledRows.get(g) ?? []), ...v]);
-      }
+      const top = [...rowsByG.entries()]
+        .filter(([, v]) => v.length >= 20)
+        .sort((a, b) => b[1].length - a[1].length)
+        .slice(0, 3)
+        .map(([k]) => k);
+      fromLifeTables = {
+        by: "treatment",
+        title: "Overall survival by first-line treatment, combined from the returned life tables",
+        groups: top.map((k) => ({ key: k, label: tName(k), ...curveFromLifeTable(addLifeTables(perSite.get(k)!)) })),
+      };
+      fromRows = {
+        by: "treatment",
+        title: "Overall survival by first-line treatment, computed inside the TRE",
+        groups: top.map((k) => ({ key: k, label: tName(k), ...kaplanMeier(rowsByG.get(k)!) })),
+      };
     }
-    const top = [...pooledRows.entries()]
-      .filter(([, v]) => v.length >= 20)
-      .sort((a, b) => b[1].length - a[1].length)
-      .slice(0, 3)
-      .map(([k]) => k);
-    combinedSurvival = {
-      by: "treatment",
-      title: "Overall survival by first-line treatment, combined from the returned life tables",
-      groups: top.map((k) => ({ key: k, label: tName(k), ...curveFromLifeTable(addLifeTables(perSite.get(k)!)) })),
-    };
-    pooledSurvival = {
-      by: "treatment",
-      title: "Overall survival by first-line treatment, computed inside the TRE",
-      groups: top.map((k) => ({ key: k, label: tName(k), ...kaplanMeier(pooledRows.get(k)!) })),
-    };
-  }
+    return { treatments, fromLifeTables, fromRows };
+  };
+  const analysis = new Set(ids.slice(0, 3));
+  const three = combine(analysis);
+  // Federated TRE (hybrid): all four sites; every site contributes the same aggregates (life tables).
+  const four = combine(new Set(ids.slice(0, 4)));
+  const combinedTx = three.treatments;
+  const combinedSurvival = three.fromLifeTables;
+  const pooledSurvival = three.fromRows;
 
   // ---- Federated average and pooled fit ----
   let model: Evidence["model"] = null;
@@ -407,6 +418,7 @@ export async function evidenceFor(input: SimulatorRequestInput): Promise<Evidenc
     record,
     combined: { survival: combinedSurvival, treatments: combinedTx },
     pooledSurvival,
+    hybridCombined: { survival: four.fromLifeTables, treatments: four.treatments },
     model,
     pooled,
     result,

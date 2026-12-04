@@ -127,8 +127,8 @@ patterns:
       leaves_holder: "Records from sites that permit pooling; results from the others"
       sees_records: "Approved analysts for pooled data; each site for its own data"
       holder_approves: "Its own rule: pool, or keep data in place and run code"
-    travels: "It depends on each site's rule. Sites that pool receive a request for the agreed variables. Sites that keep data in place receive the analysis code."
-    returns: "Two routes into the TRE: patient-level records from sites that pool, aggregate tables from the others. The TRE combines them in one study."
+    travels: "The same for every site: the question, the cohort definition, the variables and the aggregate results the study needs. Only how the aggregates are produced differs."
+    returns: "The same aggregate results from every site: computed inside the TRE for sites that pool, at the site for the others. The TRE combines them into one study."
     evidence:
       - { persona: governance-dpo, use: Multi-site studies across governance models, question: Can one study include sites with different data-sharing rules? }
       - { persona: it-procurement, use: Including a site that will not pool its data, question: How can a study include a site that will not pool its data? }
@@ -136,7 +136,8 @@ patterns:
     steps:
       - { send: data, dir: in, who: pooled, caption: Sites whose rules permit pooling send patient-level records into the TRE. }
       - { send: code, dir: out, who: code, caption: Sites whose rules keep data in place receive the analysis code instead. }
-      - { local: Running the analysis, who: code, caption: Those sites run the code on their own data. }
-      - { send: results, dir: in, who: code, caption: Only their results come back. }
-      - { hub: Combines pooled data and results, caption: The TRE combines pooled data and returned results in one study. }
-      - { export: Approved results, caption: Only results approved for export leave the TRE. }
+      - { local: Computing the aggregates, who: code, caption: "Those sites compute the study's aggregate results on their own records." }
+      - { send: results, dir: in, who: code, caption: Only those aggregate results come back to the TRE. }
+      - { hub: Computing the same aggregates, caption: "Inside the TRE, the same aggregate results are computed from the pooled records." }
+      - { hub: Combining all aggregates, caption: The TRE combines the aggregate results from both routes into one study. }
+      - { export: Approved aggregate results, caption: Only approved aggregate results leave the TRE. }
