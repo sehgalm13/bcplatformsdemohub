@@ -83,7 +83,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
         })}
       </div>
       <p className="muted small">
-        Need a storyline that is not here? <Link href="/requests/new">Fill in the standard request form</Link>.
+        Need a storyline that is not here? Check the <Link href="/data">synthetic data catalog</Link> for what the
+        demo data already covers, then <Link href="/requests/new">fill in the standard request form</Link>.
       </p>
     </>
   );

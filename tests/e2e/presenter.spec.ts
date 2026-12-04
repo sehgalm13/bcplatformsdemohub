@@ -103,3 +103,18 @@ test("account page editor fills from the storyline's leave-behind draft", async 
   await expect(editor.getByLabel("Headline")).toHaveValue("Seropositive rheumatoid arthritis, analysed inside a governed environment");
   await expect(editor.getByLabel(/Next steps/)).toHaveValue(/Share legal's governance requirements/);
 });
+
+test("the synthetic data catalog lists every indication and starts a prefilled request", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Data catalog", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Synthetic data catalog" })).toBeVisible();
+  await expect(page.getByTestId("synthetic-label").first()).toHaveText("Illustrative (synthetic data)");
+  await expect(page.getByTestId("catalog-card")).toHaveCount(10);
+  await expect(page.getByTestId("catalog-matrix").locator("tbody tr")).toHaveCount(10);
+  // Indications already used by a storyline link to it; the others say the data is ready.
+  await expect(page.locator("#nsclc")).toContainText("Storyline ready");
+  await expect(page.locator("#melanoma")).toContainText("The data is ready for one");
+  await page.locator("#melanoma").getByRole("link", { name: "Request a storyline" }).click();
+  await expect(page.getByRole("heading", { name: "New storyline request" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Indication", exact: true })).toHaveValue("melanoma");
+});

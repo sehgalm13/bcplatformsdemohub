@@ -31,6 +31,18 @@ function getDb(path: string) {
 
 const cache = new Map<string, SimulatorResult>();
 
+/** Read-only query against the synthetic extract, for fixed SQL written in this codebase only. */
+export async function querySynthetic(sql: string): Promise<Record<string, unknown>[]> {
+  const file = duckdbPath(findRepoRoot());
+  if (!existsSync(file)) throw new SimulatorError("Synthetic extract missing. Run: pnpm data:generate", 503);
+  const conn = await (await getDb(file)).connect();
+  try {
+    return (await conn.runAndReadAll(sql)).getRowObjectsJS();
+  } finally {
+    conn.closeSync();
+  }
+}
+
 const quote = (s: string) => `'${s.replace(/'/g, "''")}'`;
 
 /**

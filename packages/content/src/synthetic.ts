@@ -43,6 +43,8 @@ export const SyntheticConfigSchema = z
           .object({
             id,
             name: z.string(),
+            /** Therapy area, used to group the data catalog in the hub. */
+            area: z.string().default("Other"),
             concept_id: z.number().int(),
             prevalence: rate,
             min_age: z.number().int().default(0),

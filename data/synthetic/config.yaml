@@ -80,6 +80,7 @@ value_concepts: { detected: 2000000901, not_detected: 2000000902 }
 indications:
   - id: nsclc
     name: Non-small cell lung cancer
+    area: Oncology
     concept_id: 2000000101
     prevalence: 0.015
     min_age: 35
@@ -118,6 +119,7 @@ indications:
 
   - id: breast-cancer
     name: Breast cancer
+    area: Oncology
     concept_id: 2000000102
     prevalence: 0.05
     min_age: 25
@@ -138,6 +140,7 @@ indications:
 
   - id: t2d
     name: Type 2 diabetes
+    area: Cardiometabolic
     concept_id: 2000000103
     prevalence: 0.08
     min_age: 18
@@ -152,6 +155,7 @@ indications:
 
   - id: ra
     name: Rheumatoid arthritis
+    area: Immunology
     concept_id: 2000000104
     prevalence: 0.01
     min_age: 18
@@ -167,6 +171,7 @@ indications:
   # ---- Oncology (added for future storylines; all rates invented, labelled synthetic) ----
   - id: colorectal-cancer
     name: Colorectal cancer
+    area: Oncology
     concept_id: 2000000105
     prevalence: 0.012
     min_age: 30
@@ -189,6 +194,7 @@ indications:
 
   - id: prostate-cancer
     name: Prostate cancer
+    area: Oncology
     concept_id: 2000000106
     prevalence: 0.05
     min_age: 40
@@ -210,6 +216,7 @@ indications:
 
   - id: melanoma
     name: Melanoma
+    area: Oncology
     concept_id: 2000000107
     prevalence: 0.006
     min_age: 18
@@ -229,6 +236,7 @@ indications:
 
   - id: ovarian-cancer
     name: Ovarian cancer
+    area: Oncology
     concept_id: 2000000108
     prevalence: 0.008
     min_age: 25
@@ -250,6 +258,7 @@ indications:
 
   - id: gastric-cancer
     name: Gastric cancer
+    area: Oncology
     concept_id: 2000000109
     prevalence: 0.004
     min_age: 30
@@ -272,6 +281,7 @@ indications:
 
   - id: pancreatic-cancer
     name: Pancreatic cancer
+    area: Oncology
     concept_id: 2000000110
     prevalence: 0.003
     min_age: 35

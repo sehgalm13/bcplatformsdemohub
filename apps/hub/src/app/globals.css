@@ -301,3 +301,26 @@ a.btn:hover { filter: brightness(0.97); }
 .status-done { border-color: var(--bc-color-ok); color: var(--bc-color-ok); }
 .status-declined { border-color: var(--bc-color-danger); color: var(--bc-color-danger); }
 pre.brief { white-space: pre-wrap; font-family: var(--bc-font-mono); font-size: 12px; background: var(--bc-color-surface); padding: var(--bc-space-4); border-radius: var(--bc-radius-sm); max-height: 520px; overflow: auto; }
+
+/* Synthetic data catalog */
+.table-scroll { overflow-x: auto; }
+.catalog-matrix { border-collapse: collapse; width: 100%; font-size: 0.85em; font-variant-numeric: tabular-nums; }
+.catalog-matrix th, .catalog-matrix td { padding: 6px 4px; border-bottom: 1px solid var(--bc-chart-grid); text-align: right; white-space: nowrap; }
+.catalog-matrix th[scope="row"], .catalog-matrix thead th:first-child { text-align: left; white-space: normal; font-weight: 400; padding-right: 8px; }
+.catalog-matrix td:last-child, .catalog-matrix th:last-child { padding-left: 10px; }
+.catalog-matrix thead th { color: var(--bc-color-muted); font-weight: 600; }
+.catalog-matrix .strong { font-weight: 600; }
+.catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: var(--bc-space-4); margin-bottom: var(--bc-space-6); }
+.catalog-grid > .card { margin-bottom: 0; }
+.catalog-card { display: flex; flex-direction: column; scroll-margin-top: var(--bc-space-6); }
+.catalog-card h3 { margin: var(--bc-space-1) 0; font-size: 1.2em; }
+.catalog-card p { margin: 0 0 var(--bc-space-2); }
+.catalog-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px var(--bc-space-3); margin: var(--bc-space-2) 0 var(--bc-space-3); font-size: 0.9em; }
+.catalog-facts dt { font-weight: 600; color: var(--bc-color-muted); }
+.catalog-facts dd { margin: 0; }
+.catalog-show { margin: 0 0 var(--bc-space-3); padding-left: 1.2em; }
+.catalog-card .story-actions { margin-top: auto; }
+.catalog-list { border-collapse: collapse; width: 100%; font-size: 0.9em; }
+.catalog-list th, .catalog-list td { padding: 4px 8px 4px 0; text-align: left; border-bottom: 1px solid var(--bc-chart-grid); }
+.catalog-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.catalog-chips .tag { white-space: nowrap; }
