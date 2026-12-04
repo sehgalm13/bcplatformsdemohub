@@ -21,8 +21,6 @@ function cleaned(r: Req): Req {
     priorities: nonEmpty(r.priorities),
     open_questions: nonEmpty(r.open_questions),
     next_step: { ...r.next_step, owners: nonEmpty(r.next_step.owners) },
-    known_limits: (r.known_limits ?? []).filter((l) => l.title.trim() || l.text.trim()),
-    claims_needed: (r.claims_needed ?? []).filter((c) => c.statement.trim()),
     meeting: { ...r.meeting, meeting_date: r.meeting.meeting_date || undefined },
   };
 }
@@ -388,32 +386,7 @@ export function RequestForm({ id, initial, options }: { id?: string; initial: Re
         </div>
       </Section>
 
-      <Section n={6} title="Sensitivities" hint="Legal or DPO conditions, topics to avoid, anything the presenter must not say.">
-        <textarea aria-label="Sensitivities" rows={3} value={req.sensitivities ?? ""} onChange={(e) => set({ sensitivities: e.target.value })} />
-        <label>
-          Procurement route (optional)
-          <input value={req.procurement_route ?? ""} onChange={(e) => set({ procurement_route: e.target.value })} placeholder="For example: AWS Marketplace, direct contract" />
-        </label>
-      </Section>
-
-      <Section n={7} title="Known limits" hint="Up to three things their study needs that this data may not answer. They go on the honest-limits slide.">
-        {(req.known_limits ?? []).map((l, i) => (
-          <div key={i} className="req-row req-row-2">
-            <input aria-label={`Limit ${i + 1} title`} placeholder="Short title" value={l.title} onChange={(e) => set({ known_limits: (req.known_limits ?? []).map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })} />
-            <input aria-label={`Limit ${i + 1} explanation`} placeholder="One sentence" value={l.text} onChange={(e) => set({ known_limits: (req.known_limits ?? []).map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} />
-            <button type="button" className="secondary req-icon" aria-label={`Remove limit ${i + 1}`} onClick={() => set({ known_limits: (req.known_limits ?? []).filter((_, j) => j !== i) })}>
-              ✕
-            </button>
-          </div>
-        ))}
-        {(req.known_limits ?? []).length < 3 && (
-          <button type="button" className="secondary req-add" onClick={() => set({ known_limits: [...(req.known_limits ?? []), { title: "", text: "" }] })}>
-            + Add limit
-          </button>
-        )}
-      </Section>
-
-      <Section n={8} title="Next step to propose" hint="What you will ask for at the end, with owners on both sides.">
+      <Section n={6} title="Next step to propose" hint="What you will ask for at the end, with owners on both sides.">
         <label>
           Next step
           <input value={req.next_step.description} onChange={(e) => setNext({ description: e.target.value })} placeholder="For example: Scoped feasibility study for the external comparator." />
@@ -425,23 +398,7 @@ export function RequestForm({ id, initial, options }: { id?: string; initial: Re
         </label>
       </Section>
 
-      <Section n={9} title="Claims needed" hint="Any figure, certification or capability statement you want on a slide. Without an approved claim it shows as pending.">
-        {(req.claims_needed ?? []).map((c, i) => (
-          <div key={i} className="req-row req-row-3">
-            <input aria-label={`Claim ${i + 1} statement`} placeholder="Statement" value={c.statement} onChange={(e) => set({ claims_needed: (req.claims_needed ?? []).map((x, j) => (j === i ? { ...x, statement: e.target.value } : x)) })} />
-            <input aria-label={`Claim ${i + 1} source`} placeholder="Source (document or link)" value={c.source ?? ""} onChange={(e) => set({ claims_needed: (req.claims_needed ?? []).map((x, j) => (j === i ? { ...x, source: e.target.value } : x)) })} />
-            <input aria-label={`Claim ${i + 1} owner`} placeholder="Owner" value={c.owner ?? ""} onChange={(e) => set({ claims_needed: (req.claims_needed ?? []).map((x, j) => (j === i ? { ...x, owner: e.target.value } : x)) })} />
-            <button type="button" className="secondary req-icon" aria-label={`Remove claim ${i + 1}`} onClick={() => set({ claims_needed: (req.claims_needed ?? []).filter((_, j) => j !== i) })}>
-              ✕
-            </button>
-          </div>
-        ))}
-        <button type="button" className="secondary req-add" onClick={() => set({ claims_needed: [...(req.claims_needed ?? []), { statement: "", source: "", owner: "" }] })}>
-          + Add claim
-        </button>
-      </Section>
-
-      <Section n={10} title="Still to confirm with the prospect" hint="Open discovery questions. They go on the run sheet.">
+      <Section n={7} title="Still to confirm with the prospect" hint="Open discovery questions. They go on the run sheet.">
         <StringList label="Question" items={req.open_questions ?? []} max={8} onChange={(open_questions) => set({ open_questions })} />
       </Section>
 

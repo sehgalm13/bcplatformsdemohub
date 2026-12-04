@@ -45,7 +45,9 @@ export const StorylineRequestSchema = z
         survival_by: z.string().default("treatment"),
       })
       .strict(),
-    sensitivities: z.string().default("").describe("Legal or DPO conditions, topics to avoid"),
+    // No longer on the form (kept so earlier requests still open). Limits and claims are handled
+    // when the storyline is built: the limits slide has defaults, and claims:check flags figures.
+    sensitivities: z.string().default(""),
     procurement_route: z.string().default(""),
     known_limits: z.array(z.object({ title: text(), text: text() }).strict()).max(3).default([]),
     next_step: z
@@ -358,9 +360,9 @@ export function requestBrief(
 Request ${meta.id} · by ${meta.createdBy} · status ${meta.status}
 
 Run \`/new-storyline\` with this brief. Keep the skeleton's structure (agenda order, modules,
-simulator question). Fill in every TODO, write the \`demo:\` notes for each main slide, a
-\`leave_behind\`, and check claims. Flag every statement in "Claims needed" as TODO-CLAIM until it
-has an approved entry in content/claims/claims.yaml.
+simulator question). Fill in every TODO, write the \`demo:\` notes for each main slide, the
+honest-limits cards for this indication, a \`leave_behind\`, and check claims. Any figure or
+capability statement without an approved entry in content/claims/claims.yaml is TODO-CLAIM.
 
 ## Meeting
 - Prospect: ${s.audience.prospect}
@@ -383,21 +385,10 @@ ${questionInWords(req, cfg)}
 - Simulator: ${meta.hubUrl ?? ""}/simulator?${query}
 - Compare survival by: ${req.question.survival_by}
 
-## Sensitivities
-${req.sensitivities || "(none given)"}
-
-Procurement route: ${req.procurement_route || "(not given)"}
-
-## Known limits
-${list(req.known_limits.map((l) => `${l.title}: ${l.text}`))}
-
-## Next step to propose
+${req.sensitivities || req.procurement_route ? `## Sensitivities\n${req.sensitivities || "(none given)"}\n\nProcurement route: ${req.procurement_route || "(not given)"}\n\n` : ""}${req.known_limits.length ? `## Known limits\n${list(req.known_limits.map((l) => `${l.title}: ${l.text}`))}\n\n` : ""}## Next step to propose
 ${req.next_step.description} Owners: ${req.next_step.owners.join("; ")}. Date: ${req.next_step.date}.
 
-## Claims needed
-${list(req.claims_needed.map((c) => `${c.statement} (source: ${c.source || "?"}; owner: ${c.owner || "?"})`))}
-
-## Still to confirm with the prospect
+${req.claims_needed.length ? `## Claims needed\n${list(req.claims_needed.map((c) => `${c.statement} (source: ${c.source || "?"}; owner: ${c.owner || "?"})`))}\n\n` : ""}## Still to confirm with the prospect
 ${list(req.open_questions)}
 
 ## Storyline skeleton (content/storylines/${s.id}.yaml)

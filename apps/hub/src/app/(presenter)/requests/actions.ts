@@ -111,12 +111,10 @@ const FIELD: Record<string, string> = {
   buying_group: "4 Who is in the room",
   "question.indication": "5 Feasibility question: indication",
   "question.countries": "5 Feasibility question: countries",
-  known_limits: "7 Known limits",
-  "next_step.description": "8 Next step",
-  "next_step.owners": "8 Next step: owners",
-  "next_step.date": "8 Next step: target date",
-  claims_needed: "9 Claims needed",
-  open_questions: "10 Still to confirm",
+  "next_step.description": "6 Next step",
+  "next_step.owners": "6 Next step: owners",
+  "next_step.date": "6 Next step: target date",
+  open_questions: "7 Still to confirm",
 };
 
 /** Turn a validation issue into a sentence a presenter can act on. */

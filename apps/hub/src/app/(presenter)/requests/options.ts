@@ -66,11 +66,7 @@ export function emptyRequest(o: FormOptions): StorylineRequestInput {
       min_follow_up: 0,
       survival_by: "treatment",
     },
-    sensitivities: "",
-    procurement_route: "",
-    known_limits: [],
     next_step: { description: "", owners: [""], date: "" },
-    claims_needed: [],
     open_questions: [""],
   };
 }
