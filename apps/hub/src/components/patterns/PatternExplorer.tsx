@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { SyntheticLabel } from "@/components/charts/common";
-import { EvidencePanel, nodeSites, type Phase } from "./EvidencePanel";
+import { evidenceSections, nodeSites, type Phase } from "./EvidencePanel";
 import type { FederatedCounts, PatternView, PatternsProps } from "@/lib/patterns";
 
 /** Token kinds: shape and colour (from the validated chart palette), so colour is never the only cue. */
@@ -50,7 +50,9 @@ export function PatternExplorer({
   indication,
   initial,
   embed = false,
-}: PatternsProps & { initial?: string; embed?: boolean }) {
+  compare,
+}: PatternsProps & { initial?: string; embed?: boolean; compare?: React.ReactNode }) {
+  const [comparing, setComparing] = useState(false);
   const router = useRouter();
   const [loading, startTransition] = useTransition();
   const [id, setId] = useState(initial && patterns.some((p) => p.id === initial) ? initial : patterns[0].id);
@@ -124,110 +126,175 @@ export function PatternExplorer({
         ? "out"
         : "back";
 
-  return (
-    <>
-    <div className={`pattern ${embed ? "pattern-embed" : "card"} ${loading ? "refetching" : ""}`} data-testid="pattern-explorer">
-      <div className="pattern-tabs" role="tablist" aria-label="Data access patterns">
-        {patterns.map((p, i) => (
-          <button
-            key={p.id}
-            role="tab"
-            type="button"
-            aria-selected={p.id === id}
-            className={p.id === id ? "active" : ""}
-            onClick={() => choose(p.id)}
-          >
-            <span className="pattern-n">{i + 1}</span> {p.title}
-          </button>
+  const tabs = (
+    <div className="pattern-tabs" role="tablist" aria-label="Data access patterns">
+      {patterns.map((p, i) => (
+        <button
+          key={p.id}
+          role="tab"
+          type="button"
+          aria-selected={!comparing && p.id === id}
+          className={!comparing && p.id === id ? "active" : ""}
+          onClick={() => {
+            setComparing(false);
+            choose(p.id);
+          }}
+        >
+          <span className="pattern-n">{i + 1}</span> {p.title}
+        </button>
+      ))}
+    </div>
+  );
+  const diagram = (
+    <Diagram pattern={pattern} modes={modes} step={step} t={t} counts={fq} siteNames={siteNames} tight={!embed} onToggle={(i) => {
+      setModes((m) => m.map((x, k) => (k === i ? (x === "pooled" ? "code" : "pooled") : x)));
+      setStep(-1);
+      setT(1);
+    }} />
+  );
+  const controls = (
+    <div className="pattern-bar">
+      <div className="pattern-controls">
+        <button type="button" className="secondary" onClick={() => go(step - 1, false)} disabled={step < 0}>
+          ‹ Back
+        </button>
+        <button type="button" onClick={() => go(step + 1, true)} disabled={step >= last} data-testid="pattern-next">
+          Next ›
+        </button>
+        <button type="button" className="secondary" onClick={() => go(-1, false)} disabled={step < 0}>
+          Restart
+        </button>
+        <span className="muted small" aria-live="polite">
+          {step < 0 ? `${pattern.steps.length} steps` : `Step ${step + 1} of ${pattern.steps.length}`}
+        </span>
+      </div>
+      <Moved pattern={pattern} modes={modes} step={step} t={t} />
+    </div>
+  );
+  const captionEl = (
+    <p className="pattern-caption" aria-live="polite" data-testid="pattern-caption">
+      {caption}
+    </p>
+  );
+  const products = (
+    <div className="pattern-products" data-testid="pattern-products">
+      <p className="pattern-products-head">How BC Platforms supports this</p>
+      <ul>
+        {pattern.products.map((p) => (
+          <li key={p.name}>
+            <strong>{p.product}</strong> · {p.name}
+            {p.roadmap && <span className="roadmap-tag">Roadmap</span>}
+          </li>
         ))}
-      </div>
-
-      <div className="pattern-head">
-        <div>
-          <h2 className="pattern-title">{pattern.title}</h2>
-          <p className="muted">
-            {pattern.tagline}. Typical use: {pattern.typicalUse.toLowerCase()}.
-          </p>
-          {!embed && (
-            <label className="ev-picker">
-              Question on synthetic data:{" "}
-              <select
-                value={indication}
-                data-testid="pattern-indication"
-                onChange={(e) =>
-                  startTransition(() => router.push(`/patterns?indication=${e.target.value}&pattern=${id}`, { scroll: false }))
-                }
-              >
-                {indications.map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </div>
-        {(fq || siteNames.some(Boolean)) && <SyntheticLabel />}
-      </div>
-
-      <Diagram pattern={pattern} modes={modes} step={step} t={t} counts={fq} siteNames={siteNames} onToggle={(i) => {
-        setModes((m) => m.map((x, k) => (k === i ? (x === "pooled" ? "code" : "pooled") : x)));
-        setStep(-1);
-        setT(1);
-      }} />
-
-      <div className="pattern-bar">
-        <div className="pattern-controls">
-          <button type="button" className="secondary" onClick={() => go(step - 1, false)} disabled={step < 0}>
-            ‹ Back
-          </button>
-          <button type="button" onClick={() => go(step + 1, true)} disabled={step >= last} data-testid="pattern-next">
-            Next ›
-          </button>
-          <button type="button" className="secondary" onClick={() => go(-1, false)} disabled={step < 0}>
-            Restart
-          </button>
-          <span className="muted small" aria-live="polite">
-            {step < 0 ? `${pattern.steps.length} steps` : `Step ${step + 1} of ${pattern.steps.length}`}
-          </span>
-        </div>
-        <Moved pattern={pattern} modes={modes} step={step} t={t} />
-      </div>
-      <p className="pattern-caption" aria-live="polite" data-testid="pattern-caption">
-        {caption}
-      </p>
-      {fq && <p className="muted small pattern-question">Example question on synthetic sites: {fq.question}.</p>}
-
-      <Legend pattern={pattern} />
-
-      <div className="pattern-products" data-testid="pattern-products">
-        <p className="pattern-products-head">How BC Platforms supports this</p>
-        <ul>
-          {pattern.products.map((p) => (
-            <li key={p.name}>
-              <strong>{p.product}</strong> · {p.name}
-              {p.roadmap && <span className="roadmap-tag">Roadmap</span>}
+        {atDataHolder.text && (
+          <li title={atDataHolder.text}>
+            {atDataHolder.product && <strong>{atDataHolder.product}</strong>}
+            {atDataHolder.product && " · "}
+            {atDataHolder.product ? "at each data holder" : atDataHolder.text}
+          </li>
+        )}
+        {!embed &&
+          pending.map((p) => (
+            <li key={p} title={p}>
+              {p.split(".")[0]} <span className="claim-pending">Claim pending approval</span>
             </li>
           ))}
-          {atDataHolder.text && (
-            <li>
-              {atDataHolder.product && <strong>{atDataHolder.product}</strong>}
-              {atDataHolder.product && " · "}
-              {embed && atDataHolder.product ? "at each data holder" : atDataHolder.text}
-            </li>
-          )}
-          {!embed &&
-            pending.map((p) => (
-              <li key={p}>
-                {p} <span className="claim-pending">Claim pending approval</span>
-              </li>
-            ))}
-        </ul>
-      </div>
-      <p className="muted small pattern-footer">{footer}</p>
+      </ul>
     </div>
-    {!embed && evidence && <EvidencePanel pattern={pattern} ev={evidence} modes={modes} phase={phase} />}
-    </>
+  );
+
+  // In a slide: the diagram only, driven by the deck.
+  if (embed) {
+    return (
+      <div className="pattern pattern-embed" data-testid="pattern-explorer">
+        {tabs}
+        <div className="pattern-head">
+          <div>
+            <h2 className="pattern-title">{pattern.title}</h2>
+          </div>
+          {(fq || siteNames.some(Boolean)) && <SyntheticLabel />}
+        </div>
+        {diagram}
+        {controls}
+        {captionEl}
+        {products}
+      </div>
+    );
+  }
+
+  // On the hub page: one screen. Top row: the walkthrough and what comes back.
+  // Bottom row: the data inside each data holder, what travels out, the evidence questions.
+  const ev = evidence ? evidenceSections({ pattern, ev: evidence, modes, phase }) : null;
+  return (
+    <div className={`wb ${loading ? "refetching" : ""}`} data-testid="pattern-explorer">
+      <div className="wb-top">
+        <h1>Data access patterns</h1>
+        {tabs}
+        <label className="ev-picker">
+          Question:{" "}
+          <select
+            value={indication}
+            data-testid="pattern-indication"
+            onChange={(e) =>
+              startTransition(() => router.push(`/patterns?indication=${e.target.value}&pattern=${id}`, { scroll: false }))
+            }
+          >
+            {indications.map((i) => (
+              <option key={i.id} value={i.id}>
+                {i.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {comparing && (
+          <button type="button" className="secondary wb-compare" onClick={() => setComparing(false)}>
+            Back to the walkthrough
+          </button>
+        )}
+      </div>
+      {comparing ? (
+        <div className="wb-compare-view card">{compare}</div>
+      ) : (
+        <div className="wb-grid">
+          <section className="card wb-panel wb-walk" aria-label={`${pattern.title} walkthrough`}>
+            <div className="wb-walk-head">
+              <h2 className="pattern-title">{pattern.title}</h2>
+              <span className="muted small">
+                {pattern.tagline}. Typical use: {pattern.typicalUse.toLowerCase()}.
+              </span>
+              <span className="wb-walk-actions">
+                {compare && (
+                  <button type="button" className="secondary wb-compare" onClick={() => setComparing(true)}>
+                    Compare all patterns
+                  </button>
+                )}
+                <SyntheticLabel />
+              </span>
+            </div>
+            <div className="wb-diagram">{diagram}</div>
+            {controls}
+            {captionEl}
+            <Legend pattern={pattern} />
+            {products}
+          </section>
+          {ev ? (
+            <>
+              <div className="wb-inside">{ev.inside}</div>
+              <div className="wb-out">{ev.out}</div>
+              <div className="wb-right">
+                <div className="wb-back">{ev.back}</div>
+                <div className="wb-questions">{ev.questions}</div>
+              </div>
+            </>
+          ) : (
+            <p className="issue-error">The synthetic extract is missing. Run: pnpm data:generate</p>
+          )}
+        </div>
+      )}
+      <p className="muted small wb-foot">
+        {footer} Question: {evidence?.question.join(" · ")}. Sites and counts are synthetic, not the partner network.
+      </p>
+    </div>
   );
 }
 
@@ -261,6 +328,7 @@ function Diagram({
   counts,
   siteNames,
   onToggle,
+  tight = false,
 }: {
   pattern: PatternView;
   modes: Mode[];
@@ -269,15 +337,17 @@ function Diagram({
   counts: FederatedCounts | null;
   siteNames: (string | null)[];
   onToggle: (i: number) => void;
+  /** Shorter arrows, for the one-screen page layout. */
+  tight?: boolean;
 }) {
   const n = pattern.nodes.length;
   const hasExport = pattern.steps.some((s) => s.export);
-  const H = pattern.rulesEditable ? 370 : 324;
+  const nodeY = tight ? 168 : 236;
+  const H = nodeY + (pattern.rulesEditable ? 134 : 88);
   const hub = { x: hasExport ? 300 : W / 2, y: 26, w: 230, h: 56 };
   const exp = { x: 600, y: hub.y, w: 170, h: hub.h };
   const nodeW = n >= 4 ? 128 : 150;
   const nodeH = 56;
-  const nodeY = 236;
   const pad = n >= 4 ? 9 : 14;
   const nodes = pattern.nodes.map((node, i) => ({ ...node, x: (W * (i + 1)) / (n + 1), mode: modes[i] }));
   const cur = step >= 0 ? pattern.steps[step] : null;
@@ -303,7 +373,7 @@ function Diagram({
     if (counts && step >= countsStep && countsStep >= 0) return `${counts.sites[i]?.display ?? ""} patients`;
     if (cur?.local && takesPart(cur.who, nd.mode)) return cur.local;
     if (pattern.rulesEditable) return nd.mode === "pooled" ? "Pooling permitted" : "Keeps data in place";
-    return siteNames[i] ?? (nd.kind === "holder" ? "Hospital or registry" : "Holds its own data");
+    return (!counts && siteNames[i]) || (nd.kind === "holder" ? "Hospital or registry" : "Holds its own data");
   };
   const hubStatus = () => {
     if (cur?.hub || (hubStepIdx >= 0 && step > hubStepIdx)) {

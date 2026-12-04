@@ -3,6 +3,7 @@
 import { Funnel } from "@/components/charts/Funnel";
 import { SurvivalCurves } from "@/components/charts/SurvivalCurves";
 import { SyntheticLabel } from "@/components/charts/common";
+import { Fragment } from "react";
 import type { Evidence, EvidenceSite } from "@/lib/evidence";
 import type { PatternView } from "@/lib/patterns";
 
@@ -119,17 +120,131 @@ export function EvidencePanel({
   );
 }
 
-function Inventory({ sites }: { sites: EvidenceSite[] }) {
+/** The four evidence sections as separate panels, for the one-screen layout of the hub page. */
+export function evidenceSections({ pattern, ev, modes, phase }: { pattern: PatternView; ev: Evidence; modes: Mode[]; phase: Phase }) {
+  const sites = nodeSites(pattern, ev);
+  const analysis = pattern.id === "federated-tre" ? ev.sites.slice(0, 4) : ev.sites.slice(0, 3);
+  const cls = (p: Phase) => `ev-section card wb-panel ${phase === p ? "ev-active" : ""}`;
+  return {
+    inside: (
+      <section className={cls("inside")} data-testid="ev-inside">
+        <h3>
+          <span className="ev-n">1</span> Inside each data holder
+        </h3>
+        <p className="small muted">Synthetic records per site; hover a row for its OMOP table.</p>
+        <Inventory sites={analysis} dense />
+        {ev.record && <Record ev={ev} pattern={pattern} modes={modes} open={false} />}
+      </section>
+    ),
+    out: (
+      <section className={cls("out")} data-testid="ev-out">
+        <h3>
+          <span className="ev-n">2</span> What travels out
+        </h3>
+        <p className="small">{pattern.travels}</p>
+        <TravelsOut pattern={pattern} ev={ev} dense />
+      </section>
+    ),
+    back: (
+      <section className={`${cls("back")} ev-back-panel`} data-testid="ev-back">
+        <h3>
+          <span className="ev-n">3</span> What comes back
+        </h3>
+        <p className="small">{pattern.returns}</p>
+        <ComesBack pattern={pattern} ev={ev} sites={sites} analysis={analysis} modes={modes} dense />
+      </section>
+    ),
+    questions: (
+      <section className="ev-section card wb-panel" data-testid="ev-supports">
+        <h3>
+          <span className="ev-n">4</span> Evidence questions this pattern is typically used for
+        </h3>
+        <ul className="ev-questions ev-questions-dense">
+          {pattern.evidence.map((e) => (
+            <li key={e.question}>
+              <span className="tag tag-persona">{e.persona}</span>
+              <strong>{e.use}</strong>
+              <span>{e.question}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ),
+  };
+}
+
+/** Federated analysis, dense: one table with what each data holder returns, side by side. */
+function MergedSiteTable({ sites, survival }: { sites: EvidenceSite[]; survival: boolean }) {
+  const names = [...new Set(sites.flatMap((s) => s.aggregates.treatments.map((t) => t.name)))];
+  return (
+    <div className="table-scroll">
+      <table className="ev-table ev-merged" data-testid="ev-site-aggregates">
+        <thead>
+          <tr>
+            <th scope="col" rowSpan={2}>
+              First-line treatment
+            </th>
+            {sites.map((s) => (
+              <th key={s.id} scope="colgroup" colSpan={survival ? 2 : 1} className="ev-group" title={s.name}>
+                {s.name.replace("Synthetic site ", "")} · {s.n.display}
+              </th>
+            ))}
+          </tr>
+          <tr>
+            {sites.map((s) => (
+              <Fragment key={s.id}>
+                <th scope="col">Patients</th>
+                {survival && <th scope="col">Median</th>}
+              </Fragment>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {names.map((name) => (
+            <tr key={name}>
+              <td>{name}</td>
+              {sites.map((s) => {
+                const t = s.aggregates.treatments.find((x) => x.name === name);
+                const sv = s.aggregates.survival?.find((x) => x.group === name);
+                return (
+                  <Fragment key={s.id}>
+                    <td>{t?.n.display ?? "–"}</td>
+                    {survival && <td>{sv ? sv.median.replace(" months", " mo") : "–"}</td>}
+                  </Fragment>
+                );
+              })}
+            </tr>
+          ))}
+          <tr className="muted">
+            <td>Labs · genomics data</td>
+            {sites.map((s) => {
+              const r = (n: string) => s.coverage?.find((c) => c.name === n)?.rate;
+              const labs = r("Lab results");
+              const gen = r("Genomic profiles");
+              return (
+                <td key={s.id} colSpan={survival ? 2 : 1}>
+                  {labs === undefined ? "–" : `${pct(labs)} · ${pct(gen ?? 0)}`}
+                </td>
+              );
+            })}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Inventory({ sites, dense = false }: { sites: EvidenceSite[]; dense?: boolean }) {
   if (!sites.length) return <p className="small">No synthetic site has enough patients for this question.</p>;
   return (
     <div className="table-scroll">
       <table className="ev-table" data-testid="ev-inventory">
         <thead>
           <tr>
-            <th scope="col">OMOP table</th>
+            <th scope="col">{dense ? "Records (OMOP table)" : "OMOP table"}</th>
             {sites.map((s) => (
-              <th key={s.id} scope="col">
-                {s.name}
+              <th key={s.id} scope="col" title={s.name}>
+                {dense ? s.name.replace("Synthetic site ", "") : s.name}
               </th>
             ))}
           </tr>
@@ -137,8 +252,8 @@ function Inventory({ sites }: { sites: EvidenceSite[] }) {
         <tbody>
           {sites[0].inventory.map((t, i) => (
             <tr key={t.table}>
-              <th scope="row">
-                {t.label} <code>{t.table}</code>
+              <th scope="row" title={`OMOP table: ${t.table}`}>
+                {t.label} {!dense && <code>{t.table}</code>}
               </th>
               {sites.map((s) => (
                 <td key={s.id}>{s.inventory[i].rows}</td>
@@ -146,7 +261,7 @@ function Inventory({ sites }: { sites: EvidenceSite[] }) {
             </tr>
           ))}
           <tr className="ev-strong">
-            <th scope="row">Patients matching the question</th>
+            <th scope="row">{dense ? "Matching the question" : "Patients matching the question"}</th>
             {sites.map((s) => (
               <td key={s.id}>{s.n.display}</td>
             ))}
@@ -157,11 +272,11 @@ function Inventory({ sites }: { sites: EvidenceSite[] }) {
   );
 }
 
-function Record({ ev, pattern, modes }: { ev: Evidence; pattern: PatternView; modes: Mode[] }) {
+function Record({ ev, pattern, modes, open = true }: { ev: Evidence; pattern: PatternView; modes: Mode[]; open?: boolean }) {
   const r = ev.record!;
   const moves = pattern.steps.some((s) => s.send === "data" && (s.who === "all" || modes[0] === s.who));
   return (
-    <details className="ev-record" open>
+    <details className="ev-record" open={open}>
       <summary>
         One synthetic patient record ({r.id}){" "}
         <span className={moves ? "moved-yes" : "moved-none"}>
@@ -202,7 +317,17 @@ function Record({ ev, pattern, modes }: { ev: Evidence; pattern: PatternView; mo
   );
 }
 
-function Definition({ ev }: { ev: Evidence }) {
+function Definition({ ev, dense = false }: { ev: Evidence; dense?: boolean }) {
+  if (dense)
+    return (
+      <ul className="ev-def-list" data-testid="ev-definition">
+        {ev.definition.map((d) => (
+          <li key={d.criterion}>
+            <strong>{d.criterion}</strong> <span className="muted">· {d.domain}: {d.concept}</span>
+          </li>
+        ))}
+      </ul>
+    );
   return (
     <table className="ev-table" data-testid="ev-definition">
       <thead>
@@ -232,8 +357,29 @@ ${ev.combined.survival ? "km     <- survfit(Surv(follow_up_months, died) ~ first
 return(suppress_small(list(counts${ev.combined.survival ? ", life_table(km)" : ""}, completeness)))
 # In this demo: aggregates only; cells under 10 shown as <10.`;
 
-function TravelsOut({ pattern, ev, compact = false }: { pattern: PatternView; ev: Evidence; compact?: boolean }) {
-  const def = !compact && <Definition ev={ev} />;
+function TravelsOut({ pattern, ev, compact = false, dense = false }: { pattern: PatternView; ev: Evidence; compact?: boolean; dense?: boolean }) {
+  const def = !compact && <Definition ev={ev} dense={dense} />;
+  const code = dense ? (
+    <details className="ev-code-toggle">
+      <summary>Analysis code (pseudocode)</summary>
+      <pre className="ev-code">{ANALYSIS_CODE(ev)}</pre>
+    </details>
+  ) : (
+    <pre className="ev-code">{ANALYSIS_CODE(ev)}</pre>
+  );
+  const variables = dense ? (
+    <p className="small">
+      <strong>Variables per patient:</strong> {ev.pooled.columns.join(", ")}
+    </p>
+  ) : (
+    <p className="chips">
+      {ev.pooled.columns.map((c) => (
+        <span key={c} className="tag">
+          {c}
+        </span>
+      ))}
+    </p>
+  );
   switch (pattern.id) {
     case "federated-query":
       return compact ? <p className="small">{ev.question.join(" · ")}</p> : <>{def}</>;
@@ -249,7 +395,7 @@ function TravelsOut({ pattern, ev, compact = false }: { pattern: PatternView; ev
       ) : (
         <>
           {def}
-          <pre className="ev-code">{ANALYSIS_CODE(ev)}</pre>
+          {code}
         </>
       );
     case "federated-learning":
@@ -278,14 +424,8 @@ function TravelsOut({ pattern, ev, compact = false }: { pattern: PatternView; ev
     case "central-tre":
       return (
         <>
-          <p className="small">Variables pooled for each patient:</p>
-          <p className="chips">
-            {ev.pooled.columns.map((c) => (
-              <span key={c} className="tag">
-                {c}
-              </span>
-            ))}
-          </p>
+          {!dense && <p className="small">Variables pooled for each patient:</p>}
+          {dense ? <p className="small muted">The pooled variables are the columns of the table under What comes back.</p> : variables}
           {def}
         </>
       );
@@ -296,14 +436,8 @@ function TravelsOut({ pattern, ev, compact = false }: { pattern: PatternView; ev
             <strong>To sites that pool:</strong> a request for these variables.{" "}
             <strong>To sites that keep data in place:</strong> the analysis code.
           </p>
-          <p className="chips">
-            {ev.pooled.columns.map((c) => (
-              <span key={c} className="tag">
-                {c}
-              </span>
-            ))}
-          </p>
-          {!compact && <pre className="ev-code">{ANALYSIS_CODE(ev)}</pre>}
+          {variables}
+          {!compact && code}
         </>
       );
   }
@@ -350,13 +484,13 @@ function SiteAggregates({ s, survival }: { s: EvidenceSite; survival: boolean })
   );
 }
 
-function Combined({ ev, title, pooled = false }: { ev: Evidence; title: string; pooled?: boolean }) {
+function Combined({ ev, title, pooled = false, height = 260 }: { ev: Evidence; title: string; pooled?: boolean; height?: number }) {
   const survival = pooled ? ev.pooledSurvival : ev.combined.survival;
   return (
     <div className="ev-combined">
       <p className="ev-site-name">{title}</p>
       {survival && survival.groups.length > 0 ? (
-        <SurvivalCurves result={{ ...ev.result, survival }} height={260} />
+        <SurvivalCurves result={{ ...ev.result, survival }} height={height} />
       ) : (
         <table className="ev-table">
           <tbody>
@@ -380,6 +514,7 @@ function ComesBack({
   analysis,
   modes,
   compact = false,
+  dense = false,
 }: {
   pattern: PatternView;
   ev: Evidence;
@@ -387,7 +522,9 @@ function ComesBack({
   analysis: EvidenceSite[];
   modes: Mode[];
   compact?: boolean;
+  dense?: boolean;
 }) {
+  const chartH = dense ? 150 : 260;
   const survival = Boolean(ev.combined.survival);
   switch (pattern.id) {
     case "federated-query":
@@ -421,6 +558,21 @@ function ComesBack({
       );
 
     case "federated-analysis":
+      if (dense)
+        return (
+          <>
+            <MergedSiteTable sites={analysis} survival={survival} />
+            <Combined
+              ev={ev}
+              height={chartH}
+              title={
+                survival
+                  ? "Combined in the workspace from each data holder's monthly life tables"
+                  : "Combined in the analyst workspace from the returned tables"
+              }
+            />
+          </>
+        );
       return (
         <>
           <div className="ev-sites">
@@ -511,7 +663,7 @@ function ComesBack({
                 </tr>
               </thead>
               <tbody>
-                {(compact ? ev.pooled.rows.slice(0, 4) : ev.pooled.rows).map((r, i) => (
+                {(compact ? ev.pooled.rows.slice(0, 4) : dense ? ev.pooled.rows.slice(0, 3) : ev.pooled.rows).map((r, i) => (
                   <tr key={i}>
                     {r.map((v, j) => (
                       <td key={j}>{v}</td>
@@ -521,7 +673,7 @@ function ComesBack({
               </tbody>
             </table>
           </div>
-          {!compact && <Combined ev={ev} pooled title="Out of the TRE, as approved for export: aggregate results" />}
+          {!compact && <Combined ev={ev} pooled height={chartH} title="Out of the TRE, as approved for export: aggregate results" />}
         </>
       );
 
@@ -556,7 +708,7 @@ function ComesBack({
               ))}
             </tbody>
           </table>
-          {!compact && <Combined ev={ev} title="One study, combined inside the TRE" />}
+          {!compact && <Combined ev={ev} height={chartH} title="One study, combined inside the TRE" />}
         </>
       );
     }

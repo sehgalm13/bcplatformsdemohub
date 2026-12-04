@@ -146,19 +146,25 @@ test("data access patterns show what crosses each data holder's boundary", async
   await expect(ex.getByTestId("pattern-moved")).toContainText("from 3 of 4");
   await expect(ex.getByTestId("pattern-products")).toContainText("Claim pending approval");
 
-  // Side-by-side comparison, products from the capabilities file only.
+  // Side-by-side comparison, one click away; products from the capabilities file only.
+  await page.getByRole("button", { name: "Compare all patterns" }).click();
   await expect(page.getByTestId("pattern-compare").locator("tbody tr")).toHaveCount(5);
+  await page.getByRole("button", { name: "Back to the walkthrough" }).click();
+  await expect(ex.getByTestId("pattern-caption")).toBeVisible();
 });
 
 test("the evidence view shows the hospital data, what travels out and what comes back", async ({ page }) => {
   await signIn(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/patterns");
-  const ev = page.getByTestId("evidence-panel");
-  await expect(ev.getByTestId("synthetic-label")).toBeVisible();
+  // One screen: walkthrough, data, analysis and results without scrolling the page.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+  const ev = page.getByTestId("pattern-explorer");
+  await expect(ev.getByTestId("synthetic-label").first()).toBeVisible();
   // 1. Inside each data holder: OMOP tables and one synthetic record.
-  await expect(ev.getByTestId("ev-inventory")).toContainText("condition_occurrence");
-  await expect(ev.getByText(/One synthetic patient record \(SYN-\d+\)/)).toBeVisible();
-  await expect(ev.getByText("in this pattern, the record stays at the data holder")).toBeVisible();
+  await expect(ev.getByTestId("ev-inventory").locator('th[title="OMOP table: condition_occurrence"]')).toContainText("Diagnoses");
+  await expect(page.getByText(/One synthetic patient record \(SYN-\d+\)/)).toBeVisible();
+  await expect(page.getByText("in this pattern, the record stays at the data holder")).toBeVisible();
   // 2. The cohort definition with OMOP domains; 3. counts per data holder.
   await expect(ev.getByTestId("ev-definition")).toContainText("Measurement");
   await expect(ev.getByTestId("ev-counts")).toContainText("<10");
@@ -173,8 +179,8 @@ test("the evidence view shows the hospital data, what travels out and what comes
   await expect(ev.getByTestId("ev-model")).toContainText("Combined model (weighted average)");
   // Centralised TRE: pooled patient-level rows, then aggregate results only.
   await page.getByRole("tab", { name: /Centralised TRE/ }).click();
-  await expect(ev.getByTestId("ev-pooled").locator("tbody tr")).toHaveCount(6);
-  await expect(ev.getByText("in this pattern, a record like this moves into the TRE")).toBeVisible();
+  await expect(ev.getByTestId("ev-pooled").locator("tbody tr")).toHaveCount(3);
+  await expect(page.getByText("in this pattern, a record like this moves into the TRE")).toBeVisible();
   // 4. Evidence questions for pharma, by persona.
   await expect(ev.getByTestId("ev-supports")).toContainText("HEOR / RWE");
 });
