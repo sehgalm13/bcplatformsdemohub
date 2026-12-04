@@ -46,7 +46,7 @@ onBeforeUnmount(() => window.removeEventListener("message", onReady));
 <template>
   <div v-if="hosted" class="hub-chart-wrap">
     <iframe ref="frame" :src="src" class="hub-chart" :style="{ height: height ?? '340px' }" loading="lazy" />
-    <a class="hub-open" :href="simulatorHref" target="_blank" rel="noopener" :title="chart === 'patterns' || chart === 'evidence' ? 'Open the data access patterns page in the hub' : 'Open this question in the simulator, to change criteria live'">{{ chart === "patterns" || chart === "evidence" ? "Open in hub ↗" : "Open in simulator ↗" }}</a>
+    <a :class="['hub-open', { 'hub-open-top': chart === 'patterns' || chart === 'evidence' }]" :href="simulatorHref" target="_blank" rel="noopener" :title="chart === 'patterns' || chart === 'evidence' ? 'Open the data access patterns page in the hub' : 'Open this question in the simulator, to change criteria live'">{{ chart === "patterns" || chart === "evidence" ? "Open in hub ↗" : "Open in simulator ↗" }}</a>
   </div>
   <div v-else class="hub-chart hub-chart-placeholder" :style="{ height: height ?? '340px' }">
     Live chart ({{ chart }}). Open this deck from the Demo Hub's Slides page to see it.

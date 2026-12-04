@@ -195,6 +195,8 @@
   border: 1px solid var(--bc-color-border); border-radius: 999px; padding: 0.1rem 0.6rem;
   opacity: 0.85;
 }
+/* Pattern and evidence frames fill the slide to the bottom: put the link above the frame. */
+.hub-open-top { top: -1.5rem; bottom: auto; }
 .hub-open:hover { opacity: 1; border-color: var(--bc-color-accent); }
 
 /* Keep captions clear of the slide navigation control at the bottom right */

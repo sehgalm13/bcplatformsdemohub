@@ -9,7 +9,7 @@ priorities:
   - Clear benefits for the hospital's research
   - A light load on hospital IT
 nextStep:
-  description: Data partnership assessment with Example University Hospital.
+  description: Data partnership assessment with Example University Hospital
   owners:
     - BC Platforms partnerships lead (name TBD)
     - Example University Hospital research director (name TBD)
@@ -53,135 +53,116 @@ eyebrow: What we heard
 
 ---
 layout: default
-class: payoff
-heading: How a research question reaches sites
+class: patterns
+heading: Only a count leaves your hospital
 eyebrow: The answer first
-caption: An example question about adults with type 2 diabetes.
+pattern: federated-query
+you: true
+clicks: 4
 ---
 
 <p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="payoff" :query="$frontmatter.chart_query" height="345px" />
-
-<p class="caption">Sites and countries are synthetic, not the partner network. {{ $frontmatter.caption }}</p>
+<HubChart chart="patterns" :query="'pattern=' + $frontmatter.pattern + ($frontmatter.you ? '&you=1' : '')" :step="$clicks" height="390px" />
 
 <!--
-**Say:** This is what happens when a researcher asks a feasibility question across sites.
+**Say:** Let us start with the end result: what a research question looks like when it reaches your hospital.
 
 **Show:**
-- Point at the label: illustrative, synthetic data. These are not real hospitals.
-- Explain that each circle is a site that received the same question.
-- Point at a hollow circle: small counts are hidden to reduce the risk of re-identification.
+- Click: the question goes out to every data holder, yours included.
+- Click: your hospital counts its own patients, inside its own boundary.
+- Click: only the count comes back. Counts from 1 to 9 leave as <10.
+- Click: the portal adds up the counts. Point at the counter: no patient record has left a data holder.
 
-**Ask:** Would your clinicians want to see questions like this?
+**Ask:** Is this the kind of question your clinicians would want to answer?
 
 **If asked:**
-- *Are these real hospitals?* No. Sites and countries here are synthetic.
-- *Would researchers see our patient records?* No. Partners keep ownership; data is accessed, never physically shared.
+- *Are these real hospitals?* No. Every site and number here is synthetic.
+- *Who sees our count?* We will confirm in writing who sees each count and how it is approved.
 
-**Next:** That leads to your DPO's first question: where does the data go?
+**Next:** Your DPO's next question: what else could cross that boundary?
 -->
 
 ---
 layout: default
-class: trust
-heading: Partners keep ownership of their data
+class: evidence
+heading: What crosses your hospital's boundary
 eyebrow: Trust
-asker: A life-science research team
+pattern: federated-analysis
+you: true
 ---
 
 <p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
 
 # {{ $frontmatter.heading }}
 
-<div class="fed">
-  <div class="fed-node fed-you">{{ $frontmatter.asker ?? "Your research team" }}<span>asks the question</span></div>
-  <div class="fed-flow">
-    <div class="fed-arrow">query travels →</div>
-    <div class="fed-arrow back">← results return</div>
-  </div>
-  <div class="fed-sites">
-    <div class="fed-node">Partner site<span>data stays here</span></div>
-    <div class="fed-node">Partner site<span>data stays here</span></div>
-    <div class="fed-node">Partner site<span>data stays here</span></div>
-  </div>
-</div>
-
-<p class="statement">Partners keep ownership; data is accessed, never physically shared.</p>
+<HubChart chart="evidence" :query="'pattern=' + ($frontmatter.pattern ?? 'federated-query') + ($frontmatter.you ? '&you=1' : '')" height="390px" />
 
 <!--
-**Say:** This is the core of the model, and the DPO's slide.
+**Say:** For an analysis, the code comes to your data. Only aggregate tables leave.
 
 **Show:**
-- Follow the arrows: the query travels to the hospital, results return.
-- Read the statement at the bottom. It is our approved wording.
+- Left: the cohort definition and the analysis code the hospital receives.
+- Right: the tables your hospital would send back: patients by treatment, survival and data completeness.
+- Point at the withheld cells: groups with fewer than ten patients are not released.
 
-**Ask:** What would your DPO need in writing about this model?
+**Ask:** Which of these tables would your DPO want to review before release?
 
 **If asked:**
-- *Who approves which queries run on our data?* We will confirm the approval model for partners in writing.
-- *Which legal basis applies?* We will confirm who holds the legal basis in writing. It is also on the limits slide.
+- *Who decides what is released?* The hospital. We will confirm the approval steps in writing.
+- *Could the code ask for patient rows?* In this pattern the code returns aggregate tables only. We will confirm the technical controls in writing.
 
-**Next:** Next, how the DPO can see what ran on the hospital's data.
+**Next:** Some studies pool data. Your rules decide whether your hospital takes part that way.
 -->
 
 ---
 layout: default
-class: proof
-heading: Audit logging and lineage in BC Mosaic
+class: patterns
+heading: Your rules decide what leaves your hospital
 eyebrow: For your DPO
+pattern: federated-tre
+you: true
+clicks: 7
 ---
 
 <p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
 
 # {{ $frontmatter.heading }}
 
-<div class="audit">
-  <div class="audit-row audit-head"><span>Who</span><span>Action</span><span>Data</span><span>Outcome</span></div>
-  <div class="audit-row"><span>Analyst</span><span>Cohort defined</span><span>Harmonized cohort tables</span><span>Logged</span></div>
-  <div class="audit-row"><span>Analyst</span><span>Feasibility counts</span><span>All target sites</span><span>Logged</span></div>
-  <div class="audit-row"><span>Data steward</span><span>Roles assigned</span><span>Workspace</span><span>Logged</span></div>
-  <div class="audit-row"><span>Biostatistician</span><span>Outcome analysis</span><span>Cohort, outcomes</span><span>Lineage recorded</span></div>
-</div>
-
-<p class="label-synthetic">Illustrative (synthetic data)</p>
-
-<div class="chips-row">
-  <span class="cap-chip">Audit logging and lineage</span>
-  <span class="cap-chip">Role-based access</span>
-  <span class="cap-chip">Secure research workspaces</span>
-</div>
+<HubChart chart="patterns" :query="'pattern=' + $frontmatter.pattern + ($frontmatter.you ? '&you=1' : '')" :step="$clicks" height="390px" />
 
 <!--
-**Say:** Here is what audit logging and lineage look like in BC Mosaic.
+**Say:** In a federated TRE, each data holder sets its own rule: pool data, or keep data in place and run code.
 
 **Show:**
-- Read one row across: who, what action, on which data, the outcome.
-- Point at the label: an illustrative mock-up with synthetic entries.
+- Step through the seven steps with your hospital set to pool data.
+- Click the rule under Your hospital to switch it to code only, then press Next in the chart to replay.
+- Point at the counter and the boundary: your hospital's records no longer leave; only aggregates do.
 
-**Ask:** Who at the hospital would review this trail?
+**Ask:** Which rule would your DPO choose by default?
 
 **If asked:**
-- *Can the hospital see this audit trail?* We will confirm what partners can see, and how, in writing.
+- *Can we change our rule later?* We will confirm in writing how a partner changes its rule.
+- *Who can see pooled records?* Approved analysts, inside the TRE. We will confirm the approval model in writing.
 
-**Next:** Now the research office's question: what would the hospital gain?
+**Next:** Now the research office's question: what research would the hospital take part in?
 -->
 
 ---
 layout: default
 class: proof
-heading: What the hospital could gain
+heading: The research your data can take part in
 eyebrow: For research leadership
 chart_query: indication=t2d
 values:
-  - title: Research collaborations
-    text: How partners take part in studies that use their data.
-  - title: Visibility
-    text: How partner sites are presented to research sponsors.
-  - title: Return for the hospital
-    text: The partner model and what partners receive.
+  - title: Feasibility and site selection
+    text: Sponsors ask how many patients match a study, and where. Your hospital answers with a count.
+  - title: Treatment patterns and outcomes
+    text: Studies combine the aggregate tables each site returns to describe routine care and survival.
+  - title: Prediction models
+    text: Models train at each site, and only the model weights leave.
 ---
 
 <p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
@@ -196,61 +177,42 @@ values:
 </div>
 
 <!--
-**Say:** These are the three areas the research office asked about. Our written terms will cover each one.
+**Say:** These are the kinds of studies partner data supports. Each one uses a pattern you have just seen.
 
 **Show:**
-- Point at the pending tags: say plainly that these terms come in writing.
-- Use the map to show how one question reaches sites (synthetic example).
+- Read the three study types; link each to the count, the aggregate tables or the model weights.
+- Use the map: one feasibility question reaching synthetic sites in six countries.
 
-**Ask:** Which of these three matters most to the research office?
+**Ask:** Which of these fits your clinicians' research interests?
 
 **If asked:**
 - *How many studies would use our data?* We cannot promise a number. We cover that on the limits slide.
-- *Would the hospital be paid?* The partner model is part of the written terms. We will not quote it before it is approved.
+- *Would the hospital be paid?* The partner model is part of the written terms. We will confirm it in writing.
 
-**Next:** Your IT team's question is next: what does joining involve?
+**Next:** Your IT team's question is next: what does this mean for your systems?
 -->
 
 ---
 layout: default
-class: proof
-heading: From your source systems to federated access
+class: evidence
+heading: Your data stays on your systems
 eyebrow: For hospital IT
-steps:
-  - title: Assess
-    text: Map your source systems and the data they hold.
-  - title: Harmonize
-    text: Your data is mapped to OMOP.
-  - title: Connect
-    text: Federated access only. Partners keep ownership; data is accessed, never physically shared.
-  - title: Operate
-    text: The support model and the ongoing effort for hospital IT.
 ---
 
 <p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
 
 # {{ $frontmatter.heading }}
 
-<div class="flow">
-  <div class="flow-step" v-for="(s, i) in $frontmatter.steps" :key="s.title">
-    <span class="flow-n">{{ s.title }}</span>
-    <span>{{ s.text }}</span>
-  </div>
-</div>
-
-<div class="chips-row">
-  <span class="cap-chip">Harmonization to OMOP and other standards</span>
-  <span class="cap-chip">Federated access to partner data</span>
-</div>
+<HubChart chart="evidence" query="view=inside&pattern=federated-analysis" height="410px" />
 
 <!--
-**Say:** Joining has four steps. Two of them we will confirm in writing.
+**Say:** This is what your data looks like once harmonized to OMOP, and what runs on it.
 
 **Show:**
-- Walk assess, harmonize, connect and operate.
-- Point at the pending tags on harmonize and operate.
+- Left: the OMOP tables at a synthetic site, and one patient's record across them.
+- Right: the analysis code that comes to the data. Only the released tables leave.
 
-**Ask:** Which source systems would we start with?
+**Ask:** Which of your source systems hold these data today?
 
 **If asked:**
 - *How much IT time does this take?* We do not estimate effort before the assessment. It is the first thing the assessment answers.
@@ -343,21 +305,69 @@ steps:
 
 ---
 layout: default
-class: patterns
-heading: How data moves, and where it stays
+class: proof
+heading: Audit logging and lineage in BC Mosaic
 eyebrow: Appendix
-pattern: federated-tre
-clicks: 7
 ---
 
 <p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="patterns" :query="'pattern=' + $frontmatter.pattern" :step="$clicks" height="390px" />
+<div class="audit">
+  <div class="audit-row audit-head"><span>Who</span><span>Action</span><span>Data</span><span>Outcome</span></div>
+  <div class="audit-row"><span>Analyst</span><span>Cohort defined</span><span>Harmonized cohort tables</span><span>Logged</span></div>
+  <div class="audit-row"><span>Analyst</span><span>Feasibility counts</span><span>All target sites</span><span>Logged</span></div>
+  <div class="audit-row"><span>Data steward</span><span>Roles assigned</span><span>Workspace</span><span>Logged</span></div>
+  <div class="audit-row"><span>Biostatistician</span><span>Outcome analysis</span><span>Cohort, outcomes</span><span>Lineage recorded</span></div>
+</div>
+
+<p class="label-synthetic">Illustrative (synthetic data)</p>
+
+<div class="chips-row">
+  <span class="cap-chip">Audit logging and lineage</span>
+  <span class="cap-chip">Role-based access</span>
+  <span class="cap-chip">Secure research workspaces</span>
+</div>
 
 <!--
-Only if asked where the data goes. Each click is one step; the tabs switch between the patterns. Watch the boundary around each data holder: in federated queries, analysis and learning, no patient record crosses it. In the TRE patterns, records cross only where the data holder's rules permit pooling. Which pattern applies depends on each data holder's governance.
+Only if the DPO asks how use of the data is recorded. The entries are a synthetic mock-up.
+-->
+
+---
+layout: default
+class: proof
+heading: From your source systems to federated access
+eyebrow: Appendix
+steps:
+  - title: Assess
+    text: Map your source systems and the data they hold.
+  - title: Harmonize
+    text: Your data is mapped to OMOP.
+  - title: Connect
+    text: Federated access only. Partners keep ownership; data is accessed, never physically shared.
+  - title: Operate
+    text: The support model and the ongoing effort for hospital IT.
+---
+
+<p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
+
+# {{ $frontmatter.heading }}
+
+<div class="flow">
+  <div class="flow-step" v-for="(s, i) in $frontmatter.steps" :key="s.title">
+    <span class="flow-n">{{ s.title }}</span>
+    <span>{{ s.text }}</span>
+  </div>
+</div>
+
+<div class="chips-row">
+  <span class="cap-chip">Harmonization to OMOP and other standards</span>
+  <span class="cap-chip">Federated access to partner data</span>
+</div>
+
+<!--
+Only if IT asks for the steps to join. No effort or timeline estimates until they are confirmed.
 -->
 
 ---
@@ -372,7 +382,7 @@ pattern: federated-tre
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="evidence" :query="'pattern=' + ($frontmatter.pattern ?? 'federated-query')" height="390px" />
+<HubChart chart="evidence" :query="'pattern=' + ($frontmatter.pattern ?? 'federated-query') + ($frontmatter.you ? '&you=1' : '')" height="390px" />
 
 <!--
 Only if asked what the analysis returns. Left, what goes to each data holder; right, what comes back, computed live on synthetic data. Open in hub for the full view, including the synthetic OMOP data each analysis runs on and the evidence questions it answers.

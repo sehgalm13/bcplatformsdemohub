@@ -56,69 +56,86 @@ agenda:
       transition: "First, what a researcher's question looks like when it reaches partner sites."
 
   - id: payoff
-    title: How a research question reaches sites (synthetic example)
-    heading: How a research question reaches sites
+    title: A research question reaches your hospital (synthetic example)
+    heading: Only a count leaves your hospital
     kind: payoff
     minutes: 4
-    module: modules/catalyst/feasibility-payoff.md
+    module: modules/network/access-patterns.md
     slide:
-      caption: An example question about adults with type 2 diabetes.
-    talk_track: Show how one question returns counts per site, with the synthetic label explained.
+      pattern: federated-query
+      you: true
+    talk_track: >-
+      Click through the four steps. "Your hospital" is a synthetic stand-in for this hospital;
+      every site and number on the slide is synthetic.
     demo:
-      say: "This is what happens when a researcher asks a feasibility question across sites."
+      say: "Let us start with the end result: what a research question looks like when it reaches your hospital."
       show:
-        - "Point at the label: illustrative, synthetic data. These are not real hospitals."
-        - "Explain that each circle is a site that received the same question."
-        - "Point at a hollow circle: small counts are hidden to reduce the risk of re-identification."
-      ask: "Would your clinicians want to see questions like this?"
+        - "Click: the question goes out to every data holder, yours included."
+        - "Click: your hospital counts its own patients, inside its own boundary."
+        - "Click: only the count comes back. Counts from 1 to 9 leave as <10."
+        - "Click: the portal adds up the counts. Point at the counter: no patient record has left a data holder."
+      ask: "Is this the kind of question your clinicians would want to answer?"
       if_asked:
         - q: "Are these real hospitals?"
-          a: "No. Sites and countries here are synthetic."
-        - q: "Would researchers see our patient records?"
-          a: "No. Partners keep ownership; data is accessed, never physically shared."
-      transition: "That leads to your DPO's first question: where does the data go?"
+          a: "No. Every site and number here is synthetic."
+        - q: "Who sees our count?"
+          a: "We will confirm in writing who sees each count and how it is approved."
+      transition: "Your DPO's next question: what else could cross that boundary?"
 
   - id: trust
-    title: Partners keep ownership of their data
+    title: What crosses your hospital's boundary
+    heading: What crosses your hospital's boundary
     kind: trust
     minutes: 4
-    module: modules/network/federation.md
+    module: modules/network/evidence-returned.md
     slide:
-      asker: A life-science research team
-    talk_track: This is the DPO's slide. Keep to how federation works; do not improvise.
+      pattern: federated-analysis
+      you: true
+    talk_track: Left, what the hospital receives; right, the aggregate tables it sends back. No patient rows.
     demo:
-      say: "This is the core of the model, and the DPO's slide."
+      say: "For an analysis, the code comes to your data. Only aggregate tables leave."
       show:
-        - "Follow the arrows: the query travels to the hospital, results return."
-        - "Read the statement at the bottom. It is our approved wording."
-      ask: "What would your DPO need in writing about this model?"
+        - "Left: the cohort definition and the analysis code the hospital receives."
+        - "Right: the tables your hospital would send back: patients by treatment, survival and data completeness."
+        - "Point at the withheld cells: groups with fewer than ten patients are not released."
+      ask: "Which of these tables would your DPO want to review before release?"
       if_asked:
-        - q: "Who approves which queries run on our data?"
-          a: "We will confirm the approval model for partners in writing."
-        - q: "Which legal basis applies?"
-          a: "We will confirm who holds the legal basis in writing. It is also on the limits slide."
-      transition: "Next, how the DPO can see what ran on the hospital's data."
+        - q: "Who decides what is released?"
+          a: "The hospital. We will confirm the approval steps in writing."
+        - q: "Could the code ask for patient rows?"
+          a: "In this pattern the code returns aggregate tables only. We will confirm the technical controls in writing."
+      transition: "Some studies pool data. Your rules decide whether your hospital takes part that way."
 
   - id: dpo-proof
-    title: Audit logging and lineage in BC Mosaic
+    title: Your rules decide what leaves your hospital
+    heading: Your rules decide what leaves your hospital
     kind: proof
     persona: partner-dpo
-    minutes: 5
-    module: modules/mosaic/audit-lineage.md
-    talk_track: Show the audit trail, then say what still needs to be confirmed in writing.
+    minutes: 6
+    module: modules/network/access-patterns.md
+    slide:
+      pattern: federated-tre
+      you: true
+    talk_track: >-
+      Step through once with your hospital set to pool data. Then switch its rule to code only and
+      replay: its records stay in place, and only aggregate results leave.
     demo:
-      say: "Here is what audit logging and lineage look like in BC Mosaic."
+      say: "In a federated TRE, each data holder sets its own rule: pool data, or keep data in place and run code."
       show:
-        - "Read one row across: who, what action, on which data, the outcome."
-        - "Point at the label: an illustrative mock-up with synthetic entries."
-      ask: "Who at the hospital would review this trail?"
+        - "Step through the seven steps with your hospital set to pool data."
+        - "Click the rule under Your hospital to switch it to code only, then press Next in the chart to replay."
+        - "Point at the counter and the boundary: your hospital's records no longer leave; only aggregates do."
+      ask: "Which rule would your DPO choose by default?"
       if_asked:
-        - q: "Can the hospital see this audit trail?"
-          a: "We will confirm what partners can see, and how, in writing."
-      transition: "Now the research office's question: what would the hospital gain?"
+        - q: "Can we change our rule later?"
+          a: "We will confirm in writing how a partner changes its rule."
+        - q: "Who can see pooled records?"
+          a: "Approved analysts, inside the TRE. We will confirm the approval model in writing."
+      transition: "Now the research office's question: what research would the hospital take part in?"
 
   - id: research-proof
-    title: What the hospital could gain
+    title: The research your data can take part in
+    heading: The research your data can take part in
     kind: proof
     persona: partner-research
     minutes: 6
@@ -126,42 +143,37 @@ agenda:
     slide:
       chart_query: indication=t2d
       values:
-        - { title: "Research collaborations", text: "How partners take part in studies that use their data." }
-        - { title: "Visibility", text: "How partner sites are presented to research sponsors." }
-        - { title: "Return for the hospital", text: "The partner model and what partners receive." }
-    talk_track: Every card is still pending approval. Do not improvise terms or numbers.
+        - { title: "Feasibility and site selection", text: "Sponsors ask how many patients match a study, and where. Your hospital answers with a count." }
+        - { title: "Treatment patterns and outcomes", text: "Studies combine the aggregate tables each site returns to describe routine care and survival." }
+        - { title: "Prediction models", text: "Models train at each site, and only the model weights leave." }
+    talk_track: Tie each study type to the pattern just shown. Do not quote study volumes or terms.
     demo:
-      say: "These are the three areas the research office asked about. Our written terms will cover each one."
+      say: "These are the kinds of studies partner data supports. Each one uses a pattern you have just seen."
       show:
-        - "Point at the pending tags: say plainly that these terms come in writing."
-        - "Use the map to show how one question reaches sites (synthetic example)."
-      ask: "Which of these three matters most to the research office?"
+        - "Read the three study types; link each to the count, the aggregate tables or the model weights."
+        - "Use the map: one feasibility question reaching synthetic sites in six countries."
+      ask: "Which of these fits your clinicians' research interests?"
       if_asked:
         - q: "How many studies would use our data?"
           a: "We cannot promise a number. We cover that on the limits slide."
         - q: "Would the hospital be paid?"
-          a: "The partner model is part of the written terms. We will not quote it before it is approved."
-      transition: "Your IT team's question is next: what does joining involve?"
+          a: "The partner model is part of the written terms. We will confirm it in writing."
+      transition: "Your IT team's question is next: what does this mean for your systems?"
 
   - id: it-proof
-    title: From your source systems to federated access
+    title: Your data stays on your systems, harmonized to OMOP
+    heading: Your data stays on your systems
     kind: proof
     persona: partner-it
     minutes: 5
-    module: modules/unify/partner-onboarding.md
-    slide:
-      steps:
-        - { title: "Assess", text: "Map your source systems and the data they hold." }
-        - { title: "Harmonize", text: "Your data is mapped to OMOP." }
-        - { title: "Connect", text: "Federated access only. Partners keep ownership; data is accessed, never physically shared." }
-        - { title: "Operate", text: "The support model and the ongoing effort for hospital IT." }
-    talk_track: Walk one step at a time. No effort or timeline estimates until they are confirmed.
+    module: modules/unify/data-at-site.md
+    talk_track: Walk from the OMOP tables to one record, then to the code that runs on them. No effort estimates.
     demo:
-      say: "Joining has four steps. Two of them we will confirm in writing."
+      say: "This is what your data looks like once harmonized to OMOP, and what runs on it."
       show:
-        - "Walk assess, harmonize, connect and operate."
-        - "Point at the pending tags on harmonize and operate."
-      ask: "Which source systems would we start with?"
+        - "Left: the OMOP tables at a synthetic site, and one patient's record across them."
+        - "Right: the analysis code that comes to the data. Only the released tables leave."
+      ask: "Which of your source systems hold these data today?"
       if_asked:
         - q: "How much IT time does this take?"
           a: "We do not estimate effort before the assessment. It is the first thing the assessment answers."
@@ -214,19 +226,27 @@ agenda:
         - q: "Can we stop after the assessment?"
           a: "We will confirm each exit point in the written terms."
 
-  - id: data-access-patterns
-    title: Your rules decide what leaves your hospital (appendix)
+  - id: audit
+    title: Audit logging and lineage (appendix)
+    heading: Audit logging and lineage in BC Mosaic
     kind: appendix
     minutes: 0
-    module: modules/network/access-patterns.md
-    heading: How data moves, and where it stays
+    module: modules/mosaic/audit-lineage.md
+    talk_track: Only if the DPO asks how use of the data is recorded. The entries are a synthetic mock-up.
+
+  - id: onboarding
+    title: From your source systems to federated access (appendix)
+    heading: From your source systems to federated access
+    kind: appendix
+    minutes: 0
+    module: modules/unify/partner-onboarding.md
     slide:
-      pattern: federated-tre
-    talk_track: >-
-      Only if asked where the data goes. Each click is one step; the tabs switch between the
-      patterns. Watch the boundary around each data holder: in federated queries, analysis and
-      learning, no patient record crosses it. In the TRE patterns, records cross only where the
-      data holder's rules permit pooling. Which pattern applies depends on each data holder's governance.
+      steps:
+        - { title: "Assess", text: "Map your source systems and the data they hold." }
+        - { title: "Harmonize", text: "Your data is mapped to OMOP." }
+        - { title: "Connect", text: "Federated access only. Partners keep ownership; data is accessed, never physically shared." }
+        - { title: "Operate", text: "The support model and the ongoing effort for hospital IT." }
+    talk_track: Only if IT asks for the steps to join. No effort or timeline estimates until they are confirmed.
 
   - id: evidence-returned
     title: What comes back (appendix)
@@ -242,7 +262,7 @@ agenda:
       synthetic OMOP data each analysis runs on and the evidence questions it answers.
 
 next_step:
-  description: Data partnership assessment with Example University Hospital.
+  description: Data partnership assessment with Example University Hospital
   owners:
     - BC Platforms partnerships lead (name TBD)
     - Example University Hospital research director (name TBD)
@@ -251,7 +271,7 @@ next_step:
 prep_checklist:
   - Ask the DPO for their conditions in writing before the meeting
   - Open the deck from the Slides page and click through it once
-  - Rehearse the partner-value slide so that nothing is improvised
+  - Rehearse switching your hospital's rule on the DPO slide
   - Rehearse the limits slide with someone playing the DPO
   - Draft the account page from the leave-behind below
 
@@ -260,8 +280,9 @@ leave_behind:
   summary: >-
     Example University Hospital wants its clinicians to take part in more
     international research, while patient-level data stays in the hospital. We showed
-    how a research question reaches partner sites, how federation keeps data with
-    partners, the steps to join, and what joining does not change. The partnership
+    how a research question reaches the hospital and only a count leaves, what crosses
+    the hospital's boundary in an analysis, how the hospital's own rules decide whether its
+    data is pooled, the research partner data supports, and what joining does not change. The partnership
     terms follow in writing.
   next_steps:
     - { action: "Data partnership assessment proposal with written terms", owner: "BC Platforms partnerships lead", date: "TBD" }

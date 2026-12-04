@@ -28,12 +28,15 @@ export function EvidencePanel({
   modes,
   phase,
   compact = false,
+  you = false,
 }: {
   pattern: PatternView;
   ev: Evidence;
   modes: Mode[];
   phase: Phase;
   compact?: boolean;
+  /** Partner meetings: the first site is shown as "Your hospital" (a synthetic stand-in). */
+  you?: boolean;
 }) {
   const sites = nodeSites(pattern, ev);
   const analysis = pattern.id === "federated-tre" ? ev.sites.slice(0, 4) : ev.sites.slice(0, 3);
@@ -60,7 +63,14 @@ export function EvidencePanel({
           {pattern.id === "federated-tre" ? (
             <HybridBack pattern={pattern} ev={ev} modes={modes} step={-1} chartH={150} compact />
           ) : (
-            <ComesBack pattern={pattern} ev={ev} sites={sites} analysis={analysis} modes={modes} compact />
+            <ComesBack
+            pattern={pattern}
+            ev={ev}
+            sites={sites}
+            analysis={you ? analysis.map((x, i) => (i === 0 ? { ...x, name: `Your hospital (synthetic example ${x.name.replace("Synthetic site ", "")})` } : x)) : analysis}
+            modes={modes}
+            compact
+          />
           )}
           <p className="small muted">Sites are synthetic, not the partner network.</p>
         </section>
@@ -123,6 +133,73 @@ export function EvidencePanel({
           </ul>
         </section>
       </div>
+    </div>
+  );
+}
+
+/**
+ * For hospital IT (partner meetings, on a slide): the hospital's data once harmonized to OMOP,
+ * one patient record, and the code that runs on it. The first site stands in for the hospital.
+ */
+export function InsideCompact({ ev }: { ev: Evidence }) {
+  const site = ev.sites[0];
+  if (!site || !ev.record) return <p className="small">No synthetic site has enough patients for this question.</p>;
+  return (
+    <div className="ev ev-compact ev-inside-compact" data-testid="evidence-inside">
+      <section className="ev-section card">
+        <div className="chart-head">
+          <h3>Your data in OMOP</h3>
+          <SyntheticLabel />
+        </div>
+        <p className="small muted">Synthetic example: {site.name}. It stays on the hospital&apos;s systems.</p>
+        <table className="ev-table ev-nowrap-first" data-testid="ev-inventory">
+          <thead>
+            <tr>
+              <th scope="col">OMOP table</th>
+              <th scope="col">Records</th>
+            </tr>
+          </thead>
+          <tbody>
+            {site.inventory.map((t) => (
+              <tr key={t.table}>
+                <td>
+                  <code>{t.table}</code> <span className="muted">{t.label.toLowerCase()}</span>
+                </td>
+                <td>{t.rows}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="ev-site-name">One patient&apos;s record ({ev.record.id})</p>
+        <table className="ev-table ev-nowrap-first">
+          <tbody>
+            {ev.record.events.slice(0, 4).map((e, i) => (
+              <tr key={i}>
+                <td>{e.date}</td>
+                <td>
+                  <code>{e.table}</code>
+                </td>
+                <td>
+                  {e.what}
+                  {e.value && <span className="muted"> · {e.value}</span>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <section className="ev-section card">
+        <h3>What runs on your systems</h3>
+        <p className="small">The analysis code comes to the data, as pseudocode:</p>
+        <pre className="ev-code">{CODE_ONLY(ANALYSIS_CODE(ev))}</pre>
+        <h3>What leaves your hospital</h3>
+        <ul className="ev-leaves small">
+          <li>Patients by first-line treatment; counts from 1 to 9 leave as &quot;&lt;10&quot;</li>
+          <li>Monthly life tables, only for treatment groups with 10 or more patients with mortality data</li>
+          <li>Data completeness: the share of patients with each data type</li>
+          <li>No patient-level records</li>
+        </ul>
+      </section>
     </div>
   );
 }
@@ -658,6 +735,14 @@ function Definition({ ev, dense = false }: { ev: Evidence; dense?: boolean }) {
     </table>
   );
 }
+
+/** The pseudocode without its comments, for narrow panels. */
+const CODE_ONLY = (code: string) =>
+  code
+    .split("\n")
+    .filter((l) => !l.startsWith("#"))
+    .map((l) => l.replace(/\s+#.*$/, ""))
+    .join("\n");
 
 const ANALYSIS_CODE = (ev: Evidence) => `# Pseudocode of the analysis sent to each data holder. It runs on the
 # data holder's own OMOP tables; only the released tables leave the site.

@@ -34,6 +34,6 @@ test("pattern slides get one click per step", () => {
   const s = loadStorylines(root).find((x) => x.id === "supply-side-partner")!;
   const deck = assembleDeck(s, { root, countries: loadSyntheticConfig(root).countries });
   const hybrid = file.patterns.find((p) => p.id === "federated-tre")!;
-  assert.match(deck, new RegExp(`pattern: federated-tre\\nclicks: ${hybrid.steps.length}\\n`));
+  assert.match(deck, new RegExp(`pattern: federated-tre\\n(you: true\\n)?clicks: ${hybrid.steps.length}\\n`));
   assert.doesNotMatch(deck, /pattern_clicks/);
 });

@@ -50,7 +50,14 @@ export function PatternExplorer({
   initial,
   embed = false,
   compare,
-}: PatternsProps & { initial?: string; embed?: boolean; compare?: React.ReactNode }) {
+  you = false,
+}: PatternsProps & {
+  initial?: string;
+  embed?: boolean;
+  compare?: React.ReactNode;
+  /** Partner meetings: the first data holder is the hospital in the room (a synthetic stand-in). */
+  you?: boolean;
+}) {
   const [comparing, setComparing] = useState(false);
   const router = useRouter();
   const [loading, startTransition] = useTransition();
@@ -169,7 +176,7 @@ export function PatternExplorer({
     </div>
   );
   const diagram = (
-    <Diagram pattern={pattern} modes={modes} step={step} t={t} counts={fq} siteNames={siteNames} onToggle={(i) => {
+    <Diagram pattern={pattern} modes={modes} step={step} t={t} counts={fq} siteNames={siteNames} you={you} onToggle={(i) => {
       setModes((m) => m.map((x, k) => (k === i ? (x === "pooled" ? "code" : "pooled") : x)));
       setStep(-1);
       setT(1);
@@ -234,8 +241,8 @@ export function PatternExplorer({
   // In a slide: the diagram only, driven by the deck.
   if (embed) {
     return (
-      <div className="pattern pattern-embed" data-testid="pattern-explorer">
-        {tabs}
+      <div className={`pattern pattern-embed ${you ? "pattern-you" : ""}`} data-testid="pattern-explorer">
+        {!you && tabs}
         <div className="pattern-head">
           <div>
             <h2 className="pattern-title">{pattern.title}</h2>
@@ -409,6 +416,7 @@ function Diagram({
   siteNames,
   onToggle,
   tight = false,
+  you = false,
 }: {
   pattern: PatternView;
   modes: Mode[];
@@ -419,6 +427,7 @@ function Diagram({
   onToggle: (i: number) => void;
   /** Shorter arrows, for the one-screen page layout. */
   tight?: boolean;
+  you?: boolean;
 }) {
   const n = pattern.nodes.length;
   const hasExport = pattern.steps.some((s) => s.export);
@@ -447,12 +456,13 @@ function Diagram({
   const hubStepIdx = pattern.steps.findIndex((s) => s.hub);
 
   const nodeName = (nd: (typeof nodes)[number], i: number) =>
-    counts ? counts.sites[i]?.name ?? "Data holder" : nd.label ?? "Data holder";
+    you && i === 0 ? "Your hospital" : counts ? counts.sites[i]?.name ?? "Data holder" : nd.label ?? "Data holder";
   const nodeStatus = (i: number) => {
     const nd = nodes[i];
     if (counts && step >= countsStep && countsStep >= 0) return `${counts.sites[i]?.display ?? ""} patients`;
     if (cur?.local && takesPart(cur.who, nd.mode)) return cur.local;
     if (pattern.rulesEditable) return nd.mode === "pooled" ? "Pooling permitted" : "Keeps data in place";
+    if (you && i === 0) return `Synthetic example (${((counts ? counts.sites[0]?.name : siteNames[0]) ?? "").replace("Synthetic site ", "")})`;
     return (!counts && siteNames[i]) || (nd.kind === "holder" ? "Hospital or registry" : "Holds its own data");
   };
   const hubStatus = () => {

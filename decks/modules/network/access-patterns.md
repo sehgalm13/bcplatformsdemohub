@@ -8,4 +8,4 @@ pattern_clicks: true
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="patterns" :query="'pattern=' + $frontmatter.pattern" :step="$clicks" height="390px" />
+<HubChart chart="patterns" :query="'pattern=' + $frontmatter.pattern + ($frontmatter.you ? '&you=1' : '')" :step="$clicks" height="390px" />

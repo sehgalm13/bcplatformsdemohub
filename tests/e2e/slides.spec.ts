@@ -31,7 +31,7 @@ test("signed-in presenter opens the flagship deck and presenter view", async ({ 
 
 test("every storyline deck opens with its first slide and live payoff", async ({ page }) => {
   await signIn(page);
-  for (const deck of ["breast-her2", "t2d-cardiometabolic", "ra-immunology", "supply-side-partner"]) {
+  for (const deck of ["breast-her2", "t2d-cardiometabolic", "ra-immunology"]) {
     await page.goto(`/decks/${deck}/1`);
     await expect(page.getByRole("heading", { name: "Your situation" })).toBeVisible();
     await page.goto(`/decks/${deck}/2`);
@@ -43,6 +43,27 @@ test("every storyline deck opens with its first slide and live payoff", async ({
     // Every payoff map shows some small sites and explains them.
     await expect(chart.getByText("1 to 9 patients (exact number hidden to protect privacy)")).toBeVisible();
   }
+});
+
+test("the partner deck puts the hospital in the picture, with live synthetic numbers", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/decks/supply-side-partner/1");
+  await expect(page.getByRole("heading", { name: "Your situation" })).toBeVisible();
+  // Payoff: the federated query, with the first data holder shown as the prospect's hospital.
+  await page.goto("/decks/supply-side-partner/2");
+  const fq = page.frameLocator('iframe[src*="/embed/patterns"]');
+  await expect(fq.getByTestId("synthetic-label").first()).toBeVisible({ timeout: 20000 });
+  await expect(fq.getByText("Your hospital")).toBeVisible();
+  // Trust: what comes back, with the hospital's own aggregate tables first.
+  await page.goto("/decks/supply-side-partner/3");
+  const back = page.frameLocator('iframe[src*="/embed/evidence"]');
+  await expect(back.getByText(/Your hospital \(synthetic example/).first()).toBeVisible({ timeout: 20000 });
+  // IT: the data at the site and the code that runs on it, with what leaves.
+  await page.goto("/decks/supply-side-partner/6");
+  const site = page.frameLocator('iframe[src*="view=inside"]');
+  await expect(site.getByTestId("ev-inventory")).toBeVisible({ timeout: 20000 });
+  await expect(site.getByText("No patient-level records")).toBeVisible();
+  await expect(site.getByTestId("synthetic-label").first()).toBeVisible();
 });
 
 test("deck paths cannot escape the deck folder", async ({ page }) => {

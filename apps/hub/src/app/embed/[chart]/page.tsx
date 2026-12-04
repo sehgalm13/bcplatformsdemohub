@@ -7,7 +7,7 @@ import { SiteMap } from "@/components/charts/SiteMap";
 import { SurvivalCurves } from "@/components/charts/SurvivalCurves";
 import { TreatmentBars } from "@/components/charts/TreatmentBars";
 import { SyntheticLabel } from "@/components/charts/common";
-import { EvidencePanel } from "@/components/patterns/EvidencePanel";
+import { EvidencePanel, InsideCompact } from "@/components/patterns/EvidencePanel";
 import { PatternExplorer } from "@/components/patterns/PatternExplorer";
 import { patternsProps } from "@/lib/patterns";
 import { requirePresenter } from "@/lib/session";
@@ -43,7 +43,7 @@ export default async function EmbedPage({
     return (
       <div className="embed" data-testid="embed-patterns">
         <KeyForwarder />
-        <PatternExplorer {...props} initial={q.get("pattern") ?? undefined} embed />
+        <PatternExplorer {...props} initial={q.get("pattern") ?? undefined} embed you={q.get("you") === "1"} />
       </div>
     );
   }
@@ -53,13 +53,20 @@ export default async function EmbedPage({
     const props = await patternsProps(q);
     const pattern = props.patterns.find((p) => p.id === q.get("pattern")) ?? props.patterns[0];
     if (!props.evidence) return <div className="embed issue-error">Synthetic extract missing.</div>;
+    if (q.get("view") === "inside")
+      return (
+        <div className="embed" data-testid="embed-evidence">
+          <KeyForwarder />
+          <InsideCompact ev={props.evidence} />
+        </div>
+      );
     return (
       <div className="embed" data-testid="embed-evidence">
         <KeyForwarder />
         <p className="embed-title" style={{ margin: "0 0 8px" }}>
           {pattern.title}: {pattern.tagline.toLowerCase()}
         </p>
-        <EvidencePanel pattern={pattern} ev={props.evidence} modes={pattern.nodes.map((n) => n.mode ?? "code")} phase={null} compact />
+        <EvidencePanel pattern={pattern} ev={props.evidence} modes={pattern.nodes.map((n) => n.mode ?? "code")} phase={null} compact you={q.get("you") === "1"} />
       </div>
     );
   }
