@@ -14,6 +14,6 @@ Wants the hospital to take part in more research without losing control or addin
 
 **Show:** how a feasibility question reaches partner sites, using the synthetic map.
 
-**Avoid:** promising study volumes, income or publications without an approved claim.
+**Avoid:** promising study volumes, income or publications.
 
-**Likely objection:** "What do we actually get?" Answer only from approved claims; otherwise say what will be confirmed in writing.
+**Likely objection:** "What do we actually get?" Answer only with what is confirmed; otherwise say what will be confirmed in writing.

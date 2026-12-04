@@ -2,8 +2,7 @@
 #
 # Data access patterns shown on the hub's Data access patterns page (/patterns) and the
 # network/access-patterns slide module. Conceptual: which pattern applies depends on each
-# data holder's governance. All text is claims-linted (pnpm claims:check): no figures,
-# no hype words. Products are capability ids from content/claims/capabilities.yaml.
+# data holder's governance. Products are plain text: the product and what it does here.
 #
 # Steps, in order. Each step is one of:
 #   send:   a token kind travels along the arrows. dir: out (to the nodes) or in (to the hub).
@@ -16,11 +15,9 @@
 footer: Conceptual patterns; which apply depends on each data holder's governance.
 
 # Shown under every pattern: what happens at each data holder before any pattern runs.
-at_data_holder: "[[cap:unify-omop-harmonization]] at each data holder, so the same question or code means the same thing everywhere."
-
-# Products whose role is not yet confirmed. Shown with a "Claim pending approval" tag.
-pending:
-  - "TODO-CLAIM: BC Image. Its role in these patterns is still to be confirmed by the product team."
+at_data_holder:
+  product: BC Unify
+  name: Harmonization to OMOP and other standards at each data holder, so the same question or code means the same thing everywhere
 
 patterns:
   - id: federated-query
@@ -39,7 +36,9 @@ patterns:
       - { persona: heor-rwe, use: Study feasibility and site selection, question: "Is there a large enough cohort for the study, and where are the patients?" }
       - { persona: translational, use: Biomarker testing patterns, question: "How many patients were tested for the biomarker, and how many were positive?" }
       - { persona: medical-affairs, use: Country and site planning, question: Which countries should a trial or observational study include? }
-    products: [network-federated-access, catalyst-prompt-cohorts]
+    products:
+      - { product: Partner network, name: Federated access to partner data }
+      - { product: BC Catalyst, name: Prompt-based cohort building }
     steps:
       - { send: query, dir: out, caption: The question goes out to every data holder. }
       - { local: Counting, caption: "Each data holder runs it on its own data, inside its own boundary." }
@@ -62,7 +61,8 @@ patterns:
       - { persona: medical-affairs, use: Treatment patterns and standard of care, question: "How are patients treated in routine care, by country?" }
       - { persona: heor-rwe, use: Outcomes and natural history, question: How long do patients live on each first-line treatment? }
       - { persona: data-science, use: Data quality assessment, question: Is the data complete enough for the study? }
-    products: [mosaic-federated-analysis]
+    products:
+      - { product: BC Mosaic, name: Federated analysis }
     steps:
       - { send: code, dir: out, caption: The analyst's code goes out to every data holder. }
       - { local: Running the analysis, caption: Each data holder runs the code on its own data. }
@@ -84,7 +84,8 @@ patterns:
     evidence:
       - { persona: data-science, use: Training prediction models, question: "Which patients are at higher risk of early death? (the example in this demo)" }
       - { persona: translational, use: Model consistency across sites, question: Do the same risk factors hold at each data holder? }
-    products: [mosaic-federated-learning]
+    products:
+      - { product: BC Mosaic, name: Federated learning }
     steps:
       - { send: model, dir: out, caption: The coordinating server sends the model specification to every data holder. }
       - { local: Training locally, caption: Each data holder trains the model on its own data. }
@@ -106,7 +107,10 @@ patterns:
     evidence:
       - { persona: heor-rwe, use: Analyses that need patient-level records, question: "Which analyses need patient-level records, such as matched cohorts and sensitivity analyses?" }
       - { persona: governance-dpo, use: Governance of pooled data, question: "Who may use the pooled records, and what may be exported?" }
-    products: [mosaic-central-tre, mosaic-secure-workspaces, mosaic-audit-lineage]
+    products:
+      - { product: BC Mosaic, name: Centralised trusted research environment }
+      - { product: BC Mosaic, name: Secure research workspaces }
+      - { product: BC Mosaic, name: Audit logging and lineage }
     steps:
       - { send: data, dir: in, caption: "Each data holder sends patient-level records into the TRE, as its rules permit." }
       - { hub: Analysis inside the TRE, caption: Approved analysts work on the records inside the TRE. }
@@ -132,7 +136,9 @@ patterns:
     evidence:
       - { persona: governance-dpo, use: Multi-site studies across governance models, question: Can one study include sites with different data-sharing rules? }
       - { persona: it-procurement, use: Including a site that will not pool its data, question: How can a study include a site that will not pool its data? }
-    products: [mosaic-federated-tre, mosaic-federated-analysis]
+    products:
+      - { product: BC Mosaic, name: Federated trusted research environment (hybrid) }
+      - { product: BC Mosaic, name: Federated analysis }
     steps:
       - { send: data, dir: in, who: pooled, caption: Sites whose rules permit pooling send patient-level records into the TRE. }
       - { send: code, dir: out, who: code, caption: Sites whose rules keep data in place receive the analysis code instead. }

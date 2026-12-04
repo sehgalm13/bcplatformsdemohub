@@ -14,6 +14,6 @@ Can stop the deal. Needs to see control, not hear about it.
 
 **Show:** the audit log and lineage for the analysis already shown in the payoff.
 
-**Avoid:** certification or compliance statements that are not in claims.yaml.
+**Avoid:** certification or compliance statements we cannot back with documentation.
 
-**Likely objection:** "Where does the data physically sit?" Answer with the federation claim.
+**Likely objection:** "Where does the data physically sit?" Answer with how federation works: partners keep ownership and the data is accessed, not shared.

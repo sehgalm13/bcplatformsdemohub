@@ -2,7 +2,6 @@
 #
 # Supply-side storyline: inviting a hospital to join the network as a data partner.
 # Prospect and discovery details are FICTIONAL examples.
-# Most partner benefits still need approved claims: see the TODO-CLAIM markers.
 # Regenerate the deck after editing: pnpm deck:assemble supply-side-partner
 # Quote any text that contains ": " or a comma inside { } entries.
 
@@ -76,7 +75,7 @@ agenda:
         - q: "Are these real hospitals?"
           a: "No. Sites and countries here are synthetic."
         - q: "Would researchers see our patient records?"
-          a: "No. [[claim:network-data-stays]]."
+          a: "No. Partners keep ownership; data is accessed, never physically shared."
       transition: "That leads to your DPO's first question: where does the data go?"
 
   - id: trust
@@ -86,7 +85,7 @@ agenda:
     module: modules/network/federation.md
     slide:
       asker: A life-science research team
-    talk_track: This is the DPO's slide. Use the approved claim wording only.
+    talk_track: This is the DPO's slide. Keep to how federation works; do not improvise.
     demo:
       say: "This is the core of the model, and the DPO's slide."
       show:
@@ -127,9 +126,9 @@ agenda:
     slide:
       chart_query: indication=t2d
       values:
-        - { title: "Research collaborations", text: "TODO-CLAIM: how partners take part in studies that use their data." }
-        - { title: "Visibility", text: "TODO-CLAIM: how partner sites are presented to research sponsors." }
-        - { title: "Return for the hospital", text: "TODO-CLAIM: the partner model and what partners receive." }
+        - { title: "Research collaborations", text: "How partners take part in studies that use their data." }
+        - { title: "Visibility", text: "How partner sites are presented to research sponsors." }
+        - { title: "Return for the hospital", text: "The partner model and what partners receive." }
     talk_track: Every card is still pending approval. Do not improvise terms or numbers.
     demo:
       say: "These are the three areas the research office asked about. Our written terms will cover each one."
@@ -153,10 +152,10 @@ agenda:
     slide:
       steps:
         - { title: "Assess", text: "Map your source systems and the data they hold." }
-        - { title: "Harmonize", text: "Your data is mapped to OMOP. TODO-CLAIM: where harmonization runs." }
-        - { title: "Connect", text: "Federated access only. [[claim:network-data-stays]]." }
-        - { title: "Operate", text: "TODO-CLAIM: support model and ongoing effort for hospital IT." }
-    talk_track: Walk one step at a time. No effort or timeline estimates without an approved claim.
+        - { title: "Harmonize", text: "Your data is mapped to OMOP." }
+        - { title: "Connect", text: "Federated access only. Partners keep ownership; data is accessed, never physically shared." }
+        - { title: "Operate", text: "The support model and the ongoing effort for hospital IT." }
+    talk_track: Walk one step at a time. No effort or timeline estimates until they are confirmed.
     demo:
       say: "Joining has four steps. Two of them we will confirm in writing."
       show:
@@ -250,7 +249,6 @@ next_step:
   date: TBD - agree in the meeting
 
 prep_checklist:
-  - Get approved claims for the open claim cards before using this deck externally
   - Ask the DPO for their conditions in writing before the meeting
   - Open the deck from the Slides page and click through it once
   - Rehearse the partner-value slide so that nothing is improvised

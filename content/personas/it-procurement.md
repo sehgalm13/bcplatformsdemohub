@@ -12,7 +12,7 @@ proof_moment: Show how the environment is provisioned and how it can be bought.
 
 Joins late, asks precise questions. Wants short, factual answers.
 
-**Show:** deployment and buying route, using claims only.
+**Show:** deployment and buying route.
 
 **Avoid:** pricing on any page a prospect keeps.
 

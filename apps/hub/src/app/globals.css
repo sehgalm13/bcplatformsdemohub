@@ -363,7 +363,6 @@ pre.brief { white-space: pre-wrap; font-family: var(--bc-font-mono); font-size: 
 .pattern-products { margin-top: var(--bc-space-3); padding-top: var(--bc-space-3); border-top: 1px solid var(--bc-color-border); }
 .pattern-products-head { font-weight: 600; margin: 0 0 var(--bc-space-1); }
 .pattern-products ul { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; }
-.claim-pending { display: inline-block; margin-left: 6px; padding: 0 6px; font-size: 0.8em; color: var(--bc-color-roadmap); border: 1px dashed var(--bc-color-roadmap); border-radius: var(--bc-radius-sm); }
 .pattern-footer { margin: var(--bc-space-2) 0 0; }
 .pattern-compare { border-collapse: collapse; width: 100%; font-size: 0.9em; }
 .pattern-compare th, .pattern-compare td { text-align: left; vertical-align: top; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--bc-chart-grid); }

@@ -64,7 +64,7 @@ agenda:
     minutes: 5
     module: modules/catalyst/feasibility-payoff.md
     slide:
-      caption: "[[cap:catalyst-prompt-cohorts]]"
+      caption: "Prompt-based cohort building"
     talk_track: Lead with the answer. Make the synthetic label and the hidden small counts explicit.
     demo:
       say: "This is what a feasibility answer looks like for your question, before any workflow."
@@ -125,7 +125,7 @@ agenda:
       ask: "Is this what your DPO needs to see?"
       if_asked:
         - q: "Does any patient-level data leave the partner?"
-          a: "[[claim:network-data-stays]]."
+          a: "Partners keep ownership; data is accessed, never physically shared."
         - q: "What exactly comes back to us?"
           a: "We will confirm the output controls for your study in writing."
         - q: "Which legal basis applies?"

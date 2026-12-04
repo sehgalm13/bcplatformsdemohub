@@ -227,7 +227,7 @@
               },
               "if_asked": {
                 "default": [],
-                "description": "Likely questions with answers that stay within approved claims",
+                "description": "Likely questions with short, accurate answers",
                 "type": "array",
                 "items": {
                   "type": "object",
@@ -260,7 +260,7 @@
           },
           "slide": {
             "default": {},
-            "description": "Values for this slide's module (prompt, chart_query, caption, limits, steps...). All text is claims-linted.",
+            "description": "Values for this slide's module (prompt, chart_query, caption, limits, steps...). ",
             "type": "object",
             "propertyNames": {
               "type": "string"

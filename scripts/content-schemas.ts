@@ -3,8 +3,6 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import {
-  CapabilitiesFileSchema,
-  ClaimsFileSchema,
   PatternsFileSchema,
   PersonaFrontmatterSchema,
   StorylineSchema,
@@ -13,8 +11,6 @@ import {
 
 const root = findRepoRoot();
 const schemas = {
-  "claims.schema.json": ClaimsFileSchema,
-  "capabilities.schema.json": CapabilitiesFileSchema,
   "storyline.schema.json": StorylineSchema,
   "persona.schema.json": PersonaFrontmatterSchema,
   "patterns.schema.json": PatternsFileSchema,

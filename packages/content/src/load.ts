@@ -3,14 +3,10 @@ import path from "node:path";
 import { parse } from "yaml";
 import {
   BannedTermsSchema,
-  CapabilitiesFileSchema,
-  ClaimsFileSchema,
   PatternsFileSchema,
   PersonaFrontmatterSchema,
   StorylineSchema,
   type BannedTerms,
-  type Capability,
-  type Claim,
   type PatternsFile,
   type PersonaFrontmatter,
   type Storyline,
@@ -38,15 +34,6 @@ function readYaml(file: string): unknown {
 
 export function contentPath(root: string, ...parts: string[]) {
   return path.join(root, "content", ...parts);
-}
-
-export function loadClaims(root = findRepoRoot()): Claim[] {
-  return ClaimsFileSchema.parse(readYaml(contentPath(root, "claims", "claims.yaml"))).claims;
-}
-
-export function loadCapabilities(root = findRepoRoot()): Capability[] {
-  return CapabilitiesFileSchema.parse(readYaml(contentPath(root, "claims", "capabilities.yaml")))
-    .capabilities;
 }
 
 export function loadBannedTerms(root = findRepoRoot()): BannedTerms {
@@ -91,8 +78,6 @@ export function loadPersonas(root = findRepoRoot()): Persona[] {
 export function loadContent(root = findRepoRoot()) {
   return {
     root,
-    claims: loadClaims(root),
-    capabilities: loadCapabilities(root),
     banned: loadBannedTerms(root),
   };
 }

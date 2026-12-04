@@ -9,4 +9,4 @@ class: proof
 
 <HubChart chart="survival" :query="$frontmatter.chart_query" height="360px" />
 
-<p class="caption">{{ $frontmatter.caption }} [[cap:catalyst-biomarker-intelligence]]</p>
+<p class="caption">{{ $frontmatter.caption }} Biomarker intelligence</p>

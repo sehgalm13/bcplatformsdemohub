@@ -2,13 +2,10 @@ import "server-only";
 import { storylineQuery } from "@demo-hub/content";
 import {
   checkStoryline,
-  lintText,
   loadContent,
   loadPersonas,
   loadStorylines,
   loadSyntheticConfig,
-  renderRefs,
-  storylineProse,
   type Issue,
   type Storyline,
 } from "@demo-hub/content";
@@ -26,19 +23,9 @@ export function getContent() {
 
 export type Content = ReturnType<typeof getContent>;
 
-export function render(text: string, c: Content) {
-  return renderRefs(text, { claims: c.claims, capabilities: c.capabilities });
-}
-
+/** Structural checks and the demo principles (agenda, timing, modules, demo notes). */
 export function storylineIssues(s: Storyline, c: Content): Issue[] {
-  const structural = checkStoryline(s, { root: c.root });
-  const prose = storylineProse(s).flatMap(({ field, text }) =>
-    lintText(text, { claims: c.claims, capabilities: c.capabilities, banned: c.banned }).map((i) => ({
-      ...i,
-      message: `${field}: ${i.message}`,
-    })),
-  );
-  return [...structural, ...prose];
+  return checkStoryline(s, { root: c.root });
 }
 
 /** A storyline's feasibility question as a simulator query string (also used by slide embeds). */

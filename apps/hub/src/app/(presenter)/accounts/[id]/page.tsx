@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatNextSteps, NextStepSchema } from "@/lib/account-page";
-import { getContent, render } from "@/lib/content";
+import { getContent } from "@/lib/content";
 import { db } from "@/lib/db";
 import { requirePresenter } from "@/lib/session";
 import { z } from "zod";
@@ -53,16 +53,16 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
         <h2>Leave-behind page</h2>
         <PageEditor
           accountId={account.id}
-          storylines={storylines.map((s) => ({ id: s.id, title: render(s.title, content) }))}
+          storylines={storylines.map((s) => ({ id: s.id, title: s.title }))}
           templates={Object.fromEntries(
             storylines
               .filter((s) => s.leave_behind)
               .map((s) => [
                 s.id,
                 {
-                  headline: render(s.leave_behind!.headline, content),
-                  summary: render(s.leave_behind!.summary, content),
-                  nextSteps: formatNextSteps(s.leave_behind!.next_steps.map((n) => ({ action: render(n.action, content), owner: n.owner, date: n.date }))),
+                  headline: s.leave_behind!.headline,
+                  summary: s.leave_behind!.summary,
+                  nextSteps: formatNextSteps(s.leave_behind!.next_steps.map((n) => ({ action: n.action, owner: n.owner, date: n.date }))),
                 },
               ]),
           )}

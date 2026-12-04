@@ -40,7 +40,6 @@ export default async function PatternsPage({ searchParams }: { searchParams: Pro
                   {p.products.map((x) => (
                     <div key={x.name}>
                       <strong>{x.product}</strong> · {x.name}
-                      {x.roadmap && <span className="roadmap-tag">Roadmap</span>}
                     </div>
                   ))}
                 </td>

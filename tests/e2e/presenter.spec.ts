@@ -15,7 +15,7 @@ test("flagship storyline opens its feasibility question in the simulator", async
   await signIn(page);
   await page.getByRole("link", { name: /From study question/ }).click();
   await page.waitForURL(/\/storylines\/flagship$/);
-  await expect(page.locator("summary").getByText("Demo principles and claims pass")).toBeVisible();
+  await expect(page.locator("summary").getByText("Demo principles pass")).toBeVisible();
 
   await page.getByRole("link", { name: "Open simulator" }).click();
   const result = page.getByTestId("simulator-result");
@@ -144,9 +144,8 @@ test("data access patterns show what crosses each data holder's boundary", async
   await ex.getByRole("button", { name: /Data platform.*Switch rule/ }).click();
   await ex.getByTestId("pattern-next").click();
   await expect(ex.getByTestId("pattern-moved")).toContainText("from 3 of 4");
-  await expect(ex.getByTestId("pattern-products")).toContainText("Claim pending approval");
 
-  // Side-by-side comparison, one click away; products from the capabilities file only.
+  // Side-by-side comparison, one click away.
   await page.getByRole("button", { name: "Compare all patterns" }).click();
   await expect(page.getByTestId("pattern-compare").locator("tbody tr")).toHaveCount(5);
   await page.getByRole("button", { name: "Back to the walkthrough" }).click();

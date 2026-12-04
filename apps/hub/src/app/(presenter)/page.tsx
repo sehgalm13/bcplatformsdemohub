@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import Link from "next/link";
 import { PERSONA_EYEBROW } from "@demo-hub/content";
-import { getContent, render, simulatorPreset, storylineIssues } from "@/lib/content";
+import { getContent, simulatorPreset, storylineIssues } from "@/lib/content";
 import { requirePresenter } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -33,14 +33,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
         {storylines.map((s) => {
           const issues = storylineIssues(s, c);
           const errors = issues.filter((i) => i.level === "error").length;
-          const pending = issues.filter((i) => i.rule === "todo-claim").length;
           const built = existsSync(path.join(/*turbopackIgnore: true*/ c.root, "apps/hub/deck-builds", s.id, "index.html"));
           const slides = s.agenda.filter((i) => i.kind !== "appendix" && i.module).length;
           return (
             <article key={s.id} className="card story-card" data-testid="story-card">
               <p className="eyebrow-hub">{KIND[s.kind]}</p>
               <h2>
-                <Link href={`/storylines/${s.id}`}>{render(s.title, c)}</Link>
+                <Link href={`/storylines/${s.id}`}>{s.title}</Link>
               </h2>
               <p className="muted small">
                 {s.audience.prospect} · {s.duration_minutes} min · {slides} slides
@@ -55,12 +54,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
               <p className="small" style={{ marginTop: 12 }}>
                 {errors ? (
                   <span className="issue-error">{errors} content error(s)</span>
-                ) : pending ? (
-                  <span className="issue-warning">
-                    {pending} claim{pending === 1 ? "" : "s"} pending approval: internal use only
-                  </span>
                 ) : (
-                  <span className="ok">Demo principles and claims pass</span>
+                  <span className="ok">Demo principles pass</span>
                 )}
               </p>
               <div className="story-actions">

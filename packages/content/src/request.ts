@@ -45,8 +45,8 @@ export const StorylineRequestSchema = z
         survival_by: z.string().default("treatment"),
       })
       .strict(),
-    // No longer on the form (kept so earlier requests still open). Limits and claims are handled
-    // when the storyline is built: the limits slide has defaults, and claims:check flags figures.
+    // No longer on the form (kept so earlier requests still open). Limits are handled when the
+    // storyline is built: the limits slide has defaults.
     sensitivities: z.string().default(""),
     procurement_route: z.string().default(""),
     known_limits: z.array(z.object({ title: text(), text: text() }).strict()).max(3).default([]),
@@ -196,9 +196,9 @@ function proofFor(persona: (typeof PERSONAS)[number], req: StorylineRequest, cfg
         slide: {
           chart_query: `indication=${req.question.indication}`,
           values: [
-            { title: "Research collaborations", text: "TODO-CLAIM: how partners take part in studies that use their data." },
-            { title: "Visibility", text: "TODO-CLAIM: how partner sites are presented to research sponsors." },
-            { title: "Return for the partner", text: "TODO-CLAIM: the partner model and what partners receive." },
+            { title: "Research collaborations", text: "How partners take part in studies that use their data." },
+            { title: "Visibility", text: "How partner sites are presented to research sponsors." },
+            { title: "Return for the partner", text: "The partner model and what partners receive." },
           ],
         },
       };
@@ -211,9 +211,9 @@ function proofFor(persona: (typeof PERSONAS)[number], req: StorylineRequest, cfg
         slide: {
           steps: [
             { title: "Assess", text: "Map your source systems and the data they hold." },
-            { title: "Harmonize", text: "Your data is mapped to OMOP. TODO-CLAIM: where harmonization runs." },
-            { title: "Connect", text: "Federated access only. [[claim:network-data-stays]]." },
-            { title: "Operate", text: "TODO-CLAIM: support model and ongoing effort for partner IT." },
+            { title: "Harmonize", text: "Your data is mapped to OMOP." },
+            { title: "Connect", text: "Federated access only. Partners keep ownership; data is accessed, never physically shared." },
+            { title: "Operate", text: "The support model and the ongoing effort for partner IT." },
           ],
         },
       };
@@ -265,7 +265,7 @@ export function requestToStoryline(req: StorylineRequest, cfg: SyntheticConfig):
       kind: "payoff",
       minutes: 4,
       module: "modules/catalyst/feasibility-payoff.md",
-      slide: { caption: "[[cap:catalyst-prompt-cohorts]]" },
+      slide: { caption: "Prompt-based cohort building" },
     },
     ...middle,
     {
@@ -381,8 +381,7 @@ Request ${meta.id} · by ${meta.createdBy} · status ${meta.status}
 
 Run \`/new-storyline\` with this brief. Keep the skeleton's structure (agenda order, modules,
 simulator question). Fill in every TODO, write the \`demo:\` notes for each main slide, the
-honest-limits cards for this indication, a \`leave_behind\`, and check claims. Any figure or
-capability statement without an approved entry in content/claims/claims.yaml is TODO-CLAIM.
+honest-limits cards for this indication and a \`leave_behind\`.
 
 ## Meeting
 - Prospect: ${s.audience.prospect}
@@ -408,7 +407,7 @@ ${questionInWords(req, cfg)}
 ${req.sensitivities || req.procurement_route ? `## Sensitivities\n${req.sensitivities || "(none given)"}\n\nProcurement route: ${req.procurement_route || "(not given)"}\n\n` : ""}${req.known_limits.length ? `## Known limits\n${list(req.known_limits.map((l) => `${l.title}: ${l.text}`))}\n\n` : ""}## Next step to propose
 ${req.next_step.description} Owners: ${req.next_step.owners.join("; ")}. Date: ${req.next_step.date}.
 
-${req.claims_needed.length ? `## Claims needed\n${list(req.claims_needed.map((c) => `${c.statement} (source: ${c.source || "?"}; owner: ${c.owner || "?"})`))}\n\n` : ""}## Still to confirm with the prospect
+## Still to confirm with the prospect
 ${list(req.open_questions)}
 
 ## Storyline skeleton (content/storylines/${s.id}.yaml)

@@ -14,6 +14,6 @@ Looks for biomarker-defined populations and the molecular data behind them.
 
 **Show:** the biomarker filter applied to the payoff cohort.
 
-**Avoid:** implying specific assay coverage without a claim.
+**Avoid:** implying specific assay coverage we have not confirmed.
 
-**Likely objection:** "Which assays and panels are behind this?" Answer from claims or offer a follow-up.
+**Likely objection:** "Which assays and panels are behind this?" Answer with what is confirmed or offer a follow-up.

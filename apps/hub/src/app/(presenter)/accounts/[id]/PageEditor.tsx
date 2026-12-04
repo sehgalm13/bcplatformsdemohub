@@ -62,8 +62,7 @@ export function PageEditor({ accountId, page, storylines, templates }: Props) {
         <textarea name="nextSteps" value={nextSteps} onChange={(e) => setNextSteps(e.target.value)} required rows={4} />
       </label>
       <p className="muted small">
-        Shown to the prospect. No pricing, competitor commentary, meeting notes or other prospects. Figures
-        need a <code>[[claim:id]]</code> reference.
+        Shown to the prospect. No pricing, competitor commentary, meeting notes or other prospects.
       </p>
       {state.issues.length > 0 && (
         <ul className="issues" data-testid="page-issues">

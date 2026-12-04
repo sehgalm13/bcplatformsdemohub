@@ -22,4 +22,4 @@ class: proof
   <HubChart chart="completeness" :query="'level=country&' + ($frontmatter.chart_query ?? '')" height="260px" title="Share of the cohort with each data type, by country" />
 </div>
 
-<p class="caption">[[cap:unify-omop-harmonization]]</p>
+<p class="caption">Harmonization to OMOP and other standards</p>

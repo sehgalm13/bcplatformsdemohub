@@ -43,7 +43,6 @@ export function PatternExplorer({
   patterns,
   counts,
   atDataHolder,
-  pending,
   footer,
   evidence,
   indications,
@@ -219,7 +218,6 @@ export function PatternExplorer({
         {pattern.products.map((p) => (
           <li key={p.name}>
             <strong>{p.product}</strong> · {p.name}
-            {p.roadmap && <span className="roadmap-tag">Roadmap</span>}
           </li>
         ))}
         {atDataHolder.text && (
@@ -229,12 +227,6 @@ export function PatternExplorer({
             {atDataHolder.product ? "at each data holder" : atDataHolder.text}
           </li>
         )}
-        {!embed &&
-          pending.map((p) => (
-            <li key={p} title={p}>
-              {p.split(".")[0]} <span className="claim-pending">Claim pending approval</span>
-            </li>
-          ))}
       </ul>
     </div>
   );

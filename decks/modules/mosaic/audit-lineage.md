@@ -18,7 +18,7 @@ class: proof
 <p class="label-synthetic">Illustrative (synthetic data)</p>
 
 <div class="chips-row">
-  <span class="cap-chip">[[cap:mosaic-audit-lineage]]</span>
-  <span class="cap-chip">[[cap:mosaic-rbac]]</span>
-  <span class="cap-chip">[[cap:mosaic-secure-workspaces]]</span>
+  <span class="cap-chip">Audit logging and lineage</span>
+  <span class="cap-chip">Role-based access</span>
+  <span class="cap-chip">Secure research workspaces</span>
 </div>

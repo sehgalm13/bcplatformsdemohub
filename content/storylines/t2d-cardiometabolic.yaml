@@ -65,7 +65,7 @@ agenda:
     minutes: 4
     module: modules/catalyst/feasibility-payoff.md
     slide:
-      caption: "[[cap:catalyst-prompt-cohorts]]"
+      caption: "Prompt-based cohort building"
     talk_track: Show the map, and say that the number already includes the lab requirement.
     demo:
       say: "This number already includes your lab requirement. It is what is left after it."
@@ -169,7 +169,7 @@ agenda:
       ask: "Who on your side needs to review this model?"
       if_asked:
         - q: "Does patient-level data leave the partner?"
-          a: "[[claim:network-data-stays]]."
+          a: "Partners keep ownership; data is accessed, never physically shared."
       transition: "Here is what this data cannot answer."
 
   - id: limits

@@ -1,7 +1,7 @@
 import "server-only";
-import { lintText, type Issue } from "@demo-hub/content";
+import { lintProspectText, type Issue } from "@demo-hub/content";
 import { z } from "zod";
-import { getContent, render } from "./content";
+import { getContent } from "./content";
 
 export const NextStepSchema = z.object({
   action: z.string().min(1),
@@ -26,25 +26,19 @@ export function formatNextSteps(steps: NextStep[]): string {
   return steps.map((s) => `${s.action} | ${s.owner} | ${s.date}`).join("\n");
 }
 
-/** Account-page rules: strict claims lint + no pricing, competitors or other prospects. */
+/** Account-page rules: no pricing, competitors or other prospects. */
 export function lintAccountPage(
   fields: { headline: string; summary: string; nextSteps: NextStep[] },
   otherAccountNames: string[],
 ): Issue[] {
   const c = getContent();
-  const opts = {
-    claims: c.claims,
-    capabilities: c.capabilities,
-    banned: c.banned,
-    mode: "account-page" as const,
-    otherAccountNames,
-  };
+  const opts = { banned: c.banned, otherAccountNames };
   const label = (field: string) => (i: Issue) => ({ ...i, message: `${field}: ${i.message}` });
   return [
-    ...lintText(fields.headline, opts).map(label("Headline")),
-    ...lintText(fields.summary, opts).map(label("Summary")),
+    ...lintProspectText(fields.headline, opts).map(label("Headline")),
+    ...lintProspectText(fields.summary, opts).map(label("Summary")),
     ...fields.nextSteps.flatMap((s, n) =>
-      lintText(s.action, opts).map(label(`Next step ${n + 1}`)),
+      lintProspectText(s.action, opts).map(label(`Next step ${n + 1}`)),
     ),
   ];
 }
@@ -70,11 +64,11 @@ export function toPublicAccountPage(input: {
   const steps = z.array(NextStepSchema).safeParse(input.nextSteps);
   return {
     prospect: input.accountName,
-    headline: render(input.headline, c),
-    summary: render(input.summary, c),
+    headline: input.headline,
+    summary: input.summary,
     covered: (storyline?.agenda ?? [])
       .filter((i) => i.kind !== "appendix" && i.kind !== "recap")
-      .map((i) => render(i.title, c)),
+      .map((i) => i.title),
     nextSteps: steps.success ? steps.data : [],
   };
 }

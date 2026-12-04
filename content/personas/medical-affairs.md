@@ -16,4 +16,4 @@ Uses real-world data to understand how patients are treated today.
 
 **Avoid:** promotional framing.
 
-**Likely objection:** "How current is this data?" Answer only from a claim on data recency.
+**Likely objection:** "How current is this data?" Answer with what is known about data recency, or confirm it in writing.

@@ -19,6 +19,5 @@ flowchart LR
   U -->|results| A
 ```
 
-<p class="caption">[[claim:mosaic-tre]]</p>
+<p class="caption">BC Mosaic trusted research environment</p>
 
-<p class="todo-line"><ClaimText>TODO-CLAIM: diagram needs review and a claim entry from solutions architecture.</ClaimText></p>

@@ -62,7 +62,7 @@ agenda:
     minutes: 4
     module: modules/catalyst/feasibility-payoff.md
     slide:
-      caption: "[[cap:catalyst-prompt-cohorts]]"
+      caption: "Prompt-based cohort building"
     talk_track: Show the map and the number, with the synthetic label and hidden small counts explained.
     demo:
       say: "This is the shape of the answer for your four countries, on synthetic data."
@@ -164,7 +164,7 @@ agenda:
       ask: "Does this answer legal's first question?"
       if_asked:
         - q: "Does patient-level data leave the partner?"
-          a: "[[claim:network-data-stays]]."
+          a: "Partners keep ownership; data is accessed, never physically shared."
       transition: "Finally, how you would buy it and run it."
 
   - id: it-proof
@@ -187,7 +187,7 @@ agenda:
       ask: "Do you buy through AWS, and who runs your security review?"
       if_asked:
         - q: "Can we buy through another cloud marketplace?"
-          a: "Our approved claim covers AWS Marketplace. We will confirm other routes in writing."
+          a: "BC Mosaic is available on AWS Marketplace. We will confirm other routes in writing."
         - q: "Do you have security certifications?"
           a: "We will answer that in writing as part of your security review."
       transition: "Here is what this data cannot answer."

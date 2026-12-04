@@ -177,11 +177,11 @@ eyebrow: For research leadership
 chart_query: indication=t2d
 values:
   - title: Research collaborations
-    text: "TODO-CLAIM: how partners take part in studies that use their data."
+    text: How partners take part in studies that use their data.
   - title: Visibility
-    text: "TODO-CLAIM: how partner sites are presented to research sponsors."
+    text: How partner sites are presented to research sponsors.
   - title: Return for the hospital
-    text: "TODO-CLAIM: the partner model and what partners receive."
+    text: The partner model and what partners receive.
 ---
 
 <p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
@@ -190,7 +190,7 @@ values:
 
 <div class="cols cols-prompt">
   <div class="card-grid card-grid-1">
-    <div class="feature-card" v-for="v in $frontmatter.values" :key="v.title"><strong>{{ v.title }}</strong><ClaimText :text="v.text" /></div>
+    <div class="feature-card" v-for="v in $frontmatter.values" :key="v.title"><strong>{{ v.title }}</strong>{{ v.text }}</div>
   </div>
   <HubChart chart="map" :query="$frontmatter.chart_query" height="330px" title="How one feasibility question reaches sites (synthetic example)" />
 </div>
@@ -220,11 +220,11 @@ steps:
   - title: Assess
     text: Map your source systems and the data they hold.
   - title: Harmonize
-    text: "Your data is mapped to OMOP. TODO-CLAIM: where harmonization runs."
+    text: Your data is mapped to OMOP.
   - title: Connect
     text: Federated access only. Partners keep ownership; data is accessed, never physically shared.
   - title: Operate
-    text: "TODO-CLAIM: support model and ongoing effort for hospital IT."
+    text: The support model and the ongoing effort for hospital IT.
 ---
 
 <p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
@@ -234,7 +234,7 @@ steps:
 <div class="flow">
   <div class="flow-step" v-for="(s, i) in $frontmatter.steps" :key="s.title">
     <span class="flow-n">{{ s.title }}</span>
-    <span><ClaimText :text="s.text" /></span>
+    <span>{{ s.text }}</span>
   </div>
 </div>
 
@@ -281,7 +281,7 @@ ask: Which of these needs a written answer before you decide?
 # {{ $frontmatter.heading }}
 
 <div class="card-grid">
-  <div class="limit-card" v-for="l in $frontmatter.limits" :key="l.title"><strong>{{ l.title }}</strong><ClaimText :text="l.text" /></div>
+  <div class="limit-card" v-for="l in $frontmatter.limits" :key="l.title"><strong>{{ l.title }}</strong>{{ l.text }}</div>
 </div>
 
 <p class="ask">{{ $frontmatter.ask ?? "Which of these matter most for your study?" }}</p>
@@ -320,7 +320,7 @@ steps:
 # {{ $slidev.configs.nextStep.description }}
 
 <div class="steps">
-  <div class="step" v-for="s in $frontmatter.steps" :key="s.title"><span class="step-n">{{ s.title }}</span><ClaimText :text="s.text" /></div>
+  <div class="step" v-for="s in $frontmatter.steps" :key="s.title"><span class="step-n">{{ s.title }}</span>{{ s.text }}</div>
 </div>
 
 <div class="owners">

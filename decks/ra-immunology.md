@@ -266,7 +266,7 @@ steps:
 </div>
 
 <div class="steps steps-tight">
-  <div class="step" v-for="s in $frontmatter.steps" :key="s.title"><span class="step-n">{{ s.title }}</span><ClaimText :text="s.text" /></div>
+  <div class="step" v-for="s in $frontmatter.steps" :key="s.title"><span class="step-n">{{ s.title }}</span>{{ s.text }}</div>
 </div>
 
 <!--
@@ -279,7 +279,7 @@ steps:
 **Ask:** Do you buy through AWS, and who runs your security review?
 
 **If asked:**
-- *Can we buy through another cloud marketplace?* Our approved claim covers AWS Marketplace. We will confirm other routes in writing.
+- *Can we buy through another cloud marketplace?* BC Mosaic is available on AWS Marketplace. We will confirm other routes in writing.
 - *Do you have security certifications?* We will answer that in writing as part of your security review.
 
 **Next:** Here is what this data cannot answer.
@@ -307,7 +307,7 @@ ask: Which of these would block your study?
 # {{ $frontmatter.heading }}
 
 <div class="card-grid">
-  <div class="limit-card" v-for="l in $frontmatter.limits" :key="l.title"><strong>{{ l.title }}</strong><ClaimText :text="l.text" /></div>
+  <div class="limit-card" v-for="l in $frontmatter.limits" :key="l.title"><strong>{{ l.title }}</strong>{{ l.text }}</div>
 </div>
 
 <p class="ask">{{ $frontmatter.ask ?? "Which of these matter most for your study?" }}</p>
@@ -346,7 +346,7 @@ steps:
 # {{ $slidev.configs.nextStep.description }}
 
 <div class="steps">
-  <div class="step" v-for="s in $frontmatter.steps" :key="s.title"><span class="step-n">{{ s.title }}</span><ClaimText :text="s.text" /></div>
+  <div class="step" v-for="s in $frontmatter.steps" :key="s.title"><span class="step-n">{{ s.title }}</span>{{ s.text }}</div>
 </div>
 
 <div class="owners">
@@ -391,8 +391,6 @@ flowchart LR
 ```
 
 <p class="caption">BC Mosaic trusted research environment</p>
-
-<p class="todo-line"><ClaimText>TODO-CLAIM: diagram needs review and a claim entry from solutions architecture.</ClaimText></p>
 
 <!--
 Only if asked. The diagram still needs review by solutions architecture.

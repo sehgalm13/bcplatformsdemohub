@@ -20,4 +20,4 @@ class: trust
   </div>
 </div>
 
-<p class="statement">[[claim:network-data-stays]].</p>
+<p class="statement">Partners keep ownership; data is accessed, never physically shared.</p>

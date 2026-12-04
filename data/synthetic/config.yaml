@@ -1,7 +1,7 @@
 # Synthetic OMOP cohort configuration. ALL VALUES ARE INVENTED for demo purposes.
 # They are not epidemiological estimates and must never be quoted as facts.
-# Countries and site counts do NOT describe the real partner network; align them with
-# an approved claim before showing the map to prospects as anything but illustrative.
+# Countries and site counts do NOT describe the real partner network; the map is always
+# illustrative.
 # Edit with /synthetic-cohort, then run: pnpm data:generate
 #
 # Concept ids >= 2000000000 are local (site-specific) concepts in the OMOP convention,

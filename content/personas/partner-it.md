@@ -14,6 +14,6 @@ Has little capacity for new systems. Judges the pitch on effort and risk.
 
 **Show:** the onboarding steps, one at a time.
 
-**Avoid:** effort estimates or timelines without an approved claim.
+**Avoid:** effort estimates or timelines we have not confirmed.
 
-**Likely objection:** "How much of our team's time does this take?" Answer only from an approved claim; otherwise make it part of the assessment.
+**Likely objection:** "How much of our team's time does this take?" Answer only with confirmed figures; otherwise make it part of the assessment.

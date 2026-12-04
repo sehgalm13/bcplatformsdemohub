@@ -32,33 +32,6 @@ export const PERSONA_EYEBROW: Record<(typeof PERSONAS)[number], string> = {
   "partner-it": "For hospital IT",
 };
 
-export const ClaimSchema = z
-  .object({
-    id: z.string().regex(/^[a-z0-9-]+$/, "Use lowercase kebab-case ids"),
-    kind: z.enum(["capability", "figure", "certification", "customer"]),
-    statement: z.string().min(1).describe("Full sentence, as it may be shown to a prospect"),
-    display: z.string().optional().describe("Short form rendered by [[claim:id]]; defaults to statement"),
-    source: z.string().min(1).describe("Where this is evidenced (document, URL, contract ref)"),
-    owner: z.string().min(1).describe("Person or team accountable for keeping it true"),
-    review_by: isoDate,
-  })
-  .strict();
-
-export const ClaimsFileSchema = z.object({ claims: z.array(ClaimSchema) }).strict();
-
-export const CapabilitySchema = z
-  .object({
-    id: z.string().regex(/^[a-z0-9-]+$/),
-    offering: z.enum(OFFERINGS),
-    name: z.string().min(1),
-    status: z.enum(["available", "roadmap"]),
-    claim: z.string().optional().describe("Claim id that evidences this capability"),
-  })
-  .strict();
-
-export const CapabilitiesFileSchema = z
-  .object({ capabilities: z.array(CapabilitySchema) })
-  .strict();
 
 /** What the presenter says and does on one slide. Rendered into speaker notes and the run sheet. */
 export const DemoNotesSchema = z
@@ -69,7 +42,7 @@ export const DemoNotesSchema = z
     if_asked: z
       .array(z.object({ q: z.string().min(1), a: z.string().min(1) }).strict())
       .default([])
-      .describe("Likely questions with answers that stay within approved claims"),
+      .describe("Likely questions with short, accurate answers"),
     transition: z.string().optional().describe("Line that leads into the next slide"),
   })
   .strict();
@@ -97,7 +70,7 @@ export const AgendaItemSchema = z
     slide: z
       .record(z.string(), z.unknown())
       .default({})
-      .describe("Values for this slide's module (prompt, chart_query, caption, limits, steps...). All text is claims-linted."),
+      .describe("Values for this slide's module (prompt, chart_query, caption, limits, steps...). "),
   })
   .strict();
 
@@ -156,19 +129,12 @@ export const PersonaFrontmatterSchema = z
 
 export const BannedTermsSchema = z
   .object({
-    hype: z.array(z.string()),
-    retired_products: z.array(z.string()),
-    competitors: z.array(z.string()).describe("Never shown on account pages"),
-    pricing_patterns: z.array(z.string()).describe("Regex sources; never shown on account pages"),
-    allowed_names: z
-      .array(z.string())
-      .default([])
-      .describe("Established names that contain a number (e.g. type 2 diabetes); not treated as figures"),
+    /** Never on prospect-facing text. */
+    competitors: z.array(z.string()),
+    pricing_patterns: z.array(z.string()).describe("Regular expressions for pricing on prospect-facing text"),
   })
   .strict();
 
-export type Claim = z.infer<typeof ClaimSchema>;
-export type Capability = z.infer<typeof CapabilitySchema>;
 export type AgendaItem = z.infer<typeof AgendaItemSchema>;
 export type Storyline = z.infer<typeof StorylineSchema>;
 export type PersonaFrontmatter = z.infer<typeof PersonaFrontmatterSchema>;
@@ -223,7 +189,10 @@ export const PatternSchema = z
       .array(z.object({ persona: z.enum(PERSONAS), use: z.string().min(1), question: z.string().min(1) }).strict())
       .min(1)
       .describe("Pharma evidence questions this pattern answers"),
-    products: z.array(z.string()).default([]).describe("Capability ids from capabilities.yaml"),
+    products: z
+      .array(z.object({ product: z.string().min(1), name: z.string().min(1) }).strict())
+      .default([])
+      .describe("BC Platforms products in this pattern, and what each does here"),
     steps: z.array(PatternStepSchema).min(2),
   })
   .strict();
@@ -231,8 +200,7 @@ export const PatternSchema = z
 export const PatternsFileSchema = z
   .object({
     footer: z.string(),
-    at_data_holder: z.string(),
-    pending: z.array(z.string()).default([]),
+    at_data_holder: z.object({ product: z.string().min(1), name: z.string().min(1) }).strict(),
     patterns: z.array(PatternSchema).min(1),
   })
   .strict();
@@ -240,36 +208,3 @@ export const PatternsFileSchema = z
 export type Pattern = z.infer<typeof PatternSchema>;
 export type PatternStep = Pattern["steps"][number];
 export type PatternsFile = z.infer<typeof PatternsFileSchema>;
-
-/** Every text field of the patterns file, for claims:check. */
-export function patternsProse(f: PatternsFile): { field: string; text: string }[] {
-  const out: { field: string; text: string }[] = [
-    { field: "footer", text: f.footer },
-    { field: "at_data_holder", text: f.at_data_holder },
-    ...f.pending.map((text, i) => ({ field: `pending[${i}]`, text })),
-  ];
-  for (const p of f.patterns) {
-    const at = (k: string) => `${p.id}.${k}`;
-    out.push(
-      { field: at("title"), text: p.title },
-      { field: at("tagline"), text: p.tagline },
-      { field: at("hub"), text: p.hub },
-      { field: at("typical_use"), text: p.typical_use },
-      { field: at("travels"), text: p.travels },
-      { field: at("returns"), text: p.returns },
-      ...p.evidence.flatMap((e, i) => [
-        { field: at(`evidence[${i}].use`), text: e.use },
-        { field: at(`evidence[${i}].question`), text: e.question },
-      ]),
-      ...Object.entries(p.compare).map(([k, text]) => ({ field: at(`compare.${k}`), text })),
-      ...p.nodes.filter((n) => n.label).map((n, i) => ({ field: at(`nodes[${i}].label`), text: n.label! })),
-    );
-    p.steps.forEach((s, i) => {
-      for (const k of ["caption", "local", "hub", "export"] as const) {
-        const text = s[k];
-        if (text) out.push({ field: at(`steps[${i}].${k}`), text });
-      }
-    });
-  }
-  return out;
-}

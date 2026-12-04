@@ -14,6 +14,6 @@ Will do the analysis. Wants to know the data is harmonized and that they are not
 
 **Show:** the mapping from source to OMOP, then a query on the harmonized tables.
 
-**Avoid:** claiming automated accuracy without a claim entry.
+**Avoid:** quoting accuracy figures for automated mapping without evidence.
 
 **Likely objection:** "Can I bring my own code?" Answer only with an approved capability.

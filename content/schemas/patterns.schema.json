@@ -6,14 +6,22 @@
       "type": "string"
     },
     "at_data_holder": {
-      "type": "string"
-    },
-    "pending": {
-      "default": [],
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
+      "type": "object",
+      "properties": {
+        "product": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "product",
+        "name"
+      ],
+      "additionalProperties": false
     },
     "patterns": {
       "minItems": 1,
@@ -149,10 +157,25 @@
           },
           "products": {
             "default": [],
-            "description": "Capability ids from capabilities.yaml",
+            "description": "BC Platforms products in this pattern, and what each does here",
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "object",
+              "properties": {
+                "product": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "product",
+                "name"
+              ],
+              "additionalProperties": false
             }
           },
           "steps": {

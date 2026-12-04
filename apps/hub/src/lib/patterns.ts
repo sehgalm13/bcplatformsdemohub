@@ -1,18 +1,9 @@
 import "server-only";
-import { PERSONA_EYEBROW, REF_RE, loadPatterns, renderRefs, type Capability } from "@demo-hub/content";
+import { PERSONA_EYEBROW, loadPatterns } from "@demo-hub/content";
 import { getContent, simulatorPreset } from "./content";
 import { evidenceFor, type Evidence } from "./evidence";
 import { SimulatorError } from "./simulator";
 import { fromSearchParams } from "./simulator-query";
-
-/** Product names per offering, for the "How BC Platforms supports this" line. */
-const PRODUCT: Record<Capability["offering"], string> = {
-  network: "Partner network",
-  mosaic: "BC Mosaic",
-  unify: "BC Unify",
-  catalyst: "BC Catalyst",
-  common: "BC Platforms",
-};
 
 export interface PatternView {
   id: string;
@@ -26,7 +17,7 @@ export interface PatternView {
   returns: string;
   evidence: { persona: string; use: string; question: string }[];
   compare: { leaves_holder: string; sees_records: string; holder_approves: string };
-  products: { product: string; name: string; roadmap: boolean }[];
+  products: { product: string; name: string }[];
   steps: {
     caption: string;
     send?: string;
@@ -49,7 +40,6 @@ export interface PatternsProps {
   patterns: PatternView[];
   footer: string;
   atDataHolder: { product: string; text: string };
-  pending: string[];
   counts: FederatedCounts | null;
   /** The in-depth evidence view for the current question (null if the extract is missing). */
   evidence: Evidence | null;
@@ -64,8 +54,7 @@ export interface PatternsProps {
 export async function patternsProps(query: URLSearchParams): Promise<PatternsProps> {
   const c = getContent();
   const file = loadPatterns(c.root);
-  const plain = (t: string) => renderRefs(t, { claims: c.claims, capabilities: c.capabilities });
-  const caps = new Map(c.capabilities.map((x) => [x.id, x]));
+  const plain = (t: string) => t;
 
   const patterns: PatternView[] = file.patterns.map((p) => ({
     id: p.id,
@@ -87,10 +76,7 @@ export async function patternsProps(query: URLSearchParams): Promise<PatternsPro
       sees_records: plain(p.compare.sees_records),
       holder_approves: plain(p.compare.holder_approves),
     },
-    products: p.products.map((id) => {
-      const cap = caps.get(id)!;
-      return { product: PRODUCT[cap.offering], name: cap.name, roadmap: cap.status === "roadmap" };
-    }),
+    products: p.products,
     steps: p.steps.map((s) => ({
       caption: plain(s.caption),
       send: s.send,
@@ -102,19 +88,12 @@ export async function patternsProps(query: URLSearchParams): Promise<PatternsPro
     })),
   }));
 
-  // The product behind the data-holder line is the offering of its first capability reference.
-  const firstCap = [...file.at_data_holder.matchAll(REF_RE)].find((m) => m[1] === "cap")?.[2];
-  const atDataHolder = {
-    product: firstCap && caps.get(firstCap) ? PRODUCT[caps.get(firstCap)!.offering] : "",
-    text: plain(file.at_data_holder),
-  };
+  const atDataHolder = { product: file.at_data_holder.product, text: file.at_data_holder.name };
 
   return {
     patterns,
     footer: plain(file.footer),
     atDataHolder,
-    // The marker stays in the YAML for claims:check; the page shows a "Claim pending approval" tag.
-    pending: file.pending.map((t) => plain(t).replace(/^TODO-CLAIM:?\s*/, "")),
     ...(await evidenceProps(query, c)),
   };
 }

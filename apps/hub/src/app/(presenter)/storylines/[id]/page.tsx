@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PERSONA_EYEBROW } from "@demo-hub/content";
 import { Issues } from "@/components/Issues";
-import { getContent, render, simulatorPreset, storylineIssues } from "@/lib/content";
+import { getContent, simulatorPreset, storylineIssues } from "@/lib/content";
 import { requirePresenter } from "@/lib/session";
 import { PrintButton } from "./PrintButton";
 
@@ -34,7 +34,7 @@ export default async function StorylinePage({ params }: { params: Promise<{ id: 
   const errors = issues.filter((i) => i.level === "error").length;
   const main = s.agenda.filter((i) => i.kind !== "appendix");
   const totalMinutes = main.reduce((n, i) => n + i.minutes, 0);
-  const r = (t: string) => render(t, c);
+  const r = (t: string) => t;
   let clock = 0;
   let slide = 0;
 
@@ -234,7 +234,7 @@ export default async function StorylinePage({ params }: { params: Promise<{ id: 
       <details className="card no-print">
         <summary>
           <strong>Checks</strong>{" "}
-          <span className={errors ? "issue-error" : "ok"}>{errors ? `${errors} error(s)` : "Demo principles and claims pass"}</span>
+          <span className={errors ? "issue-error" : "ok"}>{errors ? `${errors} error(s)` : "Demo principles pass"}</span>
           {issues.length - errors > 0 && <span className="issue-warning"> · {issues.length - errors} warning(s)</span>}
         </summary>
         <div style={{ marginTop: 12 }}>

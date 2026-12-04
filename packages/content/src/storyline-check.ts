@@ -98,34 +98,6 @@ export function checkStoryline(s: Storyline, opts: { root: string; file?: string
   return issues;
 }
 
-/** Prose fields of a storyline, labelled by path, for claims linting. */
-export function storylineProse(s: Storyline): { field: string; text: string }[] {
-  return [
-    { field: "title", text: s.title },
-    { field: "audience.situation", text: s.audience.situation },
-    ...s.audience.priorities.map((text, i) => ({ field: `audience.priorities[${i}]`, text })),
-    ...s.agenda.flatMap((item) => [
-      { field: `agenda.${item.id}.title`, text: item.title },
-      { field: `agenda.${item.id}.heading`, text: item.heading ?? "" },
-      { field: `agenda.${item.id}.talk_track`, text: item.talk_track ?? "" },
-      ...demoProse(item),
-      ...stringLeaves(item.slide, `agenda.${item.id}.slide`),
-    ]),
-    { field: "next_step.description", text: s.next_step.description },
-    ...s.prep_checklist.map((text, i) => ({ field: `prep_checklist[${i}]`, text })),
-    ...s.discovery_questions.map((text, i) => ({ field: `discovery_questions[${i}]`, text })),
-  ];
-}
-
-/** Every string inside slide parameters, except chart queries (simulator criteria, not prose). */
-function stringLeaves(value: unknown, field: string): { field: string; text: string }[] {
-  if (typeof value === "string") return field.endsWith("_query") ? [] : [{ field, text: value }];
-  if (Array.isArray(value)) return value.flatMap((v, i) => stringLeaves(v, `${field}[${i}]`));
-  if (value && typeof value === "object")
-    return Object.entries(value).flatMap(([k, v]) => stringLeaves(v, `${field}.${k}`));
-  return [];
-}
-
 function nullPaths(value: unknown, field: string): string[] {
   if (value === null || value === undefined) return [field];
   if (Array.isArray(value)) return value.flatMap((v, i) => nullPaths(v, `${field}[${i}]`));
@@ -133,23 +105,7 @@ function nullPaths(value: unknown, field: string): string[] {
   return [];
 }
 
-function demoProse(item: Storyline["agenda"][number]): { field: string; text: string }[] {
-  const d = item.demo;
-  if (!d) return [];
-  const f = `agenda.${item.id}.demo`;
-  return [
-    { field: `${f}.say`, text: d.say },
-    ...d.show.map((text, i) => ({ field: `${f}.show[${i}]`, text })),
-    { field: `${f}.ask`, text: d.ask ?? "" },
-    ...d.if_asked.flatMap((x, i) => [
-      { field: `${f}.if_asked[${i}].q`, text: x.q },
-      { field: `${f}.if_asked[${i}].a`, text: x.a },
-    ]),
-    { field: `${f}.transition`, text: d.transition ?? "" },
-  ];
-}
-
-/** The leave-behind draft as prose, for the stricter account-page lint. */
+/** The leave-behind draft as prose, for the prospect-text check. */
 export function leaveBehindProse(s: Storyline): { field: string; text: string }[] {
   const lb = s.leave_behind;
   if (!lb) return [];

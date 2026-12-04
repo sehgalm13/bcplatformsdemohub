@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import Link from "next/link";
-import { getContent, render } from "@/lib/content";
+import { getContent } from "@/lib/content";
 import { requirePresenter } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +35,7 @@ export default async function SlidesPage() {
               return (
                 <tr key={s.id} data-testid="deck-row">
                   <td>
-                    <Link href={`/storylines/${s.id}`}>{render(s.title, c)}</Link>
+                    <Link href={`/storylines/${s.id}`}>{s.title}</Link>
                   </td>
                   <td>{s.audience.prospect}</td>
                   <td style={{ whiteSpace: "nowrap" }}>

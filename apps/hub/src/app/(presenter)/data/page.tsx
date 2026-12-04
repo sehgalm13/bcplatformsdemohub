@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SyntheticLabel } from "@/components/charts/common";
 import { syntheticCatalog } from "@/lib/catalog";
-import { getContent, render } from "@/lib/content";
+import { getContent } from "@/lib/content";
 import { requirePresenter } from "@/lib/session";
 import { SimulatorError } from "@/lib/simulator";
 
@@ -102,7 +102,7 @@ export default async function DataCatalogPage() {
                           {used.map((s, k) => (
                             <span key={s.id}>
                               {k > 0 && ", "}
-                              <Link href={`/storylines/${s.id}`}>{render(s.title, c)}</Link>
+                              <Link href={`/storylines/${s.id}`}>{s.title}</Link>
                             </span>
                           ))}
                         </>

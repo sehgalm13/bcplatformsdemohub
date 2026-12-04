@@ -14,6 +14,6 @@ Can stop the partnership. Needs to see control, not hear about it.
 
 **Show:** federation first, then the audit trail.
 
-**Avoid:** certification or compliance statements not in claims.yaml.
+**Avoid:** certification or compliance statements we cannot back with documentation.
 
-**Likely objection:** "Who decides what runs on our data?" Answer from approved claims or offer the governance documentation as a next step.
+**Likely objection:** "Who decides what runs on our data?" Answer from the governance model or offer the governance documentation as a next step.

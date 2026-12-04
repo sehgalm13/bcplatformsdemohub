@@ -24,7 +24,7 @@ if ((await db.accountPage.count({ where: { accountId: account.id } })) === 0) {
         "You are planning a real-world external comparator for an EGFR-mutated NSCLC programme and need a " +
         "feasibility answer by country, without copying patient-level data out of partner environments.\n\n" +
         "We showed how a cohort is defined from a plain-language question, and the audit logging and " +
-        "lineage in [[claim:mosaic-tre]].\n\n[[claim:network-data-stays]].",
+        "lineage in BC Mosaic trusted research environment.\n\nPartners keep ownership; data is accessed, never physically shared.",
       nextSteps: [
         { action: "Scoped feasibility study proposal", owner: "BC Platforms solutions lead", date: "TBD" },
         { action: "Share protocol synopsis", owner: "Example Biotech RWE lead", date: "TBD" },
