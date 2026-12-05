@@ -152,7 +152,10 @@ test("data access patterns show what crosses each data holder's boundary", async
   // Start state: every data holder's records are harmonized to OMOP inside its boundary, before any request.
   await expect(ex.getByTestId("pattern-caption")).toContainText("each data holder maps its own records to OMOP");
   await expect(ex.getByTestId("pat-omop")).toHaveCount(3);
-  for (let i = 0; i < 4; i++) await ex.getByTestId("pattern-next").click();
+  // Tokens stay where they arrived: after step 3, the query at each site and the counts at the portal.
+  for (let i = 0; i < 3; i++) await ex.getByTestId("pattern-next").click();
+  await ex.getByTestId("pattern-next").click();
+  await expect(ex.getByTestId("pat-token-resting")).toHaveCount(6);
   await expect(ex.getByTestId("pattern-caption")).toContainText("No patient record has left a data holder");
   await expect(ex.getByTestId("pattern-moved")).toContainText("none");
   await expect(ex.getByText(/^Total [\d,]+/)).toBeVisible();

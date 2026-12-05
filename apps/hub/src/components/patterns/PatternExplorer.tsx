@@ -589,6 +589,26 @@ function Diagram({
           );
         })}
 
+        {/* Tokens from earlier steps stay where they arrived, so the audience sees what is where. */}
+        {pattern.steps.map((s, k) =>
+          k >= step
+            ? null
+            : s.send
+              ? nodes
+                  .map((nd, i) => ({ nd, i }))
+                  .filter(({ nd }) => takesPart(s.who, nd.mode))
+                  .map(({ nd, i }) => {
+                    const a = hubPt(nd.x);
+                    const b = nodePt(nd.x);
+                    const at = s.dir === "out" ? b : { x: a.x + (b.x - a.x) * 0.12, y: a.y + (b.y - a.y) * 0.12 };
+                    const label = counts && s.send === "counts" ? counts.sites[i]?.display : undefined;
+                    return <Token key={`r${k}-${i}`} kind={s.send!} x={at.x} y={at.y} label={label} resting />;
+                  })
+              : s.export
+                ? <Token key={`r${k}`} kind="results" x={exp.x - exp.w / 2 - 18} y={exp.y + exp.h / 2} resting />
+                : null,
+        )}
+
         {/* Moving tokens for the current step */}
         {cur?.send &&
           nodes
@@ -618,11 +638,11 @@ function Diagram({
   );
 }
 
-function Token({ kind, x, y, label }: { kind: string; x: number; y: number; label?: string }) {
+function Token({ kind, x, y, label, resting = false }: { kind: string; x: number; y: number; label?: string; resting?: boolean }) {
   const k = TOKEN[kind] ?? TOKEN.results;
   const common = { fill: k.color, stroke: "var(--bc-chart-surface)", strokeWidth: 2 };
   return (
-    <g className="pat-token" transform={`translate(${x} ${y})`} aria-hidden="true">
+    <g className={`pat-token ${resting ? "pat-token-resting" : ""}`} transform={`translate(${x} ${y})`} aria-hidden="true" data-testid={resting ? "pat-token-resting" : undefined}>
       {k.shape === "diamond" && <path d="M0,-11 L11,0 L0,11 L-11,0 Z" {...common} />}
       {k.shape === "triangle" && <path d="M0,-12 L12,9 L-12,9 Z" {...common} />}
       {k.shape === "circle" && <circle r={10} {...common} />}
