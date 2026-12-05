@@ -3,10 +3,12 @@ import path from "node:path";
 import { parse } from "yaml";
 import {
   BannedTermsSchema,
+  HomeFileSchema,
   PatternsFileSchema,
   PersonaFrontmatterSchema,
   StorylineSchema,
   type BannedTerms,
+  type HomeFile,
   type PatternsFile,
   type PersonaFrontmatter,
   type Storyline,
@@ -80,6 +82,10 @@ export function loadContent(root = findRepoRoot()) {
     root,
     banned: loadBannedTerms(root),
   };
+}
+
+export function loadHome(root = findRepoRoot()): HomeFile {
+  return HomeFileSchema.parse(readYaml(contentPath(root, "home.yaml")));
 }
 
 export function loadPatterns(root = findRepoRoot()): PatternsFile {

@@ -1,86 +1,188 @@
-import { existsSync } from "node:fs";
-import path from "node:path";
+/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import { PERSONA_EYEBROW } from "@demo-hub/content";
-import { getContent, simulatorPreset, storylineIssues } from "@/lib/content";
+import { loadHome, loadPatterns } from "@demo-hub/content";
+import { getContent } from "@/lib/content";
 import { requirePresenter } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-const KIND = { flagship: "Flagship", offering: "Offering", "supply-side": "Supply-side" } as const;
-
+/** Hub home: what the hub is for, how a demo comes together, and where to start. Text from content/home.yaml. */
 export default async function Home({ searchParams }: { searchParams: Promise<{ password?: string }> }) {
   await requirePresenter();
   const { password } = await searchParams;
   const c = getContent();
-  const order = { flagship: 0, offering: 1, "supply-side": 2 };
-  const storylines = [...c.storylines].sort((a, b) => order[a.kind] - order[b.kind]);
+  const home = loadHome(c.root);
+  const patterns = loadPatterns(c.root).patterns.length;
+  const stats = [
+    { value: c.storylines.length, label: "storylines ready to present" },
+    { value: patterns, label: "data access patterns, animated" },
+    { value: home.offerings.items.length, label: "offerings to demo" },
+  ];
 
   return (
-    <>
-      {password === "changed" && <p className="ok">Your password is saved.</p>}
-      <div className="chart-head">
-        <h1>Storylines</h1>
-        <Link className="btn" href="/requests/new">
-          Request a new storyline
-        </Link>
-      </div>
-      <p className="muted">
-        Pick the storyline closest to your meeting. Open its run sheet to prepare: discovery questions, a
-        minute-by-minute script with likely questions, and a leave-behind draft.
-      </p>
-      <div className="story-grid">
-        {storylines.map((s) => {
-          const issues = storylineIssues(s, c);
-          const errors = issues.filter((i) => i.level === "error").length;
-          const built = existsSync(path.join(/*turbopackIgnore: true*/ c.root, "apps/hub/deck-builds", s.id, "index.html"));
-          const slides = s.agenda.filter((i) => i.kind !== "appendix" && i.module).length;
-          return (
-            <article key={s.id} className="card story-card" data-testid="story-card">
-              <p className="eyebrow-hub">{KIND[s.kind]}</p>
-              <h2>
-                <Link href={`/storylines/${s.id}`}>{s.title}</Link>
-              </h2>
-              <p className="muted small">
-                {s.audience.prospect} · {s.duration_minutes} min · {slides} slides
-              </p>
-              <div className="chips">
-                {s.audience.buying_group.map((p) => (
-                  <span key={p} className="tag">
-                    {PERSONA_EYEBROW[p].replace(/^For /, "")}
-                  </span>
-                ))}
+    <div className="home" data-testid="home">
+      <section className="home-hero">
+        <img className="home-hero-mark" src="/brand/bc-platforms-mark-green.png" alt="" aria-hidden="true" />
+        <div className="home-inner">
+          {password === "changed" && <p className="home-flash">Your password is saved.</p>}
+          <p className="home-eyebrow">{home.hero.eyebrow}</p>
+          <h1>{home.hero.title}</h1>
+          <p className="home-lead">{home.hero.lead}</p>
+          <div className="home-cta">
+            <Link className="home-btn home-btn-primary" href={home.hero.primary.href}>
+              {home.hero.primary.label} <span aria-hidden="true">→</span>
+            </Link>
+            <Link className="home-btn home-btn-ghost" href={home.hero.secondary.href}>
+              {home.hero.secondary.label}
+            </Link>
+          </div>
+          <dl className="home-stats">
+            {stats.map((s) => (
+              <div key={s.label}>
+                <dt>{s.value}</dt>
+                <dd>{s.label}</dd>
               </div>
-              <p className="small" style={{ marginTop: 12 }}>
-                {errors ? (
-                  <span className="issue-error">{errors} content error(s)</span>
-                ) : (
-                  <span className="ok">Demo principles pass</span>
-                )}
-              </p>
-              <div className="story-actions">
-                <Link className="btn" href={`/storylines/${s.id}`}>
-                  Run sheet
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      <section className="home-section" aria-labelledby="home-journey">
+        <div className="home-inner">
+          <SectionHead id="home-journey" heading={home.journey.heading} intro={home.journey.intro} />
+          <ol className="home-journey">
+            {home.journey.steps.map((s, i) => (
+              <li key={s.title}>
+                <span className="home-step-n" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <h3>{s.title}</h3>
+                <p>{s.text}</p>
+                <Link className="home-link" href={s.link.href}>
+                  {s.link.label} <span aria-hidden="true">→</span>
                 </Link>
-                {built && (
-                  <a className="btn secondary" href={`/decks/${s.id}/1`} target="_blank" rel="noopener">
-                    Slides
-                  </a>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className="home-section home-section-tint" aria-labelledby="home-offerings">
+        <div className="home-inner">
+          <SectionHead id="home-offerings" heading={home.offerings.heading} intro={home.offerings.intro} />
+          <div className="home-offerings">
+            {home.offerings.items.map((o) => (
+              <article key={o.name} className="home-offering">
+                <h3>{o.name}</h3>
+                <p className="home-offering-text">{o.text}</p>
+                {o.points.length > 0 && (
+                  <ul>
+                    {o.points.map((p) => (
+                      <li key={p}>{p}</li>
+                    ))}
+                  </ul>
                 )}
-                {s.audience.indication && (
-                  <Link className="btn secondary" href={`/simulator?${simulatorPreset(s, c)}`}>
-                    Simulator
-                  </Link>
-                )}
-              </div>
-            </article>
-          );
-        })}
-      </div>
-      <p className="muted small">
-        Need a storyline that is not here? Check the <Link href="/data">synthetic data catalog</Link> for what the
-        demo data already covers, then <Link href="/requests/new">fill in the standard request form</Link>.
-      </p>
-    </>
+                <Link className="home-link" href={o.link.href}>
+                  See it in the hub: {o.link.label} <span aria-hidden="true">→</span>
+                </Link>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="home-section" aria-labelledby="home-explore">
+        <div className="home-inner">
+          <SectionHead id="home-explore" heading={home.explore.heading} intro={home.explore.intro} />
+          <div className="home-explore">
+            {home.explore.items.map((x) => (
+              <Link key={x.title} className="home-tile" href={x.link.href}>
+                <span className="home-tile-icon" aria-hidden="true">
+                  <Icon name={x.icon} />
+                </span>
+                <h3>{x.title}</h3>
+                <p>{x.text}</p>
+                <span className="home-link">
+                  {x.link.label} <span aria-hidden="true">→</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="home-section home-section-brand" aria-labelledby="home-principles">
+        <div className="home-inner">
+          <SectionHead id="home-principles" heading={home.principles.heading} intro={home.principles.intro} />
+          <ol className="home-principles">
+            {home.principles.items.map((p, i) => (
+              <li key={p.title}>
+                <span className="home-principle-n" aria-hidden="true">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <div>
+                  <h3>{p.title}</h3>
+                  <p>{p.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <footer className="home-footer">
+        <div className="home-inner">
+          <p>{home.note}</p>
+        </div>
+      </footer>
+    </div>
   );
+}
+
+function SectionHead({ id, heading, intro }: { id: string; heading: string; intro: string }) {
+  return (
+    <div className="home-section-head">
+      <h2 id={id}>{heading}</h2>
+      <p>{intro}</p>
+    </div>
+  );
+}
+
+/** Simple line icons, drawn in the current text colour. */
+function Icon({ name }: { name: "simulator" | "patterns" | "data" | "slides" }) {
+  const common = { width: 28, height: 28, viewBox: "0 0 28 28", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  switch (name) {
+    case "simulator":
+      return (
+        <svg {...common}>
+          <rect x="3" y="5" width="22" height="4" rx="1.5" />
+          <rect x="6.5" y="12" width="15" height="4" rx="1.5" />
+          <rect x="10" y="19" width="8" height="4" rx="1.5" />
+        </svg>
+      );
+    case "patterns":
+      return (
+        <svg {...common}>
+          <rect x="9" y="3" width="10" height="6" rx="1.5" />
+          <circle cx="5" cy="22" r="3" />
+          <circle cx="14" cy="22" r="3" />
+          <circle cx="23" cy="22" r="3" />
+          <path d="M12 9.5 6.5 19M14 9.5V19M16 9.5 21.5 19" />
+        </svg>
+      );
+    case "data":
+      return (
+        <svg {...common}>
+          <rect x="3.5" y="4.5" width="21" height="19" rx="2" />
+          <path d="M3.5 10h21M3.5 15.5h21M11 10v13.5" />
+        </svg>
+      );
+    case "slides":
+      return (
+        <svg {...common}>
+          <rect x="3" y="4" width="22" height="15" rx="2" />
+          <path d="M14 19v4M9 24h10M8 14l4-4 3 3 5-5" />
+        </svg>
+      );
+  }
 }

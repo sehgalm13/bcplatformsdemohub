@@ -50,6 +50,7 @@ decks/theme/               Slidev theme (generated token CSS + layout styles)
 content/storylines/        Storyline YAML: flagship (NSCLC), breast-her2, t2d-cardiometabolic, ra-immunology, supply-side-partner
 content/personas/          One Markdown file per persona: six buying-group personas plus three partner-side ones (supply-side)
 content/patterns/          patterns.yaml: the five data access patterns (hub page and slide module)
+content/home.yaml          Text of the hub's home page
 content/schemas/           Generated JSON Schemas for editor validation
 content/rules/             banned-terms.json (competitors and pricing patterns kept off prospect pages)
 data/synthetic/            Seeded OMOP generator; optional Synthea config in data/synthetic/synthea/
@@ -78,6 +79,7 @@ Not built yet (paths reserved): guided tours `apps/hub/src/app/(presenter)/tours
 - Demo-ready storylines: every main-flow agenda item has `demo:` notes (`say`, `show` click path, `ask`, `if_asked` Q&A, `transition`), rendered into speaker notes and the hub run sheet (`/storylines/<id>`, printable). Each storyline also has `discovery_questions` and a `leave_behind` draft (prefills the account page; checked with the account-page rules). content:validate warns when any is missing.
 - `if_asked` answers stay accurate. When unsure, the answer is "we will confirm in writing", never an improvised capability, figure or term.
 - Live chart slides carry an "Open in simulator" link that opens the same question in the hub for what-if questions.
+- **Home page** (`/`, after sign-in): welcome hero, the four demo steps (request, prepare, present, follow up), what we demo, the live demos and the demo principles. Its text lives in `content/home.yaml` (schema `HomeFileSchema`; links must be hub paths). Presenters may show it in meetings, so keep it client-ready: no prospect names, pricing, internal notes or synthetic-data figures; content:validate runs the prospect-text check on it. Storylines are listed at `/storylines`.
 - New storylines start from the hub's **storyline request form** (`/requests/new`): seven sections (meeting, situation, priorities, who is in the room, feasibility question, next step, still to confirm), choices limited to what the synthetic data supports, a live simulator preview, drafts and submit. A submitted request produces a brief with a storyline skeleton (`packages/content/src/request.ts`: `requestToStoryline`, `requestBrief`) that already meets the demo principles; `/new-storyline` fills it in. Admins set the status (in progress, done with the storyline id, declined with a note) on the request page.
 
 | Command | What it does |

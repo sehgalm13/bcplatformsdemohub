@@ -11,6 +11,7 @@ import {
   findRepoRoot,
   listStorylineFiles,
   loadBannedTerms,
+  loadHome,
   loadPatterns,
   loadPersonas,
   leaveBehindProse,
@@ -41,6 +42,19 @@ function attempt<T>(file: string, fn: () => T): T | undefined {
 
 const banned = attempt("content/rules/banned-terms.json", () => loadBannedTerms(root));
 const personas = attempt("content/personas", () => loadPersonas(root));
+
+// Home page: presenters may show it in meetings, so it gets the same check as prospect pages.
+const home = attempt("content/home.yaml", () => loadHome(root));
+if (home && banned) {
+  const strings: string[] = [];
+  const walk = (v: unknown) => {
+    if (typeof v === "string") strings.push(v);
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === "object") Object.values(v).forEach(walk);
+  };
+  walk(home);
+  for (const text of strings) issues.push(...lintProspectText(text, { banned, file: "content/home.yaml" }).map((i) => ({ ...i, line: undefined })));
+}
 
 // Data access patterns: hybrid rules must be consistent.
 const patterns = attempt("content/patterns/patterns.yaml", () => loadPatterns(root));

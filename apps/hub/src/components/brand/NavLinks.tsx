@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 /** Header navigation; the current section is marked for screen readers and styled. */
 export function NavLinks({ links }: { links: { href: string; label: string }[] }) {
   const path = usePathname();
-  const current = (href: string) => (href === "/" ? path === "/" || path.startsWith("/storylines") : path.startsWith(href));
+  const current = (href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
   return (
     <nav>
       {links.map((l) => (

@@ -22,9 +22,10 @@ export default async function PresenterLayout({ children }: { children: React.Re
         </Link>
         <NavLinks
           links={[
-            { href: "/", label: "Storylines" },
+            { href: "/", label: "Home" },
+            { href: "/storylines", label: "Storylines" },
             { href: "/slides", label: "Slides" },
-            { href: "/simulator", label: "Feasibility simulator" },
+            { href: "/simulator", label: "Simulator" },
             { href: "/data", label: "Data catalog" },
             { href: "/patterns", label: "Data access patterns" },
             { href: "/accounts", label: "Account pages" },

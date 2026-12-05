@@ -1,0 +1,98 @@
+# yaml-language-server: $schema=./schemas/home.schema.json
+#
+# The Demo Hub home page. Plain text only; links stay inside the hub (paths start with /).
+# Presenters may show this page on screen in a meeting, so keep it client-ready:
+# no prospect names, pricing, internal notes or figures from the synthetic data.
+
+hero:
+  eyebrow: BC Platforms Demo Hub
+  title: Welcome to the Demo Hub
+  lead: >-
+    Your one place to prepare, deliver and follow up on customer demos. Storylines, live slides,
+    the feasibility simulator and private follow-up pages, all built on synthetic data.
+  primary: { label: Browse storylines, href: /storylines }
+  secondary: { label: Request a new storyline, href: /requests/new }
+
+journey:
+  heading: From first meeting to follow-up
+  intro: Every demo follows the same four steps. The hub has a tool for each.
+  steps:
+    - title: Request
+      text: Describe the meeting, the people in the room and the question that matters. You get a brief and a storyline skeleton.
+      link: { label: Storyline request form, href: /requests/new }
+    - title: Prepare
+      text: Open the storyline's run sheet. Discovery questions, a minute-by-minute script, likely questions and the answers to give.
+      link: { label: Storylines, href: /storylines }
+    - title: Present
+      text: Run the slides with live charts from the hub. Answer what-if questions in the simulator, in the meeting.
+      link: { label: Slides, href: /slides }
+    - title: Follow up
+      text: Share a private page with what we covered and the agreed next steps, through a link that expires.
+      link: { label: Account pages, href: /accounts }
+
+offerings:
+  heading: What we demo
+  intro: Four offerings. In the hub, each is shown on synthetic data.
+  items:
+    - name: Global data partner network
+      text: Federated access to real-world clinical, genomic and multi-omics data.
+      points:
+        - Partners keep ownership of their data
+        - Data is accessed, never physically shared
+      link: { label: Data access patterns, href: /patterns }
+    - name: BC Mosaic
+      text: AI-powered trusted research environment (TRE).
+      points:
+        - Secure workspaces and role-based access
+        - Audit logging, lineage and federated analysis
+        - Available on AWS Marketplace
+      link: { label: Federated TRE pattern, href: /patterns?pattern=federated-tre }
+    - name: BC Unify
+      text: AI-native data mastering and harmonization.
+      points:
+        - Raw multimodal health data to research-ready OMOP and other standards
+      link: { label: Data catalog, href: /data }
+    - name: BC Catalyst
+      text: AI-native analytics.
+      points:
+        - Prompt-based cohort building
+        - Biomarker intelligence and standard-of-care insights
+      link: { label: Feasibility simulator, href: /simulator }
+
+explore:
+  heading: Explore the live demos
+  intro: Every chart is computed live from a synthetic OMOP extract and labelled as synthetic.
+  items:
+    - title: Feasibility simulator
+      text: Set the criteria and see the patient funnel, the site map, treatments, survival and data completeness.
+      icon: simulator
+      link: { label: Open the simulator, href: /simulator }
+    - title: Data access patterns
+      text: Step through five ways to analyse data, and see exactly what crosses each data holder's boundary.
+      icon: patterns
+      link: { label: Open the patterns, href: /patterns }
+    - title: Data catalog
+      text: The synthetic data behind every demo, by indication, country, biomarker and treatment.
+      icon: data
+      link: { label: Open the catalog, href: /data }
+
+principles:
+  heading: How every demo is built
+  intro: Each storyline follows the same principles, and the hub checks them.
+  items:
+    - title: Your situation first
+      text: A two-minute recap of what we heard. No company overview.
+    - title: The answer first
+      text: Show the result before the workflow behind it.
+    - title: Your priorities set the order
+      text: Proof moments follow the order you gave us.
+    - title: One proof per role
+      text: Everyone in the room sees the part that matters to them.
+    - title: Trust and honest limits
+      text: How the data is protected, and what it cannot answer.
+    - title: A concrete next step
+      text: Owners and dates, agreed before we leave.
+
+note: >-
+  All data in the Demo Hub is synthetic. Numbers computed from it carry the label
+  "Illustrative (synthetic data)" and are not real figures.

@@ -205,6 +205,74 @@ export const PatternsFileSchema = z
   })
   .strict();
 
+/** A link inside the hub: an internal path only. */
+const HubLinkSchema = z
+  .object({
+    label: z.string().min(1),
+    href: z.string().regex(/^\/(?!\/)/, "Use a path inside the hub, starting with /"),
+  })
+  .strict();
+
+const TitleTextSchema = { title: z.string().min(1), text: z.string().min(1) };
+
+/** The hub's home page (content/home.yaml). Plain text only; every link stays inside the hub. */
+export const HomeFileSchema = z
+  .object({
+    hero: z
+      .object({
+        eyebrow: z.string().min(1),
+        title: z.string().min(1),
+        lead: z.string().min(1),
+        primary: HubLinkSchema,
+        secondary: HubLinkSchema,
+      })
+      .strict(),
+    journey: z
+      .object({
+        heading: z.string().min(1),
+        intro: z.string().min(1),
+        steps: z.array(z.object({ ...TitleTextSchema, link: HubLinkSchema }).strict()).min(2).max(6),
+      })
+      .strict(),
+    offerings: z
+      .object({
+        heading: z.string().min(1),
+        intro: z.string().min(1),
+        items: z
+          .array(
+            z
+              .object({
+                name: z.string().min(1),
+                text: z.string().min(1),
+                points: z.array(z.string().min(1)).max(4).default([]),
+                link: HubLinkSchema,
+              })
+              .strict(),
+          )
+          .min(1)
+          .max(6),
+      })
+      .strict(),
+    explore: z
+      .object({
+        heading: z.string().min(1),
+        intro: z.string().min(1),
+        items: z
+          .array(
+            z.object({ ...TitleTextSchema, icon: z.enum(["simulator", "patterns", "data", "slides"]), link: HubLinkSchema }).strict(),
+          )
+          .min(1)
+          .max(4),
+      })
+      .strict(),
+    principles: z
+      .object({ heading: z.string().min(1), intro: z.string().min(1), items: z.array(z.object(TitleTextSchema).strict()).min(1).max(8) })
+      .strict(),
+    note: z.string().min(1),
+  })
+  .strict();
+
+export type HomeFile = z.infer<typeof HomeFileSchema>;
 export type Pattern = z.infer<typeof PatternSchema>;
 export type PatternStep = Pattern["steps"][number];
 export type PatternsFile = z.infer<typeof PatternsFileSchema>;

@@ -41,7 +41,7 @@ export default async function StorylinePage({ params }: { params: Promise<{ id: 
   return (
     <div className="runsheet">
       <p className="muted small no-print">
-        <Link href="/">Storylines</Link> / {s.id}
+        <Link href="/storylines">Storylines</Link> / {s.id}
       </p>
 
       <header className="rs-head">

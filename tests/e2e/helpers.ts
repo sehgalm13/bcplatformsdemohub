@@ -26,5 +26,5 @@ export async function signInAs(page: Page, username: string, password: string) {
 export async function signIn(page: Page, as: "presenter" | "admin" = "presenter") {
   const f = fixtures();
   await signInAs(page, `e2e-${as}`, as === "admin" ? f.adminPassword : f.presenterPassword);
-  await expect(page.getByRole("heading", { name: "Storylines" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome to the Demo Hub" })).toBeVisible();
 }

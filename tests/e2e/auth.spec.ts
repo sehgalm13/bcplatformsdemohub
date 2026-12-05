@@ -11,7 +11,7 @@ test("non-admins cannot open user management", async ({ page }) => {
   await signIn(page);
   await expect(page.getByRole("link", { name: "Users" })).toHaveCount(0);
   await page.goto("/admin/users");
-  await expect(page.getByRole("heading", { name: "Storylines" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome to the Demo Hub" })).toBeVisible();
 });
 
 test("admin adds a user, who must change the temporary password", async ({ page, browser }) => {
@@ -35,7 +35,7 @@ test("admin adds a user, who must change the temporary password", async ({ page,
   await user.getByLabel(/^New password/).fill(newPassword);
   await user.getByLabel("Repeat new password").fill(newPassword);
   await user.getByRole("button", { name: "Save password" }).click();
-  await expect(user.getByRole("heading", { name: "Storylines" })).toBeVisible();
+  await expect(user.getByRole("heading", { name: "Welcome to the Demo Hub" })).toBeVisible();
   await ctx.close();
 
   // Disabled users can no longer sign in.

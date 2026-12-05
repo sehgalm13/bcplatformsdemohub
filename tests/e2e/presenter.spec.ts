@@ -11,8 +11,30 @@ test("presenter pages and APIs require sign-in", async ({ page, request }) => {
   expect(api.status()).toBe(401);
 });
 
+test("the home page introduces the hub and leads to every tool; storylines have their own page", async ({ page }) => {
+  await signIn(page);
+  const home = page.getByTestId("home");
+  await expect(home.getByRole("heading", { name: "What we demo" })).toBeVisible();
+  for (const name of ["Global data partner network", "BC Mosaic", "BC Unify", "BC Catalyst"])
+    await expect(home.getByRole("heading", { name, exact: true })).toBeVisible();
+  // Every link on the home page opens a hub page.
+  const hrefs = [...new Set(await home.locator("a").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? "")))];
+  expect(hrefs.length).toBeGreaterThan(5);
+  for (const href of hrefs) {
+    expect(href.startsWith("/")).toBe(true);
+    expect((await page.request.get(href)).status(), href).toBe(200);
+  }
+  await expect(page.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
+  await home.getByRole("link", { name: /Browse storylines/ }).click();
+  await expect(page).toHaveURL(/\/storylines$/);
+  await expect(page.getByRole("heading", { name: "Storylines" })).toBeVisible();
+  await expect(page.getByTestId("story-card").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Storylines", exact: true })).toHaveAttribute("aria-current", "page");
+});
+
 test("flagship storyline opens its feasibility question in the simulator", async ({ page }) => {
   await signIn(page);
+  await page.goto("/storylines");
   await page.getByRole("link", { name: /From study question/ }).click();
   await page.waitForURL(/\/storylines\/flagship$/);
   await expect(page.locator("summary").getByText("Demo principles pass")).toBeVisible();
@@ -82,6 +104,7 @@ test("live chart embeds: signed-in only, framable by the hub only", async ({ pag
 
 test("every storyline has a run sheet with demo notes, discovery questions and a leave-behind", async ({ page }) => {
   await signIn(page);
+  await page.goto("/storylines");
   await expect(page.getByTestId("story-card")).toHaveCount(5);
   for (const id of ["flagship", "breast-her2", "t2d-cardiometabolic", "ra-immunology", "supply-side-partner"]) {
     await page.goto(`/storylines/${id}`);

@@ -3,6 +3,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import {
+  HomeFileSchema,
   PatternsFileSchema,
   PersonaFrontmatterSchema,
   StorylineSchema,
@@ -14,6 +15,7 @@ const schemas = {
   "storyline.schema.json": StorylineSchema,
   "persona.schema.json": PersonaFrontmatterSchema,
   "patterns.schema.json": PatternsFileSchema,
+  "home.schema.json": HomeFileSchema,
 };
 for (const [file, schema] of Object.entries(schemas)) {
   const json = z.toJSONSchema(schema, { io: "input" });
