@@ -5,11 +5,13 @@ import {
   BannedTermsSchema,
   HomeFileSchema,
   PatternsFileSchema,
+  UnifyFileSchema,
   PersonaFrontmatterSchema,
   StorylineSchema,
   type BannedTerms,
   type HomeFile,
   type PatternsFile,
+  type UnifyFile,
   type PersonaFrontmatter,
   type Storyline,
 } from "./schemas";
@@ -86,6 +88,10 @@ export function loadContent(root = findRepoRoot()) {
 
 export function loadHome(root = findRepoRoot()): HomeFile {
   return HomeFileSchema.parse(readYaml(contentPath(root, "home.yaml")));
+}
+
+export function loadUnify(root = findRepoRoot()): UnifyFile {
+  return UnifyFileSchema.parse(readYaml(contentPath(root, "unify", "unify.yaml")));
 }
 
 export function loadPatterns(root = findRepoRoot()): PatternsFile {

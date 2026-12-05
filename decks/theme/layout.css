@@ -209,3 +209,7 @@
 
 /* Keep captions clear of the slide navigation control at the bottom right */
 .slidev-layout .caption { max-width: 80%; }
+
+/* BC Unify statements quoted from bcplatforms.com */
+.capability-grid .feature-card { font-size: 0.78em; display: grid; gap: 0.3rem; align-content: start; }
+.capability-grid .feature-card p { margin: 0; font-style: italic; color: var(--bc-color-muted); }

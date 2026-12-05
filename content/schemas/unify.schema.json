@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "product": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "format": "uri"
+        },
+        "retrieved": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "definition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "standards": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "not_shown": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "title",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "name",
+        "source",
+        "retrieved",
+        "definition",
+        "standards"
+      ],
+      "additionalProperties": false
+    },
+    "framing": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stages": {
+      "minItems": 7,
+      "maxItems": 7,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "ingest",
+              "extract",
+              "link",
+              "map",
+              "validate",
+              "review",
+              "ready"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1
+          },
+          "explain": {
+            "type": "string",
+            "minLength": 1
+          },
+          "product": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Verbatim from product.source"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "question",
+          "explain",
+          "product"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "date_formats": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "enum": [
+          "DD.MM.YYYY",
+          "YYYY/MM/DD",
+          "MM/DD/YYYY",
+          "DD/MM/YYYY",
+          "YYYY-MM-DD",
+          "DD-MM-YYYY"
+        ]
+      }
+    },
+    "diagnoses": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z]\\d{2}(\\.\\d+)?$"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "by_subtype": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "pattern": "^[A-Z]\\d{2}(\\.\\d+)?$"
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "code",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "code",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "product",
+    "framing",
+    "stages",
+    "date_formats",
+    "diagnoses"
+  ],
+  "additionalProperties": false
+}

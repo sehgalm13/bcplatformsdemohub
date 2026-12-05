@@ -85,7 +85,7 @@ function synthConcepts() {
 
 /** OMOP row counts per site do not depend on the question: computed once, for every site. */
 let inventory: Promise<{ table: string; label: string; rows: Record<string, unknown>[] }[]> | null = null;
-function siteInventory() {
+export function siteInventory() {
   inventory ??= (async () => {
     const tables: [string, string][] = [
       ["person", "People"],

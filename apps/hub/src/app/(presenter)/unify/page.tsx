@@ -1,0 +1,21 @@
+import { UnifyWalkthrough } from "@/components/unify/UnifyWalkthrough";
+import { requirePresenter } from "@/lib/session";
+import { SimulatorError } from "@/lib/simulator";
+import { unifyFor } from "@/lib/unify";
+
+export const dynamic = "force-dynamic";
+
+/** BC Unify: one synthetic hospital's raw records, stage by stage, to research-ready OMOP. */
+export default async function UnifyPage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  await requirePresenter();
+  const q = await searchParams;
+  let view;
+  try {
+    view = await unifyFor(q.indication ?? null);
+  } catch (e) {
+    if (e instanceof SimulatorError) return <p className="issue-error">The synthetic extract is missing. Run: pnpm data:generate</p>;
+    throw e;
+  }
+  const stage = view.content.stages.find((s) => s.id === q.stage)?.id;
+  return <UnifyWalkthrough key={view.indication.id} view={view} initial={stage} />;
+}

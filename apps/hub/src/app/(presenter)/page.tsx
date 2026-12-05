@@ -151,7 +151,7 @@ function SectionHead({ id, heading, intro }: { id: string; heading: string; intr
 }
 
 /** Simple line icons, drawn in the current text colour. */
-function Icon({ name }: { name: "simulator" | "patterns" | "data" | "slides" }) {
+function Icon({ name }: { name: "simulator" | "patterns" | "data" | "slides" | "harmonize" }) {
   const common = { width: 28, height: 28, viewBox: "0 0 28 28", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   switch (name) {
     case "simulator":
@@ -177,6 +177,14 @@ function Icon({ name }: { name: "simulator" | "patterns" | "data" | "slides" }) 
         <svg {...common}>
           <rect x="3.5" y="4.5" width="21" height="19" rx="2" />
           <path d="M3.5 10h21M3.5 15.5h21M11 10v13.5" />
+        </svg>
+      );
+    case "harmonize":
+      return (
+        <svg {...common}>
+          <path d="M4 6h5M4 14h7M4 22h5" />
+          <path d="M9 6c5 0 5 8 10 8M11 14h8M9 22c5 0 5-8 10-8" />
+          <rect x="19" y="10" width="6" height="8" rx="1.5" />
         </svg>
       );
     case "slides":

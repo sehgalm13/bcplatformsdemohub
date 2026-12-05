@@ -105,8 +105,8 @@ test("live chart embeds: signed-in only, framable by the hub only", async ({ pag
 test("every storyline has a run sheet with demo notes, discovery questions and a leave-behind", async ({ page }) => {
   await signIn(page);
   await page.goto("/storylines");
-  await expect(page.getByTestId("story-card")).toHaveCount(5);
-  for (const id of ["flagship", "breast-her2", "t2d-cardiometabolic", "ra-immunology", "supply-side-partner"]) {
+  await expect(page.getByTestId("story-card")).toHaveCount(6);
+  for (const id of ["flagship", "breast-her2", "t2d-cardiometabolic", "ra-immunology", "supply-side-partner", "bc-unify"]) {
     await page.goto(`/storylines/${id}`);
     await expect(page.getByRole("heading", { name: "Run of show" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Confirm before the meeting" })).toBeVisible();
@@ -268,4 +268,33 @@ test("the patterns page stays side by side in a typical laptop browser window", 
   expect(car!.x).toBeGreaterThan(walk!.x + walk!.width - 5);
   expect(Math.abs(car!.y - walk!.y)).toBeLessThan(5);
   expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+});
+
+test("BC Unify walkthrough: raw sources to OMOP, with review and a trail for every value", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "BC Unify", exact: true }).click();
+  const w = page.getByTestId("unify-walkthrough");
+  // Honest framing, with the product page as the source of every quoted statement.
+  await expect(page.getByTestId("unify-framing")).toContainText("It is not the BC Unify interface");
+  await expect(page.getByTestId("unify-quote")).toContainText("Automates the ingestion, harmonization, and transformation");
+  await expect(w.getByTestId("synthetic-label").first()).toBeVisible();
+  // Ingest: five source systems, each with its own identifier.
+  await expect(w.getByTestId("unify-source")).toHaveCount(5);
+  await page.getByTestId("unify-next").click();
+  await expect(w.getByTestId("unify-extract").locator("mark").first()).toBeVisible();
+  for (let i = 0; i < 3; i++) await page.getByTestId("unify-next").click();
+  // Validate: live checks across the site.
+  await expect(w.getByTestId("unify-checks")).toContainText("Every code maps to a concept in the vocabulary");
+  await page.getByTestId("unify-next").click();
+  // Review: rows wait until a reviewer approves them; then every row is loaded.
+  await expect(w.getByTestId("unify-lineage")).toContainText("Waiting");
+  await page.getByRole("button", { name: /Approve all/ }).click();
+  await expect(w.getByTestId("unify-lineage")).not.toContainText("Waiting");
+  await page.getByTestId("unify-next").click();
+  await expect(w).toHaveAttribute("data-stage", "ready");
+  await expect(w.getByTestId("unify-waiting")).toHaveCount(0);
+  await expect(w.getByTestId("unify-omop")).toContainText("condition_occurrence");
+  // Another indication: a different synthetic hospital and patient, same stages.
+  await page.goto("/unify?indication=t2d&stage=extract");
+  await expect(page.getByTestId("unify-extract")).toContainText("Only in the note");
 });

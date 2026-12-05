@@ -28,6 +28,7 @@ export default async function PresenterLayout({ children }: { children: React.Re
             { href: "/simulator", label: "Simulator" },
             { href: "/data", label: "Data catalog" },
             { href: "/patterns", label: "Data access patterns" },
+            { href: "/unify", label: "BC Unify" },
             { href: "/accounts", label: "Account pages" },
             { href: "/requests", label: "Requests" },
             ...(me.isAdmin ? [{ href: "/admin/users", label: "Users" }] : []),

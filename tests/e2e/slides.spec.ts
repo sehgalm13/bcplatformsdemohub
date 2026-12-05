@@ -14,7 +14,7 @@ test("decks require sign-in", async ({ request }) => {
 test("signed-in presenter opens the flagship deck and presenter view", async ({ page }) => {
   await signIn(page);
   await page.locator("header nav").getByRole("link", { name: "Slides", exact: true }).click();
-  await expect(page.getByTestId("deck-row")).toHaveCount(5);
+  await expect(page.getByTestId("deck-row")).toHaveCount(6);
 
   await page.goto("/decks/flagship/2");
   await expect(page.getByRole("heading", { name: "What a feasibility answer looks like" })).toBeVisible();
@@ -114,4 +114,15 @@ test("the evidence slide shows what travels out and what comes back", async ({ p
   // Federated analysis: per-site aggregate tables, no patient rows.
   await expect(frame.getByTestId("ev-site-aggregates").first()).toContainText("First-line treatment");
   await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", /^\/patterns\?/);
+});
+
+test("the BC Unify deck opens on the harmonized record, then each stage", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/decks/bc-unify/2");
+  const frame = page.frameLocator('iframe[src*="/embed/unify"][src*="stage=ready"]');
+  await expect(frame.getByTestId("unify-omop")).toBeVisible({ timeout: 20000 });
+  await expect(frame.getByTestId("synthetic-label").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", /^\/unify\?indication=nsclc&stage=ready/);
+  await page.goto("/decks/bc-unify/3");
+  await expect(page.frameLocator('iframe[src*="/embed/unify"][src*="stage=extract"]').getByTestId("unify-extract")).toBeVisible({ timeout: 20000 });
 });

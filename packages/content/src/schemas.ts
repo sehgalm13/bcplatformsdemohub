@@ -264,7 +264,7 @@ export const HomeFileSchema = z
         intro: z.string().min(1),
         items: z
           .array(
-            z.object({ ...TitleTextSchema, icon: z.enum(["simulator", "patterns", "data", "slides"]), link: HubLinkSchema }).strict(),
+            z.object({ ...TitleTextSchema, icon: z.enum(["simulator", "patterns", "data", "slides", "harmonize"]), link: HubLinkSchema }).strict(),
           )
           .min(1)
           .max(4),
@@ -278,6 +278,49 @@ export const HomeFileSchema = z
   .strict();
 
 export type HomeFile = z.infer<typeof HomeFileSchema>;
+
+const UnifyDiagnosisSchema = z.object({ code: z.string().regex(/^[A-Z]\d{2}(\.\d+)?$/), text: z.string().min(1) }).strict();
+
+/**
+ * The BC Unify walkthrough (content/unify/unify.yaml). product.* and each stage's `product` are
+ * verbatim quotes from product.source; everything else is plain explanation on synthetic data.
+ */
+export const UnifyFileSchema = z
+  .object({
+    product: z
+      .object({
+        name: z.string().min(1),
+        source: z.string().url(),
+        retrieved: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        definition: z.string().min(1),
+        standards: z.array(z.string().min(1)).min(1),
+        not_shown: z.array(z.object({ title: z.string().min(1), text: z.string().min(1) }).strict()).default([]),
+      })
+      .strict(),
+    framing: z.string().min(1),
+    stages: z
+      .array(
+        z
+          .object({
+            id: z.enum(["ingest", "extract", "link", "map", "validate", "review", "ready"]),
+            title: z.string().min(1),
+            question: z.string().min(1),
+            explain: z.string().min(1),
+            product: z.string().min(1).describe("Verbatim from product.source"),
+          })
+          .strict(),
+      )
+      .length(7),
+    date_formats: z.record(z.string(), z.enum(["DD.MM.YYYY", "YYYY/MM/DD", "MM/DD/YYYY", "DD/MM/YYYY", "YYYY-MM-DD", "DD-MM-YYYY"])),
+    diagnoses: z.record(
+      z.string(),
+      UnifyDiagnosisSchema.extend({ by_subtype: z.record(z.string(), UnifyDiagnosisSchema).optional() }).strict(),
+    ),
+  })
+  .strict();
+
+export type UnifyFile = z.infer<typeof UnifyFileSchema>;
+export type UnifyStageId = UnifyFile["stages"][number]["id"];
 export type Pattern = z.infer<typeof PatternSchema>;
 export type PatternStep = Pattern["steps"][number];
 export type PatternsFile = z.infer<typeof PatternsFileSchema>;

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { stringify } from "yaml";
-import { loadPatterns, splitFrontmatter } from "./load";
+import { loadPatterns, loadUnify, splitFrontmatter } from "./load";
 import { storylineQuery } from "./preset";
 import { PERSONA_EYEBROW, type AgendaItem, type Storyline } from "./schemas";
 
@@ -33,7 +33,10 @@ export function assembleDeck(
       const src = readFileSync(path.join(opts.root, "decks", item.module!), "utf8");
       const { data, body } = splitFrontmatter(src);
       const params = item.slide;
-      const { pattern_clicks, ...moduleFm } = (data ?? {}) as { pattern_clicks?: boolean } & Record<string, unknown>;
+      const { pattern_clicks, unify_clicks, ...moduleFm } = (data ?? {}) as { pattern_clicks?: boolean; unify_clicks?: boolean } & Record<
+        string,
+        unknown
+      >;
       const fm: Record<string, unknown> = {
         ...(i === 0 ? headmatter : {}),
         ...moduleFm,
@@ -48,6 +51,13 @@ export function assembleDeck(
         if (!p) throw new Error(`Unknown data access pattern "${id}" in ${item.module}`);
         fm.pattern = id;
         fm.clicks = p.steps.length;
+      }
+      // Stepped BC Unify walkthrough: one click per stage after the starting stage.
+      if (unify_clicks) {
+        const stages = loadUnify(opts.root).stages;
+        const start = Math.max(0, stages.findIndex((x) => x.id === fm.stage));
+        fm.stage = stages[start].id;
+        fm.clicks = stages.length - 1 - start;
       }
       const rendered = body.trim();
       const noteText = speakerNotes(item);

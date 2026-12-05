@@ -225,7 +225,8 @@
                   "simulator",
                   "patterns",
                   "data",
-                  "slides"
+                  "slides",
+                  "harmonize"
                 ]
               },
               "link": {

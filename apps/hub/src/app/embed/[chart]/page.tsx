@@ -9,6 +9,8 @@ import { TreatmentBars } from "@/components/charts/TreatmentBars";
 import { SyntheticLabel } from "@/components/charts/common";
 import { EvidencePanel, InsideCompact } from "@/components/patterns/EvidencePanel";
 import { PatternExplorer } from "@/components/patterns/PatternExplorer";
+import { UnifyWalkthrough } from "@/components/unify/UnifyWalkthrough";
+import { unifyFor } from "@/lib/unify";
 import { patternsProps } from "@/lib/patterns";
 import { requirePresenter } from "@/lib/session";
 import { SimulatorError, runFeasibility } from "@/lib/simulator";
@@ -18,7 +20,7 @@ import { KeyForwarder } from "./KeyForwarder";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-const CHARTS = ["payoff", "hero", "map", "funnel", "treatments", "survival", "completeness", "patterns", "evidence"] as const;
+const CHARTS = ["payoff", "hero", "map", "funnel", "treatments", "survival", "completeness", "patterns", "evidence", "unify"] as const;
 type Chart = (typeof CHARTS)[number];
 
 /**
@@ -46,6 +48,23 @@ export default async function EmbedPage({
         <PatternExplorer {...props} initial={q.get("pattern") ?? undefined} embed you={q.get("you") === "1"} />
       </div>
     );
+  }
+
+  // BC Unify walkthrough: one stage, or the deck stepping through the stages from `stage`.
+  if (chart === "unify") {
+    try {
+      const view = await unifyFor(q.get("indication"));
+      const stage = view.content.stages.find((s) => s.id === q.get("stage"))?.id;
+      return (
+        <div className="embed" data-testid="embed-unify">
+          <KeyForwarder />
+          <UnifyWalkthrough view={view} initial={stage} embed />
+        </div>
+      );
+    } catch (e) {
+      if (e instanceof SimulatorError) return <div className="embed issue-error">Synthetic extract missing.</div>;
+      throw e;
+    }
   }
 
   // What travels out and what comes back, for one data access pattern.

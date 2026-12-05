@@ -1,0 +1,318 @@
+# yaml-language-server: $schema=../schemas/storyline.schema.json
+#
+# Offering storyline (BC Unify): the harmonization walkthrough (/unify) on synthetic data.
+# Prospect and discovery details are FICTIONAL examples.
+# Product statements come only from content/unify/unify.yaml (verbatim from bcplatforms.com/bc-unify).
+# The walkthrough is illustrative and is not the BC Unify interface: say so when asked.
+# Regenerate the deck after editing: pnpm deck:assemble bc-unify
+# Quote any text that contains ": " or a comma inside { } entries.
+
+id: bc-unify
+title: From scattered hospital records to research-ready OMOP
+kind: offering
+
+audience:
+  prospect: Example Biopharma (fictional)
+  situation: >-
+    Example Biopharma's real-world data team receives lung cancer data from partner
+    hospitals as EHR extracts, laboratory files and clinical notes, each in its own
+    format. Stage and histology are often written only in the notes. Their data
+    scientists prepare every dataset by hand before analysis can start, and their
+    governance lead must show how each analysed value was derived.
+  indication: nsclc
+  countries: [Japan, Germany, Spain, Finland]
+  priorities:
+    - Stage and biomarker data that today sits only in clinical notes
+    - Every source brought into one standard, OMOP
+    - Data quality the team can see before analysis starts
+    - A trail from every analysed value back to its source
+  buying_group: [data-science, it-procurement, heor-rwe]
+
+simulator:
+  stages: [III, IV]
+
+duration_minutes: 40
+
+discovery_questions:
+  - Which source systems does each partner hospital send today, and in which formats?
+  - Which variables live only in clinical notes or pathology reports?
+  - Which standards must the output meet (OMOP, FHIR, SDTM), and for which studies?
+  - Who reviews mapping and extraction decisions today, and how are they recorded?
+  - What does the governance lead need to show an auditor about how a value was derived?
+
+agenda:
+  - id: recap
+    title: Your situation, as we heard it
+    heading: Your situation
+    kind: recap
+    minutes: 2
+    module: modules/common/recap.md
+    talk_track: Lead with the notes problem; it is the reason for the meeting.
+    demo:
+      say: "We heard that the data you need most, stage and histology, is often only in the notes."
+      show:
+        - "Read the situation, then the four priorities in order."
+        - "Pause on the last one: a trail for every analysed value."
+      ask: "Is the notes problem still the biggest cost for your team?"
+      if_asked:
+        - q: "Is this a live demo of BC Unify?"
+          a: "No. It is an illustrative walkthrough on synthetic data that follows the stages BC Unify covers. A live product demonstration can be arranged separately."
+      transition: "Here is the end result first: one patient, five source systems, one OMOP record."
+
+  - id: payoff
+    title: Five source systems in, one OMOP record out (synthetic example)
+    heading: Five source systems in, one OMOP record out
+    kind: payoff
+    minutes: 4
+    module: modules/unify/unify-stage.md
+    slide:
+      stage: ready
+    talk_track: >-
+      Show the harmonized record and the site totals. Everything is synthetic; the counts are
+      computed live from the synthetic extract.
+    demo:
+      say: "This is the end result: one synthetic patient, harmonized to OMOP, from five source systems."
+      show:
+        - "Left: every OMOP row for this patient, with its concept id."
+        - "Right: the same harmonization across the whole synthetic site."
+        - "Say: every number here is synthetic and computed live."
+      ask: "If your partner data arrived like this, what would your team start on first?"
+      if_asked:
+        - q: "Are these real concept ids?"
+          a: "No. They come from the demo's synthetic vocabulary, not the standard OMOP vocabularies."
+        - q: "How long does it take to get here for one hospital?"
+          a: "That depends on the sources. We do not estimate before an assessment, and we will confirm in writing."
+      transition: "Your first priority: the facts that exist only in clinical notes."
+
+  - id: extract
+    title: Stage and histology, recovered from the note
+    heading: Stage and histology, recovered from the note
+    kind: proof
+    persona: data-science
+    minutes: 5
+    module: modules/unify/unify-stage.md
+    slide:
+      stage: extract
+    talk_track: Point at each highlight, then at the status column. The duplicate is loaded once.
+    demo:
+      say: "Stage and histology are written only in this note. Extraction turns them into fields that point back to the words."
+      show:
+        - "Read the note; point at the two yellow highlights."
+        - "Point at the blue highlight: the same EGFR result is in the lab system, so it is loaded once."
+        - "Status column: what comes only from the note waits for a reviewer."
+      ask: "Which variables does your team extract by hand today?"
+      if_asked:
+        - q: "How does BC Unify extract information from text?"
+          a: "BC Platforms describes BC Unify as using proprietary AI models for extraction, with review workflows. The extraction on this slide is scripted for the demo. We will confirm the method in writing."
+        - q: "What accuracy does extraction reach?"
+          a: "We do not quote accuracy figures here. We will confirm in writing."
+      transition: "Once the facts are structured, every local code has to mean the same thing everywhere."
+
+  - id: map
+    title: Every local code and format, mapped to OMOP
+    heading: Every local code and format, mapped to OMOP
+    kind: proof
+    persona: it-procurement
+    minutes: 5
+    module: modules/unify/unify-stage.md
+    slide:
+      stage: map
+    talk_track: Walk codes, then values, then formats. Name the standards from the product page; show only OMOP.
+    demo:
+      say: "Local codes, result texts, dates and sex codes all become one standard."
+      show:
+        - "Codes: ICD-10 and local lab and treatment codes to standard concepts."
+        - "Values: result text and extracted values to standard concepts."
+        - "Formats: three date formats and two sex codes to one form."
+      ask: "Which standards do your downstream studies need: OMOP, FHIR or SDTM?"
+      if_asked:
+        - q: "Which standards does BC Unify support?"
+          a: "BC Platforms names OMOP, FHIR and SDTM for BC Unify. This walkthrough shows OMOP only."
+        - q: "Where does it run, and what do we install?"
+          a: "We will confirm deployment and set-up in writing."
+      transition: "Mapped data is only useful if you can see its quality before you analyse it."
+
+  - id: validate
+    title: Data quality you can see before analysis
+    heading: Data quality you can see before analysis
+    kind: proof
+    persona: heor-rwe
+    minutes: 5
+    module: modules/unify/unify-stage.md
+    slide:
+      stage: validate
+    talk_track: >-
+      Left, what was found and done for this patient. Right, live checks across every patient at
+      the synthetic site. Point at the flagged gap; it is shown, not filled in.
+    demo:
+      say: "Quality checks run across every record at the site and flag what a person should look at."
+      show:
+        - "Left: the issues in this patient's records and what was done."
+        - "Right: completeness by data type, then conformance, plausibility and duplicates."
+        - "Point at the flagged gap. It is flagged, not hidden or filled in."
+      ask: "Which completeness level would your study protocol need for its key variables?"
+      if_asked:
+        - q: "Are these your real quality results?"
+          a: "No. They are computed live on synthetic data for this demo."
+      transition: "Your governance lead's question is next: where did each value come from, and who approved it?"
+
+  - id: trust
+    title: Every value traced to its source and its reviewer
+    heading: Every value traced to its source
+    kind: trust
+    minutes: 5
+    module: modules/unify/unify-stage.md
+    slide:
+      stage: review
+    talk_track: Pick one OMOP row and read its trail from source to approval. In the hub, show the approve step live.
+    demo:
+      say: "Every OMOP row keeps its trail: source system, raw value, each change, and the approval."
+      show:
+        - "Read the trail for tumour stage: from the note, mapped, approved by the data steward."
+        - "Read the trail for the EGFR result: from the lab system, linked, date standardised, mapped."
+        - "Optional: open the hub page and approve a waiting row live."
+      ask: "Would this trail answer your auditor's questions?"
+      if_asked:
+        - q: "Is the data steward a person at BC Platforms?"
+          a: "In this walkthrough it is a role, not a named person. Who reviews in a project is agreed in the assessment."
+        - q: "Can we export the trail?"
+          a: "We will confirm in writing."
+      transition: "Before the next step, what harmonization cannot do."
+
+  - id: limits
+    title: What harmonization cannot do
+    kind: limits
+    minutes: 3
+    module: modules/common/cannot-answer.md
+    slide:
+      limits:
+        - { title: "Data never recorded", text: "Harmonization maps what exists. A gap in the source stays a gap; it is flagged, not filled." }
+        - { title: "Review takes people", text: "Suggestions from free text and new local codes wait for a reviewer." }
+        - { title: "Effort depends on sources", text: "We do not estimate effort or timelines before an assessment." }
+        - { title: "This is a walkthrough", text: "Synthetic data and scripted steps, not the BC Unify interface. Ask us for a live product demonstration." }
+      ask: Which of these matters most for your partner hospitals?
+    talk_track: Read each card plainly. Do not soften the last one.
+    demo:
+      say: "Four things harmonization does not change, in plain words."
+      show:
+        - "Read each card in one sentence."
+        - "Stop on the last card: offer a live product demonstration."
+      ask: "Which of these needs a written answer before you decide?"
+      if_asked:
+        - q: "Can synthetic data fill the gaps?"
+          a: "BC Platforms describes a digital twin and synthetic data capability for BC Unify. Whether it fits your study is a question we will confirm in writing."
+      transition: "That is why we propose a scoped pilot."
+
+  - id: next-step
+    title: "Proposed next step: a scoped harmonization pilot"
+    kind: next-step
+    minutes: 5
+    module: modules/common/next-step.md
+    slide:
+      steps:
+        - { title: "Scope", text: "Agree one partner hospital, its source systems and the target standard." }
+        - { title: "Pilot", text: "Harmonize the agreed scope, with review and quality checks you can see." }
+        - { title: "Decide", text: "Review the result together and decide on the next sources." }
+    talk_track: Propose the pilot and agree owners on both sides.
+    demo:
+      say: "We propose a scoped pilot on one partner hospital's data."
+      show:
+        - "Walk scope, pilot and decide."
+        - "Agree owners on both sides, including the governance lead."
+      ask: "Which partner hospital should go first?"
+      if_asked:
+        - q: "What does the pilot cost?"
+          a: "We will confirm the terms in writing."
+
+  - id: ingest
+    title: Five source systems, as they arrive (appendix)
+    heading: Five source systems, as they arrive
+    kind: appendix
+    minutes: 0
+    module: modules/unify/unify-stage.md
+    slide:
+      stage: ingest
+    talk_track: Only if asked what the raw data looks like. Each system has its own ID, date format and codes.
+
+  - id: link
+    title: Linking records to one person (appendix)
+    heading: Linking records to one person
+    kind: appendix
+    minutes: 0
+    module: modules/unify/unify-stage.md
+    slide:
+      stage: link
+    talk_track: Only if asked how records from different systems are joined. Identifiers are synthetic.
+
+  - id: walkthrough
+    title: The full walkthrough, stage by stage (appendix)
+    heading: The full walkthrough, stage by stage
+    kind: appendix
+    minutes: 0
+    module: modules/unify/unify-walkthrough.md
+    slide:
+      stage: ingest
+    talk_track: One click per stage, from ingest to research-ready. Use it for a technical audience.
+
+  - id: capabilities
+    title: BC Unify, as BC Platforms describes it (appendix)
+    heading: BC Unify, as BC Platforms describes it
+    kind: appendix
+    minutes: 0
+    module: modules/unify/capabilities.md
+    slide:
+      source: bcplatforms.com/bc-unify
+      values:
+        - { title: "Manages the full data lifecycle", text: "Automates the ingestion, harmonization, and transformation of structured and unstructured data from clinical and non-clinical sources to reduce silos and manual effort – efficient integration at scale." }
+        - { title: "Harmonizes diverse data", text: "Applies recognized standards such as OMOP, FHIR and SDTM to align datasets across systems, ensuring consistency, interoperability, and compliance for collaborative research and advanced analytics." }
+        - { title: "Validates data dynamically", text: "Automates quality checks to detect gaps, correct inconsistencies, and flag issues for review throughout the data lifecycle." }
+        - { title: "Structures, links, and harmonizes complex data", text: "Extracts and organizes unstructured text, links diverse data sources, and creates standardized knowledge models that support comparison, discovery, analytics, and reuse." }
+        - { title: "Enriched for deeper insight", text: "Combines curated datasets with trusted public knowledge sources via AI-generated models that add clinical context, improve interpretability, and enhance research analytics." }
+        - { title: "Streamlines workflows", text: "Built-in traceability makes it clear how data was prepared, standardized, and approved." }
+    talk_track: Only quote these as written. Anything beyond them gets "we will confirm in writing".
+
+  - id: data-access-patterns
+    title: Data access patterns (appendix)
+    heading: Where harmonized data is used
+    kind: appendix
+    minutes: 0
+    module: modules/network/access-patterns.md
+    slide:
+      pattern: federated-query
+    talk_track: Only if asked how harmonized data is used across sites. The OMOP tag on each data holder is the harmonization step.
+
+  - id: evidence-returned
+    title: What comes back (appendix)
+    kind: appendix
+    minutes: 0
+    module: modules/network/evidence-returned.md
+    heading: What travels out, and what comes back
+    slide:
+      pattern: federated-analysis
+    talk_track: Only if asked what an analysis on harmonized data returns. Computed live on synthetic data.
+
+next_step:
+  description: Scoped harmonization pilot with Example Biopharma
+  owners:
+    - BC Platforms solutions lead (name TBD)
+    - Example Biopharma real-world data lead (name TBD)
+  date: TBD - agree in the meeting
+
+prep_checklist:
+  - Open /unify with non-small cell lung cancer and click through all seven stages once
+  - Rehearse approving a waiting row live on the review stage
+  - Check which standards the prospect needs before the meeting
+  - Arrange a live BC Unify product demonstration if they ask for one
+  - Draft the account page from the leave-behind below
+
+leave_behind:
+  headline: From scattered hospital records to research-ready OMOP
+  summary: >-
+    Example Biopharma receives lung cancer data from partner hospitals in many formats, with
+    stage and histology often written only in clinical notes. We walked through harmonization on
+    synthetic data: facts extracted from free text, local codes and formats mapped to OMOP,
+    quality checks across a whole site, and a trail from every value back to its source and its
+    reviewer. We agreed that a scoped pilot on one partner hospital is the next step.
+  next_steps:
+    - { action: "Scoped harmonization pilot proposal", owner: "BC Platforms solutions lead", date: "TBD" }
+    - { action: "Share the source systems and target standards for one partner hospital", owner: "Example Biopharma real-world data lead", date: "TBD" }

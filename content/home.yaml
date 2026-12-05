@@ -4,7 +4,8 @@
 # Presenters may show this page on screen in a meeting, so keep it client-ready:
 # no prospect names, pricing, internal notes or figures from the synthetic data.
 # Do not present a hub tool as a demo of a product: the simulator and the data catalog run on
-# synthetic data and are not BC Catalyst or BC Unify.
+# synthetic data and are not BC Catalyst or BC Unify. The harmonization walkthrough (/unify) is
+# labelled as illustrative: it follows the stages BC Unify covers, and is not its interface.
 
 hero:
   eyebrow: BC Platforms Demo Hub
@@ -55,6 +56,7 @@ offerings:
       text: AI-native data mastering and harmonization.
       points:
         - Raw multimodal health data to research-ready OMOP and other standards
+      link: { label: "Harmonization walkthrough (illustrative, synthetic data)", href: /unify }
     - name: BC Catalyst
       text: AI-native analytics.
       points:
@@ -73,6 +75,10 @@ explore:
       text: Step through five ways to analyse data, and see exactly what crosses each data holder's boundary.
       icon: patterns
       link: { label: Open the patterns, href: /patterns }
+    - title: Harmonization walkthrough
+      text: Follow one synthetic hospital's records from five source systems to OMOP, stage by stage, with review and a trail for every value.
+      icon: harmonize
+      link: { label: Open the walkthrough, href: /unify }
     - title: Data catalog
       text: The synthetic data behind every demo, by indication, country, biomarker and treatment.
       icon: data

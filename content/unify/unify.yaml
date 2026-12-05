@@ -1,0 +1,134 @@
+# yaml-language-server: $schema=../schemas/unify.schema.json
+#
+# The BC Unify walkthrough (/unify and the Unify slide modules).
+#
+# Two kinds of text, kept apart:
+# - product.statements and each stage's `product` quote: VERBATIM from the source page below.
+#   Do not paraphrase, extend or add capabilities. Update them only from the page itself.
+# - everything else: our plain explanation of the concept, shown on synthetic data.
+# The walkthrough illustrates the stages the page describes. It is not the BC Unify interface,
+# and nothing here says how BC Unify does a step (models, deployment, operators, refresh).
+
+product:
+  name: BC Unify
+  source: https://www.bcplatforms.com/bc-unify
+  retrieved: "2026-12-05"
+  definition: >-
+    BC Unify is our AI-native data mastering and harmonization platform, transforming fragmented
+    multimodal health data into standardized, enriched, validated, and research-ready datasets. It
+    provides the trusted data foundation that powers BC Platforms’ data, analytics, and technology
+    solutions across healthcare and life sciences.
+  standards: [OMOP, FHIR, SDTM]
+  # Stated on the page but not illustrated in this walkthrough.
+  not_shown:
+    - title: Enriched for deeper insight
+      text: Combines curated datasets with trusted public knowledge sources via AI-generated models that add clinical context, improve interpretability, and enhance research analytics.
+    - title: Query and interact in real time
+      text: Keeps partners aligned on study progress and quality through built-in query tools that allow real-time exploration and validation of datasets.
+    - title: Ongoing learning and improvement
+      text: Uses machine learning and causal reasoning to enhance data accuracy, completeness, and interpretability over time.
+    - title: Digital twin and synthetic data capability
+      text: Enables privacy-preserving simulations for predictive analytics and advanced data modelling that fill in or supplement gaps in data.
+    - title: Streamlines workflows
+      text: Features an intuitive UI and built-in tools to process data quickly, maintain quality, and capture continuous feedback across the data lifecycle, accelerating data readiness so projects can start faster.
+
+framing: >-
+  Illustrative walkthrough on synthetic data. It follows the stages BC Unify covers, as described
+  on bcplatforms.com. It is not the BC Unify interface: the source records, the extraction and the
+  mapping suggestions are scripted for this demo. Counts and checks are computed live from the
+  synthetic extract.
+
+stages:
+  - id: ingest
+    title: Ingest
+    question: What does the raw data look like?
+    explain: >-
+      One synthetic hospital, five source systems. Each has its own patient number, date format,
+      codes and wording. Nothing is comparable yet.
+    product: >-
+      Automates the ingestion, harmonization, and transformation of structured and unstructured data
+      from clinical and non-clinical sources to reduce silos and manual effort – efficient
+      integration at scale.
+  - id: extract
+    title: Extract
+    question: What is hidden in free text?
+    explain: >-
+      Some facts exist only in a clinical note. Extraction turns the sentences into structured
+      fields, each pointing back to the words it came from.
+    product: >-
+      Uses proprietary AI models to extract, structure, harmonize, and validate information,
+      including unstructured text, with machine learning, causal reasoning, and continuous quality
+      checks.
+  - id: link
+    title: Link
+    question: Which records belong to the same person?
+    explain: >-
+      The lab, the pharmacy and the death registry use different identifiers. Linking connects them
+      to one person before anything is mapped.
+    product: >-
+      Extracts and organizes unstructured text, links diverse data sources, and creates standardized
+      knowledge models that support comparison, discovery, analytics, and reuse.
+  - id: map
+    title: Map
+    question: How do local codes become a standard?
+    explain: >-
+      Each local code, drug name and result text is mapped to a standard concept, and each date,
+      sex code and result format is standardised. The same question then means the same thing at
+      every site.
+    product: >-
+      Applies recognized standards such as OMOP, FHIR and SDTM to align datasets across systems,
+      ensuring consistency, interoperability, and compliance for collaborative research and advanced
+      analytics.
+  - id: validate
+    title: Validate
+    question: Can we trust the result?
+    explain: >-
+      Quality checks look for gaps, impossible values, broken codes and duplicates, across every
+      record at the site, and flag what needs a person to look at it.
+    product: >-
+      Automates quality checks to detect gaps, correct inconsistencies, and flag issues for review
+      throughout the data lifecycle.
+  - id: review
+    title: Review and trace
+    question: Who approved what, and where did each value come from?
+    explain: >-
+      Suggestions wait for a reviewer. Every harmonized row keeps its trail: source system, raw
+      value, each change made, and who approved it.
+    product: >-
+      Built-in review workflows help teams check outputs, resolve data quality issues, and maintain
+      confidence in trusted, research-ready datasets. Built-in traceability makes it clear how data
+      was prepared, standardized, and approved.
+  - id: ready
+    title: Research-ready
+    question: What can we do with it now?
+    explain: >-
+      The result is one OMOP dataset: the same tables and concepts as every other harmonized site.
+      Feasibility queries and federated analyses run on it unchanged.
+    product: >-
+      BC Unify accelerates data preparation by creating standardized, high-quality datasets ready for
+      advanced analytics, predictive modeling, AI model development, and evidence generation.
+
+# How each synthetic country's hospital writes dates in its source systems.
+date_formats:
+  default: DD.MM.YYYY
+  JP: YYYY/MM/DD
+  US: MM/DD/YYYY
+  GB: DD/MM/YYYY
+  FR: DD/MM/YYYY
+  ES: DD/MM/YYYY
+  IT: DD/MM/YYYY
+  SE: YYYY-MM-DD
+  NL: DD-MM-YYYY
+
+# The diagnosis as the hospital's EHR records it: ICD-10 category and its title.
+diagnoses:
+  nsclc: { code: C34, text: Malignant neoplasm of bronchus and lung }
+  breast-cancer: { code: C50, text: Malignant neoplasm of breast }
+  t2d: { code: E11, text: Type 2 diabetes mellitus }
+  ra: { code: M05, text: Seropositive rheumatoid arthritis }
+  colorectal-cancer: { code: C18, text: Malignant neoplasm of colon, by_subtype: { Rectum: { code: C20, text: Malignant neoplasm of rectum } } }
+  prostate-cancer: { code: C61, text: Malignant neoplasm of prostate }
+  melanoma: { code: C43, text: Malignant melanoma of skin }
+  ovarian-cancer: { code: C56, text: Malignant neoplasm of ovary }
+  gastric-cancer: { code: C16, text: Malignant neoplasm of stomach }
+  pancreatic-cancer: { code: C25, text: Malignant neoplasm of pancreas }
