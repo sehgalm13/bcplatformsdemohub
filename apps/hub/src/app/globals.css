@@ -746,3 +746,9 @@ body:has(.home) > main { max-width: none; padding: 0; }
   .home-btn, .home-tile { transition: none; }
   .home-btn:hover, .home-tile:hover { transform: none; }
 }
+
+/* Harmonization: the OMOP tag on every data holder; highlighted in the start state, before step 1 */
+.pat-omop rect { fill: var(--bc-color-paper); stroke: var(--bc-color-brand); stroke-width: 1.2; }
+.pat-omop text { font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; fill: var(--bc-color-brand); }
+.pat-omop-now rect { fill: var(--bc-color-brand); }
+.pat-omop-now text { fill: var(--bc-color-brand-ink); }

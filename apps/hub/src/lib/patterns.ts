@@ -9,6 +9,8 @@ export interface PatternView {
   id: string;
   title: string;
   tagline: string;
+  /** Start state: harmonization to OMOP at each data holder, before any request. */
+  harmonize: string;
   hub: string;
   rulesEditable: boolean;
   nodes: { kind: "holder" | "tre" | "platform"; label?: string; mode?: "pooled" | "code" }[];
@@ -60,6 +62,7 @@ export async function patternsProps(query: URLSearchParams): Promise<PatternsPro
     id: p.id,
     title: plain(p.title),
     tagline: plain(p.tagline),
+    harmonize: plain(p.harmonize),
     hub: plain(p.hub),
     rulesEditable: p.rules_editable,
     nodes: p.nodes.map((n) => ({ kind: n.kind, label: n.label && plain(n.label), mode: n.mode })),

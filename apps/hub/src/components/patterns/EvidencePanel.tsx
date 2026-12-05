@@ -251,7 +251,7 @@ export function evidenceSections({
         <h3>
           <span className="ev-n">1</span> Inside each data holder
         </h3>
-        <p className="small muted">Synthetic records per site; hover a row for its OMOP table.</p>
+        <p className="small muted">Synthetic records per site, already harmonized to OMOP inside each data holder; hover a row for its OMOP table.</p>
         <Inventory sites={holders} dense />
         {ev.record && <Record ev={ev} pattern={pattern} modes={modes} open={roomy} />}
       </section>

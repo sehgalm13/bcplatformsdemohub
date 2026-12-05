@@ -23,6 +23,7 @@ patterns:
   - id: federated-query
     title: Federated queries
     tagline: Query goes out, counts come back
+    harmonize: Before any request, each data holder maps its own records to OMOP, inside its boundary, so one query means the same thing at every site.
     hub: Query portal
     nodes: [{ kind: holder }, { kind: holder }, { kind: holder }]
     typical_use: Feasibility counts
@@ -48,6 +49,7 @@ patterns:
   - id: federated-analysis
     title: Federated analysis
     tagline: Code goes out, aggregates come back
+    harmonize: Before any study, each data holder maps its own records to OMOP, inside its boundary, so the same code runs unchanged at every site.
     hub: Analyst workspace
     nodes: [{ kind: holder }, { kind: holder }, { kind: holder }]
     typical_use: Multi-site outcome studies
@@ -72,6 +74,7 @@ patterns:
   - id: federated-learning
     title: Federated learning
     tagline: Model goes out, updates come back
+    harmonize: Before any study, each data holder maps its own records to OMOP, inside its boundary, so the model sees the same variables at every site.
     hub: Coordinating server
     nodes: [{ kind: holder }, { kind: holder }, { kind: holder }]
     typical_use: Training prediction models
@@ -95,6 +98,7 @@ patterns:
   - id: central-tre
     title: Centralised TRE
     tagline: Data pooled, approved results exported
+    harmonize: Before any study, each data holder maps its own records to OMOP, so the records pooled in the TRE share one standard.
     hub: Central TRE
     nodes: [{ kind: holder }, { kind: holder }, { kind: holder }]
     typical_use: Detailed patient-level analysis
@@ -119,6 +123,7 @@ patterns:
   - id: federated-tre
     title: Federated TRE (hybrid)
     tagline: Pool data where permitted, send code out elsewhere
+    harmonize: Before any study, each data holder maps its own records to OMOP, so the TRE and the sites compute the same aggregate tables.
     hub: TRE (analysis hub)
     rules_editable: true
     nodes:

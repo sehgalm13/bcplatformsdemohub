@@ -165,6 +165,10 @@ export const PatternSchema = z
     id: z.string().regex(/^[a-z0-9-]+$/),
     title: z.string().min(1),
     tagline: z.string().min(1),
+    harmonize: z
+      .string()
+      .min(1)
+      .describe("Start state, before step 1: why harmonization to OMOP at each data holder matters in this pattern"),
     hub: z.string().min(1).describe("Label of the analysis-side box"),
     rules_editable: z.boolean().default(false).describe("Presenters can switch each node between pooled and code-only"),
     nodes: z

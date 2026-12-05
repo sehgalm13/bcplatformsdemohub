@@ -41,6 +41,11 @@
             "type": "string",
             "minLength": 1
           },
+          "harmonize": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Start state, before step 1: why harmonization to OMOP at each data holder matters in this pattern"
+          },
           "hub": {
             "type": "string",
             "minLength": 1,
@@ -239,6 +244,7 @@
           "id",
           "title",
           "tagline",
+          "harmonize",
           "hub",
           "nodes",
           "typical_use",

@@ -141,7 +141,7 @@ export function PatternExplorer({
   const fq = pattern.id === "federated-query" ? counts : null;
   const caption =
     step < 0
-      ? `${pattern.tagline}. Press Next to follow one request step by step.`
+      ? `${pattern.harmonize} Press Next to start.`
       : questionsShown
         ? "The evidence questions this pattern is typically used for."
         : pattern.steps[step].caption;
@@ -207,7 +207,7 @@ export function PatternExplorer({
           Restart
         </button>
         <span className="muted small" aria-live="polite">
-          {step < 0 ? `${pattern.steps.length} steps` : questionsShown ? "Evidence questions" : `Step ${step + 1} of ${pattern.steps.length}`}
+          {step < 0 ? `Start: data in OMOP · ${pattern.steps.length} steps` : questionsShown ? "Evidence questions" : `Step ${step + 1} of ${pattern.steps.length}`}
         </span>
       </div>
       <Moved pattern={pattern} modes={modes} step={step} t={t} />
@@ -551,6 +551,13 @@ function Diagram({
               />
               <g className={`pat-box pat-${nd.kind} ${active ? "pat-active" : ""}`}>
                 <rect x={nd.x - nodeW / 2} y={nodeY} width={nodeW} height={nodeH} rx={10} />
+                {/* Every data holder's records are harmonized to OMOP inside its boundary, before any request. */}
+                <g className={`pat-omop ${step < 0 ? "pat-omop-now" : ""}`} data-testid="pat-omop">
+                  <rect x={nd.x - nodeW / 2 + 8} y={nodeY - 8} width={44} height={16} rx={8} />
+                  <text x={nd.x - nodeW / 2 + 30} y={nodeY + 4} textAnchor="middle">
+                    OMOP
+                  </text>
+                </g>
                 <text x={nd.x} y={nodeY + 24} textAnchor="middle" className="pat-name">
                   {nodeName(nd, i)}
                 </text>
@@ -655,6 +662,17 @@ function Legend({ pattern }: { pattern: PatternView }) {
           {TOKEN[k].label}
         </li>
       ))}
+      <li>
+        <svg width={46} height={20} viewBox="0 0 46 20" aria-hidden="true">
+          <g className="pat-omop">
+            <rect x={1} y={2} width={44} height={16} rx={8} />
+            <text x={23} y={14} textAnchor="middle">
+              OMOP
+            </text>
+          </g>
+        </svg>
+        Records harmonized to OMOP, inside the data holder
+      </li>
       <li>
         <svg width={30} height={20} aria-hidden="true">
           <rect x={2} y={3} width={26} height={14} rx={5} className="pat-boundary" />
