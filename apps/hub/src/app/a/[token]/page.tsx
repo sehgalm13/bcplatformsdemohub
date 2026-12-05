@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Logo } from "@/components/brand/Logo";
 import { toPublicAccountPage, type PublicAccountPage } from "@/lib/account-page";
 import { db } from "@/lib/db";
 import { hashToken, isWellFormedToken } from "@/lib/tokens";
@@ -44,6 +45,9 @@ export default async function ProspectPage({ params }: { params: Promise<{ token
     // Same response for unknown, expired and revoked links.
     return (
       <div className="prospect">
+        <header className="prospect-brand">
+          <Logo height={26} />
+        </header>
         <main>
           <div className="card" data-testid="link-unavailable">
             <h1>This link is not available</h1>
@@ -56,6 +60,9 @@ export default async function ProspectPage({ params }: { params: Promise<{ token
 
   return (
     <div className="prospect">
+      <header className="prospect-brand">
+        <Logo height={26} />
+      </header>
       <main>
         <p className="muted">Prepared for {page.prospect}</p>
         <h1>{page.headline}</h1>

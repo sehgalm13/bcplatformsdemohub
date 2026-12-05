@@ -17,12 +17,36 @@ header.top {
   gap: var(--bc-space-6);
   align-items: center;
   padding: var(--bc-space-3) var(--bc-space-8);
-  background: var(--bc-color-paper);
-  border-bottom: 1px solid var(--bc-color-border);
+  background: var(--bc-color-brand);
+  color: var(--bc-color-brand-ink);
 }
-header.top .brand { font-weight: 700; }
-header.top nav { display: flex; gap: var(--bc-space-4); flex: 1; }
-header.top .who { color: var(--bc-color-muted); font-size: 0.9em; }
+header.top .brand { display: flex; align-items: center; gap: var(--bc-space-3); text-decoration: none; color: inherit; flex: none; }
+header.top .bc-logo { display: block; }
+header.top .brand-product {
+  font-weight: 600; font-size: 0.95em; white-space: nowrap;
+  padding-left: var(--bc-space-3); border-left: 1px solid color-mix(in srgb, var(--bc-color-brand-ink) 45%, transparent);
+}
+header.top nav { display: flex; flex-wrap: wrap; gap: var(--bc-space-1) var(--bc-space-4); flex: 1; }
+header.top nav a {
+  color: var(--bc-color-brand-ink); text-decoration: none; opacity: 0.85; font-size: 0.95em;
+  padding: 2px 0; border-bottom: 2px solid transparent;
+}
+header.top nav a:hover { opacity: 1; border-bottom-color: color-mix(in srgb, var(--bc-color-brand-ink) 60%, transparent); }
+header.top nav a[aria-current="page"] { opacity: 1; font-weight: 600; border-bottom-color: var(--bc-color-brand-highlight); }
+header.top .who { color: var(--bc-color-brand-ink); opacity: 0.85; font-size: 0.9em; }
+header.top button.secondary { background: transparent; color: var(--bc-color-brand-ink); border-color: color-mix(in srgb, var(--bc-color-brand-ink) 55%, transparent); }
+header.top button.secondary:hover { border-color: var(--bc-color-brand-highlight); }
+
+/* Sign-in and prospect pages: the white logo on a brand teal band */
+.card.login-card { padding-top: 0; overflow: hidden; }
+.login-brand { background: var(--bc-color-brand); margin: 0 calc(-1 * var(--bc-space-6)) var(--bc-space-6); padding: var(--bc-space-6); border-bottom: 4px solid var(--bc-color-brand-highlight); }
+.login-brand .bc-logo { display: block; }
+/* Logo aligned with the prospect page's content column (760px, 32px padding). */
+.prospect-brand {
+  background: var(--bc-color-brand); border-bottom: 4px solid var(--bc-color-brand-highlight);
+  padding: var(--bc-space-4) max(var(--bc-space-8), calc((100% - 760px) / 2 + var(--bc-space-8)));
+}
+.prospect-brand .bc-logo { display: block; }
 
 main {
   max-width: 1100px;

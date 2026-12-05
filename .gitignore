@@ -11,6 +11,9 @@ data/build/
 # Generated from packages/tokens/tokens.json
 apps/hub/styles/tokens.css
 decks/theme/tokens.css
+apps/hub/public/brand/
+decks/public/brand/
+apps/hub/src/app/icon.png
 
 # Prisma generated client
 apps/hub/src/generated/

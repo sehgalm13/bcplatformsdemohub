@@ -2,7 +2,7 @@
  * Generate CSS custom properties from packages/tokens/tokens.json for both the
  * hub and the Slidev theme, so brand values live in exactly one place.
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { findRepoRoot } from "@demo-hub/content";
 
@@ -23,4 +23,13 @@ for (const out of ["apps/hub/styles/tokens.css", "decks/theme/tokens.css"]) {
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, css);
 }
-console.log(`tokens: wrote ${lines.length} variables`);
+// Logos: one source in packages/tokens/brand/, copied where the hub and the decks serve static files.
+const brand = path.join(root, "packages/tokens/brand");
+const logos = readdirSync(brand).filter((f) => f.endsWith(".png"));
+for (const out of ["apps/hub/public/brand", "decks/public/brand"]) {
+  mkdirSync(path.join(root, out), { recursive: true });
+  for (const f of logos) copyFileSync(path.join(brand, f), path.join(root, out, f));
+}
+// Browser tab icon (Next.js file convention).
+copyFileSync(path.join(brand, "bc-platforms-mark.png"), path.join(root, "apps/hub/src/app/icon.png"));
+console.log(`tokens: wrote ${lines.length} variables and ${logos.length} logos`);

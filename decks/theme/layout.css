@@ -160,6 +160,14 @@
 .owners .muted { color: var(--bc-color-muted); min-width: 7rem; }
 .owner { border: 1px solid var(--bc-color-border); border-radius: 999px; padding: 0.15rem 0.8rem; }
 
+/* BC Platforms logo on every slide (decks/global-bottom.vue): the white logo on a brand teal tab */
+.deck-brand {
+  position: absolute; top: 0; right: 2.2rem; z-index: 20;
+  background: var(--bc-color-brand); border-bottom: 3px solid var(--bc-color-brand-highlight);
+  border-radius: 0 0 var(--bc-radius-md) var(--bc-radius-md); padding: 0.5rem 0.75rem 0.45rem;
+}
+.deck-brand img { display: block; height: 0.9rem; width: auto; }
+
 /* Always-visible navigation (decks/global-bottom.vue) */
 .deck-nav {
   position: absolute; right: 1rem; bottom: 0.8rem; z-index: 20;

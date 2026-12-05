@@ -1,6 +1,7 @@
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
 import { LOCK_MINUTES, MAX_FAILED_LOGINS, signIn } from "@/auth";
+import { Logo } from "@/components/brand/Logo";
 
 async function passwordSignIn(formData: FormData) {
   "use server";
@@ -20,8 +21,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { error } = await searchParams;
   return (
     <main>
-      <div className="card" style={{ maxWidth: 480, margin: "48px auto" }}>
-        <h1>BC Platforms Demo Hub</h1>
+      <div className="card login-card" style={{ maxWidth: 480, margin: "48px auto" }}>
+        <div className="login-brand">
+          <Logo height={30} />
+        </div>
+        <h1>Demo Hub</h1>
+        <p className="muted">For BC Platforms presenters. Sign in with your username and password.</p>
         <form action={passwordSignIn} className="stack">
           <label>
             Username

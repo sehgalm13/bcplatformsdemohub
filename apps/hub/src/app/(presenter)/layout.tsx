@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { signOut } from "@/auth";
+import { Logo } from "@/components/brand/Logo";
+import { NavLinks } from "@/components/brand/NavLinks";
 import { requirePresenter, requireSignedIn } from "@/lib/session";
 
 async function doSignOut() {
@@ -14,17 +16,22 @@ export default async function PresenterLayout({ children }: { children: React.Re
   return (
     <>
       <header className="top">
-        <span className="brand">Demo Hub</span>
-        <nav>
-          <Link href="/">Storylines</Link>
-          <Link href="/slides">Slides</Link>
-          <Link href="/simulator">Feasibility simulator</Link>
-          <Link href="/data">Data catalog</Link>
-          <Link href="/patterns">Data access patterns</Link>
-          <Link href="/accounts">Account pages</Link>
-          <Link href="/requests">Requests</Link>
-          {me.isAdmin && <Link href="/admin/users">Users</Link>}
-        </nav>
+        <Link href="/" className="brand" aria-label="BC Platforms Demo Hub, home">
+          <Logo />
+          <span className="brand-product">Demo Hub</span>
+        </Link>
+        <NavLinks
+          links={[
+            { href: "/", label: "Storylines" },
+            { href: "/slides", label: "Slides" },
+            { href: "/simulator", label: "Feasibility simulator" },
+            { href: "/data", label: "Data catalog" },
+            { href: "/patterns", label: "Data access patterns" },
+            { href: "/accounts", label: "Account pages" },
+            { href: "/requests", label: "Requests" },
+            ...(me.isAdmin ? [{ href: "/admin/users", label: "Users" }] : []),
+          ]}
+        />
         <Link className="who" href="/password" title="Change password">
           {me.username}
         </Link>
