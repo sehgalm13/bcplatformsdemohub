@@ -14,7 +14,7 @@ test("presenter pages and APIs require sign-in", async ({ page, request }) => {
 test("the home page introduces the hub and leads to every tool; storylines have their own page", async ({ page }) => {
   await signIn(page);
   const home = page.getByTestId("home");
-  await expect(home.getByRole("heading", { name: "What we demo" })).toBeVisible();
+  await expect(home.getByRole("heading", { name: "Our offerings" })).toBeVisible();
   for (const name of ["Global data partner network", "BC Mosaic", "BC Unify", "BC Catalyst"])
     await expect(home.getByRole("heading", { name, exact: true })).toBeVisible();
   // Every link on the home page opens a hub page.

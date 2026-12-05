@@ -245,7 +245,8 @@ export const HomeFileSchema = z
                 name: z.string().min(1),
                 text: z.string().min(1),
                 points: z.array(z.string().min(1)).max(4).default([]),
-                link: HubLinkSchema,
+                /** Only where a hub page shows how the offering's concept works. Never imply a product demo. */
+                link: HubLinkSchema.optional(),
               })
               .strict(),
           )

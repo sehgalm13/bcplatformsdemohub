@@ -16,7 +16,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const stats = [
     { value: c.storylines.length, label: "storylines ready to present" },
     { value: patterns, label: "data access patterns, animated" },
-    { value: home.offerings.items.length, label: "offerings to demo" },
+    { value: home.journey.steps.length, label: "steps from request to follow-up" },
   ];
 
   return (
@@ -82,9 +82,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
                     ))}
                   </ul>
                 )}
-                <Link className="home-link" href={o.link.href}>
-                  See it in the hub: {o.link.label} <span aria-hidden="true">→</span>
-                </Link>
+                {o.link && (
+                  <Link className="home-link" href={o.link.href}>
+                    {o.link.label} <span aria-hidden="true">→</span>
+                  </Link>
+                )}
               </article>
             ))}
           </div>

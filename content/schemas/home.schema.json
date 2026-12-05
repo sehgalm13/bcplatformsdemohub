@@ -180,8 +180,7 @@
             },
             "required": [
               "name",
-              "text",
-              "link"
+              "text"
             ],
             "additionalProperties": false
           }
