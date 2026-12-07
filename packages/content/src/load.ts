@@ -3,12 +3,14 @@ import path from "node:path";
 import { parse } from "yaml";
 import {
   BannedTermsSchema,
+  CatalystFileSchema,
   HomeFileSchema,
   PatternsFileSchema,
   UnifyFileSchema,
   PersonaFrontmatterSchema,
   StorylineSchema,
   type BannedTerms,
+  type CatalystFile,
   type HomeFile,
   type PatternsFile,
   type UnifyFile,
@@ -88,6 +90,10 @@ export function loadContent(root = findRepoRoot()) {
 
 export function loadHome(root = findRepoRoot()): HomeFile {
   return HomeFileSchema.parse(readYaml(contentPath(root, "home.yaml")));
+}
+
+export function loadCatalyst(root = findRepoRoot()): CatalystFile {
+  return CatalystFileSchema.parse(readYaml(contentPath(root, "catalyst", "catalyst.yaml")));
 }
 
 export function loadUnify(root = findRepoRoot()): UnifyFile {

@@ -734,6 +734,11 @@ function Ready({ view, approved, goReview, embed }: { view: UnifyView; approved:
             <h3 className="uf-h3">Use the harmonized data</h3>
             <ul className="uf-use">
               <li>
+                <Link href={`/catalyst?tool=composer&${q}`} data-testid="unify-to-catalyst">
+                  <strong>Next: explore it in the BC Catalyst walkthrough →</strong>
+                </Link>
+              </li>
+              <li>
                 <Link href={`/simulator?${q}`}>Feasibility question on the synthetic extract →</Link>
               </li>
               <li>

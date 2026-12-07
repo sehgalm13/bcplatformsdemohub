@@ -711,7 +711,7 @@ body:has(.home) > main { max-width: none; padding: 0; }
 .home-offering .home-link { font-size: 0.95em; }
 
 /* Live demo tiles */
-.home-explore { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--bc-space-6); }
+.home-explore { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--bc-space-6); }
 .home-tile { display: flex; flex-direction: column; gap: var(--bc-space-3); padding: var(--bc-space-6); border: 1px solid var(--bc-color-border); border-radius: var(--bc-radius-md); background: var(--bc-color-paper); color: var(--bc-color-ink); text-decoration: none; transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease; }
 .home-tile:hover { border-color: var(--bc-color-brand); box-shadow: 0 8px 24px color-mix(in srgb, var(--bc-color-brand) 14%, transparent); transform: translateY(-2px); }
 .home-tile:focus-visible { outline: 3px solid var(--bc-color-brand); outline-offset: 2px; }
@@ -893,3 +893,120 @@ body:has(.uf:not(.uf-embed)) > main { max-width: 1480px; }
 .uf-embed .uf-rate-bar { width: 50px; }
 .uf-embed .uf-lineage td:first-child { width: 34%; }
 .uf-embed .uf-lineage td { padding-top: 1px; padding-bottom: 1px; line-height: 1.35; }
+
+/* ---- BC Catalyst walkthrough (/catalyst, /embed/catalyst) ---- */
+body:has(.ct) > main { max-width: 1480px; }
+.ct { display: grid; gap: var(--bc-space-4); }
+.ct-foundation { display: flex; align-items: center; justify-content: space-between; gap: var(--bc-space-6); margin: 0; padding: var(--bc-space-4) var(--bc-space-6); }
+.ct-foundation p { margin: 4px 0 0; font-style: italic; max-width: 70em; }
+.ct-foundation .btn { flex: none; }
+.ct-questions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--bc-space-3); }
+.ct-question-card { display: grid; gap: 4px; padding: var(--bc-space-3) var(--bc-space-4); border: 1px solid var(--bc-color-border); border-radius: var(--bc-radius-md); background: var(--bc-color-paper); color: var(--bc-color-ink); text-decoration: none; font-size: 0.92em; }
+.ct-question-card:hover { border-color: var(--bc-color-brand); }
+.ct-question-card.active { border-color: var(--bc-color-brand); box-shadow: inset 0 0 0 1px var(--bc-color-brand); }
+.ct-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--bc-color-border); }
+.ct-tabs a { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid transparent; border-bottom: 0; border-radius: var(--bc-radius-md) var(--bc-radius-md) 0 0; text-decoration: none; color: var(--bc-color-ink); font-weight: 600; margin-bottom: -1px; }
+.ct-tabs a[aria-current="page"] { background: var(--bc-color-paper); border-color: var(--bc-color-border); border-top: 3px solid var(--bc-color-brand); }
+.ct-fig-head { display: flex; justify-content: space-between; align-items: center; gap: var(--bc-space-3); margin-bottom: var(--bc-space-2); }
+.ct-fig-head h3 { margin: 0; font-size: 1.05em; }
+
+.ct-prompt { display: grid; gap: var(--bc-space-2); margin-bottom: var(--bc-space-4); }
+.ct-prompt-label { font-weight: 600; }
+.ct-prompt-row { display: flex; gap: var(--bc-space-2); }
+.ct-prompt-row input { flex: 1; font-size: 1.05em; padding: 10px 12px; }
+.ct-reading { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ct-reading-head { font-size: 0.85em; color: var(--bc-color-muted); font-weight: 600; }
+.ct-chip { font-size: 0.82em; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--bc-color-border); background: var(--bc-color-surface); }
+.ct-chip-indication { border-color: var(--bc-chart-series-1); }
+.ct-chip-stage, .ct-chip-subtype { border-color: var(--bc-chart-series-2); }
+.ct-chip-biomarker { border-color: var(--bc-chart-series-7); }
+.ct-chip-country, .ct-chip-age { border-color: var(--bc-chart-series-3); }
+.ct-chip-treatment { border-color: var(--bc-chart-series-4); }
+.ct-mark { background: var(--bc-color-surface); border-bottom: 2px solid; padding: 0 2px; color: inherit; }
+.ct-mark.ct-chip-indication { border-color: var(--bc-chart-series-1); }
+.ct-mark.ct-chip-stage, .ct-mark.ct-chip-subtype { border-color: var(--bc-chart-series-2); }
+.ct-mark.ct-chip-biomarker { border-color: var(--bc-chart-series-7); }
+.ct-mark.ct-chip-country, .ct-mark.ct-chip-age { border-color: var(--bc-chart-series-3); }
+.ct-mark.ct-chip-treatment { border-color: var(--bc-chart-series-4); }
+.ct-examples { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ct-example { background: var(--bc-color-paper); color: var(--bc-color-accent); border: 1px solid var(--bc-color-border); font-weight: 500; font-size: 0.85em; padding: 3px 10px; border-radius: 999px; }
+.ct-answer { display: grid; gap: var(--bc-space-3); padding-top: var(--bc-space-3); border-top: 1px solid var(--bc-color-border); }
+.ct-question { font-size: 1.15em; margin: 2px 0 6px; line-height: 1.6; }
+.ct-answer-grid { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: var(--bc-space-6); align-items: start; }
+.ct-hero { display: grid; gap: 6px; justify-items: start; }
+.ct-hero strong { font-size: 3.2em; line-height: 1; }
+
+.ct-bars table { width: 100%; border-collapse: collapse; }
+.ct-bars th { text-align: left; font-weight: 500; padding: 3px 10px 3px 0; white-space: nowrap; width: 1%; }
+.ct-bar-cell { width: 100%; padding: 3px 0; }
+.ct-bar { display: block; height: 16px; background: var(--bc-chart-series-1); border-radius: 0 3px 3px 0; min-width: 2px; }
+.ct-bar-val { white-space: nowrap; padding-left: 10px; font-variant-numeric: tabular-nums; }
+.ct-fig-head > span:first-child { font-weight: 600; }
+
+.ct-compose { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--bc-space-6); align-items: start; }
+.ct-compose .ct-summary { grid-column: 1 / -1; }
+.ct-summary { border-top: 1px solid var(--bc-color-border); padding-top: var(--bc-space-3); margin-top: var(--bc-space-3); }
+.ct-summary h3 { font-size: 1em; margin: 0; }
+.ct-summary ul { margin: 6px 0; padding-left: 1.1em; }
+.ct-summary h3 + .ct-next, .ct-summary .ct-next { display: grid; gap: 4px; }
+.ct-segment { font-weight: 600; font-size: 0.9em; }
+
+.ct-criteria { display: grid; gap: var(--bc-space-3); margin-top: var(--bc-space-3); }
+.ct-criteria fieldset { border: 1px solid var(--bc-color-border); border-radius: var(--bc-radius-sm); padding: var(--bc-space-2) var(--bc-space-3); display: grid; gap: 6px; margin: 0; }
+.ct-criteria legend { font-size: 0.78em; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--bc-color-muted); padding: 0 4px; }
+.ct-criteria label { display: grid; gap: 2px; font-size: 0.88em; }
+.ct-checks { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 0.88em; }
+.ct-checks > span { font-weight: 600; width: 100%; }
+.ct-checks label { display: inline-flex; gap: 4px; align-items: center; }
+.ct-age { display: flex; gap: var(--bc-space-3); }
+.ct-age input { width: 5em; }
+
+.ct-bm { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: var(--bc-space-4); }
+.ct-bm-card { border: 1px solid var(--bc-color-border); border-radius: var(--bc-radius-md); padding: var(--bc-space-3) var(--bc-space-4); }
+.ct-bm-card h4 { margin: var(--bc-space-3) 0 6px; font-size: 0.9em; }
+.ct-bm-overall { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 8px; }
+.ct-bm-overall strong { font-size: 1.4em; }
+.ct-rate { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ct-rate-bar { display: inline-block; width: 64px; height: 8px; background: var(--bc-color-surface); border-radius: 4px; overflow: hidden; }
+.ct-rate-bar span { display: block; height: 100%; background: var(--bc-chart-seq-500); }
+.ct-stack-row { display: grid; grid-template-columns: minmax(150px, 0.8fr) minmax(0, 2fr); gap: 10px; align-items: center; margin: 4px 0; font-size: 0.88em; }
+.ct-stack { display: flex; height: 22px; border-radius: 3px; overflow: hidden; }
+.ct-stack span { display: flex; align-items: center; padding: 0 6px; color: var(--bc-chart-on-fill-light); font-size: 11px; white-space: nowrap; overflow: hidden; border-right: 1px solid var(--bc-color-paper); }
+
+.ct-scroll { overflow-x: auto; }
+.ct-icd-table td, .ct-icd-table th { white-space: nowrap; }
+.ct-heat { text-align: right; font-variant-numeric: tabular-nums; }
+.ct-icd-table details summary { cursor: pointer; }
+.ct-sites { margin: 4px 0; padding-left: 1.2em; font-size: 0.88em; white-space: normal; }
+.ct-notshown { padding: var(--bc-space-6); border: 1px dashed var(--bc-color-border); border-radius: var(--bc-radius-md); }
+.ct-benefits > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--bc-space-3); }
+.ct-benefits article { border-left: 3px solid var(--bc-color-brand); padding: 4px 12px; font-size: 0.9em; }
+.ct-benefits p { margin: 4px 0 0; font-style: italic; color: var(--bc-color-muted); }
+
+/* Slides */
+.ct-embed { font-size: 13px; }
+.ct-embed .ct-answer-compact { border-top: 0; padding-top: 0; gap: 8px; }
+.ct-embed .ct-question { font-size: 15px; }
+.ct-embed .ct-hero strong { font-size: 2.6em; }
+.ct-embed .ct-bars-compact th, .ct-embed .ct-bars-compact td { padding-top: 1px; padding-bottom: 1px; font-size: 12px; }
+.ct-embed .ct-bar { height: 13px; }
+.ct-embed .ct-bm { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; }
+.ct-embed .ev-table { font-size: 11.5px; }
+.ct-embed .ev-table td, .ct-embed .ev-table th { padding: 2px 8px 2px 0; }
+.ct-embed .ct-compose-compact { gap: 16px; }
+
+@media (max-width: 1100px) {
+  .ct-questions, .ct-benefits > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ct-compose, .ct-answer-grid { grid-template-columns: 1fr; }
+}
+.ct-icd-table { font-size: 12.5px; }
+.ct-icd-table td, .ct-icd-table th { padding: 4px 6px; }
+.ct-icd-table td:nth-child(2) { white-space: normal; min-width: 150px; }
+.ct-embed .ct-bm-compact { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ct-embed .ct-bm-card { padding: 6px 8px; }
+.ct-embed .ct-bm-card h3 { font-size: 13px; }
+.ct-embed .ct-bm-card .label-synthetic { font-size: 10px; padding: 0 5px; }
+.ct-embed .ct-bm-overall { font-size: 11.5px; gap: 2px 10px; margin-bottom: 4px; }
+.ct-embed .ct-bm-overall strong { font-size: 1.25em; }
+.ct-embed .ct-bm-table { font-size: 11px; }
+.ct-embed .ct-rate-bar { width: 36px; }

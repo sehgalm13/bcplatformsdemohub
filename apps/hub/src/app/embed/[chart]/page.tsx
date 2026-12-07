@@ -10,6 +10,9 @@ import { SyntheticLabel } from "@/components/charts/common";
 import { EvidencePanel, InsideCompact } from "@/components/patterns/EvidencePanel";
 import { PatternExplorer } from "@/components/patterns/PatternExplorer";
 import { UnifyWalkthrough } from "@/components/unify/UnifyWalkthrough";
+import { BiomarkerPanel, ComposerResult, Icd10Panel, PromptAnswer } from "@/components/catalyst/CatalystPanels";
+import { catalystContent } from "@/lib/catalyst";
+import { catalystTool } from "@/lib/catalyst-view";
 import { unifyFor } from "@/lib/unify";
 import { patternsProps } from "@/lib/patterns";
 import { requirePresenter } from "@/lib/session";
@@ -20,7 +23,7 @@ import { KeyForwarder } from "./KeyForwarder";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-const CHARTS = ["payoff", "hero", "map", "funnel", "treatments", "survival", "completeness", "patterns", "evidence", "unify"] as const;
+const CHARTS = ["payoff", "hero", "map", "funnel", "treatments", "survival", "completeness", "patterns", "evidence", "unify", "catalyst"] as const;
 type Chart = (typeof CHARTS)[number];
 
 /**
@@ -48,6 +51,26 @@ export default async function EmbedPage({
         <PatternExplorer {...props} initial={q.get("pattern") ?? undefined} embed you={q.get("you") === "1"} />
       </div>
     );
+  }
+
+  // BC Catalyst walkthrough: one capability, compact, for a slide.
+  if (chart === "catalyst") {
+    try {
+      const view = await catalystTool(q, catalystContent().prompts[0]);
+      return (
+        <div className="embed ct-embed" data-testid="embed-catalyst">
+          <KeyForwarder />
+          {view.tool === "catalyst-360" && <PromptAnswer reading={view.reading} prompt={view.prompt} comp={view.comp} input={view.input} compact />}
+          {view.tool === "composer" && <ComposerResult comp={view.comp} input={view.input} compact />}
+          {view.tool === "biomarker" && <BiomarkerPanel view={view.view} compact />}
+          {view.tool === "icd10" && <Icd10Panel data={view.data} compact />}
+          {view.tool === "trials" && <p className="issue-error">Trial Intelligence is not shown in this hub.</p>}
+        </div>
+      );
+    } catch (e) {
+      if (e instanceof SimulatorError) return <div className="embed issue-error">Synthetic extract missing.</div>;
+      throw e;
+    }
   }
 
   // BC Unify walkthrough: one stage, or the deck stepping through the stages from `stage`.

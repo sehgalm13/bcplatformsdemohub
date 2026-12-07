@@ -6,6 +6,7 @@
 # Do not present a hub tool as a demo of a product: the simulator and the data catalog run on
 # synthetic data and are not BC Catalyst or BC Unify. The harmonization walkthrough (/unify) is
 # labelled as illustrative: it follows the stages BC Unify covers, and is not its interface.
+# The same holds for the Catalyst walkthrough (/catalyst).
 
 hero:
   eyebrow: BC Platforms Demo Hub
@@ -62,6 +63,7 @@ offerings:
       points:
         - Prompt-based cohort building
         - Biomarker intelligence and standard-of-care insights
+      link: { label: "Catalyst walkthrough (illustrative, synthetic data)", href: /catalyst }
 
 explore:
   heading: Explore the live demos
@@ -79,6 +81,10 @@ explore:
       text: Follow one synthetic hospital's records from five source systems to OMOP, stage by stage, with review and a trail for every value.
       icon: harmonize
       link: { label: Open the walkthrough, href: /unify }
+    - title: Catalyst walkthrough
+      text: Explore the harmonized data with Cohort Composer, a biomarker view and the ICD-10 Explorer, and see which capabilities are not shown.
+      icon: explore
+      link: { label: Open the walkthrough, href: /catalyst }
     - title: Data catalog
       text: The synthetic data behind every demo, by indication, country, biomarker and treatment.
       icon: data

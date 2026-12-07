@@ -1,0 +1,114 @@
+# yaml-language-server: $schema=../schemas/catalyst.schema.json
+#
+# The BC Catalyst walkthrough (/catalyst and the Catalyst slide modules).
+#
+# Two kinds of text, kept apart:
+# - product.*, capabilities[].text, benefits[].text and questions[].question: VERBATIM from the
+#   source page below. Do not paraphrase, extend or add capabilities.
+# - everything else: our plain explanation, shown on the synthetic extract.
+# The walkthrough is not the BC Catalyst interface and uses no AI. It runs fixed queries on the
+# synthetic OMOP extract that the BC Unify walkthrough ends with.
+
+product:
+  name: BC Catalyst
+  source: https://www.bcplatforms.com/bc-catalyst
+  retrieved: "2026-12-05"
+  tagline: "BC Catalyst: Your research starts here"
+  definition: >-
+    BC Catalyst is our AI-native life sciences intelligence platform connecting proprietary patient
+    data, scientific knowledge, clinical intelligence, and advanced analytics in one decision-support
+    environment.
+  foundation: >-
+    BC Catalyst draws on genomic and patient data, AI-native technology, and BC Platforms domain
+    expertise. BC Unify, our data mastering platform, harmonizes and prepares the underlying data for
+    exploration and analysis.
+
+framing: >-
+  Illustrative walkthrough on synthetic data. It follows the capabilities BC Catalyst offers, as
+  described on bcplatforms.com, using the harmonized synthetic OMOP extract from the BC Unify
+  walkthrough. It is not the BC Catalyst interface and uses no AI: prompts are read by keyword
+  matching, summaries come from a fixed template, and every number is computed live from synthetic
+  data.
+
+# The five capabilities named on the page, in page order.
+# status: shown (live on synthetic data), illustrative (a scripted stand-in), not_shown.
+capabilities:
+  - id: catalyst-360
+    name: Catalyst 360
+    text: Explore disease areas using conversational prompts to surface scientific, clinical, and BC Platforms patient intelligence.
+    status: illustrative
+    note: >-
+      Example prompts are read by keyword matching, shown word by word, and answered from the
+      synthetic patient data only. Scientific and clinical knowledge sources are not shown.
+  - id: biomarker
+    name: Biomarker Intelligence
+    text: Identify relevant biomarkers, pathways, and therapeutic opportunities.
+    status: shown
+    note: >-
+      Patient-data view only: who is tested, results, and first-line treatment by result, by
+      country. Pathways and therapeutic opportunities need knowledge sources not in this demo.
+  - id: composer
+    name: Cohort Composer
+    text: Define and segment patient populations using clinical, demographic, and molecular characteristics.
+    status: shown
+    note: Criteria and segments run live on the synthetic extract.
+  - id: trials
+    name: Trial Intelligence
+    text: Examine global trial activity and benchmark sponsors, biomarkers, and competitive trends.
+    status: not_shown
+    note: >-
+      Needs live trial registry data. Trials, sponsors and trends are never simulated in this hub.
+      Ask us for a live product demonstration.
+  - id: icd10
+    name: ICD-10 Explorer
+    text: Query real-world disease distribution to identify clinical opportunities and inform site selection.
+    status: shown
+    note: >-
+      Disease distribution by ICD-10 category, country and site in the synthetic extract. Sites
+      and counts are synthetic, not the partner network.
+
+benefits:
+  - title: Patient context beyond public sources
+    text: Bring proprietary patient intelligence into your research alongside scientific and trial information, including aggregated patient counts not available through public trial databases.
+  - title: Explore without the manual legwork
+    text: Use conversational prompts to investigate research questions without manually piecing together information from separate sources.
+  - title: Insights you can interpret and share
+    text: Compare findings through AI-assisted summaries and visual outputs, giving colleagues a clearer basis for discussion.
+  - title: A route to deeper evidence
+    text: Identify where to focus next through early exploration, then progress to deeper evidence generation and advanced analytics with BC Platforms.
+
+# "Questions that guide your next decision", with the capability that answers each here.
+questions:
+  - title: Discovery research
+    question: Which biomarkers and pathways warrant further investigation in this disease area?
+    capability: biomarker
+  - title: Trial planning
+    question: How do the clinical, demographic, and molecular criteria we are considering shape the patient population?
+    capability: composer
+  - title: Competitive insight
+    question: Which sponsors and trials are active in this indication, and which biomarkers are they studying?
+    capability: trials
+  - title: Evidence generation
+    question: Where does available patient coverage suggest a useful starting point for deeper feasibility or evidence-generation work?
+    capability: icd10
+
+# Example prompts for the illustrative Catalyst 360 tab (our wording, answerable from the synthetic data).
+prompts:
+  - Stage IV non-small cell lung cancer with EGFR mutation detected in Japan and Germany
+  - HER2 positive breast cancer, stage II or III, aged 40 to 70
+  - Type 2 diabetes with HbA1c above target in Finland, Sweden and Denmark
+  - Metastatic colorectal cancer with KRAS mutation not detected
+  - Ovarian cancer with BRCA mutation detected, over 50
+
+# Extra words the keyword matcher accepts for each indication (besides its name).
+aliases:
+  nsclc: [NSCLC, lung cancer, non-small cell lung]
+  breast-cancer: [breast]
+  t2d: [T2D, type 2 diabetes, diabetes]
+  ra: [rheumatoid, RA]
+  colorectal-cancer: [colorectal, CRC, colon cancer, rectal cancer]
+  prostate-cancer: [prostate]
+  melanoma: [melanoma]
+  ovarian-cancer: [ovarian]
+  gastric-cancer: [gastric, stomach cancer]
+  pancreatic-cancer: [pancreatic]

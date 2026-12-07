@@ -264,10 +264,10 @@ export const HomeFileSchema = z
         intro: z.string().min(1),
         items: z
           .array(
-            z.object({ ...TitleTextSchema, icon: z.enum(["simulator", "patterns", "data", "slides", "harmonize"]), link: HubLinkSchema }).strict(),
+            z.object({ ...TitleTextSchema, icon: z.enum(["simulator", "patterns", "data", "slides", "harmonize", "explore"]), link: HubLinkSchema }).strict(),
           )
           .min(1)
-          .max(4),
+          .max(6),
       })
       .strict(),
     principles: z
@@ -320,6 +320,48 @@ export const UnifyFileSchema = z
   .strict();
 
 export type UnifyFile = z.infer<typeof UnifyFileSchema>;
+
+const CatalystCapabilityId = z.enum(["catalyst-360", "biomarker", "composer", "trials", "icd10"]);
+
+/**
+ * The BC Catalyst walkthrough (content/catalyst/catalyst.yaml). product.*, capability text, benefit
+ * text and questions are verbatim from product.source; the rest is plain explanation.
+ */
+export const CatalystFileSchema = z
+  .object({
+    product: z
+      .object({
+        name: z.string().min(1),
+        source: z.string().url(),
+        retrieved: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        tagline: z.string().min(1),
+        definition: z.string().min(1),
+        foundation: z.string().min(1),
+      })
+      .strict(),
+    framing: z.string().min(1),
+    capabilities: z
+      .array(
+        z
+          .object({
+            id: CatalystCapabilityId,
+            name: z.string().min(1),
+            text: z.string().min(1).describe("Verbatim from product.source"),
+            status: z.enum(["shown", "illustrative", "not_shown"]),
+            note: z.string().min(1),
+          })
+          .strict(),
+      )
+      .length(5),
+    benefits: z.array(z.object({ title: z.string().min(1), text: z.string().min(1) }).strict()).min(1),
+    questions: z.array(z.object({ title: z.string().min(1), question: z.string().min(1), capability: CatalystCapabilityId }).strict()).min(1),
+    prompts: z.array(z.string().min(1)).min(1),
+    aliases: z.record(z.string(), z.array(z.string().min(1))),
+  })
+  .strict();
+
+export type CatalystFile = z.infer<typeof CatalystFileSchema>;
+export type CatalystCapability = z.infer<typeof CatalystCapabilityId>;
 export type UnifyStageId = UnifyFile["stages"][number]["id"];
 export type Pattern = z.infer<typeof PatternSchema>;
 export type PatternStep = Pattern["steps"][number];

@@ -105,8 +105,8 @@ test("live chart embeds: signed-in only, framable by the hub only", async ({ pag
 test("every storyline has a run sheet with demo notes, discovery questions and a leave-behind", async ({ page }) => {
   await signIn(page);
   await page.goto("/storylines");
-  await expect(page.getByTestId("story-card")).toHaveCount(6);
-  for (const id of ["flagship", "breast-her2", "t2d-cardiometabolic", "ra-immunology", "supply-side-partner", "bc-unify"]) {
+  await expect(page.getByTestId("story-card")).toHaveCount(7);
+  for (const id of ["flagship", "breast-her2", "t2d-cardiometabolic", "ra-immunology", "supply-side-partner", "bc-unify", "bc-catalyst"]) {
     await page.goto(`/storylines/${id}`);
     await expect(page.getByRole("heading", { name: "Run of show" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Confirm before the meeting" })).toBeVisible();
@@ -129,7 +129,7 @@ test("account page editor fills from the storyline's leave-behind draft", async 
 
 test("the synthetic data catalog lists every indication and starts a prefilled request", async ({ page }) => {
   await signIn(page);
-  await page.getByRole("link", { name: "Data catalog", exact: true }).click();
+  await page.getByRole("link", { name: "Data", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Synthetic data catalog" })).toBeVisible();
   await expect(page.getByTestId("synthetic-label").first()).toHaveText("Illustrative (synthetic data)");
   await expect(page.getByTestId("catalog-card")).toHaveCount(10);
@@ -144,7 +144,7 @@ test("the synthetic data catalog lists every indication and starts a prefilled r
 
 test("data access patterns show what crosses each data holder's boundary", async ({ page }) => {
   await signIn(page);
-  await page.getByRole("link", { name: "Data access patterns", exact: true }).click();
+  await page.getByRole("link", { name: "Patterns", exact: true }).click();
   const ex = page.getByTestId("pattern-explorer");
   await expect(ex.getByRole("tab", { name: /Federated queries/ })).toHaveAttribute("aria-selected", "true");
   // Real counts from the synthetic extract, labelled.
@@ -297,4 +297,37 @@ test("BC Unify walkthrough: raw sources to OMOP, with review and a trail for eve
   // Another indication: a different synthetic hospital and patient, same stages.
   await page.goto("/unify?indication=t2d&stage=extract");
   await expect(page.getByTestId("unify-extract")).toContainText("Only in the note");
+});
+
+test("BC Catalyst walkthrough: from the harmonized data to cohorts, biomarkers and disease distribution", async ({ page }) => {
+  await signIn(page);
+  // The hand-off from the BC Unify walkthrough.
+  await page.goto("/unify?indication=nsclc&stage=ready");
+  await page.getByTestId("unify-to-catalyst").click();
+  await expect(page.getByTestId("catalyst-composer")).toBeVisible();
+  await expect(page.getByTestId("catalyst-framing")).toContainText("uses no AI");
+  // Catalyst 360 (illustrative): a typed question is read by keyword matching, shown phrase by phrase.
+  await page.getByTestId("catalyst-tab-catalyst-360").click();
+  const prompt = page.getByTestId("catalyst-prompt");
+  await prompt.fill("HER2 positive breast cancer, stage II or III, aged 40 to 70");
+  await expect(page.getByTestId("catalyst-reading")).toContainText("HER2 positive");
+  await expect(page.getByTestId("catalyst-reading")).toContainText("Aged 40-70");
+  await page.getByTestId("catalyst-ask").click();
+  await expect(page.getByTestId("catalyst-answer")).toContainText("Stage II or III");
+  await expect(page.getByTestId("catalyst-total")).toHaveText(/^[\d,]+$/);
+  await expect(page.getByTestId("catalyst-summary")).toContainText("Illustrative (synthetic data)");
+  // Cohort Composer: criteria and segments run live.
+  await page.getByRole("link", { name: /Refine in Cohort Composer/ }).click();
+  await expect(page.getByTestId("catalyst-segments")).toBeVisible();
+  await page.getByTestId("catalyst-segment").selectOption("sex");
+  await expect(page.getByTestId("catalyst-segments")).toContainText("Female");
+  // Biomarker Intelligence (patient data) and the ICD-10 Explorer.
+  await page.getByTestId("catalyst-tab-biomarker").click();
+  await expect(page.getByTestId("catalyst-biomarkers")).toContainText("tested");
+  await page.getByTestId("catalyst-tab-icd10").click();
+  await expect(page.getByTestId("catalyst-icd10")).toContainText("C34");
+  // Trial Intelligence is never simulated.
+  await page.getByTestId("catalyst-tab-trials").click();
+  await expect(page.getByTestId("catalyst-trials")).toContainText("Not shown");
+  await expect(page.getByTestId("catalyst-quote")).toContainText("Examine global trial activity");
 });

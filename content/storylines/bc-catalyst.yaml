@@ -1,0 +1,290 @@
+# yaml-language-server: $schema=../schemas/storyline.schema.json
+#
+# Offering storyline (BC Catalyst): the Catalyst walkthrough (/catalyst) on the harmonized synthetic
+# extract that the BC Unify walkthrough ends with. Prospect and discovery details are FICTIONAL.
+# Product statements come only from content/catalyst/catalyst.yaml (verbatim from bcplatforms.com).
+# The walkthrough is illustrative, uses no AI and is not the BC Catalyst interface: say so when asked.
+# Regenerate the deck after editing: pnpm deck:assemble bc-catalyst
+# Quote any text that contains ": " or a comma inside { } entries.
+
+id: bc-catalyst
+title: From harmonized data to the next research decision
+kind: offering
+
+audience:
+  prospect: Example Oncology Biotech (fictional)
+  situation: >-
+    Example Oncology Biotech is choosing which biomarker-defined group of advanced lung cancer
+    patients to pursue next. Their translational team needs to know how often each biomarker is
+    tested and found, their data scientists want to see how each criterion changes the patient
+    population, and their evidence team must decide where a feasibility study should start.
+  indication: nsclc
+  countries: [Japan, Germany, Spain, United Kingdom]
+  priorities:
+    - Which biomarker-defined group to pursue next
+    - How each clinical, demographic and molecular criterion shapes the population
+    - Where patient coverage supports a first feasibility study
+  buying_group: [translational, data-science, heor-rwe]
+
+simulator:
+  stages: [III, IV]
+  biomarkers: [{ id: egfr, status: tested }]
+
+duration_minutes: 40
+
+discovery_questions:
+  - Which biomarkers are on the shortlist, and what would make one stand out?
+  - Which criteria are fixed, and which are still open for discussion?
+  - Which countries and sites are realistic for a first feasibility study?
+  - Do they need trial and competitor activity in the same view, or is that handled elsewhere?
+  - Who decides where to start, and what do they need to see?
+
+agenda:
+  - id: recap
+    title: Your situation, as we heard it
+    heading: Your situation
+    kind: recap
+    minutes: 2
+    module: modules/common/recap.md
+    talk_track: Lead with the decision they have to make; everything else serves it.
+    demo:
+      say: "We heard one decision: which biomarker-defined group to pursue next, and where to start."
+      show:
+        - "Read the situation, then the three priorities in order."
+      ask: "Is that still the decision in front of you?"
+      if_asked:
+        - q: "Is this a live demo of BC Catalyst?"
+          a: "No. It is an illustrative walkthrough on synthetic data that follows the capabilities BC Catalyst offers. A live product demonstration can be arranged separately."
+      transition: "Here is the answer first: your question, asked in plain words."
+
+  - id: payoff
+    title: Your question, answered from harmonized data (synthetic example)
+    heading: Your question, answered in one step
+    kind: payoff
+    minutes: 4
+    module: modules/catalyst/catalyst-tool.md
+    slide:
+      tool: catalyst-360
+      prompt: Stage III or IV non-small cell lung cancer with EGFR mutation detected in Japan, Germany, Spain and United Kingdom
+    talk_track: >-
+      Point at how each phrase was read, then the count and the split by country. Say plainly that
+      the reading is keyword matching for the demo, not AI.
+    demo:
+      say: "One question in plain words, read into criteria, answered from harmonized synthetic data."
+      show:
+        - "Point at each underlined phrase and what it was read as."
+        - "The count, then the split by country."
+        - "Say: every number is synthetic; the reading here is keyword matching, not AI."
+      ask: "Is this the question you would ask first?"
+      if_asked:
+        - q: "Does BC Catalyst use AI for this?"
+          a: "BC Platforms describes Catalyst 360 as exploring disease areas using conversational prompts. This walkthrough uses keyword matching. We will confirm how the product works in writing."
+        - q: "Are these real patient numbers?"
+          a: "No. They are synthetic, computed live for this demo."
+      transition: "Your first priority: which biomarker-defined group to pursue."
+
+  - id: biomarker
+    title: How often each biomarker is tested and found, by country
+    heading: Testing and results, biomarker by biomarker
+    kind: proof
+    persona: translational
+    minutes: 6
+    module: modules/catalyst/catalyst-tool.md
+    slide:
+      tool: biomarker
+    talk_track: Compare testing rates first, then results among those tested. Say this is the patient-data view only.
+    demo:
+      say: "For each biomarker: who is tested, and what is found among those tested, country by country."
+      show:
+        - "Read the testing rate first: a group you cannot find is hard to study."
+        - "Then the result among those tested, and where it differs by country."
+        - "In the hub, show first-line treatment by result."
+      ask: "Which of these would you shortlist?"
+      if_asked:
+        - q: "Can it show pathways and therapeutic opportunities?"
+          a: "BC Platforms describes Biomarker Intelligence as identifying relevant biomarkers, pathways, and therapeutic opportunities. This walkthrough shows the patient data only. We will confirm the rest in writing."
+      transition: "Once the group is chosen, every criterion changes how many patients remain."
+
+  - id: composer
+    title: How each criterion shapes the population
+    heading: How each criterion shapes the population
+    kind: proof
+    persona: data-science
+    minutes: 6
+    module: modules/catalyst/catalyst-tool.md
+    slide:
+      tool: composer
+      segment: country
+    talk_track: Walk the funnel step by step, then the split by country. In the hub, change one criterion live.
+    demo:
+      say: "Each criterion is one step. You see what each one costs in patients."
+      show:
+        - "Walk the funnel from indication to the last criterion."
+        - "Then the split by country."
+        - "In the hub: change the stage or the biomarker result and watch it re-run."
+      ask: "Which criterion would you relax first?"
+      if_asked:
+        - q: "Can we save and share a cohort?"
+          a: "In this walkthrough the cohort lives in the link and the summary can be copied. We will confirm product features in writing."
+      transition: "The last question: where does coverage support a first feasibility study?"
+
+  - id: icd10
+    title: Where patient coverage supports a first study
+    heading: Where the patients are, by ICD-10 and country
+    kind: proof
+    persona: heor-rwe
+    minutes: 5
+    module: modules/catalyst/catalyst-tool.md
+    slide:
+      tool: icd10
+    talk_track: >-
+      Read the lung cancer row across countries. Darker means more of that disease's patients. The
+      sites are synthetic, not the partner network.
+    demo:
+      say: "Disease distribution by ICD-10 category and country, and how many synthetic sites hold ten or more patients."
+      show:
+        - "Read the C34 row across the four countries."
+        - "In the hub: open the row to see the largest synthetic sites."
+      ask: "Which country would you start in?"
+      if_asked:
+        - q: "Is this the partner network?"
+          a: "No. Sites and counts are synthetic. Partner coverage for a real study comes from a scoped feasibility assessment."
+      transition: "All of this rests on harmonized data. Here is how you can trust it."
+
+  - id: trust
+    title: Every count rests on harmonized, traceable data
+    heading: Every count rests on harmonized, traceable data
+    kind: trust
+    minutes: 4
+    module: modules/unify/unify-stage.md
+    slide:
+      stage: review
+    talk_track: This is the BC Unify walkthrough's trace stage, for the same synthetic data Catalyst explores.
+    demo:
+      say: "The counts you just saw come from data that was harmonized first, with a trail for every value."
+      show:
+        - "Read one row's trail: from the source, mapped, reviewed."
+        - "Say: BC Platforms describes BC Unify as preparing the data BC Catalyst explores."
+      ask: "Would your team need to see this trail before trusting a count?"
+      if_asked:
+        - q: "Do we need BC Unify to use BC Catalyst?"
+          a: "BC Platforms describes BC Unify as harmonizing and preparing the data BC Catalyst explores. We will confirm the set-up in writing."
+      transition: "Before the next step, what this walkthrough does not show."
+
+  - id: limits
+    title: What this walkthrough cannot answer
+    kind: limits
+    minutes: 3
+    module: modules/common/cannot-answer.md
+    slide:
+      limits:
+        - { title: "Trial and competitor activity", text: "Trial Intelligence needs live trial registry data. It is not simulated here." }
+        - { title: "Pathways and scientific knowledge", text: "Only patient data is shown. Knowledge sources are not part of this demo." }
+        - { title: "Real patient numbers", text: "Every count is synthetic. Real coverage comes from a scoped feasibility study." }
+        - { title: "How the product reads prompts", text: "Keyword matching here, not the BC Catalyst interface. Ask us for a live product demonstration." }
+      ask: Which of these do you need answered before you decide?
+    talk_track: Read each card plainly. Offer the live product demonstration.
+    demo:
+      say: "Four things this walkthrough does not answer."
+      show:
+        - "Read each card in one sentence."
+        - "Offer a live product demonstration for trial intelligence and prompts."
+      ask: "Which of these needs a written answer?"
+      if_asked:
+        - q: "When can we see Trial Intelligence?"
+          a: "In a live product demonstration. We will arrange it."
+      transition: "That is why we propose a scoped feasibility study next."
+
+  - id: next-step
+    title: "Proposed next step: a scoped feasibility study"
+    kind: next-step
+    minutes: 5
+    module: modules/common/next-step.md
+    slide:
+      steps:
+        - { title: "Agree the cohort", text: "Fix the criteria and the biomarker-defined group from today." }
+        - { title: "Check coverage", text: "Run the question across partner data in the agreed countries." }
+        - { title: "Decide", text: "Review the counts together and decide where to start." }
+    talk_track: Propose the study and agree owners on both sides.
+    demo:
+      say: "We propose a scoped feasibility study on the cohort we composed today."
+      show:
+        - "Walk the three steps."
+        - "Agree owners and a date."
+      ask: "Who owns the cohort definition on your side?"
+      if_asked:
+        - q: "What does it cost?"
+          a: "We will confirm the terms in writing."
+
+  - id: capabilities
+    title: BC Catalyst, as BC Platforms describes it (appendix)
+    heading: BC Catalyst, as BC Platforms describes it
+    kind: appendix
+    minutes: 0
+    module: modules/catalyst/capabilities.md
+    slide:
+      source: bcplatforms.com/bc-catalyst
+      values:
+        - { title: "Catalyst 360", text: "Explore disease areas using conversational prompts to surface scientific, clinical, and BC Platforms patient intelligence.", status: "In this deck: illustrative (keyword matching)" }
+        - { title: "Biomarker Intelligence", text: "Identify relevant biomarkers, pathways, and therapeutic opportunities.", status: "In this deck: patient data only" }
+        - { title: "Cohort Composer", text: "Define and segment patient populations using clinical, demographic, and molecular characteristics.", status: "In this deck: live on synthetic data" }
+        - { title: "Trial Intelligence", text: "Examine global trial activity and benchmark sponsors, biomarkers, and competitive trends.", status: "In this deck: not shown" }
+        - { title: "ICD-10 Explorer", text: "Query real-world disease distribution to identify clinical opportunities and inform site selection.", status: "In this deck: live on synthetic data" }
+    talk_track: Only quote these as written. Anything beyond them gets "we will confirm in writing".
+
+  - id: segments
+    title: The same cohort, split by first-line treatment (appendix)
+    heading: The same cohort, by first-line treatment
+    kind: appendix
+    minutes: 0
+    module: modules/catalyst/catalyst-tool.md
+    slide:
+      tool: composer
+      segment: treatment
+    talk_track: Only if asked how the cohort is treated today.
+
+  - id: data-access-patterns
+    title: Data access patterns (appendix)
+    heading: From exploration to deeper evidence
+    kind: appendix
+    minutes: 0
+    module: modules/network/access-patterns.md
+    slide:
+      pattern: federated-analysis
+    talk_track: Only if asked how a feasibility study would run on partner data. The OMOP tag on each data holder is the harmonization step.
+
+  - id: evidence-returned
+    title: What comes back (appendix)
+    kind: appendix
+    minutes: 0
+    module: modules/network/evidence-returned.md
+    heading: What travels out, and what comes back
+    slide:
+      pattern: federated-analysis
+    talk_track: Only if asked what an analysis returns. Computed live on synthetic data.
+
+next_step:
+  description: Scoped feasibility study with Example Oncology Biotech
+  owners:
+    - BC Platforms solutions lead (name TBD)
+    - Example Oncology Biotech translational lead (name TBD)
+  date: TBD - agree in the meeting
+
+prep_checklist:
+  - Open /catalyst and run the payoff question from the examples once
+  - Rehearse changing one criterion live in Cohort Composer
+  - Check which biomarkers are on the prospect's shortlist
+  - Arrange a live BC Catalyst product demonstration if they ask about trial intelligence
+  - Draft the account page from the leave-behind below
+
+leave_behind:
+  headline: From harmonized data to the next research decision
+  summary: >-
+    Example Oncology Biotech is choosing which biomarker-defined group of advanced lung cancer
+    patients to pursue next. On synthetic data, we asked the question in plain words, compared
+    biomarker testing and results by country, saw how each criterion shapes the population, and
+    looked at where patient coverage could support a first study. We agreed that a scoped
+    feasibility study on the composed cohort is the next step.
+  next_steps:
+    - { action: "Scoped feasibility study proposal", owner: "BC Platforms solutions lead", date: "TBD" }
+    - { action: "Share the biomarker shortlist and the countries in scope", owner: "Example Oncology Biotech translational lead", date: "TBD" }

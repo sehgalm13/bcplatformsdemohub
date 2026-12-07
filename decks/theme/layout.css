@@ -213,3 +213,4 @@
 /* BC Unify statements quoted from bcplatforms.com */
 .capability-grid .feature-card { font-size: 0.78em; display: grid; gap: 0.3rem; align-content: start; }
 .capability-grid .feature-card p { margin: 0; font-style: italic; color: var(--bc-color-muted); }
+.capability-status { font-size: 0.85em; font-weight: 600; color: var(--bc-color-accent); }
