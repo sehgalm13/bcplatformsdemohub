@@ -1,0 +1,444 @@
+# yaml-language-server: $schema=../schemas/ehds-readiness-model.schema.json
+#
+# The EHDS Readiness Assessment model: BC Platforms' own assessment framework.
+#
+# STATUS: draft. Written as a starting point; a BC Platforms EHDS expert must review it before it
+# is used with a real client. While `status: draft`, the hub blocks client links and publishing
+# for real engagements (the demo engagement is exempt), and content:validate warns.
+#
+# Rules:
+# - Questions describe organisational practice. They never state what the law requires: they cite
+#   regulation excerpts by id (content/ehds/regulation.yaml), and the cited text is what counts.
+# - `plain` is the wording client staff see in the pre-assessment (no jargon, no legal claims).
+# - Article 82 of the EHDS Regulation says the Commission will establish indicators for
+#   self-assessment; this model is BC's own until those exist, and should be aligned with them.
+
+status: draft
+reviewed_by: null
+reviewed_on: null
+
+method:
+  summary: >-
+    BC Platforms' own readiness model for health data holders. Each question is scored by BC
+    experts on a five-level maturity scale, from evidence and workshops. Client staff can answer a
+    shorter pre-assessment first; their answers are shown next to the expert scores, never mixed in.
+  limits:
+    - This is a readiness assessment, not legal advice and not a certification.
+    - Implementing acts, delegated acts and national law will continue to shape the requirements; the model is updated as they are adopted.
+    - The Commission is to establish indicators for self-assessment (Article 82); this model will be aligned with them once published.
+  limit_refs: [ehds-a82]
+
+maturity:
+  - { level: 1, name: Initial, text: "Not in place, or only ad hoc. Depends on individuals." }
+  - { level: 2, name: Developing, text: "Started or planned. Partly documented; not yet used consistently." }
+  - { level: 3, name: Defined, text: "In place and documented, with a named owner. Used for current work." }
+  - { level: 4, name: Managed, text: "Measured and reviewed regularly. Works at the expected volume." }
+  - { level: 5, name: Optimised, text: "Improved continuously and benchmarked. Ready for scale and change." }
+
+# What client staff choose in the pre-assessment, and how it maps to the maturity scale.
+pre_scale:
+  - { id: not-started, label: Not started, level: 1 }
+  - { id: planned, label: Planned, level: 2 }
+  - { id: in-progress, label: In progress, level: 3 }
+  - { id: in-place, label: In place, level: 4 }
+  - { id: dont-know, label: "Don't know", level: null }
+
+# Who answers the pre-assessment. Roles only: no names are collected.
+respondent_roles:
+  - { id: sponsor, label: Executive sponsor }
+  - { id: dpo, label: Data protection officer }
+  - { id: legal, label: Legal and compliance }
+  - { id: it, label: IT and infrastructure }
+  - { id: data, label: Data management and registries }
+  - { id: research, label: Research office }
+  - { id: clinical, label: Clinical lead }
+  - { id: other, label: Other }
+
+# Roadmap horizons, from priority = gap x domain weight.
+horizons:
+  - { id: now, label: Now, text: "Start in the next 6 months.", min_priority: 3 }
+  - { id: next, label: Next, text: "Plan for 6 to 18 months.", min_priority: 1.5 }
+  - { id: later, label: Later, text: "Plan beyond 18 months.", min_priority: 0.01 }
+
+default_target: 3
+
+groups:
+  - id: ehds
+    name: EHDS readiness
+  - id: ai
+    name: AI readiness (complimentary)
+
+domains:
+  - id: governance
+    group: ehds
+    name: Governance and ownership
+    weight: 3
+    milestone: "2027-03-26"
+    summary: Who owns EHDS readiness, which roles and duties apply, and how changes in the rules are followed.
+    refs: [ehds-def-health-data-holder, ehds-a50-1, ehds-a105]
+    questions:
+      - id: gov-owner
+        text: Is there a named executive owner for EHDS readiness, with a mandate and a budget?
+        plain: Someone in our organisation is named as responsible for EHDS readiness, with a mandate and a budget.
+        evidence: Appointment or governance charter; steering group terms of reference and minutes.
+        recommendation: Name an executive owner and a cross-functional steering group (data protection, legal, IT, data management, research, clinical) with a mandate and budget for EHDS readiness.
+        pre: true
+      - id: gov-roles
+        text: Has the organisation established which EHDS roles apply to it (for example health data holder, healthcare provider) and documented the duties that follow?
+        plain: We know which EHDS roles apply to us and what each one asks of us.
+        evidence: Written role analysis signed off by legal or the data protection officer.
+        recommendation: Document which EHDS roles apply, with the cited articles for each, and confirm the analysis with legal counsel.
+        refs: [ehds-def-health-data-holder, ehds-a50-1]
+        pre: true
+      - id: gov-register
+        text: Is there a register of EHDS-related duties, with owners and dates, reviewed regularly?
+        plain: We keep a list of what EHDS asks of us, with owners and dates.
+        evidence: Duty register with owners, dates from Article 105 and review history.
+        recommendation: Keep a register of EHDS duties with owners and the application dates in Article 105, reviewed by the steering group each quarter.
+        refs: [ehds-a105]
+      - id: gov-monitoring
+        text: Does someone follow implementing acts, national law and guidance, and update plans when they change?
+        plain: Someone follows new EHDS rules and guidance and tells the right people.
+        evidence: Named owner; a log of tracked acts and the changes made in response.
+        recommendation: Assign regulatory monitoring for EHDS implementing acts, national law and guidance, with a standing item at the steering group.
+        refs: [ehds-a77-4]
+
+  - id: inventory
+    group: ehds
+    name: Data inventory and dataset description
+    weight: 3
+    milestone: "2029-03-26"
+    summary: Knowing which electronic health data the organisation holds, and being able to describe each dataset.
+    refs: [ehds-a51-1, ehds-a60-3, ehds-a77-1]
+    questions:
+      - id: inv-sources
+        text: Is there an up-to-date inventory of the systems and registries that hold electronic health data, mapped to the categories in Article 51(1)?
+        plain: We have an up-to-date list of the systems and registries that hold health data.
+        evidence: System and data inventory with owners, mapped to Article 51(1) categories.
+        recommendation: Build an inventory of systems and registries holding electronic health data and map each to the Article 51(1) categories.
+        refs: [ehds-a51-1]
+        pre: true
+      - id: inv-description
+        text: Can the organisation describe each dataset's source, scope, main characteristics, nature and conditions for making it available?
+        plain: For each dataset we could describe where the data comes from, what it covers and on what conditions it can be shared.
+        evidence: Dataset descriptions for the main datasets, in a consistent template.
+        recommendation: Write dataset descriptions for the main datasets in one template that follows Article 77(1), ready to adapt when the implementing acts under Article 77(4) set the minimum elements.
+        refs: [ehds-a77-1, ehds-a77-4, ehds-a60-3]
+        pre: true
+      - id: inv-review
+        text: Is there a process to check dataset descriptions at least once a year?
+        plain: We check our dataset descriptions at least once a year.
+        evidence: Review calendar, owner and the last review record.
+        recommendation: Set an annual review of every dataset description, with an owner and a record of each review.
+        refs: [ehds-a60-3]
+      - id: inv-metadata
+        text: Are data dictionaries and metadata kept up to date in a machine-readable form?
+        plain: Our data dictionaries and metadata are kept up to date and can be read by software.
+        evidence: Data dictionaries and metadata in a managed catalogue or repository.
+        recommendation: Keep data dictionaries and metadata in a managed, machine-readable catalogue linked to the dataset descriptions.
+        refs: [ehds-a77-1, ehds-a78-3]
+
+  - id: requests
+    group: ehds
+    name: Data requests and permits
+    weight: 3
+    milestone: "2029-03-26"
+    summary: Receiving, preparing and delivering data for requests that come through the health data access body.
+    refs: [ehds-a60-1, ehds-a60-2, ehds-def-data-permit, ehds-a74-1]
+    questions:
+      - id: req-process
+        text: Is there a defined process to receive and fulfil data requests from the health data access body?
+        plain: We have a set way to handle data requests from the national health data access body.
+        evidence: Documented procedure, roles and a worked example.
+        recommendation: Define one procedure from request intake to delivery, with roles, approvals and records, and test it on a worked example.
+        refs: [ehds-a60-1, ehds-def-data-permit]
+        pre: true
+      - id: req-timeline
+        text: Could the organisation make requested data available within the time set in Article 60(2)?
+        plain: We could deliver requested data within three months.
+        evidence: Measured lead times from past extractions; capacity plan.
+        recommendation: Measure current extraction lead times and plan the capacity to deliver within the time set in Article 60(2).
+        refs: [ehds-a60-2]
+        pre: true
+      - id: req-extraction
+        text: Can datasets be extracted, minimised and prepared in a repeatable way, in the format a data permit specifies?
+        plain: We can prepare datasets in a repeatable way, not by hand each time.
+        evidence: Repeatable extraction pipelines; examples of prepared datasets.
+        recommendation: Replace one-off extractions with repeatable pipelines that prepare data to a specified format and scope.
+        refs: [ehds-a73-2]
+      - id: req-records
+        text: Are requests, decisions and deliveries recorded so that they can be audited?
+        plain: We keep records of each request, decision and delivery.
+        evidence: Request log with decisions, dates and delivery records.
+        recommendation: Keep an auditable log of every request, decision and delivery, linked to the dataset descriptions.
+        refs: [ehds-a74-1]
+
+  - id: secure-processing
+    group: ehds
+    name: Secure processing
+    weight: 2
+    milestone: "2029-03-26"
+    summary: How close the organisation's own research environments are to the security measures Article 73 sets for secure processing environments.
+    refs: [ehds-a73-1, ehds-a73-2]
+    questions:
+      - id: spe-access
+        text: Is access to research environments limited to authorised, named people with individual user identities?
+        plain: Only named, authorised people can use our research environments, each with their own account.
+        evidence: Access control design; user list against approvals.
+        recommendation: Limit research environment access to named, authorised users with individual identities, checked against each approval.
+        refs: [ehds-a73-1]
+        pre: true
+      - id: spe-logging
+        text: Are access and activity in research environments logged, and are the logs kept and reviewable?
+        plain: Access to our research environments is logged and the logs are kept.
+        evidence: Logging configuration; retention settings; a sample review.
+        recommendation: Log access and activity in research environments, keep the logs for at least the period in Article 73(1), point (e), and review them.
+        refs: [ehds-a73-1]
+      - id: spe-output
+        text: Are outputs reviewed so that only non-personal data, such as anonymised statistics, leave the environment?
+        plain: Results are checked before they leave a research environment.
+        evidence: Output review procedure; examples of approved and rejected exports.
+        recommendation: Introduce output review so that only non-personal data, including anonymised statistics, leave research environments.
+        refs: [ehds-a73-2]
+        pre: true
+      - id: spe-audit
+        text: Are research environments audited regularly, with corrective actions tracked?
+        plain: Our research environments are audited regularly.
+        evidence: Audit reports and the action log.
+        recommendation: Plan regular audits of research environments, including independent ones, and track corrective actions to closure.
+        refs: [ehds-a73-1]
+
+  - id: interoperability
+    group: ehds
+    name: Interoperability, standards and data quality
+    weight: 2
+    milestone: "2029-03-26"
+    summary: Whether data follow recognised standards and whether their quality is measured and documented.
+    refs: [ehds-a78-2, ehds-a78-3, ehds-a60-4, ehds-def-data-quality-label]
+    questions:
+      - id: int-standards
+        text: Are data for research and exchange mapped to recognised standards, such as OMOP or FHIR?
+        plain: Our data are mapped to common standards (for example OMOP or FHIR).
+        evidence: Mapped datasets, mapping specifications and the standards used.
+        recommendation: Map the main research datasets to recognised standards, starting with the datasets most likely to be requested.
+        pre: true
+      - id: int-quality
+        text: Is data quality measured for completeness, uniqueness, accuracy, validity, timeliness and consistency?
+        plain: We measure the quality of our data regularly.
+        evidence: Data quality checks and reports, with trends.
+        recommendation: Run data quality checks covering the technical-quality elements in Article 78(3), point (b), and report them regularly.
+        refs: [ehds-a78-3]
+        pre: true
+      - id: int-label
+        text: Could the organisation document a dataset for a data quality and utility label (documentation, quality, coverage, access timelines, modifications)?
+        plain: We could document a dataset's quality, coverage and how quickly it can be provided.
+        evidence: A worked example of label documentation for one dataset.
+        recommendation: Prepare label documentation for one priority dataset against the elements in Article 78(3), ready for the specifications in Article 78(6).
+        refs: [ehds-a78-2, ehds-a78-3, ehds-a60-4]
+      - id: int-linkage
+        text: Can records for the same person be linked reliably across source systems?
+        plain: We can reliably link records for the same patient across our systems.
+        evidence: Identity management design; linkage quality measures.
+        recommendation: Establish identity management and measure linkage quality across source systems.
+
+  - id: privacy
+    group: ehds
+    name: Privacy, opt-out and data protection
+    weight: 3
+    milestone: "2029-03-26"
+    summary: Anonymisation and pseudonymisation, opt-out handling, and documented controller responsibilities.
+    refs: [ehds-a71-1, ehds-a71-3, ehds-a66-2, ehds-a74-1]
+    questions:
+      - id: prv-optout
+        text: When data are prepared for secondary use, can the organisation exclude data of people who have opted out?
+        plain: We could leave out the data of people who have opted out of secondary use.
+        evidence: Opt-out data flow design; a test of exclusion in a sample extraction.
+        recommendation: Design how opt-out status reaches data preparation and test exclusion on a sample extraction.
+        refs: [ehds-a71-1, ehds-a71-3]
+        pre: true
+      - id: prv-anon
+        text: Are there tested methods to anonymise or pseudonymise data for secondary use?
+        plain: We have tested ways to anonymise or pseudonymise data.
+        evidence: Methods, re-identification risk assessments and test results.
+        recommendation: Agree anonymisation and pseudonymisation methods with re-identification risk assessment, and test them on a priority dataset.
+        refs: [ehds-a66-2]
+        pre: true
+      - id: prv-controller
+        text: Are controller responsibilities for making data available documented, for example in records of processing and DPIAs?
+        plain: Our data protection records cover making data available for secondary use.
+        evidence: Records of processing activities and DPIAs covering secondary use.
+        recommendation: Update records of processing and DPIAs to cover making data available for secondary use.
+        refs: [ehds-a74-1]
+      - id: prv-transparency
+        text: Is information for patients about the secondary use of their data published and kept current?
+        plain: We tell patients, in plain words, how their data may be used for research.
+        evidence: Published patient information; review dates.
+        recommendation: Publish and maintain plain-language patient information on secondary use, aligned with national arrangements.
+
+  - id: primary-use
+    group: ehds
+    name: Primary-use readiness
+    weight: 2
+    milestone: "2029-03-26"
+    summary: Electronic registration and access for the priority categories of personal electronic health data.
+    refs: [ehds-a3-1, ehds-a13-1, ehds-a14-1]
+    questions:
+      - id: pri-registration
+        text: Are data in the priority categories registered electronically in an EHR system, with who registered them and when?
+        plain: Patient data are recorded electronically in our health record system.
+        evidence: EHR coverage by category; audit fields for registration.
+        recommendation: Close gaps in electronic registration for the priority categories, recording who registered each entry and when.
+        refs: [ehds-a13-1, ehds-a14-1]
+        pre: true
+      - id: pri-categories
+        text: Which priority categories (patient summaries, electronic prescriptions and dispensations, imaging, test results, discharge reports) are available in electronic form today?
+        plain: Patient summaries, prescriptions, imaging, test results and discharge reports are available electronically.
+        evidence: Category-by-category availability map.
+        recommendation: Map each priority category's electronic availability and plan for the dates in Article 105.
+        refs: [ehds-a14-1, ehds-a105]
+      - id: pri-access
+        text: Can patients access their data in the priority categories electronically?
+        plain: Patients can see their own health data online.
+        evidence: Patient portal or national access service coverage by category.
+        recommendation: Plan patient access for the priority categories with the national electronic health data access services.
+        refs: [ehds-a3-1]
+        pre: true
+      - id: pri-ehr
+        text: Do EHR system contracts and supplier roadmaps cover the EHDS requirements for EHR systems?
+        plain: Our health record system suppliers have plans for the EHDS requirements.
+        evidence: Supplier roadmaps; contract clauses.
+        recommendation: Review EHR supplier contracts and roadmaps against the EHDS requirements and the dates in Article 105.
+        refs: [ehds-a105]
+
+  - id: operating-model
+    group: ehds
+    name: Operating model and capacity
+    weight: 2
+    milestone: "2027-03-26"
+    summary: People, skills, funding and partners to run EHDS duties at scale.
+    refs: [ehds-a50-1, ehds-a82]
+    questions:
+      - id: op-capacity
+        text: Are the roles and capacity in place to handle data requests at the expected volume (data stewards, legal, IT)?
+        plain: We have enough people and skills to handle data requests as they grow.
+        evidence: Staffing plan against expected request volume.
+        recommendation: Size the team for expected request volumes and define data steward, legal and IT roles.
+        pre: true
+      - id: op-funding
+        text: Is there a budget and a business case for EHDS readiness through the application dates?
+        plain: There is a budget for EHDS readiness over the coming years.
+        evidence: Approved budget; business case.
+        recommendation: Build a multi-year business case and budget aligned with the application dates in Article 105.
+        refs: [ehds-a105]
+      - id: op-partners
+        text: Are external partners or platforms identified for capabilities the organisation will not build itself?
+        plain: We know which capabilities we will build ourselves and which we will source from partners.
+        evidence: Make-or-buy analysis; shortlisted partners.
+        recommendation: Decide what to build and what to source, and shortlist partners for the capabilities to be sourced.
+      - id: op-exemption
+        text: Has the organisation checked whether Article 50 or national rules change which duties apply to it?
+        plain: We have checked whether any exemption or national rule changes our duties.
+        evidence: Legal analysis of Article 50 and national law.
+        recommendation: Confirm with legal counsel whether Article 50 or national law changes the duties that apply.
+        refs: [ehds-a50-1]
+
+  - id: ai-use-cases
+    group: ai
+    name: AI use cases and value
+    weight: 2
+    summary: Which AI use cases matter, what they are worth and how they are chosen.
+    refs: [ehds-a53-1e]
+    questions:
+      - id: ai-uc-list
+        text: Is there a list of AI use cases with their expected value and an owner for each?
+        plain: We have a list of AI use cases, each with an owner and expected value.
+        evidence: Use-case register.
+        recommendation: Build a register of AI use cases with owners, expected value and status.
+        pre: true
+      - id: ai-uc-priority
+        text: Are AI use cases prioritised by value, feasibility and risk?
+        plain: We choose AI projects by value, feasibility and risk.
+        evidence: Prioritisation criteria and the latest ranking.
+        recommendation: Agree prioritisation criteria for AI use cases (value, feasibility, risk) and rank the register.
+      - id: ai-uc-ehds
+        text: Has the organisation considered AI uses that could draw on health data available for secondary use?
+        plain: We have thought about AI projects that could use health data made available for research.
+        evidence: Use cases that reference secondary-use data.
+        recommendation: Identify AI use cases that could use health data available for secondary use, such as the purposes in Article 53(1), point (e).
+        refs: [ehds-a53-1e]
+
+  - id: ai-data
+    group: ai
+    name: Data readiness for AI
+    weight: 2
+    summary: Whether the data that priority AI use cases need exist, are accessible and are of known quality.
+    refs: [ehds-a78-3]
+    questions:
+      - id: ai-data-access
+        text: Are the datasets needed for priority AI use cases identified and accessible?
+        plain: We know which data our main AI projects need, and we can get to it.
+        evidence: Data needs per use case; access arrangements.
+        recommendation: Map data needs per priority AI use case and arrange access.
+        pre: true
+      - id: ai-data-quality
+        text: Is the quality of those datasets known and documented, including bias examination?
+        plain: We know the quality of the data our AI projects use, including possible bias.
+        evidence: Quality and bias assessments.
+        recommendation: Assess and document data quality and bias for each dataset used by AI.
+        refs: [ehds-a78-3]
+      - id: ai-data-environment
+        text: Is there a secure environment to develop and evaluate models on health data?
+        plain: We have a secure place to build and test AI models on health data.
+        evidence: Environment design and access controls.
+        recommendation: Provide a secure environment for model development and evaluation on health data.
+        refs: [ehds-a73-1]
+
+  - id: ai-governance
+    group: ai
+    name: AI governance and risk
+    weight: 2
+    summary: How AI systems are inventoried, approved, monitored and overseen.
+    refs: [aiact-a113]
+    questions:
+      - id: ai-gov-inventory
+        text: Is there an inventory of AI systems in use or in development, with their intended purpose and risk assessment?
+        plain: We keep a list of the AI systems we use or build, with what they are for.
+        evidence: AI system inventory.
+        recommendation: Create an inventory of AI systems in use and in development, with intended purpose and risk assessment.
+        pre: true
+      - id: ai-gov-policy
+        text: Is there an AI policy covering approval, monitoring and human oversight?
+        plain: We have an AI policy covering approval, monitoring and human oversight.
+        evidence: Approved AI policy and its application.
+        recommendation: Adopt an AI policy covering approval, monitoring and human oversight, and plan against the application dates in Article 113 of the AI Act.
+        refs: [aiact-a113]
+      - id: ai-gov-roles
+        text: Are responsibilities for AI risk assigned across legal, data protection and clinical safety?
+        plain: It is clear who is responsible for AI risks.
+        evidence: RACI for AI risk.
+        recommendation: Assign responsibilities for AI risk across legal, data protection and clinical safety.
+
+  - id: ai-skills
+    group: ai
+    name: Skills and infrastructure
+    weight: 1
+    summary: AI literacy, specialist skills and the infrastructure to run models.
+    refs: [aiact-a4]
+    questions:
+      - id: ai-skills-literacy
+        text: Are measures in place to ensure sufficient AI literacy of staff who operate or use AI systems?
+        plain: Staff who use AI systems are trained to understand them.
+        evidence: AI literacy training plan and completion records.
+        recommendation: Put AI literacy measures in place for staff who operate or use AI systems.
+        refs: [aiact-a4]
+        pre: true
+      - id: ai-skills-team
+        text: Are data science and machine learning engineering skills available, in-house or through partners?
+        plain: We have, or can access, data science and machine learning skills.
+        evidence: Team skills map; partner agreements.
+        recommendation: Map AI skills needs and decide what to hire, train or source.
+      - id: ai-skills-infra
+        text: Is there infrastructure to deploy and monitor models in operation?
+        plain: We have the infrastructure to run and monitor AI models.
+        evidence: Deployment and monitoring setup.
+        recommendation: Plan infrastructure to deploy and monitor models, including performance and drift monitoring.

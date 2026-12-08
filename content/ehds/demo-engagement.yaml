@@ -1,0 +1,118 @@
+# yaml-language-server: $schema=../schemas/ehds-demo-engagement.schema.json
+#
+# The FICTIONAL sample engagement used in sales demos and slides. The organisation, people,
+# findings and scores are invented to show what the outputs look like. Never present them as a
+# real client's results. Seeded into the hub's database by `pnpm db:seed` (and the e2e fixtures);
+# admins can reset it from the engagement page.
+
+account: Example Regional Hospital (fictional)
+title: EHDS Readiness Assessment (sample engagement)
+start_date: "2026-10-05"
+status: week5
+lead_expert: BC Platforms engagement lead (sample)
+activities_done_through_week: 5
+
+# Agreed targets per domain; other domains use the model's default target (3).
+targets:
+  governance: 4
+  requests: 4
+  privacy: 4
+
+answers:
+  # Governance and ownership
+  gov-owner: { maturity: 3, evidence: "Chief medical information officer named as EHDS owner in June; steering group meets monthly." }
+  gov-roles: { maturity: 2, evidence: "Health data holder role identified; healthcare provider duties for primary use not yet analysed." }
+  gov-register: { maturity: 2, evidence: "Draft duty list exists; no owners or dates." }
+  gov-monitoring: { maturity: 1, evidence: "No one assigned to follow implementing acts or national law." }
+  # Data inventory and dataset description
+  inv-sources: { maturity: 2, evidence: "Inventory covers the EHR and the cancer registry; laboratory, imaging and biobank systems missing." }
+  inv-description: { maturity: 2, evidence: "Descriptions exist for two registries, in different formats." }
+  inv-review: { maturity: 1, evidence: "No review process." }
+  inv-metadata: { maturity: 2, evidence: "Data dictionaries in spreadsheets, partly outdated." }
+  # Data requests and permits
+  req-process: { maturity: 2, evidence: "Research requests handled case by case through the research office." }
+  req-timeline: { maturity: 2, evidence: "Recent extractions took between six weeks and five months." }
+  req-extraction: { maturity: 2, evidence: "Extractions written by hand per request; no reusable pipelines." }
+  req-records: { maturity: 3, evidence: "Request log kept by the research office since 2023." }
+  # Secure processing
+  spe-access: { maturity: 3, evidence: "Research environment uses individual accounts linked to project approvals." }
+  spe-logging: { maturity: 3, evidence: "Access logging enabled; retention two years; no routine review." }
+  spe-output: { maturity: 2, evidence: "Output checks informal, done by the project lead." }
+  spe-audit: { maturity: 2, evidence: "Internal security review in 2025; no independent audit." }
+  # Interoperability, standards and data quality
+  int-standards: { maturity: 3, evidence: "Cancer registry mapped to OMOP; EHR data not mapped." }
+  int-quality: { maturity: 2, evidence: "Completeness checks on the registry only." }
+  int-label: { maturity: 1, evidence: "No label documentation prepared." }
+  int-linkage: { maturity: 3, evidence: "Hospital patient number used across main systems; linkage to registry measured." }
+  # Privacy, opt-out and data protection
+  prv-optout: { maturity: 1, evidence: "No design yet for receiving or applying opt-out status." }
+  prv-anon: { maturity: 2, evidence: "Pseudonymisation used for registry extracts; no re-identification risk method." }
+  prv-controller: { maturity: 3, evidence: "Records of processing cover research use; DPIA template in use." }
+  prv-transparency: { maturity: 2, evidence: "Patient information mentions research use in general terms." }
+  # Primary-use readiness
+  pri-registration: { maturity: 4, evidence: "EHR covers all departments; audit fields record author and time." }
+  pri-categories: { maturity: 3, evidence: "Patient summaries, prescriptions, test results and discharge reports electronic; imaging reports partly." }
+  pri-access: { maturity: 3, evidence: "Patient portal shows test results and discharge reports; no patient summary yet." }
+  pri-ehr: { maturity: 2, evidence: "EHR supplier roadmap does not yet mention EHDS requirements." }
+  # Operating model and capacity
+  op-capacity: { maturity: 2, evidence: "One data manager handles all research extractions." }
+  op-funding: { maturity: 2, evidence: "Budget for 2027 under discussion; no multi-year case." }
+  op-partners: { maturity: 2, evidence: "Make-or-buy not yet analysed." }
+  op-exemption: { maturity: 3, evidence: "Legal confirmed no exemption applies." }
+  # AI readiness (complimentary)
+  ai-uc-list: { maturity: 2, evidence: "Five AI ideas collected by the innovation office; no owners." }
+  ai-uc-priority: { maturity: 1, evidence: "No prioritisation criteria." }
+  ai-uc-ehds: { maturity: 2, evidence: "One use case would use regional registry data." }
+  ai-data-access: { maturity: 2, evidence: "Data needs known for one use case only." }
+  ai-data-quality: { maturity: 2, evidence: "Quality known for registry data; bias not examined." }
+  ai-data-environment: { maturity: 3, evidence: "Research environment can host model development with approvals." }
+  ai-gov-inventory: { maturity: 1, evidence: "No inventory of AI systems; two vendor tools in radiology." }
+  ai-gov-policy: { maturity: 1, evidence: "No AI policy." }
+  ai-gov-roles: { maturity: 2, evidence: "Clinical safety officer involved ad hoc." }
+  ai-skills-literacy: { maturity: 1, evidence: "No AI literacy training." }
+  ai-skills-team: { maturity: 2, evidence: "Two data scientists in research; no ML engineering." }
+  ai-skills-infra: { maturity: 2, evidence: "GPU capacity in the research environment; no model monitoring." }
+
+domain_notes:
+  governance:
+    client_summary: An executive owner and a steering group are in place. Roles and duties are only partly analysed, and no one follows new rules as they are adopted.
+    internal_notes: Sponsor keen; legal capacity is the constraint.
+  inventory:
+    client_summary: The main clinical systems are known, but laboratory, imaging and biobank data are missing from the inventory, and dataset descriptions are not yet consistent.
+  requests:
+    client_summary: Requests are handled case by case. Delivery times vary widely, and extractions are written by hand each time.
+  secure-processing:
+    client_summary: The research environment has individual accounts and access logs. Output checks and independent audits are the main gaps.
+  interoperability:
+    client_summary: The cancer registry is mapped to OMOP and linkage works. EHR data are not yet mapped, and quality is measured only for the registry.
+  privacy:
+    client_summary: Data protection records are in good shape. There is no design yet for opt-out handling, and anonymisation methods need a risk-based approach.
+  primary-use:
+    client_summary: Electronic registration is strong. Patient access and the EHR supplier's plans for EHDS need attention.
+  operating-model:
+    client_summary: One person handles all research extractions today. A multi-year budget and a make-or-buy decision are needed.
+  ai-use-cases:
+    client_summary: AI ideas exist but have no owners or prioritisation yet.
+  ai-data:
+    client_summary: The research environment can support model development; data needs and bias are known for one use case only.
+  ai-governance:
+    client_summary: There is no AI inventory or AI policy yet, although vendor AI tools are already in use.
+  ai-skills:
+    client_summary: A small data science team exists; AI literacy training and model monitoring are missing.
+
+# Six fictional pre-assessment responses (roles only, no names).
+pre_responses:
+  - role: sponsor
+    answers: { gov-owner: in-place, gov-roles: in-progress, inv-sources: in-progress, inv-description: planned, req-process: in-progress, req-timeline: in-progress, spe-access: in-place, spe-output: in-progress, int-standards: in-progress, int-quality: in-progress, prv-optout: planned, prv-anon: in-progress, pri-registration: in-place, pri-access: in-place, op-capacity: in-progress, ai-uc-list: in-progress, ai-data-access: in-progress, ai-gov-inventory: planned, ai-skills-literacy: planned }
+  - role: dpo
+    answers: { gov-owner: in-place, gov-roles: in-progress, inv-sources: planned, inv-description: planned, req-process: planned, req-timeline: dont-know, spe-access: in-progress, spe-output: planned, int-standards: dont-know, int-quality: dont-know, prv-optout: not-started, prv-anon: in-progress, pri-registration: in-place, pri-access: in-progress, op-capacity: planned, ai-uc-list: dont-know, ai-data-access: dont-know, ai-gov-inventory: not-started, ai-skills-literacy: not-started }
+    comment: Opt-out handling is our biggest worry.
+  - role: it
+    answers: { gov-owner: in-place, gov-roles: planned, inv-sources: in-progress, inv-description: planned, req-process: planned, req-timeline: planned, spe-access: in-place, spe-output: in-progress, int-standards: in-progress, int-quality: planned, prv-optout: not-started, prv-anon: planned, pri-registration: in-place, pri-access: in-progress, op-capacity: planned, ai-uc-list: planned, ai-data-access: planned, ai-gov-inventory: not-started, ai-skills-literacy: not-started }
+  - role: data
+    answers: { gov-owner: in-progress, gov-roles: planned, inv-sources: in-progress, inv-description: in-progress, req-process: in-progress, req-timeline: planned, spe-access: in-place, spe-output: planned, int-standards: in-place, int-quality: in-progress, prv-optout: not-started, prv-anon: in-progress, pri-registration: in-place, pri-access: dont-know, op-capacity: not-started, ai-uc-list: planned, ai-data-access: in-progress, ai-gov-inventory: dont-know, ai-skills-literacy: not-started }
+    comment: Extractions depend on one person.
+  - role: research
+    answers: { gov-owner: in-place, gov-roles: in-progress, inv-sources: in-progress, inv-description: in-progress, req-process: in-progress, req-timeline: in-progress, spe-access: in-place, spe-output: in-progress, int-standards: in-place, int-quality: in-progress, prv-optout: planned, prv-anon: in-progress, pri-registration: in-place, pri-access: in-progress, op-capacity: planned, ai-uc-list: in-progress, ai-data-access: in-progress, ai-gov-inventory: planned, ai-skills-literacy: planned }
+  - role: clinical
+    answers: { gov-owner: in-progress, gov-roles: dont-know, inv-sources: dont-know, inv-description: dont-know, req-process: dont-know, req-timeline: dont-know, spe-access: in-progress, spe-output: dont-know, int-standards: dont-know, int-quality: dont-know, prv-optout: dont-know, prv-anon: dont-know, pri-registration: in-place, pri-access: in-progress, op-capacity: planned, ai-uc-list: in-progress, ai-data-access: dont-know, ai-gov-inventory: not-started, ai-skills-literacy: not-started }

@@ -1,0 +1,82 @@
+# yaml-language-server: $schema=../schemas/ehds-programme.schema.json
+#
+# The EHDS offering line in the hub (/ehds).
+# - bc.statements: VERBATIM from bc.source. Do not paraphrase or extend.
+# - offerings: our plain descriptions. Only the Readiness Assessment is available today; the three
+#   solutions are roadmap until BC Platforms defines them. "EHDS-compliant SPE" is a product name,
+#   not a claim of compliance: never state or imply compliance in the hub.
+# - timeline: every milestone cites a regulation excerpt (content/ehds/regulation.yaml) or a BC
+#   statement for its date. Labels are short plain summaries; the cited text is what counts.
+
+bc:
+  source: https://www.bcplatforms.com/ehds-readiness
+  retrieved: "2026-12-08"
+  statements:
+    - id: bc-intro
+      text: EHDS is moving from regulation to implementation. Prepare your organization with the governance, interoperability, secure processing, and analytics capabilities needed to support trusted health data access and secondary-use research.
+    - id: bc-understanding
+      text: The EHDS Regulation creates a common framework for the use and exchange of electronic health data across Europe. It supports both primary use of health data for care delivery and secondary use for research, innovation, policymaking, and public health. Healthcare organizations need to prepare for phased implementation in a practical, scalable way.
+    - id: bc-timeline
+      text: EHDS entered into force on March 26, 2025, beginning a phased transition from regulation to application. Organizations should use this period to assess operational readiness, close capability gaps, and prepare for practical requirements around secure access, interoperability, data governance, and secondary use. Implementing acts, guidance, and technical specifications will continue to shape what organizations need to do in practice.
+    - id: bc-operating-model
+      text: "EHDS readiness raises practical operating questions for healthcare organizations: Who owns EHDS readiness inside your organization? How will data requests be reviewed, approved, fulfilled, and audited? Where will authorized users analyze data securely? How will you scale secondary-use research without overwhelming governance and IT teams?"
+    - id: bc-support
+      text: BC Platforms helps healthcare organizations move from EHDS planning to operational readiness with trusted research environments, federated analytics, data governance workflows, and experience supporting complex, privacy-preserving health data collaboration.
+    - id: bc-readiness-meaning
+      text: EHDS readiness is about more than meeting compliance requirements. It also means putting the right people, processes, and infrastructure in place to support secure health data access in practice.
+
+offerings:
+  - id: readiness
+    name: EHDS Readiness Assessment
+    status: available
+    summary: >-
+      A 5-week assessment for European health data holders, run by BC Platforms experts with the
+      client team. It scores readiness across eight EHDS domains, sets out the gaps and a phased
+      roadmap, and includes a complimentary AI readiness assessment.
+    href: /ehds/readiness
+    refs: [ehds-def-health-data-holder, ehds-a60-1, ehds-a105]
+  - id: primary-use
+    name: Primary use
+    status: roadmap
+    summary: >-
+      A planned solution for primary use of health data. Its scope is being defined; nothing about
+      it is available today.
+    refs: [ehds-def-primary-use, ehds-a3-1, ehds-a14-1]
+  - id: secondary-use
+    name: Secondary use
+    status: roadmap
+    summary: >-
+      A planned solution for secondary use of health data. Its scope is being defined; nothing
+      about it is available today.
+    refs: [ehds-def-secondary-use, ehds-a60-1, ehds-a77-1]
+  - id: spe
+    name: EHDS-compliant SPE
+    status: roadmap
+    summary: >-
+      A planned secure processing environment. Its scope is being defined; nothing about it is
+      available today, and no compliance is claimed before it exists.
+    refs: [ehds-a73-1, ehds-a73-2]
+
+timeline:
+  - date: "2025-03-26"
+    label: The EHDS Regulation entered into force
+    bc: bc-timeline
+  - date: "2026-08-02"
+    label: The AI Act applies, apart from the exceptions in its Article 113
+    ref: aiact-a113
+    ai: true
+  - date: "2027-03-26"
+    label: The EHDS Regulation applies, with the dates for specific provisions set out in Article 105
+    ref: ehds-a105
+  - date: "2027-03-26"
+    label: Deadline for the implementing acts on minimum dataset description elements
+    ref: ehds-a77-4
+  - date: "2029-03-26"
+    label: "Secondary use (Chapter IV) applies; primary use starts for patient summaries, electronic prescriptions and electronic dispensations"
+    ref: ehds-a105
+  - date: "2031-03-26"
+    label: "Primary use extends to imaging, test results and discharge reports; further secondary-use categories in Article 51(1) apply"
+    ref: ehds-a105
+  - date: "2035-03-26"
+    label: Article 75(5) on third countries and international organisations in HealthData@EU applies
+    ref: ehds-a105

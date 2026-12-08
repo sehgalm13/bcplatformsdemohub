@@ -1,0 +1,86 @@
+# yaml-language-server: $schema=../schemas/ehds-engagement.schema.json
+#
+# The 5-week EHDS Readiness Assessment engagement. Our offering design (STATUS: draft, for BC
+# Platforms review together with readiness-model.yaml). Activity ids are stored per engagement in
+# the hub's database: rename an id only together with a data migration.
+
+name: EHDS Readiness Assessment
+weeks_total: 5
+summary: >-
+  Five weeks in which BC Platforms experts and the client team assess EHDS readiness together:
+  evidence, interviews and workshops, scored against BC's readiness model, ending with a validated
+  report, a phased roadmap and an executive readout. A complimentary AI readiness assessment runs
+  alongside, in weeks 2 to 4, and is reported separately.
+
+bc_team:
+  - { id: lead, name: Engagement lead, does: "Runs the engagement, owns the plan and the readout." }
+  - { id: regulatory, name: EHDS regulatory expert, does: "Leads the governance, data request and privacy workshops; maps duties to the regulation." }
+  - { id: architect, name: Data and interoperability architect, does: "Assesses data inventory, standards, data quality and secure processing." }
+  - { id: ai, name: AI specialist, does: "Runs the complimentary AI readiness assessment." }
+
+client_team:
+  - { id: sponsor, name: Executive sponsor, does: "Owns the outcome; attends kick-off, validation and readout." }
+  - { id: owner, name: EHDS readiness owner, does: "Day-to-day counterpart; gathers evidence and people." }
+  - { id: dpo, name: Data protection officer, does: "Governance, privacy and opt-out workshops." }
+  - { id: it, name: IT and security lead, does: "Systems, secure processing and interoperability workshops." }
+  - { id: data, name: Data management lead, does: "Data inventory, quality and dataset descriptions." }
+  - { id: research, name: Research office lead, does: "Data requests, research environments and AI use cases." }
+
+weeks:
+  - week: 1
+    title: Mobilise and discover
+    goal: Agree scope, people and evidence; send the pre-assessment.
+    activities:
+      - { id: w1-kickoff, title: "Kick-off with the executive sponsor", bc: [lead, regulatory], client: [sponsor, owner] }
+      - { id: w1-stakeholders, title: "Stakeholder map and interview plan", bc: [lead], client: [owner] }
+      - { id: w1-preassessment, title: "Pre-assessment sent to client staff", bc: [lead], client: [owner], preassessment: true }
+      - { id: w1-evidence, title: "Evidence request (policies, inventories, procedures)", bc: [regulatory, architect], client: [owner] }
+      - { id: w1-landscape, title: "Data landscape walkthrough", bc: [architect], client: [it, data] }
+    deliverables: [Engagement plan, Stakeholder and interview plan, Pre-assessment link]
+  - week: 2
+    title: Governance, privacy and data requests
+    goal: Workshops on ownership, duties, opt-out and the data request process; first AI workshop.
+    domains: [governance, requests, privacy]
+    activities:
+      - { id: w2-governance, title: "Governance and ownership workshop", bc: [regulatory, lead], client: [sponsor, owner, dpo] }
+      - { id: w2-requests, title: "Data request and permit process workshop", bc: [regulatory], client: [research, data, dpo] }
+      - { id: w2-privacy, title: "Privacy, opt-out and anonymisation workshop", bc: [regulatory], client: [dpo] }
+      - { id: w2-ai-usecases, title: "AI use-case workshop (complimentary)", bc: [ai], client: [research, owner], ai: true }
+    deliverables: [Workshop notes, Pre-assessment results summary]
+  - week: 3
+    title: Data, interoperability, secure processing and primary use
+    goal: Assess the data estate, standards, quality, research environments and primary-use readiness.
+    domains: [inventory, interoperability, secure-processing, primary-use]
+    activities:
+      - { id: w3-inventory, title: "Data inventory and dataset description review", bc: [architect], client: [data] }
+      - { id: w3-interop, title: "Standards and data quality review", bc: [architect], client: [data, it] }
+      - { id: w3-spe, title: "Research environment and secure processing review", bc: [architect], client: [it, research] }
+      - { id: w3-primary, title: "Primary-use readiness review", bc: [regulatory, architect], client: [it, owner] }
+      - { id: w3-ai-data, title: "AI data readiness review (complimentary)", bc: [ai, architect], client: [data, research], ai: true }
+    deliverables: [Data landscape assessment, Evidence log]
+  - week: 4
+    title: Analysis and validation
+    goal: Score every domain from evidence, find the gaps, draft the roadmap and validate it with the client.
+    domains: [operating-model]
+    activities:
+      - { id: w4-scoring, title: "Expert scoring and gap analysis", bc: [lead, regulatory, architect], client: [] }
+      - { id: w4-operating-model, title: "Operating model and capacity workshop", bc: [lead], client: [sponsor, owner] }
+      - { id: w4-ai-governance, title: "AI governance and skills review (complimentary)", bc: [ai], client: [owner, dpo, it], ai: true }
+      - { id: w4-validation, title: "Validation session with the client team", bc: [lead, regulatory, architect, ai], client: [owner, dpo, it, data, research] }
+    deliverables: [Draft readiness scores, Draft roadmap]
+  - week: 5
+    title: Readout
+    goal: Final report, roadmap and executive readout; agree next steps.
+    activities:
+      - { id: w5-report, title: "Final readiness report", bc: [lead, regulatory, architect], client: [owner] }
+      - { id: w5-ai-report, title: "AI readiness summary (complimentary)", bc: [ai], client: [owner], ai: true }
+      - { id: w5-readout, title: "Executive readout", bc: [lead, regulatory], client: [sponsor, owner] }
+      - { id: w5-next, title: "Next-steps proposal", bc: [lead], client: [sponsor] }
+    deliverables: [Readiness report, Phased roadmap, AI readiness summary, Executive readout]
+
+outputs:
+  - { name: Readiness profile, text: "Scores for every domain against the agreed target, from validated evidence." }
+  - { name: Gap register, text: "Every question below target, with the recommendation and the cited regulation text." }
+  - { name: Phased roadmap, text: "Recommendations ordered into Now, Next and Later, with the milestone that matters for each domain." }
+  - { name: Executive readout, text: "The findings and the roadmap, for the sponsor and leadership." }
+  - { name: AI readiness summary, text: "Complimentary: AI use cases, data readiness, governance and skills, scored separately." }

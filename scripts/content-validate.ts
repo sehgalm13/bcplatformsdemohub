@@ -11,6 +11,8 @@ import {
   findRepoRoot,
   listStorylineFiles,
   loadBannedTerms,
+  checkEhds,
+  loadEhds,
   loadHome,
   loadPatterns,
   loadPersonas,
@@ -42,6 +44,18 @@ function attempt<T>(file: string, fn: () => T): T | undefined {
 
 const banned = attempt("content/rules/banned-terms.json", () => loadBannedTerms(root));
 const personas = attempt("content/personas", () => loadPersonas(root));
+
+// EHDS: regulation excerpts, programme, readiness model, 5-week plan and the fictional demo engagement.
+const ehds = attempt("content/ehds", () => loadEhds(root));
+if (ehds) {
+  issues.push(...checkEhds(ehds));
+  // Client-facing text of the demo engagement gets the prospect-page check.
+  if (banned)
+    for (const [domain, n] of Object.entries(ehds.demo.domain_notes))
+      issues.push(
+        ...lintProspectText(n.client_summary, { banned, file: "content/ehds/demo-engagement.yaml" }).map((i) => ({ ...i, line: undefined, message: `${domain}: ${i.message}` })),
+      );
+}
 
 // Home page: presenters may show it in meetings, so it gets the same check as prospect pages.
 const home = attempt("content/home.yaml", () => loadHome(root));

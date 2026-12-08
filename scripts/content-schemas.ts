@@ -4,6 +4,11 @@ import path from "node:path";
 import { z } from "zod";
 import {
   CatalystFileSchema,
+  DemoEngagementSchema,
+  EhdsProgrammeSchema,
+  EhdsRegulationSchema,
+  EngagementPlanSchema,
+  ReadinessModelSchema,
   HomeFileSchema,
   PatternsFileSchema,
   UnifyFileSchema,
@@ -20,6 +25,11 @@ const schemas = {
   "home.schema.json": HomeFileSchema,
   "unify.schema.json": UnifyFileSchema,
   "catalyst.schema.json": CatalystFileSchema,
+  "ehds-regulation.schema.json": EhdsRegulationSchema,
+  "ehds-programme.schema.json": EhdsProgrammeSchema,
+  "ehds-readiness-model.schema.json": ReadinessModelSchema,
+  "ehds-engagement.schema.json": EngagementPlanSchema,
+  "ehds-demo-engagement.schema.json": DemoEngagementSchema,
 };
 for (const [file, schema] of Object.entries(schemas)) {
   const json = z.toJSONSchema(schema, { io: "input" });
