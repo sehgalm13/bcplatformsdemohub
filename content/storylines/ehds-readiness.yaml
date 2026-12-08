@@ -1,0 +1,334 @@
+# yaml-language-server: $schema=../schemas/storyline.schema.json
+#
+# Offering storyline (EHDS Readiness Assessment) for a European health data holder.
+# Prospect and discovery details are FICTIONAL examples. The results on the slides are the
+# FICTIONAL sample engagement (content/ehds/demo-engagement.yaml), a different fictional hospital.
+# Regulation text is quoted only from content/ehds/regulation.yaml (verbatim). The assessment is
+# available today; Primary use, Secondary use and EHDS-compliant SPE are roadmap. Never claim that
+# anything is EHDS compliant.
+# Before using with a real client: the readiness model must be reviewed (content/ehds/readiness-model.yaml).
+# Regenerate the deck after editing: pnpm deck:assemble ehds-readiness
+# Quote any text that contains ": " or a comma inside { } entries.
+
+id: ehds-readiness
+title: Where you stand on EHDS, and what to do first
+kind: offering
+
+audience:
+  prospect: Example University Hospital (fictional)
+  situation: >-
+    Example University Hospital holds electronic health data that researchers ask for more
+    every year, so it expects to be a health data holder under the EHDS Regulation. Requests are
+    handled case by case. The data protection officer does not yet know how opt-out will work,
+    IT runs a research environment that has never been audited against the regulation, and the
+    board wants a clear view of where the hospital stands and what to do first, without slowing
+    research or new work on AI.
+  countries: []
+  priorities:
+    - A clear view of where we stand against the EHDS Regulation, and what to do first
+    - Opt-out and data protection for secondary use
+    - A secure processing environment that IT can run and audit
+    - Value for research and AI, not only compliance
+  buying_group: [partner-dpo, partner-it, partner-research]
+
+duration_minutes: 45
+
+discovery_questions:
+  - Who owns EHDS readiness today, and who would sponsor the assessment?
+  - Which EHDS roles do you expect apply to you, for example health data holder and healthcare provider?
+  - How are research data requests handled today, and how long does a delivery take?
+  - Where do approved researchers analyse data today, and how are outputs checked?
+  - Which data are mapped to a common standard today, for example OMOP?
+  - Which AI tools are in use or planned, and who approves them?
+  - Who can join the five weeks (data protection, legal, IT, data management, research office, clinical lead)?
+  - Which national EHDS guidance or law has your organisation already reviewed?
+
+agenda:
+  - id: recap
+    title: Your situation, as we heard it
+    heading: Your situation
+    kind: recap
+    minutes: 2
+    module: modules/common/recap.md
+    talk_track: Read the situation and the four priorities in their order. No company overview.
+    demo:
+      say: "We heard three questions: where do we stand, what about opt-out, and can IT run and audit a secure environment. And you want value for research and AI, not only compliance."
+      show:
+        - "Read the situation in two sentences."
+        - "Read the four priorities in order; say the slides follow that order."
+      ask: "Is that still the order that matters to you?"
+      if_asked:
+        - q: "Are you here to sell us software?"
+          a: "Today we are showing the EHDS Readiness Assessment, a five-week service. Our planned EHDS solutions are on the roadmap, and we will say so whenever they come up."
+      transition: "Here is what you would have at the end of the five weeks, on a sample hospital."
+
+  - id: payoff
+    title: "Five weeks later: where a hospital stands, and what to do first (sample)"
+    heading: Five weeks later, where a hospital stands
+    kind: payoff
+    minutes: 5
+    module: modules/ehds/readiness-view.md
+    slide:
+      view: payoff
+    talk_track: >-
+      This is the sample engagement, a fictional hospital. Read the profile from the top: each dot
+      is an expert score, each diamond the target agreed with the hospital. Then the three
+      recommendations to start now.
+    demo:
+      say: "This is what the readout looks like, on a fictional sample hospital: a score for each EHDS domain against a target the hospital agreed, and what to start now."
+      show:
+        - "Point at the sample label: a fictional hospital, not a client's results."
+        - "Profile: dots are expert scores, diamonds are the agreed targets; read the two largest gaps."
+        - "Right: the average, the recommendations and the next milestone from the regulation."
+        - "Read the first recommendation to start now."
+      ask: "Which of these domains would you expect to be your largest gap?"
+      if_asked:
+        - q: "Is this a real hospital's result?"
+          a: "No. It is a fictional sample engagement that shows what the outputs look like."
+        - q: "Can we compare ourselves with other hospitals?"
+          a: "We do not show other organisations' results. We will confirm in writing whether anonymous comparisons can be offered."
+        - q: "Does a score of 4 mean we are compliant?"
+          a: "No. The scores show readiness on a maturity scale. This is not a certification and not legal advice."
+      transition: "Your first priority after the overview was opt-out and data protection, so let us open that domain."
+
+  - id: privacy
+    title: Opt-out and data protection, scored on evidence
+    heading: Opt-out and data protection, scored on evidence
+    kind: proof
+    persona: partner-dpo
+    minutes: 6
+    module: modules/ehds/readiness-view.md
+    slide:
+      view: domain
+      domain: privacy
+    talk_track: >-
+      One domain, opened up: the four questions, the evidence the experts saw (fictional) and the
+      score for each. Each question cites the articles it rests on; the text is in the hub.
+    demo:
+      say: "Each domain is a small set of questions. For each one, our experts look for evidence, score it, and cite the articles it rests on."
+      show:
+        - "Read the summary at the top: what the client sees."
+        - "Opt-out row: the evidence seen, the score of 1 and the cited Article 71 paragraphs."
+        - "Data protection records row: a 3, because records of processing already cover research."
+        - "Open in hub: show the full article text behind a citation."
+      ask: "How would opt-out status reach the people who prepare data in your hospital today?"
+      if_asked:
+        - q: "How should we implement opt-out?"
+          a: "That is what the assessment works out with you. The recommendation in the model is to design how opt-out status reaches data preparation and to test exclusion on a sample extraction."
+        - q: "Which national opt-out rules apply to us?"
+          a: "We do not give legal conclusions. We will confirm in writing, together with your legal team."
+        - q: "Do you see patient data during the assessment?"
+          a: "The assessment works from documents, interviews and workshops. We will confirm in writing any data access, and we would agree it with you first."
+      transition: "For IT, the same approach on the secure processing domain."
+
+  - id: secure-processing
+    title: Secure processing, against the text of Article 73
+    heading: Secure processing, against the text of Article 73
+    kind: proof
+    persona: partner-it
+    minutes: 6
+    module: modules/ehds/readiness-view.md
+    slide:
+      view: domain
+      domain: secure-processing
+    talk_track: >-
+      Access, logging, output checks and audits. In the sample, accounts and logging are in place;
+      output checks and independent audits are the gaps. Do not claim any product meets Article 73.
+    demo:
+      say: "For your research environment, we look at four things the regulation names: access, logging, output checks and audits."
+      show:
+        - "Read the four rows: two scored 3, two scored 2."
+        - "Point at output checks: informal today, so a recommendation follows."
+        - "Point at the citations: Article 73(1) and 73(2)."
+      ask: "Who checks what leaves your research environment today?"
+      if_asked:
+        - q: "Does BC Mosaic meet the Article 73 requirements?"
+          a: "We do not make that claim here. We will confirm in writing."
+        - q: "Is your EHDS-compliant SPE available?"
+          a: "No. It is on our roadmap and nothing about it is available today. We will confirm scope and timing in writing."
+        - q: "What do we need to install for the assessment?"
+          a: "Nothing is installed. The assessment works from documents, interviews and workshops; we will confirm any access needs in writing."
+      transition: "Your research office asked about value beyond compliance. That is the AI readiness assessment."
+
+  - id: ai
+    title: AI readiness, assessed alongside at no extra cost
+    heading: AI readiness, assessed alongside
+    kind: proof
+    persona: partner-research
+    minutes: 5
+    module: modules/ehds/readiness-view.md
+    slide:
+      view: ai
+    talk_track: >-
+      The complimentary AI readiness assessment runs in the same five weeks: use cases, data,
+      governance, skills and infrastructure. Report it separately from the EHDS scores.
+    demo:
+      say: "In the same five weeks, we assess readiness for AI: use cases, data, governance and skills. It is reported separately and is complimentary."
+      show:
+        - "Profile: four AI domains against the target."
+        - "Findings under the chart: AI ideas without owners, no AI policy, no AI literacy training."
+        - "Right: the first recommendations, with the AI Act articles they cite."
+      ask: "Which AI use case would your research office put first?"
+      if_asked:
+        - q: "Will you tell us whether our AI tools are high-risk under the AI Act?"
+          a: "No. The assessment covers AI readiness overall. Classifying specific systems is a legal question, and we will confirm in writing what we can offer."
+        - q: "Is the AI assessment really included?"
+          a: "Yes. It is complimentary within the five-week EHDS Readiness Assessment."
+      transition: "You will want to know how a score is earned. Here is one question from start to finish."
+
+  - id: trust
+    title: How a score is earned
+    heading: How a score is earned
+    kind: trust
+    minutes: 5
+    module: modules/ehds/readiness-view.md
+    slide:
+      view: evidence
+      question: prv-optout
+    talk_track: >-
+      Three columns, left to right: what client staff said in the pre-assessment, what the experts
+      looked for and found, and the article text, verbatim. Self-assessment is shown, never mixed
+      into the score.
+    demo:
+      say: "Every score has three parts you can check: what your staff told us, what our experts saw, and what the regulation says."
+      show:
+        - "Left: six roles answered the pre-assessment; answers range from not started to planned."
+        - "Middle: the evidence looked for, what was found, and the validated expert score."
+        - "Right: Article 71(1), quoted word for word from the Official Journal."
+        - "Bottom: the recommendation that follows."
+      ask: "Would this trail satisfy your board and your auditors?"
+      if_asked:
+        - q: "Who are the experts?"
+          a: "We will confirm the team and their backgrounds in writing."
+        - q: "Is the model based on official EHDS indicators?"
+          a: "The Commission is to establish indicators for self-assessment (Article 82). This is BC Platforms' own model, and it will be aligned with those indicators once they are published."
+        - q: "Do you collect staff names in the pre-assessment?"
+          a: "No. Staff choose their role only, through a private link that expires."
+      transition: "Before the next step, what this assessment does not do."
+
+  - id: limits
+    title: What this assessment does not do
+    kind: limits
+    minutes: 3
+    module: modules/common/cannot-answer.md
+    slide:
+      limits:
+        - { title: "Not legal advice", text: "This is a readiness assessment, not legal advice and not a certification. Legal conclusions stay with your counsel." }
+        - { title: "The rules are still being written", text: "Implementing acts, delegated acts and national law will continue to shape the requirements; the model is updated as they are adopted." }
+        - { title: "Only what we can see", text: "Scores count only when an expert has validated them against evidence from the five weeks. What we cannot see stays unscored." }
+        - { title: "Assessment today, solutions later", text: "The assessment is available today. Our Primary use, Secondary use and EHDS-compliant SPE solutions are on the roadmap." }
+      ask: Which of these needs a written answer before you decide?
+    talk_track: Read each card plainly. Do not soften the first or the last.
+    demo:
+      say: "Four things this assessment does not do, in plain words."
+      show:
+        - "Read each card in one sentence."
+        - "Stop on the last card: the solutions are roadmap, not available today."
+      ask: "Which of these needs a written answer before you decide?"
+      if_asked:
+        - q: "When will your EHDS solutions be available?"
+          a: "We will confirm in writing."
+      transition: "That is why we propose the five-week assessment."
+
+  - id: next-step
+    title: "Proposed next step: the five-week EHDS Readiness Assessment"
+    kind: next-step
+    minutes: 5
+    module: modules/ehds/five-weeks.md
+    talk_track: Walk the five weeks once, then agree the sponsor, the start date and who joins from the hospital.
+    demo:
+      say: "We propose the five-week assessment, with our experts working alongside your team."
+      show:
+        - "Week 1: scope, people and evidence; the pre-assessment link goes to your staff."
+        - "Weeks 2 and 3: workshops by domain, with the AI reviews alongside."
+        - "Week 4: scores, gaps and a draft roadmap, validated with you. Week 5: the readout."
+        - "Agree the sponsor and owners on both sides."
+      ask: "Who should sponsor the assessment, and when could week 1 start?"
+      if_asked:
+        - q: "What does the assessment cost?"
+          a: "We will confirm the terms in writing."
+        - q: "How much of our staff's time does it take?"
+          a: "The five-week plan lists who joins each activity. We will confirm the time per role in writing."
+
+  - id: timeline
+    title: The EHDS dates (appendix)
+    heading: The EHDS dates, from the regulation
+    kind: appendix
+    minutes: 0
+    module: modules/ehds/readiness-view.md
+    slide:
+      view: timeline
+    talk_track: Only if asked why now. Each date cites its article; the AI Act date is marked separately.
+
+  - id: roadmap
+    title: The phased roadmap (appendix)
+    heading: The phased roadmap, sample hospital
+    kind: appendix
+    minutes: 0
+    module: modules/ehds/readiness-view.md
+    slide:
+      view: roadmap
+    talk_track: Only if asked what the roadmap looks like in full. Now, Next and Later follow from the size of each gap and the weight of its domain.
+
+  - id: interoperability
+    title: Interoperability and data quality (appendix)
+    heading: Interoperability, standards and data quality
+    kind: appendix
+    minutes: 0
+    module: modules/ehds/readiness-view.md
+    slide:
+      view: domain
+      domain: interoperability
+    talk_track: Only if asked about standards, data quality labels or linkage. The sample registry is mapped to OMOP; the EHR is not.
+
+  - id: data-access-patterns
+    title: Data access patterns (appendix)
+    heading: How research can run without data leaving
+    kind: appendix
+    minutes: 0
+    module: modules/network/access-patterns.md
+    slide:
+      pattern: federated-tre
+      you: true
+    talk_track: >-
+      Only if asked how researchers could analyse data without it leaving the hospital. Synthetic
+      data; "Your hospital" is a stand-in. This shows data access patterns, not an EHDS secure
+      processing environment, and makes no claim about the regulation.
+
+  - id: evidence-returned
+    title: What comes back (appendix)
+    kind: appendix
+    minutes: 0
+    module: modules/network/evidence-returned.md
+    heading: What travels out, and what comes back
+    slide:
+      pattern: federated-analysis
+      you: true
+    talk_track: Only if asked what an analysis returns. Computed live on synthetic data; only aggregate tables leave.
+
+next_step:
+  description: The five-week EHDS Readiness Assessment
+  owners:
+    - BC Platforms engagement lead (name TBD)
+    - Example University Hospital EHDS sponsor (name TBD)
+  date: TBD - agree in the meeting
+
+prep_checklist:
+  - Check that the readiness model has been reviewed by a BC Platforms EHDS expert before using it with a real client (the hub shows DRAFT until then)
+  - Open /ehds/readiness and the sample engagement once; know where the report and the readout view are
+  - Rehearse the trust slide, then open the cited article text in the hub
+  - Learn the four limits by heart; never call anything EHDS compliant
+  - Draft the account page from the leave-behind below
+
+leave_behind:
+  headline: Preparing for EHDS, starting with where you stand
+  summary: >-
+    Example University Hospital expects to be a health data holder under the EHDS Regulation.
+    We showed what a five-week EHDS Readiness Assessment produces, on a fictional sample hospital:
+    readiness by domain against agreed targets, a phased roadmap with the cited articles, and a
+    complimentary AI readiness assessment. Every score rests on evidence reviewed by our experts,
+    and staff answers from a short pre-assessment are shown next to them. We agreed that the
+    five-week assessment is the next step.
+  next_steps:
+    - { action: "Proposal for the five-week EHDS Readiness Assessment", owner: "BC Platforms engagement lead", date: "TBD" }
+    - { action: "Name the sponsor and the staff who join the five weeks", owner: "Example University Hospital EHDS sponsor", date: "TBD" }

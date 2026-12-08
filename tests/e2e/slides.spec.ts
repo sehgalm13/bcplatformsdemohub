@@ -14,7 +14,7 @@ test("decks require sign-in", async ({ request }) => {
 test("signed-in presenter opens the flagship deck and presenter view", async ({ page }) => {
   await signIn(page);
   await page.locator("header nav").getByRole("link", { name: "Slides", exact: true }).click();
-  await expect(page.getByTestId("deck-row")).toHaveCount(7);
+  await expect(page.getByTestId("deck-row")).toHaveCount(8);
 
   await page.goto("/decks/flagship/2");
   await expect(page.getByRole("heading", { name: "What a feasibility answer looks like" })).toBeVisible();
@@ -136,4 +136,23 @@ test("the BC Catalyst deck opens on a question answered from harmonized data", a
   await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", /^\/catalyst\?/);
   await page.goto("/decks/bc-catalyst/4");
   await expect(page.frameLocator('iframe[src*="/embed/catalyst"][src*="tool=composer"]').getByTestId("catalyst-segments")).toBeVisible({ timeout: 20000 });
+});
+
+test("the EHDS readiness deck shows the sample engagement: results, evidence and the five weeks", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/decks/ehds-readiness/2");
+  const payoff = page.frameLocator('iframe[src*="/embed/readiness"][src*="view=payoff"]');
+  await expect(payoff.getByTestId("readiness-payoff")).toBeVisible({ timeout: 20000 });
+  await expect(payoff.getByText("Sample engagement (fictional)")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", "/ehds/engagements");
+  await page.goto("/decks/ehds-readiness/3");
+  const dpo = page.frameLocator('iframe[src*="/embed/readiness"][src*="domain=privacy"]');
+  await expect(dpo.getByTestId("readiness-domain")).toContainText("Article 71(1)");
+  await page.goto("/decks/ehds-readiness/6");
+  const trust = page.frameLocator('iframe[src*="/embed/readiness"][src*="view=evidence"]');
+  // The regulation text is quoted verbatim.
+  await expect(trust.getByTestId("readiness-evidence")).toContainText("Natural persons shall have the right to opt out at any time");
+  await page.goto("/decks/ehds-readiness/8");
+  await expect(page.frameLocator('iframe[src*="/embed/readiness"][src*="view=weeks"]').getByTestId("readiness-weeks")).toContainText("Week 5");
+  await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", "/ehds/readiness");
 });

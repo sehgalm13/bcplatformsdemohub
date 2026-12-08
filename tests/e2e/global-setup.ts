@@ -7,7 +7,7 @@ export default function globalSetup() {
   if (!existsSync(path.join(root, "data/build/omop.duckdb"))) {
     execSync("pnpm -s data:generate", { cwd: root, stdio: "inherit" });
   }
-  if (!existsSync(path.join(root, "apps/hub/deck-builds/flagship/index.html"))) {
+  if (!existsSync(path.join(root, "apps/hub/deck-builds/ehds-readiness/index.html"))) {
     execSync("pnpm -s decks:build", { cwd: root, stdio: "inherit" });
   }
   execSync("pnpm --filter hub exec tsx scripts/e2e-fixtures.ts", { cwd: root, stdio: "inherit" });

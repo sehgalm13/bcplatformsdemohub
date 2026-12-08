@@ -26,9 +26,12 @@ const simulatorHref = computed(() => {
   const q = new URLSearchParams(criteria.value);
   q.delete("level");
   if (props.chart === "catalyst") return `/catalyst?${q}`;
+  if (props.chart === "readiness") return q.get("view") === "weeks" ? "/ehds/readiness" : q.get("view") === "timeline" ? "/ehds" : "/ehds/engagements";
   if (props.chart === "unify") return `/unify?indication=${q.get("indication") ?? ""}&stage=${q.get("stage") ?? "ready"}`;
   return props.chart === "patterns" || props.chart === "evidence" ? `/patterns?${q}` : `/simulator?${q}`;
 });
+// Views that open a hub page rather than the simulator.
+const inHub = computed(() => ["patterns", "evidence", "unify", "catalyst", "readiness"].includes(props.chart));
 const hosted = typeof window !== "undefined" && window.location.pathname.startsWith("/decks/");
 
 // Stepped charts (data access patterns): each slide click is one step, sent to the frame.
@@ -48,7 +51,7 @@ onBeforeUnmount(() => window.removeEventListener("message", onReady));
 <template>
   <div v-if="hosted" class="hub-chart-wrap">
     <iframe ref="frame" :src="src" class="hub-chart" :style="{ height: height ?? '340px' }" loading="lazy" />
-    <a :class="['hub-open', { 'hub-open-top': chart === 'patterns' || chart === 'evidence' || chart === 'unify' || chart === 'catalyst' }]" :href="simulatorHref" target="_blank" rel="noopener" :title="chart === 'patterns' || chart === 'evidence' || chart === 'unify' || chart === 'catalyst' ? 'Open this view in the hub' : 'Open this question in the simulator, to change criteria live'">{{ chart === "patterns" || chart === "evidence" || chart === "unify" || chart === "catalyst" ? "Open in hub ↗" : "Open in simulator ↗" }}</a>
+    <a :class="['hub-open', { 'hub-open-top': inHub }]" :href="simulatorHref" target="_blank" rel="noopener" :title="inHub ? 'Open this view in the hub' : 'Open this question in the simulator, to change criteria live'">{{ inHub ? "Open in hub ↗" : "Open in simulator ↗" }}</a>
   </div>
   <div v-else class="hub-chart hub-chart-placeholder" :style="{ height: height ?? '340px' }">
     Live chart ({{ chart }}). Open this deck from the Demo Hub's Slides page to see it.

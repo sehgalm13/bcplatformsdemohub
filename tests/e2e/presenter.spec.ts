@@ -105,8 +105,8 @@ test("live chart embeds: signed-in only, framable by the hub only", async ({ pag
 test("every storyline has a run sheet with demo notes, discovery questions and a leave-behind", async ({ page }) => {
   await signIn(page);
   await page.goto("/storylines");
-  await expect(page.getByTestId("story-card")).toHaveCount(7);
-  for (const id of ["flagship", "breast-her2", "t2d-cardiometabolic", "ra-immunology", "supply-side-partner", "bc-unify", "bc-catalyst"]) {
+  await expect(page.getByTestId("story-card")).toHaveCount(8);
+  for (const id of ["flagship", "breast-her2", "t2d-cardiometabolic", "ra-immunology", "supply-side-partner", "bc-unify", "bc-catalyst", "ehds-readiness"]) {
     await page.goto(`/storylines/${id}`);
     await expect(page.getByRole("heading", { name: "Run of show" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Confirm before the meeting" })).toBeVisible();

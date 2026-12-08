@@ -7,6 +7,7 @@ import { SiteMap } from "@/components/charts/SiteMap";
 import { SurvivalCurves } from "@/components/charts/SurvivalCurves";
 import { TreatmentBars } from "@/components/charts/TreatmentBars";
 import { SyntheticLabel } from "@/components/charts/common";
+import { ReadinessEmbed } from "@/components/ehds/ReadinessEmbed";
 import { EvidencePanel, InsideCompact } from "@/components/patterns/EvidencePanel";
 import { PatternExplorer } from "@/components/patterns/PatternExplorer";
 import { UnifyWalkthrough } from "@/components/unify/UnifyWalkthrough";
@@ -23,7 +24,7 @@ import { KeyForwarder } from "./KeyForwarder";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-const CHARTS = ["payoff", "hero", "map", "funnel", "treatments", "survival", "completeness", "patterns", "evidence", "unify", "catalyst"] as const;
+const CHARTS = ["payoff", "hero", "map", "funnel", "treatments", "survival", "completeness", "patterns", "evidence", "unify", "catalyst", "readiness"] as const;
 type Chart = (typeof CHARTS)[number];
 
 /**
@@ -49,6 +50,16 @@ export default async function EmbedPage({
       <div className="embed" data-testid="embed-patterns">
         <KeyForwarder />
         <PatternExplorer {...props} initial={q.get("pattern") ?? undefined} embed you={q.get("you") === "1"} />
+      </div>
+    );
+  }
+
+  // EHDS Readiness Assessment: views of the fictional sample engagement.
+  if (chart === "readiness") {
+    return (
+      <div className="embed" data-testid="embed-readiness">
+        <KeyForwarder />
+        <ReadinessEmbed view={q.get("view") ?? "payoff"} domain={q.get("domain")} question={q.get("question")} />
       </div>
     );
   }

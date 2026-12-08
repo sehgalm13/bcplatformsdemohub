@@ -222,3 +222,17 @@ test("real engagements cannot publish results while the model is DRAFT or before
   await expect(issues).toContainText("week 5");
   await expect(page.getByTestId("publish")).toHaveCount(0);
 });
+
+test("the EHDS readiness run sheet lists the demo notes and never claims compliance", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/storylines/ehds-readiness");
+  await expect(page.getByRole("heading", { name: "Where you stand on EHDS, and what to do first" })).toBeVisible();
+  await expect(page.getByText("How a score is earned").first()).toBeVisible();
+  const text = await page.locator("main").innerText();
+  expect(text).not.toMatch(/\b(is|are) EHDS[- ]compliant\b/i);
+  // Every slide view renders for a signed-in presenter.
+  for (const view of ["payoff", "domain", "ai", "evidence", "weeks", "roadmap", "timeline"]) {
+    await page.goto(`/embed/readiness?view=${view}`);
+    await expect(page.getByTestId(`readiness-${view}`)).toBeVisible();
+  }
+});

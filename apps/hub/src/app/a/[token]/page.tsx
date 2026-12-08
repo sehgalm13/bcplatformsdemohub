@@ -74,7 +74,8 @@ export default async function ProspectPage({ params }: { params: Promise<{ token
         <div className="card">
           <p style={{ whiteSpace: "pre-wrap" }}>{page.summary}</p>
         </div>
-        {page.covered.length > 0 && (
+        {/* Published readiness results replace the meeting summary. */}
+        {page.covered.length > 0 && !page.readiness && (
           <div className="card">
             <h2>What we covered</h2>
             <ul>
