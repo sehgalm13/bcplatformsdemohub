@@ -17,6 +17,7 @@ model Account {
   createdAt DateTime      @default(now())
   pages     AccountPage[]
   notes     MeetingNote[]
+  engagements ReadinessEngagement[]
 }
 
 /// The leave-behind. Only headline, summary and nextSteps are shown to the prospect.
@@ -33,6 +34,9 @@ model AccountPage {
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
   tokens      AccessToken[]
+  /// Optional: an EHDS readiness engagement whose published results appear on this page (allowlisted fields only).
+  engagementId String?
+  engagement   ReadinessEngagement? @relation(fields: [engagementId], references: [id], onDelete: SetNull)
 }
 
 /// Internal only. Never rendered on the prospect page.
@@ -101,4 +105,116 @@ model StorylineRequest {
   storylineId String?
   /// Admin's note to the requester (why declined, what changed)
   reviewNote  String   @default("")
+}
+
+/// An EHDS Readiness Assessment engagement (5 weeks). Real engagements hold real client answers:
+/// internal to signed-in BC staff, except what is explicitly published to the client.
+model ReadinessEngagement {
+  id               String   @id @default(cuid())
+  accountId        String
+  account          Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  title            String
+  /// "sample" for the fictional demo engagement (content/ehds/demo-engagement.yaml); null for real ones.
+  demoKey          String?  @unique
+  /// planned | week1 | week2 | week3 | week4 | week5 | closed
+  status           String   @default("planned")
+  startDate        DateTime
+  leadExpert       String
+  /// { domainId: target level }
+  targets          Json     @default("{}")
+  /// { questionId: "now" | "next" | "later" }
+  horizonOverrides Json     @default("{}")
+  createdBy        String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  answers          ReadinessAnswer[]
+  notes            ReadinessDomainNote[]
+  activities       ReadinessActivity[]
+  links            PreAssessmentLink[]
+  responses        PreAssessmentResponse[]
+  pages            AccountPage[]
+}
+
+/// An expert's score for one question. Only validated answers count towards results.
+model ReadinessAnswer {
+  id           String              @id @default(cuid())
+  engagementId String
+  engagement   ReadinessEngagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  questionId   String
+  maturity     Int?
+  /// Internal only: never shown to the client.
+  evidence     String              @default("")
+  validated    Boolean             @default(false)
+  updatedBy    String
+  updatedAt    DateTime            @updatedAt
+
+  @@unique([engagementId, questionId])
+}
+
+model ReadinessDomainNote {
+  id            String              @id @default(cuid())
+  engagementId  String
+  engagement    ReadinessEngagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  domainId      String
+  /// Client-facing once published; checked with the prospect-text rules.
+  clientSummary String              @default("")
+  /// Internal only.
+  internalNotes String              @default("")
+  updatedBy     String
+  updatedAt     DateTime            @updatedAt
+
+  @@unique([engagementId, domainId])
+}
+
+/// Week tracker: one row per activity in content/ehds/engagement.yaml.
+model ReadinessActivity {
+  id           String              @id @default(cuid())
+  engagementId String
+  engagement   ReadinessEngagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  activityId   String
+  /// todo | done | skipped
+  status       String              @default("todo")
+  note         String              @default("")
+  updatedBy    String
+  updatedAt    DateTime            @updatedAt
+
+  @@unique([engagementId, activityId])
+}
+
+/// A private, expiring pre-assessment link for client staff. Only the SHA-256 hash is stored.
+model PreAssessmentLink {
+  id           String                  @id @default(cuid())
+  engagementId String
+  engagement   ReadinessEngagement     @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  tokenHash    String                  @unique
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  createdBy    String
+  createdAt    DateTime                @default(now())
+  responses    PreAssessmentResponse[]
+  logs         PreAssessmentLog[]
+}
+
+/// One row per pre-assessment view or submission with a known token. No IP or user agent.
+model PreAssessmentLog {
+  id      String            @id @default(cuid())
+  linkId  String
+  link    PreAssessmentLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  at      DateTime          @default(now())
+  /// view | expired | revoked | submitted | rejected
+  outcome String
+}
+
+/// One client respondent's answers (role only, no names). linkId is null for the sample engagement.
+model PreAssessmentResponse {
+  id           String              @id @default(cuid())
+  engagementId String
+  engagement   ReadinessEngagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  linkId       String?
+  link         PreAssessmentLink?  @relation(fields: [linkId], references: [id], onDelete: SetNull)
+  role         String
+  /// { questionId: pre_scale id }
+  answers      Json
+  comment      String              @default("")
+  submittedAt  DateTime            @default(now())
 }

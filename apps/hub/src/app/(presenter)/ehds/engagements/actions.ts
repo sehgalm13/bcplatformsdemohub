@@ -1,0 +1,149 @@
+"use server";
+
+import { allQuestions } from "@demo-hub/content";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { getEhds } from "@/lib/ehds";
+import { STATUSES, resetDemoEngagement } from "@/lib/readiness";
+import { requireAdmin, requirePresenter } from "@/lib/session";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const back = (id: string, q = "") => `/ehds/engagements/${id}${q ? `?${q}` : ""}`;
+
+async function engagementOr404(id: string) {
+  const e = await db.readinessEngagement.findUnique({ where: { id }, select: { id: true, demoKey: true } });
+  if (!e) redirect("/ehds/engagements?error=missing");
+  return e;
+}
+
+/** New engagement for an existing account or a new one; every activity of the 5-week plan starts as to-do. */
+export async function createEngagement(f: FormData) {
+  const by = await requirePresenter();
+  const input = z
+    .object({
+      accountId: z.string(),
+      newAccount: z.string().max(120),
+      title: z.string().min(1).max(160),
+      startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      leadExpert: z.string().min(1).max(120),
+    })
+    .safeParse({ accountId: str(f, "accountId"), newAccount: str(f, "newAccount"), title: str(f, "title"), startDate: str(f, "startDate"), leadExpert: str(f, "leadExpert") });
+  if (!input.success || (!input.data.accountId && !input.data.newAccount)) redirect("/ehds/engagements?error=input");
+  const { accountId, newAccount, title, startDate, leadExpert } = input.data;
+  const account = accountId
+    ? await db.account.findUnique({ where: { id: accountId } })
+    : await db.account.upsert({ where: { name: newAccount }, update: {}, create: { name: newAccount, createdBy: by } });
+  if (!account) redirect("/ehds/engagements?error=input");
+  const plan = getEhds().plan;
+  const e = await db.readinessEngagement.create({
+    data: {
+      accountId: account.id,
+      title,
+      startDate: new Date(`${startDate}T00:00:00Z`),
+      leadExpert,
+      createdBy: by,
+      activities: { create: plan.weeks.flatMap((w) => w.activities.map((a) => ({ activityId: a.id, updatedBy: by }))) },
+    },
+  });
+  redirect(back(e.id));
+}
+
+export async function updateEngagement(f: FormData) {
+  await requirePresenter();
+  const id = str(f, "id");
+  await engagementOr404(id);
+  const input = z
+    .object({ status: z.enum(STATUSES), leadExpert: z.string().min(1).max(120), startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) })
+    .safeParse({ status: str(f, "status"), leadExpert: str(f, "leadExpert"), startDate: str(f, "startDate") });
+  if (!input.success) redirect(back(id, "error=input"));
+  await db.readinessEngagement.update({
+    where: { id },
+    data: { status: input.data.status, leadExpert: input.data.leadExpert, startDate: new Date(`${input.data.startDate}T00:00:00Z`) },
+  });
+  revalidatePath(back(id));
+  redirect(back(id, "saved=engagement"));
+}
+
+/** Save one domain: target, notes, and every question's maturity, evidence and validation. */
+export async function saveDomain(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await engagementOr404(id);
+  const model = getEhds().model;
+  const domain = model.domains.find((d) => d.id === str(f, "domainId"));
+  if (!domain) redirect(back(id, "error=input"));
+  const target = Number(str(f, "target"));
+  const level = z.number().int().min(1).max(5);
+  if (!level.safeParse(target).success) redirect(back(id, `tab=scoring&domain=${domain.id}&error=input`));
+
+  await db.$transaction(async (tx) => {
+    const e = await tx.readinessEngagement.findUniqueOrThrow({ where: { id }, select: { targets: true } });
+    const targets = { ...(e.targets as Record<string, number>), [domain.id]: target };
+    await tx.readinessEngagement.update({ where: { id }, data: { targets } });
+    await tx.readinessDomainNote.upsert({
+      where: { engagementId_domainId: { engagementId: id, domainId: domain.id } },
+      update: { clientSummary: str(f, "clientSummary").slice(0, 2000), internalNotes: str(f, "internalNotes").slice(0, 4000), updatedBy: by },
+      create: { engagementId: id, domainId: domain.id, clientSummary: str(f, "clientSummary").slice(0, 2000), internalNotes: str(f, "internalNotes").slice(0, 4000), updatedBy: by },
+    });
+    for (const q of domain.questions) {
+      const raw = str(f, `m_${q.id}`);
+      const maturity = raw ? Number(raw) : null;
+      if (maturity !== null && !level.safeParse(maturity).success) continue;
+      const evidence = str(f, `ev_${q.id}`).slice(0, 2000);
+      // A question can only be validated once it has a score.
+      const validated = f.get(`val_${q.id}`) === "on" && maturity !== null;
+      await tx.readinessAnswer.upsert({
+        where: { engagementId_questionId: { engagementId: id, questionId: q.id } },
+        update: { maturity, evidence, validated, updatedBy: by },
+        create: { engagementId: id, questionId: q.id, maturity, evidence, validated, updatedBy: by },
+      });
+    }
+  });
+  revalidatePath(back(id));
+  redirect(back(id, `tab=scoring&domain=${domain.id}&saved=1`));
+}
+
+export async function setActivity(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await engagementOr404(id);
+  const activityId = str(f, "activityId");
+  const status = z.enum(["todo", "done", "skipped"]).safeParse(str(f, "status"));
+  const known = getEhds().plan.weeks.some((w) => w.activities.some((a) => a.id === activityId));
+  if (!status.success || !known) redirect(back(id, "error=input"));
+  await db.readinessActivity.upsert({
+    where: { engagementId_activityId: { engagementId: id, activityId } },
+    update: { status: status.data, updatedBy: by },
+    create: { engagementId: id, activityId, status: status.data, updatedBy: by },
+  });
+  revalidatePath(back(id));
+  redirect(back(id));
+}
+
+/** Override (or clear) the roadmap horizon of one recommendation. */
+export async function setHorizon(f: FormData) {
+  await requirePresenter();
+  const id = str(f, "id");
+  await engagementOr404(id);
+  const questionId = str(f, "questionId");
+  const horizon = str(f, "horizon");
+  if (!allQuestions(getEhds().model).some((q) => q.id === questionId) || !["", "now", "next", "later"].includes(horizon)) redirect(back(id, "error=input"));
+  await db.$transaction(async (tx) => {
+    const e = await tx.readinessEngagement.findUniqueOrThrow({ where: { id }, select: { horizonOverrides: true } });
+    const o = { ...(e.horizonOverrides as Record<string, string>) };
+    if (horizon) o[questionId] = horizon;
+    else delete o[questionId];
+    await tx.readinessEngagement.update({ where: { id }, data: { horizonOverrides: o } });
+  });
+  revalidatePath(back(id));
+  redirect(back(id, "tab=results"));
+}
+
+/** Admins only: replace the sample engagement with a fresh copy from content/ehds/demo-engagement.yaml. */
+export async function resetDemo() {
+  const admin = await requireAdmin();
+  const id = await resetDemoEngagement(admin.username);
+  redirect(back(id, "saved=reset"));
+}

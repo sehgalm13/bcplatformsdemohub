@@ -34,6 +34,12 @@ export default async function ReadinessOfferingPage() {
           Draft content: the readiness model and the 5-week plan are pending review by a BC Platforms EHDS expert.
         </p>
       )}
+      <p>
+        <Link className="btn" href="/ehds/engagements" data-testid="to-engagements">
+          Readiness engagements →
+        </Link>{" "}
+        <span className="small muted">Run an engagement, or open the sample.</span>
+      </p>
       <dl className="eh-facts">
         <div>
           <dt>{plan.weeks_total}</dt>
