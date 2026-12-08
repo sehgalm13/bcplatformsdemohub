@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Logo } from "@/components/brand/Logo";
 import { toPublicAccountPage, type PublicAccountPage } from "@/lib/account-page";
+import { PublicReadinessView } from "@/components/ehds/PublicReadinessView";
 import { db } from "@/lib/db";
+import { publicReadiness, type PublicReadiness } from "@/lib/readiness";
 import { hashToken, isWellFormedToken } from "@/lib/tokens";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +18,7 @@ export const metadata: Metadata = {
  * Prospect leave-behind. Public route: the link token is the only credential.
  * Renders a PublicAccountPage (allowlisted fields) and nothing else.
  */
-async function resolve(raw: string): Promise<PublicAccountPage | null> {
+async function resolve(raw: string): Promise<(PublicAccountPage & { readiness: PublicReadiness | null }) | null> {
   if (!isWellFormedToken(raw)) return null;
   const token = await db.accessToken.findUnique({
     where: { tokenHash: hashToken(raw) },
@@ -28,13 +30,16 @@ async function resolve(raw: string): Promise<PublicAccountPage | null> {
   await db.accessLog.create({ data: { tokenId: token.id, outcome } });
   if (outcome !== "ok") return null;
 
-  return toPublicAccountPage({
+  const page = toPublicAccountPage({
     accountName: token.page.account.name,
     storylineId: token.page.storylineId,
     headline: token.page.headline,
     summary: token.page.summary,
     nextSteps: token.page.nextSteps,
   });
+  // Published EHDS readiness results (allowlisted; null unless publishable).
+  const readiness = token.page.engagementId ? await publicReadiness(token.page.engagementId) : null;
+  return { ...page, readiness };
 }
 
 export default async function ProspectPage({ params }: { params: Promise<{ token: string }> }) {
@@ -79,6 +84,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ token
             </ul>
           </div>
         )}
+        {page.readiness && <PublicReadinessView r={page.readiness} />}
         <div className="card">
           <h2>Next steps</h2>
           <table>

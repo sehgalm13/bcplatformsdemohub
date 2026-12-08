@@ -7,9 +7,9 @@ import { RoadmapBoard, fmtDate } from "@/components/ehds/RoadmapBoard";
 import { getContent } from "@/lib/content";
 import { db } from "@/lib/db";
 import { excerptMap, getEhds } from "@/lib/ehds";
-import { STATUSES, STATUS_LABEL, clientFacingBlocked, currentWeek, engagementResults, loadEngagement, type EngagementStatus } from "@/lib/readiness";
+import { STATUSES, STATUS_LABEL, clientFacingBlocked, currentWeek, engagementResults, loadEngagement, publishIssues, type EngagementStatus } from "@/lib/readiness";
 import { currentPresenter, requirePresenter } from "@/lib/session";
-import { resetDemo, revokePreLink, saveDomain, setActivity, setHorizon, updateEngagement } from "../actions";
+import { publishResults, resetDemo, revokePreLink, saveDomain, setActivity, setHorizon, unpublishResults, updateEngagement } from "../actions";
 import { PreLinkCreator } from "./PreLinkCreator";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +19,7 @@ const TABS = [
   { id: "scoring", label: "Scoring" },
   { id: "results", label: "Results and roadmap" },
   { id: "pre", label: "Pre-assessment" },
+  { id: "report", label: "Report and publishing" },
 ] as const;
 
 export default async function EngagementPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
@@ -327,6 +328,8 @@ export default async function EngagementPage({ params, searchParams }: { params:
         </section>
       )}
 
+      {tab === "report" && <ReportTab e={e} issues={publishIssues(c, e, otherAccounts)} published={await db.accountPage.findFirst({ where: { engagementId: e.id }, select: { id: true, accountId: true } })} />}
+
       {e.demoKey && me?.isAdmin && (
         <form action={resetDemo} className="eh-reset">
           <button type="submit" className="secondary">
@@ -474,5 +477,55 @@ function Scoring({
         </button>
       </form>
     </div>
+  );
+}
+
+function ReportTab({ e, issues, published }: { e: { id: string; account: { id: string; name: string } }; issues: string[]; published: { id: string; accountId: string } | null }) {
+  return (
+    <section data-testid="report-tab">
+      <h2 className="eh-h2">Readiness report</h2>
+      <p className="muted">The report holds the scores, the client summaries, the roadmap and the cited regulation text. Evidence notes, internal notes and pre-assessment comments are never included.</p>
+      <p>
+        <Link className="btn" href={`/ehds/engagements/${e.id}/report`} data-testid="open-report">
+          Open the report
+        </Link>{" "}
+        <Link className="btn secondary" href={`/ehds/engagements/${e.id}/report?mode=readout`}>
+          Executive readout view
+        </Link>
+      </p>
+      <h2 className="eh-h2">Publish to the client&apos;s leave-behind page</h2>
+      <p className="muted">
+        Publishing adds the scores, client summaries and roadmap to {e.account.name}&apos;s private account page. Share it with the account page&apos;s
+        private links.
+      </p>
+      {published ? (
+        <div className="eh-published" data-testid="published">
+          <p className="ok">Published to the account page.</p>
+          <Link href={`/accounts/${published.accountId}`}>Open the account page to create a private link →</Link>
+          <form action={unpublishResults}>
+            <input type="hidden" name="id" value={e.id} />
+            <button type="submit" className="secondary">
+              Unpublish
+            </button>
+          </form>
+        </div>
+      ) : issues.length ? (
+        <div data-testid="publish-issues">
+          <p className="eh-draft">Not ready to publish:</p>
+          <ul className="small">
+            {issues.map((i) => (
+              <li key={i}>{i}</li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <form action={publishResults}>
+          <input type="hidden" name="id" value={e.id} />
+          <button type="submit" data-testid="publish">
+            Publish the results
+          </button>
+        </form>
+      )}
+    </section>
   );
 }

@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getEhds } from "@/lib/ehds";
-import { STATUSES, clientFacingBlocked, resetDemoEngagement } from "@/lib/readiness";
+import { STATUSES, clientFacingBlocked, loadEngagement, publishIssues, resetDemoEngagement } from "@/lib/readiness";
 import { requireAdmin, requirePresenter } from "@/lib/session";
 import { newLinkToken } from "@/lib/tokens";
 
@@ -184,4 +184,42 @@ export async function revokePreLink(f: FormData) {
   await db.preAssessmentLink.updateMany({ where: { id: str(f, "linkId"), engagementId: id, revokedAt: null }, data: { revokedAt: new Date() } });
   revalidatePath(back(id));
   redirect(back(id, "tab=pre"));
+}
+
+/** Publish the results to the client's leave-behind page (created if the account has none). */
+export async function publishResults(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  const e = await loadEngagement(id);
+  if (!e) redirect("/ehds/engagements?error=missing");
+  const c = getEhds();
+  const others = (await db.account.findMany({ select: { name: true } })).map((a) => a.name).filter((n) => n !== e.account.name);
+  if (publishIssues(c, e, others).length) redirect(back(id, "tab=report&error=publish"));
+  const page = await db.accountPage.findFirst({ where: { accountId: e.account.id }, orderBy: { createdAt: "asc" } });
+  if (page) await db.accountPage.update({ where: { id: page.id }, data: { engagementId: id } });
+  else
+    await db.accountPage.create({
+      data: {
+        accountId: e.account.id,
+        storylineId: "ehds-readiness",
+        engagementId: id,
+        createdBy: by,
+        headline: "Your EHDS readiness results",
+        summary: `The results of the EHDS Readiness Assessment that BC Platforms carried out with ${e.account.name}: readiness by domain, the phased roadmap and the complimentary AI readiness assessment.`,
+        nextSteps: [
+          { action: "Agree owners for the roadmap items marked Now", owner: `${e.account.name} EHDS readiness owner`, date: "TBD" },
+          { action: "Proposal for the next phase", owner: "BC Platforms engagement lead", date: "TBD" },
+        ],
+      },
+    });
+  revalidatePath(back(id));
+  redirect(back(id, "tab=report&saved=published"));
+}
+
+export async function unpublishResults(f: FormData) {
+  await requirePresenter();
+  const id = str(f, "id");
+  await db.accountPage.updateMany({ where: { engagementId: id }, data: { engagementId: null } });
+  revalidatePath(back(id));
+  redirect(back(id, "tab=report&saved=unpublished"));
 }

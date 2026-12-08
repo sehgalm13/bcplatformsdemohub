@@ -9,7 +9,9 @@ import {
   type PreResponse,
   type ScoredAnswer,
 } from "@demo-hub/content";
+import { lintProspectText as lintText } from "@demo-hub/content";
 import { z } from "zod";
+import { getContent as contentForLint } from "./content";
 import { db } from "./db";
 import { getEhds } from "./ehds";
 
@@ -127,4 +129,73 @@ export function engagementResults(c: EhdsContent, e: LoadedEngagement) {
 export function clientFacingBlocked(c: EhdsContent, e: { demoKey: string | null }): string | null {
   if (e.demoKey) return null;
   return c.model.status === "draft" ? "The readiness model is DRAFT. A BC Platforms EHDS expert must review it before client links or published results can be used with a real client." : null;
+}
+
+// ---------- outputs: publishing and the client-facing view ----------
+
+export const PUBLISHABLE_STATUSES = ["week5", "closed"];
+
+/** Why the results cannot be published yet (empty when they can). */
+export function publishIssues(c: EhdsContent, e: LoadedEngagement, otherAccounts: string[]): string[] {
+  const issues: string[] = [];
+  const blocked = clientFacingBlocked(c, e);
+  if (blocked) issues.push(blocked);
+  if (!PUBLISHABLE_STATUSES.includes(e.status)) issues.push("Results can be published from week 5 (readout) onwards.");
+  const r = engagementResults(c, e);
+  for (const d of r.domains.filter((x) => x.group === "ehds")) {
+    if (d.score === null) issues.push(`${d.name}: no validated score yet.`);
+    const note = e.notes.find((n) => n.domainId === d.id);
+    if (!note?.clientSummary.trim()) issues.push(`${d.name}: no summary for the client.`);
+  }
+  const banned = contentForLint().banned;
+  for (const n of e.notes) {
+    if (!n.clientSummary.trim()) continue;
+    const name = c.model.domains.find((d) => d.id === n.domainId)?.name ?? n.domainId;
+    for (const i of lintText(n.clientSummary, { banned, otherAccountNames: otherAccounts })) issues.push(`${name}: ${i.message}`);
+  }
+  return issues;
+}
+
+/** Exactly what a client may see of an engagement: an explicit allowlist. Null unless publishable. */
+export interface PublicReadiness {
+  title: string;
+  ehdsScore: number | null;
+  aiScore: number | null;
+  domains: { name: string; group: "ehds" | "ai"; score: number | null; target: number; summary: string }[];
+  roadmap: { horizon: string; domain: string; group: "ehds" | "ai"; recommendation: string; refs: string[] }[];
+  limits: string[];
+  sources: string[];
+}
+
+export async function publicReadiness(engagementId: string): Promise<PublicReadiness | null> {
+  const e = await loadEngagement(engagementId);
+  if (!e) return null;
+  const c = getEhds();
+  if (clientFacingBlocked(c, e) || !PUBLISHABLE_STATUSES.includes(e.status)) return null;
+  const r = engagementResults(c, e);
+  const refLabel = new Map(c.regulation.excerpts.map((x) => [x.id, x.source === "aiact" ? `AI Act ${x.ref}` : x.ref]));
+  const horizonLabel = new Map(c.model.horizons.map((h) => [h.id, h.label]));
+  const group = new Map(c.model.domains.map((d) => [d.id, d.group]));
+  return {
+    // A fixed heading: the engagement title is internal free text and is not sent.
+    title: "EHDS Readiness Assessment results",
+    ehdsScore: r.ehdsScore,
+    aiScore: r.aiScore,
+    domains: r.domains.map((d) => ({
+      name: d.name,
+      group: d.group,
+      score: d.score,
+      target: d.target,
+      summary: e.notes.find((n) => n.domainId === d.id)?.clientSummary ?? "",
+    })),
+    roadmap: r.gaps.map((g) => ({
+      horizon: horizonLabel.get(g.horizon) ?? g.horizon,
+      domain: g.domainName,
+      group: group.get(g.domainId) ?? "ehds",
+      recommendation: g.recommendation,
+      refs: g.refs.map((id) => refLabel.get(id) ?? id),
+    })),
+    limits: c.model.method.limits,
+    sources: c.regulation.sources.map((s) => `${s.short} (${s.oj})`),
+  };
 }

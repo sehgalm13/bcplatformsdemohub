@@ -78,6 +78,16 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
         />
       </div>
 
+      {page?.engagementId && (
+        <div className="card" data-testid="published-readiness">
+          <h2>EHDS readiness results</h2>
+          <p className="small">
+            The results of an EHDS Readiness Assessment are published on this page: scores, client summaries and the roadmap (never evidence or
+            internal notes). <Link href={`/ehds/engagements/${page.engagementId}?tab=report`}>Open the engagement</Link> to unpublish them.
+          </p>
+        </div>
+      )}
+
       {page && (
         <div className="card">
           <h2>Private links</h2>

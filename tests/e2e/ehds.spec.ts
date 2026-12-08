@@ -152,3 +152,73 @@ test("real engagements cannot send client links while the readiness model is DRA
   await expect(page.getByTestId("pre-blocked")).toContainText("DRAFT");
   await expect(page.getByTestId("create-prelink")).toHaveCount(0);
 });
+
+test("readiness report: printable, client-facing content only, with the cited regulation text", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/ehds/engagements");
+  await page.getByTestId("engagement-row").filter({ hasText: "Sample (fictional)" }).getByRole("link").click();
+  await page.waitForURL(/\/ehds\/engagements\/[a-z0-9]+$/);
+  await page.getByTestId("engagement-tab-report").click();
+  await page.getByTestId("open-report").click();
+  const report = page.getByTestId("readiness-report");
+  await expect(report).toContainText("Example Regional Hospital (fictional)");
+  await expect(report).toContainText("An executive owner and a steering group are in place.");
+  await expect(page.getByTestId("report-citations")).toContainText("Article 60");
+  const html = await page.content();
+  for (const internal of ["Chief medical information officer", "Sponsor keen", "E2E comment from the DPO."]) expect(html).not.toContain(internal);
+  await page.goto(`${page.url()}?mode=readout`);
+  await expect(page.getByTestId("report-citations")).toHaveCount(0);
+  await expect(page.getByTestId("report-summary")).toBeVisible();
+});
+
+test("published results reach the client's private page as an allowlist, and can be unpublished", async ({ page, browser }) => {
+  await signIn(page);
+  await page.goto("/ehds/engagements");
+  await page.getByTestId("engagement-row").filter({ hasText: "Sample (fictional)" }).getByRole("link").click();
+  await page.waitForURL(/\/ehds\/engagements\/[a-z0-9]+$/);
+  const engagementUrl = page.url();
+  await page.getByTestId("engagement-tab-report").click();
+  if (await page.getByTestId("published").count()) await page.getByRole("button", { name: "Unpublish" }).click();
+  await page.getByTestId("publish").click();
+  await page.waitForURL(/saved=published/);
+  await expect(page.getByTestId("published")).toBeVisible();
+
+  // Create a private link on the account page.
+  await page.getByRole("link", { name: /Open the account page/ }).click();
+  await expect(page.getByTestId("published-readiness")).toBeVisible();
+  await page.getByRole("button", { name: "Create private link" }).click();
+  const url = (await page.getByTestId("new-link").locator(".link-box").innerText()).trim();
+  const path = new URL(url).pathname;
+
+  const ctx = await browser.newContext();
+  const client = await ctx.newPage();
+  await client.goto(path);
+  const pub = client.getByTestId("public-readiness");
+  await expect(pub).toContainText("An executive owner and a steering group are in place.");
+  await expect(pub).toContainText("Phased roadmap");
+  await expect(pub).toContainText("AI readiness (complimentary)");
+  const html = await client.content();
+  for (const internal of ["Chief medical information officer", "Sponsor keen", "Self-assessed", "Validated", "Lead expert"]) expect(html).not.toContain(internal);
+
+  // Unpublished: the page stays, the results go.
+  await page.goto(`${engagementUrl}?tab=report`);
+  await page.getByRole("button", { name: "Unpublish" }).click();
+  await page.waitForURL(/saved=unpublished/);
+  await client.goto(path);
+  await expect(client.getByTestId("public-readiness")).toHaveCount(0);
+  await ctx.close();
+});
+
+test("real engagements cannot publish results while the model is DRAFT or before week 5", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/ehds/engagements");
+  await page.getByLabel("New account name").fill(`E2E Readiness Publish ${Date.now().toString(36)}`);
+  await page.getByLabel("Engagement lead").fill("E2E lead");
+  await page.getByRole("button", { name: "Create engagement" }).click();
+  await page.waitForURL(/\/ehds\/engagements\/[a-z0-9]+$/);
+  await page.getByTestId("engagement-tab-report").click();
+  const issues = page.getByTestId("publish-issues");
+  await expect(issues).toContainText("DRAFT");
+  await expect(issues).toContainText("week 5");
+  await expect(page.getByTestId("publish")).toHaveCount(0);
+});
