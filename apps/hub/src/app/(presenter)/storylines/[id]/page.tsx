@@ -48,8 +48,9 @@ export default async function StorylinePage({ params }: { params: Promise<{ id: 
         <p className="eyebrow-hub">{s.kind === "supply-side" ? "Supply-side storyline" : s.kind === "flagship" ? "Flagship storyline" : "Offering storyline"}</p>
         <h1>{r(s.title)}</h1>
         <p className="muted">
-          {s.audience.prospect} · {s.duration_minutes} min meeting · {main.filter((i) => i.module).length} slides ·{" "}
-          {s.audience.countries.join(", ")}
+          {[s.audience.prospect, `${s.duration_minutes} min meeting`, `${main.filter((i) => i.module).length} slides`, s.audience.countries.join(", ")]
+            .filter(Boolean)
+            .join(" · ")}
         </p>
         <div className="rs-actions no-print">
           {deckBuilt && (
@@ -91,10 +92,12 @@ export default async function StorylinePage({ params }: { params: Promise<{ id: 
           <ul className="rs-personas">
             {s.audience.buying_group.map((pid) => {
               const p = personas.get(pid);
+              // This storyline's own proof moment for the persona; the persona's generic one otherwise.
+              const proof = s.agenda.find((i) => i.kind === "proof" && i.persona === pid);
               return (
                 <li key={pid}>
                   <strong>{p?.title ?? pid}</strong>
-                  {p && <span className="muted">{p.proof_moment}</span>}
+                  {proof ? <span className="muted">Proof moment: {r(proof.heading ?? proof.title)}</span> : p && <span className="muted">{p.proof_moment}</span>}
                 </li>
               );
             })}
