@@ -34,6 +34,10 @@ const config: NextConfig = {
         source: "/a/:token*",
         headers: [{ key: "Cache-Control", value: "private, no-store" }],
       },
+      {
+        source: "/q/:token*",
+        headers: [{ key: "Cache-Control", value: "private, no-store" }],
+      },
     ];
   },
 };

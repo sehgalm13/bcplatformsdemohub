@@ -417,3 +417,33 @@ export function groupScore(results: DomainResult[], group: "ehds" | "ai"): numbe
   const xs = results.filter((r) => r.group === group && r.score !== null).map((r) => r.score!);
   return xs.length ? round1(xs.reduce((s, v) => s + v, 0) / xs.length) : null;
 }
+
+// ---------- client pre-assessment submissions (pure) ----------
+export const PRE_COMMENT_MAX = 500;
+export const PRE_RESPONSES_PER_LINK = 100;
+
+export type PreSubmission = { role: string; answers: Record<string, string>; comment: string };
+
+/**
+ * Validates one client respondent's pre-assessment. Only known roles, only pre-assessment
+ * questions, only answers from the plain-words scale, at least one answer, a short comment
+ * without control characters. Anything else is rejected, never stored.
+ */
+export function validatePreSubmission(model: ReadinessModel, input: { role: unknown; answers: Record<string, unknown>; comment: unknown }): { ok: true; data: PreSubmission } | { ok: false; error: string } {
+  const role = typeof input.role === "string" ? input.role : "";
+  if (!model.respondent_roles.some((r) => r.id === role)) return { ok: false, error: "Please choose your role." };
+  const preQuestions = new Set(allQuestions(model).filter((q) => q.pre).map((q) => q.id));
+  const scale = new Set(model.pre_scale.map((p) => p.id));
+  const answers: Record<string, string> = {};
+  for (const [k, v] of Object.entries(input.answers)) {
+    if (!preQuestions.has(k)) return { ok: false, error: "The form contains an unknown question." };
+    if (typeof v !== "string" || !scale.has(v)) return { ok: false, error: "The form contains an unknown answer." };
+    answers[k] = v;
+  }
+  if (!Object.keys(answers).length) return { ok: false, error: "Please answer at least one question." };
+  const comment = typeof input.comment === "string" ? input.comment.trim() : "";
+  if (comment.length > PRE_COMMENT_MAX) return { ok: false, error: `Please keep the comment under ${PRE_COMMENT_MAX} characters.` };
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(comment)) return { ok: false, error: "The comment contains characters that are not allowed." };
+  return { ok: true, data: { role, answers, comment } };
+}

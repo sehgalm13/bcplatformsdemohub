@@ -82,3 +82,73 @@ test("the sample engagement is complete, and only admins can reset it", async ({
   await expect(admin.getByTestId("engagement")).toContainText("Sample engagement (fictional)");
   await ctx.close();
 });
+
+test("client pre-assessment: a private link shown once, answered by role, shown as self-assessed; revoked links are unavailable", async ({ page, browser }) => {
+  await signIn(page);
+  await page.goto("/ehds/engagements");
+  await page.getByTestId("engagement-row").filter({ hasText: "Sample (fictional)" }).getByRole("link").click();
+  await page.waitForURL(/\/ehds\/engagements\/[a-z0-9]+$/);
+  const engagementUrl = page.url();
+  await page.getByTestId("engagement-tab-pre").click();
+  const before = Number((await page.getByTestId("pre-tab").locator("h3").first().innerText()).match(/^(\d+)/)![1]);
+  await page.getByTestId("create-prelink").click();
+  const url = (await page.getByTestId("new-prelink").locator(".link-box").innerText()).trim();
+  expect(url).toMatch(/\/q\/[A-Za-z0-9_-]{43}$/);
+  const path = new URL(url).pathname;
+
+  // An anonymous visitor (no hub session) opens the link.
+  const ctx = await browser.newContext();
+  const client = await ctx.newPage();
+  const res = await client.goto(path);
+  expect(res!.headers()["x-robots-tag"]).toContain("noindex");
+  expect(res!.headers()["referrer-policy"]).toBe("no-referrer");
+  expect(res!.headers()["cache-control"]).toContain("no-store");
+  await expect(client.getByTestId("pre-form")).toBeVisible();
+  // Nothing internal: no expert evidence, no internal notes, no scores.
+  const html = await client.content();
+  for (const internal of ["Chief medical information officer", "Sponsor keen", "Validated", "Maturity"]) expect(html).not.toContain(internal);
+
+  // A tampered answer is rejected and nothing is stored.
+  await client.getByTestId("pre-role").selectOption("dpo");
+  const owner = client.getByTestId("pre-q-gov-owner");
+  await owner.getByLabel("In place").check();
+  await owner.getByLabel("In place").evaluate((el: HTMLInputElement) => (el.value = "5"));
+  await client.getByTestId("pre-submit").click();
+  await expect(client.getByTestId("pre-error")).toContainText("unknown answer");
+
+  // A real answer goes through.
+  await client.goto(path);
+  await client.getByTestId("pre-role").selectOption("dpo");
+  await client.getByTestId("pre-q-gov-owner").getByLabel("In place").check();
+  await client.getByTestId("pre-q-prv-optout").getByLabel("Don't know").check();
+  await client.getByLabel(/Anything you would like us to know/).fill("E2E comment from the DPO.");
+  await client.getByTestId("pre-submit").click();
+  await expect(client.getByTestId("pre-thanks")).toBeVisible();
+
+  // The experts see it, as self-assessed, with the comment, and can revoke the link.
+  await page.goto(`${engagementUrl}?tab=pre`);
+  await expect(page.getByTestId("pre-tab").locator("h3").first()).toContainText(`${before + 1} response`);
+  await expect(page.getByTestId("pre-tab")).toContainText("E2E comment from the DPO.");
+  await page.goto(`${engagementUrl}?tab=scoring&domain=governance`);
+  await expect(page.getByTestId("question-gov-owner")).toContainText("Self-assessed");
+  await page.goto(`${engagementUrl}?tab=pre`);
+  await page.getByTestId("prelinks").locator("tr", { hasText: "Active" }).first().getByTestId("revoke-prelink").click();
+  await expect(page.getByTestId("prelinks")).toContainText("Revoked");
+  await client.goto(path);
+  await expect(client.getByTestId("link-unavailable")).toBeVisible();
+  await client.goto("/q/not-a-real-token");
+  await expect(client.getByTestId("link-unavailable")).toBeVisible();
+  await ctx.close();
+});
+
+test("real engagements cannot send client links while the readiness model is DRAFT", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/ehds/engagements");
+  await page.getByLabel("New account name").fill(`E2E Readiness Gate ${Date.now().toString(36)}`);
+  await page.getByLabel("Engagement lead").fill("E2E lead");
+  await page.getByRole("button", { name: "Create engagement" }).click();
+  await page.waitForURL(/\/ehds\/engagements\/[a-z0-9]+$/);
+  await page.getByTestId("engagement-tab-pre").click();
+  await expect(page.getByTestId("pre-blocked")).toContainText("DRAFT");
+  await expect(page.getByTestId("create-prelink")).toHaveCount(0);
+});

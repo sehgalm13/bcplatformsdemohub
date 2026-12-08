@@ -136,3 +136,17 @@ test("the fictional demo engagement produces a full profile and a non-empty road
   const gov = results.find((r) => r.id === "governance")!;
   assert.ok(gov.selfScore! > gov.score!);
 });
+
+test("pre-assessment submissions: only known roles, pre-assessment questions and scale answers", async () => {
+  const { validatePreSubmission, PRE_COMMENT_MAX } = await import("../src/index");
+  const preQ = allQuestions(c.model).find((q) => q.pre)!.id;
+  const expertOnly = allQuestions(c.model).find((q) => !q.pre)!.id;
+  const ok = validatePreSubmission(c.model, { role: "dpo", answers: { [preQ]: "in-progress" }, comment: "  Fine.  " });
+  assert.deepEqual(ok, { ok: true, data: { role: "dpo", answers: { [preQ]: "in-progress" }, comment: "Fine." } });
+  assert.equal(validatePreSubmission(c.model, { role: "ceo", answers: { [preQ]: "in-place" }, comment: "" }).ok, false);
+  assert.equal(validatePreSubmission(c.model, { role: "dpo", answers: { [expertOnly]: "in-place" }, comment: "" }).ok, false);
+  assert.equal(validatePreSubmission(c.model, { role: "dpo", answers: { [preQ]: "5" }, comment: "" }).ok, false);
+  assert.equal(validatePreSubmission(c.model, { role: "dpo", answers: {}, comment: "" }).ok, false);
+  assert.equal(validatePreSubmission(c.model, { role: "dpo", answers: { [preQ]: "in-place" }, comment: "x".repeat(PRE_COMMENT_MAX + 1) }).ok, false);
+  assert.equal(validatePreSubmission(c.model, { role: "dpo", answers: { [preQ]: "in-place" }, comment: "bad\u0000" }).ok, false);
+});

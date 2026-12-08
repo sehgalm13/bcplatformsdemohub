@@ -9,7 +9,8 @@ import { db } from "@/lib/db";
 import { excerptMap, getEhds } from "@/lib/ehds";
 import { STATUSES, STATUS_LABEL, clientFacingBlocked, currentWeek, engagementResults, loadEngagement, type EngagementStatus } from "@/lib/readiness";
 import { currentPresenter, requirePresenter } from "@/lib/session";
-import { resetDemo, saveDomain, setActivity, setHorizon, updateEngagement } from "../actions";
+import { resetDemo, revokePreLink, saveDomain, setActivity, setHorizon, updateEngagement } from "../actions";
+import { PreLinkCreator } from "./PreLinkCreator";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ const TABS = [
   { id: "overview", label: "Overview" },
   { id: "scoring", label: "Scoring" },
   { id: "results", label: "Results and roadmap" },
+  { id: "pre", label: "Pre-assessment" },
 ] as const;
 
 export default async function EngagementPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
@@ -213,6 +215,116 @@ export default async function EngagementPage({ params, searchParams }: { params:
             </table>
           )}
         </>
+      )}
+
+      {tab === "pre" && (
+        <section data-testid="pre-tab">
+          <h2 className="eh-h2">Client pre-assessment</h2>
+          <p className="muted">
+            Client staff answer {c.model.domains.flatMap((d) => d.questions).filter((x) => x.pre).length} questions in plain words through a private,
+            expiring link. They choose their role; no names are collected. Answers appear in Scoring as &ldquo;self-assessed&rdquo;, next to the
+            expert scores, and are never mixed into them.
+          </p>
+          {blocked ? <p className="eh-draft" data-testid="pre-blocked">{blocked}</p> : <PreLinkCreator engagementId={e.id} />}
+          {e.links.length > 0 && (
+            <table className="ev-table eh-links" data-testid="prelinks">
+              <thead>
+                <tr>
+                  <th scope="col">Created</th>
+                  <th scope="col">By</th>
+                  <th scope="col">Expires</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Responses</th>
+                  <th scope="col" aria-label="Actions" />
+                </tr>
+              </thead>
+              <tbody>
+                {e.links.map((l) => {
+                  const st = l.revokedAt ? "Revoked" : l.expiresAt < new Date() ? "Expired" : "Active";
+                  return (
+                    <tr key={l.id}>
+                      <td>{l.createdAt.toISOString().slice(0, 10)}</td>
+                      <td>{l.createdBy}</td>
+                      <td>{l.expiresAt.toISOString().slice(0, 10)}</td>
+                      <td>{st}</td>
+                      <td>{l._count.responses}</td>
+                      <td>
+                        {st === "Active" && (
+                          <form action={revokePreLink}>
+                            <input type="hidden" name="id" value={e.id} />
+                            <input type="hidden" name="linkId" value={l.id} />
+                            <button type="submit" className="secondary" data-testid="revoke-prelink">
+                              Revoke
+                            </button>
+                          </form>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+          <h3 className="eh-h3">
+            {e.responses.length} response{e.responses.length === 1 ? "" : "s"}
+            {e.responses.length > 0 &&
+              `: ${c.model.respondent_roles
+                .map((ro) => ({ ro, n: e.responses.filter((x) => x.role === ro.id).length }))
+                .filter((x) => x.n)
+                .map((x) => `${x.ro.label} ${x.n}`)
+                .join(", ")}`}
+          </h3>
+          {e.responses.length > 0 && (
+            <table className="ev-table eh-pre-table" data-testid="pre-summary">
+              <thead>
+                <tr>
+                  <th scope="col">Question (as the client sees it)</th>
+                  {c.model.pre_scale.map((p) => (
+                    <th key={p.id} scope="col">
+                      {p.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {c.model.domains.flatMap((d) =>
+                  d.questions
+                    .filter((x) => x.pre)
+                    .map((x) => (
+                      <tr key={x.id}>
+                        <td>
+                          <span className="eh-item-domain">{d.name}</span>
+                          <div>{x.plain}</div>
+                        </td>
+                        {c.model.pre_scale.map((p) => {
+                          const n = r.responses.filter((resp) => resp.answers[x.id] === p.id).length;
+                          return (
+                            <td key={p.id} className={n ? "eh-cnt" : "muted"}>
+                              {n || "·"}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    )),
+                )}
+              </tbody>
+            </table>
+          )}
+          {e.responses.some((x) => x.comment) && (
+            <>
+              <h3 className="eh-h3">Comments (internal)</h3>
+              <ul className="eh-comments">
+                {e.responses
+                  .filter((x) => x.comment)
+                  .map((x) => (
+                    <li key={x.id}>
+                      <span className="eh-item-domain">{c.model.respondent_roles.find((ro) => ro.id === x.role)?.label ?? x.role}</span> {x.comment}
+                    </li>
+                  ))}
+              </ul>
+            </>
+          )}
+        </section>
       )}
 
       {e.demoKey && me?.isAdmin && (

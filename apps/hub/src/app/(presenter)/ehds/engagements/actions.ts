@@ -2,12 +2,14 @@
 
 import { allQuestions } from "@demo-hub/content";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getEhds } from "@/lib/ehds";
-import { STATUSES, resetDemoEngagement } from "@/lib/readiness";
+import { STATUSES, clientFacingBlocked, resetDemoEngagement } from "@/lib/readiness";
 import { requireAdmin, requirePresenter } from "@/lib/session";
+import { newLinkToken } from "@/lib/tokens";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const back = (id: string, q = "") => `/ehds/engagements/${id}${q ? `?${q}` : ""}`;
@@ -146,4 +148,40 @@ export async function resetDemo() {
   const admin = await requireAdmin();
   const id = await resetDemoEngagement(admin.username);
   redirect(back(id, "saved=reset"));
+}
+
+export type PreLinkState = { url?: string; expiresAt?: string; error?: string };
+
+async function hubOrigin(): Promise<string> {
+  if (process.env.HUB_PUBLIC_URL) return process.env.HUB_PUBLIC_URL.replace(/\/$/, "");
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${host}`;
+}
+
+/** A private pre-assessment link for client staff, shown once. Blocked for real engagements while the model is DRAFT. */
+export async function createPreLink(_prev: PreLinkState, f: FormData): Promise<PreLinkState> {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  const e = await db.readinessEngagement.findUnique({ where: { id }, select: { id: true, demoKey: true, status: true } });
+  if (!e) return { error: "Engagement not found." };
+  const blocked = clientFacingBlocked(getEhds(), e);
+  if (blocked) return { error: blocked };
+  if (e.status === "closed") return { error: "The engagement is closed." };
+  const days = Number(str(f, "days") || 30);
+  if (!Number.isInteger(days) || days < 1 || days > 60) return { error: "Choose between 1 and 60 days." };
+  const { raw, hash } = newLinkToken();
+  const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+  await db.preAssessmentLink.create({ data: { engagementId: id, tokenHash: hash, expiresAt, createdBy: by } });
+  revalidatePath(back(id));
+  return { url: `${await hubOrigin()}/q/${raw}`, expiresAt: expiresAt.toISOString().slice(0, 10) };
+}
+
+export async function revokePreLink(f: FormData) {
+  await requirePresenter();
+  const id = str(f, "id");
+  await db.preAssessmentLink.updateMany({ where: { id: str(f, "linkId"), engagementId: id, revokedAt: null }, data: { revokedAt: new Date() } });
+  revalidatePath(back(id));
+  redirect(back(id, "tab=pre"));
 }
