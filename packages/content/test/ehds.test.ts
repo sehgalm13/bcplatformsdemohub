@@ -105,21 +105,23 @@ test("no validated answers means no score, gap or horizon", () => {
 
 test("gap register: validated items below target, most urgent first, with overrides", () => {
   const answers: ScoredAnswer[] = [
-    { questionId: "q1", maturity: 2, validated: true }, // gap 1 x weight 3 = 3 -> now
+    { questionId: "q1", maturity: 1, validated: true }, // gap 2 x weight 3 = 6 -> now
     { questionId: "q2", maturity: 3, validated: true }, // at target -> not listed
-    { questionId: "q3", maturity: 1, validated: true }, // gap 2 x weight 1 = 2 -> next
+    { questionId: "q3", maturity: 2, validated: true }, // gap 1 x weight 1 = 1 -> later
   ];
   const items = gapRegister(model, answers, {});
-  assert.deepEqual(items.map((i) => [i.questionId, i.horizon, i.priority]), [["q1", "now", 3], ["q3", "next", 2]]);
+  assert.deepEqual(items.map((i) => [i.questionId, i.horizon, i.priority]), [["q1", "now", 6], ["q3", "later", 1]]);
   assert.equal(items[0].milestone, "2029-03-26");
   assert.equal(items[0].recommendation, "r1");
   const overridden = gapRegister(model, answers, {}, { q1: "later" });
-  assert.deepEqual(overridden.map((i) => i.questionId), ["q3", "q1"]);
+  // Both now "later": within a horizon, higher priority first.
+  assert.deepEqual(overridden.map((i) => [i.questionId, i.horizon]), [["q1", "later"], ["q3", "later"]]);
 });
 
 test("horizon thresholds follow the model", () => {
   assert.equal(horizonFor(c.model, 6), "now");
-  assert.equal(horizonFor(c.model, 2), "next");
+  assert.equal(horizonFor(c.model, 3), "next");
+  assert.equal(horizonFor(c.model, 2), "later");
   assert.equal(horizonFor(c.model, 0.5), "later");
   assert.equal(horizonFor(c.model, 0), null);
 });

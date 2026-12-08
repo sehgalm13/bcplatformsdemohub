@@ -22,7 +22,6 @@ export default async function PresenterLayout({ children }: { children: React.Re
         </Link>
         <NavLinks
           links={[
-            { href: "/", label: "Home" },
             { href: "/storylines", label: "Storylines" },
             { href: "/slides", label: "Slides" },
             { href: "/simulator", label: "Simulator" },
@@ -30,6 +29,7 @@ export default async function PresenterLayout({ children }: { children: React.Re
             { href: "/patterns", label: "Patterns" },
             { href: "/unify", label: "BC Unify" },
             { href: "/catalyst", label: "BC Catalyst" },
+            { href: "/ehds", label: "EHDS" },
             { href: "/accounts", label: "Accounts" },
             { href: "/requests", label: "Requests" },
             ...(me.isAdmin ? [{ href: "/admin/users", label: "Users" }] : []),

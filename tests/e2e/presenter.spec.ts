@@ -24,7 +24,7 @@ test("the home page introduces the hub and leads to every tool; storylines have 
     expect(href.startsWith("/")).toBe(true);
     expect((await page.request.get(href)).status(), href).toBe(200);
   }
-  await expect(page.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "BC Platforms Demo Hub, home" })).toHaveAttribute("href", "/");
   await home.getByRole("link", { name: /Browse storylines/ }).click();
   await expect(page).toHaveURL(/\/storylines$/);
   await expect(page.getByRole("heading", { name: "Storylines" })).toBeVisible();
@@ -330,4 +330,27 @@ test("BC Catalyst walkthrough: from the harmonized data to cohorts, biomarkers a
   await page.getByTestId("catalyst-tab-trials").click();
   await expect(page.getByTestId("catalyst-trials")).toContainText("Not shown");
   await expect(page.getByTestId("catalyst-quote")).toContainText("Examine global trial activity");
+});
+
+test("EHDS: the offering line, a timeline citing the regulation verbatim, and the 5-week readiness assessment", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "EHDS", exact: true }).click();
+  await expect(page.getByTestId("ehds-programme")).toBeVisible();
+  // Only the Readiness Assessment is available; the three solutions are roadmap.
+  await expect(page.getByTestId("ehds-offering-readiness")).toContainText("Available");
+  for (const id of ["primary-use", "secondary-use", "spe"]) await expect(page.getByTestId(`ehds-offering-${id}`)).toContainText("Roadmap");
+  await expect(page.getByTestId("ehds-offering-spe")).toContainText("EHDS-compliant SPE");
+  // Dates trace to the cited text: open Article 105 and read it.
+  const timeline = page.getByTestId("ehds-timeline");
+  await timeline.locator("summary", { hasText: /^Article 105$/ }).first().click();
+  await expect(timeline.locator("details[open] blockquote")).toContainText("This Regulation shall apply from 26 March 2027.");
+  // The offering page: five weeks, the DRAFT notice, the model, and fictional sample outputs.
+  await page.getByRole("link", { name: /See the offering/ }).click();
+  await expect(page.getByTestId("ehds-readiness")).toBeVisible();
+  await expect(page.getByTestId("ehds-weeks").locator("> li")).toHaveCount(5);
+  await expect(page.getByTestId("ehds-draft")).toContainText("pending review");
+  await expect(page.getByTestId("ehds-domains").locator("article")).toHaveCount(8);
+  await expect(page.getByTestId("ehds-sample")).toContainText("(fictional)");
+  await expect(page.getByTestId("readiness-profile")).toHaveCount(2);
+  await expect(page.getByTestId("roadmap-board")).toContainText("Now");
 });

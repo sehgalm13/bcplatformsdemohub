@@ -54,10 +54,10 @@ respondent_roles:
   - { id: clinical, label: Clinical lead }
   - { id: other, label: Other }
 
-# Roadmap horizons, from priority = gap x domain weight.
+# Roadmap horizons, from priority = gap x domain weight (gap 2 in a weight-3 domain is "now").
 horizons:
-  - { id: now, label: Now, text: "Start in the next 6 months.", min_priority: 3 }
-  - { id: next, label: Next, text: "Plan for 6 to 18 months.", min_priority: 1.5 }
+  - { id: now, label: Now, text: "Start in the next 6 months.", min_priority: 6 }
+  - { id: next, label: Next, text: "Plan for 6 to 18 months.", min_priority: 3 }
   - { id: later, label: Later, text: "Plan beyond 18 months.", min_priority: 0.01 }
 
 default_target: 3

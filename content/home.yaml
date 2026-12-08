@@ -37,8 +37,8 @@ journey:
 offerings:
   heading: Our offerings
   intro: >-
-    The four BC Platforms offerings. The live demos in this hub run on synthetic data and show how
-    federated access works; they are not the products themselves.
+    BC Platforms offerings. The live demos in this hub run on synthetic data and are labelled as
+    illustrative; they are not the products themselves.
   items:
     - name: Global data partner network
       text: Federated access to real-world clinical, genomic and multi-omics data.
@@ -58,6 +58,13 @@ offerings:
       points:
         - Raw multimodal health data to research-ready OMOP and other standards
       link: { label: "Harmonization walkthrough (illustrative, synthetic data)", href: /unify }
+    - name: EHDS Readiness Assessment
+      text: A 5-week assessment for European health data holders, run by BC Platforms experts.
+      points:
+        - Eight EHDS domains, scored from evidence and workshops
+        - A phased roadmap, with the cited regulation text
+        - A complimentary AI readiness assessment
+      link: { label: The 5-week assessment, href: /ehds/readiness }
     - name: BC Catalyst
       text: AI-native analytics.
       points:
