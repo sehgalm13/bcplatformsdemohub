@@ -38,7 +38,7 @@ export default async function ReadinessOfferingPage() {
         <Link className="eh-mode-card eh-mode-sample eh-path" href="/ehds/sample" data-testid="path-sample">
           <span className="eh-mode-kicker">For a sales meeting</span>
           <strong>Show the sample engagement</strong>
-          <span className="small">A fictional hospital, prefilled at week 5: scores, staff answers, roadmap and report. Nothing to set up.</span>
+          <span className="small">A hospital prefilled at week 5: scores, staff answers, roadmap and report. Nothing to set up.</span>
         </Link>
         <Link className="eh-mode-card eh-mode-client eh-path" href="/ehds/engagements" data-testid="path-client">
           <span className="eh-mode-kicker">For a signed client</span>
@@ -187,7 +187,7 @@ export default async function ReadinessOfferingPage() {
       <section className="eh-sample" data-testid="ehds-sample">
         <div className="eh-fig-head">
           <h2 className="eh-h2">Sample outputs</h2>
-          <span className="eh-sample-label">Sample engagement (fictional): {c.demo.account}</span>
+          <span className="eh-sample-label">{c.demo.account}</span>
         </div>
         <div className="eh-profiles">
           <ReadinessProfile domains={sample.domains.filter((d) => d.group === "ehds")} label={`EHDS readiness: ${sample.ehdsScore?.toFixed(1)} of 5 on average`} />

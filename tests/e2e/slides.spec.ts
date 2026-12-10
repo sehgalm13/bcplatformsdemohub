@@ -143,7 +143,7 @@ test("the EHDS readiness deck shows the sample engagement: results, evidence and
   await page.goto("/decks/ehds-readiness/2");
   const payoff = page.frameLocator('iframe[src*="/embed/readiness"][src*="view=payoff"]');
   await expect(payoff.getByTestId("readiness-payoff")).toBeVisible({ timeout: 20000 });
-  await expect(payoff.getByText("Sample engagement (fictional)")).toBeVisible();
+  await expect(payoff.getByText("Example Regional Hospital (fictional)")).toBeVisible();
   await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", "/ehds/engagements");
   await page.goto("/decks/ehds-readiness/3");
   const dpo = page.frameLocator('iframe[src*="/embed/readiness"][src*="domain=privacy"]');

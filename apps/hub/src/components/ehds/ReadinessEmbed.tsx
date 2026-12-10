@@ -32,7 +32,6 @@ export function ReadinessEmbed({ view, domain, question }: { view: string; domai
         <div>
           <div className="ehe-head">
             <span className="embed-title">{demo.account}</span>
-            <SampleLabel />
           </div>
           <ReadinessProfile domains={r.domains.filter((d) => d.group === "ehds")} label="EHDS readiness by domain: expert score against the agreed target" showSelf={false} />
         </div>
@@ -81,7 +80,7 @@ export function ReadinessEmbed({ view, domain, question }: { view: string; domai
           <thead>
             <tr>
               <th scope="col">What we assess</th>
-              <th scope="col">Evidence seen (fictional)</th>
+              <th scope="col">Evidence seen</th>
               <th scope="col">Expert score</th>
             </tr>
           </thead>
@@ -169,7 +168,7 @@ export function ReadinessEmbed({ view, domain, question }: { view: string; domai
           <section>
             <h4>2. Experts looked for</h4>
             <p>{q.evidence}</p>
-            <h4>and found (fictional)</h4>
+            <h4>and found</h4>
             <p>{a?.evidence}</p>
             <p className={`ehe-level ehe-l${a?.maturity ?? 0}`}>
               Expert score: {level(a?.maturity ?? null)} · validated

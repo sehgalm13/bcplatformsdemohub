@@ -70,7 +70,7 @@ view: payoff
 **Say:** This is what the readout looks like, on a fictional sample hospital: a score for each EHDS domain against a target the hospital agreed, and what to start now.
 
 **Show:**
-- Point at the sample label: a fictional hospital, not a client's results.
+- Point at the hospital's name: a fictional hospital, not a client's results.
 - Profile: dots are expert scores, diamonds are the agreed targets; read the two largest gaps.
 - Right: the average, the recommendations and the next milestone from the regulation.
 - Read the first recommendation to start now.

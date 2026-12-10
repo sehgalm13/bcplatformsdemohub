@@ -54,8 +54,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
         <p className="muted">
           {fmtDate(e.startDate.toISOString().slice(0, 10))} · five weeks · led by {e.leadExpert}
         </p>
-        {e.demoKey && <p className="eh-sample-label">Sample engagement (fictional): not a real organisation&apos;s results</p>}
-        {c.model.status === "draft" && <p className="eh-draft no-print-hidden">Draft model: pending BC Platforms EHDS expert review.</p>}
+        {!e.demoKey && c.model.status === "draft" && <p className="eh-draft">Draft model: pending BC Platforms EHDS expert review.</p>}
       </section>
 
       <section className="rp-section" data-testid="report-summary">
