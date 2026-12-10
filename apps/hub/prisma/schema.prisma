@@ -18,6 +18,7 @@ model Account {
   pages     AccountPage[]
   notes     MeetingNote[]
   engagements ReadinessEngagement[]
+  roadmaps    IntegrationRoadmap[]
 }
 
 /// The leave-behind. Only headline, summary and nextSteps are shown to the prospect.
@@ -217,4 +218,46 @@ model PreAssessmentResponse {
   answers      Json
   comment      String              @default("")
   submittedAt  DateTime            @default(now())
+}
+
+/// EHDS Primary use (roadmap offering): a client's primary-use integration roadmap.
+/// The sample (demoKey "sample") comes from content/ehds/primary-use.yaml and is view-only.
+model IntegrationRoadmap {
+  id            String   @id @default(cuid())
+  accountId     String
+  account       Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  demoKey       String?  @unique
+  /// hospital | treatment-centre
+  setting       String
+  lead          String
+  /// Priority categories that do not apply to this client, e.g. ["e-dispensations"].
+  notApplicable Json     @default("[]")
+  /// { packageKey: "todo" | "in-progress" | "done" }
+  progress      Json     @default("{}")
+  createdBy     String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  systems       IntegrationSystem[]
+}
+
+model IntegrationSystem {
+  id             String             @id @default(cuid())
+  roadmapId      String
+  roadmap        IntegrationRoadmap @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  /// Stable key within the roadmap, used in package keys (step:key).
+  key            String
+  kind           String
+  name           String
+  supplier       String             @default("")
+  /// confirmed | in-discussion | unknown
+  supplierStatus String             @default("unknown")
+  /// { categoryId: 0..3 | null } for the categories this system holds; null = not assessed
+  levels         Json               @default("{}")
+  /// Internal: never in the report.
+  notes          String             @default("")
+  sort           Int                @default(0)
+  updatedBy      String
+  updatedAt      DateTime           @updatedAt
+
+  @@unique([roadmapId, key])
 }

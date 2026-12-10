@@ -345,7 +345,7 @@ test("EHDS: the offering line, a timeline citing the regulation verbatim, and th
   await timeline.locator("summary", { hasText: /^Article 105$/ }).first().click();
   await expect(timeline.locator("details[open] blockquote")).toContainText("This Regulation shall apply from 26 March 2027.");
   // The offering page: five weeks, the DRAFT notice, the model, and fictional sample outputs.
-  await page.getByRole("link", { name: /See the offering/ }).click();
+  await page.getByTestId("ehds-offering-readiness").getByRole("link", { name: /See the offering/ }).click();
   await expect(page.getByTestId("ehds-readiness")).toBeVisible();
   await expect(page.getByTestId("ehds-weeks").locator("> li")).toHaveCount(5);
   await expect(page.getByTestId("ehds-draft")).toContainText("pending review");
