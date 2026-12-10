@@ -24,54 +24,29 @@ export default async function EngagementsPage({ searchParams }: { searchParams: 
   const today = new Date().toISOString().slice(0, 10);
   const sample = engagements.find((e) => e.demoKey);
   const clients = engagements.filter((e) => !e.demoKey);
-  const scored = (e: (typeof engagements)[number]) => e.answers.filter((a) => a.validated).length;
   return (
     <div className="eh" data-testid="ehds-engagements">
       <p className="eyebrow-hub">
         <Link href="/ehds">EHDS</Link> · <Link href="/ehds/readiness">Readiness Assessment</Link>
       </p>
-      <h1>Readiness engagements</h1>
-      <p className="muted">Show the prefilled sample in a sales meeting, or run a real five-week engagement with a client.</p>
-      {error && <p className="issue-error">Please check the form: every field is required.</p>}
-
+      <h1>Client engagements</h1>
       {sample && (
-        <section className="eh-mode-card eh-mode-sample" id="sample" data-testid="sample-engagement">
-          <div>
-            <p className="eh-mode-kicker">Sample engagement · for demos and training</p>
-            <h2>{sample.account.name}</h2>
-            <p>
-              A fictional hospital, prefilled at {STATUS_LABEL[sample.status as EngagementStatus] ?? sample.status.toLowerCase()}: {scored(sample)} of {total}{" "}
-              questions scored, pre-assessment answers, report and roadmap. Use it to show what a client receives. It is not a real organisation&apos;s
-              results.
-            </p>
-            <p className="small muted">Changes made here are seen by every presenter. An admin can reset it to the original.</p>
-          </div>
-          <Link className="btn" href={`/ehds/engagements/${sample.id}`} data-testid="open-sample">
-            Open the sample engagement
+        <p className="eh-mode-strip eh-mode-sample" data-testid="sample-engagement">
+          <span>For a sales meeting, use the prefilled sample: {sample.account.name}.</span>
+          <Link href="/ehds/sample" data-testid="open-sample">
+            Open the sample engagement →
           </Link>
-        </section>
+        </p>
       )}
+      {error && <p className="issue-error">Please check the form: every field is required, and the sample&apos;s fictional account cannot be used.</p>}
 
       <section className="eh-mode-card eh-mode-client" data-testid="client-engagements">
-        <div className="eh-mode-row">
-          <div>
-            <p className="eh-mode-kicker">Client engagements · real client work</p>
-            <h2>Client engagements</h2>
-            <p className="small muted">
-              Real answers, evidence and notes, visible to signed-in BC Platforms staff only. Nothing reaches the client unless it is published.
-            </p>
-          </div>
-          <a className="btn" href="#new">
-            Start a client engagement
-          </a>
-        </div>
-        {c.model.status === "draft" && <p className="eh-draft">Draft model: client engagements cannot send client links or publish results until it is reviewed.</p>}
+        <p className="small muted">Real client work, visible to signed-in BC Platforms staff only.</p>
         {clients.length ? (
           <table className="ev-table eh-list">
             <thead>
               <tr>
                 <th scope="col">Client</th>
-                <th scope="col">Engagement</th>
                 <th scope="col">Status</th>
                 <th scope="col">Start</th>
                 <th scope="col">Lead</th>
@@ -81,15 +56,14 @@ export default async function EngagementsPage({ searchParams }: { searchParams: 
             <tbody>
               {clients.map((e) => (
                 <tr key={e.id} data-testid="engagement-row">
-                  <td>{e.account.name}</td>
                   <td>
-                    <Link href={`/ehds/engagements/${e.id}`}>{e.title}</Link>
+                    <Link href={`/ehds/engagements/${e.id}`}>{e.account.name}</Link>
                   </td>
                   <td>{STATUS_LABEL[e.status as EngagementStatus] ?? e.status}</td>
                   <td>{e.startDate.toISOString().slice(0, 10)}</td>
                   <td>{e.leadExpert}</td>
                   <td>
-                    {scored(e)} of {total}
+                    {e.answers.filter((a) => a.validated).length} of {total}
                   </td>
                 </tr>
               ))}
@@ -97,38 +71,24 @@ export default async function EngagementsPage({ searchParams }: { searchParams: 
           </table>
         ) : (
           <p className="muted" data-testid="no-client-engagements">
-            No client engagements yet. Start one below when a client signs up for the assessment.
+            No client engagements yet.
           </p>
         )}
-      </section>
 
-      <section className="card eh-new" id="new">
-        <h2>Start a client engagement</h2>
-        <p className="small muted">
-          A new engagement starts empty: every activity of the five weeks is to do and no question is scored. For demos, use the sample engagement above
-          instead.
-        </p>
+        <h2 className="eh-h2" id="new">
+          Start a client engagement
+        </h2>
         <form action={createEngagement} className="eh-form">
           <label>
-            Client account
-            <select name="accountId" defaultValue="">
-              <option value="">New account (enter its name below)</option>
+            Client
+            <input name="client" required maxLength={120} list="eh-accounts" placeholder="Existing account or a new name" />
+            <datalist id="eh-accounts">
               {accounts
                 .filter((a) => a.id !== sample?.accountId)
                 .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
+                  <option key={a.id} value={a.name} />
                 ))}
-            </select>
-          </label>
-          <label>
-            New account name
-            <input name="newAccount" maxLength={120} placeholder="Only if the client has no account yet" />
-          </label>
-          <label>
-            Engagement title
-            <input name="title" required maxLength={160} defaultValue="EHDS Readiness Assessment" />
+            </datalist>
           </label>
           <label>
             Start date (week 1)

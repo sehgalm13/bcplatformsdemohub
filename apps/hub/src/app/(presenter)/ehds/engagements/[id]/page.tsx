@@ -11,6 +11,7 @@ import { STATUSES, STATUS_LABEL, clientFacingBlocked, currentWeek, engagementRes
 import { currentPresenter, requirePresenter } from "@/lib/session";
 import { publishResults, resetDemo, revokePreLink, saveDomain, setActivity, setHorizon, unpublishResults, updateEngagement } from "../actions";
 import { PreLinkCreator } from "./PreLinkCreator";
+import { LinkCreator } from "../../../accounts/[id]/LinkCreator";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,14 @@ export default async function EngagementPage({ params, searchParams }: { params:
   return (
     <div className={`eh ${e.demoKey ? "eh-is-sample" : "eh-is-client"}`} data-testid="engagement" data-mode={e.demoKey ? "sample" : "client"}>
       <p className="eyebrow-hub">
-        <Link href="/ehds">EHDS</Link> · <Link href="/ehds/engagements">Readiness engagements</Link> · {e.demoKey ? "Sample engagement" : "Client engagement"}
+        <Link href="/ehds">EHDS</Link> ·{" "}
+        {e.demoKey ? (
+          <>
+            <Link href="/ehds/readiness">Readiness Assessment</Link> · Sample engagement
+          </>
+        ) : (
+          <Link href="/ehds/engagements">Client engagements</Link>
+        )}
       </p>
       {e.demoKey ? (
         <div className="eh-mode-banner eh-mode-sample" role="note" data-testid="mode-banner">
@@ -55,7 +63,10 @@ export default async function EngagementPage({ params, searchParams }: { params:
       ) : (
         <div className="eh-mode-banner eh-mode-client" role="note" data-testid="mode-banner">
           <strong>Client engagement: real client work.</strong>
-          <span>Evidence, internal notes and staff answers are confidential to BC Platforms. Nothing reaches the client unless you publish it.</span>
+          <span>
+            Evidence, internal notes and staff answers stay internal. Nothing reaches the client unless you publish it.
+            {blocked && " Client links and publishing open once the readiness model has been reviewed by a BC Platforms EHDS expert."}
+          </span>
         </div>
       )}
       <div className="eh-eng-head">
@@ -88,17 +99,12 @@ export default async function EngagementPage({ params, searchParams }: { params:
           </button>
         </form>
       </div>
-      {q.saved && (
+      {q.saved && tab !== "report" && (
         <p className="ok" role="status">
           Saved.
         </p>
       )}
       {q.error && <p className="issue-error">That change was not saved: please check the values.</p>}
-      {c.model.status === "draft" && (
-        <p className="eh-draft">
-          Draft model, pending BC Platforms EHDS expert review.{blocked ? " Client links and publishing are blocked for this engagement until then." : ""}
-        </p>
-      )}
 
       <nav className="ct-tabs" aria-label="Engagement">
         {TABS.map((t) => (
@@ -118,14 +124,8 @@ export default async function EngagementPage({ params, searchParams }: { params:
                   <strong>Week 1:</strong> hold the kick-off and tick activities off in the week tracker below as they happen.
                 </li>
                 <li>
-                  <strong>Pre-assessment:</strong>{" "}
-                  {blocked ? (
-                    "client links open once the readiness model has been reviewed."
-                  ) : (
-                    <>
-                      send client staff a private link from the <Link href={`/ehds/engagements/${e.id}?tab=pre`}>Pre-assessment</Link> tab.
-                    </>
-                  )}
+                  <strong>Pre-assessment:</strong> send client staff a private link from the{" "}
+                  <Link href={`/ehds/engagements/${e.id}?tab=pre`}>Pre-assessment</Link> tab.
                 </li>
                 <li>
                   <strong>Weeks 2 to 4:</strong> score each domain from evidence in the <Link href={`/ehds/engagements/${e.id}?tab=scoring`}>Scoring</Link> tab, and
@@ -136,7 +136,7 @@ export default async function EngagementPage({ params, searchParams }: { params:
                 </li>
               </ol>
               <p className="small muted">
-                To see what a finished engagement looks like, open the <Link href="/ehds/engagements">sample engagement</Link>.
+                To see what a finished engagement looks like, open the <Link href="/ehds/sample">sample engagement</Link>.
               </p>
             </section>
           )}
@@ -535,20 +535,20 @@ function ReportTab({ e, issues, published }: { e: { id: string; account: { id: s
         </Link>
       </p>
       <h2 className="eh-h2">Publish to the client&apos;s leave-behind page</h2>
-      <p className="muted">
-        Publishing adds the scores, client summaries and roadmap to {e.account.name}&apos;s private account page. Share it with the account page&apos;s
-        private links.
-      </p>
+      <p className="muted">Publishing adds the scores, client summaries and roadmap to {e.account.name}&apos;s private page, which you share with a private link.</p>
       {published ? (
-        <div className="eh-published" data-testid="published">
-          <p className="ok">Published to the account page.</p>
-          <Link href={`/accounts/${published.accountId}`}>Open the account page to create a private link →</Link>
-          <form action={unpublishResults}>
-            <input type="hidden" name="id" value={e.id} />
-            <button type="submit" className="secondary">
-              Unpublish
-            </button>
-          </form>
+        <div data-testid="published">
+          <p className="ok">Published to {e.account.name}&apos;s private page. Create a link to send to the client:</p>
+          <LinkCreator pageId={published.id} />
+          <div className="eh-published small">
+            <Link href={`/accounts/${published.accountId}`}>See links and views on the account page</Link>
+            <form action={unpublishResults}>
+              <input type="hidden" name="id" value={e.id} />
+              <button type="submit" className="secondary">
+                Unpublish
+              </button>
+            </form>
+          </div>
         </div>
       ) : issues.length ? (
         <div data-testid="publish-issues">

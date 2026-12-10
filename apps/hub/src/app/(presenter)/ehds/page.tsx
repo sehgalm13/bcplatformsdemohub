@@ -40,9 +40,16 @@ export default async function EhdsPage() {
               <span className="small muted">Regulation context:</span> <RegRefs ids={o.refs} map={refs} />
             </div>
             {o.href && (
-              <Link className="btn" href={o.href}>
-                See the offering →
-              </Link>
+              <p className="eh-offering-links">
+                <Link className="btn" href={o.href}>
+                  See the offering →
+                </Link>
+                {o.id === "readiness" && (
+                  <Link className="btn secondary" href="/ehds/sample" data-testid="programme-sample">
+                    Open the sample
+                  </Link>
+                )}
+              </p>
             )}
           </article>
         ))}

@@ -35,15 +35,15 @@ export default async function ReadinessOfferingPage() {
         </p>
       )}
       <div className="eh-paths" data-testid="to-engagements">
-        <Link className="eh-mode-card eh-mode-sample eh-path" href="/ehds/engagements#sample" data-testid="path-sample">
+        <Link className="eh-mode-card eh-mode-sample eh-path" href="/ehds/sample" data-testid="path-sample">
           <span className="eh-mode-kicker">For a sales meeting</span>
           <strong>Show the sample engagement</strong>
           <span className="small">A fictional hospital, prefilled at week 5: scores, staff answers, roadmap and report. Nothing to set up.</span>
         </Link>
-        <Link className="eh-mode-card eh-mode-client eh-path" href="/ehds/engagements#new" data-testid="path-client">
+        <Link className="eh-mode-card eh-mode-client eh-path" href="/ehds/engagements" data-testid="path-client">
           <span className="eh-mode-kicker">For a signed client</span>
           <strong>Run a client engagement</strong>
-          <span className="small">Starts empty and follows the five weeks: week tracker, scoring, pre-assessment, report and publishing.</span>
+          <span className="small">Open a client engagement, or start a new one. It starts empty and follows the five weeks.</span>
         </Link>
       </div>
       <dl className="eh-facts">

@@ -20,32 +20,27 @@ async function engagementOr404(id: string) {
   return e;
 }
 
-/** New engagement for an existing account or a new one; every activity of the 5-week plan starts as to-do. */
+/** New client engagement. The client is an existing account (matched by name) or a new one; every activity starts as to-do. */
 export async function createEngagement(f: FormData) {
   const by = await requirePresenter();
   const input = z
     .object({
-      accountId: z.string(),
-      newAccount: z.string().max(120),
-      title: z.string().min(1).max(160),
+      client: z.string().min(1).max(120),
       startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
       leadExpert: z.string().min(1).max(120),
     })
-    .safeParse({ accountId: str(f, "accountId"), newAccount: str(f, "newAccount"), title: str(f, "title"), startDate: str(f, "startDate"), leadExpert: str(f, "leadExpert") });
-  if (!input.success || (!input.data.accountId && !input.data.newAccount)) redirect("/ehds/engagements?error=input");
-  const { accountId, newAccount, title, startDate, leadExpert } = input.data;
-  const account = accountId
-    ? await db.account.findUnique({ where: { id: accountId } })
-    : await db.account.upsert({ where: { name: newAccount }, update: {}, create: { name: newAccount, createdBy: by } });
-  if (!account) redirect("/ehds/engagements?error=input");
+    .safeParse({ client: str(f, "client"), startDate: str(f, "startDate"), leadExpert: str(f, "leadExpert") });
+  if (!input.success) redirect("/ehds/engagements?error=input#new");
+  const { client, startDate, leadExpert } = input.data;
   // The sample's fictional account is for demos only; client work never shares it.
-  const sampleAccount = await db.readinessEngagement.findFirst({ where: { demoKey: { not: null }, accountId: account.id }, select: { id: true } });
-  if (sampleAccount) redirect("/ehds/engagements?error=input");
+  const sample = await db.readinessEngagement.findFirst({ where: { demoKey: { not: null } }, select: { account: { select: { name: true } } } });
+  if (sample?.account.name === client || client === getEhds().demo.account) redirect("/ehds/engagements?error=input#new");
+  const account = await db.account.upsert({ where: { name: client }, update: {}, create: { name: client, createdBy: by } });
   const plan = getEhds().plan;
   const e = await db.readinessEngagement.create({
     data: {
       accountId: account.id,
-      title,
+      title: "EHDS Readiness Assessment",
       startDate: new Date(`${startDate}T00:00:00Z`),
       leadExpert,
       createdBy: by,

@@ -4,8 +4,7 @@ import { signIn } from "./helpers";
 test("a BC expert runs a readiness engagement: create, track weeks, score a domain, see the roadmap", async ({ page }) => {
   await signIn(page);
   await page.goto("/ehds/engagements");
-  await page.getByLabel("Client account").selectOption("");
-  await page.getByLabel("New account name").fill(`E2E Readiness Client ${Date.now().toString(36)}`);
+  await page.getByLabel("Client", { exact: true }).fill(`E2E Readiness Client ${Date.now().toString(36)}`);
   await page.getByLabel("Engagement lead").fill("E2E lead");
   await page.getByRole("button", { name: "Create client engagement" }).click();
   await page.waitForURL(/\/ehds\/engagements\/[a-z0-9]+$/);
@@ -13,7 +12,7 @@ test("a BC expert runs a readiness engagement: create, track weeks, score a doma
 
   // A real engagement: nothing scored yet, and client links are blocked while the model is DRAFT.
   await expect(page.getByTestId("engagement")).toContainText("0/44");
-  await expect(page.getByTestId("engagement")).toContainText("Client links and publishing are blocked");
+  await expect(page.getByTestId("engagement")).toContainText("Client links and publishing open once the readiness model has been reviewed");
 
   // Week tracker: mark the kick-off as done.
   await page.getByTestId("act-w1-kickoff-done").click();
@@ -51,7 +50,7 @@ test("a BC expert runs a readiness engagement: create, track weeks, score a doma
 test("client summaries are checked for pricing before they can reach a client", async ({ page }) => {
   await signIn(page);
   await page.goto("/ehds/engagements");
-  await page.getByLabel("New account name").fill(`E2E Readiness Lint ${Date.now().toString(36)}`);
+  await page.getByLabel("Client", { exact: true }).fill(`E2E Readiness Lint ${Date.now().toString(36)}`);
   await page.getByLabel("Engagement lead").fill("E2E lead");
   await page.getByRole("button", { name: "Create client engagement" }).click();
   await page.waitForURL(/\/ehds\/engagements\/[a-z0-9]+$/);
@@ -64,7 +63,6 @@ test("client summaries are checked for pricing before they can reach a client", 
 test("the sample engagement is complete, and only admins can reset it", async ({ page, browser }) => {
   await signIn(page);
   await page.goto("/ehds/engagements");
-  await expect(page.getByTestId("sample-engagement")).toContainText("44 of 44");
   await page.getByTestId("open-sample").click();
   await page.waitForURL(/\/ehds\/engagements\/[a-z0-9]+$/);
   await expect(page.getByTestId("engagement")).toContainText("44/44");
@@ -143,7 +141,7 @@ test("client pre-assessment: a private link shown once, answered by role, shown 
 test("real engagements cannot send client links while the readiness model is DRAFT", async ({ page }) => {
   await signIn(page);
   await page.goto("/ehds/engagements");
-  await page.getByLabel("New account name").fill(`E2E Readiness Gate ${Date.now().toString(36)}`);
+  await page.getByLabel("Client", { exact: true }).fill(`E2E Readiness Gate ${Date.now().toString(36)}`);
   await page.getByLabel("Engagement lead").fill("E2E lead");
   await page.getByRole("button", { name: "Create client engagement" }).click();
   await page.waitForURL(/\/ehds\/engagements\/[a-z0-9]+$/);
@@ -182,10 +180,8 @@ test("published results reach the client's private page as an allowlist, and can
   await page.waitForURL(/saved=published/);
   await expect(page.getByTestId("published")).toBeVisible();
 
-  // Create a private link on the account page.
-  await page.getByRole("link", { name: /Open the account page/ }).click();
-  await expect(page.getByTestId("published-readiness")).toBeVisible();
-  await page.getByRole("button", { name: "Create private link" }).click();
+  // Share straight from the same tab: create a private link.
+  await page.getByTestId("published").getByRole("button", { name: "Create private link" }).click();
   const url = (await page.getByTestId("new-link").locator(".link-box").innerText()).trim();
   const path = new URL(url).pathname;
 
@@ -199,6 +195,11 @@ test("published results reach the client's private page as an allowlist, and can
   const html = await client.content();
   for (const internal of ["Chief medical information officer", "Sponsor keen", "Self-assessed", "Validated", "Lead expert"]) expect(html).not.toContain(internal);
 
+  // The account page shows that results are published.
+  await page.goto(`${engagementUrl}?tab=report`);
+  await page.getByRole("link", { name: "See links and views on the account page" }).click();
+  await expect(page.getByTestId("published-readiness")).toBeVisible();
+
   // Unpublished: the page stays, the results go.
   await page.goto(`${engagementUrl}?tab=report`);
   await page.getByRole("button", { name: "Unpublish" }).click();
@@ -211,7 +212,7 @@ test("published results reach the client's private page as an allowlist, and can
 test("real engagements cannot publish results while the model is DRAFT or before week 5", async ({ page }) => {
   await signIn(page);
   await page.goto("/ehds/engagements");
-  await page.getByLabel("New account name").fill(`E2E Readiness Publish ${Date.now().toString(36)}`);
+  await page.getByLabel("Client", { exact: true }).fill(`E2E Readiness Publish ${Date.now().toString(36)}`);
   await page.getByLabel("Engagement lead").fill("E2E lead");
   await page.getByRole("button", { name: "Create client engagement" }).click();
   await page.waitForURL(/\/ehds\/engagements\/[a-z0-9]+$/);
@@ -241,22 +242,34 @@ test("the sample engagement and client engagements are clearly separate", async 
   // The offering page offers two paths.
   await page.goto("/ehds/readiness");
   await expect(page.getByTestId("path-sample")).toContainText("Show the sample engagement");
-  await expect(page.getByTestId("path-client")).toContainText("Run a client engagement");
+  await expect(page.getByTestId("path-client")).toHaveAttribute("href", "/ehds/engagements");
+
+  // One click from the programme page to the sample.
+  await page.goto("/ehds");
+  await page.getByTestId("programme-sample").click();
+  await page.waitForURL(/\/ehds\/engagements\/[a-z0-9]+$/);
+  await expect(page.getByTestId("engagement")).toHaveAttribute("data-mode", "sample");
 
   // The list keeps the sample out of the client engagements, and out of the new-engagement form.
   await page.goto("/ehds/engagements");
   await expect(page.getByTestId("sample-engagement")).toContainText("Example Regional Hospital (fictional)");
   await expect(page.getByTestId("client-engagements")).not.toContainText("Example Regional Hospital (fictional)");
-  await expect(page.getByLabel("Client account").locator("option", { hasText: "Example Regional Hospital (fictional)" })).toHaveCount(0);
+  await expect(page.locator('#eh-accounts option[value="Example Regional Hospital (fictional)"]')).toHaveCount(0);
+  // And the server refuses it.
+  await page.getByLabel("Client", { exact: true }).fill("Example Regional Hospital (fictional)");
+  await page.getByLabel("Engagement lead").fill("E2E lead");
+  await page.getByRole("button", { name: "Create client engagement" }).click();
+  await page.waitForURL(/error=input/);
 
   // Inside, each engagement says which kind it is.
+  await page.goto("/ehds/engagements");
   await page.getByTestId("open-sample").click();
   await expect(page.getByTestId("engagement")).toHaveAttribute("data-mode", "sample");
   await expect(page.getByTestId("mode-banner")).toContainText("Sample engagement (fictional), prefilled for demos");
   await expect(page.getByTestId("getting-started")).toHaveCount(0);
 
   await page.goto("/ehds/engagements");
-  await page.getByLabel("New account name").fill(`E2E Readiness Mode ${Date.now().toString(36)}`);
+  await page.getByLabel("Client", { exact: true }).fill(`E2E Readiness Mode ${Date.now().toString(36)}`);
   await page.getByLabel("Engagement lead").fill("E2E lead");
   await page.getByRole("button", { name: "Create client engagement" }).click();
   await page.waitForURL(/\/ehds\/engagements\/[a-z0-9]+$/);
