@@ -40,17 +40,28 @@ export default async function EngagementPage({ params, searchParams }: { params:
   const otherAccounts = (await db.account.findMany({ select: { name: true } })).map((a) => a.name).filter((n) => n !== e.account.name);
 
   return (
-    <div className="eh" data-testid="engagement">
+    <div className={`eh ${e.demoKey ? "eh-is-sample" : "eh-is-client"}`} data-testid="engagement" data-mode={e.demoKey ? "sample" : "client"}>
       <p className="eyebrow-hub">
-        <Link href="/ehds">EHDS</Link> · <Link href="/ehds/engagements">Readiness engagements</Link>
+        <Link href="/ehds">EHDS</Link> · <Link href="/ehds/engagements">Readiness engagements</Link> · {e.demoKey ? "Sample engagement" : "Client engagement"}
       </p>
+      {e.demoKey ? (
+        <div className="eh-mode-banner eh-mode-sample" role="note" data-testid="mode-banner">
+          <strong>Sample engagement (fictional), prefilled for demos.</strong>
+          <span>
+            Not a real organisation&apos;s results. Changes here are seen by every presenter; an admin can reset it.{" "}
+            <Link href="/ehds/engagements#new">Start a client engagement</Link> for real client work.
+          </span>
+        </div>
+      ) : (
+        <div className="eh-mode-banner eh-mode-client" role="note" data-testid="mode-banner">
+          <strong>Client engagement: real client work.</strong>
+          <span>Evidence, internal notes and staff answers are confidential to BC Platforms. Nothing reaches the client unless you publish it.</span>
+        </div>
+      )}
       <div className="eh-eng-head">
         <div>
           <h1>{e.account.name}</h1>
-          <p className="muted">
-            {e.title}
-            {e.demoKey && <span className="eh-sample-label">Sample engagement (fictional)</span>}
-          </p>
+          <p className="muted">{e.title}</p>
         </div>
         <form action={updateEngagement} className="eh-eng-form">
           <input type="hidden" name="id" value={e.id} />
@@ -99,6 +110,36 @@ export default async function EngagementPage({ params, searchParams }: { params:
 
       {tab === "overview" && (
         <>
+          {!e.demoKey && r.validated === 0 && (
+            <section className="eh-start" data-testid="getting-started">
+              <h2 className="eh-h2">Getting started</h2>
+              <ol>
+                <li>
+                  <strong>Week 1:</strong> hold the kick-off and tick activities off in the week tracker below as they happen.
+                </li>
+                <li>
+                  <strong>Pre-assessment:</strong>{" "}
+                  {blocked ? (
+                    "client links open once the readiness model has been reviewed."
+                  ) : (
+                    <>
+                      send client staff a private link from the <Link href={`/ehds/engagements/${e.id}?tab=pre`}>Pre-assessment</Link> tab.
+                    </>
+                  )}
+                </li>
+                <li>
+                  <strong>Weeks 2 to 4:</strong> score each domain from evidence in the <Link href={`/ehds/engagements/${e.id}?tab=scoring`}>Scoring</Link> tab, and
+                  move the status on each week.
+                </li>
+                <li>
+                  <strong>Week 5:</strong> open the report for the readout and publish the results to the client&apos;s page.
+                </li>
+              </ol>
+              <p className="small muted">
+                To see what a finished engagement looks like, open the <Link href="/ehds/engagements">sample engagement</Link>.
+              </p>
+            </section>
+          )}
           <dl className="eh-facts">
             <div>
               <dt>{STATUS_LABEL[e.status as EngagementStatus] ?? e.status}</dt>

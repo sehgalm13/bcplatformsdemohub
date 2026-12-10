@@ -38,6 +38,9 @@ export async function createEngagement(f: FormData) {
     ? await db.account.findUnique({ where: { id: accountId } })
     : await db.account.upsert({ where: { name: newAccount }, update: {}, create: { name: newAccount, createdBy: by } });
   if (!account) redirect("/ehds/engagements?error=input");
+  // The sample's fictional account is for demos only; client work never shares it.
+  const sampleAccount = await db.readinessEngagement.findFirst({ where: { demoKey: { not: null }, accountId: account.id }, select: { id: true } });
+  if (sampleAccount) redirect("/ehds/engagements?error=input");
   const plan = getEhds().plan;
   const e = await db.readinessEngagement.create({
     data: {

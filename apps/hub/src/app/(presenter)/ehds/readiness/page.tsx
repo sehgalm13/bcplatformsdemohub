@@ -34,12 +34,18 @@ export default async function ReadinessOfferingPage() {
           Draft content: the readiness model and the 5-week plan are pending review by a BC Platforms EHDS expert.
         </p>
       )}
-      <p>
-        <Link className="btn" href="/ehds/engagements" data-testid="to-engagements">
-          Readiness engagements →
-        </Link>{" "}
-        <span className="small muted">Run an engagement, or open the sample.</span>
-      </p>
+      <div className="eh-paths" data-testid="to-engagements">
+        <Link className="eh-mode-card eh-mode-sample eh-path" href="/ehds/engagements#sample" data-testid="path-sample">
+          <span className="eh-mode-kicker">For a sales meeting</span>
+          <strong>Show the sample engagement</strong>
+          <span className="small">A fictional hospital, prefilled at week 5: scores, staff answers, roadmap and report. Nothing to set up.</span>
+        </Link>
+        <Link className="eh-mode-card eh-mode-client eh-path" href="/ehds/engagements#new" data-testid="path-client">
+          <span className="eh-mode-kicker">For a signed client</span>
+          <strong>Run a client engagement</strong>
+          <span className="small">Starts empty and follows the five weeks: week tracker, scoring, pre-assessment, report and publishing.</span>
+        </Link>
+      </div>
       <dl className="eh-facts">
         <div>
           <dt>{plan.weeks_total}</dt>
