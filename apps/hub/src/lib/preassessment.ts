@@ -18,7 +18,8 @@ export async function resolvePreLink(raw: string, logView: boolean): Promise<Pre
     include: { engagement: { select: { id: true, demoKey: true, status: true, account: { select: { name: true } } } } },
   });
   if (!link) return null;
-  const blocked = link.engagement.status === "closed";
+  // Closed engagements and the demo engagement take no answers.
+  const blocked = link.engagement.status === "closed" || link.engagement.demoKey !== null;
   const outcome = link.revokedAt ? "revoked" : link.expiresAt < new Date() ? "expired" : blocked ? "rejected" : "view";
   if (logView || outcome !== "view") await db.preAssessmentLog.create({ data: { linkId: link.id, outcome } });
   if (outcome !== "view") return null;

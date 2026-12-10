@@ -7,7 +7,7 @@ import { createPreLink, type PreLinkState } from "../actions";
  * Creates a pre-assessment link and shows it once (only its hash is stored), with two ways to
  * send it: copy it, or open the presenter's own mail app with a short message (mailto, no service).
  */
-export function PreLinkCreator({ engagementId, organisation }: { engagementId: string; organisation: string }) {
+export function PreLinkCreator({ engagementId, organisation, disabled }: { engagementId: string; organisation: string; disabled?: boolean }) {
   const [state, action, pending] = useActionState<PreLinkState, FormData>(createPreLink, {});
   const [copied, setCopied] = useState(false);
   const mail = state.url
@@ -25,7 +25,7 @@ export function PreLinkCreator({ engagementId, organisation }: { engagementId: s
       <input type="hidden" name="id" value={engagementId} />
       <label>
         Valid for
-        <select name="days" defaultValue="30">
+        <select name="days" defaultValue="30" disabled={disabled}>
           {[7, 14, 30, 45, 60].map((d) => (
             <option key={d} value={d}>
               {d} days
@@ -33,9 +33,19 @@ export function PreLinkCreator({ engagementId, organisation }: { engagementId: s
           ))}
         </select>
       </label>
-      <button type="submit" disabled={pending} data-testid="create-prelink">
+      <button
+        type="submit"
+        disabled={pending || disabled}
+        data-testid="create-prelink"
+        title={disabled ? "Off for this demo engagement: links are for active client engagements." : undefined}
+      >
         Create pre-assessment link
       </button>
+      {disabled && (
+        <span className="small muted" data-testid="prelink-off">
+          Off for this demo engagement: links are for active client engagements.
+        </span>
+      )}
       {state.url && (
         <div className="eh-newlink" data-testid="new-prelink">
           <p className="small">Send this link to the client team now: it is shown once and expires on {state.expiresAt}. Answers appear on this tab as staff submit them.</p>

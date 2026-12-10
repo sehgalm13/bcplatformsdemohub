@@ -270,7 +270,7 @@ export default async function EngagementPage({ params, searchParams }: { params:
               The engagement is closed: no new links.
             </p>
           ) : (
-            <PreLinkCreator engagementId={e.id} organisation={e.account.name} />
+            <PreLinkCreator engagementId={e.id} organisation={e.account.name} disabled={!!e.demoKey} />
           )}
           {e.links.length > 0 && (
             <table className="ev-table eh-links" data-testid="prelinks">

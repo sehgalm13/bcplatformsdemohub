@@ -80,18 +80,30 @@ test("the sample engagement is complete, and only admins can reset it", async ({
   await ctx.close();
 });
 
-test("client pre-assessment: a private link shown once, answered by role, shown as self-assessed; revoked links are unavailable", async ({ page, browser }) => {
+test("client pre-assessment on a client engagement: a private link shown once, sent by copy or email, answered by role, shown as self-assessed; revoked links are unavailable", async ({ page, browser }) => {
   await signIn(page);
   await page.goto("/ehds/engagements");
-  await page.getByTestId("open-sample").click();
+  const org = `E2E Readiness Pre ${Date.now().toString(36)}`;
+  await page.getByLabel("Client", { exact: true }).fill(org);
+  await page.getByLabel("Engagement lead").fill("E2E lead");
+  await page.getByRole("button", { name: "Create client engagement" }).click();
   await page.waitForURL(/\/ehds\/engagements\/[a-z0-9]+$/);
   const engagementUrl = page.url();
-  await page.getByTestId("engagement-tab-pre").click();
-  const before = Number((await page.getByTestId("pre-tab").locator("h3").first().innerText()).match(/^(\d+)/)![1]);
+  // Internal evidence and notes that must never reach the client form.
+  await page.goto(`${engagementUrl}?tab=scoring&domain=governance`);
+  await page.getByTestId("question-gov-owner").getByPlaceholder(/Evidence seen/).fill("E2E internal evidence");
+  await page.getByTestId("domain-form").getByLabel(/Internal notes/).fill("E2E internal note");
+  await page.getByTestId("save-domain").click();
+  await page.goto(`${engagementUrl}?tab=pre`);
   await page.getByTestId("create-prelink").click();
   const url = (await page.getByTestId("new-prelink").locator(".link-box").innerText()).trim();
   expect(url).toMatch(/\/q\/[A-Za-z0-9_-]{43}$/);
   const path = new URL(url).pathname;
+  // Send: copy it, or open an email that carries it.
+  const mail = decodeURIComponent((await page.getByTestId("email-prelink").getAttribute("href"))!);
+  expect(mail).toMatch(/^mailto:\?subject=/);
+  expect(mail).toContain(url);
+  expect(mail).toContain(org);
 
   // An anonymous visitor (no hub session) opens the link.
   const ctx = await browser.newContext();
@@ -103,7 +115,7 @@ test("client pre-assessment: a private link shown once, answered by role, shown 
   await expect(client.getByTestId("pre-form")).toBeVisible();
   // Nothing internal: no expert evidence, no internal notes, no scores.
   const html = await client.content();
-  for (const internal of ["Chief medical information officer", "Sponsor keen", "Validated", "Maturity"]) expect(html).not.toContain(internal);
+  for (const internal of ["E2E internal evidence", "E2E internal note", "Validated", "Maturity"]) expect(html).not.toContain(internal);
 
   // A tampered answer is rejected and nothing is stored.
   await client.getByTestId("pre-role").selectOption("dpo");
@@ -124,7 +136,7 @@ test("client pre-assessment: a private link shown once, answered by role, shown 
 
   // The experts see it, as self-assessed, with the comment, and can revoke the link.
   await page.goto(`${engagementUrl}?tab=pre`);
-  await expect(page.getByTestId("pre-tab").locator("h3").first()).toContainText(`${before + 1} response`);
+  await expect(page.getByTestId("pre-tab").locator("h3").first()).toContainText("1 response");
   await expect(page.getByTestId("pre-tab")).toContainText("E2E comment from the DPO.");
   await page.goto(`${engagementUrl}?tab=scoring&domain=governance`);
   await expect(page.getByTestId("question-gov-owner")).toContainText("Self-assessed");
@@ -136,41 +148,6 @@ test("client pre-assessment: a private link shown once, answered by role, shown 
   await client.goto("/q/not-a-real-token");
   await expect(client.getByTestId("link-unavailable")).toBeVisible();
   await ctx.close();
-});
-
-test("a new client engagement sends a pre-assessment link and receives the answers", async ({ page, browser }) => {
-  await signIn(page);
-  await page.goto("/ehds/engagements");
-  const client = `E2E Readiness Pre ${Date.now().toString(36)}`;
-  await page.getByLabel("Client", { exact: true }).fill(client);
-  await page.getByLabel("Engagement lead").fill("E2E lead");
-  await page.getByRole("button", { name: "Create client engagement" }).click();
-  await page.waitForURL(/\/ehds\/engagements\/[a-z0-9]+$/);
-  const engagementUrl = page.url();
-
-  // Send: create the link, then copy it or open an email with it.
-  await page.getByTestId("engagement-tab-pre").click();
-  await page.getByTestId("create-prelink").click();
-  const url = (await page.getByTestId("new-prelink").locator(".link-box").innerText()).trim();
-  expect(url).toMatch(/\/q\/[A-Za-z0-9_-]{43}$/);
-  const mail = await page.getByTestId("email-prelink").getAttribute("href");
-  expect(mail).toMatch(/^mailto:\?subject=/);
-  expect(decodeURIComponent(mail!)).toContain(url);
-  expect(decodeURIComponent(mail!)).toContain(client);
-
-  // Receive: a staff member answers.
-  const ctx = await browser.newContext();
-  const staff = await ctx.newPage();
-  await staff.goto(new URL(url).pathname);
-  await staff.getByTestId("pre-role").selectOption("it");
-  await staff.getByTestId("pre-q-gov-owner").getByLabel("Planned").check();
-  await staff.getByTestId("pre-submit").click();
-  await expect(staff.getByTestId("pre-thanks")).toBeVisible();
-  await ctx.close();
-
-  await page.goto(`${engagementUrl}?tab=pre`);
-  await expect(page.getByTestId("pre-tab").locator("h3").first()).toContainText("1 response");
-  await expect(page.getByTestId("prelinks")).toContainText("Active");
 });
 
 test("readiness report: printable, client-facing content only, with the cited regulation text", async ({ page }) => {
@@ -290,6 +267,9 @@ test("the sample engagement and client engagements are clearly separate", async 
   await expect(page.getByTestId("engagement")).toHaveAttribute("data-mode", "sample");
   await expect(page.getByTestId("mode-banner")).toContainText("Sample engagement for demos");
   await expect(page.getByTestId("getting-started")).toHaveCount(0);
+  await page.getByTestId("engagement-tab-pre").click();
+  await expect(page.getByTestId("create-prelink")).toBeDisabled();
+  await expect(page.getByTestId("prelink-off")).toContainText("Off for this demo engagement");
 
   await page.goto("/ehds/engagements");
   await page.getByLabel("Client", { exact: true }).fill(`E2E Readiness Mode ${Date.now().toString(36)}`);
