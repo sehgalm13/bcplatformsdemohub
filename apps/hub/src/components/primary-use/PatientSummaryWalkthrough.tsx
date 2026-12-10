@@ -177,6 +177,9 @@ function StagePanel({
   embed: boolean;
 }) {
   const m = view.model;
+  if (embed && id === "sources") return <SourcesCompact view={view} />;
+  if (embed && id === "assemble") return <AssembleCompact view={view} approved={approved} />;
+  if (embed && id === "deliver") return <DeliverCompact view={view} approved={approved} />;
   switch (id) {
     case "sources":
       return (
@@ -375,7 +378,7 @@ function CheckPanel({ view, approved, onApprove, embed }: { view: PatientSummary
       </p>
       <ul className="ps-checks">
         {m.checks.map((c) => (
-          <li key={c.check} className={`ps-check-${c.status}`}>
+          <li key={c.check} className={`ps-check-${c.group === "Review" ? (waiting.length ? "flag" : "pass") : c.status}`}>
             <strong>{c.group === "Review" ? `${c.group}: ` : ""}</strong>
             {c.check} <span className="muted small">{c.group === "Review" ? `${waiting.length} item(s) waiting for review` : c.note}</span>
           </li>
@@ -576,6 +579,139 @@ function PatientPanel({ view, refs, approved }: { view: PatientSummaryView; refs
           Illustrative: not a national service. On patients&apos; access to their data, see <RegRef e={access} />
         </div>
       </aside>
+    </div>
+  );
+}
+
+// ---------- compact versions for slides (~900 x 410 frame) ----------
+
+function SectionGrid({ view }: { view: PatientSummaryView }) {
+  return (
+    <ol className="ps-grid-named">
+      {view.model.sections.map((s) => (
+        <li key={s.n} className={`ps-gn ps-gn-${s.status}`}>
+          <span className={`ps-cell ps-cell-${s.status}`}>{s.n}</span>
+          <span>{s.name}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function DeliverCompact({ view, approved }: { view: PatientSummaryView; approved: Set<string> }) {
+  const m = view.model;
+  const confirmed = m.items.filter((x) => x.review && approved.has(x.key)).length;
+  return (
+    <div className="ps-compact ps-compact-deliver" data-testid="ps-deliver">
+      <div>
+        <p className="ps-compact-title">One patient summary, in the 18 sections of Annex I</p>
+        <SectionGrid view={view} />
+        <p className="ps-legend small">
+          {(["filled", "empty", "not-held", "not-applicable"] as const).map((k) => (
+            <span key={k}>
+              <span className={`ps-cell ps-cell-${k}`} /> {STATUS_LABEL[k]}
+            </span>
+          ))}
+        </p>
+      </div>
+      <aside>
+        <dl className="ps-kpis">
+          <div>
+            <dt>{m.counts.systems}</dt>
+            <dd>source systems</dd>
+          </div>
+          <div>
+            <dt>{m.counts.filled}/18</dt>
+            <dd>sections filled</dd>
+          </div>
+          <div>
+            <dt>{m.counts.duplicates}</dt>
+            <dd>duplicate records kept once</dd>
+          </div>
+          <div>
+            <dt>{confirmed}</dt>
+            <dd>items confirmed by a clinician</dd>
+          </div>
+        </dl>
+        <ol className="ps-log" data-testid="ps-handover">
+          <li>Issued in a structured form (illustrative)</li>
+          <li>Made available to the national services (simulated)</li>
+          <li>Available to the patient (simulated)</li>
+        </ol>
+      </aside>
+    </div>
+  );
+}
+
+const TELLING = ["problems", "medicines", "results", "allergies", "devices", "patient-provided"];
+
+function AssembleCompact({ view, approved }: { view: PatientSummaryView; approved: Set<string> }) {
+  const byKey = new Map(view.model.items.map((x) => [x.key, x]));
+  const names = new Map(view.model.sources.map((v) => [v.id, v.name]));
+  return (
+    <ol className="ps-sections ps-compact-sections" data-testid="ps-assemble">
+      {view.model.sections
+        .filter((s) => TELLING.includes(s.id))
+        .map((s) => {
+          const items = s.items.map((k) => byKey.get(k)!);
+          return (
+            <li key={s.n} className={`ps-section ps-${s.status}`} data-testid={`ps-section-${s.id}`}>
+              <header>
+                <span className="ps-n">{s.n}</span>
+                <strong>{s.name}</strong>
+                <span className={`ps-status ps-status-${s.status}`}>{STATUS_LABEL[s.status]}</span>
+              </header>
+              {items.length ? (
+                <ul>
+                  {items.slice(0, 3).map((x) => (
+                    <li key={x.key} className="ps-item">
+                      <span className="ps-item-label">{x.label}</span>
+                      {x.status && <span className={`ps-chip ps-chip-${x.status}`}>{x.status}</span>}
+                      <span className="ps-item-src">
+                        {names.get(x.system)}
+                        {x.duplicates.length > 0 && <> · also in {x.duplicates.map((v) => names.get(v.system)).join(", ")}, kept once</>}
+                        {x.review && !approved.has(x.key) && <> · awaiting review</>}
+                      </span>
+                    </li>
+                  ))}
+                  {items.length > 3 && <li className="small muted">and {items.length - 3} more</li>}
+                </ul>
+              ) : (
+                <p className="small muted">{s.note}</p>
+              )}
+            </li>
+          );
+        })}
+    </ol>
+  );
+}
+
+function SourcesCompact({ view }: { view: PatientSummaryView }) {
+  return (
+    <div className="ps-compact-sources" data-testid="ps-sources">
+      {view.model.sources.map((s) => (
+        <article key={s.id} className={`uf-source uf-source-${s.kind}`} data-testid="ps-source">
+          <header>
+            <strong>{s.name}</strong>
+          </header>
+          <p className="uf-meta">
+            {s.idLabel}: <code>{s.idValue}</code>
+          </p>
+          {s.text ? (
+            <p className="uf-note">{s.text.length > 160 ? `${s.text.slice(0, 157)}…` : s.text}</p>
+          ) : (
+            <ul className="ps-rows">
+              {s.rows.slice(0, 3).map((r, k) => (
+                <li key={k}>
+                  <code>{r.join(" | ")}</code>
+                </li>
+              ))}
+              {s.rows.length > 3 && <li className="small muted">and {s.rows.length - 3} more</li>}
+              {!s.rows.length && <li className="small muted">No records for this patient.</li>}
+            </ul>
+          )}
+        </article>
+      ))}
     </div>
   );
 }

@@ -8,6 +8,10 @@ import { SurvivalCurves } from "@/components/charts/SurvivalCurves";
 import { TreatmentBars } from "@/components/charts/TreatmentBars";
 import { SyntheticLabel } from "@/components/charts/common";
 import { ReadinessEmbed } from "@/components/ehds/ReadinessEmbed";
+import { PatientSummaryWalkthrough } from "@/components/primary-use/PatientSummaryWalkthrough";
+import { PrimaryUseEmbed } from "@/components/primary-use/PrimaryUseEmbed";
+import { excerptMap, getEhds } from "@/lib/ehds";
+import { patientSummaryFor } from "@/lib/patient-summary";
 import { EvidencePanel, InsideCompact } from "@/components/patterns/EvidencePanel";
 import { PatternExplorer } from "@/components/patterns/PatternExplorer";
 import { UnifyWalkthrough } from "@/components/unify/UnifyWalkthrough";
@@ -24,7 +28,7 @@ import { KeyForwarder } from "./KeyForwarder";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-const CHARTS = ["payoff", "hero", "map", "funnel", "treatments", "survival", "completeness", "patterns", "evidence", "unify", "catalyst", "readiness"] as const;
+const CHARTS = ["payoff", "hero", "map", "funnel", "treatments", "survival", "completeness", "patterns", "evidence", "unify", "catalyst", "readiness", "primary-use", "patient-summary"] as const;
 type Chart = (typeof CHARTS)[number];
 
 /**
@@ -62,6 +66,34 @@ export default async function EmbedPage({
         <ReadinessEmbed view={q.get("view") ?? "payoff"} domain={q.get("domain")} question={q.get("question")} />
       </div>
     );
+  }
+
+  // EHDS Primary use (roadmap): the sample integration roadmap.
+  if (chart === "primary-use")
+    return (
+      <div className="embed" data-testid="embed-primary-use">
+        <KeyForwarder />
+        <PrimaryUseEmbed view={q.get("view") ?? "coverage"} />
+      </div>
+    );
+
+  // EHDS Primary use (roadmap): one stage of the patient summary walkthrough.
+  if (chart === "patient-summary") {
+    try {
+      const view = await patientSummaryFor(q.get("indication"), q.get("setting"));
+      const all = excerptMap(getEhds());
+      const refs = Object.fromEntries([view.content.annex, ...view.content.refs].filter((id) => all[id]).map((id) => [id, all[id]]));
+      const stage = view.content.stages.find((s) => s.id === q.get("stage"))?.id;
+      return (
+        <div className="embed" data-testid="embed-patient-summary">
+          <KeyForwarder />
+          <PatientSummaryWalkthrough view={view} refs={refs} initial={stage} embed />
+        </div>
+      );
+    } catch (e) {
+      if (e instanceof SimulatorError) return <div className="embed issue-error">Synthetic extract missing.</div>;
+      throw e;
+    }
   }
 
   // BC Catalyst walkthrough: one capability, compact, for a slide.

@@ -14,7 +14,7 @@ test("decks require sign-in", async ({ request }) => {
 test("signed-in presenter opens the flagship deck and presenter view", async ({ page }) => {
   await signIn(page);
   await page.locator("header nav").getByRole("link", { name: "Slides", exact: true }).click();
-  await expect(page.getByTestId("deck-row")).toHaveCount(8);
+  await expect(page.getByTestId("deck-row")).toHaveCount(9);
 
   await page.goto("/decks/flagship/2");
   await expect(page.getByRole("heading", { name: "What a feasibility answer looks like" })).toBeVisible();
@@ -155,4 +155,18 @@ test("the EHDS readiness deck shows the sample engagement: results, evidence and
   await page.goto("/decks/ehds-readiness/8");
   await expect(page.frameLocator('iframe[src*="/embed/readiness"][src*="view=weeks"]').getByTestId("readiness-weeks")).toContainText("Week 5");
   await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", "/ehds/readiness");
+});
+
+test("the EHDS primary use deck: a patient summary payoff, coverage for IT, and the patient view", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/decks/ehds-primary-use/2");
+  const payoff = page.frameLocator('iframe[src*="/embed/patient-summary"][src*="stage=deliver"]');
+  await expect(payoff.getByTestId("ps-deliver")).toContainText("sections filled", { timeout: 20000 });
+  await expect(payoff.getByText("Illustrative (synthetic data)")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", /\/ehds\/primary-use\/patient-summary\?indication=nsclc&setting=hospital&stage=deliver/);
+  await page.goto("/decks/ehds-primary-use/3");
+  await expect(page.frameLocator('iframe[src*="/embed/primary-use"][src*="view=coverage"]').getByTestId("coverage-matrix")).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", "/ehds/primary-use/sample");
+  await page.goto("/decks/ehds-primary-use/5");
+  await expect(page.frameLocator('iframe[src*="/embed/patient-summary"][src*="stage=patient"]').getByTestId("ps-patient")).toContainText("Your health summary", { timeout: 20000 });
 });

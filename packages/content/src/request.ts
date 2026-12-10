@@ -204,6 +204,13 @@ function proofFor(persona: (typeof PERSONAS)[number], req: StorylineRequest, cfg
       };
     case "partner-dpo":
       return { title: "Audit logging and lineage in BC Mosaic", module: "modules/mosaic/audit-lineage.md" };
+    case "partner-clinical":
+      return {
+        title: "A patient summary clinicians can trust (synthetic example)",
+        heading: "Every item in its section, duplicates kept once",
+        module: "modules/ehds/patient-summary-stage.md",
+        slide: { stage: "assemble", setting: "hospital", indication: req.question.indication },
+      };
     case "partner-it":
       return {
         title: "From your source systems to federated access",

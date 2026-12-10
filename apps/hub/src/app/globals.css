@@ -1443,3 +1443,37 @@ body:has(.eh) > main { max-width: 1280px; }
 .ps-patient { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
 .ps-patient-side ul { padding-left: 1.2em; display: grid; gap: 4px; }
 @media (max-width: 1100px) { .ps-patient { grid-template-columns: 1fr; } }
+.pu-embed .pu-matrix { margin: 0; }
+.pu-embed .pu-matrix th, .pu-embed .pu-matrix td { font-size: 12px; }
+.pu-embed .pu-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pu-embed .pu-pkg { padding: 5px 8px; }
+.pu-embed .pu-pkg-what { font-size: 12px; }
+.pu-embed-cats { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pu-embed-cats li { display: grid; grid-template-columns: 140px 1fr auto; gap: 12px; align-items: baseline; padding: 8px 10px; border-left: 4px solid var(--bc-color-brand); background: var(--bc-color-surface); }
+.uf-embed.ps { font-size: 13px; }
+.uf-embed .ps-section { padding: 4px 8px; }
+.uf-embed .ps-item-src { display: none; }
+.uf-embed .ps-deliver-grid .ps-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Patient summary: compact slide versions */
+.ps-compact-deliver { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; }
+.ps-compact-title { font-weight: 600; margin: 0 0 6px; }
+.ps-grid-named { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 10px; }
+.ps-gn { display: flex; gap: 6px; align-items: center; font-size: 12px; }
+.ps-gn .ps-cell { min-width: 1.7em; height: 1.6em; font-size: 11px; }
+.ps-gn-not-held, .ps-gn-not-applicable { color: var(--bc-color-muted); }
+.ps-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 10px; }
+.ps-kpis div { border-top: 3px solid var(--bc-color-brand); background: var(--bc-color-surface); padding: 6px 8px; border-radius: var(--bc-radius-sm); }
+.ps-kpis dt { font-size: 24px; font-weight: 700; color: var(--bc-color-brand); line-height: 1.1; }
+.ps-kpis dd { margin: 0; font-size: 11.5px; }
+.ps-compact-sections { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+.uf-embed .ps-compact-sections .ps-item-src { display: block; font-size: 10.5px; }
+.ps-compact-sources { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ps-compact-sources .uf-source { padding: 6px 8px; font-size: 11px; }
+.ps-compact-sources .uf-note { font-size: 10.5px; margin: 4px 0 0; }
+.ps-rows { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.ps-rows code { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.uf-embed .ps-phone { max-height: 330px; }
+.uf-embed .ps-check .ps-legend { display: none; }
+.uf-embed .ps-checks { font-size: 11.5px; gap: 1px; margin: 4px 0; }
+.uf-embed .ps-review-list li { padding: 2px 8px; font-size: 12px; }
+.uf-embed .ps-review .eh-h3 { margin: 4px 0; font-size: 13px; }

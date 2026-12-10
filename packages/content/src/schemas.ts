@@ -17,6 +17,8 @@ export const PERSONAS = [
   "partner-research",
   "partner-dpo",
   "partner-it",
+  // Hospitals and treatment centres (EHDS primary use)
+  "partner-clinical",
 ] as const;
 
 /** Slide eyebrow per persona. */
@@ -30,6 +32,7 @@ export const PERSONA_EYEBROW: Record<(typeof PERSONAS)[number], string> = {
   "partner-research": "For research leadership",
   "partner-dpo": "For your DPO",
   "partner-it": "For hospital IT",
+  "partner-clinical": "For clinical informatics",
 };
 
 

@@ -147,3 +147,20 @@ test("patient summary walkthrough: sources to patient view, with review, lineage
   await page.waitForURL(/indication=t2d/);
   await expect(page.getByTestId("ps-glance")).toContainText("sections filled");
 });
+
+test("the primary use run sheet and every slide view render", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/storylines/ehds-primary-use");
+  await expect(page.getByRole("heading", { name: "Meeting the primary-use dates with the systems you already have" })).toBeVisible();
+  const text = await page.locator("main").innerText();
+  expect(text).toContain("Primary use is on our roadmap");
+  expect(text).not.toMatch(/\b(is|are) EHDS[- ]compliant\b/i);
+  for (const view of ["coverage", "roadmap", "categories"]) {
+    await page.goto(`/embed/primary-use?view=${view}`);
+    await expect(page.getByTestId("embed-primary-use")).toBeVisible();
+  }
+  for (const stage of ["sources", "link", "assemble", "code", "check", "deliver", "patient"]) {
+    await page.goto(`/embed/patient-summary?stage=${stage}&setting=treatment-centre&indication=breast-cancer`);
+    await expect(page.getByTestId("patient-summary")).toHaveAttribute("data-stage", stage);
+  }
+});

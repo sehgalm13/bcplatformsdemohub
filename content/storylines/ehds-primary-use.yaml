@@ -1,0 +1,343 @@
+# yaml-language-server: $schema=../schemas/storyline.schema.json
+#
+# Offering storyline (EHDS Primary use, ROADMAP) for a hospital or treatment centre, with BC
+# Platforms as systems integrator. Prospect and discovery details are FICTIONAL examples.
+# The roadmap slides show the fictional sample roadmap (content/ehds/primary-use.yaml); the patient
+# summary slides are an illustrative walkthrough on synthetic data. Primary use is a roadmap
+# offering: say so on every slide that could be read as available. Never call anything EHDS
+# compliant, and never describe the European EHR exchange format beyond the cited Article 15.
+# Regenerate the deck after editing: pnpm deck:assemble ehds-primary-use
+# Quote any text that contains ": " or a comma inside { } entries.
+
+id: ehds-primary-use
+title: Meeting the primary-use dates with the systems you already have
+kind: offering
+
+audience:
+  prospect: Example City Hospital (fictional)
+  situation: >-
+    Example City Hospital runs an electronic health record, a laboratory system, an imaging
+    system, a pharmacy system and several departmental systems. Patient summaries, electronic
+    prescriptions and electronic dispensations must be ready for the dates in Article 105, and
+    imaging, results and discharge reports follow. IT does not know where each category stands
+    across its systems, clinicians worry about a summary built from letters and free text, and
+    the data protection officer wants to know what patients will see and what leaves the hospital.
+  countries: []
+  priorities:
+    - Know what it takes to meet the 2029 and 2031 dates across our systems
+    - A patient summary that clinicians can trust
+    - Patients see their data, and we know exactly what is shared
+    - Keep our electronic health record; no replacement
+  buying_group: [partner-it, partner-clinical, partner-dpo]
+
+duration_minutes: 45
+
+discovery_questions:
+  - Which systems hold each of the six priority categories today, and who supplies them?
+  - Which suppliers have told you how and when they will support the EHDS requirements for EHR systems?
+  - Is there a patient summary today, and which systems would it draw on?
+  - Which information sits only in letters, scanned documents or free text?
+  - How are patients given access to their records today?
+  - Who in the hospital would confirm items that come from free text or from the patient?
+  - What has your national digital health authority published so far?
+
+agenda:
+  - id: recap
+    title: Your situation, as we heard it
+    heading: Your situation
+    kind: recap
+    minutes: 2
+    module: modules/common/recap.md
+    talk_track: Read the situation and the four priorities. Say early that primary use is a planned offering.
+    demo:
+      say: "We heard three questions: where does each category stand across your systems, can clinicians trust a patient summary, and what will patients see. And you want to keep your EHR."
+      show:
+        - "Read the situation in two sentences."
+        - "Read the priorities in order; say the slides follow that order."
+        - "Say plainly: primary use is a planned offering. Today we show how we would approach it."
+      ask: "Is that still the order that matters to you?"
+      if_asked:
+        - q: "Is this available today?"
+          a: "No. Primary use is on our roadmap. What we show today is the approach, on a fictional hospital and synthetic data. The EHDS Readiness Assessment is available today."
+      transition: "Here is the end result first: one patient summary, built from a hospital's own systems."
+
+  - id: payoff
+    title: "One patient summary, assembled from a hospital's own systems (synthetic)"
+    heading: One patient summary from the hospital's own systems
+    kind: payoff
+    minutes: 5
+    module: modules/ehds/patient-summary-stage.md
+    slide:
+      stage: deliver
+      setting: hospital
+      indication: nsclc
+    talk_track: >-
+      The deliver stage on one synthetic patient: the summary in Annex I order, made available
+      (simulated). Everything is synthetic and illustrative; it is not the official exchange format.
+    demo:
+      say: "This is the end result: one synthetic patient's summary, in the sections Annex I lists, built from seven systems the hospital already has."
+      show:
+        - "Point at the sections: personal details to plan of care, in Annex I order."
+        - "Point at the hand-over steps: they are simulated."
+        - "Say: synthetic data, illustrative, not the official exchange format."
+      ask: "Which of these sections would be hardest to fill at your hospital today?"
+      if_asked:
+        - q: "Is this the European EHR exchange format?"
+          a: "No. Its technical specifications are set by implementing acts (Article 15(1)). This shows the sections only, on synthetic data."
+        - q: "Is this a BC Platforms product screen?"
+          a: "No. It is an illustrative walkthrough. Primary use is on our roadmap."
+      transition: "For IT, the question is where each category stands across your systems."
+
+  - id: coverage
+    title: Where each priority category stands, system by system
+    heading: Where each priority category stands, system by system
+    kind: proof
+    persona: partner-it
+    minutes: 6
+    module: modules/ehds/primary-use-view.md
+    slide:
+      view: coverage
+    talk_track: >-
+      The sample roadmap's coverage matrix. A category is only as ready as the least ready system
+      that holds it. The hospital is fictional.
+    demo:
+      say: "We start every roadmap with an inventory: each system, each priority category, and where it stands."
+      show:
+        - "Rows: the six categories and their dates from Article 105."
+        - "Columns: the hospital's systems. Darker is closer to connected for exchange."
+        - "Point at imaging: the scanned archive holds it back, so the category is at 0."
+        - "Open in hub: the roadmap behind it, by date and owner."
+      ask: "Which of your systems would hold you back in the same way?"
+      if_asked:
+        - q: "How long would it take to close these gaps?"
+          a: "We do not estimate before the roadmap is built with your team. We will confirm in writing."
+        - q: "Which suppliers do you integrate with?"
+          a: "We will confirm in writing."
+        - q: "Do you certify EHR systems?"
+          a: "No. The obligations for EHR systems sit with their manufacturers. We help you hold suppliers to the dates."
+      transition: "For clinicians, the question is whether the summary can be trusted."
+
+  - id: assemble
+    title: Every item in its section, duplicates kept once
+    heading: Every item in its section, duplicates kept once
+    kind: proof
+    persona: partner-clinical
+    minutes: 6
+    module: modules/ehds/patient-summary-stage.md
+    slide:
+      stage: assemble
+      setting: hospital
+      indication: nsclc
+    talk_track: >-
+      The assemble stage: every item placed in one of the 18 sections; the same medicine from the
+      EHR and the pharmacy kept once; problems and medicines marked current or past; gaps flagged.
+    demo:
+      say: "Every piece of the record lands in one section. Nothing is guessed: a section the hospital does not hold is flagged, not filled."
+      show:
+        - "Medicines: the same medicine in the EHR and the pharmacy system, kept once."
+        - "Problems: current, with the date of diagnosis."
+        - "Patient-provided data: not held at this hospital, so it is flagged."
+      ask: "Which sections would your clinicians check first?"
+      if_asked:
+        - q: "Who decides what is current?"
+          a: "In this walkthrough simple rules mark items current or past. In a project the rules are agreed with your clinicians."
+        - q: "Does this add documentation work for clinicians?"
+          a: "The aim is to use what is already recorded. What a project would involve is agreed in the roadmap; we will confirm in writing."
+      transition: "Your data protection officer asked what patients will see."
+
+  - id: patient
+    title: What the patient sees, and nothing more
+    heading: What the patient sees, and nothing more
+    kind: proof
+    persona: partner-dpo
+    minutes: 5
+    module: modules/ehds/patient-summary-stage.md
+    slide:
+      stage: patient
+      setting: hospital
+      indication: nsclc
+    talk_track: >-
+      The patient view: plain headings, confirmed items only, no codes or system names. Illustrative,
+      not a national service. Article 3(1) is cited, not paraphrased.
+    demo:
+      say: "This is the same summary as a patient could see it: plain words, only what a clinician has confirmed, and no internal codes."
+      show:
+        - "Point at the plain headings."
+        - "Say: items awaiting review are not shown."
+        - "Point at the Article 3(1) citation for the patient's right of access."
+      ask: "What would your patients need to see first?"
+      if_asked:
+        - q: "Is this the national patient portal?"
+          a: "No. It is illustrative. Patients use the access services set up in each country."
+        - q: "Who can see the internal records?"
+          a: "We will confirm the access model in writing for your setting."
+      transition: "Before anything is shared, it is checked and confirmed."
+
+  - id: trust
+    title: Checked, and confirmed by a clinician before it is shared
+    heading: Checked, and confirmed by a clinician before it is shared
+    kind: trust
+    minutes: 5
+    module: modules/ehds/patient-summary-stage.md
+    slide:
+      stage: check
+      setting: hospital
+      indication: nsclc
+    talk_track: >-
+      The check stage: completeness across the 18 sections, conformance and consistency checks, and
+      the items from free text that wait for a clinician. Open the hub to show the trail of any item.
+    demo:
+      say: "Every summary is checked, and anything taken from free text waits for a clinician before it is shared."
+      show:
+        - "The 18 sections: filled, nothing recorded, not held, not applicable."
+        - "The checks: codes, ICD-10 on every problem, dates, duplicates."
+        - "The review list: items from the clinical note wait for confirmation."
+        - "Open in hub: the trail from any item back to its source."
+      ask: "Who in your hospital would confirm these items?"
+      if_asked:
+        - q: "Can you show where a value came from?"
+          a: "Yes, in the walkthrough every item keeps a trail back to its source record. For a project we will confirm the details in writing."
+      transition: "Before the next step, what this does not show."
+
+  - id: limits
+    title: What this does not show
+    kind: limits
+    minutes: 3
+    module: modules/common/cannot-answer.md
+    slide:
+      limits:
+        - { title: "A planned offering", text: "Primary use is on the BC Platforms roadmap. Nothing shown here is available today." }
+        - { title: "Not the official format", text: "The European EHR exchange format is set by implementing acts (Article 15(1)). This shows the Annex I sections on synthetic data." }
+        - { title: "Not your systems", text: "The hospital is fictional and the patient is synthetic. Your systems and suppliers are assessed in the roadmap." }
+        - { title: "No estimates yet", text: "Effort, timelines and costs are agreed per client after the roadmap. We do not certify EHR systems." }
+      ask: Which of these needs a written answer before you decide?
+    talk_track: Read each card plainly. Do not soften the first.
+    demo:
+      say: "Four things this does not show, in plain words."
+      show:
+        - "Read each card in one sentence."
+        - "Stop on the first card: this is a planned offering."
+      ask: "Which of these needs a written answer before you decide?"
+      if_asked:
+        - q: "When will Primary use be available?"
+          a: "We will confirm in writing."
+      transition: "That is why we propose to start with your roadmap."
+
+  - id: next-step
+    title: "Proposed next step: a primary-use integration roadmap with your team"
+    kind: next-step
+    minutes: 5
+    module: modules/common/next-step.md
+    slide:
+      steps:
+        - { title: "Inventory", text: "List your systems and where each priority category stands, with your IT and clinical leads." }
+        - { title: "Roadmap", text: "Work packages to the 2029 and 2031 dates, with owners: your team, your suppliers, BC Platforms as integrator." }
+        - { title: "Decide", text: "Agree the first package together, starting with the 2029 categories." }
+    talk_track: Propose the roadmap work and agree owners on both sides. If they have not had the EHDS Readiness Assessment, offer it first.
+    demo:
+      say: "We propose to build your integration roadmap with your team, starting with the 2029 categories."
+      show:
+        - "Walk inventory, roadmap and decide."
+        - "Agree owners on both sides: IT lead, clinical lead, data protection officer."
+      ask: "Who should lead the inventory on your side?"
+      if_asked:
+        - q: "What does it cost?"
+          a: "We will confirm the terms in writing."
+        - q: "Should we do the readiness assessment first?"
+          a: "If you have not assessed your wider EHDS readiness, the five-week EHDS Readiness Assessment is available today and covers primary use as one of its domains."
+
+  - id: roadmap
+    title: The roadmap to 2029 and 2031 (appendix)
+    heading: The work to the Article 105 dates, by owner
+    kind: appendix
+    minutes: 0
+    module: modules/ehds/primary-use-view.md
+    slide:
+      view: roadmap
+    talk_track: Only if asked what the roadmap looks like. Packages by due date, led by the client, the supplier or BC Platforms as integrator. No effort or cost estimates.
+
+  - id: categories
+    title: The six priority categories and their dates (appendix)
+    heading: The six priority categories and their dates
+    kind: appendix
+    minutes: 0
+    module: modules/ehds/primary-use-view.md
+    slide:
+      view: categories
+    talk_track: Only if asked which categories apply when. Each cites Annex I; the dates are those in Article 105.
+
+  - id: treatment-centre
+    title: The same patient at a treatment centre (appendix)
+    heading: The same patient at a treatment centre
+    kind: appendix
+    minutes: 0
+    module: modules/ehds/patient-summary-stage.md
+    slide:
+      stage: assemble
+      setting: treatment-centre
+      indication: nsclc
+    talk_track: For a treatment centre. Other problems arrive in the referral letter and wait for review; vaccinations are not held; the patient's questionnaire adds patient-provided data.
+
+  - id: sources
+    title: Where the record sits today (appendix)
+    heading: Where the record sits today
+    kind: appendix
+    minutes: 0
+    module: modules/ehds/patient-summary-stage.md
+    slide:
+      stage: sources
+      setting: hospital
+      indication: nsclc
+    talk_track: Only if asked what the raw records look like. Each system has its own identifier, codes and date format; the clinical note is free text.
+
+  - id: data-access-patterns
+    title: Data access patterns (appendix)
+    heading: The same data, reused for research
+    kind: appendix
+    minutes: 0
+    module: modules/network/access-patterns.md
+    slide:
+      pattern: federated-tre
+      you: true
+    talk_track: >-
+      Only if asked about secondary use of the same data. Synthetic data; "Your hospital" is a
+      stand-in. Secondary use is a separate, roadmap offering.
+
+  - id: evidence-returned
+    title: What comes back (appendix)
+    kind: appendix
+    minutes: 0
+    module: modules/network/evidence-returned.md
+    heading: What travels out, and what comes back
+    slide:
+      pattern: federated-analysis
+      you: true
+    talk_track: Only if asked what an analysis returns. Computed live on synthetic data; only aggregate tables leave.
+
+next_step:
+  description: A primary-use integration roadmap with your team
+  owners:
+    - BC Platforms integration lead (name TBD)
+    - Example City Hospital IT lead (name TBD)
+  date: TBD - agree in the meeting
+
+prep_checklist:
+  - Say early and often that Primary use is a roadmap offering
+  - Open /ehds/primary-use/sample and the patient summary walkthrough once; switch hospital and treatment centre
+  - Rehearse confirming the review items and showing the trail of one item on the deliver stage
+  - Know the four limits; never call anything EHDS compliant or the official exchange format
+  - Draft the account page from the leave-behind below
+
+leave_behind:
+  headline: Meeting the primary-use dates with the systems you already have
+  summary: >-
+    Example City Hospital must have patient summaries, electronic prescriptions and electronic
+    dispensations ready for the dates in Article 105, with imaging, results and discharge reports
+    to follow. We showed, on a fictional hospital and synthetic data, how a primary-use
+    integration roadmap sets out where each category stands across the hospital's systems, and how
+    a patient summary can be assembled from existing systems, checked and confirmed by a clinician.
+    Primary use is a planned offering from BC Platforms. We agreed that an integration roadmap with
+    the hospital's team is the next step.
+  next_steps:
+    - { action: "Proposal for a primary-use integration roadmap", owner: "BC Platforms integration lead", date: "TBD" }
+    - { action: "List the systems and suppliers that hold the six priority categories", owner: "Example City Hospital IT lead", date: "TBD" }

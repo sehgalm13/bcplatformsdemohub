@@ -61,7 +61,8 @@
               "medical-affairs",
               "partner-research",
               "partner-dpo",
-              "partner-it"
+              "partner-it",
+              "partner-clinical"
             ]
           }
         }
@@ -191,7 +192,8 @@
               "medical-affairs",
               "partner-research",
               "partner-dpo",
-              "partner-it"
+              "partner-it",
+              "partner-clinical"
             ]
           },
           "module": {
