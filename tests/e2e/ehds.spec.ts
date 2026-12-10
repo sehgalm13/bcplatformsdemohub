@@ -10,9 +10,9 @@ test("a BC expert runs a readiness engagement: create, track weeks, score a doma
   await page.waitForURL(/\/ehds\/engagements\/[a-z0-9]+$/);
   const url = page.url();
 
-  // A real engagement: nothing scored yet, and client links are blocked while the model is DRAFT.
+  // A real engagement: nothing scored yet, and publishing waits for the model review.
   await expect(page.getByTestId("engagement")).toContainText("0/44");
-  await expect(page.getByTestId("engagement")).toContainText("Client links and publishing open once the readiness model has been reviewed");
+  await expect(page.getByTestId("mode-banner")).toContainText("Publishing results opens once the readiness model has been reviewed");
 
   // Week tracker: mark the kick-off as done.
   await page.getByTestId("act-w1-kickoff-done").click();
@@ -138,16 +138,39 @@ test("client pre-assessment: a private link shown once, answered by role, shown 
   await ctx.close();
 });
 
-test("real engagements cannot send client links while the readiness model is DRAFT", async ({ page }) => {
+test("a new client engagement sends a pre-assessment link and receives the answers", async ({ page, browser }) => {
   await signIn(page);
   await page.goto("/ehds/engagements");
-  await page.getByLabel("Client", { exact: true }).fill(`E2E Readiness Gate ${Date.now().toString(36)}`);
+  const client = `E2E Readiness Pre ${Date.now().toString(36)}`;
+  await page.getByLabel("Client", { exact: true }).fill(client);
   await page.getByLabel("Engagement lead").fill("E2E lead");
   await page.getByRole("button", { name: "Create client engagement" }).click();
   await page.waitForURL(/\/ehds\/engagements\/[a-z0-9]+$/);
+  const engagementUrl = page.url();
+
+  // Send: create the link, then copy it or open an email with it.
   await page.getByTestId("engagement-tab-pre").click();
-  await expect(page.getByTestId("pre-blocked")).toContainText("DRAFT");
-  await expect(page.getByTestId("create-prelink")).toHaveCount(0);
+  await page.getByTestId("create-prelink").click();
+  const url = (await page.getByTestId("new-prelink").locator(".link-box").innerText()).trim();
+  expect(url).toMatch(/\/q\/[A-Za-z0-9_-]{43}$/);
+  const mail = await page.getByTestId("email-prelink").getAttribute("href");
+  expect(mail).toMatch(/^mailto:\?subject=/);
+  expect(decodeURIComponent(mail!)).toContain(url);
+  expect(decodeURIComponent(mail!)).toContain(client);
+
+  // Receive: a staff member answers.
+  const ctx = await browser.newContext();
+  const staff = await ctx.newPage();
+  await staff.goto(new URL(url).pathname);
+  await staff.getByTestId("pre-role").selectOption("it");
+  await staff.getByTestId("pre-q-gov-owner").getByLabel("Planned").check();
+  await staff.getByTestId("pre-submit").click();
+  await expect(staff.getByTestId("pre-thanks")).toBeVisible();
+  await ctx.close();
+
+  await page.goto(`${engagementUrl}?tab=pre`);
+  await expect(page.getByTestId("pre-tab").locator("h3").first()).toContainText("1 response");
+  await expect(page.getByTestId("prelinks")).toContainText("Active");
 });
 
 test("readiness report: printable, client-facing content only, with the cited regulation text", async ({ page }) => {

@@ -125,10 +125,10 @@ export function engagementResults(c: EhdsContent, e: LoadedEngagement) {
   };
 }
 
-/** Real engagements may not send client links or publish results while the model is DRAFT. */
-export function clientFacingBlocked(c: EhdsContent, e: { demoKey: string | null }): string | null {
+/** Real engagements may not publish results while the model is DRAFT. Pre-assessment links are always allowed. */
+export function publishBlocked(c: EhdsContent, e: { demoKey: string | null }): string | null {
   if (e.demoKey) return null;
-  return c.model.status === "draft" ? "The readiness model is DRAFT. A BC Platforms EHDS expert must review it before client links or published results can be used with a real client." : null;
+  return c.model.status === "draft" ? "The readiness model is DRAFT. A BC Platforms EHDS expert must review it before results can be published to a real client." : null;
 }
 
 // ---------- outputs: publishing and the client-facing view ----------
@@ -138,7 +138,7 @@ export const PUBLISHABLE_STATUSES = ["week5", "closed"];
 /** Why the results cannot be published yet (empty when they can). */
 export function publishIssues(c: EhdsContent, e: LoadedEngagement, otherAccounts: string[]): string[] {
   const issues: string[] = [];
-  const blocked = clientFacingBlocked(c, e);
+  const blocked = publishBlocked(c, e);
   if (blocked) issues.push(blocked);
   if (!PUBLISHABLE_STATUSES.includes(e.status)) issues.push("Results can be published from week 5 (readout) onwards.");
   const r = engagementResults(c, e);
@@ -171,7 +171,7 @@ export async function publicReadiness(engagementId: string): Promise<PublicReadi
   const e = await loadEngagement(engagementId);
   if (!e) return null;
   const c = getEhds();
-  if (clientFacingBlocked(c, e) || !PUBLISHABLE_STATUSES.includes(e.status)) return null;
+  if (publishBlocked(c, e) || !PUBLISHABLE_STATUSES.includes(e.status)) return null;
   const r = engagementResults(c, e);
   const refLabel = new Map(c.regulation.excerpts.map((x) => [x.id, x.source === "aiact" ? `AI Act ${x.ref}` : x.ref]));
   const horizonLabel = new Map(c.model.horizons.map((h) => [h.id, h.label]));

@@ -267,7 +267,7 @@ export function checkEhds(c: EhdsContent): Issue[] {
     issues.push({
       level: "warning",
       rule: "ehds-review",
-      message: "The readiness model is DRAFT: a BC Platforms EHDS expert must review it before real engagements can send client links or publish results.",
+      message: "The readiness model is DRAFT: a BC Platforms EHDS expert must review it before real engagements can publish results.",
       file: "content/ehds/readiness-model.yaml",
     });
   return issues;

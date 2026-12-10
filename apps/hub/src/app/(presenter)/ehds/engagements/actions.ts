@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getEhds } from "@/lib/ehds";
-import { STATUSES, clientFacingBlocked, loadEngagement, publishIssues, resetDemoEngagement } from "@/lib/readiness";
+import { STATUSES, loadEngagement, publishIssues, resetDemoEngagement } from "@/lib/readiness";
 import { requireAdmin, requirePresenter } from "@/lib/session";
 import { newLinkToken } from "@/lib/tokens";
 
@@ -164,8 +164,6 @@ export async function createPreLink(_prev: PreLinkState, f: FormData): Promise<P
   const id = str(f, "id");
   const e = await db.readinessEngagement.findUnique({ where: { id }, select: { id: true, demoKey: true, status: true } });
   if (!e) return { error: "Engagement not found." };
-  const blocked = clientFacingBlocked(getEhds(), e);
-  if (blocked) return { error: blocked };
   if (e.status === "closed") return { error: "The engagement is closed." };
   const days = Number(str(f, "days") || 30);
   if (!Number.isInteger(days) || days < 1 || days > 60) return { error: "Choose between 1 and 60 days." };

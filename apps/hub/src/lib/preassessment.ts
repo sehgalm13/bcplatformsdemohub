@@ -2,7 +2,6 @@ import "server-only";
 import { PRE_RESPONSES_PER_LINK, validatePreSubmission } from "@demo-hub/content";
 import { db } from "./db";
 import { getEhds } from "./ehds";
-import { clientFacingBlocked } from "./readiness";
 import { hashToken, isWellFormedToken } from "./tokens";
 
 /**
@@ -19,7 +18,7 @@ export async function resolvePreLink(raw: string, logView: boolean): Promise<Pre
     include: { engagement: { select: { id: true, demoKey: true, status: true, account: { select: { name: true } } } } },
   });
   if (!link) return null;
-  const blocked = clientFacingBlocked(getEhds(), link.engagement) !== null || link.engagement.status === "closed";
+  const blocked = link.engagement.status === "closed";
   const outcome = link.revokedAt ? "revoked" : link.expiresAt < new Date() ? "expired" : blocked ? "rejected" : "view";
   if (logView || outcome !== "view") await db.preAssessmentLog.create({ data: { linkId: link.id, outcome } });
   if (outcome !== "view") return null;

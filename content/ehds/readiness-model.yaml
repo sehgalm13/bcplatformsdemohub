@@ -2,8 +2,8 @@
 #
 # The EHDS Readiness Assessment model: BC Platforms' own assessment framework.
 #
-# STATUS: draft. Written as a starting point; a BC Platforms EHDS expert must review it before it
-# is used with a real client. While `status: draft`, the hub blocks client links and publishing
+# STATUS: draft. Written as a starting point; a BC Platforms EHDS expert must review it before
+# results are published to a real client. While `status: draft`, the hub blocks publishing results
 # for real engagements (the demo engagement is exempt), and content:validate warns.
 #
 # Rules:

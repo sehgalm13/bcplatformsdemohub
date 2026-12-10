@@ -7,7 +7,7 @@ import { RoadmapBoard, fmtDate } from "@/components/ehds/RoadmapBoard";
 import { getContent } from "@/lib/content";
 import { db } from "@/lib/db";
 import { excerptMap, getEhds } from "@/lib/ehds";
-import { STATUSES, STATUS_LABEL, clientFacingBlocked, currentWeek, engagementResults, loadEngagement, publishIssues, type EngagementStatus } from "@/lib/readiness";
+import { STATUSES, STATUS_LABEL, currentWeek, publishBlocked, engagementResults, loadEngagement, publishIssues, type EngagementStatus } from "@/lib/readiness";
 import { currentPresenter, requirePresenter } from "@/lib/session";
 import { publishResults, resetDemo, revokePreLink, saveDomain, setActivity, setHorizon, unpublishResults, updateEngagement } from "../actions";
 import { PreLinkCreator } from "./PreLinkCreator";
@@ -35,7 +35,7 @@ export default async function EngagementPage({ params, searchParams }: { params:
   const r = engagementResults(c, e);
   const tab = TABS.find((t) => t.id === q.tab)?.id ?? "overview";
   const week = currentWeek(e.status);
-  const blocked = clientFacingBlocked(c, e);
+  const blocked = publishBlocked(c, e);
   const groupOf = (domainId: string) => c.model.domains.find((d) => d.id === domainId)?.group;
   // Client-facing text must not name other clients.
   const otherAccounts = (await db.account.findMany({ select: { name: true } })).map((a) => a.name).filter((n) => n !== e.account.name);
@@ -64,7 +64,7 @@ export default async function EngagementPage({ params, searchParams }: { params:
           <strong>Client engagement: real client work.</strong>
           <span>
             Evidence, internal notes and staff answers stay internal. Nothing reaches the client unless you publish it.
-            {blocked && " Client links and publishing open once the readiness model has been reviewed by a BC Platforms EHDS expert."}
+            {blocked && " Publishing results opens once the readiness model has been reviewed by a BC Platforms EHDS expert."}
           </span>
         </div>
       )}
@@ -265,7 +265,13 @@ export default async function EngagementPage({ params, searchParams }: { params:
             expiring link. They choose their role; no names are collected. Answers appear in Scoring as &ldquo;self-assessed&rdquo;, next to the
             expert scores, and are never mixed into them.
           </p>
-          {blocked ? <p className="eh-draft" data-testid="pre-blocked">{blocked}</p> : <PreLinkCreator engagementId={e.id} />}
+          {e.status === "closed" ? (
+            <p className="muted" data-testid="pre-blocked">
+              The engagement is closed: no new links.
+            </p>
+          ) : (
+            <PreLinkCreator engagementId={e.id} organisation={e.account.name} />
+          )}
           {e.links.length > 0 && (
             <table className="ev-table eh-links" data-testid="prelinks">
               <thead>
