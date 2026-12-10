@@ -7,7 +7,7 @@ import { RoadmapBoard, fmtDate } from "@/components/ehds/RoadmapBoard";
 import { getContent } from "@/lib/content";
 import { db } from "@/lib/db";
 import { excerptMap, getEhds } from "@/lib/ehds";
-import { STATUSES, STATUS_LABEL, currentWeek, publishBlocked, engagementResults, loadEngagement, publishIssues, type EngagementStatus } from "@/lib/readiness";
+import { STATUSES, STATUS_LABEL, currentWeek, ensureDemoEngagement, publishBlocked, engagementResults, loadEngagement, publishIssues, type EngagementStatus } from "@/lib/readiness";
 import { currentPresenter, requirePresenter } from "@/lib/session";
 import { publishResults, resetDemo, revokePreLink, saveDomain, setActivity, setHorizon, unpublishResults, updateEngagement } from "../actions";
 import { PreLinkCreator } from "./PreLinkCreator";
@@ -15,11 +15,12 @@ import { LinkCreator } from "../../../accounts/[id]/LinkCreator";
 
 export const dynamic = "force-dynamic";
 
+// Pre-assessment first: it is sent in week 1, before the expert work begins.
 const TABS = [
+  { id: "pre", label: "Pre-assessment" },
   { id: "overview", label: "Overview" },
   { id: "scoring", label: "Scoring" },
   { id: "results", label: "Results and roadmap" },
-  { id: "pre", label: "Pre-assessment" },
   { id: "report", label: "Report and publishing" },
 ] as const;
 
@@ -28,6 +29,8 @@ export default async function EngagementPage({ params, searchParams }: { params:
   const me = await currentPresenter();
   const { id } = await params;
   const q = await searchParams;
+  // The sample's locked header follows the YAML.
+  if (await db.readinessEngagement.count({ where: { id, demoKey: { not: null } } })) await ensureDemoEngagement();
   const e = await loadEngagement(id);
   if (!e) notFound();
   const c = getEhds();
@@ -74,6 +77,7 @@ export default async function EngagementPage({ params, searchParams }: { params:
         </div>
         <form action={updateEngagement} className="eh-eng-form">
           <input type="hidden" name="id" value={e.id} />
+          <fieldset disabled={!!e.demoKey} className="eh-eng-fields" data-testid="engagement-header-form">
           <label>
             Status
             <select name="status" defaultValue={e.status} data-testid="engagement-status">
@@ -95,6 +99,7 @@ export default async function EngagementPage({ params, searchParams }: { params:
           <button type="submit" className="secondary">
             Save
           </button>
+          </fieldset>
         </form>
       </div>
       {q.saved && tab !== "report" && (
@@ -265,7 +270,7 @@ export default async function EngagementPage({ params, searchParams }: { params:
             expiring link. They choose their role; no names are collected. Answers appear in Scoring as &ldquo;self-assessed&rdquo;, next to the
             expert scores, and are never mixed into them.
           </p>
-          {e.status === "closed" ? (
+          {e.status === "closed" && !e.demoKey ? (
             <p className="muted" data-testid="pre-blocked">
               The engagement is closed: no new links.
             </p>

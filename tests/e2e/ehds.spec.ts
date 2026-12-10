@@ -267,6 +267,13 @@ test("the sample engagement and client engagements are clearly separate", async 
   await expect(page.getByTestId("engagement")).toHaveAttribute("data-mode", "sample");
   await expect(page.getByTestId("mode-banner")).toContainText("Sample engagement for demos");
   await expect(page.getByTestId("getting-started")).toHaveCount(0);
+  // The sample is a closed engagement: its header is shown but cannot be changed.
+  await expect(page.getByTestId("engagement-status")).toHaveValue("closed");
+  await expect(page.getByTestId("engagement-status")).toBeDisabled();
+  await expect(page.getByTestId("engagement-header-form").getByLabel("Lead")).toBeDisabled();
+  await expect(page.getByTestId("engagement-header-form").getByRole("button", { name: "Save" })).toBeDisabled();
+  // Pre-assessment is the first tab.
+  await expect(page.getByRole("navigation", { name: "Engagement" }).getByRole("link").first()).toHaveText("Pre-assessment");
   await page.getByTestId("engagement-tab-pre").click();
   await expect(page.getByTestId("create-prelink")).toBeDisabled();
   await expect(page.getByTestId("prelink-off")).toContainText("Off for this demo engagement");
@@ -279,6 +286,8 @@ test("the sample engagement and client engagements are clearly separate", async 
   await expect(page.getByTestId("engagement")).toHaveAttribute("data-mode", "client");
   await expect(page.getByTestId("mode-banner")).toContainText("Client engagement: real client work");
   await expect(page.getByTestId("getting-started")).toBeVisible();
+  await expect(page.getByTestId("engagement-status")).toBeEnabled();
+  await expect(page.getByRole("navigation", { name: "Engagement" }).getByRole("link").first()).toHaveText("Pre-assessment");
   await page.goto("/ehds/engagements");
   await expect(page.getByTestId("client-engagements")).toContainText("E2E Readiness Mode");
 });

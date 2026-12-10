@@ -1306,3 +1306,5 @@ body:has(.eh) > main { max-width: 1280px; }
 .eh-eng-head { margin-bottom: var(--bc-space-4); }
 .eh-send { display: flex; gap: 8px; margin: 8px 0 0; }
 .eh-prelink button:disabled, .eh-prelink select:disabled { opacity: 0.5; cursor: not-allowed; }
+.eh-eng-fields { display: contents; border: 0; margin: 0; padding: 0; }
+.eh-eng-fields:disabled select, .eh-eng-fields:disabled input, .eh-eng-fields:disabled button { opacity: 0.5; cursor: not-allowed; }

@@ -41,8 +41,15 @@ export const DEMO_KEY = "sample";
 
 /** The sample engagement exists in every database (production included); created from YAML on first use. */
 export async function ensureDemoEngagement(): Promise<string> {
-  const found = await db.readinessEngagement.findUnique({ where: { demoKey: DEMO_KEY }, select: { id: true } });
-  if (found) return found.id;
+  const found = await db.readinessEngagement.findUnique({ where: { demoKey: DEMO_KEY }, select: { id: true, status: true, startDate: true, leadExpert: true } });
+  if (found) {
+    // The sample's header is locked in the hub; keep it in line with the YAML (also after content changes).
+    const d = getEhds().demo;
+    const start = new Date(`${d.start_date}T00:00:00Z`);
+    if (found.status !== d.status || found.startDate.getTime() !== start.getTime() || found.leadExpert !== d.lead_expert)
+      await db.readinessEngagement.update({ where: { id: found.id }, data: { status: d.status, startDate: start, leadExpert: d.lead_expert } });
+    return found.id;
+  }
   try {
     return await seedDemo(getEhds(), "system");
   } catch (e) {

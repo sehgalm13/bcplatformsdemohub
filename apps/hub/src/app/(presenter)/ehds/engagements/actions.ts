@@ -53,7 +53,8 @@ export async function createEngagement(f: FormData) {
 export async function updateEngagement(f: FormData) {
   await requirePresenter();
   const id = str(f, "id");
-  await engagementOr404(id);
+  const found = await engagementOr404(id);
+  if (found.demoKey) redirect(back(id, "error=input"));
   const input = z
     .object({ status: z.enum(STATUSES), leadExpert: z.string().min(1).max(120), startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) })
     .safeParse({ status: str(f, "status"), leadExpert: str(f, "leadExpert"), startDate: str(f, "startDate") });
