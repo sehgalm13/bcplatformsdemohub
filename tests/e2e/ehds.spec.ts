@@ -76,7 +76,7 @@ test("the sample engagement is complete, and only admins can reset it", async ({
   await admin.getByRole("button", { name: "Reset the sample engagement" }).click();
   await admin.waitForURL(/saved=reset/);
   await expect(admin.getByTestId("engagement")).toContainText("44/44");
-  await expect(admin.getByTestId("mode-banner")).toContainText("Sample engagement for demos");
+  await expect(admin.getByTestId("engagement-title")).toHaveText("Sample engagement for demos");
   await ctx.close();
 });
 
@@ -265,7 +265,8 @@ test("the sample engagement and client engagements are clearly separate", async 
   await page.goto("/ehds/engagements");
   await page.getByTestId("open-sample").click();
   await expect(page.getByTestId("engagement")).toHaveAttribute("data-mode", "sample");
-  await expect(page.getByTestId("mode-banner")).toContainText("Sample engagement for demos");
+  await expect(page.getByTestId("engagement-title")).toHaveText("Sample engagement for demos");
+  await expect(page.getByTestId("mode-banner")).toHaveCount(0);
   await expect(page.getByTestId("getting-started")).toHaveCount(0);
   // The sample is a closed engagement: its header is shown but cannot be changed.
   await expect(page.getByTestId("engagement-status")).toHaveValue("closed");

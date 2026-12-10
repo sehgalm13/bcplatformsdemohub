@@ -55,14 +55,7 @@ export default async function EngagementPage({ params, searchParams }: { params:
           <Link href="/ehds/engagements">Client engagements</Link>
         )}
       </p>
-      {e.demoKey ? (
-        <div className="eh-mode-banner eh-mode-sample" role="note" data-testid="mode-banner">
-          <strong>Sample engagement for demos.</strong>
-          <span>
-            Changes are shared with every presenter; an admin can reset it. For real work, <Link href="/ehds/engagements#new">start a client engagement</Link>.
-          </span>
-        </div>
-      ) : (
+      {!e.demoKey && (
         <div className="eh-mode-banner eh-mode-client" role="note" data-testid="mode-banner">
           <strong>Client engagement: real client work.</strong>
           <span>
@@ -73,7 +66,7 @@ export default async function EngagementPage({ params, searchParams }: { params:
       )}
       <div className="eh-eng-head">
         <div>
-          <h1>{e.account.name}</h1>
+          <h1 data-testid="engagement-title">{e.demoKey ? "Sample engagement for demos" : e.account.name}</h1>
         </div>
         <form action={updateEngagement} className="eh-eng-form">
           <input type="hidden" name="id" value={e.id} />
