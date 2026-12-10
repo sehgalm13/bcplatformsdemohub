@@ -1,0 +1,182 @@
+# yaml-language-server: $schema=../schemas/ehds-primary-use.schema.json
+#
+# EHDS Primary use (ROADMAP offering): BC Platforms as systems integrator for hospitals and
+# treatment centres, and the integration roadmap tool (/ehds/primary-use/roadmaps).
+#
+# Rules:
+# - Primary use is a roadmap offering: nothing here is available today; say so wherever it is shown.
+# - Never state what the law requires in our own words: cite regulation excerpts by id
+#   (content/ehds/regulation.yaml). Dates come from Article 105.
+# - No durations, costs, supplier names or certifications. The sample roadmap is fictional.
+
+offering:
+  status: roadmap
+  summary: >-
+    A planned offering for hospitals and treatment centres. As systems integrator, BC Platforms
+    would connect the systems a client already has (electronic health record, laboratory, imaging,
+    pharmacy and others), close the data gaps for the six priority categories, test the result and
+    run it, so the client can meet the dates in Article 105. It would not replace the electronic
+    health record.
+  role:
+    - { title: Assess, text: "Inventory the client's systems and show where each priority category stands." }
+    - { title: Integrate, text: "Connect the systems, structure and code the data, and prepare it for exchange." }
+    - { title: Test, text: "Test with synthetic patients before any real data moves." }
+    - { title: Run, text: "Monitor the integrations and keep them current as specifications change." }
+  packages:
+    - { title: Assess, text: "An integration roadmap for every priority category, built with the client's team." }
+    - { title: 2029 package, text: "Patient summaries, electronic prescriptions and electronic dispensations." }
+    - { title: 2031 package, text: "Medical imaging studies and reports, medical test results and discharge reports." }
+    - { title: Run, text: "Ongoing monitoring of the integrations and data quality." }
+  not_shown:
+    - Real systems, suppliers or national services. The sample is fictional and the walkthrough uses synthetic data.
+    - The European electronic health record exchange format. Its technical specifications are set by implementing acts (Article 15(1)).
+    - Effort, timelines or costs. These are agreed per client.
+
+# The six priority categories (Article 14(1)), with their Annex I text and dates (Article 105).
+categories:
+  - { id: patient-summaries, name: Patient summaries, short: Patient summary, annex: ehds-annex1-ps, due: "2029-03-26" }
+  - { id: e-prescriptions, name: Electronic prescriptions, short: e-Prescriptions, annex: ehds-annex1-ep, due: "2029-03-26" }
+  - { id: e-dispensations, name: Electronic dispensations, short: e-Dispensations, annex: ehds-annex1-ed, due: "2029-03-26" }
+  - { id: imaging, name: Medical imaging studies and related imaging reports, short: Imaging, annex: ehds-annex1-mi, due: "2031-03-26" }
+  - { id: test-results, name: "Medical test results, including laboratory and other diagnostic results and related reports", short: Test results, annex: ehds-annex1-tr, due: "2031-03-26" }
+  - { id: discharge-reports, name: Discharge reports, short: Discharge reports, annex: ehds-annex1-dr, due: "2031-03-26" }
+due_ref: ehds-a105
+
+# Where a system stands for one category. A category's status is its lowest level across the
+# systems that hold it (the bottleneck).
+levels:
+  - { level: 0, name: Not electronic, text: "Held on paper or scanned, or not recorded." }
+  - { level: 1, name: "Electronic, local format", text: "Registered electronically, in the system's own codes and structure." }
+  - { level: 2, name: Structured and coded, text: "Structured fields and standard codes, ready to map to the exchange format." }
+  - { level: 3, name: Connected for exchange, text: "Issued to the national services for exchange and patient access." }
+
+owners:
+  - { id: client, name: Client team }
+  - { id: supplier, name: System supplier }
+  - { id: bc, name: BC Platforms (integration) }
+  - { id: national, name: National digital health authority }
+
+# The work that moves a category up one level, and the other packages the roadmap adds.
+steps:
+  - id: register
+    from: 0
+    title: Register electronically
+    text: Register the data electronically in a system, so it can be exchanged later.
+    owners: [client, supplier]
+    refs: [ehds-a13-1]
+  - id: code
+    from: 1
+    title: Structure and code
+    text: Map the data to structured fields and standard codes, ready for the exchange format's datasets and coding systems.
+    owners: [bc, supplier]
+    refs: [ehds-a15-1]
+  - id: connect
+    from: 2
+    title: Connect for exchange and patient access
+    text: Issue the data in the exchange format to the national services, and make it available to patients.
+    owners: [bc, national]
+    refs: [ehds-a15-4, ehds-a23-3, ehds-a3-1]
+  - id: supplier
+    title: Align the supplier
+    text: Agree with the supplier how and when the system will support the EHDS requirements for EHR systems.
+    owners: [client, bc]
+    refs: [ehds-a25-1, ehds-a105]
+  - id: unheld
+    title: Decide where it is registered
+    text: No system holds this category yet. Decide which system will register it.
+    owners: [client, bc]
+    refs: [ehds-a13-1, ehds-a14-1]
+  - id: assess
+    title: Assess
+    text: Find out how this system holds the category before planning the work.
+    owners: [bc, client]
+    refs: []
+
+supplier_statuses:
+  - { id: confirmed, name: EHDS plans confirmed }
+  - { id: in-discussion, name: In discussion }
+  - { id: unknown, name: Not known }
+
+# System kinds, with the categories each typically holds.
+kinds:
+  - { id: ehr, name: Electronic health record, categories: [patient-summaries, discharge-reports] }
+  - { id: lab, name: Laboratory information system, categories: [test-results] }
+  - { id: imaging, name: "Imaging system (PACS/RIS)", categories: [imaging] }
+  - { id: pharmacy, name: Pharmacy system, categories: [e-dispensations] }
+  - { id: prescribing, name: Prescribing system, categories: [e-prescriptions] }
+  - { id: letters, name: Clinical letters and documents, categories: [discharge-reports] }
+  - { id: specialist, name: Specialist clinical system, categories: [patient-summaries, discharge-reports, test-results] }
+  - { id: lab-portal, name: External laboratory portal, categories: [test-results] }
+  - { id: imaging-external, name: External imaging reports, categories: [imaging] }
+  - { id: other, name: Other system, categories: [] }
+
+settings:
+  - id: hospital
+    name: Hospital
+    systems: [ehr, lab, imaging, pharmacy, prescribing, letters]
+    not_applicable: []
+  - id: treatment-centre
+    name: Treatment centre
+    systems: [specialist, prescribing, lab-portal, imaging-external]
+    # Change this if the centre dispenses medicines itself.
+    not_applicable: [e-dispensations]
+
+# The fictional sample roadmap, consistent with the readiness sample
+# (content/ehds/demo-engagement.yaml: imaging reports partly electronic, no patient summary
+# yet, EHR supplier roadmap silent on EHDS).
+sample:
+  account: Example Regional Hospital (fictional)
+  setting: hospital
+  lead: BC Platforms integration lead (sample)
+  systems:
+    - key: ehr
+      kind: ehr
+      name: Electronic health record
+      supplier: EHR supplier (fictional)
+      supplier_status: unknown
+      levels: { patient-summaries: 1, discharge-reports: 2 }
+      notes: Supplier roadmap does not yet mention EHDS.
+    - key: lab
+      kind: lab
+      name: Laboratory information system
+      supplier: Laboratory system supplier (fictional)
+      supplier_status: confirmed
+      levels: { test-results: 2 }
+    - key: pacs
+      kind: imaging
+      name: Imaging system (PACS/RIS)
+      supplier: Imaging system supplier (fictional)
+      supplier_status: in-discussion
+      levels: { imaging: 1 }
+      notes: Reports are electronic; some older studies are scanned.
+    - key: scans
+      kind: letters
+      name: Scanned imaging report archive
+      supplier: Document system supplier (fictional)
+      supplier_status: unknown
+      levels: { imaging: 0 }
+      notes: Imaging reports before the PACS upgrade are scanned images.
+    - key: pharmacy
+      kind: pharmacy
+      name: Hospital pharmacy system
+      supplier: Pharmacy system supplier (fictional)
+      supplier_status: confirmed
+      levels: { e-dispensations: 2 }
+    - key: prescribing
+      kind: prescribing
+      name: Prescribing module
+      supplier: EHR supplier (fictional)
+      supplier_status: confirmed
+      levels: { e-prescriptions: 3 }
+      notes: Connected to the national e-prescription service.
+    - key: oncology
+      kind: specialist
+      name: Oncology clinical system
+      supplier: Oncology system supplier (fictional)
+      supplier_status: unknown
+      levels: { test-results: 1, discharge-reports: 1, patient-summaries: null }
+  # Package status by key: <step>:<system key>, or unheld:<category>.
+  progress:
+    supplier:ehr: in-progress
+    code:pacs: in-progress
+    register:scans: in-progress

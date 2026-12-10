@@ -12,4 +12,6 @@ To rebuild after adding an excerpt:
 2. Convert each to plain text, one paragraph per line (strip tags, collapse spaces).
 3. `python3 scripts/ehds/build-regulation.py <ehds.txt> <aiact.txt> content/ehds/regulation.yaml`
 
+Annex I is read from its table: one excerpt per priority category (`ehds-annex1-*`).
+
 Cross-check new excerpts against the Official Journal PDF (OJ L, 2025/327, 5.3.2025) before committing.

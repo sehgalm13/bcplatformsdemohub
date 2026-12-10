@@ -76,6 +76,41 @@ excerpts:
     (e) medical test results, including laboratory and other diagnostic results and related reports; and
 
     (f) discharge reports.'
+- id: ehds-a15-1
+  source: ehds
+  ref: Article 15(1)
+  title: European electronic health record exchange format
+  text: '1. By 26 March 2027, the Commission shall, by means of implementing acts, lay down the technical specifications for the priority categories of personal electronic health data referred to in Article 14(1), setting out the European electronic health record exchange format. Such format shall be commonly used, machine-readable and allow transmission of personal electronic health data between different software applications, devices and healthcare providers. Such format shall support transmission of structured and unstructured health data and shall include the following elements:
+
+    (a) harmonised datasets containing electronic health data and defining structures, such as data fields and data groups for the representation of clinical content and other parts of the electronic health data;
+
+    (b) coding systems and values to be used in datasets containing electronic health data;
+
+    (c) technical interoperability specifications for the exchange of electronic health data, including its content representation, standards and profiles.
+
+    The implementing acts referred to in the first subparagraph of this paragraph shall be adopted in accordance with the examination procedure referred to in Article 98(2).'
+- id: ehds-a15-4
+  source: ehds
+  ref: Article 15(4)
+  title: European electronic health record exchange format
+  text: 4. Member States shall ensure that the priority categories of personal electronic health data referred to in Article 14 are issued in the European electronic health record exchange format referred to in paragraph 1 of this Article. Where such data are transmitted by automated means for primary use, the receiving provider shall accept the format of the data and be able to read them.
+- id: ehds-a23-2
+  source: ehds
+  ref: Article 23(2)
+  title: MyHealth@EU
+  text: 2. Each Member State shall designate one national contact point for digital health, as an organisational and technical gateway for the provision of services linked to the cross-border exchange of personal electronic health data in the context of primary use. […]
+- id: ehds-a23-3
+  source: ehds
+  ref: Article 23(3)
+  title: MyHealth@EU
+  text: '3. Each national contact point for digital health shall enable the exchange of the personal electronic health data referred to in Article 14(1) with national contact points for digital health in other Member States through MyHealth@EU. That exchange shall be based on the European electronic health record exchange format.
+
+    […]'
+- id: ehds-a25-1
+  source: ehds
+  ref: Article 25(1)
+  title: Harmonised software components of EHR systems
+  text: 1. EHR systems shall include a European interoperability software component for EHR systems and a European logging software component for EHR systems (the ‘harmonised software components of EHR systems’), in accordance with the provisions laid down in this Chapter.
 - id: ehds-a50-1
   source: ehds
   ref: Article 50(1)
@@ -259,3 +294,81 @@ excerpts:
     (b) Chapter III Section 4, Chapter V, Chapter VII and Chapter XII and Article 78 shall apply from 2 August 2025, with the exception of Article 101;
 
     (c) Article 6(1) and the corresponding obligations in this Regulation shall apply from 2 August 2027.'
+- id: ehds-annex1-ps
+  source: ehds
+  ref: Annex I, point 1
+  title: Main characteristics of priority categories of personal electronic health data for primary use
+  text: 'Patient summaries
+
+    Electronic health data that include significant clinical facts related to an identified natural person and that are essential for the provision of safe and efficient healthcare to that person. The following information is part of a patient summary:
+
+    1. Personal details.
+
+    2. Contact information.
+
+    3. Information on insurance.
+
+    4. Allergies.
+
+    5. Medical alerts.
+
+    6. Vaccination/prophylaxis information, possibly in the form of a vaccination card.
+
+    7. Current, resolved, closed or inactive problems, including in an international classification coding.
+
+    8. Textual information related to medical history.
+
+    9. Medical devices and implants.
+
+    10. Medical or care procedures.
+
+    11. Functional status.
+
+    12. Current and relevant past medicines.
+
+    13. Social history observations related to health.
+
+    14. Pregnancy history.
+
+    15. Patient-provided data.
+
+    16. Observation results pertaining to the health condition.
+
+    17. Plan of care.
+
+    18. Information on a rare disease, such as details about the impact or characteristics of the disease.'
+- id: ehds-annex1-ep
+  source: ehds
+  ref: Annex I, point 2
+  title: Main characteristics of priority categories of personal electronic health data for primary use
+  text: 'Electronic prescriptions
+
+    Electronic health data constituting a prescription for a medicinal product as defined in Article 3, point (k), of Directive 2011/24/EU.'
+- id: ehds-annex1-ed
+  source: ehds
+  ref: Annex I, point 3
+  title: Main characteristics of priority categories of personal electronic health data for primary use
+  text: 'Electronic dispensations
+
+    Information on the supply of a medicinal product to a natural person by a pharmacy based on an electronic prescription.'
+- id: ehds-annex1-mi
+  source: ehds
+  ref: Annex I, point 4
+  title: Main characteristics of priority categories of personal electronic health data for primary use
+  text: 'Medical imaging studies and related imaging reports
+
+    Electronic health data related to the use of or produced by technologies that are used to view the human body in order to prevent, diagnose, monitor or treat medical conditions.'
+- id: ehds-annex1-tr
+  source: ehds
+  ref: Annex I, point 5
+  title: Main characteristics of priority categories of personal electronic health data for primary use
+  text: 'Medical test results, including laboratory and other diagnostic results and related reports
+
+    Electronic health data representing results of studies performed in particular through in vitro diagnostics such as clinical biochemistry, haematology, transfusion medicine, microbiology, immunology and others, and including, where relevant, reports supporting the interpretation of the results.'
+- id: ehds-annex1-dr
+  source: ehds
+  ref: Annex I, point 6
+  title: Main characteristics of priority categories of personal electronic health data for primary use
+  text: 'Discharge reports
+
+    Electronic health data related to a healthcare encounter or episode of care and including essential information about admission, treatment and discharge of a natural person.'

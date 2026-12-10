@@ -39,9 +39,11 @@ offerings:
     name: Primary use
     status: roadmap
     summary: >-
-      A planned solution for primary use of health data. Its scope is being defined; nothing about
-      it is available today.
-    refs: [ehds-def-primary-use, ehds-a3-1, ehds-a14-1]
+      A planned offering for hospitals and treatment centres, with BC Platforms as systems
+      integrator for the six priority categories. Nothing about it is available today; the hub
+      shows an integration roadmap tool and an illustrative patient summary walkthrough.
+    href: /ehds/primary-use
+    refs: [ehds-def-primary-use, ehds-a14-1, ehds-a105]
   - id: secondary-use
     name: Secondary use
     status: roadmap

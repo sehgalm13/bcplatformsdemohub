@@ -52,6 +52,12 @@ add('ehds-def-data-quality-label', E, 'Article 2(2), point (aa)', defn('‘data 
 add('ehds-a3-1', E, 'Article 3(1)', para(ehds, 3, 1), 3, ehds)
 add('ehds-a13-1', E, 'Article 13(1)', para(ehds, 13, 1), 13, ehds)
 add('ehds-a14-1', E, 'Article 14(1)', para(ehds, 14, 1, upto=7), 14, ehds)
+add('ehds-a15-1', E, 'Article 15(1)', para(ehds, 15, 1), 15, ehds)
+add('ehds-a15-4', E, 'Article 15(4)', para(ehds, 15, 4), 15, ehds)
+a23_2 = para(ehds, 23, 2)
+add('ehds-a23-2', E, 'Article 23(2)', a23_2[:a23_2.index('primary use.') + len('primary use.')] + ' […]', 23, ehds)
+add('ehds-a23-3', E, 'Article 23(3)', para(ehds, 23, 3).split('\n')[0] + '\n[…]', 23, ehds)
+add('ehds-a25-1', E, 'Article 25(1)', para(ehds, 25, 1), 25, ehds)
 add('ehds-a50-1', E, 'Article 50(1)', para(ehds, 50, 1), 50, ehds)
 a51 = para(ehds, 51, 1).split('\n')
 add('ehds-a51-1', E, 'Article 51(1)', '\n'.join(a51[:2]) + '\n[…]', 51, ehds)
@@ -81,6 +87,23 @@ add('ehds-a105', E, 'Article 105', '\n'.join(join(a105[1:a105.index('This Regula
 add('aiact-a4', A, 'Article 4', '\n'.join(article(ai, 4)), 4, ai)
 a113 = article(ai, 113)
 add('aiact-a113', A, 'Article 113', '\n'.join(join(a113[1:a113.index('This Regulation shall be binding in its entirety and directly applicable in all Member States.')])), 113, ai)
+
+# Annex I: one excerpt per priority category (the patient summary row lists its 18 parts).
+annex = ehds[ehds.index('ANNEX I'):ehds.index('ANNEX II')]
+annex_title = annex[1]
+body = annex[4:]  # after the title and the two column headings
+starts = [i for i, l in enumerate(body) if re.fullmatch(r'[1-6]\.', l) and i + 1 < len(body) and not re.fullmatch(r'\d+\.', body[i + 1]) and body[i + 1][0].isupper() and not body[i + 1].endswith('.')]
+for k, i in enumerate(starts):
+    end = starts[k + 1] if k + 1 < len(starts) else len(body)
+    n = int(body[i][0]); name = body[i + 1]; rest = body[i + 2:end]
+    joined, j = [], 0
+    while j < len(rest):  # "1." on its own line followed by its text -> "1. text"
+        if re.fullmatch(r'\d+\.', rest[j]) and j + 1 < len(rest):
+            joined.append(f'{rest[j]} {rest[j + 1]}'); j += 2
+        else:
+            joined.append(rest[j]); j += 1
+    ids = {1: 'ps', 2: 'ep', 3: 'ed', 4: 'mi', 5: 'tr', 6: 'dr'}
+    items.append({'id': f'ehds-annex1-{ids[n]}', 'source': E, 'ref': f'Annex I, point {n}', 'title': annex_title, 'text': '\n'.join([name] + joined)})
 
 # Every excerpt must appear verbatim in the official text (ellipsis markers aside).
 norm = lambda s: re.sub(r'\s+', ' ', s)

@@ -12,6 +12,8 @@ import {
   listStorylineFiles,
   loadBannedTerms,
   checkEhds,
+  checkPrimaryUse,
+  loadPrimaryUse,
   loadEhds,
   loadHome,
   loadPatterns,
@@ -55,6 +57,15 @@ if (ehds) {
       issues.push(
         ...lintProspectText(n.client_summary, { banned, file: "content/ehds/demo-engagement.yaml" }).map((i) => ({ ...i, line: undefined, message: `${domain}: ${i.message}` })),
       );
+}
+
+// EHDS Primary use (roadmap): offering, categories, templates and the fictional sample roadmap.
+const primaryUse = attempt("content/ehds/primary-use.yaml", () => loadPrimaryUse(root));
+if (primaryUse && ehds) {
+  issues.push(...checkPrimaryUse(primaryUse, ehds.regulation));
+  if (banned)
+    for (const t of [primaryUse.offering.summary, ...primaryUse.offering.role.map((r) => r.text), ...primaryUse.offering.packages.map((r) => r.text)])
+      issues.push(...lintProspectText(t, { banned, file: "content/ehds/primary-use.yaml" }).map((i) => ({ ...i, line: undefined })));
 }
 
 // Home page: presenters may show it in meetings, so it gets the same check as prospect pages.
