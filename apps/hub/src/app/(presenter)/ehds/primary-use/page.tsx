@@ -35,6 +35,11 @@ export default async function PrimaryUsePage() {
           <strong>Where each priority category stands, and the work to 2029 and 2031</strong>
           <span className="small">Open the sample hospital&apos;s roadmap, or start one with a client.</span>
         </Link>
+        <Link className="eh-mode-card eh-mode-client eh-path" href="/ehds/primary-use/patient-summary" data-testid="demo-patient-summary">
+          <span className="eh-mode-kicker">Patient summary service</span>
+          <strong>One synthetic patient&apos;s records, assembled into a patient summary</strong>
+          <span className="small">From a hospital&apos;s or a treatment centre&apos;s systems to the 18 sections of Annex I, checked and reviewed. Illustrative.</span>
+        </Link>
       </div>
       <p className="small">
         <Link href="/ehds/primary-use/roadmaps">Client roadmaps →</Link>

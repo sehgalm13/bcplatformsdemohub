@@ -12,7 +12,9 @@ import {
   listStorylineFiles,
   loadBannedTerms,
   checkEhds,
+  checkPatientSummary,
   checkPrimaryUse,
+  loadPatientSummary,
   loadPrimaryUse,
   loadEhds,
   loadHome,
@@ -67,6 +69,10 @@ if (primaryUse && ehds) {
     for (const t of [primaryUse.offering.summary, ...primaryUse.offering.role.map((r) => r.text), ...primaryUse.offering.packages.map((r) => r.text)])
       issues.push(...lintProspectText(t, { banned, file: "content/ehds/primary-use.yaml" }).map((i) => ({ ...i, line: undefined })));
 }
+
+// The patient summary walkthrough: Annex I section wording verbatim, systems and synthetic catalogs.
+const patientSummary = attempt("content/ehds/patient-summary.yaml", () => loadPatientSummary(root));
+if (patientSummary && ehds) issues.push(...checkPatientSummary(patientSummary, ehds.regulation));
 
 // Home page: presenters may show it in meetings, so it gets the same check as prospect pages.
 const home = attempt("content/home.yaml", () => loadHome(root));

@@ -1,0 +1,126 @@
+# yaml-language-server: $schema=../schemas/ehds-patient-summary.schema.json
+#
+# The patient summary walkthrough (/ehds/primary-use/patient-summary), part of the Primary use
+# ROADMAP offering. Illustrative, on synthetic data: not a product interface, and the output is
+# not the European electronic health record exchange format (its technical specifications are set
+# by implementing acts, Article 15(1)).
+#
+# Rules:
+# - Section wording (`annex_text`) is copied verbatim from Annex I, point 1; content:validate
+#   checks it against content/ehds/regulation.yaml.
+# - Everything else is our plain explanation. Supplementary records are SYNTHETIC, generated the
+#   same way on every run from the synthetic person id, and labelled as such. Codes are local or
+#   synthetic (concept ids 2000001000 and up, outside the extract's vocabulary).
+
+framing: >-
+  An illustrative walkthrough on synthetic data. One synthetic patient's records, held in the
+  systems of a hospital or a treatment centre, are linked, assembled into the patient summary
+  sections listed in Annex I, coded, checked, reviewed and made available. It is not a product
+  interface, and the output is not the European electronic health record exchange format.
+annex: ehds-annex1-ps
+refs: [ehds-a14-1, ehds-a15-1, ehds-a15-4, ehds-a23-3, ehds-a3-1]
+
+stages:
+  - { id: sources, title: Sources, question: "Where does this patient's information sit today?", explain: "Each system holds part of the record, with its own patient identifier, codes and date format. Some of it is free text." }
+  - { id: link, title: Link, question: "Are these records about the same person?", explain: "Each system's identifier is matched to one patient before anything is combined." }
+  - { id: assemble, title: Assemble, question: "Which section does each piece of information belong to?", explain: "Every item is placed in one of the 18 patient summary sections. The same medicine in two systems is kept once. Medicines and problems are marked current or past." }
+  - { id: code, title: Code, question: "Will another system understand it?", explain: "Local codes are mapped to standard codes, and problems also carry an international classification code. Here a synthetic vocabulary stands in for the coding systems the exchange format will set." }
+  - { id: check, title: Check and review, question: "Is it complete, consistent and confirmed?", explain: "Each section is checked for content. Items taken from free text, letters or the patient's own answers wait for a clinician to confirm them." }
+  - { id: deliver, title: Make available, question: "What is shared, and where did each item come from?", explain: "The confirmed summary is issued in a structured form for exchange. Every item keeps a trail back to its source." }
+  - { id: patient, title: Patient view, question: "What does the patient see?", explain: "The same summary, in plain words, as a patient could see it through an access service." }
+
+# The 18 parts of a patient summary in Annex I, point 1, and where each comes from.
+# `from` lists the system ids per setting; an empty list means the setting does not hold it.
+sections:
+  - { n: 1, id: personal, name: Personal details, annex_text: "Personal details.", from: { hospital: [pas], treatment-centre: [pas] } }
+  - { n: 2, id: contact, name: Contact information, annex_text: "Contact information.", from: { hospital: [pas], treatment-centre: [pas] } }
+  - { n: 3, id: insurance, name: Insurance, annex_text: "Information on insurance.", from: { hospital: [pas], treatment-centre: [pas] } }
+  - { n: 4, id: allergies, name: Allergies, annex_text: "Allergies.", from: { hospital: [ehr], treatment-centre: [referral] } }
+  - { n: 5, id: alerts, name: Medical alerts, annex_text: "Medical alerts.", from: { hospital: [ehr], treatment-centre: [specialist] } }
+  - { n: 6, id: vaccinations, name: Vaccinations, annex_text: "Vaccination/prophylaxis information, possibly in the form of a vaccination card.", from: { hospital: [immunisation], treatment-centre: [] } }
+  - { n: 7, id: problems, name: Problems, annex_text: "Current, resolved, closed or inactive problems, including in an international classification coding.", from: { hospital: [ehr], treatment-centre: [specialist, referral] } }
+  - { n: 8, id: history, name: Medical history, annex_text: "Textual information related to medical history.", from: { hospital: [note], treatment-centre: [referral] } }
+  - { n: 9, id: devices, name: Devices and implants, annex_text: "Medical devices and implants.", from: { hospital: [implants], treatment-centre: [referral] } }
+  - { n: 10, id: procedures, name: Procedures, annex_text: "Medical or care procedures.", from: { hospital: [ehr], treatment-centre: [specialist] } }
+  - { n: 11, id: functional, name: Functional status, annex_text: "Functional status.", from: { hospital: [note], treatment-centre: [specialist] } }
+  - { n: 12, id: medicines, name: Medicines, annex_text: "Current and relevant past medicines.", from: { hospital: [pharmacy, ehr], treatment-centre: [eprescription, specialist] } }
+  - { n: 13, id: social, name: Social history, annex_text: "Social history observations related to health.", from: { hospital: [ehr], treatment-centre: [questionnaire] } }
+  - { n: 14, id: pregnancy, name: Pregnancy history, annex_text: "Pregnancy history.", from: { hospital: [ehr], treatment-centre: [questionnaire] } }
+  - { n: 15, id: patient-provided, name: Patient-provided data, annex_text: "Patient-provided data.", from: { hospital: [], treatment-centre: [questionnaire] } }
+  - { n: 16, id: results, name: Results, annex_text: "Observation results pertaining to the health condition.", from: { hospital: [lis, ehr], treatment-centre: [lab-portal, specialist] } }
+  - { n: 17, id: plan, name: Plan of care, annex_text: "Plan of care.", from: { hospital: [ehr], treatment-centre: [specialist] } }
+  - { n: 18, id: rare, name: Rare disease, annex_text: "Information on a rare disease, such as details about the impact or characteristics of the disease.", from: { hospital: [ehr], treatment-centre: [specialist] } }
+
+settings:
+  - id: hospital
+    name: Hospital
+    text: One organisation holds most of the record, spread over its own systems.
+    systems:
+      - { id: pas, name: Patient administration system, kind: structured, id_label: Hospital number, prefix: HN }
+      - { id: ehr, name: Electronic health record, kind: structured, id_label: EHR patient ID, prefix: EHR }
+      - { id: lis, name: Laboratory information system, kind: structured, id_label: Lab patient ID, prefix: LAB }
+      - { id: pharmacy, name: Hospital pharmacy system, kind: structured, id_label: Pharmacy ID, prefix: RX }
+      - { id: immunisation, name: Regional immunisation register, kind: structured, id_label: Register ID, prefix: IMM }
+      - { id: implants, name: Implant register, kind: structured, id_label: Implant register ID, prefix: IMP }
+      - { id: note, name: Clinical history note (EHR), kind: unstructured, id_label: EHR patient ID, prefix: EHR }
+  - id: treatment-centre
+    name: Treatment centre
+    text: A specialist centre holds its own part of the record and relies on letters, outside laboratories and the patient for the rest.
+    systems:
+      - { id: pas, name: Centre administration system, kind: structured, id_label: Centre number, prefix: TC }
+      - { id: specialist, name: Specialist clinical system, kind: structured, id_label: Clinical system ID, prefix: SCS }
+      - { id: lab-portal, name: External laboratory portal, kind: structured, id_label: Lab order ID, prefix: EXL }
+      - { id: eprescription, name: E-prescription service, kind: structured, id_label: Prescription service ID, prefix: EPS }
+      - { id: questionnaire, name: Patient questionnaire, kind: structured, id_label: Questionnaire ID, prefix: PQ }
+      - { id: referral, name: Referral letter from the referring hospital, kind: unstructured, id_label: Referring hospital number, prefix: REF }
+
+# Synthetic supplementary records. Weights are relative; `when` limits an entry to some patients.
+supplements:
+  allergies:
+    - { code: ALG-NKA, concept: 2000001001, name: No known allergies, weight: 60 }
+    - { code: ALG-PEN, concept: 2000001002, name: Penicillin allergy, reaction: Rash, weight: 12 }
+    - { code: ALG-LTX, concept: 2000001003, name: Latex allergy, reaction: Contact dermatitis, weight: 5 }
+    - { code: ALG-CTM, concept: 2000001004, name: Iodinated contrast media allergy, reaction: Urticaria, weight: 5 }
+    - { code: ALG-NSA, concept: 2000001005, name: NSAID intolerance, reaction: Stomach pain, weight: 6 }
+  alerts:
+    - { code: ALR-NON, concept: 2000001011, name: No medical alerts recorded, weight: 70 }
+    - { code: ALR-FAL, concept: 2000001012, name: Fall risk, weight: 10, when: { min_age: 70 } }
+    - { code: ALR-HEA, concept: 2000001013, name: Hearing impairment, weight: 8 }
+    - { code: ALR-VEN, concept: 2000001014, name: Difficult venous access, weight: 6 }
+  vaccinations:
+    - { code: VAC-FLU, concept: 2000001021, name: Seasonal influenza vaccine, when: { min_age: 60 }, every_months: 12, last: 2 }
+    - { code: VAC-PNE, concept: 2000001022, name: Pneumococcal vaccine, when: { min_age: 65 }, every_months: 0, last: 1 }
+    - { code: VAC-TDP, concept: 2000001023, name: Tetanus and diphtheria booster, every_months: 0, last: 1 }
+    - { code: VAC-COV, concept: 2000001024, name: COVID-19 booster, when: { min_age: 50 }, every_months: 12, last: 1 }
+  devices:
+    - { code: DEV-PORT, concept: 2000001031, name: Implanted venous access port, rule: chemotherapy }
+    - { code: DEV-PACE, concept: 2000001032, name: Cardiac pacemaker, weight: 4, when: { min_age: 70 } }
+    - { code: DEV-HIP, concept: 2000001033, name: Hip prosthesis, weight: 6, when: { min_age: 65 } }
+  functional:
+    - { code: FUN-0, concept: 2000001041, name: Fully active, weight: 45 }
+    - { code: FUN-1, concept: 2000001042, name: "Restricted in strenuous activity, able to do light work", weight: 35 }
+    - { code: FUN-2, concept: 2000001043, name: "Able to care for self, not able to work", weight: 15 }
+    - { code: FUN-3, concept: 2000001044, name: Limited self-care, weight: 5 }
+  smoking:
+    - { code: SOC-NEV, concept: 2000001051, name: Never smoked, weight: 55, lung_weight: 15 }
+    - { code: SOC-FOR, concept: 2000001052, name: Former smoker, weight: 30, lung_weight: 60 }
+    - { code: SOC-CUR, concept: 2000001053, name: Current smoker, weight: 15, lung_weight: 25 }
+  pregnancy:
+    code: PRG-HX
+    concept: 2000001061
+    name: Previous pregnancies
+  questionnaire:
+    - { code: PQ-FAT, concept: 2000001071, name: Fatigue that limits some daily activities, area: Oncology }
+    - { code: PQ-APP, concept: 2000001072, name: Reduced appetite in the last month, area: Oncology }
+    - { code: PQ-GLU, concept: 2000001073, name: Measures blood glucose at home, area: Cardiometabolic }
+    - { code: PQ-STF, concept: 2000001074, name: Morning stiffness most days, area: Immunology }
+  plans:
+    - { area: Oncology, code: PLN-ONC, concept: 2000001081, name: Oncology follow-up visit with imaging, months: 3 }
+    - { area: Cardiometabolic, code: PLN-DM, concept: 2000001082, name: Diabetes review with HbA1c, months: 3 }
+    - { area: Immunology, code: PLN-RA, concept: 2000001083, name: Rheumatology review, months: 6 }
+  insurance:
+    code: INS-STAT
+    concept: 2000001091
+    name: Statutory health insurance (synthetic)
+  contact:
+    name: Contact details on file (synthetic placeholder)

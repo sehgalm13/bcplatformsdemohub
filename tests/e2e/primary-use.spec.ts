@@ -93,3 +93,57 @@ test("a client roadmap: start from the treatment-centre template, assess systems
   await expect(page.getByTestId("client-roadmaps")).toContainText(client);
   await expect(page.getByTestId("client-roadmaps")).not.toContainText("Example Regional Hospital (fictional)");
 });
+
+test("patient summary walkthrough: sources to patient view, with review, lineage and both settings", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/ehds/primary-use");
+  await page.getByTestId("demo-patient-summary").click();
+  await page.waitForURL(/\/ehds\/primary-use\/patient-summary/);
+  const w = page.getByTestId("patient-summary");
+  await expect(w).toHaveAttribute("data-setting", "hospital");
+  await expect(page.getByTestId("ps-framing")).toContainText("not the European electronic health record exchange format");
+  await expect(page.getByTestId("ps-glance")).toContainText("Illustrative (synthetic data)");
+  // 1 Sources: each system with its own identifier; the clinical note is free text.
+  await expect(page.getByTestId("ps-source").first()).toBeVisible();
+  await expect(page.getByTestId("ps-sources")).toContainText("Clinical history note (EHR)");
+
+  // 3 Assemble: the 18 sections of Annex I, patient-provided data not held at a hospital.
+  await page.getByTestId("ps-stage-assemble").click();
+  await expect(page.getByTestId("ps-assemble").locator(".ps-section")).toHaveCount(18);
+  await expect(page.getByTestId("ps-section-patient-provided")).toContainText("Not held");
+  await expect(page.getByTestId("ps-section-problems")).toContainText("current");
+
+  // 4 Code: local codes to standard codes, problems with ICD-10.
+  await page.getByTestId("ps-stage-code").click();
+  await expect(page.getByTestId("ps-code")).toContainText("ICD-10");
+
+  // 5 Check and review: confirm everything that came from free text.
+  await page.getByTestId("ps-stage-check").click();
+  await expect(page.getByTestId("ps-check")).toContainText("Every problem carries an international classification code");
+  await page.getByTestId("ps-approve-all").click();
+  await expect(page.getByTestId("ps-review")).toContainText("Confirmed");
+  await expect(page.getByTestId("ps-site-checks")).toContainText("patients with non-small cell lung cancer");
+
+  // 6 Make available: nothing waits for review; every item has a trail back to its source.
+  await page.getByTestId("ps-stage-deliver").click();
+  await expect(page.getByTestId("ps-deliver")).not.toContainText("awaiting review");
+  await expect(page.getByTestId("ps-handover")).toContainText("simulated");
+  await expect(page.getByTestId("ps-lineage")).toContainText("Recorded in");
+
+  // 7 Patient view: plain words, no codes.
+  await page.getByTestId("ps-stage-patient").click();
+  await expect(page.getByTestId("ps-patient")).toContainText("Your health summary");
+  await expect(page.getByTestId("ps-patient").locator(".ps-phone")).not.toContainText("MED-");
+
+  // Treatment centre: the referral letter and the patient's questionnaire; vaccinations not held.
+  await page.getByTestId("ps-setting-treatment-centre").click();
+  await expect(w).toHaveAttribute("data-setting", "treatment-centre");
+  await page.getByTestId("ps-stage-assemble").click();
+  await expect(page.getByTestId("ps-section-vaccinations")).toContainText("Not held");
+  await expect(page.getByTestId("ps-section-patient-provided")).toContainText("Filled");
+
+  // Another indication.
+  await page.getByTestId("ps-indication").selectOption("t2d");
+  await page.waitForURL(/indication=t2d/);
+  await expect(page.getByTestId("ps-glance")).toContainText("sections filled");
+});

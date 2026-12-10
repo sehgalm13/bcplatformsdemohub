@@ -8,3 +8,4 @@ export * from "./preset";
 export * from "./request";
 export * from "./ehds";
 export * from "./primary-use";
+export * from "./patient-summary";

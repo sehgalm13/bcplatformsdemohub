@@ -1,0 +1,637 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "framing": {
+      "type": "string",
+      "minLength": 1
+    },
+    "annex": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "refs": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+$"
+      }
+    },
+    "stages": {
+      "minItems": 7,
+      "maxItems": 7,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "sources",
+              "link",
+              "assemble",
+              "code",
+              "check",
+              "deliver",
+              "patient"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1
+          },
+          "explain": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "question",
+          "explain"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "sections": {
+      "minItems": 18,
+      "maxItems": 18,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 18
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "annex_text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "from": {
+            "type": "object",
+            "properties": {
+              "hospital": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]+$"
+                }
+              },
+              "treatment-centre": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]+$"
+                }
+              }
+            },
+            "required": [
+              "hospital",
+              "treatment-centre"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "n",
+          "id",
+          "name",
+          "annex_text",
+          "from"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "settings": {
+      "minItems": 2,
+      "maxItems": 2,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "hospital",
+              "treatment-centre"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "systems": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]+$"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "structured",
+                    "unstructured"
+                  ]
+                },
+                "id_label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "prefix": {
+                  "type": "string",
+                  "pattern": "^[A-Z]+$"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "kind",
+                "id_label",
+                "prefix"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "text",
+          "systems"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "supplements": {
+      "type": "object",
+      "properties": {
+        "allergies": {
+          "minItems": 2,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "pattern": "^[A-Z0-9-]+$"
+              },
+              "concept": {
+                "type": "integer",
+                "minimum": 2000001000,
+                "maximum": 9007199254740991
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "when": {
+                "type": "object",
+                "properties": {
+                  "min_age": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "additionalProperties": false
+              },
+              "reaction": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "concept",
+              "name",
+              "weight"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "alerts": {
+          "minItems": 2,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "pattern": "^[A-Z0-9-]+$"
+              },
+              "concept": {
+                "type": "integer",
+                "minimum": 2000001000,
+                "maximum": 9007199254740991
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "when": {
+                "type": "object",
+                "properties": {
+                  "min_age": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "code",
+              "concept",
+              "name",
+              "weight"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "vaccinations": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "pattern": "^[A-Z0-9-]+$"
+              },
+              "concept": {
+                "type": "integer",
+                "minimum": 2000001000,
+                "maximum": 9007199254740991
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "when": {
+                "type": "object",
+                "properties": {
+                  "min_age": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "additionalProperties": false
+              },
+              "every_months": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "last": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "code",
+              "concept",
+              "name",
+              "every_months",
+              "last"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "devices": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "pattern": "^[A-Z0-9-]+$"
+              },
+              "concept": {
+                "type": "integer",
+                "minimum": 2000001000,
+                "maximum": 9007199254740991
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "rule": {
+                "type": "string",
+                "const": "chemotherapy"
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "when": {
+                "type": "object",
+                "properties": {
+                  "min_age": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "code",
+              "concept",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "functional": {
+          "minItems": 2,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "pattern": "^[A-Z0-9-]+$"
+              },
+              "concept": {
+                "type": "integer",
+                "minimum": 2000001000,
+                "maximum": 9007199254740991
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "when": {
+                "type": "object",
+                "properties": {
+                  "min_age": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "code",
+              "concept",
+              "name",
+              "weight"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "smoking": {
+          "minItems": 2,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "pattern": "^[A-Z0-9-]+$"
+              },
+              "concept": {
+                "type": "integer",
+                "minimum": 2000001000,
+                "maximum": 9007199254740991
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "when": {
+                "type": "object",
+                "properties": {
+                  "min_age": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "additionalProperties": false
+              },
+              "lung_weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "code",
+              "concept",
+              "name",
+              "weight",
+              "lung_weight"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "pregnancy": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[A-Z0-9-]+$"
+            },
+            "concept": {
+              "type": "integer",
+              "minimum": 2000001000,
+              "maximum": 9007199254740991
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "code",
+            "concept",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "questionnaire": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "pattern": "^[A-Z0-9-]+$"
+              },
+              "concept": {
+                "type": "integer",
+                "minimum": 2000001000,
+                "maximum": 9007199254740991
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "area": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "code",
+              "concept",
+              "name",
+              "area"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "plans": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "area": {
+                "type": "string",
+                "minLength": 1
+              },
+              "code": {
+                "type": "string",
+                "pattern": "^[A-Z0-9-]+$"
+              },
+              "concept": {
+                "type": "integer",
+                "minimum": 2000001000,
+                "maximum": 9007199254740991
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "months": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "area",
+              "code",
+              "concept",
+              "name",
+              "months"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "insurance": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[A-Z0-9-]+$"
+            },
+            "concept": {
+              "type": "integer",
+              "minimum": 2000001000,
+              "maximum": 9007199254740991
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "code",
+            "concept",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "contact": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "allergies",
+        "alerts",
+        "vaccinations",
+        "devices",
+        "functional",
+        "smoking",
+        "pregnancy",
+        "questionnaire",
+        "plans",
+        "insurance",
+        "contact"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "framing",
+    "annex",
+    "stages",
+    "sections",
+    "settings",
+    "supplements"
+  ],
+  "additionalProperties": false
+}

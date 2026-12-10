@@ -1382,3 +1382,64 @@ body:has(.eh) > main { max-width: 1280px; }
 .pu-notes summary { cursor: pointer; font-size: 0.82em; font-weight: 600; margin: 4px 0; }
 .pu-cat h3 { font-size: 1.05em; }
 .pu-system-levels select, .pu-system-head input, .pu-system-head select { width: 100%; min-width: 0; box-sizing: border-box; }
+
+/* EHDS Primary use: patient summary walkthrough */
+.ps-controls { display: flex; gap: var(--bc-space-3); align-items: center; flex-wrap: wrap; }
+.ps-setting { display: inline-flex; gap: 4px; }
+.ps-setting button { font-size: 0.88em; padding: 6px 12px; }
+.ps-embed-tags { display: inline-flex; gap: 8px; align-items: center; }
+.ps-sections { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ps-section { border: 1px solid var(--bc-color-border); border-left: 4px solid var(--bc-chart-seq-500); border-radius: var(--bc-radius-sm); padding: 6px 10px; background: var(--bc-color-paper); }
+.ps-section.ps-not-held { border-left: 4px dashed var(--bc-color-roadmap); }
+.ps-section.ps-empty, .ps-section.ps-not-applicable { border-left-color: var(--bc-color-border); }
+.ps-section header { display: flex; gap: 8px; align-items: baseline; }
+.ps-section header strong { flex: 1; }
+.ps-section ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; }
+.ps-n { font-weight: 700; color: var(--bc-color-muted); min-width: 1.4em; font-variant-numeric: tabular-nums; }
+.ps-status { font-size: 0.72em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--bc-color-muted); }
+.ps-status-filled { color: var(--bc-color-brand); }
+.ps-status-not-held { color: var(--bc-color-roadmap); }
+.ps-item { font-size: 0.9em; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+.ps-item-label { font-weight: 600; }
+.ps-item-detail { color: var(--bc-color-ink); }
+.ps-item-src { flex-basis: 100%; font-size: 0.82em; color: var(--bc-color-muted); }
+.ps-waiting { opacity: 0.85; }
+.ps-chip { font-size: 0.72em; font-weight: 700; border-radius: 999px; padding: 1px 8px; border: 1px solid var(--bc-color-border); }
+.ps-chip-current { color: var(--bc-color-brand); border-color: var(--bc-color-brand); }
+.ps-chip-past { color: var(--bc-color-muted); }
+.ps-chip-review { color: var(--bc-color-roadmap); border-color: var(--bc-color-roadmap); display: inline-block; }
+.ps-grid18 { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 3px; margin: 4px 0; }
+.ps-cell { display: inline-flex; align-items: center; justify-content: center; min-width: 1.6em; height: 1.8em; border-radius: var(--bc-radius-sm); font-weight: 700; font-size: 0.85em; }
+.ps-cell-filled { background: var(--bc-chart-seq-500); color: var(--bc-chart-on-fill-light); }
+.ps-cell-empty { background: var(--bc-chart-seq-100); color: var(--bc-color-ink); }
+.ps-cell-not-held { border: 1.5px dashed var(--bc-color-roadmap); color: var(--bc-color-roadmap); }
+.ps-cell-not-applicable { background: var(--bc-color-surface); color: var(--bc-color-muted); border: 1px solid var(--bc-color-border); }
+.ps-legend { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; color: var(--bc-color-muted); }
+.ps-legend .ps-cell { min-width: 1.1em; height: 1.1em; vertical-align: middle; }
+.ps-checks { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 4px; font-size: 0.92em; }
+.ps-checks li { padding-left: 1.4em; position: relative; }
+.ps-checks li::before { position: absolute; left: 0; font-weight: 700; }
+.ps-check-pass::before { content: "✓"; color: var(--bc-color-ok); }
+.ps-check-flag::before { content: "!"; color: var(--bc-color-roadmap); }
+.ps-review-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.ps-review-list li { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 4px 8px; border: 1px solid var(--bc-color-roadmap); border-radius: var(--bc-radius-sm); }
+.ps-review-list button { font-size: 0.82em; padding: 2px 10px; }
+.ps-site { margin-top: var(--bc-space-3); }
+.ps-site summary { cursor: pointer; font-weight: 600; font-size: 0.92em; }
+.ps-deliver-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--bc-space-4); }
+.ps-deliver-grid .ps-sections { grid-template-columns: 1fr; }
+.ps-log, .ps-trail { padding-left: 1.3em; display: grid; gap: 4px; font-size: 0.9em; }
+.ps-trail { border-left: 3px solid var(--bc-color-brand); padding-left: 1.6em; }
+.ps-json pre { max-height: 320px; overflow: auto; font-size: 0.78em; background: var(--bc-color-surface); padding: 8px; border-radius: var(--bc-radius-sm); }
+.ps-json summary { cursor: pointer; font-size: 0.88em; font-weight: 600; }
+.ps-patient { display: grid; gap: var(--bc-space-3); justify-items: start; }
+.ps-phone { width: min(420px, 100%); border: 8px solid var(--bc-color-ink); border-radius: 22px; padding: 14px 16px; background: var(--bc-color-paper); max-height: 520px; overflow: auto; }
+.ps-phone-head { font-weight: 700; color: var(--bc-color-brand); margin: 0 0 8px; }
+.ps-phone h4 { margin: 10px 0 2px; font-size: 0.92em; }
+.ps-phone ul { margin: 0; padding-left: 1.1em; font-size: 0.88em; display: grid; gap: 2px; }
+.uf-embed .ps-sections { grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: 0.85em; }
+.uf-embed .ps-deliver-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+@media (max-width: 1100px) { .ps-sections, .ps-deliver-grid { grid-template-columns: 1fr; } }
+.ps-patient { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+.ps-patient-side ul { padding-left: 1.2em; display: grid; gap: 4px; }
+@media (max-width: 1100px) { .ps-patient { grid-template-columns: 1fr; } }
