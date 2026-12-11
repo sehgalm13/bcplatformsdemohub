@@ -1878,3 +1878,4 @@ html[data-su-notes="on"] .su-notes { display: block; }
 .su-embed-optout .ehe-head { margin-bottom: 2px; }
 .su-embed-optout .su-oo-scenario { font-size: 10.5px; }
 .su-embed-optout .su-oo-tag { font-size: 10px; }
+.su-oo-assume { margin: 4px 0; padding-left: 1.2em; display: grid; gap: 3px; }

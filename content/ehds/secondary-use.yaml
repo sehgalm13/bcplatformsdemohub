@@ -387,18 +387,18 @@ opt_out:
       multipliers: { under-50: 1, 50-64: 1, 65-79: 1, 80-plus: 1 }
     - id: younger
       name: More often among younger people
-      text: People under 50 opt out at twice the rate of people aged 65 to 79, and people 80 and over at half that rate. The overall rate stays the one chosen.
+      text: "Compared with people aged 65 to 79: twice the rate under 50, one and a half times at 50 to 64, half the rate at 80 and over. The overall rate stays the one chosen."
       multipliers: { under-50: 2, 50-64: 1.5, 65-79: 1, 80-plus: 0.5 }
     - id: older
       name: More often among older people
-      text: People 80 and over opt out at twice the rate of people aged 50 to 64, and people under 50 at half that rate. The overall rate stays the one chosen.
+      text: "Compared with people aged 50 to 64: twice the rate at 80 and over, one and a half times at 65 to 79, half the rate under 50. The overall rate stays the one chosen."
       multipliers: { under-50: 0.5, 50-64: 1, 65-79: 1.5, 80-plus: 2 }
   # A composition shift of at least this many percentage points is pointed out in the summary.
   shift_note: 1
   rules:
     - { title: "At any time, and reversible", text: "A person can opt out at any time, without giving a reason, and can reverse it.", refs: [ehds-a71-1] }
-    - { title: A national mechanism, text: "Each Member State provides the way people opt out. The hospital applies it; it does not run it.", refs: [ehds-a71-2] }
-    - { title: From the next approval on, text: "An opt-out applies to permits and requests approved after it. Processing under a permit or request approved before the opt-out is not affected.", refs: [ehds-a71-3] }
+    - { title: A national mechanism, text: "Each Member State provides the way people opt out.", refs: [ehds-a71-2] }
+    - { title: From the next approval on, text: "Where a person can be identified in a dataset, their data are not made available under permits issued, or requests approved, after they opt out. Processing under a permit or request from before the opt-out is not affected.", refs: [ehds-a71-3] }
     - { title: National exceptions, text: "National law may allow data of people who opted out to be made available for some public-sector requests, under the cited conditions.", refs: [ehds-a71-4] }
     - { title: No re-identification just for this, text: "Where the hospital no longer needs to identify people, it does not have to keep or obtain extra information only to apply opt-outs.", refs: [ehds-a71-8] }
   # The timing example (Article 71(3)): one person, two permits.
@@ -408,10 +408,15 @@ opt_out:
       - { date: "2029-09-04", text: "Permit A issued", included: true }
       - { date: "2029-11-15", text: "The patient opts out", included: null }
       - { date: "2030-02-10", text: "Permit B issued", included: false }
-    note: "Under permit A the patient's data are included: it was issued before the opt-out. Under permit B they are left out."
+    note: "Under permit A the patient's data are included, even though they are prepared after the opt-out: the permit was issued before it. Under permit B they are left out."
+  # What the tool assumes; shown on the page in both views.
+  assumptions:
+    - { text: "In this demo the hospital leaves out people who opted out when it prepares the data. The cited text does not say who removes them; we will confirm in writing for each country.", refs: [ehds-a71-3] }
+    - { text: "Everyone who opted out is assumed to be identifiable in each dataset. The cited text applies where a person can be identified.", refs: [ehds-a71-3, ehds-a71-8] }
+    - { text: "Age is the age at first diagnosis at the hospital, for the opt-out pattern and for the mix alike.", refs: [] }
   notes:
     hospital:
-      say: The hospital applies opt-outs; it does not decide them. What matters is applying them to every permit approved after the opt-out, and knowing which permit came first.
+      say: "Opt-outs go through the mechanism each country provides, and they change what the hospital makes available. What matters is the date: a permit issued before the opt-out still includes them, one issued after does not."
       point: [People left out per dataset, The two permits and the date between them, The national mechanism and exceptions]
     researcher:
       say: Opt-outs make the cohort smaller. If they are even, little else changes. If some groups opt out more often, the mix changes and the results can shift; this is a scenario, not a forecast.
@@ -433,8 +438,11 @@ faq:
     a: No. The templates are set by implementing acts; the application and permit shown are illustrative.
     refs: [ehds-a70]
   - q: How many people opt out?
-    a: That depends on the country and its arrangements. The walkthrough uses an illustrative scenario, not a figure.
+    a: That is not known yet. The walkthrough and the opt-out tool use scenarios, never figures.
     refs: [ehds-a71-1]
+  - q: Who removes the data of people who opted out, the hospital or the access body?
+    a: The cited text says their data are not made available under later permits and requests; it does not say who removes them. In the demo the hospital does. We will confirm in writing for each country.
+    refs: [ehds-a71-3]
   - q: Is the data real?
     a: No. The hospital is fictional and every record is synthetic and labelled as such.
 

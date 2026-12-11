@@ -52,7 +52,7 @@ test("uneven patterns keep the hospital's overall rate and shift the mix", () =>
   const under50 = x.composition[0].rows.find((r) => r.label === "Under 50")!;
   assert.ok(under50.after < under50.before, "younger people are fewer after opt-outs");
   const sum = optOutSummary(x, 0.1, younger, 0.5);
-  assert.match(sum.points.join(" "), /The mix changes: the share of patients .* at diagnosis goes from/);
+  assert.match(sum.points.join(" "), /The mix changes: the share of patients .* at first diagnosis goes from/);
 });
 
 test("a person's status does not depend on the dataset or view", () => {
@@ -111,4 +111,21 @@ test("the hospital summary counts each person once across datasets", async () =>
   const total = population.filter((p) => personOptedOut(p, rates)).length;
   assert.match(s.headline, new RegExp(`${total.toLocaleString("en-GB")} of 2,000 patients`));
   assert.equal(s.points.length, 3);
+});
+
+test("cells are counted by what happens to each: one drops below 10, another empties", () => {
+  const row = (personId: number, age: number, stage: string, treatment: string): StudyRow => ({
+    personId, sex: "F", yearOfBirth: 1950, age, optAge: age, dxDate: "2021-01-01", stage, subtype: null, treatment, followup: 12, died: false, biomarkers: {},
+  });
+  // Stage I surgery: 10 patients, one under 50. Stage II chemotherapy: 1 patient, under 50.
+  const rows = [...Array.from({ length: 9 }, (_, k) => row(10 + k, 70, "I", "surgery")), row(30, 40, "I", "surgery"), row(31, 40, "II", "chemo")];
+  const everyoneUnder50 = { "under-50": 1, "50-64": 0, "65-79": 0, "80-plus": 0 };
+  const x = optOutImpact(rows, meta, everyoneUnder50);
+  assert.equal(x.cellsBelowTen.before, 1);
+  assert.equal(x.cellsBelowTen.after, 1, "the net count alone would show no change");
+  assert.equal(x.cellsBelowTen.newlyBelowTen, 1);
+  assert.equal(x.cellsBelowTen.emptied, 1);
+  const s = optOutSummary(x, 0.1, younger, 1).points.join(" ");
+  assert.match(s, /1 cell of the stage by treatment table drops below 10/);
+  assert.match(s, /1 cell of the stage by treatment table is now empty/);
 });

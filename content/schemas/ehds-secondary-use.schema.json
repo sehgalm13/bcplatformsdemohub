@@ -1102,6 +1102,31 @@
           ],
           "additionalProperties": false
         },
+        "assumptions": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "refs": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]+$"
+                }
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        },
         "notes": {
           "type": "object",
           "properties": {
@@ -1164,6 +1189,7 @@
         "shift_note",
         "rules",
         "timing",
+        "assumptions",
         "notes"
       ],
       "additionalProperties": false

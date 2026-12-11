@@ -14,7 +14,7 @@ export const rateLabel = (r: number) => `${Math.round(r * 1000) / 10}%`;
 export function ScenarioLine({ pattern, rate, rates }: { pattern: Pattern; rate: number; rates: Record<AgeGroup, number> }) {
   return (
     <p className="small su-oo-scenario" data-testid="oo-scenario">
-      <span className="su-oo-tag">Scenario, not a figure</span> {rateLabel(rate)} across the hospital, {pattern.name.toLowerCase()}. By age group:{" "}
+      <span className="su-oo-tag">Scenario, not a figure</span> {rateLabel(rate)} across the hospital, {pattern.name.toLowerCase()}. By age at first diagnosis:{" "}
       {AGE_GROUPS.map((g) => `${AGE_GROUP_NAME[g].toLowerCase()} ${rateLabel(rates[g])}`).join(", ")}.
     </p>
   );
@@ -275,3 +275,15 @@ export function RulesList({ c, refs, g }: { c: SecondaryUseContent; refs: Record
 }
 
 export { SyntheticLabel };
+
+export function Assumptions({ c, refs }: { c: SecondaryUseContent; refs: Record<string, Excerpt> }) {
+  return (
+    <ul className="small su-oo-assume" data-testid="oo-assumptions">
+      {c.opt_out.assumptions.map((a) => (
+        <li key={a.text}>
+          {a.text} <RegRefs ids={a.refs} map={refs} />
+        </li>
+      ))}
+    </ul>
+  );
+}

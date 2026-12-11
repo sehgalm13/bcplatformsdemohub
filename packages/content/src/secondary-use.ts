@@ -159,6 +159,7 @@ export const SecondaryUseSchema = z
             note: text,
           })
           .strict(),
+        assumptions: z.array(z.object({ text, refs }).strict()).min(1),
         notes: z.object({ hospital: z.object({ say: text, point: z.array(text).min(1) }).strict(), researcher: z.object({ say: text, point: z.array(text).min(1) }).strict() }).strict(),
       })
       .strict(),
@@ -232,6 +233,7 @@ export function checkSecondaryUse(c: SecondaryUseContent, regulation: EhdsRegula
   if (oo.default_rate !== c.request.opt_out_scenario) err("opt_out.default_rate must equal request.opt_out_scenario, so the tool and the walkthrough agree");
   if (oo.patterns[0]?.id !== "even" || Object.values(oo.patterns[0].multipliers).some((m) => m !== 1)) err("opt_out.patterns must start with an even pattern (all multipliers 1)");
   for (const r of oo.rules) cite(`opt_out rule "${r.title}"`, r.refs);
+  for (const a of oo.assumptions) cite("opt_out assumption", a.refs);
   if (oo.timing.events.some((e, i, a) => i > 0 && e.date < a[i - 1].date)) err("opt_out.timing.events must be in date order");
   for (const f of c.faq) cite(`FAQ "${f.q}"`, f.refs);
   const norm = (t: string) => t.replace(/\s+/g, " ").trim();

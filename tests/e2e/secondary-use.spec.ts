@@ -167,6 +167,8 @@ test("opt-out impact: scenarios, the study before and after, and the hospital's 
   await expect(page.getByTestId("oo-dataset-cancer-registry")).toBeVisible();
   await expect(page.getByTestId("oo-timing")).toContainText("Data included");
   await expect(page.getByTestId("oo-timing")).toContainText("Data left out");
+  // What the tool assumes, said plainly: the text does not say who removes opted-out data.
+  await expect(page.getByTestId("oo-assumptions")).toContainText("does not say who removes them");
   await page.getByTestId("oo-rules").locator("summary", { hasText: "Article 71(3)" }).click();
   await expect(page.locator("details[open] blockquote").first()).toContainText("approved after the natural person has exercised the right to opt out");
   // The walkthrough links here from the preparation step.

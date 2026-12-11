@@ -10,6 +10,9 @@ import type { SecondaryUseContent } from "@demo-hub/content";
 import { kaplanMeier } from "./km";
 import { fmtCount, MIN_GROUP, optedOut, type StudyMeta, type StudyRow } from "./su-request-model";
 
+/** Below this many patients with mortality data, the summary says a median moves by chance. */
+const SMALL_GROUP = 50;
+
 export const AGE_GROUPS = ["under-50", "50-64", "65-79", "80-plus"] as const;
 export type AgeGroup = (typeof AGE_GROUPS)[number];
 export const AGE_GROUP_NAME: Record<AgeGroup, string> = { "under-50": "Under 50", "50-64": "50 to 64", "65-79": "65 to 79", "80-plus": "80 and over" };
@@ -77,8 +80,8 @@ export interface OptOutImpact {
   composition: { dim: string; rows: { label: string; before: number; after: number; pp: number }[] }[];
   survival: SurvivalCompare[];
   completeness: { label: string; before: number; after: number }[];
-  /** Stage x first-line treatment cells shown as "<10" (1 to 9 patients). */
-  cellsBelowTen: { before: number; after: number };
+  /** Stage x first-line treatment cells shown as "<10" (1 to 9 patients), and the cells that change. */
+  cellsBelowTen: { before: number; after: number; newlyBelowTen: number; emptied: number };
   released: { before: number; after: number };
   maxShift: { dim: string; label: string; before: number; after: number; pp: number } | null;
 }
@@ -95,22 +98,16 @@ const survivalOf = (rows: StudyRow[]) => {
     s24: km ? Math.round((km.points[24]?.s ?? 0) * 1000) / 1000 : null,
   };
 };
-const cellsBelowTen = (rows: StudyRow[], meta: StudyMeta) => {
-  let k = 0;
-  for (const s of meta.stages)
-    for (const t of meta.treatments) {
-      const n = rows.filter((r) => r.stage === s && r.treatment === t.id).length;
-      if (n > 0 && n < 10) k++;
-    }
-  return k;
-};
+const cellCounts = (rows: StudyRow[], meta: StudyMeta) =>
+  meta.stages.flatMap((s) => meta.treatments.map((t) => rows.filter((r) => r.stage === s && r.treatment === t.id).length));
+const small = (n: number) => n > 0 && n < 10;
 
 /** The study cohort before and after the opt-outs of a scenario. */
 export function optOutImpact(cohort: StudyRow[], meta: StudyMeta, rates: Record<AgeGroup, number>): OptOutImpact {
   const after = cohort.filter((r) => !personOptedOut({ personId: r.personId, age: optAge(r) }, rates));
   const pctOf = (rows: StudyRow[], f: (r: StudyRow) => boolean) => (rows.length ? rows.filter(f).length / rows.length : 0);
   const dims: { dim: string; values: { label: string; f: (r: StudyRow) => boolean }[] }[] = [
-    { dim: "Age at diagnosis", values: AGE_GROUPS.map((g) => ({ label: AGE_GROUP_NAME[g], f: (r: StudyRow) => ageGroup(r.age) === g })) },
+    { dim: "Age at first diagnosis", values: AGE_GROUPS.map((g) => ({ label: AGE_GROUP_NAME[g], f: (r: StudyRow) => ageGroup(optAge(r)) === g })) },
     { dim: "Sex", values: [{ label: "Female", f: (r) => r.sex === "F" }, { label: "Male", f: (r) => r.sex === "M" }] },
     { dim: "Stage", values: meta.stages.map((s) => ({ label: `Stage ${s}`, f: (r: StudyRow) => r.stage === s })) },
   ];
@@ -144,7 +141,16 @@ export function optOutImpact(cohort: StudyRow[], meta: StudyMeta, rates: Record<
       comp("Genomics", (r) => !!r.data?.genomics),
       comp("Imaging", (r) => !!r.data?.imaging),
     ],
-    cellsBelowTen: { before: cellsBelowTen(cohort, meta), after: cellsBelowTen(after, meta) },
+    cellsBelowTen: (() => {
+      const b = cellCounts(cohort, meta);
+      const a = cellCounts(after, meta);
+      return {
+        before: b.filter(small).length,
+        after: a.filter(small).length,
+        newlyBelowTen: b.filter((n, i) => n >= 10 && small(a[i])).length,
+        emptied: b.filter((n, i) => n > 0 && a[i] === 0).length,
+      };
+    })(),
     released: { before: survival.filter((s) => s.before.released).length, after: survival.filter((s) => s.after.released).length },
     maxShift: maxShift && maxShift.pp !== 0 ? maxShift : null,
   };
@@ -163,7 +169,7 @@ const rateText = (r: number) => `${Math.round(r * 1000) / 10}%`;
 
 /** "patients under 50 at diagnosis", "female patients", "patients at stage IV". */
 const whoOf = (dim: string, label: string) =>
-  dim === "Sex" ? `${label.toLowerCase()} patients` : dim === "Stage" ? `patients at ${label.replace("Stage", "stage")}` : `patients ${label.toLowerCase()} at diagnosis`;
+  dim === "Sex" ? `${label.toLowerCase()} patients` : dim === "Stage" ? `patients at ${label.replace("Stage", "stage")}` : `patients ${label.toLowerCase()} at first diagnosis`;
 
 /** What the scenario means, in plain words, by a fixed template. */
 export function optOutSummary(x: OptOutImpact, rate: number, pattern: Pattern, shiftNote: number): { headline: string; points: string[] } {
@@ -177,8 +183,10 @@ export function optOutSummary(x: OptOutImpact, rate: number, pattern: Pattern, s
       ? `${lost.length === 1 ? "One treatment group falls" : `${lost.length} treatment groups fall`} below ${MIN_GROUP} patients with mortality data, so survival can no longer be released for: ${lost.map((s) => s.name).join(", ")}.`
       : `Every treatment group whose survival could be released still can (${x.released.after} of ${x.survival.length}).`,
   );
-  const moreCells = x.cellsBelowTen.after - x.cellsBelowTen.before;
-  if (moreCells > 0) points.push(`${moreCells} more ${moreCells === 1 ? "cell of the stage by treatment table shows" : "cells of the stage by treatment table show"} "<10".`);
+  const k = x.cellsBelowTen;
+  if (k.newlyBelowTen > 0)
+    points.push(`${k.newlyBelowTen} ${k.newlyBelowTen === 1 ? "cell of the stage by treatment table drops" : "cells of the stage by treatment table drop"} below 10 and ${k.newlyBelowTen === 1 ? "shows" : "show"} "<10".`);
+  if (k.emptied > 0) points.push(`${k.emptied} ${k.emptied === 1 ? "cell of the stage by treatment table is" : "cells of the stage by treatment table are"} now empty.`);
   if (x.maxShift && Math.abs(x.maxShift.pp) >= shiftNote)
     points.push(
       `The mix changes: the share of ${whoOf(x.maxShift.dim, x.maxShift.label)} goes from ${pct(x.maxShift.before, 1)} to ${pct(x.maxShift.after, 1)} (${x.maxShift.pp > 0 ? "+" : ""}${x.maxShift.pp.toFixed(1)} points).`,
@@ -191,7 +199,7 @@ export function optOutSummary(x: OptOutImpact, rate: number, pattern: Pattern, s
     points.push(
       delta(top) === 0
         ? "Median survival by treatment does not change."
-        : `Median survival changes most for ${top.name} (${fmtCount(top.before.withMortality)} → ${fmtCount(top.after.withMortality)} patients with mortality data): from ${top.before.medianMonths} to ${top.after.medianMonths} months. Small groups move most by chance.`,
+        : `Median survival changes most for ${top.name} (${fmtCount(top.before.withMortality)} → ${fmtCount(top.after.withMortality)} patients with mortality data): from ${top.before.medianMonths} to ${top.after.medianMonths} months.${top.after.withMortality < SMALL_GROUP ? " In a group this small, medians move by chance." : ""}`,
     );
   }
   return { headline, points };
@@ -208,10 +216,10 @@ export function hospitalOptOutSummary(
   const excluded = population.filter((p) => personOptedOut(p, rates)).length;
   if (excluded === 0) return { headline: rate === 0 ? "With no opt-outs, no one is left out." : "No one is left out in this scenario.", points: [] };
   return {
-    headline: `${pattern.name}, ${rateText(rate)} across the hospital: ${fmtCount(excluded)} of ${fmtCount(population.length)} patients in its described datasets are left out of permits and requests approved after they opt out.`,
+    headline: `${pattern.name}, ${rateText(rate)} across the hospital: ${fmtCount(excluded)} of ${fmtCount(population.length)} patients in its described datasets are left out of permits issued, and requests approved, after they opt out.`,
     points: [
       ...datasets.map((d) => `${d.name}: ${fmtCount(d.excluded)} of ${fmtCount(d.persons)} patients left out.`),
-      "Each preparation uses the opt-outs that apply on the date the permit or request was approved.",
+      "In this demo, each preparation leaves out the people who opted out before the permit was issued or the request approved.",
     ],
   };
 }

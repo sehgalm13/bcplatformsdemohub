@@ -115,6 +115,7 @@ if (secondaryUse && ehds) {
       ...secondaryUse.opt_out.patterns.flatMap((p) => [p.name, p.text]),
       ...secondaryUse.opt_out.rules.flatMap((r) => [r.title, r.text]),
       secondaryUse.opt_out.timing.note,
+      ...secondaryUse.opt_out.assumptions.map((a) => a.text),
       ...secondaryUse.faq.flatMap((f) => [f.q, f.a]),
       ...secondaryUse.glossary.flatMap((g) => (g.text ? [g.text] : [])),
     ])

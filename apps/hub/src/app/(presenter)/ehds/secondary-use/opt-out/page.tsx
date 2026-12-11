@@ -2,6 +2,7 @@ import Link from "next/link";
 import { RegRefs } from "@/components/ehds/RegRef";
 import { NotesToggle } from "@/components/secondary-use/NotesToggle";
 import {
+  Assumptions,
   CohortNumbers,
   CompletenessTable,
   DatasetTable,
@@ -153,7 +154,7 @@ export default async function OptOutPage({ searchParams }: { searchParams: Promi
               <SyntheticLabel />
             </div>
             <DatasetTable rows={exclusions} />
-            <p className="small muted">A patient in both datasets is counted in each row. Age at first diagnosis at the hospital.</p>
+            <p className="small muted">A patient in both datasets is counted in each row. Age groups by age at first diagnosis at the hospital.</p>
           </section>
           <section className="pu-section">
             <h3 className="eh-h3">Which permits an opt-out affects</h3>
@@ -168,6 +169,8 @@ export default async function OptOutPage({ searchParams }: { searchParams: Promi
       <section className="pu-section">
         <h3 className="eh-h3">The rules, as cited</h3>
         <RulesList c={c} refs={refs} g={g} />
+        <h3 className="eh-h3">What this tool assumes</h3>
+        <Assumptions c={c} refs={refs} />
       </section>
     </div>
   );
