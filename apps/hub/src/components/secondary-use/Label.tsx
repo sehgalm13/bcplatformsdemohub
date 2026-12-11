@@ -4,7 +4,7 @@ import type { LabelElement, LabelStatus } from "@/lib/secondary-use-model";
 const STATUS: Record<LabelStatus, string> = { ok: "From the data", flag: "Gap", declared: "Declared by the hospital", "not-assessed": "Not assessed" };
 
 /** One element's overall state: a gap anywhere wins, then not assessed, then declared. */
-function elementState(e: LabelElement): LabelStatus {
+export function elementState(e: LabelElement): LabelStatus {
   const s = e.items.map((i) => i.status);
   if (s.includes("flag")) return "flag";
   if (s.every((x) => x === "declared")) return "declared";
@@ -62,5 +62,27 @@ export function QualityLabel({ elements, compact = false }: { elements: LabelEle
         <SyntheticLabel />
       </figcaption>
     </figure>
+  );
+}
+
+/** A short form of the label for slides: the six elements with their state, and the gaps by name. */
+export function LabelSummary({ elements }: { elements: LabelElement[] }) {
+  const gaps = elements.flatMap((e) => e.items.filter((i) => i.status === "flag").map((i) => ({ point: e.point, ...i })));
+  return (
+    <div className="su-label-summary" data-testid="label-summary">
+      <ol className="su-label-row">
+        {elements.map((e) => (
+          <li key={e.point} className={`su-seg su-seg-${elementState(e)}`} data-state={elementState(e)}>
+            <span className="su-seg-point">({e.point})</span> {e.name}
+            <span className="su-seg-state">{STATUS[elementState(e)]}</span>
+          </li>
+        ))}
+      </ol>
+      {gaps.length > 0 && (
+        <p className="small su-gap">
+          Gaps: {gaps.map((x) => `${x.label.replace("Completeness: ", "")} ${x.value}`).join(" · ")}
+        </p>
+      )}
+    </div>
   );
 }

@@ -1,0 +1,345 @@
+# yaml-language-server: $schema=../schemas/storyline.schema.json
+#
+# Offering storyline (EHDS Secondary use, ROADMAP) for a hospital as health data holder, with a
+# researcher's view of the same steps. Prospect and discovery details are FICTIONAL examples.
+# The slides show the illustrative catalogue, label and request-to-result walkthrough from
+# content/ehds/secondary-use.yaml, computed on synthetic data. Secondary use is a roadmap
+# offering: say so on every slide that could be read as available. Never call anything EHDS
+# compliant, never say BC Platforms acts as a health data access body, and never give fee amounts.
+# Regenerate the deck after editing: pnpm deck:assemble ehds-secondary-use
+# Quote any text that contains ": " or a comma inside { } entries.
+
+id: ehds-secondary-use
+title: From the catalogue to a published result, with the hospital in control
+kind: offering
+
+audience:
+  prospect: Example University Hospital (fictional)
+  situation: >-
+    Example University Hospital holds a cancer registry and outpatient records that researchers
+    ask for. From 26 March 2029 the hospital must make data available to the health data access
+    body under permits. Its datasets are not described yet, data preparation is done by hand for
+    each study, and the data protection officer asks what leaves the hospital and who sees it.
+  countries: []
+  priorities:
+    - Know what the hospital must do, and by when, when a permit arrives
+    - Describe our datasets so that researchers can find them
+    - Only what the permit covers leaves, prepared safely
+    - Research that credits the hospital's data
+  buying_group: [partner-it, partner-dpo, partner-research]
+
+duration_minutes: 45
+
+discovery_questions:
+  - Which datasets do researchers ask for today, and who owns each one?
+  - How long does a data extraction for a study take today, from request to delivery?
+  - Which datasets are mapped to a common data model, and which are in local formats?
+  - Who reviews data requests today, and does the data protection officer sign off each one?
+  - What has your country published so far about its health data access body?
+  - Has the hospital assessed its wider EHDS readiness?
+
+agenda:
+  - id: recap
+    title: Your situation, as we heard it
+    heading: Your situation
+    kind: recap
+    minutes: 2
+    module: modules/common/recap.md
+    talk_track: Read the situation and the four priorities. Say early that secondary use is a planned offering.
+    demo:
+      say: "We heard four things: what the hospital must do when a permit arrives, how researchers find your data, what leaves and who sees it, and research that credits your data."
+      show:
+        - "Read the situation in two sentences."
+        - "Read the priorities in order; say the slides follow that order."
+        - "Say plainly: secondary use is a planned offering. Today we show how we would approach it, on a fictional hospital and synthetic data."
+      ask: "Is that still the order that matters to you?"
+      if_asked:
+        - q: "Is this available today?"
+          a: "No. Secondary use is on our roadmap. The EHDS Readiness Assessment, which covers secondary-use readiness, is available today."
+      transition: "Here is the end result first: one study, from the application to the published result."
+
+  - id: payoff
+    title: One study from application to published result, within the legal limits
+    heading: From application to published result, within the limits the Regulation sets
+    kind: payoff
+    minutes: 5
+    module: modules/ehds/secondary-use-view.md
+    slide:
+      view: payoff
+    talk_track: >-
+      The legal maximum for each step, counted from an illustrative application date, and who acts at
+      each step. Synthetic study, fictional researcher. The dates are not a forecast.
+    demo:
+      say: "This is one synthetic study, from the researcher's application to the published result. Each date is the latest the Regulation allows if every step took its full time."
+      show:
+        - "Point at the dates: decision within three months, data at the access body's disposal within three more, publication within 18 months of the end of processing."
+        - "Point at the steps where the hospital acts: be ready to be found, then prepare and deliver."
+        - "Say: these are legal maxima from an example date, not a forecast."
+        - "Open in hub: the walkthrough, step by step."
+      ask: "Which of these steps does the hospital do by hand today?"
+      if_asked:
+        - q: "Who decides on the application?"
+          a: "The health data access body each Member State designates. BC Platforms does not act as one."
+        - q: "What fees apply?"
+          a: "Health data access bodies may charge fees (Article 62(1)). We do not show amounts; your country sets them."
+      transition: "Everything starts with being found. For IT, that means the catalogue entry and its label."
+
+  - id: catalogue
+    title: The hospital's datasets in the national catalogue, with their label
+    heading: Your datasets in the catalogue, with what the label shows
+    kind: proof
+    persona: partner-it
+    minutes: 6
+    module: modules/ehds/secondary-use-view.md
+    slide:
+      view: catalogue
+    talk_track: >-
+      The example hospital's catalogue entries and the six elements of the quality and utility label,
+      computed from a synthetic site. Gaps are flagged, never filled; accuracy and representativity
+      are not computed. Three held datasets are not described yet, so researchers cannot find them.
+    demo:
+      say: "A dataset that is not described cannot be found. Here are the example hospital's entries, and its label computed from the data itself."
+      show:
+        - "Point at the three dashed cards: held, but not described, so not in the catalogue."
+        - "Point at the label: six elements from Article 78(3). Dark is computed from the data; outlined is a gap; light is declared by the hospital."
+        - "Read the gaps: laboratory results, imaging and genomics are incomplete in the registry."
+        - "Open in hub: the full label, and the researcher's search."
+      ask: "Which of your datasets would you describe first?"
+      if_asked:
+        - q: "Is this the official label?"
+          a: "No. Its visual design is set by implementing acts (Article 78(6)). This shows the elements the Regulation lists, computed on synthetic data."
+        - q: "How do you compute accuracy?"
+          a: "We do not. Accuracy needs checks against the source records, so the label marks it not assessed."
+        - q: "Which of our systems would need to change?"
+          a: "That comes out of the assessment with your team. We will confirm in writing."
+      transition: "When a permit arrives, the data protection officer's question is what leaves, and how."
+
+  - id: prepare
+    title: Only what the permit covers, opted-out people left out, pseudonymised
+    heading: What the hospital prepares when a permit arrives
+    kind: proof
+    persona: partner-dpo
+    minutes: 6
+    module: modules/ehds/secondary-use-view.md
+    slide:
+      view: step
+      step: deliver
+    talk_track: >-
+      The hospital's preparation: only the variables in the permit, people who opted out left out
+      (an illustrative 2% scenario, not a figure), and rows before and after pseudonymisation. The key
+      to reverse it stays with the health data access body or a trusted third party (Article 66(3)).
+    demo:
+      say: "Only what the permit covers leaves. People who opted out are left out, and what is made available is pseudonymised."
+      show:
+        - "Point at the funnel: patients in the dataset, those left out under an illustrative opt-out scenario, those prepared."
+        - "Read requested and left out: no names, hospital numbers or free text."
+        - "Point at the rows: hospital number becomes a pseudonym, year of birth an age band, the date a month."
+        - "Say: the pseudonyms are illustrative, not a method."
+      ask: "Who would approve this preparation at your hospital?"
+      if_asked:
+        - q: "So patient-level data leave the hospital?"
+          a: "Under a data permit, pseudonymised data are made available to the health data access body, which gives access only inside a secure processing environment (Article 73(1)). Where anonymised data are enough, they are provided anonymised (Article 66(2))."
+        - q: "How many people will opt out?"
+          a: "That depends on your country. The 2% here is a scenario for the demo, not a figure."
+        - q: "Who is the controller?"
+          a: "The hospital is deemed controller for making the data available (Article 74(1)). For anything beyond the cited text, we will confirm in writing."
+      transition: "Now the same steps from the researcher's side."
+
+  - id: application
+    title: What a researcher asks for, and what the access body checks
+    heading: What a researcher asks for, point by point
+    kind: proof
+    persona: partner-research
+    minutes: 5
+    module: modules/ehds/secondary-use-view.md
+    slide:
+      view: step
+      step: ask
+      lens: researcher
+    talk_track: >-
+      The researcher's application by the points of Article 67(2): purpose, people, data, why
+      pseudonymised, safeguards, period. Illustrative; the templates are set by implementing acts.
+      Then the access body checks the eight criteria of Article 68(1).
+    demo:
+      say: "This is what a researcher sends: who they are, the purpose, the data, why pseudonymised, and the safeguards. The access body checks it before anything reaches the hospital."
+      show:
+        - "Point at (b): the purpose is one the Regulation lists."
+        - "Point at (e): pseudonymised, with the reason."
+        - "Open in hub: the next step, the eight criteria and the permit."
+      ask: "Which studies would you want your clinicians to be part of?"
+      if_asked:
+        - q: "Can the hospital refuse a study?"
+          a: "The health data access body decides on applications. What the hospital can agree with it beyond the cited text, we will confirm in writing."
+        - q: "Will our clinicians be named on publications?"
+          a: "The Regulation asks users to acknowledge the sources of the data (Article 61(4)). Authorship is agreed by the researchers; we will confirm in writing."
+      transition: "Before anything leaves the secure processing environment, it is checked."
+
+  - id: trust
+    title: Nothing leaves without review
+    heading: Aggregated results leave; a patient list does not
+    kind: trust
+    minutes: 5
+    module: modules/ehds/secondary-use-view.md
+    slide:
+      view: step
+      step: check
+    talk_track: >-
+      The output check on the synthetic study: survival by first-line treatment is released (groups
+      under 10 patients with mortality data suppressed), counts are released with 1 to 9 shown as
+      "<10", and a patient listing is refused. Article 73(2) is cited.
+    demo:
+      say: "Only non-personal results leave. Survival by treatment and the counts are released; the patient list is refused."
+      show:
+        - "Point at the three decisions: two released, one refused."
+        - "Point at the survival table: computed inside the environment on synthetic data."
+        - "Open in hub, the step before: who had access, and the log of every action."
+      ask: "What would your data protection officer want to see in the log?"
+      if_asked:
+        - q: "Who runs the secure processing environment?"
+          a: "The health data access body provides access through one (Article 73(1)). Whether BC Mosaic can serve as one, we do not claim; we will confirm in writing."
+      transition: "Before the next step, what this does not show."
+
+  - id: limits
+    title: What this does not show
+    kind: limits
+    minutes: 3
+    module: modules/common/cannot-answer.md
+    slide:
+      limits:
+        - { title: "A planned offering", text: "Secondary use is on the BC Platforms roadmap. Nothing shown here is available today." }
+        - { title: "Not the official forms", text: "Applications, permits and the label's design are set by implementing acts. The forms here are illustrative." }
+        - { title: "Not your data", text: "The hospital is fictional and every record is synthetic. The opt-out share is a scenario, not a figure." }
+        - { title: "No access body role", text: "BC Platforms does not act as a health data access body. Fees and national rules are not shown." }
+      ask: Which of these needs a written answer before you decide?
+    talk_track: Read each card plainly. Do not soften the first.
+    demo:
+      say: "Four things this does not show, in plain words."
+      show:
+        - "Read each card in order."
+        - "Say that open questions get a written answer."
+      ask: "Which of these needs a written answer before you decide?"
+      if_asked:
+        - q: "When will Secondary use be available?"
+          a: "We will confirm in writing."
+      transition: "That is why we propose to start by assessing where your datasets stand."
+
+  - id: next-step
+    title: "Proposed next step: a secondary-use enablement assessment"
+    kind: next-step
+    minutes: 5
+    module: modules/common/next-step.md
+    slide:
+      steps:
+        - { title: "Assess", text: "Review your datasets and data requests with your research, IT and data protection leads." }
+        - { title: "Prioritise", text: "Agree which datasets to describe first, and their owners." }
+        - { title: "Decide", text: "Agree the first datasets to describe and the preparation to test, on synthetic data first." }
+    talk_track: Propose the assessment and agree owners on both sides. If they have not had the EHDS Readiness Assessment, offer it first.
+    demo:
+      say: "We propose to start with an assessment of your datasets and how requests are handled today."
+      show:
+        - "Read the three steps."
+        - "Agree owners and a date before the meeting ends."
+      ask: "Who should own the dataset list on your side?"
+      if_asked:
+        - q: "What does it cost?"
+          a: "We will confirm the terms in writing."
+        - q: "Should we do the readiness assessment first?"
+          a: "If you have not assessed your wider EHDS readiness, the five-week EHDS Readiness Assessment is available today and covers secondary use."
+
+  - id: statistics
+    title: Statistics only (appendix)
+    heading: "A statistics-only request: the researcher never sees the data"
+    kind: appendix
+    minutes: 0
+    module: modules/ehds/secondary-use-view.md
+    slide:
+      view: step
+      step: check
+      route: statistics
+    talk_track: Only if asked about requests for statistics. The answer comes in anonymised statistical format only (Article 69(1)); in this demo, counts from 1 to 9 show as "<10".
+
+  - id: access
+    title: Inside the secure processing environment (appendix)
+    heading: Who had access, and what they did
+    kind: appendix
+    minutes: 0
+    module: modules/ehds/secondary-use-view.md
+    slide:
+      view: step
+      step: access
+    talk_track: Only if asked about access. The three people the permit names, each with their own account, and the log by day. Fictional accounts.
+
+  - id: decide
+    title: The permit (appendix)
+    heading: The eight criteria, and the permit
+    kind: appendix
+    minutes: 0
+    module: modules/ehds/secondary-use-view.md
+    slide:
+      view: step
+      step: decide
+    talk_track: Only if asked how applications are assessed. Each criterion of Article 68(1) with why it is met in this example; illustrative.
+
+  - id: timeline
+    title: The dates (appendix)
+    heading: When the secondary-use rules apply
+    kind: appendix
+    minutes: 0
+    module: modules/ehds/secondary-use-view.md
+    slide:
+      view: timeline
+    talk_track: Only if asked about dates. Each date cites Article 105.
+
+  - id: data-access-patterns
+    title: Data access patterns (appendix)
+    heading: Other ways research can run on hospital data
+    kind: appendix
+    minutes: 0
+    module: modules/network/access-patterns.md
+    slide:
+      pattern: federated-tre
+      you: true
+    talk_track: >-
+      Only if asked about research outside the EHDS route. Synthetic data; "Your hospital" is a
+      stand-in. This shows data access patterns, not an EHDS secure processing environment, and makes
+      no claim about the Regulation.
+
+  - id: evidence-returned
+    title: What comes back (appendix)
+    kind: appendix
+    minutes: 0
+    module: modules/network/evidence-returned.md
+    heading: What travels out, and what comes back
+    slide:
+      pattern: federated-analysis
+      you: true
+      chart_query: indication=nsclc&countries=FI,EE,ES,DE,FR,IT,SE,DK,NL
+    talk_track: Only if asked what an analysis returns. Computed live on synthetic data; only aggregate tables leave.
+
+next_step:
+  description: A secondary-use enablement assessment
+  owners:
+    - BC Platforms engagement lead (name TBD)
+    - Example University Hospital research director (name TBD)
+  date: TBD - agree in the meeting
+
+prep_checklist:
+  - Say early and often that Secondary use is a roadmap offering
+  - Open /ehds/secondary-use/catalogue (both views) and /ehds/secondary-use/request once; switch the route and the view
+  - Turn on presenter notes in the walkthrough to rehearse each step
+  - Know the four limits; never call anything EHDS compliant, never give fee amounts
+  - Draft the account page from the leave-behind below
+
+leave_behind:
+  headline: From the catalogue to a published result, with the hospital in control
+  summary: >-
+    From 26 March 2029, Example University Hospital will make data available to the health data
+    access body under data permits. We showed, on a fictional hospital and synthetic data, how its
+    datasets could be described for the national catalogue with a quality and utility label, and
+    how one study runs from the application to the published result: only the data the permit
+    covers, people who opted out left out, pseudonymised, analysed in a secure processing
+    environment, and checked before results leave. Secondary use is a planned offering from BC
+    Platforms. We agreed that an assessment of the hospital's datasets is the next step.
+  next_steps:
+    - { action: "Proposal for a secondary-use enablement assessment", owner: "BC Platforms engagement lead", date: "TBD" }
+    - { action: "List the datasets researchers ask for, with their owners", owner: "Example University Hospital research director", date: "TBD" }

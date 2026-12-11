@@ -14,7 +14,7 @@ test("decks require sign-in", async ({ request }) => {
 test("signed-in presenter opens the flagship deck and presenter view", async ({ page }) => {
   await signIn(page);
   await page.locator("header nav").getByRole("link", { name: "Slides", exact: true }).click();
-  await expect(page.getByTestId("deck-row")).toHaveCount(9);
+  await expect(page.getByTestId("deck-row")).toHaveCount(10);
 
   await page.goto("/decks/flagship/2");
   await expect(page.getByRole("heading", { name: "What a feasibility answer looks like" })).toBeVisible();
@@ -179,4 +179,24 @@ test("the EHDS primary use deck: a patient summary payoff, coverage for IT, capa
   await page.goto("/decks/ehds-primary-use/13");
   await expect(page.frameLocator('iframe[src*="/embed/category"][src*="category=discharge-reports"]').getByTestId("category-example")).toHaveAttribute("data-example", "discharge-report", { timeout: 20000 });
   await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", /\/ehds\/primary-use\/categories\/discharge-reports\?indication=nsclc/);
+});
+
+test("the EHDS secondary use deck: the payoff, the catalogue for IT, preparation for the DPO, and the output check", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/decks/ehds-secondary-use/2");
+  const payoff = page.frameLocator('iframe[src*="/embed/secondary-use"][src*="view=payoff"]');
+  await expect(payoff.getByTestId("su-clock")).toContainText("4 September 2029", { timeout: 20000 });
+  await expect(payoff.getByText("Illustrative (synthetic data)")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", /\/ehds\/secondary-use\/request/);
+  await page.goto("/decks/ehds-secondary-use/3");
+  await expect(page.frameLocator('iframe[src*="/embed/secondary-use"][src*="view=catalogue"]').getByTestId("label-summary")).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", "/ehds/secondary-use/catalogue?dataset=cancer-registry");
+  await page.goto("/decks/ehds-secondary-use/4");
+  const prep = page.frameLocator('iframe[src*="/embed/secondary-use"][src*="step=deliver"]');
+  await expect(prep.getByTestId("su-funnel")).toContainText("illustrative scenario", { timeout: 20000 });
+  await expect(prep.getByTestId("su-before")).toContainText("Pseudonym");
+  await page.goto("/decks/ehds-secondary-use/6");
+  const check = page.frameLocator('iframe[src*="/embed/secondary-use"][src*="step=check"]');
+  await expect(check.getByTestId("output-listing")).toHaveAttribute("data-decision", "refuse", { timeout: 20000 });
+  await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", /step=check/);
 });

@@ -10,6 +10,7 @@ import { SyntheticLabel } from "@/components/charts/common";
 import { ReadinessEmbed } from "@/components/ehds/ReadinessEmbed";
 import { PatientSummaryWalkthrough } from "@/components/primary-use/PatientSummaryWalkthrough";
 import { PrimaryUseEmbed } from "@/components/primary-use/PrimaryUseEmbed";
+import { SecondaryUseEmbed } from "@/components/secondary-use/SecondaryUseEmbed";
 import { CategoryExample } from "@/components/primary-use/CategoryExample";
 import { categoryExamples } from "@/lib/category-model";
 import { getPrimaryUse } from "@/lib/primary-use";
@@ -31,7 +32,7 @@ import { KeyForwarder } from "./KeyForwarder";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-const CHARTS = ["payoff", "hero", "map", "funnel", "treatments", "survival", "completeness", "patterns", "evidence", "unify", "catalyst", "readiness", "primary-use", "patient-summary", "category"] as const;
+const CHARTS = ["payoff", "hero", "map", "funnel", "treatments", "survival", "completeness", "patterns", "evidence", "unify", "catalyst", "readiness", "primary-use", "patient-summary", "category", "secondary-use"] as const;
 type Chart = (typeof CHARTS)[number];
 
 /**
@@ -79,6 +80,22 @@ export default async function EmbedPage({
         <PrimaryUseEmbed view={q.get("view") ?? "coverage"} />
       </div>
     );
+
+  // EHDS Secondary use (roadmap): catalogue, label and the request-to-result walkthrough.
+  if (chart === "secondary-use") {
+    try {
+      const body = await SecondaryUseEmbed({ view: q.get("view") ?? "payoff", step: q.get("step"), route: q.get("route"), lens: q.get("lens") });
+      return (
+        <div className="embed" data-testid="embed-secondary-use">
+          <KeyForwarder />
+          {body}
+        </div>
+      );
+    } catch (e) {
+      if (e instanceof SimulatorError) return <div className="embed issue-error">Synthetic extract missing.</div>;
+      throw e;
+    }
+  }
 
   // EHDS Primary use (roadmap): one stage of the patient summary walkthrough.
   if (chart === "patient-summary") {
