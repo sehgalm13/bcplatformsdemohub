@@ -66,7 +66,15 @@ const primaryUse = attempt("content/ehds/primary-use.yaml", () => loadPrimaryUse
 if (primaryUse && ehds) {
   issues.push(...checkPrimaryUse(primaryUse, ehds.regulation));
   if (banned)
-    for (const t of [primaryUse.offering.summary, ...primaryUse.offering.role.map((r) => r.text), ...primaryUse.offering.packages.map((r) => r.text)])
+    for (const t of [
+      primaryUse.offering.summary,
+      ...primaryUse.offering.packages.map((r) => r.text),
+      ...primaryUse.timeline.map((r) => r.text),
+      ...primaryUse.phases.flatMap((p) => [p.text, ...p.activities, ...p.deliverables, p.roles.bc, p.roles.client, p.roles.supplier, p.done_when]),
+      ...primaryUse.categories.flatMap((x) => x.contents),
+      ...primaryUse.capabilities.flatMap((x) => [x.title, x.question]),
+      ...primaryUse.faq.flatMap((f) => [f.q, f.a]),
+    ])
       issues.push(...lintProspectText(t, { banned, file: "content/ehds/primary-use.yaml" }).map((i) => ({ ...i, line: undefined })));
 }
 

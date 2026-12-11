@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkPrimaryUse, findRepoRoot, integrationRoadmap, loadEhds, loadPrimaryUse, sampleSystems, templateSystems, type RoadmapSystem } from "../src/index";
+import { checkPrimaryUse, findRepoRoot, integrationMap, integrationRoadmap, loadEhds, loadPrimaryUse, sampleSystems, supplierView, templateSystems, type RoadmapSystem } from "../src/index";
 
 const root = findRepoRoot();
 const c = loadPrimaryUse(root);
@@ -68,4 +68,53 @@ test("a category marked as not applicable gets no packages", () => {
   const t = templateSystems(c);
   const r = integrationRoadmap(c, t.map((s, i) => ({ key: `s${i}`, name: s.name, kind: s.kind, supplierStatus: "unknown", levels: s.levels })), ["e-dispensations"], {});
   assert.ok(!r.packages.some((p) => p.categories.includes("e-dispensations")));
+});
+
+test("capabilities answered no or partly become packages due on their date; not assessed only counts", () => {
+  const r = integrationRoadmap(c, [], [], { "cap:restrictions": "in-progress" }, { restrictions: "no", "access-log": "partly", "author-time": "yes", download: null, bogus: "no" });
+  const caps = r.packages.filter((p) => p.step === "capability");
+  assert.deepEqual(caps.map((p) => p.key).sort(), ["cap:access-log", "cap:restrictions"]);
+  const restr = caps.find((p) => p.key === "cap:restrictions")!;
+  assert.equal(restr.status, "in-progress");
+  assert.equal(restr.due, c.capabilities.find((x) => x.id === "restrictions")!.due);
+  assert.ok(restr.refs.includes("ehds-a8"));
+  assert.equal(r.counts.capabilities.yes, 1);
+  assert.equal(r.counts.capabilities.no, 1);
+  assert.equal(r.counts.capabilities.partly, 1);
+  assert.equal(r.counts.capabilities.notAssessed, c.capabilities.length - 3);
+  // Capability packages come after the category work within their lane.
+  const lane = r.lanes.find((l) => l.due === restr.due)!;
+  assert.equal(lane.packages.at(-1)!.step, "capability");
+});
+
+test("the sample roadmap: capability packages follow the YAML", () => {
+  const r = integrationRoadmap(c, sampleSystems(c), [], c.sample.progress, c.sample.capabilities);
+  const expected = Object.entries(c.sample.capabilities).filter(([, v]) => v === "no" || v === "partly").length;
+  assert.equal(r.packages.filter((p) => p.step === "capability").length, expected);
+  assert.equal(r.packages.find((p) => p.key === "cap:access-log")!.status, "in-progress");
+});
+
+test("the integration map: a system is a gap until every category it holds is connected", () => {
+  const systems: RoadmapSystem[] = [
+    { key: "rx", name: "Rx", kind: "prescribing", supplierStatus: "confirmed", levels: { "e-prescriptions": 3 } },
+    { key: "ehr", name: "EHR", kind: "ehr", supplierStatus: "unknown", levels: { "patient-summaries": 3, "discharge-reports": null } },
+    { key: "lab", name: "Lab", kind: "lab", supplierStatus: "unknown", levels: { "test-results": 1 } },
+    { key: "misc", name: "Other", kind: "other", supplierStatus: "unknown", levels: {} },
+  ];
+  const m = integrationMap(c, systems, [], { "national-connection": "yes", "patient-access": "partly" });
+  assert.deepEqual(m.systems.map((s) => [s.key, s.level, s.gap]), [["rx", 3, false], ["ehr", 3, true], ["lab", 1, true]]);
+  assert.deepEqual(m.services.map((s) => [s.id, s.gap]), [["ncp", false], ["patient-access", true], ["professional-access", true]]);
+  assert.deepEqual(m.unheld.sort(), ["e-dispensations", "imaging"]);
+});
+
+test("suppliers: grouped, least settled first, with the categories still open", () => {
+  const rows = supplierView(c, sampleSystems(c));
+  assert.equal(rows[0].status, "unknown");
+  const ehr = rows.find((r) => r.supplier === "EHR supplier (fictional)")!;
+  // The EHR supplier also makes the prescribing module (connected): only the EHR's categories are open.
+  assert.deepEqual(ehr.systems.map((s) => s.key).sort(), ["ehr", "prescribing"]);
+  assert.deepEqual(ehr.open, ["patient-summaries", "discharge-reports"]);
+  assert.equal(ehr.status, "unknown");
+  assert.equal(ehr.due, "2029-03-26");
+  assert.ok(rows.every((r) => r.supplier.length > 0));
 });

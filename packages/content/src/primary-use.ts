@@ -17,19 +17,52 @@ const level = z.number().int().min(0).max(3).nullable();
 export const PROGRESS = ["todo", "in-progress", "done"] as const;
 export type ProgressStatus = (typeof PROGRESS)[number];
 
+export const CAPABILITY_LEVELS = ["no", "partly", "yes"] as const;
+export type CapabilityLevel = (typeof CAPABILITY_LEVELS)[number];
+export const CATEGORY_EXAMPLES = ["patient-summary", "e-prescription", "e-dispensation", "imaging", "test-results", "discharge-report"] as const;
+export type CategoryExampleId = (typeof CATEGORY_EXAMPLES)[number];
+
 export const PrimaryUseSchema = z
   .object({
     offering: z
       .object({
         status: z.literal("roadmap"),
         summary: z.string().min(1),
-        role: z.array(titleText).min(1),
         packages: z.array(titleText).min(1),
         not_shown: z.array(z.string().min(1)).default([]),
       })
       .strict(),
+    timeline: z.array(z.object({ date: isoDate, title: z.string().min(1), text: z.string().min(1), refs: z.array(id).min(1) }).strict()).min(1),
+    phases: z
+      .array(
+        z
+          .object({
+            id,
+            title: z.string().min(1),
+            text: z.string().min(1),
+            activities: z.array(z.string().min(1)).min(1),
+            deliverables: z.array(z.string().min(1)).min(1),
+            roles: z.object({ bc: z.string().min(1), client: z.string().min(1), supplier: z.string().min(1) }).strict(),
+            done_when: z.string().min(1),
+          })
+          .strict(),
+      )
+      .min(1),
     categories: z
-      .array(z.object({ id, name: z.string().min(1), short: z.string().min(1), annex: id, due: isoDate }).strict())
+      .array(
+        z
+          .object({
+            id,
+            name: z.string().min(1),
+            short: z.string().min(1),
+            annex: id,
+            due: isoDate,
+            systems: z.array(id).min(1),
+            example: z.enum(CATEGORY_EXAMPLES),
+            contents: z.array(z.string().min(1)).min(1),
+          })
+          .strict(),
+      )
       .length(6),
     due_ref: id,
     levels: z.array(z.object({ level: z.number().int().min(0).max(3), name: z.string().min(1), text: z.string().min(1) }).strict()).length(4),
@@ -44,11 +77,23 @@ export const PrimaryUseSchema = z
             text: z.string().min(1),
             owners: z.array(id).min(1),
             refs: z.array(id).default([]),
+            deliverables: z.array(z.string().min(1)).min(1),
+            done_when: z.string().min(1),
           })
           .strict(),
       )
       .length(6),
     supplier_statuses: z.array(z.object({ id: z.enum(["confirmed", "in-discussion", "unknown"]), name: z.string().min(1) }).strict()).length(3),
+    capability_levels: z.array(z.object({ id: z.enum(CAPABILITY_LEVELS), name: z.string().min(1) }).strict()).length(3),
+    capability_groups: z.array(z.object({ id, name: z.string().min(1) }).strict()).min(1),
+    capabilities: z
+      .array(
+        z
+          .object({ id, group: id, title: z.string().min(1), question: z.string().min(1), owners: z.array(id).min(1), due: isoDate, refs: z.array(id).min(1) })
+          .strict(),
+      )
+      .min(1),
+    faq: z.array(z.object({ q: z.string().min(1), a: z.string().min(1), refs: z.array(id).default([]) }).strict()).default([]),
     kinds: z.array(z.object({ id, name: z.string().min(1), categories: z.array(id).default([]) }).strict()).min(1),
     template: z.object({ systems: z.array(id).min(1) }).strict(),
     sample: z
@@ -70,6 +115,7 @@ export const PrimaryUseSchema = z
               .strict(),
           )
           .min(1),
+        capabilities: z.record(z.string(), z.enum(CAPABILITY_LEVELS).nullable()).default({}),
         progress: z.record(z.string(), z.enum(PROGRESS)).default({}),
       })
       .strict(),
@@ -112,11 +158,27 @@ export function checkPrimaryUse(c: PrimaryUseContent, regulation: EhdsRegulation
     if (!kinds.has(s.kind)) err(`Sample ${s.key}: unknown kind ${s.kind}`);
     for (const x of Object.keys(s.levels)) if (!cats.has(x)) err(`Sample ${s.key}: unknown category ${x}`);
   }
+  const caps = new Set(c.capabilities.map((x) => x.id));
+  const groups = new Set(c.capability_groups.map((g) => g.id));
   for (const k of Object.keys(c.sample.progress)) {
     const [step, target] = k.split(":");
-    const known = step === "unheld" ? cats.has(target) : c.steps.some((s) => s.id === step) && keys.includes(target);
+    const known =
+      step === "unheld" ? cats.has(target) : step === "cap" ? caps.has(target) : c.steps.some((s) => s.id === step) && keys.includes(target);
     if (!known) err(`Sample progress: unknown package ${k}`);
   }
+  for (const t of c.timeline) for (const r of t.refs) if (!excerpt.has(r)) err(`Timeline ${t.date}: unknown excerpt ${r}`);
+  for (const d of dup(c.phases.map((x) => x.id))) err(`Duplicate phase ${d}`);
+  for (const x of c.categories) for (const k of x.systems) if (!kinds.has(k)) err(`${x.id}: unknown system kind ${k}`);
+  for (const d of dup(c.categories.map((x) => x.example))) err(`Example ${d} is used by two categories`);
+  for (const d of dup(c.capabilities.map((x) => x.id))) err(`Duplicate capability ${d}`);
+  for (const x of c.capabilities) {
+    if (!groups.has(x.group)) err(`Capability ${x.id}: unknown group ${x.group}`);
+    for (const o of x.owners) if (!owners.has(o)) err(`Capability ${x.id}: unknown owner ${o}`);
+    for (const r of x.refs) if (!excerpt.has(r)) err(`Capability ${x.id}: unknown excerpt ${r}`);
+    if (!c.categories.some((k) => k.due === x.due)) err(`Capability ${x.id}: due ${x.due} is not an Article 105 date`);
+  }
+  for (const k of Object.keys(c.sample.capabilities)) if (!caps.has(k)) err(`Sample capabilities: unknown capability ${k}`);
+  for (const f of c.faq) for (const r of f.refs) if (!excerpt.has(r)) err(`FAQ "${f.q}": unknown excerpt ${r}`);
   return issues;
 }
 
@@ -126,6 +188,7 @@ export interface RoadmapSystem {
   key: string;
   name: string;
   kind: string;
+  supplier?: string;
   supplierStatus: SupplierStatus;
   /** Categories this system holds; null = not assessed yet. */
   levels: Record<string, number | null>;
@@ -146,7 +209,8 @@ export interface CategoryCoverage {
 
 export interface WorkPackage {
   key: string;
-  step: StepId;
+  /** A ladder or roadmap step, or "capability" for a capability package (key cap:<id>). */
+  step: StepId | "capability";
   title: string;
   text: string;
   owners: string[];
@@ -161,16 +225,49 @@ export interface IntegrationRoadmap {
   coverage: CategoryCoverage[];
   packages: WorkPackage[];
   lanes: { due: string; packages: WorkPackage[] }[];
-  counts: { applicable: number; connected: number; packages: number; done: number; inProgress: number; ledByBc: number; notAssessed: number };
+  capabilities: CapabilityStatus[];
+  counts: {
+    applicable: number;
+    connected: number;
+    packages: number;
+    done: number;
+    inProgress: number;
+    ledByBc: number;
+    notAssessed: number;
+    capabilities: { total: number; yes: number; partly: number; no: number; notAssessed: number };
+  };
 }
 
-const ORDER: StepId[] = ["assess", "unheld", "supplier", "register", "code", "connect"];
+/** Capability values as stored: capability id -> level, or null / missing for not assessed. */
+export type CapabilityValues = Record<string, string | null | undefined>;
+
+export interface CapabilityStatus {
+  id: string;
+  group: string;
+  title: string;
+  question: string;
+  owners: string[];
+  due: string;
+  refs: string[];
+  level: CapabilityLevel | null;
+}
+
+/** Every capability with its stored level (unknown values count as not assessed). */
+export function capabilityStatus(c: PrimaryUseContent, values: CapabilityValues): CapabilityStatus[] {
+  return c.capabilities.map((x) => {
+    const v = values[x.id];
+    return { id: x.id, group: x.group, title: x.title, question: x.question, owners: x.owners, due: x.due, refs: x.refs, level: (CAPABILITY_LEVELS as readonly string[]).includes(v ?? "") ? (v as CapabilityLevel) : null };
+  });
+}
+
+const ORDER: (StepId | "capability")[] = ["assess", "unheld", "supplier", "register", "code", "connect", "capability"];
 
 export function integrationRoadmap(
   c: PrimaryUseContent,
   systems: RoadmapSystem[],
   notApplicable: string[],
   progress: Record<string, string>,
+  capabilityValues: CapabilityValues = {},
 ): IntegrationRoadmap {
   const na = new Set(notApplicable);
   const cat = new Map(c.categories.map((x) => [x.id, x]));
@@ -214,6 +311,14 @@ export function integrationRoadmap(
       if (need.length) add(id, `${id}:${s.key}`, s, need);
     }
   }
+  // Capabilities answered "no" or "partly" each become one package, due on the capability's date.
+  const capabilities = capabilityStatus(c, capabilityValues);
+  for (const x of capabilities) {
+    if (x.level !== "no" && x.level !== "partly") continue;
+    const key = `cap:${x.id}`;
+    packages.push({ key, step: "capability", title: x.title, text: x.question, owners: x.owners, refs: x.refs, system: null, categories: [], due: x.due, status: status(key) });
+  }
+
   packages.sort((a, b) => a.due.localeCompare(b.due) || ORDER.indexOf(a.step) - ORDER.indexOf(b.step) || (a.system?.name ?? "").localeCompare(b.system?.name ?? ""));
 
   const lanes = [...new Set(packages.map((p) => p.due))].sort().map((due) => ({ due, packages: packages.filter((p) => p.due === due) }));
@@ -222,6 +327,7 @@ export function integrationRoadmap(
     coverage,
     packages,
     lanes,
+    capabilities,
     counts: {
       applicable: applicable.length,
       connected: applicable.filter((x) => x.status === 3 && x.notAssessed === 0).length,
@@ -230,13 +336,106 @@ export function integrationRoadmap(
       inProgress: packages.filter((p) => p.status === "in-progress").length,
       ledByBc: packages.filter((p) => p.owners[0] === "bc").length,
       notAssessed: applicable.reduce((n, x) => n + x.notAssessed, 0),
+      capabilities: {
+        total: capabilities.length,
+        yes: capabilities.filter((x) => x.level === "yes").length,
+        partly: capabilities.filter((x) => x.level === "partly").length,
+        no: capabilities.filter((x) => x.level === "no").length,
+        notAssessed: capabilities.filter((x) => x.level === null).length,
+      },
     },
   };
 }
 
 /** The fictional sample as roadmap input. */
 export function sampleSystems(c: PrimaryUseContent): RoadmapSystem[] {
-  return c.sample.systems.map((s) => ({ key: s.key, name: s.name, kind: s.kind, supplierStatus: s.supplier_status, levels: s.levels }));
+  return c.sample.systems.map((s) => ({ key: s.key, name: s.name, kind: s.kind, supplier: s.supplier, supplierStatus: s.supplier_status, levels: s.levels }));
+}
+
+// ---------- the integration map (pure, illustrative) ----------
+
+export interface MapSystem {
+  key: string;
+  name: string;
+  categories: string[];
+  /** Lowest assessed level across the applicable categories it holds; null when none is assessed. */
+  level: number | null;
+  notAssessed: number;
+  /** The system's link to the integration layer is a gap until every category it holds is connected. */
+  gap: boolean;
+}
+
+export interface MapService {
+  id: "ncp" | "patient-access" | "professional-access";
+  capability: string;
+  level: CapabilityLevel | null;
+  gap: boolean;
+}
+
+/** Nodes for the illustrative map: hospital systems -> integration (planned) -> national services. */
+export function integrationMap(c: PrimaryUseContent, systems: RoadmapSystem[], notApplicable: string[], capabilityValues: CapabilityValues) {
+  const na = new Set(notApplicable);
+  const map: MapSystem[] = systems
+    .map((s) => {
+      const held = Object.keys(s.levels).filter((x) => c.categories.some((k) => k.id === x) && !na.has(x));
+      const assessed = held.map((x) => s.levels[x]).filter((l): l is number => typeof l === "number");
+      const level = assessed.length ? Math.min(...assessed) : null;
+      return { key: s.key, name: s.name, categories: held, level, notAssessed: held.length - assessed.length, gap: held.length > 0 && (level === null || level < 3 || assessed.length < held.length) };
+    })
+    .filter((s) => s.categories.length > 0);
+  const caps = capabilityStatus(c, capabilityValues);
+  const svc = (id: MapService["id"], capability: string): MapService => {
+    const level = caps.find((x) => x.id === capability)?.level ?? null;
+    return { id, capability, level, gap: level !== "yes" };
+  };
+  return {
+    systems: map,
+    services: [svc("ncp", "national-connection"), svc("patient-access", "patient-access"), svc("professional-access", "professional-access")],
+    unheld: c.categories.filter((x) => !na.has(x.id) && !map.some((s) => s.categories.includes(x.id))).map((x) => x.id),
+  };
+}
+
+// ---------- suppliers (pure) ----------
+
+export interface SupplierRow {
+  supplier: string;
+  /** The least settled status among the supplier's systems: unknown < in-discussion < confirmed. */
+  status: SupplierStatus;
+  systems: { key: string; name: string; status: SupplierStatus }[];
+  /** Categories not yet connected for exchange in this supplier's systems. */
+  open: string[];
+  due: string | null;
+}
+
+const SUPPLIER_RANK: SupplierStatus[] = ["unknown", "in-discussion", "confirmed"];
+
+/** Systems grouped by supplier, least settled first, then by the earliest date at stake. */
+export function supplierView(c: PrimaryUseContent, systems: RoadmapSystem[], notApplicable: string[] = []): SupplierRow[] {
+  const na = new Set(notApplicable);
+  const due = new Map(c.categories.map((x) => [x.id, x.due]));
+  const groups = new Map<string, RoadmapSystem[]>();
+  for (const s of systems) {
+    const name = s.supplier?.trim() || "";
+    groups.set(name, [...(groups.get(name) ?? []), s]);
+  }
+  const rows: SupplierRow[] = [...groups.entries()].map(([supplier, list]) => {
+    const open = [
+      ...new Set(
+        list.flatMap((s) => Object.keys(s.levels).filter((x) => due.has(x) && !na.has(x) && (s.levels[x] === null || s.levels[x] === undefined || (s.levels[x] as number) < 3))),
+      ),
+    ];
+    const status = list.map((s) => s.supplierStatus).sort((a, b) => SUPPLIER_RANK.indexOf(a) - SUPPLIER_RANK.indexOf(b))[0];
+    return {
+      supplier,
+      status,
+      systems: list.map((s) => ({ key: s.key, name: s.name, status: s.supplierStatus })),
+      open: c.categories.map((x) => x.id).filter((x) => open.includes(x)),
+      due: open.map((x) => due.get(x)!).sort()[0] ?? null,
+    };
+  });
+  return rows.sort(
+    (a, b) => SUPPLIER_RANK.indexOf(a.status) - SUPPLIER_RANK.indexOf(b.status) || (a.due ?? "9999").localeCompare(b.due ?? "9999") || a.supplier.localeCompare(b.supplier),
+  );
 }
 
 /** Systems for a new hospital roadmap from the template: every held category starts as not assessed. */

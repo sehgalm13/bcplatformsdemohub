@@ -13,28 +13,6 @@
           "type": "string",
           "minLength": 1
         },
-        "role": {
-          "minItems": 1,
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "title": {
-                "type": "string",
-                "minLength": 1
-              },
-              "text": {
-                "type": "string",
-                "minLength": 1
-              }
-            },
-            "required": [
-              "title",
-              "text"
-            ],
-            "additionalProperties": false
-          }
-        },
         "packages": {
           "minItems": 1,
           "type": "array",
@@ -69,10 +47,119 @@
       "required": [
         "status",
         "summary",
-        "role",
         "packages"
       ],
       "additionalProperties": false
+    },
+    "timeline": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "refs": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            }
+          }
+        },
+        "required": [
+          "date",
+          "title",
+          "text",
+          "refs"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "phases": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "activities": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "deliverables": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "roles": {
+            "type": "object",
+            "properties": {
+              "bc": {
+                "type": "string",
+                "minLength": 1
+              },
+              "client": {
+                "type": "string",
+                "minLength": 1
+              },
+              "supplier": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "bc",
+              "client",
+              "supplier"
+            ],
+            "additionalProperties": false
+          },
+          "done_when": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "text",
+          "activities",
+          "deliverables",
+          "roles",
+          "done_when"
+        ],
+        "additionalProperties": false
+      }
     },
     "categories": {
       "minItems": 6,
@@ -100,6 +187,33 @@
           "due": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "systems": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            }
+          },
+          "example": {
+            "type": "string",
+            "enum": [
+              "patient-summary",
+              "e-prescription",
+              "e-dispensation",
+              "imaging",
+              "test-results",
+              "discharge-report"
+            ]
+          },
+          "contents": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         },
         "required": [
@@ -107,7 +221,10 @@
           "name",
           "short",
           "annex",
-          "due"
+          "due",
+          "systems",
+          "example",
+          "contents"
         ],
         "additionalProperties": false
       }
@@ -213,13 +330,27 @@
               "type": "string",
               "pattern": "^[a-z0-9-]+$"
             }
+          },
+          "deliverables": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "done_when": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
           "id",
           "title",
           "text",
-          "owners"
+          "owners",
+          "deliverables",
+          "done_when"
         ],
         "additionalProperties": false
       }
@@ -247,6 +378,140 @@
         "required": [
           "id",
           "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "capability_levels": {
+      "minItems": 3,
+      "maxItems": 3,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "no",
+              "partly",
+              "yes"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "capability_groups": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "capabilities": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "group": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owners": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            }
+          },
+          "due": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "refs": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "group",
+          "title",
+          "question",
+          "owners",
+          "due",
+          "refs"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "faq": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "minLength": 1
+          },
+          "a": {
+            "type": "string",
+            "minLength": 1
+          },
+          "refs": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            }
+          }
+        },
+        "required": [
+          "q",
+          "a"
         ],
         "additionalProperties": false
       }
@@ -372,6 +637,28 @@
             "additionalProperties": false
           }
         },
+        "capabilities": {
+          "default": {},
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "no",
+                  "partly",
+                  "yes"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
         "progress": {
           "default": {},
           "type": "object",
@@ -398,12 +685,17 @@
   },
   "required": [
     "offering",
+    "timeline",
+    "phases",
     "categories",
     "due_ref",
     "levels",
     "owners",
     "steps",
     "supplier_statuses",
+    "capability_levels",
+    "capability_groups",
+    "capabilities",
     "kinds",
     "template",
     "sample"

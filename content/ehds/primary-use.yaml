@@ -17,29 +17,193 @@ offering:
     pharmacy and others), close the data gaps for the six priority categories, test the result and
     run it, so the client can meet the dates in Article 105. It would not replace the electronic
     health record.
-  role:
-    - { title: Assess, text: "Inventory the client's systems and show where each priority category stands." }
-    - { title: Integrate, text: "Connect the systems, structure and code the data, and prepare it for exchange." }
-    - { title: Test, text: "Test with synthetic patients before any real data moves." }
-    - { title: Run, text: "Monitor the integrations and keep them current as specifications change." }
   packages:
     - { title: Assess, text: "An integration roadmap for every priority category, built with the client's team." }
     - { title: 2029 package, text: "Patient summaries, electronic prescriptions and electronic dispensations." }
     - { title: 2031 package, text: "Medical imaging studies and reports, medical test results and discharge reports." }
     - { title: Run, text: "Ongoing monitoring of the integrations and data quality." }
   not_shown:
-    - Real systems, suppliers or national services. The sample is fictional and the walkthrough uses synthetic data.
+    - Real systems, suppliers or national services. The example hospital is fictional and the walkthroughs use synthetic data.
     - The European electronic health record exchange format. Its technical specifications are set by implementing acts (Article 15(1)).
     - Effort, timelines or costs. These are agreed per client.
+    - How a step is carried out in a product. The hub shows what is done, not how a product does it.
+
+# Dates that shape a hospital's plan. Every date cites the text it comes from.
+timeline:
+  - date: "2027-03-26"
+    title: The Regulation applies
+    text: >-
+      Implementing acts set the European electronic health record exchange format and the data
+      quality requirements for registration. Member States name their digital health authorities.
+    refs: [ehds-a105, ehds-a15-1, ehds-a13-4, ehds-a19-1]
+  - date: "2029-03-26"
+    title: Patient summaries, electronic prescriptions and electronic dispensations
+    text: >-
+      The first three priority categories. The rights of patients and health professionals in the
+      primary-use articles apply to them from this date.
+    refs: [ehds-a105, ehds-a14-1]
+  - date: "2031-03-26"
+    title: Imaging, test results and discharge reports
+    text: >-
+      The other three priority categories. The rules for EHR systems also apply to systems put into
+      service from this date, which includes systems a hospital builds and uses itself.
+    refs: [ehds-a105, ehds-a26-2]
+
+# The planned engagement model (ROADMAP). No durations or costs: these are agreed per client.
+phases:
+  - id: assess
+    title: Assess
+    text: Find out where each priority category and capability stands today.
+    activities:
+      - Inventory the systems that hold priority-category data, with their suppliers.
+      - Rate each system and category on the coverage ladder, and each capability.
+      - Collect the suppliers' EHDS plans.
+    deliverables: [Systems inventory, Coverage matrix, Capability status, Integration roadmap]
+    roles:
+      bc: Runs the assessment and writes the roadmap.
+      client: Names system owners and gives access to documentation.
+      supplier: Shares the system's EHDS plans.
+    done_when: Every system and category is rated, or marked as not assessed with a reason.
+  - id: design
+    title: Design
+    text: Agree how each category will reach the national services.
+    activities:
+      - Decide which system registers each category, including those no system holds yet.
+      - Map local data to the structures and codes the exchange format sets, once published.
+      - Agree the interfaces with the national contact point for digital health.
+    deliverables: [Target integration map, Data mapping specification, Interface agreements]
+    roles:
+      bc: Designs the integration and the data mapping.
+      client: Approves the design and the clinical content.
+      supplier: Confirms what the system will provide.
+    done_when: The hospital has approved the design for the categories due next.
+  - id: integrate
+    title: Integrate
+    text: Connect the systems and structure and code the data.
+    activities:
+      - Build the connections between the hospital's systems.
+      - Structure and code each category to the agreed mapping.
+      - Add review steps where data come from free text.
+    deliverables: [Working integrations, Mapping tables, Review workflow]
+    roles:
+      bc: Builds and documents the integrations.
+      client: Provides test environments and clinical reviewers.
+      supplier: Delivers the system changes it has agreed to.
+    done_when: Every category in scope flows end to end in a test environment.
+  - id: test
+    title: Test
+    text: Test with synthetic patients before any real data moves.
+    activities:
+      - Run synthetic patients through every category and capability.
+      - Check completeness, codes, dates and the lineage of every item.
+      - Test with the national services where they offer a test environment.
+    deliverables: [Test report, Issue log]
+    roles:
+      bc: Prepares synthetic patients and runs the tests.
+      client: Reviews the results with clinicians and the data protection officer.
+      supplier: Fixes issues in its system.
+    done_when: The hospital accepts the test report.
+  - id: go-live
+    title: Go live
+    text: Switch on exchange category by category, in the order of the dates.
+    activities:
+      - Plan the cut-over with the hospital and the national services.
+      - Monitor the first exchanges closely.
+    deliverables: [Cut-over plan, Go-live checklist]
+    roles:
+      bc: Leads the cut-over.
+      client: Approves go-live and informs staff.
+      supplier: Supports its system during cut-over.
+    done_when: The category is exchanged in production and the hospital has signed off.
+  - id: run
+    title: Run
+    text: Keep the integrations working as specifications change.
+    activities:
+      - Monitor the integrations and data quality.
+      - Update mappings when the exchange format or codes change.
+      - Report on the status of every category and capability.
+    deliverables: [Monitoring reports, Change log]
+    roles:
+      bc: Monitors and maintains the integrations.
+      client: Reviews the reports and raises changes.
+      supplier: Keeps its system current.
+    done_when: Agreed with the hospital as part of the service.
 
 # The six priority categories (Article 14(1)), with their Annex I text and dates (Article 105).
+# `systems`: hospital system kinds that typically hold the category. `contents`: our ILLUSTRATIVE
+# list of what such data carry; Annex I sets the main characteristics, the implementing acts
+# under Article 15(1) set the datasets. `example`: the synthetic example that shows it.
 categories:
-  - { id: patient-summaries, name: Patient summaries, short: Patient summary, annex: ehds-annex1-ps, due: "2029-03-26" }
-  - { id: e-prescriptions, name: Electronic prescriptions, short: e-Prescriptions, annex: ehds-annex1-ep, due: "2029-03-26" }
-  - { id: e-dispensations, name: Electronic dispensations, short: e-Dispensations, annex: ehds-annex1-ed, due: "2029-03-26" }
-  - { id: imaging, name: Medical imaging studies and related imaging reports, short: Imaging, annex: ehds-annex1-mi, due: "2031-03-26" }
-  - { id: test-results, name: "Medical test results, including laboratory and other diagnostic results and related reports", short: Test results, annex: ehds-annex1-tr, due: "2031-03-26" }
-  - { id: discharge-reports, name: Discharge reports, short: Discharge reports, annex: ehds-annex1-dr, due: "2031-03-26" }
+  - id: patient-summaries
+    name: Patient summaries
+    short: Patient summary
+    annex: ehds-annex1-ps
+    due: "2029-03-26"
+    systems: [ehr, specialist, pharmacy, lab]
+    example: patient-summary
+    contents:
+      - Personal details, contact and insurance
+      - Allergies, alerts and vaccinations
+      - Problems, procedures and medicines
+      - Results and plan of care
+  - id: e-prescriptions
+    name: Electronic prescriptions
+    short: e-Prescriptions
+    annex: ehds-annex1-ep
+    due: "2029-03-26"
+    systems: [prescribing, ehr]
+    example: e-prescription
+    contents:
+      - The prescribed medicine, its form and strength
+      - Dose and instructions
+      - Prescriber and date
+      - Validity
+  - id: e-dispensations
+    name: Electronic dispensations
+    short: e-Dispensations
+    annex: ehds-annex1-ed
+    due: "2029-03-26"
+    systems: [pharmacy]
+    example: e-dispensation
+    contents:
+      - The prescription it is based on
+      - The medicine and quantity supplied
+      - The pharmacy and date of supply
+  - id: imaging
+    name: Medical imaging studies and related imaging reports
+    short: Imaging
+    annex: ehds-annex1-mi
+    due: "2031-03-26"
+    systems: [imaging, imaging-external, letters]
+    example: imaging
+    contents:
+      - "The imaging study: modality, body region and date"
+      - The report with its findings and conclusion
+      - Who reported it and when
+      - A reference to the images, which stay in the imaging system
+  - id: test-results
+    name: "Medical test results, including laboratory and other diagnostic results and related reports"
+    short: Test results
+    annex: ehds-annex1-tr
+    due: "2031-03-26"
+    systems: [lab, specialist, lab-portal]
+    example: test-results
+    contents:
+      - The test, its result and its date
+      - Who performed and validated it
+      - The related report, such as a pathology report
+  - id: discharge-reports
+    name: Discharge reports
+    short: Discharge reports
+    annex: ehds-annex1-dr
+    due: "2031-03-26"
+    systems: [ehr, letters, specialist]
+    example: discharge-report
+    contents:
+      - Reason for admission and dates of the stay
+      - Treatment and procedures during the stay
+      - Medicines at discharge
+      - Follow-up and plan of care
 due_ref: ehds-a105
 
 # Where a system stands for one category. A category's status is its lowest level across the
@@ -63,39 +227,163 @@ steps:
     title: Register electronically
     text: Register the data electronically in a system, so it can be exchanged later.
     owners: [client, supplier]
-    refs: [ehds-a13-1]
+    refs: [ehds-a13-1, ehds-a13-4]
+    deliverables: [The category registered electronically in the system, Who registers it and when, A plan for existing paper or scanned records]
+    done_when: Every new entry in the category is registered electronically, with who registered it and when.
   - id: code
     from: 1
     title: Structure and code
     text: Map the data to structured fields and standard codes, ready for the exchange format's datasets and coding systems.
     owners: [bc, supplier]
     refs: [ehds-a15-1]
+    deliverables: [Mapping from local fields and codes to structured fields and standard codes, Review steps for data taken from free text, Data quality checks]
+    done_when: Synthetic test patients pass the mapping and quality checks for this category.
   - id: connect
     from: 2
     title: Connect for exchange and patient access
     text: Issue the data in the exchange format to the national services, and make it available to patients.
     owners: [bc, national]
-    refs: [ehds-a15-4, ehds-a23-3, ehds-a3-1]
+    refs: [ehds-a15-4, ehds-a23-3, ehds-a23-5, ehds-a3-1]
+    deliverables: [Connection to the national contact point for digital health, Tested exchange in both directions, Monitoring of every exchange]
+    done_when: The category is exchanged in production and reaches the patients' access service.
   - id: supplier
     title: Align the supplier
     text: Agree with the supplier how and when the system will support the EHDS requirements for EHR systems.
     owners: [client, bc]
     refs: [ehds-a25-1, ehds-a105]
+    deliverables: [The supplier's written EHDS plan for the system, Contract points to agree with the supplier]
+    done_when: The supplier has confirmed its EHDS plan for the system in writing.
   - id: unheld
     title: Decide where it is registered
     text: No system holds this category yet. Decide which system will register it.
     owners: [client, bc]
     refs: [ehds-a13-1, ehds-a14-1]
+    deliverables: [A decision on which system registers the category, Owner for the category]
+    done_when: A system and an owner are named for the category.
   - id: assess
     title: Assess
     text: Find out how this system holds the category before planning the work.
     owners: [bc, client]
     refs: []
+    deliverables: [A level for each category the system holds]
+    done_when: Every category the system holds has a level.
 
 supplier_statuses:
   - { id: confirmed, name: EHDS plans confirmed }
   - { id: in-discussion, name: In discussion }
   - { id: unknown, name: Not known }
+
+# Beyond the six categories: what the hospital's systems will need to support for patients,
+# health professionals and exchange. Each is a question about practice with the text it relates to;
+# never a statement of what the law requires. A "no" or "partly" adds a work package due by `due`.
+capability_levels:
+  - { id: "no", name: "No" }
+  - { id: partly, name: Partly }
+  - { id: "yes", name: "Yes" }
+capability_groups:
+  - { id: registration, name: Registration }
+  - { id: patients, name: Patients }
+  - { id: professionals, name: Health professionals }
+  - { id: exchange, name: Exchange }
+capabilities:
+  - id: author-time
+    group: registration
+    title: Who registered it, and when
+    question: Does every registration or update record the health professional, the healthcare provider and the time?
+    owners: [supplier, client]
+    due: "2029-03-26"
+    refs: [ehds-a13-4]
+  - id: episode-updates
+    group: registration
+    title: Updated after each episode of care
+    question: Are the records of patients under treatment updated with information from each episode of care?
+    owners: [client, supplier]
+    due: "2029-03-26"
+    refs: [ehds-a13-2]
+  - id: in-house
+    group: registration
+    title: Systems built in-house
+    question: Has the hospital identified the EHR systems it builds and uses itself?
+    owners: [client, bc]
+    due: "2031-03-26"
+    refs: [ehds-a26-2, ehds-a105]
+  - id: patient-access
+    group: patients
+    title: Data reach the access service
+    question: Do data in the priority categories reach the patients' electronic health data access service once they are registered?
+    owners: [bc, national]
+    due: "2029-03-26"
+    refs: [ehds-a3-1, ehds-a4-1]
+  - id: download
+    group: patients
+    title: Download in the exchange format
+    question: Can the hospital's data be issued for patients to download in the European electronic health record exchange format?
+    owners: [bc, national]
+    due: "2029-03-26"
+    refs: [ehds-a3-2, ehds-a15-4]
+  - id: patient-inserted
+    group: patients
+    title: Information patients add
+    question: Can information that patients add be stored, marked as theirs and kept apart from what health professionals registered?
+    owners: [supplier, bc]
+    due: "2029-03-26"
+    refs: [ehds-a5]
+  - id: rectification
+    group: patients
+    title: Rectification requests
+    question: Do online rectification requests reach the hospital, with a way to verify them with a health professional?
+    owners: [client, bc]
+    due: "2029-03-26"
+    refs: [ehds-a6]
+  - id: restrictions
+    group: patients
+    title: Restrictions patients set
+    question: Can the hospital's systems apply a restriction a patient sets, without showing that the restriction exists?
+    owners: [supplier, bc]
+    due: "2029-03-26"
+    refs: [ehds-a8, ehds-a11-5]
+  - id: access-log
+    group: patients
+    title: Information on access
+    question: Does each access record who accessed the data, when, and which data, in a form the access service can show to the patient?
+    owners: [supplier, bc]
+    due: "2029-03-26"
+    refs: [ehds-a9-1, ehds-a9-2]
+  - id: emergency-access
+    group: professionals
+    title: Access to restricted data in an emergency
+    question: When restricted data are opened to protect a patient's vital interests, is the access logged clearly and visible to the patient?
+    owners: [supplier, client]
+    due: "2029-03-26"
+    refs: [ehds-a11-5]
+  - id: professional-access
+    group: professionals
+    title: Clinicians see other providers' data
+    question: Can clinicians reach the priority categories held by other providers from their own system, signing in with recognised electronic identification?
+    owners: [bc, national]
+    due: "2029-03-26"
+    refs: [ehds-a12]
+  - id: transmit
+    group: exchange
+    title: Send to another provider
+    question: Can the hospital send all or part of a patient's data to another healthcare provider at the patient's request?
+    owners: [bc, client]
+    due: "2029-03-26"
+    refs: [ehds-a7-1, ehds-a7-2]
+  - id: receive
+    group: exchange
+    title: Accept and read received data
+    question: Can the hospital's systems accept and read priority-category data received in the exchange format?
+    owners: [bc, supplier]
+    due: "2029-03-26"
+    refs: [ehds-a15-4]
+  - id: national-connection
+    group: exchange
+    title: Two-way connection to national services
+    question: Is the hospital connected to the national contact point for digital health for two-way exchange?
+    owners: [bc, national]
+    due: "2029-03-26"
+    refs: [ehds-a23-5, ehds-a23-2]
 
 # System kinds, with the categories each typically holds.
 kinds:
@@ -113,6 +401,32 @@ kinds:
 # The systems a new hospital roadmap starts with (every held category not assessed yet).
 template:
   systems: [ehr, lab, imaging, pharmacy, prescribing, letters]
+
+# Questions presenters are asked, with answers that stay accurate. When something is not known,
+# the answer is "we will confirm in writing".
+faq:
+  - q: Is this available today?
+    a: No. Primary use is a roadmap offering. Available today is the EHDS Readiness Assessment, which covers primary-use readiness.
+  - q: Would BC Platforms replace our electronic health record?
+    a: No. The planned offering connects the systems a hospital already has. It would not replace the electronic health record.
+  - q: Which exchange format would you use?
+    a: The European electronic health record exchange format. Its technical specifications are set by implementing acts, and nothing in this hub shows that format.
+    refs: [ehds-a15-1]
+  - q: Would this make our systems compliant or certified?
+    a: No. BC Platforms does not certify EHR systems, and nothing shown here is a certification or legal advice.
+  - q: How long would it take, and what would it cost?
+    a: That is agreed per hospital after the assessment. We will confirm in writing.
+  - q: Which national services would you connect to?
+    a: That depends on the country and its national contact point for digital health. We will confirm in writing for your country.
+    refs: [ehds-a23-2]
+  - q: Do you work with our EHR supplier?
+    a: The roadmap includes aligning each supplier on its EHDS plans. Which suppliers we have worked with, we will confirm in writing.
+    refs: [ehds-a25-1]
+  - q: What about systems we built ourselves?
+    a: The roadmap asks the hospital to identify them. The cited text covers EHR systems manufactured and used within health institutions.
+    refs: [ehds-a26-2]
+  - q: Is the patient in the walkthrough real?
+    a: No. Every patient record shown is synthetic and labelled as such.
 
 # The fictional sample roadmap, consistent with the readiness sample
 # (content/ehds/demo-engagement.yaml: imaging reports partly electronic, no patient summary
@@ -167,8 +481,26 @@ sample:
       supplier: Oncology system supplier (fictional)
       supplier_status: unknown
       levels: { test-results: 1, discharge-reports: 1, patient-summaries: null }
-  # Package status by key: <step>:<system key>, or unheld:<category>.
+  # Capability status, consistent with the readiness sample (audit fields record author and time;
+  # the patient portal shows test results and discharge reports, no patient summary yet).
+  capabilities:
+    author-time: "yes"
+    episode-updates: "yes"
+    in-house: partly
+    patient-access: partly
+    download: "no"
+    patient-inserted: "no"
+    rectification: partly
+    restrictions: "no"
+    access-log: partly
+    emergency-access: "no"
+    professional-access: null
+    transmit: partly
+    receive: "no"
+    national-connection: partly
+  # Package status by key: <step>:<system key>, unheld:<category> or cap:<capability>.
   progress:
     supplier:ehr: in-progress
     code:pacs: in-progress
     register:scans: in-progress
+    cap:access-log: in-progress

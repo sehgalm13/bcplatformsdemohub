@@ -16,6 +16,57 @@ test("primary use is a roadmap offering, with the six priority categories and th
   await expect(page.locator("details[open] blockquote").first()).toContainText("Vaccination/prophylaxis information");
 });
 
+test("the offering page in depth: timeline, categories, capabilities, phases, where to start and questions", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/ehds/primary-use");
+  // The timeline: every date cites its text.
+  const tl = page.getByTestId("pu-timeline");
+  await expect(tl.locator("li")).toHaveCount(3);
+  await expect(tl).toContainText("26 March 2027");
+  await expect(tl.locator("li").first().locator("summary").first()).toBeVisible();
+  // Category cards quote Annex I and show where the example hospital stands.
+  const ps = page.getByTestId("category-patient-summaries");
+  await expect(ps.locator("blockquote.pu-annex")).toContainText("significant clinical facts");
+  await expect(ps.locator("blockquote.pu-annex")).toContainText("[…]");
+  await expect(page.getByTestId("category-imaging")).toContainText("Imaging system (PACS/RIS)");
+  await expect(page.getByTestId("category-imaging")).toContainText("Not electronic");
+  // Capabilities beyond the six categories, each with its citation.
+  const caps = page.getByTestId("capability-board");
+  await expect(caps).toContainText("Health professionals");
+  await caps.getByTestId("cap-restrictions").locator("summary", { hasText: "Article 8" }).click();
+  await expect(caps.getByTestId("cap-restrictions").locator("details[open] blockquote")).toContainText("shall not be visible to healthcare providers");
+  // The engagement model, the readiness link and the questions.
+  await expect(page.getByTestId("pu-phases").locator(".pu-phase")).toHaveCount(6);
+  await expect(page.getByTestId("phase-test")).toContainText("synthetic patients");
+  await expect(page.getByTestId("pu-readiness-questions").locator("li")).toHaveCount(4);
+  await expect(page.getByTestId("pu-faq")).toContainText("We will confirm in writing.");
+  // "Sample" appears once on the page.
+  const text = (await page.getByTestId("primary-use").innerText()).toLowerCase();
+  expect(text.split("sample").length - 1).toBe(1);
+});
+
+test("category pages: Annex I verbatim, the ladder and the example hospital's work", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/ehds/primary-use");
+  await page.getByTestId("category-imaging").getByRole("link", { name: /Open imaging/ }).click();
+  await page.waitForURL(/\/ehds\/primary-use\/categories\/imaging$/);
+  await expect(page.getByTestId("category-title")).toHaveText("Medical imaging studies and related imaging reports");
+  await expect(page.getByTestId("category-annex")).toContainText("view the human body");
+  await expect(page.getByTestId("category-ladder").locator("> li")).toHaveCount(3);
+  await expect(page.getByTestId("category-ladder")).toContainText("Done when:");
+  const sample = page.getByTestId("category-sample");
+  await expect(sample).toContainText("Scanned imaging report archive");
+  await expect(sample.getByTestId("pkg-register:scans")).toContainText("In progress");
+  // Only this category's work is listed.
+  await expect(sample.getByTestId("pkg-supplier:ehr")).toHaveCount(0);
+  // The patient summary page links to the walkthrough; unknown categories are not found.
+  await page.getByRole("link", { name: "Patient summary", exact: true }).click();
+  await page.getByTestId("category-example-link").getByRole("link").click();
+  await page.waitForURL(/\/ehds\/primary-use\/patient-summary/);
+  const res = await page.goto("/ehds/primary-use/categories/not-a-category");
+  expect(res?.status()).toBe(404);
+});
+
 test("the sample roadmap opens in one click and is view-only", async ({ page }) => {
   await signIn(page);
   await page.goto("/ehds/primary-use");

@@ -54,11 +54,100 @@ excerpts:
   ref: Article 3(1)
   title: Right of natural persons to access their personal electronic health data
   text: 1. Natural persons shall have the right to access at least personal electronic health data relating to them that belong to the priority categories referred to in Article 14 and are processed for the provision of healthcare through the electronic health data access services referred to in Article 4. Access shall be provided immediately after the personal electronic health data have been registered in an EHR system, while respecting the need for technological practicability, and shall be provided free of charge and in an easily readable, consolidated and accessible format.
+- id: ehds-a3-2
+  source: ehds
+  ref: Article 3(2)
+  title: Right of natural persons to access their personal electronic health data
+  text: 2. Natural persons, or their representatives referred to in Article 4(2), shall have the right to download free of charge an electronic copy of at least the personal electronic health data in the priority categories referred to in Article 14 related to those natural persons, through the electronic health data access services referred to in Article 4, in the European electronic health record exchange format referred to in Article 15.
+- id: ehds-a4-1
+  source: ehds
+  ref: Article 4(1)
+  title: Electronic health data access services for natural persons and their representatives
+  text: 1. Member States shall ensure that one or more electronic health data access services at national, regional or local level are established, thereby enabling natural persons to access their personal electronic health data and exercise their rights provided for in Articles 3 and 5 to 10. Such electronic health data access services shall be free of charge for the natural persons and their representatives referred to in paragraph 2 of this Article.
+- id: ehds-a5
+  source: ehds
+  ref: Article 5
+  title: Right of natural persons to insert information in their own EHR
+  text: Natural persons, or their representatives referred to in Article 4(2), shall have the right to insert information in the EHR of those natural persons through electronic health data access services or applications linked to those services as referred to in that Article. That information shall be clearly distinguishable as having been inserted by the natural person or by his or her representative. Natural persons, or their representatives referred to in Article 4(2), shall not be able to directly alter the electronic health data and related information inserted by health professionals.
+- id: ehds-a6
+  source: ehds
+  ref: Article 6, first paragraph
+  title: Right of natural persons to rectification
+  text: 'Electronic health data access services referred to in Article 4 shall enable natural persons to easily request online the rectification of their personal electronic health data in accordance with Article 16 of Regulation (EU) 2016/679. Where appropriate, the controller shall verify with a relevant health professional the accuracy of the information provided in the request.
+
+    […]'
+- id: ehds-a7-1
+  source: ehds
+  ref: Article 7(1)
+  title: Right to data portability for natural persons
+  text: 1. Natural persons shall have the right to give access to, or to request a healthcare provider to transmit, all or part of their personal electronic health data to another healthcare provider of their choice immediately, free of charge and without hindrance from the healthcare provider or from the manufacturers of the systems used by that healthcare provider.
+- id: ehds-a7-2
+  source: ehds
+  ref: Article 7(2)
+  title: Right to data portability for natural persons
+  text: 2. Natural persons shall have the right, where the healthcare providers are located in different Member States, to request the transmission of their personal electronic health data in the European electronic health record exchange format referred to in Article 15 through the cross-border infrastructure referred to in Article 23. The receiving healthcare provider shall accept such data and shall be able to read them.
+- id: ehds-a8
+  source: ehds
+  ref: Article 8, first and third paragraphs
+  title: Right to restrict access
+  text: 'Natural persons shall have the right to restrict the access of health professionals and healthcare providers to all or parts of their personal electronic health data as referred to in Article 3.
+
+    […]
+
+    The fact that a natural person has restricted access under the first paragraph shall not be visible to healthcare providers.
+
+    […]'
+- id: ehds-a9-1
+  source: ehds
+  ref: Article 9(1)
+  title: Right to obtain information on accessing data
+  text: 1. Natural persons shall have the right to obtain information, including through automatic notifications, on any access to their personal electronic health data through the health professional access service obtained in the context of healthcare, including access provided in accordance with Article 11(5).
+- id: ehds-a9-2
+  source: ehds
+  ref: Article 9(2)
+  title: Right to obtain information on accessing data
+  text: '2. The information referred to in paragraph 1 shall be provided, free of charge and without delay, through electronic health data access services and shall be available for at least three years from each date of access to the data. That information shall include at least the following:
+
+    (a) information on the healthcare provider or other individuals who accessed the personal electronic health data;
+
+    (b) the date and time of access;
+
+    (c) which personal electronic health data were accessed.'
+- id: ehds-a11-5
+  source: ehds
+  ref: Article 11(5)
+  title: Access by health professionals to personal electronic health data
+  text: '5. Where access to personal electronic health data has been restricted by a natural person pursuant to Article 8, the healthcare provider or health professional shall not be informed of the restricted content of those data.
+
+    By way of derogation from the first paragraph of Article 8, where necessary in order to protect the vital interests of the data subject, the healthcare provider or health professional may be granted access to the restricted electronic health data. Such cases shall be logged in a clear and understandable format and shall be easily accessible for the data subject.
+
+    Member States may provide for additional safeguards.'
+- id: ehds-a12
+  source: ehds
+  ref: Article 12
+  title: Health professional access services
+  text: 'For the provision of healthcare, Member States shall ensure that health professionals are able to access free of charge the priority categories of personal electronic health data referred to in Article 14, including for cross-border care, through health professional access services.
+
+    The services referred to in the first paragraph of this Article shall be accessible only to health professionals who are in possession of electronic identification means which are recognised pursuant to Article 6 of Regulation (EU) No 910/2014 or other electronic identification means compliant with common specifications referred to in Article 36 of this Regulation.
+
+    Personal electronic health data shall be presented in a user-friendly manner in the electronic health records to allow for easy use by health professionals.'
 - id: ehds-a13-1
   source: ehds
   ref: Article 13(1)
   title: Registration of personal electronic health data
   text: 1. Member States shall ensure that, where electronic health data are processed for the provision of healthcare, healthcare providers register the relevant personal electronic health data falling fully or partially under at least the priority categories of personal electronic health data referred to in Article 14 in an electronic format in an EHR system.
+- id: ehds-a13-2
+  source: ehds
+  ref: Article 13(2)
+  title: Registration of personal electronic health data
+  text: 2. When processing data in an electronic format, healthcare providers shall ensure that the personal electronic health data of the natural persons under their treatment are updated with information related to the healthcare.
+- id: ehds-a13-4
+  source: ehds
+  ref: Article 13(4)
+  title: Registration of personal electronic health data
+  text: '4. By 26 March 2027, the Commission shall, by means of implementing acts, determine data quality requirements, including in relation to semantics, uniformity, consistency, accuracy and completeness, for the registration of personal electronic health data in an EHR system as relevant. Those implementing acts shall be adopted in accordance with the examination procedure referred to in Article 98(2).
+
+    When personal electronic health data are registered or updated, the electronic health records shall identify the health professional and healthcare provider that carried out such registration or update, and the time at which such registration or update was carried out. Member States may require other aspects of data registration to be recorded.'
 - id: ehds-a14-1
   source: ehds
   ref: Article 14(1)
@@ -106,11 +195,26 @@ excerpts:
   text: '3. Each national contact point for digital health shall enable the exchange of the personal electronic health data referred to in Article 14(1) with national contact points for digital health in other Member States through MyHealth@EU. That exchange shall be based on the European electronic health record exchange format.
 
     […]'
+- id: ehds-a19-1
+  source: ehds
+  ref: Article 19(1)
+  title: Digital health authorities
+  text: 1. Each Member State shall designate one or more digital health authorities responsible for the implementation and enforcement of this Chapter at national level. The Member States shall inform the Commission of the identity of the digital health authorities by 26 March 2027. […]
+- id: ehds-a23-5
+  source: ehds
+  ref: Article 23(5)
+  title: MyHealth@EU
+  text: 5. Member States shall ensure the connection of all healthcare providers to their national contact points for digital health. Member States shall ensure that connected healthcare providers are able to perform two-way exchanges of electronic health data with the national contact point for digital health.
 - id: ehds-a25-1
   source: ehds
   ref: Article 25(1)
   title: Harmonised software components of EHR systems
   text: 1. EHR systems shall include a European interoperability software component for EHR systems and a European logging software component for EHR systems (the ‘harmonised software components of EHR systems’), in accordance with the provisions laid down in this Chapter.
+- id: ehds-a26-2
+  source: ehds
+  ref: Article 26(2)
+  title: Placing on the market and putting into service
+  text: 2. EHR systems that are manufactured and used within health institutions established in the Union, as well as EHR systems offered as a service as defined in Article 1(1), point (b), of Directive (EU) 2015/1535 of the European Parliament and of the Council (33) to a natural or legal person established in the Union, shall be considered as having been put into service.
 - id: ehds-a50-1
   source: ehds
   ref: Article 50(1)

@@ -52,8 +52,14 @@ export function RoadmapLanes({
                     <span className="pu-pkg-owner">{owner.get(p.owners[0])}</span>
                   </div>
                   <p className="pu-pkg-what">
-                    {p.system ? <strong>{p.system.name}: </strong> : null}
-                    {p.categories.map((x) => cat.get(x)).join(", ")}
+                    {p.step === "capability" ? (
+                      <span className="pu-pkg-cap">Capability</span>
+                    ) : (
+                      <>
+                        {p.system ? <strong>{p.system.name}: </strong> : null}
+                        {p.categories.map((x) => cat.get(x)).join(", ")}
+                      </>
+                    )}
                   </p>
                   {detail && (
                     <>

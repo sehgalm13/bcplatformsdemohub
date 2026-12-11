@@ -88,6 +88,7 @@ export function roadmapSystems(r: LoadedRoadmap): RoadmapSystem[] {
     key: s.key,
     name: s.name,
     kind: s.kind,
+    supplier: s.supplier,
     supplierStatus: (SUPPLIER as readonly string[]).includes(s.supplierStatus) ? (s.supplierStatus as SupplierStatus) : "unknown",
     levels: Levels.parse(s.levels),
   }));
@@ -99,7 +100,15 @@ export function roadmapView(c: PrimaryUseContent, r: LoadedRoadmap) {
   return { notApplicable, ...integrationRoadmap(c, roadmapSystems(r), notApplicable, Progress.parse(r.progress)) };
 }
 
-/** The sample straight from YAML (no database), for slides. */
+/** The sample straight from YAML (no database), for the offering page and slides. */
 export function sampleView(c: PrimaryUseContent) {
-  return { notApplicable: [] as string[], ...integrationRoadmap(c, sampleSystems(c), [], c.sample.progress) };
+  return { notApplicable: [] as string[], ...integrationRoadmap(c, sampleSystems(c), [], c.sample.progress, c.sample.capabilities) };
+}
+
+/** First paragraph after the heading of an Annex I excerpt: the category's main characteristics. */
+export function annexDescription(text: string): string {
+  const d = text.split("\n").map((l) => l.trim()).filter(Boolean)[1] ?? "";
+  // A closing sentence that introduces a list (the patient summary's 18 parts) is left out, marked "[…]".
+  const cut = d.match(/^(.*\.)\s+[^.]*:$/);
+  return cut ? `${cut[1]} […]` : d;
 }
