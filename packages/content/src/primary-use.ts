@@ -28,6 +28,7 @@ export const PrimaryUseSchema = z
       .object({
         status: z.literal("roadmap"),
         summary: z.string().min(1),
+        in_brief: z.array(titleText).length(3),
         packages: z.array(titleText).min(1),
         not_shown: z.array(z.string().min(1)).default([]),
       })
@@ -108,6 +109,15 @@ export const PrimaryUseSchema = z
         stay: z.object({ min_days: z.number().int().min(1), max_days: z.number().int().min(1) }).strict(),
       })
       .strict(),
+    glossary: z
+      .array(
+        z
+          .object({ term: z.string().min(1), match: z.array(z.string().min(1)).min(1), ref: id.optional(), quote: z.string().min(1).optional(), text: z.string().min(1).optional() })
+          .strict()
+          .refine((g) => !!g.quote !== !!g.text, "a term has either a verbatim quote or plain text")
+          .refine((g) => !g.quote || !!g.ref, "a quote needs its excerpt ref"),
+      )
+      .default([]),
     faq: z.array(z.object({ q: z.string().min(1), a: z.string().min(1), refs: z.array(id).default([]) }).strict()).default([]),
     kinds: z.array(z.object({ id, name: z.string().min(1), categories: z.array(id).default([]) }).strict()).min(1),
     template: z.object({ systems: z.array(id).min(1) }).strict(),
@@ -202,6 +212,13 @@ export function checkPrimaryUse(c: PrimaryUseContent, regulation: EhdsRegulation
     } catch {
       err(`Examples: route ${r.match} is not a valid pattern`);
     }
+  const norm = (t: string) => t.replace(/\s+/g, " ").trim();
+  for (const g of c.glossary) {
+    if (g.ref && !excerpt.has(g.ref)) err(`Glossary ${g.term}: unknown excerpt ${g.ref}`);
+    const ex = regulation.excerpts.find((e) => e.id === g.ref);
+    if (g.quote && ex && !norm(ex.text).includes(norm(g.quote))) err(`Glossary ${g.term}: the quote is not verbatim from ${g.ref}`);
+  }
+  for (const d of dup(c.glossary.flatMap((g) => g.match.map((m) => m.toLowerCase())))) err(`Glossary: "${d}" is matched by two terms`);
   for (const f of c.faq) for (const r of f.refs) if (!excerpt.has(r)) err(`FAQ "${f.q}": unknown excerpt ${r}`);
   return issues;
 }

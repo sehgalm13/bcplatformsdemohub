@@ -13,6 +13,29 @@
           "type": "string",
           "minLength": 1
         },
+        "in_brief": {
+          "minItems": 3,
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "title",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        },
         "packages": {
           "minItems": 1,
           "type": "array",
@@ -47,6 +70,7 @@
       "required": [
         "status",
         "summary",
+        "in_brief",
         "packages"
       ],
       "additionalProperties": false
@@ -680,6 +704,44 @@
         "stay"
       ],
       "additionalProperties": false
+    },
+    "glossary": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "term": {
+            "type": "string",
+            "minLength": 1
+          },
+          "match": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "ref": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "quote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "term",
+          "match"
+        ],
+        "additionalProperties": false
+      }
     },
     "faq": {
       "default": [],

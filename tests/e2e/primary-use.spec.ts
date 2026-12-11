@@ -39,19 +39,37 @@ test("the offering page in depth: timeline, categories, capabilities, phases, wh
   await expect(ps.locator("blockquote.pu-annex")).toContainText("[…]");
   await expect(page.getByTestId("category-imaging")).toContainText("Imaging system (PACS/RIS)");
   await expect(page.getByTestId("category-imaging")).toContainText("Not electronic");
+  // In 30 seconds, then four tabs instead of one long page. "Sample" once on the page.
+  await expect(page.getByTestId("pu-brief")).toContainText("What you can show today");
+  let text = (await page.getByTestId("primary-use").innerText()).toLowerCase();
+  expect(text.split("sample").length - 1).toBe(1);
+  await expect(page.getByTestId("capability-board")).toHaveCount(0);
+  // A term from the Regulation explained in place, quoted verbatim.
+  const term = page.getByTestId("pu-timeline").locator(".pu-term", { hasText: "exchange format" }).first();
+  await expect(term).toHaveAttribute("data-tip", /machine-readable.*\(Article 15\(1\)\)$/);
+  await term.focus();
+  expect(await term.evaluate((el) => getComputedStyle(el, "::after").display)).toBe("block");
   // Capabilities beyond the six categories, each with its citation.
+  await page.getByTestId("offering-tab-needs").click();
+  await page.waitForURL(/tab=needs/);
   const caps = page.getByTestId("capability-board");
   await expect(caps).toContainText("Health professionals");
   await caps.getByTestId("cap-restrictions").locator("summary", { hasText: "Article 8" }).click();
   await expect(caps.getByTestId("cap-restrictions").locator("details[open] blockquote")).toContainText("shall not be visible to healthcare providers");
-  // The engagement model, the readiness link and the questions.
+  // The engagement model and the readiness link.
+  await page.getByTestId("offering-tab-work").click();
+  await page.waitForURL(/tab=work/);
   await expect(page.getByTestId("pu-phases").locator(".pu-phase")).toHaveCount(6);
   await expect(page.getByTestId("phase-test")).toContainText("synthetic patients");
   await expect(page.getByTestId("pu-readiness-questions").locator("li")).toHaveCount(4);
+  // For presenters: questions, the terms and what is not shown.
+  await page.getByTestId("offering-tab-presenters").click();
+  await page.waitForURL(/tab=presenters/);
   await expect(page.getByTestId("pu-faq")).toContainText("We will confirm in writing.");
-  // "Sample" appears once on the page.
-  const text = (await page.getByTestId("primary-use").innerText()).toLowerCase();
-  expect(text.split("sample").length - 1).toBe(1);
+  await expect(page.getByTestId("pu-glossary")).toContainText("MyHealth@EU");
+  await expect(page.getByTestId("pu-glossary")).toContainText("a central interoperability platform for digital health");
+  text = (await page.getByTestId("primary-use").innerText()).toLowerCase();
+  expect(text).toContain("not shown here");
 });
 
 test("category pages: Annex I verbatim, the ladder and the example hospital's work", async ({ page }) => {

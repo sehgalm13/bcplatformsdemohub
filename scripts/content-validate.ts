@@ -74,6 +74,8 @@ if (primaryUse && ehds) {
       ...primaryUse.categories.flatMap((x) => x.contents),
       ...primaryUse.capabilities.flatMap((x) => [x.title, x.question]),
       ...primaryUse.faq.flatMap((f) => [f.q, f.a]),
+      ...primaryUse.offering.in_brief.map((b) => b.text),
+      ...primaryUse.glossary.flatMap((g) => (g.text ? [g.text] : [])),
     ])
       issues.push(...lintProspectText(t, { banned, file: "content/ehds/primary-use.yaml" }).map((i) => ({ ...i, line: undefined })));
 }

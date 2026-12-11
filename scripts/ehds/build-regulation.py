@@ -73,6 +73,7 @@ add('ehds-a23-2', E, 'Article 23(2)', a23_2[:a23_2.index('primary use.') + len('
 add('ehds-a23-3', E, 'Article 23(3)', para(ehds, 23, 3).split('\n')[0] + '\n[…]', 23, ehds)
 a19 = para(ehds, 19, 1)
 add('ehds-a19-1', E, 'Article 19(1)', a19[:a19.index('by 26 March 2027.') + len('by 26 March 2027.')] + ' […]', 19, ehds)
+add('ehds-a23-1', E, 'Article 23(1)', para(ehds, 23, 1), 23, ehds)
 add('ehds-a23-5', E, 'Article 23(5)', para(ehds, 23, 5), 23, ehds)
 add('ehds-a25-1', E, 'Article 25(1)', para(ehds, 25, 1), 25, ehds)
 add('ehds-a26-2', E, 'Article 26(2)', para(ehds, 26, 2), 26, ehds)

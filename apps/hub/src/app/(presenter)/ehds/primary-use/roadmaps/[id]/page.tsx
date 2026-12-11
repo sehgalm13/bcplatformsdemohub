@@ -10,7 +10,8 @@ import { IntegrationMap } from "@/components/primary-use/IntegrationMap";
 import { SupplierTable } from "@/components/primary-use/SupplierTable";
 import { RoadmapLanes, STATUS_LABEL } from "@/components/primary-use/RoadmapLanes";
 import { excerptMap, getEhds } from "@/lib/ehds";
-import { getPrimaryUse, loadRoadmap, roadmapSystems, roadmapView } from "@/lib/primary-use";
+import { getPrimaryUse, glossaryFor, loadRoadmap, roadmapSystems, roadmapView } from "@/lib/primary-use";
+import { Gloss } from "@/components/primary-use/Gloss";
 import { requirePresenter } from "@/lib/session";
 import { addSystem, removeSystem, setApplicable, setCapability, setProgress, updateRoadmap, updateSystem } from "../actions";
 
@@ -40,6 +41,7 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
   const kindName = new Map(c.kinds.map((k) => [k.id, k.name]));
   const systems = roadmapSystems(r);
   const owners = Object.fromEntries(c.owners.map((o) => [o.id, o.name]));
+  const g = glossaryFor(c, refs);
 
   return (
     <div className={`eh pu ${sample ? "eh-is-sample" : "eh-is-client"}`} data-testid="roadmap" data-mode={sample ? "sample" : "client"}>
@@ -105,7 +107,7 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
       </dl>
 
       {!sample && !gettingStarted(systems, v).complete && <GettingStarted steps={gettingStarted(systems, v).steps} base={`/ehds/primary-use/roadmaps/${r.id}`} />}
-      <RoadmapSummaryBox summary={roadmapSummary(c, v, systems, v.notApplicable)} />
+      <RoadmapSummaryBox summary={roadmapSummary(c, v, systems, v.notApplicable)} g={g} />
 
       <nav className="ct-tabs" aria-label="Roadmap">
         {TABS.map((t) => (
@@ -122,7 +124,8 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
         <section>
           <h2 className="eh-h2">Where each priority category stands</h2>
           <p className="muted">
-            A category is only as ready as the least ready system that holds it. Dates are those in <RefText id={c.due_ref} refs={refs} />.
+            <Gloss text="A category is only as ready as the least ready system that holds it: its status is the lowest level. Not held: no system holds it." g={g} /> Dates
+            are those in <RefText id={c.due_ref} refs={refs} />.
           </p>
           <CoverageMatrix coverage={v.coverage} systems={r.systems.map((s) => ({ key: s.key, name: s.name }))} levels={c.levels} />
           <h3 className="eh-h3">What the levels mean</h3>
@@ -155,6 +158,7 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
             owners={owners}
             refs={refs}
             showStatus
+            g={g}
             control={
               sample
                 ? undefined
@@ -193,7 +197,10 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
         <section data-testid="map-tab">
           <h2 className="eh-h2">Integration map</h2>
           <p className="muted">
-            How the hospital&apos;s systems would reach the national services through one integration layer. Dashed links are the work on the roadmap.
+            <Gloss
+              text="How the hospital's systems would reach the national services through one integration layer: the national contact point for digital health, MyHealth@EU and the access service for patients. Dashed links are the work on the roadmap."
+              g={g}
+            />
           </p>
           <IntegrationMap map={integrationMap(c, systems, v.notApplicable, v.capabilityValues)} content={c} refs={refs} />
         </section>
@@ -203,7 +210,7 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
         <section>
           <h2 className="eh-h2">Integration roadmap</h2>
           <p className="muted">
-            Work packages by due date, in the order the work happens. Owners are suggestions to agree with the client. No effort or cost is estimated
+            <Gloss text="Work packages by due date, in the order the work happens." g={g} /> Owners are suggestions to agree with the client. No effort or cost is estimated
             here.
           </p>
           <StepKey content={c} refs={refs} />

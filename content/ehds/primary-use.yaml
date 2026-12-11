@@ -17,6 +17,11 @@ offering:
     pharmacy and others), close the data gaps for the six priority categories, test the result and
     run it, so the client can meet the dates in Article 105. It would not replace the electronic
     health record.
+  # The offering in 30 seconds, at the top of the overview.
+  in_brief:
+    - { title: What it is, text: "A planned offering: BC Platforms as systems integrator, connecting the systems a hospital already has for the six priority categories." }
+    - { title: When, text: "Patient summaries, electronic prescriptions and dispensations from 26 March 2029; imaging, test results and discharge reports from 26 March 2031." }
+    - { title: What you can show today, text: "An integration roadmap for a fictional hospital, and one synthetic patient's records in each category. Nothing here is available as a service today." }
   packages:
     - { title: Assess, text: "An integration roadmap for every priority category, built with the client's team." }
     - { title: 2029 package, text: "Patient summaries, electronic prescriptions and electronic dispensations." }
@@ -439,6 +444,56 @@ examples:
       ra: { modality: X-ray, region: Hands and feet, purpose: Assessment }
   # Length of an inpatient stay around a procedure or the start of treatment, in days.
   stay: { min_days: 2, max_days: 7 }
+
+# Terms explained where they appear (dotted underline; hover or focus shows the text).
+# Terms from the Regulation carry a `quote`, copied verbatim from the excerpt `ref`
+# (content:validate checks it); our own terms carry plain `text`. `match`: the wordings to mark.
+glossary:
+  - term: Primary use
+    match: [primary use]
+    ref: ehds-def-primary-use
+    quote: the processing of electronic health data for the provision of healthcare, in order to assess, maintain or restore the state of health of the natural person to whom those data relate
+  - term: National contact point for digital health
+    match: [national contact point for digital health, national contact point]
+    ref: ehds-a23-2
+    quote: an organisational and technical gateway for the provision of services linked to the cross-border exchange of personal electronic health data in the context of primary use
+  - term: MyHealth@EU
+    match: [MyHealth@EU]
+    ref: ehds-a23-1
+    quote: a central interoperability platform for digital health
+  - term: European electronic health record exchange format
+    match: [European electronic health record exchange format, exchange format]
+    ref: ehds-a15-1
+    quote: Such format shall be commonly used, machine-readable and allow transmission of personal electronic health data between different software applications, devices and healthcare providers.
+  - term: Electronic health data access service
+    match: [electronic health data access service, access service]
+    ref: ehds-a4-1
+    quote: enabling natural persons to access their personal electronic health data and exercise their rights
+  - term: Priority categories
+    match: [priority categories, priority category]
+    ref: ehds-a14-1
+    text: The six kinds of personal electronic health data listed in Article 14(1), each with a date in Article 105.
+  - term: Not assessed
+    match: [not assessed]
+    text: Nobody has checked yet how this system holds the category, or whether the capability is in place.
+  - term: Not held
+    match: [not held]
+    text: No system in the hospital holds this information.
+  - term: Lowest level
+    match: [lowest level, bottleneck]
+    text: A category is only as ready as the least ready system that holds it, so its status is the lowest level among those systems.
+  - term: Work package
+    match: [work packages, work package]
+    text: One piece of work on the roadmap, for one system or capability, with an owner and a date. No effort or cost is estimated.
+  - term: Capability
+    match: [capabilities, capability]
+    text: Something the hospital's systems take part in beyond the data itself, such as restrictions patients set or information on who accessed their data.
+  - term: EHDS plans
+    match: [EHDS plans]
+    text: Whether the system's supplier has said, in writing, how and when the system will support the EHDS requirements for EHR systems.
+  - term: Integration (planned)
+    match: [integration layer]
+    text: Where BC Platforms as systems integrator would connect the hospital's systems to the national services. Planned; not a product architecture.
 
 # Questions presenters are asked, with answers that stay accurate. When something is not known,
 # the answer is "we will confirm in writing".

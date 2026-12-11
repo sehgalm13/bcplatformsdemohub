@@ -128,6 +128,17 @@ export function sampleView(c: PrimaryUseContent) {
   return { notApplicable: [] as string[], capabilityValues, ...integrationRoadmap(c, sampleSystems(c), [], c.sample.progress, capabilityValues) };
 }
 
+/** Terms explained where they appear: the YAML glossary (quotes verbatim, with the article) plus the coverage levels. */
+export function glossaryFor(c: PrimaryUseContent, refs: Record<string, { ref: string }>): { term: string; match: string[]; tip: string }[] {
+  const fromYaml = c.glossary.map((g) => ({
+    term: g.term,
+    match: g.match,
+    tip: g.quote ? `“${g.quote}” (${refs[g.ref!]?.ref ?? g.ref})` : `${g.text}${g.ref && refs[g.ref] ? ` See ${refs[g.ref].ref}.` : ""}`,
+  }));
+  const levels = c.levels.map((l) => ({ term: l.name, match: [l.name], tip: `Level ${l.level}: ${l.text}` }));
+  return [...fromYaml, ...levels];
+}
+
 /** First paragraph after the heading of an Annex I excerpt: the category's main characteristics. */
 export function annexDescription(text: string): string {
   const d = text.split("\n").map((l) => l.trim()).filter(Boolean)[1] ?? "";

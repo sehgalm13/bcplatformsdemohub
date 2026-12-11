@@ -200,6 +200,11 @@ excerpts:
   ref: Article 19(1)
   title: Digital health authorities
   text: 1. Each Member State shall designate one or more digital health authorities responsible for the implementation and enforcement of this Chapter at national level. The Member States shall inform the Commission of the identity of the digital health authorities by 26 March 2027. […]
+- id: ehds-a23-1
+  source: ehds
+  ref: Article 23(1)
+  title: MyHealth@EU
+  text: 1. The Commission shall establish a central interoperability platform for digital health (‘MyHealth@EU’) to provide services to support and facilitate the exchange of personal electronic health data between the national contact points for digital health of the Member States.
 - id: ehds-a23-5
   source: ehds
   ref: Article 23(5)

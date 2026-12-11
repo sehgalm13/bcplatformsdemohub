@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { RegRefs } from "@/components/ehds/RegRef";
 import { fmtDate } from "@/components/ehds/RoadmapBoard";
 import type { Excerpt } from "@/lib/ehds";
+import { Gloss, type GlossEntry } from "./Gloss";
 import type { CapabilityStatus } from "@demo-hub/content";
 
 const LEVEL_NAME: Record<string, string> = { no: "No", partly: "Partly", yes: "Yes" };
@@ -24,6 +25,7 @@ export function CapabilityBoard({
   showStatus = false,
   control,
   compact = false,
+  g: gloss,
 }: {
   items: CapabilityStatus[];
   groups: { id: string; name: string }[];
@@ -32,6 +34,7 @@ export function CapabilityBoard({
   showStatus?: boolean;
   control?: (c: CapabilityStatus) => ReactNode;
   compact?: boolean;
+  g?: GlossEntry[];
 }) {
   return (
     <div className={`pu-caps${compact ? " pu-caps-compact" : ""}`} data-testid="capability-board">
@@ -48,7 +51,11 @@ export function CapabilityBoard({
                     <strong>{x.title}</strong>
                     {showStatus && <CapabilityChip level={x.level} />}
                   </div>
-                  {!compact && <p>{x.question}</p>}
+                  {!compact && (
+                    <p>
+                      <Gloss text={x.question} g={gloss} />
+                    </p>
+                  )}
                   {!compact && (
                     <div className="small muted pu-cap-meta">
                       Lead: {owners[x.owners[0]]} · from {fmtDate(x.due)} <RegRefs ids={x.refs} map={refs} />

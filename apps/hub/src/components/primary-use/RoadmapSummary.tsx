@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { Gloss, type GlossEntry } from "./Gloss";
 import type { RoadmapSummary as Summary, StartStep } from "@demo-hub/content";
 
 /** "What this means": the roadmap in a few plain sentences, written from the numbers. */
-export function RoadmapSummaryBox({ summary, compact = false }: { summary: Summary; compact?: boolean }) {
+export function RoadmapSummaryBox({ summary, compact = false, g }: { summary: Summary; compact?: boolean; g?: GlossEntry[] }) {
   return (
     <section className={`pu-summary${compact ? " pu-summary-compact" : ""}`} data-testid="roadmap-summary" aria-label="What this means">
       <p className="pu-summary-kicker">What this means</p>
@@ -10,7 +11,9 @@ export function RoadmapSummaryBox({ summary, compact = false }: { summary: Summa
       {summary.points.length > 0 && (
         <ul>
           {summary.points.map((p) => (
-            <li key={p}>{p}</li>
+            <li key={p}>
+              <Gloss text={p} g={g} />
+            </li>
           ))}
         </ul>
       )}

@@ -11,7 +11,8 @@ import { RoadmapLanes } from "@/components/primary-use/RoadmapLanes";
 import { excerptMap, getEhds } from "@/lib/ehds";
 import { categoryExamples } from "@/lib/category-model";
 import { patientSummaryFor } from "@/lib/patient-summary";
-import { getPrimaryUse, sampleView } from "@/lib/primary-use";
+import { getPrimaryUse, glossaryFor, sampleView } from "@/lib/primary-use";
+import { Gloss } from "@/components/primary-use/Gloss";
 import { SimulatorError } from "@/lib/simulator";
 import { requirePresenter } from "@/lib/session";
 
@@ -38,6 +39,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
   const prev = c.categories[i - 1];
   const next = c.categories[i + 1];
   const annex = refs[x.annex];
+  const g = glossaryFor(c, refs);
   // The same synthetic patient as the patient summary walkthrough, in this category.
   let example: { view: Awaited<ReturnType<typeof patientSummaryFor>>; x: ReturnType<typeof categoryExamples>[keyof ReturnType<typeof categoryExamples>] } | null = null;
   let missing = false;
@@ -116,7 +118,9 @@ export default async function CategoryPage({ params, searchParams }: { params: P
               </div>
               <div>
                 <h3>{s.title}</h3>
-                <p>{s.text}</p>
+                <p>
+                  <Gloss text={s.text} g={g} />
+                </p>
                 <div className="small">
                   <strong>Delivers:</strong>
                   <ul className="pu-ladder-deliv">
