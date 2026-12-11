@@ -827,6 +827,10 @@
           "type": "string",
           "minLength": 1
         },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        },
         "lead": {
           "type": "string",
           "minLength": 1

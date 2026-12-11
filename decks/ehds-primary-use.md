@@ -106,6 +106,7 @@ view: coverage
 - Rows: the six categories and their dates from Article 105.
 - Columns: the hospital's systems. Darker is closer to connected for exchange.
 - Point at imaging: the scanned archive holds it back, so the category is at 0.
+- Point at the '?' on patient summaries: the oncology system is not assessed yet, on purpose. The roadmap turns that into the first work package instead of guessing.
 - Open in hub: the roadmap behind it, by date and owner.
 
 **Ask:** Which of your systems would hold you back in the same way?

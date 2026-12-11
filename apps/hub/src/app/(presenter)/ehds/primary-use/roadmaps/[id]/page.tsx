@@ -108,6 +108,16 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
 
       {!sample && !gettingStarted(systems, v).complete && <GettingStarted steps={gettingStarted(systems, v).steps} base={`/ehds/primary-use/roadmaps/${r.id}`} />}
       <RoadmapSummaryBox summary={roadmapSummary(c, v, systems, v.notApplicable)} g={g} />
+      {sample && c.sample.note && (
+        <p className="pu-sample-note" data-testid="sample-note">
+          <span className="pu-cell pu-cell-unknown" aria-hidden="true">
+            ?
+          </span>{" "}
+          <span>
+            <Gloss text={c.sample.note} g={g} />
+          </span>
+        </p>
+      )}
 
       <nav className="ct-tabs" aria-label="Roadmap">
         {TABS.map((t) => (

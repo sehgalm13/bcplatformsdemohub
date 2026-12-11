@@ -1674,3 +1674,4 @@ body:has(.eh) > main { max-width: 1280px; }
 .ps-notes p { margin: 2px 0 6px; }
 .ps-notes-h { font-size: 0.78em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--bc-color-brand); margin-bottom: 0 !important; }
 .ps-notes ul { margin: 0; padding-left: 1.1em; }
+.pu-sample-note { display: flex; gap: 10px; align-items: baseline; margin: -8px 0 var(--bc-space-4); padding: 8px 12px; border: 1px dashed var(--bc-color-roadmap); border-radius: var(--bc-radius-md); background: var(--bc-color-paper); font-size: 0.95em; }

@@ -527,6 +527,11 @@ faq:
 sample:
   account: Example Regional Hospital (fictional)
   lead: BC Platforms integration lead (sample)
+  # Shown on the sample roadmap: why some things are deliberately left not assessed.
+  note: >-
+    Not assessed on purpose: how the Oncology clinical system holds patient summary data, and
+    whether clinicians can see other providers' data. The roadmap does not guess. It flags each
+    unknown and starts with an Assess work package before 26 March 2029.
   systems:
     - key: ehr
       kind: ehr

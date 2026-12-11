@@ -169,6 +169,9 @@ test("the sample roadmap opens in one click and is view-only", async ({ page }) 
   await expect(page.getByTestId("roadmap-facts")).toContainText("2/14");
   await expect(page.getByTestId("roadmap-summary")).toContainText("Biggest gap: imaging, not electronic in the Scanned imaging report archive");
   await expect(page.getByTestId("getting-started")).toHaveCount(0);
+  // The unknowns are left not assessed on purpose, and the page says so.
+  await expect(page.getByTestId("sample-note")).toContainText("Not assessed on purpose");
+  await expect(page.getByTestId("sample-note")).toContainText("Oncology clinical system");
   await expect(page.getByTestId("pu-nav").getByRole("link", { name: "Integration roadmaps" })).toHaveAttribute("aria-current", "page");
   await page.getByTestId("roadmap-tab-capabilities").click();
   await expect(page.getByTestId("capability-summary")).toContainText("Yes 2");
@@ -200,6 +203,7 @@ test("a client roadmap: start from the hospital template, assess systems, track 
   await expect(page.getByTestId("roadmap-title")).toHaveText(client);
   // The hospital template holds every category, none assessed yet; a category can be marked as not applying.
   await expect(page.getByTestId("roadmap")).not.toContainText("Treatment centre");
+  await expect(page.getByTestId("sample-note")).toHaveCount(0);
   // Getting started: nothing done yet; the summary says so plainly.
   await expect(page.getByTestId("getting-started").locator("li[data-done=yes]")).toHaveCount(0);
   await expect(page.getByTestId("roadmap-summary")).toContainText("Nothing is assessed yet.");

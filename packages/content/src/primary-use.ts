@@ -124,6 +124,7 @@ export const PrimaryUseSchema = z
     sample: z
       .object({
         account: z.string().min(1),
+        note: z.string().min(1).optional(),
         lead: z.string().min(1),
         systems: z
           .array(
