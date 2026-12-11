@@ -1,18 +1,24 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RegRefs } from "@/components/ehds/RegRef";
+import { supplierView, integrationMap } from "@demo-hub/content";
+import { CapabilityBoard } from "@/components/primary-use/CapabilityBoard";
 import { CoverageMatrix } from "@/components/primary-use/CoverageMatrix";
+import { IntegrationMap } from "@/components/primary-use/IntegrationMap";
+import { SupplierTable } from "@/components/primary-use/SupplierTable";
 import { RoadmapLanes, STATUS_LABEL } from "@/components/primary-use/RoadmapLanes";
 import { excerptMap, getEhds } from "@/lib/ehds";
-import { getPrimaryUse, loadRoadmap, roadmapView } from "@/lib/primary-use";
+import { getPrimaryUse, loadRoadmap, roadmapSystems, roadmapView } from "@/lib/primary-use";
 import { requirePresenter } from "@/lib/session";
-import { addSystem, removeSystem, setApplicable, setProgress, updateRoadmap, updateSystem } from "../actions";
+import { addSystem, removeSystem, setApplicable, setCapability, setProgress, updateRoadmap, updateSystem } from "../actions";
 
 export const dynamic = "force-dynamic";
 
 const TABS = [
   { id: "systems", label: "Systems" },
   { id: "coverage", label: "Coverage" },
+  { id: "capabilities", label: "Capabilities" },
+  { id: "map", label: "Integration map" },
   { id: "roadmap", label: "Roadmap" },
 ] as const;
 
@@ -30,6 +36,8 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
   const tab = TABS.find((t) => t.id === q.tab)?.id ?? (sample ? "coverage" : "systems");
   const supplierName = new Map(c.supplier_statuses.map((s) => [s.id, s.name]));
   const kindName = new Map(c.kinds.map((k) => [k.id, k.name]));
+  const systems = roadmapSystems(r);
+  const owners = Object.fromEntries(c.owners.map((o) => [o.id, o.name]));
 
   return (
     <div className={`eh pu ${sample ? "eh-is-sample" : "eh-is-client"}`} data-testid="roadmap" data-mode={sample ? "sample" : "client"}>
@@ -75,12 +83,18 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
       )}
       {q.error && <p className="issue-error">{q.error === "sample" ? "The sample roadmap cannot be changed." : "That change was not saved: please check the values."}</p>}
 
-      <dl className="eh-facts" data-testid="roadmap-facts">
+      <dl className="eh-facts pu-facts" data-testid="roadmap-facts">
         <div>
           <dt>
             {v.counts.connected}/{v.counts.applicable}
           </dt>
           <dd>priority categories connected for exchange</dd>
+        </div>
+        <div>
+          <dt>
+            {v.counts.capabilities.yes}/{v.counts.capabilities.total}
+          </dt>
+          <dd>capabilities in place</dd>
         </div>
         <div>
           <dt>{v.counts.packages}</dt>
@@ -91,8 +105,8 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
           <dd>led by BC Platforms as integrator</dd>
         </div>
         <div>
-          <dt>{v.counts.notAssessed}</dt>
-          <dd>system and category pairs not assessed yet</dd>
+          <dt>{v.counts.notAssessed + v.counts.capabilities.notAssessed}</dt>
+          <dd>categories and capabilities not assessed yet</dd>
         </div>
       </dl>
 
@@ -122,6 +136,69 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
               </li>
             ))}
           </ol>
+        </section>
+      )}
+
+      {tab === "capabilities" && (
+        <section data-testid="capabilities-tab">
+          <h2 className="eh-h2">What the hospital&apos;s systems support</h2>
+          <p className="muted">
+            Beyond the six categories: what the systems will need to support for patients, health professionals and exchange. Each question describes
+            practice; open the citation for the text. A &ldquo;No&rdquo; or &ldquo;Partly&rdquo; adds a work package to the roadmap.
+          </p>
+          <p className="pu-capsum" data-testid="capability-summary">
+            <span className="pu-capchip pu-capchip-yes">Yes {v.counts.capabilities.yes}</span>
+            <span className="pu-capchip pu-capchip-partly">Partly {v.counts.capabilities.partly}</span>
+            <span className="pu-capchip pu-capchip-no">No {v.counts.capabilities.no}</span>
+            <span className="pu-capchip pu-capchip-unknown">Not assessed {v.counts.capabilities.notAssessed}</span>
+          </p>
+          <CapabilityBoard
+            items={v.capabilities}
+            groups={c.capability_groups}
+            owners={owners}
+            refs={refs}
+            showStatus
+            control={
+              sample
+                ? undefined
+                : (x) => (
+                    <form action={setCapability} className="pu-capform" id={`cap-${x.id}`}>
+                      <input type="hidden" name="id" value={r.id} />
+                      <input type="hidden" name="capability" value={x.id} />
+                      <label>
+                        Status
+                        <select name="level" defaultValue={x.level ?? ""} data-testid={`caplevel-${x.id}`}>
+                          <option value="">Not assessed</option>
+                          {c.capability_levels.map((l) => (
+                            <option key={l.id} value={l.id}>
+                              {l.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <details className="pu-notes" open={!!v.capabilityNotes[x.id]}>
+                        <summary>
+                          Internal note <span className="muted small">(never in the report)</span>
+                        </summary>
+                        <textarea name="note" defaultValue={v.capabilityNotes[x.id] ?? ""} maxLength={2000} rows={2} aria-label={`Internal note: ${x.title}`} />
+                      </details>
+                      <button type="submit" className="secondary" data-testid={`capsave-${x.id}`}>
+                        Save
+                      </button>
+                    </form>
+                  )
+            }
+          />
+        </section>
+      )}
+
+      {tab === "map" && (
+        <section data-testid="map-tab">
+          <h2 className="eh-h2">Integration map</h2>
+          <p className="muted">
+            How the hospital&apos;s systems would reach the national services through one integration layer. Dashed links are the work on the roadmap.
+          </p>
+          <IntegrationMap map={integrationMap(c, systems, v.notApplicable, v.capabilityValues)} content={c} refs={refs} />
         </section>
       )}
 
@@ -163,6 +240,9 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
             Each system that holds priority-category data, its supplier and, per category, where it stands. &ldquo;Not assessed&rdquo; until someone has
             checked.
           </p>
+          <h3 className="eh-h3">By supplier</h3>
+          <SupplierTable rows={supplierView(c, systems, v.notApplicable)} content={c} />
+          <h3 className="eh-h3">Each system</h3>
           {sample ? (
             <table className="ev-table pu-systems-ro">
               <thead>

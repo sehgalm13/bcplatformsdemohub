@@ -24,8 +24,14 @@ export const SAMPLE_KEY = "sample";
 
 /** The sample roadmap exists in every database (production included); created from YAML on first use. */
 export async function ensureSampleRoadmap(): Promise<string> {
-  const found = await db.integrationRoadmap.findUnique({ where: { demoKey: SAMPLE_KEY }, select: { id: true } });
-  if (found) return found.id;
+  const found = await db.integrationRoadmap.findUnique({ where: { demoKey: SAMPLE_KEY }, select: { id: true, capabilities: true, progress: true } });
+  if (found) {
+    // The sample is view-only: keep its capabilities and progress in line with the YAML.
+    const s = getPrimaryUse().sample;
+    if (!sameRecord(found.capabilities, s.capabilities) || !sameRecord(found.progress, s.progress))
+      await db.integrationRoadmap.update({ where: { id: found.id }, data: { capabilities: s.capabilities, progress: s.progress } });
+    return found.id;
+  }
   try {
     return await seedSample(getPrimaryUse(), "system");
   } catch (e) {
@@ -34,6 +40,13 @@ export async function ensureSampleRoadmap(): Promise<string> {
     if (again) return again.id;
     throw e;
   }
+}
+
+/** Same keys and values, whatever the key order (Postgres JSONB reorders keys). */
+function sameRecord(a: unknown, b: Record<string, unknown>): boolean {
+  const x = (a ?? {}) as Record<string, unknown>;
+  const keys = Object.keys(b);
+  return Object.keys(x).length === keys.length && keys.every((k) => k in x && x[k] === b[k]);
 }
 
 /** Replace the sample with a fresh copy of the YAML (admins; also used by the e2e fixtures). */
@@ -51,6 +64,7 @@ async function seedSample(c: PrimaryUseContent, by: string): Promise<string> {
       demoKey: SAMPLE_KEY,
       lead: s.lead,
       progress: s.progress,
+      capabilities: s.capabilities,
       createdBy: by,
       systems: {
         create: s.systems.map((x, i) => ({
@@ -81,6 +95,8 @@ export type LoadedRoadmap = NonNullable<Awaited<ReturnType<typeof loadRoadmap>>>
 const Levels = z.record(z.string(), z.number().int().min(0).max(3).nullable()).catch({});
 const Strings = z.array(z.string()).catch([]);
 const Progress = z.record(z.string(), z.string()).catch({});
+const Notes = z.record(z.string(), z.string()).catch({});
+const Capabilities = z.record(z.string(), z.string().nullable()).catch({});
 const SUPPLIER = ["confirmed", "in-discussion", "unknown"] as const;
 
 export function roadmapSystems(r: LoadedRoadmap): RoadmapSystem[] {
@@ -97,12 +113,19 @@ export function roadmapSystems(r: LoadedRoadmap): RoadmapSystem[] {
 /** Coverage, packages and lanes for a stored roadmap. */
 export function roadmapView(c: PrimaryUseContent, r: LoadedRoadmap) {
   const notApplicable = Strings.parse(r.notApplicable);
-  return { notApplicable, ...integrationRoadmap(c, roadmapSystems(r), notApplicable, Progress.parse(r.progress)) };
+  const capabilityValues = Capabilities.parse(r.capabilities);
+  return {
+    notApplicable,
+    capabilityValues,
+    capabilityNotes: Notes.parse(r.capabilityNotes),
+    ...integrationRoadmap(c, roadmapSystems(r), notApplicable, Progress.parse(r.progress), capabilityValues),
+  };
 }
 
 /** The sample straight from YAML (no database), for the offering page and slides. */
 export function sampleView(c: PrimaryUseContent) {
-  return { notApplicable: [] as string[], ...integrationRoadmap(c, sampleSystems(c), [], c.sample.progress, c.sample.capabilities) };
+  const capabilityValues = c.sample.capabilities as Record<string, string | null>;
+  return { notApplicable: [] as string[], capabilityValues, ...integrationRoadmap(c, sampleSystems(c), [], c.sample.progress, capabilityValues) };
 }
 
 /** First paragraph after the heading of an Annex I excerpt: the category's main characteristics. */

@@ -1,6 +1,6 @@
 "use server";
 
-import { templateSystems, PROGRESS } from "@demo-hub/content";
+import { CAPABILITY_LEVELS, templateSystems, PROGRESS } from "@demo-hub/content";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -131,6 +131,31 @@ export async function setProgress(f: FormData) {
   });
   revalidatePath(back(id));
   redirect(back(id, "tab=roadmap"));
+}
+
+/** One capability's status (no / partly / yes, or empty for not assessed) and its internal note. */
+export async function setCapability(f: FormData) {
+  await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const c = getPrimaryUse();
+  const cap = str(f, "capability");
+  const level = str(f, "level");
+  if (!c.capabilities.some((x) => x.id === cap) || (level && !(CAPABILITY_LEVELS as readonly string[]).includes(level)))
+    redirect(back(id, "tab=capabilities&error=input"));
+  const note = str(f, "note").slice(0, 2000);
+  await db.$transaction(async (tx) => {
+    const r = await tx.integrationRoadmap.findUniqueOrThrow({ where: { id }, select: { capabilities: true, capabilityNotes: true } });
+    const caps = { ...(r.capabilities as Record<string, string>) };
+    const notes = { ...(r.capabilityNotes as Record<string, string>) };
+    if (level) caps[cap] = level;
+    else delete caps[cap];
+    if (note) notes[cap] = note;
+    else delete notes[cap];
+    await tx.integrationRoadmap.update({ where: { id }, data: { capabilities: caps, capabilityNotes: notes } });
+  });
+  revalidatePath(back(id));
+  redirect(back(id, `tab=capabilities&saved=1#cap-${cap}`));
 }
 
 export async function updateRoadmap(f: FormData) {

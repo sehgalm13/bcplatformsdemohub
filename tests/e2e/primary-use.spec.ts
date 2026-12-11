@@ -91,6 +91,25 @@ test("the sample roadmap opens in one click and is view-only", async ({ page }) 
   await page.getByTestId("roadmap-tab-systems").click();
   await expect(page.getByRole("button", { name: "Save system" })).toHaveCount(0);
   await expect(page.getByTestId("systems-tab")).toContainText("Oncology clinical system");
+  // Suppliers: least settled first, with what is at stake.
+  await expect(page.getByTestId("supplier-row").first()).toContainText("Not known");
+  await expect(page.getByTestId("supplier-table")).toContainText("EHR supplier (fictional)");
+  // Capabilities: status from the YAML, view-only.
+  await expect(page.getByTestId("roadmap-facts")).toContainText("2/14");
+  await page.getByTestId("roadmap-tab-capabilities").click();
+  await expect(page.getByTestId("capability-summary")).toContainText("Yes 2");
+  await expect(page.getByTestId("cap-restrictions")).toContainText("No");
+  await expect(page.locator(".pu-capform")).toHaveCount(0);
+  // The integration map: the prescribing module is connected, the scanned archive is a gap.
+  await page.getByTestId("roadmap-tab-map").click();
+  await expect(page.getByTestId("map-edge-prescribing")).toHaveAttribute("data-gap", "no");
+  await expect(page.getByTestId("map-edge-scans")).toHaveAttribute("data-gap", "yes");
+  await expect(page.getByTestId("map-edge-ncp")).toHaveAttribute("data-gap", "yes");
+  // Capability work sits on the roadmap with the category work.
+  await page.getByTestId("roadmap-tab-roadmap").click();
+  await expect(page.getByTestId("pkg-cap:access-log")).toContainText("In progress");
+  await page.getByTestId("deliv-code:pacs").locator("summary").click();
+  await expect(page.getByTestId("deliv-code:pacs")).toContainText("Done when:");
 });
 
 test("a client roadmap: start from the hospital template, assess systems, track the work, print without internal notes", async ({ page }) => {
@@ -137,8 +156,32 @@ test("a client roadmap: start from the hospital template, assess systems, track 
   await page.goto(`${url}?tab=roadmap`);
   await expect(page.getByTestId("pkg-code:ehr-1")).toHaveCount(0);
 
-  // The printable report: coverage, packages and cited text, never the internal notes.
+  // Capabilities: a "No" adds a package with its citation; "Yes" removes it. Notes stay internal.
+  await page.goto(`${url}?tab=capabilities`);
+  await expect(page.getByTestId("capability-summary")).toContainText("Not assessed 14");
+  const cap = page.getByTestId("cap-restrictions");
+  await page.getByTestId("caplevel-restrictions").selectOption("no");
+  await cap.getByText("Internal note").click();
+  await cap.getByLabel("Internal note: Restrictions patients set").fill("E2E internal: waiting for the supplier's answer");
+  await page.getByTestId("capsave-restrictions").click();
+  await page.waitForURL(/tab=capabilities&saved=1/);
+  await expect(page.getByTestId("cap-restrictions").locator(".pu-capchip")).toHaveText("No");
+  await page.goto(`${url}?tab=roadmap`);
+  await expect(page.getByTestId("pkg-cap:restrictions")).toContainText("Restrictions patients set");
+  await page.goto(`${url}?tab=map`);
+  await expect(page.getByTestId("map-edge-ehr-1")).toHaveAttribute("data-gap", "yes");
+  await page.goto(`${url}?tab=capabilities`);
+  await page.getByTestId("caplevel-author-time").selectOption("yes");
+  await page.getByTestId("capsave-author-time").click();
+  await page.waitForURL(/saved=1/);
+  await expect(page.getByTestId("roadmap-facts")).toContainText("1/14");
+  await page.goto(`${url}?tab=roadmap`);
+  await expect(page.getByTestId("pkg-cap:author-time")).toHaveCount(0);
+
+  // The printable report: coverage, capabilities, map, packages and cited text, never the internal notes.
   await page.goto(`${url}/report`);
+  await expect(page.getByTestId("report-capabilities")).toContainText("Restrictions patients set");
+  await expect(page.getByTestId("report-map").getByTestId("integration-map")).toBeVisible();
   await expect(page.getByTestId("roadmap-report")).toContainText(client);
   await expect(page.getByTestId("roadmap-citations")).toContainText("Annex I, point 1");
   expect(await page.content()).not.toContain("E2E internal");

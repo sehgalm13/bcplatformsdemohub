@@ -68,6 +68,7 @@ export function RoadmapLanes({
                     </>
                   )}
                   {!compact && <RegRefs ids={p.refs} map={refs} />}
+                  {!compact && <Delivers p={p} content={content} open={detail} />}
                   {action ? action(p) : p.status !== "todo" && <span className={`pu-status pu-status-${p.status}`}>{STATUS_LABEL[p.status]}</span>}
                 </li>
               ))}
@@ -77,6 +78,32 @@ export function RoadmapLanes({
         );
       })}
     </div>
+  );
+}
+
+/** What a package delivers and when it counts as done (the report shows it open). */
+function Delivers({ p, content, open }: { p: WorkPackage; content: PrimaryUseContent; open?: boolean }) {
+  const step = p.step === "capability" ? null : content.steps.find((s) => s.id === p.step);
+  const items = step ? step.deliverables : ["The capability in place in the hospital's systems", "Evidence for it, such as a test result or the supplier's written statement"];
+  const done = step ? step.done_when : "The capability is assessed again and recorded as Yes.";
+  const body = (
+    <>
+      <ul>
+        {items.map((d) => (
+          <li key={d}>{d}</li>
+        ))}
+      </ul>
+      <p className="small">
+        <strong>Done when:</strong> {done}
+      </p>
+    </>
+  );
+  if (open) return <div className="pu-deliv pu-deliv-open">{body}</div>;
+  return (
+    <details className="pu-deliv" data-testid={`deliv-${p.key}`}>
+      <summary>What it delivers</summary>
+      {body}
+    </details>
   );
 }
 

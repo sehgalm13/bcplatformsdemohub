@@ -232,6 +232,10 @@ model IntegrationRoadmap {
   notApplicable Json     @default("[]")
   /// { packageKey: "todo" | "in-progress" | "done" }
   progress      Json     @default("{}")
+  /// { capabilityId: "no" | "partly" | "yes" }; missing = not assessed
+  capabilities    Json   @default("{}")
+  /// Internal: { capabilityId: note }, never in the report.
+  capabilityNotes Json   @default("{}")
   createdBy     String
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt

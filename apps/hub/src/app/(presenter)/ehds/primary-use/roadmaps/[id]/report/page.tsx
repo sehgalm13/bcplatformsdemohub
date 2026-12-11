@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Logo } from "@/components/brand/Logo";
+import { integrationMap, supplierView } from "@demo-hub/content";
+import { CapabilityBoard } from "@/components/primary-use/CapabilityBoard";
 import { CoverageMatrix } from "@/components/primary-use/CoverageMatrix";
+import { IntegrationMap } from "@/components/primary-use/IntegrationMap";
+import { SupplierTable } from "@/components/primary-use/SupplierTable";
 import { RoadmapLanes } from "@/components/primary-use/RoadmapLanes";
 import { excerptMap, getEhds } from "@/lib/ehds";
-import { getPrimaryUse, loadRoadmap, roadmapView } from "@/lib/primary-use";
+import { getPrimaryUse, loadRoadmap, roadmapSystems, roadmapView } from "@/lib/primary-use";
 import { requirePresenter } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +23,11 @@ export default async function RoadmapReport({ params }: { params: Promise<{ id: 
   const ehds = getEhds();
   const refs = excerptMap(ehds);
   const v = roadmapView(c, r);
-  const cited = [...new Set([c.due_ref, ...v.packages.flatMap((p) => p.refs), ...c.categories.map((x) => x.annex)])].filter((x) => refs[x]);
+  const systems = roadmapSystems(r);
+  const owners = Object.fromEntries(c.owners.map((o) => [o.id, o.name]));
+  const cited = [
+    ...new Set([c.due_ref, ...v.packages.flatMap((p) => p.refs), ...v.capabilities.flatMap((x) => x.refs), ...c.categories.map((x) => x.annex), "ehds-a23-2", "ehds-a23-3"]),
+  ].filter((x) => refs[x]);
   const supplierName = new Map(c.supplier_statuses.map((s) => [s.id, s.name]));
   return (
     <div className="eh rp pu" data-testid="roadmap-report">
@@ -40,12 +48,18 @@ export default async function RoadmapReport({ params }: { params: Promise<{ id: 
       </section>
       <section className="rp-section">
         <h2 className="eh-h2">Summary</h2>
-        <dl className="eh-facts">
+        <dl className="eh-facts pu-facts">
           <div>
             <dt>
               {v.counts.connected}/{v.counts.applicable}
             </dt>
             <dd>priority categories connected for exchange</dd>
+          </div>
+          <div>
+            <dt>
+              {v.counts.capabilities.yes}/{v.counts.capabilities.total}
+            </dt>
+            <dd>capabilities in place</dd>
           </div>
           <div>
             <dt>{v.counts.packages}</dt>
@@ -56,19 +70,29 @@ export default async function RoadmapReport({ params }: { params: Promise<{ id: 
             <dd>led by BC Platforms as integrator</dd>
           </div>
           <div>
-            <dt>{v.counts.notAssessed}</dt>
-            <dd>system and category pairs still to assess</dd>
+            <dt>{v.counts.notAssessed + v.counts.capabilities.notAssessed}</dt>
+            <dd>categories and capabilities still to assess</dd>
           </div>
         </dl>
         <h3 className="eh-h3">Where each priority category stands</h3>
         <CoverageMatrix coverage={v.coverage} systems={r.systems.map((s) => ({ key: s.key, name: s.name }))} levels={c.levels} />
+      </section>
+      <section className="rp-section" data-testid="report-capabilities">
+        <h2 className="eh-h2">What the hospital&apos;s systems support</h2>
+        <p className="muted">Capabilities for patients, health professionals and exchange. Each question describes practice; the cited text is in the appendix.</p>
+        <CapabilityBoard items={v.capabilities} groups={c.capability_groups} owners={owners} refs={refs} showStatus />
+      </section>
+      <section className="rp-section" data-testid="report-map">
+        <h2 className="eh-h2">Integration map</h2>
+        <IntegrationMap map={integrationMap(c, systems, v.notApplicable, v.capabilityValues)} content={c} refs={refs} compact />
       </section>
       <section className="rp-section">
         <h2 className="eh-h2">Work packages by due date</h2>
         <RoadmapLanes lanes={v.lanes} content={c} refs={refs} detail />
       </section>
       <section className="rp-section">
-        <h2 className="eh-h2">Systems</h2>
+        <h2 className="eh-h2">Suppliers and systems</h2>
+        <SupplierTable rows={supplierView(c, systems, v.notApplicable)} content={c} />
         <table className="ev-table">
           <thead>
             <tr>
