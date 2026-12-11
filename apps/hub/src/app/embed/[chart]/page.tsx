@@ -80,7 +80,7 @@ export default async function EmbedPage({
   // EHDS Primary use (roadmap): one stage of the patient summary walkthrough.
   if (chart === "patient-summary") {
     try {
-      const view = await patientSummaryFor(q.get("indication"), q.get("setting"));
+      const view = await patientSummaryFor(q.get("indication"));
       const all = excerptMap(getEhds());
       const refs = Object.fromEntries([view.content.annex, ...view.content.refs].filter((id) => all[id]).map((id) => [id, all[id]]));
       const stage = view.content.stages.find((s) => s.id === q.get("stage"))?.id;

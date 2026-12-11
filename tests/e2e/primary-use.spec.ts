@@ -94,13 +94,14 @@ test("a client roadmap: start from the treatment-centre template, assess systems
   await expect(page.getByTestId("client-roadmaps")).not.toContainText("Example Regional Hospital (fictional)");
 });
 
-test("patient summary walkthrough: sources to patient view, with review, lineage and both settings", async ({ page }) => {
+test("patient summary walkthrough: sources to patient view, with review and lineage", async ({ page }) => {
   await signIn(page);
   await page.goto("/ehds/primary-use");
   await page.getByTestId("demo-patient-summary").click();
   await page.waitForURL(/\/ehds\/primary-use\/patient-summary/);
   const w = page.getByTestId("patient-summary");
-  await expect(w).toHaveAttribute("data-setting", "hospital");
+  await expect(page.getByTestId("ps-glance")).toContainText("In: one hospital");
+  await expect(page.getByText("Treatment centre")).toHaveCount(0);
   await expect(page.getByTestId("ps-framing")).toContainText("not the European electronic health record exchange format");
   await expect(page.getByTestId("ps-glance")).toContainText("Illustrative (synthetic data)");
   // 1 Sources: each system with its own identifier; the clinical note is free text.
@@ -135,13 +136,6 @@ test("patient summary walkthrough: sources to patient view, with review, lineage
   await expect(page.getByTestId("ps-patient")).toContainText("Your health summary");
   await expect(page.getByTestId("ps-patient").locator(".ps-phone")).not.toContainText("MED-");
 
-  // Treatment centre: the referral letter and the patient's questionnaire; vaccinations not held.
-  await page.getByTestId("ps-setting-treatment-centre").click();
-  await expect(w).toHaveAttribute("data-setting", "treatment-centre");
-  await page.getByTestId("ps-stage-assemble").click();
-  await expect(page.getByTestId("ps-section-vaccinations")).toContainText("Not held");
-  await expect(page.getByTestId("ps-section-patient-provided")).toContainText("Filled");
-
   // Another indication.
   await page.getByTestId("ps-indication").selectOption("t2d");
   await page.waitForURL(/indication=t2d/);
@@ -160,7 +154,7 @@ test("the primary use run sheet and every slide view render", async ({ page }) =
     await expect(page.getByTestId("embed-primary-use")).toBeVisible();
   }
   for (const stage of ["sources", "link", "assemble", "code", "check", "deliver", "patient"]) {
-    await page.goto(`/embed/patient-summary?stage=${stage}&setting=treatment-centre&indication=breast-cancer`);
+    await page.goto(`/embed/patient-summary?stage=${stage}&indication=breast-cancer`);
     await expect(page.getByTestId("patient-summary")).toHaveAttribute("data-stage", stage);
   }
 });

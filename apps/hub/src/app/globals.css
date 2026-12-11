@@ -1385,9 +1385,6 @@ body:has(.eh) > main { max-width: 1280px; }
 
 /* EHDS Primary use: patient summary walkthrough */
 .ps-controls { display: flex; gap: var(--bc-space-3); align-items: center; flex-wrap: wrap; }
-.ps-setting { display: inline-flex; gap: 4px; }
-.ps-setting button { font-size: 0.88em; padding: 6px 12px; }
-.ps-embed-tags { display: inline-flex; gap: 8px; align-items: center; }
 .ps-sections { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .ps-section { border: 1px solid var(--bc-color-border); border-left: 4px solid var(--bc-chart-seq-500); border-radius: var(--bc-radius-sm); padding: 6px 10px; background: var(--bc-color-paper); }
 .ps-section.ps-not-held { border-left: 4px dashed var(--bc-color-roadmap); }

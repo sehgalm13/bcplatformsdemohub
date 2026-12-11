@@ -209,7 +209,7 @@ function proofFor(persona: (typeof PERSONAS)[number], req: StorylineRequest, cfg
         title: "A patient summary clinicians can trust (synthetic example)",
         heading: "Every item in its section, duplicates kept once",
         module: "modules/ehds/patient-summary-stage.md",
-        slide: { stage: "assemble", setting: "hospital", indication: req.question.indication },
+        slide: { stage: "assemble", indication: req.question.indication },
       };
     case "partner-it":
       return {

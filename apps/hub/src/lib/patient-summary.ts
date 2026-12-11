@@ -1,12 +1,12 @@
 import "server-only";
-import { loadPatientSummary, loadUnify, PS_SETTINGS, type PatientSummaryContent, type PsSettingId } from "@demo-hub/content";
+import { loadPatientSummary, loadUnify, type PatientSummaryContent } from "@demo-hub/content";
 import { getContent } from "./content";
 import { buildPatientSummary, type PatientSummaryModel, type PsDiagnosis, type PsEvent, type SectionStatus } from "./patient-summary-model";
 import { SimulatorError, querySynthetic, quote } from "./simulator";
 import type { DateFormat } from "./unify-model";
 
 /**
- * The patient summary walkthrough for one indication and setting: the largest synthetic site for
+ * The patient summary walkthrough for one indication, at a hospital: the largest synthetic site for
  * the indication, one living synthetic patient there (with more than one diagnosis where there is
  * one), and section completeness computed live over every patient with the indication at the site.
  */
@@ -21,10 +21,9 @@ export interface SiteSectionCheck {
 }
 
 export interface PatientSummaryView {
-  content: Pick<PatientSummaryContent, "framing" | "stages" | "refs" | "annex"> & { settings: { id: PsSettingId; name: string; text: string }[] };
+  content: Pick<PatientSummaryContent, "framing" | "stages" | "refs" | "annex">;
   indication: { id: string; name: string };
   indications: { id: string; name: string }[];
-  setting: PsSettingId;
   site: { name: string; country: string; countryName: string; patients: number };
   summaryDate: string;
   diagnoses: number;
@@ -48,12 +47,11 @@ function attribution(cfg: Cfg) {
   return { treatment, markers };
 }
 
-export async function patientSummaryFor(indicationId: string | null, settingId: string | null): Promise<PatientSummaryView> {
+export async function patientSummaryFor(indicationId: string | null): Promise<PatientSummaryView> {
   const c = getContent();
   const cfg = c.synthetic;
   const ind = cfg.indications.find((i) => i.id === indicationId) ?? cfg.indications.find((i) => i.id === "nsclc") ?? cfg.indications[0];
-  const setting: PsSettingId = (PS_SETTINGS as readonly string[]).includes(settingId ?? "") ? (settingId as PsSettingId) : "hospital";
-  const key = `${ind.id}:${setting}`;
+  const key = ind.id;
   const hit = cache.get(key);
   if (hit) return hit;
 
@@ -133,7 +131,6 @@ export async function patientSummaryFor(indicationId: string | null, settingId: 
     });
     return {
       content,
-      setting,
       person: { id: Number(p.pid), sex: (String(p.sex) === "F" ? "F" : "M") as "F" | "M", yearOfBirth: Number(p.yob), countryName: String(site.country), site: String(site.name), dateFormat },
       summaryDate: String(p.obs_end).slice(0, 10),
       diagnoses,
@@ -182,10 +179,9 @@ export async function patientSummaryFor(indicationId: string | null, settingId: 
   });
 
   const view: PatientSummaryView = {
-    content: { framing: content.framing, stages: content.stages, refs: content.refs, annex: content.annex, settings: content.settings.map((s) => ({ id: s.id, name: s.name, text: s.text })) },
+    content: { framing: content.framing, stages: content.stages, refs: content.refs, annex: content.annex },
     indication: { id: ind.id, name: ind.name },
     indications: cfg.indications.map((i) => ({ id: i.id, name: i.name })),
-    setting,
     site: { name: String(site.name), country: cc, countryName: String(site.country), patients: people.length },
     summaryDate: input.summaryDate,
     diagnoses: input.diagnoses.length,

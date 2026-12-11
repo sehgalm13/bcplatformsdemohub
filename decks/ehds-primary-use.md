@@ -59,7 +59,6 @@ class: ehds
 heading: One patient summary from the hospital's own systems
 eyebrow: The answer first
 stage: deliver
-setting: hospital
 indication: nsclc
 ---
 
@@ -67,7 +66,7 @@ indication: nsclc
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="patient-summary" :query="'stage=' + ($frontmatter.stage ?? 'deliver') + '&setting=' + ($frontmatter.setting ?? 'hospital') + ($frontmatter.indication ? '&indication=' + $frontmatter.indication : '')" height="410px" />
+<HubChart chart="patient-summary" :query="'stage=' + ($frontmatter.stage ?? 'deliver') + ($frontmatter.indication ? '&indication=' + $frontmatter.indication : '')" height="410px" />
 
 <!--
 **Say:** This is the end result: one synthetic patient's summary, in the sections Annex I lists, built from seven systems the hospital already has.
@@ -125,7 +124,6 @@ class: ehds
 heading: Every item in its section, duplicates kept once
 eyebrow: For clinical informatics
 stage: assemble
-setting: hospital
 indication: nsclc
 ---
 
@@ -133,7 +131,7 @@ indication: nsclc
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="patient-summary" :query="'stage=' + ($frontmatter.stage ?? 'deliver') + '&setting=' + ($frontmatter.setting ?? 'hospital') + ($frontmatter.indication ? '&indication=' + $frontmatter.indication : '')" height="410px" />
+<HubChart chart="patient-summary" :query="'stage=' + ($frontmatter.stage ?? 'deliver') + ($frontmatter.indication ? '&indication=' + $frontmatter.indication : '')" height="410px" />
 
 <!--
 **Say:** Every piece of the record lands in one section. Nothing is guessed: a section the hospital does not hold is flagged, not filled.
@@ -158,7 +156,6 @@ class: ehds
 heading: What the patient sees, and nothing more
 eyebrow: For your DPO
 stage: patient
-setting: hospital
 indication: nsclc
 ---
 
@@ -166,7 +163,7 @@ indication: nsclc
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="patient-summary" :query="'stage=' + ($frontmatter.stage ?? 'deliver') + '&setting=' + ($frontmatter.setting ?? 'hospital') + ($frontmatter.indication ? '&indication=' + $frontmatter.indication : '')" height="410px" />
+<HubChart chart="patient-summary" :query="'stage=' + ($frontmatter.stage ?? 'deliver') + ($frontmatter.indication ? '&indication=' + $frontmatter.indication : '')" height="410px" />
 
 <!--
 **Say:** This is the same summary as a patient could see it: plain words, only what a clinician has confirmed, and no internal codes.
@@ -180,7 +177,7 @@ indication: nsclc
 
 **If asked:**
 - *Is this the national patient portal?* No. It is illustrative. Patients use the access services set up in each country.
-- *Who can see the internal records?* We will confirm the access model in writing for your setting.
+- *Who can see the internal records?* We will confirm the access model in writing for your hospital.
 
 **Next:** Before anything is shared, it is checked and confirmed.
 -->
@@ -191,7 +188,6 @@ class: ehds
 heading: Checked, and confirmed by a clinician before it is shared
 eyebrow: Trust
 stage: check
-setting: hospital
 indication: nsclc
 ---
 
@@ -199,7 +195,7 @@ indication: nsclc
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="patient-summary" :query="'stage=' + ($frontmatter.stage ?? 'deliver') + '&setting=' + ($frontmatter.setting ?? 'hospital') + ($frontmatter.indication ? '&indication=' + $frontmatter.indication : '')" height="410px" />
+<HubChart chart="patient-summary" :query="'stage=' + ($frontmatter.stage ?? 'deliver') + ($frontmatter.indication ? '&indication=' + $frontmatter.indication : '')" height="410px" />
 
 <!--
 **Say:** Every summary is checked, and anything taken from free text waits for a clinician before it is shared.
@@ -340,30 +336,9 @@ Only if asked which categories apply when. Each cites Annex I; the dates are tho
 ---
 layout: default
 class: ehds
-heading: The same patient at a treatment centre
-eyebrow: Appendix
-stage: assemble
-setting: treatment-centre
-indication: nsclc
----
-
-<p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
-
-# {{ $frontmatter.heading }}
-
-<HubChart chart="patient-summary" :query="'stage=' + ($frontmatter.stage ?? 'deliver') + '&setting=' + ($frontmatter.setting ?? 'hospital') + ($frontmatter.indication ? '&indication=' + $frontmatter.indication : '')" height="410px" />
-
-<!--
-For a treatment centre. Other problems arrive in the referral letter and wait for review; vaccinations are not held; the patient's questionnaire adds patient-provided data.
--->
-
----
-layout: default
-class: ehds
 heading: Where the record sits today
 eyebrow: Appendix
 stage: sources
-setting: hospital
 indication: nsclc
 ---
 
@@ -371,7 +346,7 @@ indication: nsclc
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="patient-summary" :query="'stage=' + ($frontmatter.stage ?? 'deliver') + '&setting=' + ($frontmatter.setting ?? 'hospital') + ($frontmatter.indication ? '&indication=' + $frontmatter.indication : '')" height="410px" />
+<HubChart chart="patient-summary" :query="'stage=' + ($frontmatter.stage ?? 'deliver') + ($frontmatter.indication ? '&indication=' + $frontmatter.indication : '')" height="410px" />
 
 <!--
 Only if asked what the raw records look like. Each system has its own identifier, codes and date format; the clinical note is free text.

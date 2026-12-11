@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=../schemas/storyline.schema.json
 #
-# Offering storyline (EHDS Primary use, ROADMAP) for a hospital or treatment centre, with BC
+# Offering storyline (EHDS Primary use, ROADMAP) for a hospital, with BC
 # Platforms as systems integrator. Prospect and discovery details are FICTIONAL examples.
 # The roadmap slides show the fictional sample roadmap (content/ehds/primary-use.yaml); the patient
 # summary slides are an illustrative walkthrough on synthetic data. Primary use is a roadmap
@@ -69,7 +69,6 @@ agenda:
     module: modules/ehds/patient-summary-stage.md
     slide:
       stage: deliver
-      setting: hospital
       indication: nsclc
     talk_track: >-
       The deliver stage on one synthetic patient: the summary in Annex I order, made available
@@ -126,7 +125,6 @@ agenda:
     module: modules/ehds/patient-summary-stage.md
     slide:
       stage: assemble
-      setting: hospital
       indication: nsclc
     talk_track: >-
       The assemble stage: every item placed in one of the 18 sections; the same medicine from the
@@ -154,7 +152,6 @@ agenda:
     module: modules/ehds/patient-summary-stage.md
     slide:
       stage: patient
-      setting: hospital
       indication: nsclc
     talk_track: >-
       The patient view: plain headings, confirmed items only, no codes or system names. Illustrative,
@@ -170,7 +167,7 @@ agenda:
         - q: "Is this the national patient portal?"
           a: "No. It is illustrative. Patients use the access services set up in each country."
         - q: "Who can see the internal records?"
-          a: "We will confirm the access model in writing for your setting."
+          a: "We will confirm the access model in writing for your hospital."
       transition: "Before anything is shared, it is checked and confirmed."
 
   - id: trust
@@ -181,7 +178,6 @@ agenda:
     module: modules/ehds/patient-summary-stage.md
     slide:
       stage: check
-      setting: hospital
       indication: nsclc
     talk_track: >-
       The check stage: completeness across the 18 sections, conformance and consistency checks, and
@@ -266,18 +262,6 @@ agenda:
       view: categories
     talk_track: Only if asked which categories apply when. Each cites Annex I; the dates are those in Article 105.
 
-  - id: treatment-centre
-    title: The same patient at a treatment centre (appendix)
-    heading: The same patient at a treatment centre
-    kind: appendix
-    minutes: 0
-    module: modules/ehds/patient-summary-stage.md
-    slide:
-      stage: assemble
-      setting: treatment-centre
-      indication: nsclc
-    talk_track: For a treatment centre. Other problems arrive in the referral letter and wait for review; vaccinations are not held; the patient's questionnaire adds patient-provided data.
-
   - id: sources
     title: Where the record sits today (appendix)
     heading: Where the record sits today
@@ -286,7 +270,6 @@ agenda:
     module: modules/ehds/patient-summary-stage.md
     slide:
       stage: sources
-      setting: hospital
       indication: nsclc
     talk_track: Only if asked what the raw records look like. Each system has its own identifier, codes and date format; the clinical note is free text.
 
@@ -323,7 +306,7 @@ next_step:
 
 prep_checklist:
   - Say early and often that Primary use is a roadmap offering
-  - Open /ehds/primary-use/sample and the patient summary walkthrough once; switch hospital and treatment centre
+  - Open /ehds/primary-use/sample and the patient summary walkthrough once
   - Rehearse confirming the review items and showing the trail of one item on the deliver stage
   - Know the four limits; never call anything EHDS compliant or the official exchange format
   - Draft the account page from the leave-behind below

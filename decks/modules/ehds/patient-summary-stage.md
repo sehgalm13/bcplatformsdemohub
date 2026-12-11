@@ -7,4 +7,4 @@ class: ehds
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="patient-summary" :query="'stage=' + ($frontmatter.stage ?? 'deliver') + '&setting=' + ($frontmatter.setting ?? 'hospital') + ($frontmatter.indication ? '&indication=' + $frontmatter.indication : '')" height="410px" />
+<HubChart chart="patient-summary" :query="'stage=' + ($frontmatter.stage ?? 'deliver') + ($frontmatter.indication ? '&indication=' + $frontmatter.indication : '')" height="410px" />

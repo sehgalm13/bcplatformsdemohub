@@ -163,7 +163,7 @@ test("the EHDS primary use deck: a patient summary payoff, coverage for IT, and 
   const payoff = page.frameLocator('iframe[src*="/embed/patient-summary"][src*="stage=deliver"]');
   await expect(payoff.getByTestId("ps-deliver")).toContainText("sections filled", { timeout: 20000 });
   await expect(payoff.getByText("Illustrative (synthetic data)")).toBeVisible();
-  await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", /\/ehds\/primary-use\/patient-summary\?indication=nsclc&setting=hospital&stage=deliver/);
+  await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", /\/ehds\/primary-use\/patient-summary\?indication=nsclc&stage=deliver/);
   await page.goto("/decks/ehds-primary-use/3");
   await expect(page.frameLocator('iframe[src*="/embed/primary-use"][src*="view=coverage"]').getByTestId("coverage-matrix")).toBeVisible({ timeout: 20000 });
   await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", "/ehds/primary-use/sample");

@@ -13,8 +13,8 @@
 #   synthetic (concept ids 2000001000 and up, outside the extract's vocabulary).
 
 framing: >-
-  An illustrative walkthrough on synthetic data. One synthetic patient's records, held in the
-  systems of a hospital or a treatment centre, are linked, assembled into the patient summary
+  An illustrative walkthrough on synthetic data. One synthetic patient's records, held in a
+  hospital's systems, are linked, assembled into the patient summary
   sections listed in Annex I, coded, checked, reviewed and made available. It is not a product
   interface, and the output is not the European electronic health record exchange format.
 annex: ehds-annex1-ps
@@ -25,54 +25,41 @@ stages:
   - { id: link, title: Link, question: "Are these records about the same person?", explain: "Each system's identifier is matched to one patient before anything is combined." }
   - { id: assemble, title: Assemble, question: "Which section does each piece of information belong to?", explain: "Every item is placed in one of the 18 patient summary sections. The same medicine in two systems is kept once. Medicines and problems are marked current or past." }
   - { id: code, title: Code, question: "Will another system understand it?", explain: "Local codes are mapped to standard codes, and problems also carry an international classification code. Here a synthetic vocabulary stands in for the coding systems the exchange format will set." }
-  - { id: check, title: Check and review, question: "Is it complete, consistent and confirmed?", explain: "Each section is checked for content. Items taken from free text, letters or the patient's own answers wait for a clinician to confirm them." }
+  - { id: check, title: Check and review, question: "Is it complete, consistent and confirmed?", explain: "Each section is checked for content. Items taken from free text wait for a clinician to confirm them." }
   - { id: deliver, title: Make available, question: "What is shared, and where did each item come from?", explain: "The confirmed summary is issued in a structured form for exchange. Every item keeps a trail back to its source." }
   - { id: patient, title: Patient view, question: "What does the patient see?", explain: "The same summary, in plain words, as a patient could see it through an access service." }
 
 # The 18 parts of a patient summary in Annex I, point 1, and where each comes from.
-# `from` lists the system ids per setting; an empty list means the setting does not hold it.
+# `from` lists the hospital systems that hold it; an empty list means no system holds it.
 sections:
-  - { n: 1, id: personal, name: Personal details, annex_text: "Personal details.", from: { hospital: [pas], treatment-centre: [pas] } }
-  - { n: 2, id: contact, name: Contact information, annex_text: "Contact information.", from: { hospital: [pas], treatment-centre: [pas] } }
-  - { n: 3, id: insurance, name: Insurance, annex_text: "Information on insurance.", from: { hospital: [pas], treatment-centre: [pas] } }
-  - { n: 4, id: allergies, name: Allergies, annex_text: "Allergies.", from: { hospital: [ehr], treatment-centre: [referral] } }
-  - { n: 5, id: alerts, name: Medical alerts, annex_text: "Medical alerts.", from: { hospital: [ehr], treatment-centre: [specialist] } }
-  - { n: 6, id: vaccinations, name: Vaccinations, annex_text: "Vaccination/prophylaxis information, possibly in the form of a vaccination card.", from: { hospital: [immunisation], treatment-centre: [] } }
-  - { n: 7, id: problems, name: Problems, annex_text: "Current, resolved, closed or inactive problems, including in an international classification coding.", from: { hospital: [ehr], treatment-centre: [specialist, referral] } }
-  - { n: 8, id: history, name: Medical history, annex_text: "Textual information related to medical history.", from: { hospital: [note], treatment-centre: [referral] } }
-  - { n: 9, id: devices, name: Devices and implants, annex_text: "Medical devices and implants.", from: { hospital: [implants], treatment-centre: [referral] } }
-  - { n: 10, id: procedures, name: Procedures, annex_text: "Medical or care procedures.", from: { hospital: [ehr], treatment-centre: [specialist] } }
-  - { n: 11, id: functional, name: Functional status, annex_text: "Functional status.", from: { hospital: [note], treatment-centre: [specialist] } }
-  - { n: 12, id: medicines, name: Medicines, annex_text: "Current and relevant past medicines.", from: { hospital: [pharmacy, ehr], treatment-centre: [eprescription, specialist] } }
-  - { n: 13, id: social, name: Social history, annex_text: "Social history observations related to health.", from: { hospital: [ehr], treatment-centre: [questionnaire] } }
-  - { n: 14, id: pregnancy, name: Pregnancy history, annex_text: "Pregnancy history.", from: { hospital: [ehr], treatment-centre: [questionnaire] } }
-  - { n: 15, id: patient-provided, name: Patient-provided data, annex_text: "Patient-provided data.", from: { hospital: [], treatment-centre: [questionnaire] } }
-  - { n: 16, id: results, name: Results, annex_text: "Observation results pertaining to the health condition.", from: { hospital: [lis, ehr], treatment-centre: [lab-portal, specialist] } }
-  - { n: 17, id: plan, name: Plan of care, annex_text: "Plan of care.", from: { hospital: [ehr], treatment-centre: [specialist] } }
-  - { n: 18, id: rare, name: Rare disease, annex_text: "Information on a rare disease, such as details about the impact or characteristics of the disease.", from: { hospital: [ehr], treatment-centre: [specialist] } }
+  - { n: 1, id: personal, name: Personal details, annex_text: "Personal details.", from: [pas] }
+  - { n: 2, id: contact, name: Contact information, annex_text: "Contact information.", from: [pas] }
+  - { n: 3, id: insurance, name: Insurance, annex_text: "Information on insurance.", from: [pas] }
+  - { n: 4, id: allergies, name: Allergies, annex_text: "Allergies.", from: [ehr] }
+  - { n: 5, id: alerts, name: Medical alerts, annex_text: "Medical alerts.", from: [ehr] }
+  - { n: 6, id: vaccinations, name: Vaccinations, annex_text: "Vaccination/prophylaxis information, possibly in the form of a vaccination card.", from: [immunisation] }
+  - { n: 7, id: problems, name: Problems, annex_text: "Current, resolved, closed or inactive problems, including in an international classification coding.", from: [ehr] }
+  - { n: 8, id: history, name: Medical history, annex_text: "Textual information related to medical history.", from: [note] }
+  - { n: 9, id: devices, name: Devices and implants, annex_text: "Medical devices and implants.", from: [implants] }
+  - { n: 10, id: procedures, name: Procedures, annex_text: "Medical or care procedures.", from: [ehr] }
+  - { n: 11, id: functional, name: Functional status, annex_text: "Functional status.", from: [note] }
+  - { n: 12, id: medicines, name: Medicines, annex_text: "Current and relevant past medicines.", from: [pharmacy, ehr] }
+  - { n: 13, id: social, name: Social history, annex_text: "Social history observations related to health.", from: [ehr] }
+  - { n: 14, id: pregnancy, name: Pregnancy history, annex_text: "Pregnancy history.", from: [ehr] }
+  - { n: 15, id: patient-provided, name: Patient-provided data, annex_text: "Patient-provided data.", from: [] }
+  - { n: 16, id: results, name: Results, annex_text: "Observation results pertaining to the health condition.", from: [lis, ehr] }
+  - { n: 17, id: plan, name: Plan of care, annex_text: "Plan of care.", from: [ehr] }
+  - { n: 18, id: rare, name: Rare disease, annex_text: "Information on a rare disease, such as details about the impact or characteristics of the disease.", from: [ehr] }
 
-settings:
-  - id: hospital
-    name: Hospital
-    text: One organisation holds most of the record, spread over its own systems.
-    systems:
-      - { id: pas, name: Patient administration system, kind: structured, id_label: Hospital number, prefix: HN }
-      - { id: ehr, name: Electronic health record, kind: structured, id_label: EHR patient ID, prefix: EHR }
-      - { id: lis, name: Laboratory information system, kind: structured, id_label: Lab patient ID, prefix: LAB }
-      - { id: pharmacy, name: Hospital pharmacy system, kind: structured, id_label: Pharmacy ID, prefix: RX }
-      - { id: immunisation, name: Regional immunisation register, kind: structured, id_label: Register ID, prefix: IMM }
-      - { id: implants, name: Implant register, kind: structured, id_label: Implant register ID, prefix: IMP }
-      - { id: note, name: Clinical history note (EHR), kind: unstructured, id_label: EHR patient ID, prefix: EHR }
-  - id: treatment-centre
-    name: Treatment centre
-    text: A specialist centre holds its own part of the record and relies on letters, outside laboratories and the patient for the rest.
-    systems:
-      - { id: pas, name: Centre administration system, kind: structured, id_label: Centre number, prefix: TC }
-      - { id: specialist, name: Specialist clinical system, kind: structured, id_label: Clinical system ID, prefix: SCS }
-      - { id: lab-portal, name: External laboratory portal, kind: structured, id_label: Lab order ID, prefix: EXL }
-      - { id: eprescription, name: E-prescription service, kind: structured, id_label: Prescription service ID, prefix: EPS }
-      - { id: questionnaire, name: Patient questionnaire, kind: structured, id_label: Questionnaire ID, prefix: PQ }
-      - { id: referral, name: Referral letter from the referring hospital, kind: unstructured, id_label: Referring hospital number, prefix: REF }
+# The hospital's systems. Each keeps its own patient identifier.
+systems:
+  - { id: pas, name: Patient administration system, kind: structured, id_label: Hospital number, prefix: HN }
+  - { id: ehr, name: Electronic health record, kind: structured, id_label: EHR patient ID, prefix: EHR }
+  - { id: lis, name: Laboratory information system, kind: structured, id_label: Lab patient ID, prefix: LAB }
+  - { id: pharmacy, name: Hospital pharmacy system, kind: structured, id_label: Pharmacy ID, prefix: RX }
+  - { id: immunisation, name: Regional immunisation register, kind: structured, id_label: Register ID, prefix: IMM }
+  - { id: implants, name: Implant register, kind: structured, id_label: Implant register ID, prefix: IMP }
+  - { id: note, name: Clinical history note (EHR), kind: unstructured, id_label: EHR patient ID, prefix: EHR }
 
 # Synthetic supplementary records. Weights are relative; `when` limits an entry to some patients.
 supplements:
@@ -109,11 +96,6 @@ supplements:
     code: PRG-HX
     concept: 2000001061
     name: Previous pregnancies
-  questionnaire:
-    - { code: PQ-FAT, concept: 2000001071, name: Fatigue that limits some daily activities, area: Oncology }
-    - { code: PQ-APP, concept: 2000001072, name: Reduced appetite in the last month, area: Oncology }
-    - { code: PQ-GLU, concept: 2000001073, name: Measures blood glucose at home, area: Cardiometabolic }
-    - { code: PQ-STF, concept: 2000001074, name: Morning stiffness most days, area: Immunology }
   plans:
     - { area: Oncology, code: PLN-ONC, concept: 2000001081, name: Oncology follow-up visit with imaging, months: 3 }
     - { area: Cardiometabolic, code: PLN-DM, concept: 2000001082, name: Diabetes review with HbA1c, months: 3 }

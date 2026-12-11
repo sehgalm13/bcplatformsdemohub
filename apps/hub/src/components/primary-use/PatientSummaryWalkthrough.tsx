@@ -14,7 +14,7 @@ const released = (n: number) => (n > 0 && n < 10 ? "<10" : n.toLocaleString("en-
 
 /**
  * The patient summary walkthrough (EHDS Primary use, roadmap). One synthetic patient's records in
- * a hospital's or a treatment centre's systems, linked, assembled into the 18 Annex I sections,
+ * a hospital's systems, linked, assembled into the 18 Annex I sections,
  * coded, checked, reviewed, made available and shown to the patient. Illustrative only.
  */
 export function PatientSummaryWalkthrough({
@@ -39,7 +39,7 @@ export function PatientSummaryWalkthrough({
   const effApproved = embed && stages.findIndex((s) => s.id === "check") <= i ? new Set(pending.map((x) => x.key)) : approved;
   const approve = (keys: string[]) => setApproved((a) => new Set([...a, ...keys]));
   const go = (q: Record<string, string>) => {
-    const p = new URLSearchParams({ indication: view.indication.id, setting: view.setting, stage: stage.id, ...q });
+    const p = new URLSearchParams({ indication: view.indication.id, stage: stage.id, ...q });
     startTransition(() => router.push(`/ehds/primary-use/patient-summary?${p}`, { scroll: false }));
   };
 
@@ -47,23 +47,19 @@ export function PatientSummaryWalkthrough({
 
   if (embed)
     return (
-      <div className="uf uf-embed ps" data-testid="patient-summary" data-stage={stage.id} data-setting={view.setting}>
+      <div className="uf uf-embed ps" data-testid="patient-summary" data-stage={stage.id}>
         <div className="uf-embed-head">
           <p className="uf-q">
             <span className="uf-n">{i + 1}</span> {stage.title}: <span className="muted">{stage.question}</span>
           </p>
-          <span className="ps-embed-tags">
-            <span className="tag">{view.content.settings.find((s) => s.id === view.setting)?.name}</span>
-            <SyntheticLabel />
-          </span>
+          <SyntheticLabel />
         </div>
         {panel}
       </div>
     );
 
-  const settingName = view.content.settings.find((s) => s.id === view.setting)!.name;
   return (
-    <div className={`uf ps ${loading ? "refetching" : ""}`} data-testid="patient-summary" data-stage={stage.id} data-setting={view.setting}>
+    <div className={`uf ps ${loading ? "refetching" : ""}`} data-testid="patient-summary" data-stage={stage.id}>
       <div className="uf-top">
         <div>
           <p className="eyebrow-hub">
@@ -72,20 +68,6 @@ export function PatientSummaryWalkthrough({
           <h1>Patient summary service</h1>
         </div>
         <div className="ps-controls">
-          <div className="ps-setting" role="group" aria-label="Setting">
-            {view.content.settings.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                className={s.id === view.setting ? "" : "secondary"}
-                aria-pressed={s.id === view.setting}
-                onClick={() => go({ setting: s.id })}
-                data-testid={`ps-setting-${s.id}`}
-              >
-                {s.name}
-              </button>
-            ))}
-          </div>
           <label className="ev-picker">
             Indication:{" "}
             <select value={view.indication.id} data-testid="ps-indication" onChange={(e) => go({ indication: e.target.value })}>
@@ -105,7 +87,7 @@ export function PatientSummaryWalkthrough({
       <div className="uf-glance card" data-testid="ps-glance">
         <div className="uf-glance-side">
           <span className="uf-glance-label">
-            In: {settingName.toLowerCase()} ({view.site.name})
+            In: one hospital ({view.site.name})
           </span>
           <span>
             <strong>{view.model.counts.systems}</strong> source systems · <strong>{view.model.counts.rawRecords}</strong> records ·{" "}
@@ -279,7 +261,7 @@ function ItemLine({ x, approved, names, showSource = true }: { x: PsItem; approv
       {showSource && (
         <span className="ps-item-src">
           {names.get(x.system)}
-          {x.origin === "free-text" ? " (free text)" : x.origin === "patient" ? " (the patient's own answers)" : ""}
+          {x.origin === "free-text" ? " (free text)" : ""}
           {x.duplicates.length > 0 && <> · also in {x.duplicates.map((v) => names.get(v.system)).join(", ")}, kept once</>}
           {x.data === "supplement" && <> · synthetic supplement</>}
         </span>
@@ -400,7 +382,7 @@ function CheckPanel({ view, approved, onApprove, embed }: { view: PatientSummary
               .map((x) => (
                 <li key={x.key}>
                   <span>
-                    <strong>{x.label}</strong> <span className="small muted">({x.origin === "patient" ? "the patient's own answers" : `free text in ${m.sources.find((v) => v.id === x.system)?.name}`})</span>
+                    <strong>{x.label}</strong> <span className="small muted">(free text in {m.sources.find((v) => v.id === x.system)?.name})</span>
                   </span>
                   {approved.has(x.key) ? (
                     <span className="ok small">Confirmed</span>
@@ -440,7 +422,7 @@ function CheckPanel({ view, approved, onApprove, embed }: { view: PatientSummary
                   <td>
                     {s.status === "not-held" ? "·" : `${released(s.filled)} of ${released(s.applicable)} (${s.applicable ? Math.round((100 * s.filled) / s.applicable) : 0}%)`}
                   </td>
-                  <td className={s.status === "pass" ? "ok" : "pu-flag"}>{s.status === "not-held" ? "Not held in this setting" : s.status === "flag" ? "Gap: under 50%" : ""}</td>
+                  <td className={s.status === "pass" ? "ok" : "pu-flag"}>{s.status === "not-held" ? "Not held at this hospital" : s.status === "flag" ? "Gap: under 50%" : ""}</td>
                 </tr>
               ))}
             </tbody>

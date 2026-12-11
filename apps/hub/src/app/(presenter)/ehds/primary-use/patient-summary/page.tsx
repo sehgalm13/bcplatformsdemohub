@@ -12,7 +12,7 @@ export default async function PatientSummaryPage({ searchParams }: { searchParam
   const q = await searchParams;
   let view;
   try {
-    view = await patientSummaryFor(q.indication ?? null, q.setting ?? null);
+    view = await patientSummaryFor(q.indication ?? null);
   } catch (e) {
     if (e instanceof SimulatorError) return <p className="issue-error">The synthetic extract is missing. Run: pnpm data:generate</p>;
     throw e;
@@ -20,5 +20,5 @@ export default async function PatientSummaryPage({ searchParams }: { searchParam
   const all = excerptMap(getEhds());
   const refs = Object.fromEntries([view.content.annex, ...view.content.refs].filter((id) => all[id]).map((id) => [id, all[id]]));
   const stage = view.content.stages.find((s) => s.id === q.stage)?.id;
-  return <PatientSummaryWalkthrough key={`${view.indication.id}:${view.setting}`} view={view} refs={refs} initial={stage} />;
+  return <PatientSummaryWalkthrough key={view.indication.id} view={view} refs={refs} initial={stage} />;
 }

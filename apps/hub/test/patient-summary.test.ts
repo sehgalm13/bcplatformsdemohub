@@ -7,7 +7,6 @@ const content = loadPatientSummary(findRepoRoot());
 
 const base: PsInput = {
   content,
-  setting: "hospital",
   person: { id: 4242, sex: "M", yearOfBirth: 1955, countryName: "Finland", site: "Synthetic site FI-1", dateFormat: "DD.MM.YYYY" },
   summaryDate: "2025-12-31",
   diagnoses: [
@@ -71,23 +70,17 @@ test("section statuses: the hospital does not hold patient-provided data; pregna
   assert.equal(m.counts.filled + m.counts.gaps + m.counts.notApplicable + m.sections.filter((s) => s.status === "empty").length, 18);
 });
 
-test("treatment centre: vaccinations are not held, other problems come from the referral letter and wait for review", () => {
-  const m = buildPatientSummary({ ...base, setting: "treatment-centre" });
-  const st = Object.fromEntries(m.sections.map((s) => [s.id, s.status]));
-  assert.equal(st.vaccinations, "not-held");
-  assert.equal(st["patient-provided"], "filled");
-  const t2d = m.items.find((i) => i.section === "problems" && i.label === "Type 2 diabetes")!;
-  assert.equal(t2d.system, "referral");
-  assert.equal(t2d.review, true);
-  const nsclc = m.items.find((i) => i.section === "problems" && i.label === "Non-small cell lung cancer")!;
-  assert.equal(nsclc.system, "specialist");
-  assert.equal(nsclc.review, false);
-  assert.ok(m.sources.find((s) => s.id === "referral")!.text!.includes("Type 2 diabetes".toLowerCase()));
-  assert.ok(m.counts.review > 0);
+test("free text waits for review: medical history and functional status come from the clinical note", () => {
+  const m = buildPatientSummary(base);
+  const review = m.items.filter((i) => i.review);
+  assert.deepEqual(review.map((i) => i.section).sort(), ["functional", "history"]);
+  assert.ok(review.every((i) => i.system === "note" && i.origin === "free-text"));
+  assert.ok(m.sources.find((s) => s.id === "note")!.text!.includes("Non-small cell lung cancer diagnosed in 2025"));
+  assert.equal(m.counts.review, 2);
 });
 
 test("checks pass on consistent data, and the structured view holds only confirmed items", () => {
-  const m = buildPatientSummary({ ...base, setting: "treatment-centre" });
+  const m = buildPatientSummary(base);
   assert.ok(m.checks.filter((c) => c.group !== "Review" && c.group !== "Completeness").every((c) => c.status === "pass"));
   const before = structuredView(m, new Set());
   const after = structuredView(m, new Set(m.items.filter((i) => i.review).map((i) => i.key)));

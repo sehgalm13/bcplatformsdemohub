@@ -84,28 +84,11 @@
             "minLength": 1
           },
           "from": {
-            "type": "object",
-            "properties": {
-              "hospital": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "pattern": "^[a-z0-9-]+$"
-                }
-              },
-              "treatment-centre": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "pattern": "^[a-z0-9-]+$"
-                }
-              }
-            },
-            "required": [
-              "hospital",
-              "treatment-centre"
-            ],
-            "additionalProperties": false
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            }
           }
         },
         "required": [
@@ -118,74 +101,42 @@
         "additionalProperties": false
       }
     },
-    "settings": {
-      "minItems": 2,
-      "maxItems": 2,
+    "systems": {
+      "minItems": 1,
       "type": "array",
       "items": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "enum": [
-              "hospital",
-              "treatment-centre"
-            ]
+            "pattern": "^[a-z0-9-]+$"
           },
           "name": {
             "type": "string",
             "minLength": 1
           },
-          "text": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "structured",
+              "unstructured"
+            ]
+          },
+          "id_label": {
             "type": "string",
             "minLength": 1
           },
-          "systems": {
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "pattern": "^[a-z0-9-]+$"
-                },
-                "name": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "kind": {
-                  "type": "string",
-                  "enum": [
-                    "structured",
-                    "unstructured"
-                  ]
-                },
-                "id_label": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "prefix": {
-                  "type": "string",
-                  "pattern": "^[A-Z]+$"
-                }
-              },
-              "required": [
-                "id",
-                "name",
-                "kind",
-                "id_label",
-                "prefix"
-              ],
-              "additionalProperties": false
-            }
+          "prefix": {
+            "type": "string",
+            "pattern": "^[A-Z]+$"
           }
         },
         "required": [
           "id",
           "name",
-          "text",
-          "systems"
+          "kind",
+          "id_label",
+          "prefix"
         ],
         "additionalProperties": false
       }
@@ -499,39 +450,6 @@
           ],
           "additionalProperties": false
         },
-        "questionnaire": {
-          "minItems": 1,
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "pattern": "^[A-Z0-9-]+$"
-              },
-              "concept": {
-                "type": "integer",
-                "minimum": 2000001000,
-                "maximum": 9007199254740991
-              },
-              "name": {
-                "type": "string",
-                "minLength": 1
-              },
-              "area": {
-                "type": "string",
-                "minLength": 1
-              }
-            },
-            "required": [
-              "code",
-              "concept",
-              "name",
-              "area"
-            ],
-            "additionalProperties": false
-          }
-        },
         "plans": {
           "minItems": 1,
           "type": "array",
@@ -617,7 +535,6 @@
         "functional",
         "smoking",
         "pregnancy",
-        "questionnaire",
         "plans",
         "insurance",
         "contact"
@@ -630,7 +547,7 @@
     "annex",
     "stages",
     "sections",
-    "settings",
+    "systems",
     "supplements"
   ],
   "additionalProperties": false
