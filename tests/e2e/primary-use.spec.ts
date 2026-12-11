@@ -172,6 +172,8 @@ test("a client roadmap: start from the hospital template, assess systems, track 
   await page.getByTestId("applies-form").getByRole("button", { name: "Save" }).click();
   await page.waitForURL(/saved=1/);
   await expect(page.getByTestId("roadmap-facts")).toContainText("0/5");
+  // Start from a clean URL, so each later "saved=1" belongs to its own save.
+  await page.goto(`${url}?tab=systems`);
 
   // Assess the EHR: patient summaries electronic but local (1), with an internal note.
   const sys = page.getByTestId("system-ehr-1");
@@ -288,10 +290,18 @@ test("the primary use run sheet and every slide view render", async ({ page }) =
   const text = await page.locator("main").innerText();
   expect(text).toContain("Primary use is on our roadmap");
   expect(text).not.toMatch(/\b(is|are) EHDS[- ]compliant\b/i);
-  for (const view of ["coverage", "roadmap", "categories"]) {
+  for (const view of ["coverage", "roadmap", "categories", "capabilities", "map", "suppliers", "timeline"]) {
     await page.goto(`/embed/primary-use?view=${view}`);
     await expect(page.getByTestId("embed-primary-use")).toBeVisible();
   }
+  await expect(page.getByTestId("primary-use-timeline")).toContainText("26 March 2031");
+  for (const category of ["e-prescriptions", "e-dispensations", "imaging", "test-results", "discharge-reports"]) {
+    await page.goto(`/embed/category?category=${category}&indication=nsclc`);
+    await expect(page.getByTestId("category-example")).toBeVisible();
+  }
+  // The deep link from a slide opens the right tab of the sample roadmap.
+  await page.goto("/ehds/primary-use/sample?tab=map");
+  await expect(page.getByTestId("map-tab")).toBeVisible();
   for (const stage of ["sources", "link", "assemble", "code", "check", "deliver", "patient"]) {
     await page.goto(`/embed/patient-summary?stage=${stage}&indication=breast-cancer`);
     await expect(page.getByTestId("patient-summary")).toHaveAttribute("data-stage", stage);

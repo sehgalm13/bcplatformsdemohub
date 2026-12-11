@@ -10,6 +10,9 @@ import { SyntheticLabel } from "@/components/charts/common";
 import { ReadinessEmbed } from "@/components/ehds/ReadinessEmbed";
 import { PatientSummaryWalkthrough } from "@/components/primary-use/PatientSummaryWalkthrough";
 import { PrimaryUseEmbed } from "@/components/primary-use/PrimaryUseEmbed";
+import { CategoryExample } from "@/components/primary-use/CategoryExample";
+import { categoryExamples } from "@/lib/category-model";
+import { getPrimaryUse } from "@/lib/primary-use";
 import { excerptMap, getEhds } from "@/lib/ehds";
 import { patientSummaryFor } from "@/lib/patient-summary";
 import { EvidencePanel, InsideCompact } from "@/components/patterns/EvidencePanel";
@@ -28,7 +31,7 @@ import { KeyForwarder } from "./KeyForwarder";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-const CHARTS = ["payoff", "hero", "map", "funnel", "treatments", "survival", "completeness", "patterns", "evidence", "unify", "catalyst", "readiness", "primary-use", "patient-summary"] as const;
+const CHARTS = ["payoff", "hero", "map", "funnel", "treatments", "survival", "completeness", "patterns", "evidence", "unify", "catalyst", "readiness", "primary-use", "patient-summary", "category"] as const;
 type Chart = (typeof CHARTS)[number];
 
 /**
@@ -88,6 +91,34 @@ export default async function EmbedPage({
         <div className="embed" data-testid="embed-patient-summary">
           <KeyForwarder />
           <PatientSummaryWalkthrough view={view} refs={refs} initial={stage} embed />
+        </div>
+      );
+    } catch (e) {
+      if (e instanceof SimulatorError) return <div className="embed issue-error">Synthetic extract missing.</div>;
+      throw e;
+    }
+  }
+
+  // EHDS Primary use (roadmap): one category's synthetic example, compact.
+  if (chart === "category") {
+    try {
+      const c = getPrimaryUse();
+      const cat = c.categories.find((x) => x.id === q.get("category") && x.example !== "patient-summary") ?? c.categories.find((x) => x.id === "discharge-reports")!;
+      const view = await patientSummaryFor(q.get("indication"));
+      const x = categoryExamples(view.input, c.examples)[cat.example as Exclude<typeof cat.example, "patient-summary">];
+      return (
+        <div className="embed" data-testid="embed-category">
+          <KeyForwarder />
+          <div className="ehe pu-embed">
+            <div className="ehe-head">
+              <span className="embed-title">
+                {cat.short}: {x.patient.pseudonym}
+              </span>
+              <SyntheticLabel />
+            </div>
+            <CategoryExample x={x} compact />
+            <p className="ehe-foot">Illustrative: not the European electronic health record exchange format.</p>
+          </div>
         </div>
       );
     } catch (e) {

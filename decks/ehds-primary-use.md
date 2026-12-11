@@ -147,37 +147,37 @@ indication: nsclc
 - *Who decides what is current?* In this walkthrough simple rules mark items current or past. In a project the rules are agreed with your clinicians.
 - *Does this add documentation work for clinicians?* The aim is to use what is already recorded. What a project would involve is agreed in the roadmap; we will confirm in writing.
 
-**Next:** Your data protection officer asked what patients will see.
+**Next:** Your data protection officer asked what the hospital's systems will need to support for patients.
 -->
 
 ---
 layout: default
 class: ehds
-heading: What the patient sees, and nothing more
+heading: Restrictions, access logs and rectification, capability by capability
 eyebrow: For your DPO
-stage: patient
-indication: nsclc
+view: capabilities
 ---
 
 <p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="patient-summary" :query="'stage=' + ($frontmatter.stage ?? 'deliver') + ($frontmatter.indication ? '&indication=' + $frontmatter.indication : '')" height="410px" />
+<HubChart chart="primary-use" :query="'view=' + ($frontmatter.view ?? 'coverage')" height="410px" />
 
 <!--
-**Say:** This is the same summary as a patient could see it: plain words, only what a clinician has confirmed, and no internal codes.
+**Say:** Beyond the data itself, the hospital's systems take part in patients' rights: restrictions, information on access, rectification. Here is where the example hospital stands on each.
 
 **Show:**
-- Point at the plain headings.
-- Say: items awaiting review are not shown.
-- Point at the Article 3(1) citation for the patient's right of access.
+- Point at the Patients group: restrictions and information on access are open.
+- Open in hub: each capability opens the cited text, for example Article 8 and Article 9(2).
+- Say: every No or Partly is a work package on the roadmap, with an owner.
 
-**Ask:** What would your patients need to see first?
+**Ask:** Which of these has your data protection officer already looked at?
 
 **If asked:**
-- *Is this the national patient portal?* No. It is illustrative. Patients use the access services set up in each country.
-- *Who can see the internal records?* We will confirm the access model in writing for your hospital.
+- *Does BC Platforms run the patients' access service?* No. Access services are national, regional or local services, see Article 4(1). The roadmap covers what the hospital's systems would feed into them.
+- *Is a restriction visible to our clinicians?* Open the citation for Article 8 and Article 11(5): the hub quotes the text, it does not interpret it. How your systems would handle it is part of the roadmap.
+- *Who decides the rules for restrictions in our country?* We will confirm in writing for your country.
 
 **Next:** Before anything is shared, it is checked and confirmed.
 -->
@@ -313,6 +313,99 @@ view: roadmap
 
 <!--
 Only if asked what the roadmap looks like. Packages by due date, led by the client, the supplier or BC Platforms as integrator. No effort or cost estimates.
+-->
+
+---
+layout: default
+class: ehds
+heading: What the patient sees, and nothing more
+eyebrow: Appendix
+stage: patient
+indication: nsclc
+---
+
+<p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
+
+# {{ $frontmatter.heading }}
+
+<HubChart chart="patient-summary" :query="'stage=' + ($frontmatter.stage ?? 'deliver') + ($frontmatter.indication ? '&indication=' + $frontmatter.indication : '')" height="410px" />
+
+<!--
+The patient view: plain headings, confirmed items only, no codes or system names. Illustrative, not a national service. Article 3(1) is cited, not paraphrased.
+-->
+
+---
+layout: default
+class: ehds
+heading: How the hospital's systems would reach the national services
+eyebrow: Appendix
+view: map
+---
+
+<p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
+
+# {{ $frontmatter.heading }}
+
+<HubChart chart="primary-use" :query="'view=' + ($frontmatter.view ?? 'coverage')" height="410px" />
+
+<!--
+Only if asked about architecture. Illustrative, not a product architecture; dashed links are the work on the roadmap. National services differ by country.
+-->
+
+---
+layout: default
+class: ehds
+heading: The dates that shape the plan
+eyebrow: Appendix
+view: timeline
+---
+
+<p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
+
+# {{ $frontmatter.heading }}
+
+<HubChart chart="primary-use" :query="'view=' + ($frontmatter.view ?? 'coverage')" height="410px" />
+
+<!--
+Only if asked about timing. Each date cites the Regulation; open the hub for the text.
+-->
+
+---
+layout: default
+class: ehds
+heading: A discharge report, from the hospital's systems
+eyebrow: Appendix
+category: discharge-reports
+indication: nsclc
+---
+
+<p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
+
+# {{ $frontmatter.heading }}
+
+<HubChart chart="category" :query="'category=' + ($frontmatter.category ?? 'discharge-reports') + ($frontmatter.indication ? '&indication=' + $frontmatter.indication : '')" height="410px" />
+
+<!--
+Only if asked about the 2031 categories. Synthetic patient; illustrative, not the exchange format. Open the hub for checks and the trail of each item.
+-->
+
+---
+layout: default
+class: ehds
+heading: Imaging reports travel; the images stay in the imaging system
+eyebrow: Appendix
+category: imaging
+indication: nsclc
+---
+
+<p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
+
+# {{ $frontmatter.heading }}
+
+<HubChart chart="category" :query="'category=' + ($frontmatter.category ?? 'discharge-reports') + ($frontmatter.indication ? '&indication=' + $frontmatter.indication : '')" height="410px" />
+
+<!--
+Only if asked about imaging. The report and a reference to the images; the images stay in the imaging system. Synthetic and illustrative.
 -->
 
 ---

@@ -26,14 +26,18 @@ const simulatorHref = computed(() => {
   const q = new URLSearchParams(criteria.value);
   q.delete("level");
   if (props.chart === "catalyst") return `/catalyst?${q}`;
-  if (props.chart === "primary-use") return "/ehds/primary-use/sample";
+  if (props.chart === "primary-use") {
+    const tab = ({ coverage: "coverage", roadmap: "roadmap", capabilities: "capabilities", map: "map", suppliers: "systems" } as Record<string, string>)[q.get("view") ?? "coverage"];
+    return tab ? `/ehds/primary-use/sample?tab=${tab}` : "/ehds/primary-use";
+  }
+  if (props.chart === "category") return `/ehds/primary-use/categories/${q.get("category") ?? "discharge-reports"}?indication=${q.get("indication") ?? ""}`;
   if (props.chart === "patient-summary") return `/ehds/primary-use/patient-summary?indication=${q.get("indication") ?? ""}&stage=${q.get("stage") ?? "sources"}`;
   if (props.chart === "readiness") return q.get("view") === "weeks" ? "/ehds/readiness" : q.get("view") === "timeline" ? "/ehds" : "/ehds/engagements";
   if (props.chart === "unify") return `/unify?indication=${q.get("indication") ?? ""}&stage=${q.get("stage") ?? "ready"}`;
   return props.chart === "patterns" || props.chart === "evidence" ? `/patterns?${q}` : `/simulator?${q}`;
 });
 // Views that open a hub page rather than the simulator.
-const inHub = computed(() => ["patterns", "evidence", "unify", "catalyst", "readiness", "primary-use", "patient-summary"].includes(props.chart));
+const inHub = computed(() => ["patterns", "evidence", "unify", "catalyst", "readiness", "primary-use", "patient-summary", "category"].includes(props.chart));
 const hosted = typeof window !== "undefined" && window.location.pathname.startsWith("/decks/");
 
 // Stepped charts (data access patterns): each slide click is one step, sent to the frame.

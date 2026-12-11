@@ -1612,3 +1612,20 @@ body:has(.eh) > main { max-width: 1280px; }
 .pu-cx-exchange { margin: 0; padding-left: 1.3em; font-size: 0.92em; display: grid; gap: 3px; }
 .pu-cx-empty { padding: var(--bc-space-3); border: 1px dashed var(--bc-color-border); border-radius: var(--bc-radius-md); }
 .pu-cx-compact { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+/* Primary use slide embeds */
+.pu-embed .pu-caps-compact { columns: 4 180px; font-size: 12px; }
+.pu-embed .pu-caps-compact .pu-capgroup { padding: 6px 8px; margin-bottom: 6px; }
+.pu-embed .pu-caps-compact .pu-capgroup h3 { font-size: 11px; margin-bottom: 4px; }
+.pu-embed .pu-caps-compact .pu-cap { padding-top: 3px; }
+.pu-embed .pu-caps-compact .pu-cap-head { flex-wrap: wrap; gap: 2px 6px; }
+.pu-embed .pu-map { padding: 4px 8px; margin: 4px 0; }
+.pu-embed .pu-map svg { max-height: 300px; }
+.pu-embed .pu-map .pu-legend { font-size: 11px; margin-top: 2px; }
+.pu-embed .pu-suppliers { font-size: 12px; }
+.pu-embed .pu-timeline { gap: 8px; }
+.pu-embed .pu-timeline li { padding: 8px 10px; font-size: 12.5px; }
+.pu-embed .pu-cx-compact { font-size: 12px; gap: 8px; margin-top: 4px; }
+.pu-embed .pu-cx-compact .pu-cx-col { padding: 6px 10px; gap: 4px; }
+.pu-embed .pu-cx-compact .pu-cx-src pre { font-size: 10.5px; }
+.pu-embed .pu-cx-compact .pu-cx-field { padding-top: 3px; grid-template-columns: minmax(6em, 0.5fr) minmax(0, 1.5fr); }
+.pu-embed .pu-cx-compact .pu-cx-group h4 { margin: 2px 0; font-size: 12px; }

@@ -141,33 +141,35 @@ agenda:
           a: "In this walkthrough simple rules mark items current or past. In a project the rules are agreed with your clinicians."
         - q: "Does this add documentation work for clinicians?"
           a: "The aim is to use what is already recorded. What a project would involve is agreed in the roadmap; we will confirm in writing."
-      transition: "Your data protection officer asked what patients will see."
+      transition: "Your data protection officer asked what the hospital's systems will need to support for patients."
 
-  - id: patient
-    title: What the patient sees, and nothing more
-    heading: What the patient sees, and nothing more
+  - id: capabilities
+    title: What the systems will need to support for patients and professionals
+    heading: Restrictions, access logs and rectification, capability by capability
     kind: proof
     persona: partner-dpo
     minutes: 5
-    module: modules/ehds/patient-summary-stage.md
+    module: modules/ehds/primary-use-view.md
     slide:
-      stage: patient
-      indication: nsclc
+      view: capabilities
     talk_track: >-
-      The patient view: plain headings, confirmed items only, no codes or system names. Illustrative,
-      not a national service. Article 3(1) is cited, not paraphrased.
+      Beyond the six categories: the capabilities the hospital's systems take part in, for patients,
+      health professionals and exchange. Each is a question about practice with its citation; a "No"
+      or "Partly" becomes a work package. Fictional example hospital.
     demo:
-      say: "This is the same summary as a patient could see it: plain words, only what a clinician has confirmed, and no internal codes."
+      say: "Beyond the data itself, the hospital's systems take part in patients' rights: restrictions, information on access, rectification. Here is where the example hospital stands on each."
       show:
-        - "Point at the plain headings."
-        - "Say: items awaiting review are not shown."
-        - "Point at the Article 3(1) citation for the patient's right of access."
-      ask: "What would your patients need to see first?"
+        - "Point at the Patients group: restrictions and information on access are open."
+        - "Open in hub: each capability opens the cited text, for example Article 8 and Article 9(2)."
+        - "Say: every No or Partly is a work package on the roadmap, with an owner."
+      ask: "Which of these has your data protection officer already looked at?"
       if_asked:
-        - q: "Is this the national patient portal?"
-          a: "No. It is illustrative. Patients use the access services set up in each country."
-        - q: "Who can see the internal records?"
-          a: "We will confirm the access model in writing for your hospital."
+        - q: "Does BC Platforms run the patients' access service?"
+          a: "No. Access services are national, regional or local services, see Article 4(1). The roadmap covers what the hospital's systems would feed into them."
+        - q: "Is a restriction visible to our clinicians?"
+          a: "Open the citation for Article 8 and Article 11(5): the hub quotes the text, it does not interpret it. How your systems would handle it is part of the roadmap."
+        - q: "Who decides the rules for restrictions in our country?"
+          a: "We will confirm in writing for your country."
       transition: "Before anything is shared, it is checked and confirmed."
 
   - id: trust
@@ -252,6 +254,60 @@ agenda:
       view: roadmap
     talk_track: Only if asked what the roadmap looks like. Packages by due date, led by the client, the supplier or BC Platforms as integrator. No effort or cost estimates.
 
+  - id: patient
+    title: What the patient sees (appendix)
+    heading: What the patient sees, and nothing more
+    kind: appendix
+    minutes: 0
+    module: modules/ehds/patient-summary-stage.md
+    slide:
+      stage: patient
+      indication: nsclc
+    talk_track: >-
+      The patient view: plain headings, confirmed items only, no codes or system names. Illustrative,
+      not a national service. Article 3(1) is cited, not paraphrased.
+  - id: integration-map
+    title: Integration map (appendix)
+    heading: How the hospital's systems would reach the national services
+    kind: appendix
+    minutes: 0
+    module: modules/ehds/primary-use-view.md
+    slide:
+      view: map
+    talk_track: Only if asked about architecture. Illustrative, not a product architecture; dashed links are the work on the roadmap. National services differ by country.
+
+  - id: timeline
+    title: The dates (appendix)
+    heading: The dates that shape the plan
+    kind: appendix
+    minutes: 0
+    module: modules/ehds/primary-use-view.md
+    slide:
+      view: timeline
+    talk_track: Only if asked about timing. Each date cites the Regulation; open the hub for the text.
+
+  - id: discharge-example
+    title: A discharge report on a synthetic patient (appendix)
+    heading: A discharge report, from the hospital's systems
+    kind: appendix
+    minutes: 0
+    module: modules/ehds/category-example.md
+    slide:
+      category: discharge-reports
+      indication: nsclc
+    talk_track: Only if asked about the 2031 categories. Synthetic patient; illustrative, not the exchange format. Open the hub for checks and the trail of each item.
+
+  - id: imaging-example
+    title: An imaging report on a synthetic patient (appendix)
+    heading: Imaging reports travel; the images stay in the imaging system
+    kind: appendix
+    minutes: 0
+    module: modules/ehds/category-example.md
+    slide:
+      category: imaging
+      indication: nsclc
+    talk_track: Only if asked about imaging. The report and a reference to the images; the images stay in the imaging system. Synthetic and illustrative.
+
   - id: categories
     title: The six priority categories and their dates (appendix)
     heading: The six priority categories and their dates
@@ -306,7 +362,8 @@ next_step:
 
 prep_checklist:
   - Say early and often that Primary use is a roadmap offering
-  - Open /ehds/primary-use/sample and the patient summary walkthrough once
+  - Open /ehds/primary-use/sample (Capabilities and Integration map tabs) and the patient summary walkthrough once
+  - Open one category page (for example discharge reports) to show the same synthetic patient in another category
   - Rehearse confirming the review items and showing the trail of one item on the deliver stage
   - Know the four limits; never call anything EHDS compliant or the official exchange format
   - Draft the account page from the leave-behind below
@@ -319,6 +376,8 @@ leave_behind:
     to follow. We showed, on a fictional hospital and synthetic data, how a primary-use
     integration roadmap sets out where each category stands across the hospital's systems, and how
     a patient summary can be assembled from existing systems, checked and confirmed by a clinician.
+    We also reviewed what the hospital's systems will need to support for patients and health
+    professionals, such as restrictions and information on access.
     Primary use is a planned offering from BC Platforms. We agreed that an integration roadmap with
     the hospital's team is the next step.
   next_steps:

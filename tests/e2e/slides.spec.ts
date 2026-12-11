@@ -157,7 +157,7 @@ test("the EHDS readiness deck shows the sample engagement: results, evidence and
   await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", "/ehds/readiness");
 });
 
-test("the EHDS primary use deck: a patient summary payoff, coverage for IT, and the patient view", async ({ page }) => {
+test("the EHDS primary use deck: a patient summary payoff, coverage for IT, capabilities for the DPO, and a discharge report", async ({ page }) => {
   await signIn(page);
   await page.goto("/decks/ehds-primary-use/2");
   const payoff = page.frameLocator('iframe[src*="/embed/patient-summary"][src*="stage=deliver"]');
@@ -166,7 +166,12 @@ test("the EHDS primary use deck: a patient summary payoff, coverage for IT, and 
   await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", /\/ehds\/primary-use\/patient-summary\?indication=nsclc&stage=deliver/);
   await page.goto("/decks/ehds-primary-use/3");
   await expect(page.frameLocator('iframe[src*="/embed/primary-use"][src*="view=coverage"]').getByTestId("coverage-matrix")).toBeVisible({ timeout: 20000 });
-  await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", "/ehds/primary-use/sample");
+  await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", "/ehds/primary-use/sample?tab=coverage");
   await page.goto("/decks/ehds-primary-use/5");
-  await expect(page.frameLocator('iframe[src*="/embed/patient-summary"][src*="stage=patient"]').getByTestId("ps-patient")).toContainText("Your health summary", { timeout: 20000 });
+  await expect(page.frameLocator('iframe[src*="/embed/primary-use"][src*="view=capabilities"]').getByTestId("capability-board")).toContainText("Restrictions patients set", { timeout: 20000 });
+  await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", "/ehds/primary-use/sample?tab=capabilities");
+  // Appendix: the same synthetic patient's discharge report.
+  await page.goto("/decks/ehds-primary-use/13");
+  await expect(page.frameLocator('iframe[src*="/embed/category"][src*="category=discharge-reports"]').getByTestId("category-example")).toHaveAttribute("data-example", "discharge-report", { timeout: 20000 });
+  await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", /\/ehds\/primary-use\/categories\/discharge-reports\?indication=nsclc/);
 });
