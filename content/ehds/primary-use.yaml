@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../schemas/ehds-primary-use.schema.json
 #
-# EHDS Primary use (ROADMAP offering): BC Platforms as systems integrator for hospitals and
-# treatment centres, and the integration roadmap tool (/ehds/primary-use/roadmaps).
+# EHDS Primary use (ROADMAP offering): BC Platforms as systems integrator for hospitals, and the
+# integration roadmap tool (/ehds/primary-use/roadmaps).
 #
 # Rules:
 # - Primary use is a roadmap offering: nothing here is available today; say so wherever it is shown.
@@ -12,7 +12,7 @@
 offering:
   status: roadmap
   summary: >-
-    A planned offering for hospitals and treatment centres. As systems integrator, BC Platforms
+    A planned offering for hospitals. As systems integrator, BC Platforms
     would connect the systems a client already has (electronic health record, laboratory, imaging,
     pharmacy and others), close the data gaps for the six priority categories, test the result and
     run it, so the client can meet the dates in Article 105. It would not replace the electronic
@@ -110,23 +110,15 @@ kinds:
   - { id: imaging-external, name: External imaging reports, categories: [imaging] }
   - { id: other, name: Other system, categories: [] }
 
-settings:
-  - id: hospital
-    name: Hospital
-    systems: [ehr, lab, imaging, pharmacy, prescribing, letters]
-    not_applicable: []
-  - id: treatment-centre
-    name: Treatment centre
-    systems: [specialist, prescribing, lab-portal, imaging-external]
-    # Change this if the centre dispenses medicines itself.
-    not_applicable: [e-dispensations]
+# The systems a new hospital roadmap starts with (every held category not assessed yet).
+template:
+  systems: [ehr, lab, imaging, pharmacy, prescribing, letters]
 
 # The fictional sample roadmap, consistent with the readiness sample
 # (content/ehds/demo-engagement.yaml: imaging reports partly electronic, no patient summary
 # yet, EHR supplier roadmap silent on EHDS).
 sample:
   account: Example Regional Hospital (fictional)
-  setting: hospital
   lead: BC Platforms integration lead (sample)
   systems:
     - key: ehr

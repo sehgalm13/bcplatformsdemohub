@@ -40,7 +40,6 @@ export default async function RoadmapsPage({ searchParams }: { searchParams: Pro
             <thead>
               <tr>
                 <th scope="col">Client</th>
-                <th scope="col">Setting</th>
                 <th scope="col">Connected</th>
                 <th scope="col">Packages</th>
                 <th scope="col">Lead</th>
@@ -54,7 +53,6 @@ export default async function RoadmapsPage({ searchParams }: { searchParams: Pro
                     <td>
                       <Link href={`/ehds/primary-use/roadmaps/${r.id}`}>{r.account.name}</Link>
                     </td>
-                    <td>{c.settings.find((s) => s.id === r.setting)?.name}</td>
                     <td>
                       {v.counts.connected} of {v.counts.applicable}
                     </td>
@@ -87,22 +85,12 @@ export default async function RoadmapsPage({ searchParams }: { searchParams: Pro
             </datalist>
           </label>
           <label>
-            Setting
-            <select name="setting" defaultValue="hospital">
-              {c.settings.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
             Lead
             <input name="lead" required maxLength={120} />
           </label>
           <button type="submit">Create roadmap</button>
         </form>
-        <p className="small muted">The systems list starts from the setting&apos;s typical systems, every category not assessed yet. Edit it with the client.</p>
+        <p className="small muted">The systems list starts from a hospital&apos;s typical systems, every category not assessed yet. Edit it with the client.</p>
       </section>
     </div>
   );

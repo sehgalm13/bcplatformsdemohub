@@ -281,48 +281,22 @@
         "additionalProperties": false
       }
     },
-    "settings": {
-      "minItems": 2,
-      "maxItems": 2,
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "id": {
+    "template": {
+      "type": "object",
+      "properties": {
+        "systems": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
             "type": "string",
-            "enum": [
-              "hospital",
-              "treatment-centre"
-            ]
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "systems": {
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "pattern": "^[a-z0-9-]+$"
-            }
-          },
-          "not_applicable": {
-            "default": [],
-            "type": "array",
-            "items": {
-              "type": "string",
-              "pattern": "^[a-z0-9-]+$"
-            }
+            "pattern": "^[a-z0-9-]+$"
           }
-        },
-        "required": [
-          "id",
-          "name",
-          "systems"
-        ],
-        "additionalProperties": false
-      }
+        }
+      },
+      "required": [
+        "systems"
+      ],
+      "additionalProperties": false
     },
     "sample": {
       "type": "object",
@@ -330,13 +304,6 @@
         "account": {
           "type": "string",
           "minLength": 1
-        },
-        "setting": {
-          "type": "string",
-          "enum": [
-            "hospital",
-            "treatment-centre"
-          ]
         },
         "lead": {
           "type": "string",
@@ -423,7 +390,6 @@
       },
       "required": [
         "account",
-        "setting",
         "lead",
         "systems"
       ],
@@ -439,7 +405,7 @@
     "steps",
     "supplier_statuses",
     "kinds",
-    "settings",
+    "template",
     "sample"
   ],
   "additionalProperties": false

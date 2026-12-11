@@ -227,8 +227,6 @@ model IntegrationRoadmap {
   accountId     String
   account       Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
   demoKey       String?  @unique
-  /// hospital | treatment-centre
-  setting       String
   lead          String
   /// Priority categories that do not apply to this client, e.g. ["e-dispensations"].
   notApplicable Json     @default("[]")

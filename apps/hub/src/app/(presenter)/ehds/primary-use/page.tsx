@@ -8,7 +8,7 @@ import { requirePresenter } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-/** EHDS Primary use: a roadmap offering, with BC Platforms as systems integrator for hospitals and treatment centres. */
+/** EHDS Primary use: a roadmap offering, with BC Platforms as systems integrator for hospitals. */
 export default async function PrimaryUsePage() {
   await requirePresenter();
   const c = getPrimaryUse();

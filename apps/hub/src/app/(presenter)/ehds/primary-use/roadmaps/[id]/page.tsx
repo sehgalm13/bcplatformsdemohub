@@ -28,7 +28,6 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
   const v = roadmapView(c, r);
   const sample = !!r.demoKey;
   const tab = TABS.find((t) => t.id === q.tab)?.id ?? (sample ? "coverage" : "systems");
-  const setting = c.settings.find((s) => s.id === r.setting);
   const supplierName = new Map(c.supplier_statuses.map((s) => [s.id, s.name]));
   const kindName = new Map(c.kinds.map((k) => [k.id, k.name]));
 
@@ -53,7 +52,7 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
         <div>
           <h1 data-testid="roadmap-title">{sample ? "Sample roadmap for demos" : r.account.name}</h1>
           <p className="muted">
-            Primary-use integration roadmap · {setting?.name}
+            Primary-use integration roadmap for a hospital
           </p>
         </div>
         <form action={updateRoadmap} className="eh-eng-form">

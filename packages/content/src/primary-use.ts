@@ -50,13 +50,10 @@ export const PrimaryUseSchema = z
       .length(6),
     supplier_statuses: z.array(z.object({ id: z.enum(["confirmed", "in-discussion", "unknown"]), name: z.string().min(1) }).strict()).length(3),
     kinds: z.array(z.object({ id, name: z.string().min(1), categories: z.array(id).default([]) }).strict()).min(1),
-    settings: z
-      .array(z.object({ id: z.enum(["hospital", "treatment-centre"]), name: z.string().min(1), systems: z.array(id).min(1), not_applicable: z.array(id).default([]) }).strict())
-      .length(2),
+    template: z.object({ systems: z.array(id).min(1) }).strict(),
     sample: z
       .object({
         account: z.string().min(1),
-        setting: z.enum(["hospital", "treatment-centre"]),
         lead: z.string().min(1),
         systems: z
           .array(
@@ -80,7 +77,6 @@ export const PrimaryUseSchema = z
   .strict();
 export type PrimaryUseContent = z.infer<typeof PrimaryUseSchema>;
 export type SupplierStatus = PrimaryUseContent["supplier_statuses"][number]["id"];
-export type SettingId = PrimaryUseContent["settings"][number]["id"];
 export type StepId = PrimaryUseContent["steps"][number]["id"];
 
 export const loadPrimaryUse = (root: string): PrimaryUseContent =>
@@ -109,10 +105,7 @@ export function checkPrimaryUse(c: PrimaryUseContent, regulation: EhdsRegulation
   const ladder = c.steps.filter((s) => s.from !== undefined).map((s) => `${s.id}:${s.from}`).join();
   if (ladder !== "register:0,code:1,connect:2") err("Steps register, code and connect must start from levels 0, 1 and 2");
   for (const k of c.kinds) for (const x of k.categories) if (!cats.has(x)) err(`Kind ${k.id}: unknown category ${x}`);
-  for (const s of c.settings) {
-    for (const k of s.systems) if (!kinds.has(k)) err(`Setting ${s.id}: unknown kind ${k}`);
-    for (const x of s.not_applicable) if (!cats.has(x)) err(`Setting ${s.id}: unknown category ${x}`);
-  }
+  for (const k of c.template.systems) if (!kinds.has(k)) err(`Template: unknown kind ${k}`);
   const keys = c.sample.systems.map((s) => s.key);
   for (const d of dup(keys)) err(`Sample: duplicate system key ${d}`);
   for (const s of c.sample.systems) {
@@ -246,10 +239,9 @@ export function sampleSystems(c: PrimaryUseContent): RoadmapSystem[] {
   return c.sample.systems.map((s) => ({ key: s.key, name: s.name, kind: s.kind, supplierStatus: s.supplier_status, levels: s.levels }));
 }
 
-/** Systems for a new roadmap from a setting's template: every held category starts as not assessed. */
-export function templateSystems(c: PrimaryUseContent, setting: SettingId) {
-  const st = c.settings.find((s) => s.id === setting)!;
-  return st.systems.map((k) => {
+/** Systems for a new hospital roadmap from the template: every held category starts as not assessed. */
+export function templateSystems(c: PrimaryUseContent) {
+  return c.template.systems.map((k) => {
     const kind = c.kinds.find((x) => x.id === k)!;
     return { kind: kind.id, name: kind.name, levels: Object.fromEntries(kind.categories.map((x) => [x, null])) as Record<string, number | null> };
   });

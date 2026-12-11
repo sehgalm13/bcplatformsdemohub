@@ -17,7 +17,7 @@ export const PERSONAS = [
   "partner-research",
   "partner-dpo",
   "partner-it",
-  // Hospitals and treatment centres (EHDS primary use)
+  // Hospitals (EHDS primary use)
   "partner-clinical",
 ] as const;
 

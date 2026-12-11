@@ -39,7 +39,7 @@ offerings:
     name: Primary use
     status: roadmap
     summary: >-
-      A planned offering for hospitals and treatment centres, with BC Platforms as systems
+      A planned offering for hospitals, with BC Platforms as systems
       integrator for the six priority categories. Nothing about it is available today; the hub
       shows an integration roadmap tool and an illustrative patient summary walkthrough.
     href: /ehds/primary-use

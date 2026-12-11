@@ -54,10 +54,18 @@ test("confirmed suppliers and fully connected categories need no package; progre
   assert.equal(r.counts.connected, 1);
 });
 
-test("templates start every held category as not assessed", () => {
-  const t = templateSystems(c, "treatment-centre");
+test("the hospital template holds every category, each not assessed yet", () => {
+  const t = templateSystems(c);
   assert.ok(t.length >= 3);
   for (const s of t) for (const v of Object.values(s.levels)) assert.equal(v, null);
+  const held = new Set(t.flatMap((s) => Object.keys(s.levels)));
+  for (const x of c.categories) assert.ok(held.has(x.id), x.id);
+  const r = integrationRoadmap(c, t.map((s, i) => ({ key: `s${i}`, name: s.name, kind: s.kind, supplierStatus: "unknown", levels: s.levels })), [], {});
+  assert.ok(r.packages.every((p) => p.step === "assess"));
+});
+
+test("a category marked as not applicable gets no packages", () => {
+  const t = templateSystems(c);
   const r = integrationRoadmap(c, t.map((s, i) => ({ key: `s${i}`, name: s.name, kind: s.kind, supplierStatus: "unknown", levels: s.levels })), ["e-dispensations"], {});
-  assert.ok(r.packages.every((p) => p.step === "assess" || p.step === "unheld"));
+  assert.ok(!r.packages.some((p) => p.categories.includes("e-dispensations")));
 });

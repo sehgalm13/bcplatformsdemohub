@@ -42,45 +42,49 @@ test("the sample roadmap opens in one click and is view-only", async ({ page }) 
   await expect(page.getByTestId("systems-tab")).toContainText("Oncology clinical system");
 });
 
-test("a client roadmap: start from the treatment-centre template, assess systems, track the work, print without internal notes", async ({ page }) => {
+test("a client roadmap: start from the hospital template, assess systems, track the work, print without internal notes", async ({ page }) => {
   await signIn(page);
   await page.goto("/ehds/primary-use/roadmaps");
-  const client = `E2E Treatment Centre ${Date.now().toString(36)}`;
+  const client = `E2E Hospital ${Date.now().toString(36)}`;
   await page.getByLabel("Client", { exact: true }).fill(client);
-  await page.getByLabel("Setting").selectOption("treatment-centre");
+  await expect(page.getByLabel("Setting")).toHaveCount(0);
   await page.getByLabel("Lead").fill("E2E lead");
   await page.getByRole("button", { name: "Create roadmap" }).click();
   await page.waitForURL(/tab=systems/);
   const url = page.url().split("?")[0];
   await expect(page.getByTestId("roadmap")).toHaveAttribute("data-mode", "client");
   await expect(page.getByTestId("roadmap-title")).toHaveText(client);
-  // Treatment centres start without e-dispensations; every held category is not assessed.
-  await expect(page.getByTestId("applies-form").getByLabel("e-Dispensations")).not.toBeChecked();
+  // The hospital template holds every category, none assessed yet; a category can be marked as not applying.
+  await expect(page.getByTestId("roadmap")).not.toContainText("Treatment centre");
+  await expect(page.getByTestId("roadmap-facts")).toContainText("0/6");
+  await page.getByTestId("applies-form").getByLabel("e-Dispensations").uncheck();
+  await page.getByTestId("applies-form").getByRole("button", { name: "Save" }).click();
+  await page.waitForURL(/saved=1/);
   await expect(page.getByTestId("roadmap-facts")).toContainText("0/5");
 
-  // Assess the specialist system: patient summaries electronic but local (1), with an internal note.
-  const sys = page.getByTestId("system-specialist-1");
-  await sys.getByTestId("level-specialist-1-patient-summaries").selectOption("1");
+  // Assess the EHR: patient summaries electronic but local (1), with an internal note.
+  const sys = page.getByTestId("system-ehr-1");
+  await sys.getByTestId("level-ehr-1-patient-summaries").selectOption("1");
   await sys.getByText("Internal notes").click();
   await sys.getByLabel("Internal notes").fill("E2E internal: supplier contract renewal pending");
-  await page.getByTestId("save-specialist-1").click();
+  await page.getByTestId("save-ehr-1").click();
   await page.waitForURL(/saved=1/);
 
   // The roadmap now has the code and connect work for patient summaries, due in 2029.
   await page.goto(`${url}?tab=roadmap`);
-  await expect(page.getByTestId("pkg-code:specialist-1")).toContainText("Patient summary");
-  await expect(page.getByTestId("pkg-connect:specialist-1")).toBeVisible();
-  await page.getByTestId("progress-code:specialist-1-in-progress").click();
+  await expect(page.getByTestId("pkg-code:ehr-1")).toContainText("Patient summary");
+  await expect(page.getByTestId("pkg-connect:ehr-1")).toBeVisible();
+  await page.getByTestId("progress-code:ehr-1-in-progress").click();
   await page.waitForURL(/tab=roadmap/);
-  await expect(page.getByTestId("progress-code:specialist-1-in-progress")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("progress-code:ehr-1-in-progress")).toHaveAttribute("aria-pressed", "true");
 
   // Connected for exchange: the patient summary work disappears from this system.
   await page.goto(`${url}?tab=systems`);
-  await page.getByTestId("level-specialist-1-patient-summaries").selectOption("3");
-  await page.getByTestId("save-specialist-1").click();
+  await page.getByTestId("level-ehr-1-patient-summaries").selectOption("3");
+  await page.getByTestId("save-ehr-1").click();
   await page.waitForURL(/saved=1/);
   await page.goto(`${url}?tab=roadmap`);
-  await expect(page.getByTestId("pkg-code:specialist-1")).toHaveCount(0);
+  await expect(page.getByTestId("pkg-code:ehr-1")).toHaveCount(0);
 
   // The printable report: coverage, packages and cited text, never the internal notes.
   await page.goto(`${url}/report`);

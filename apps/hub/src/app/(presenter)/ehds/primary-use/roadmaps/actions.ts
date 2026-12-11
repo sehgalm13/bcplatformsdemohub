@@ -19,26 +19,24 @@ async function editable(id: string) {
   return r;
 }
 
-/** New client roadmap: the client (existing account or a new one), its setting and lead. Systems start from the setting's template. */
+/** New client roadmap for a hospital: the client (existing account or a new one) and lead. Systems start from the hospital template. */
 export async function createRoadmap(f: FormData) {
   const by = await requirePresenter();
   const c = getPrimaryUse();
   const input = z
-    .object({ client: z.string().min(1).max(120), setting: z.enum(["hospital", "treatment-centre"]), lead: z.string().min(1).max(120) })
-    .safeParse({ client: str(f, "client"), setting: str(f, "setting"), lead: str(f, "lead") });
+    .object({ client: z.string().min(1).max(120), lead: z.string().min(1).max(120) })
+    .safeParse({ client: str(f, "client"), lead: str(f, "lead") });
   if (!input.success) redirect("/ehds/primary-use/roadmaps?error=input#new");
-  const { client, setting, lead } = input.data;
+  const { client, lead } = input.data;
   // The sample's fictional account is for demos only.
   if (client === c.sample.account) redirect("/ehds/primary-use/roadmaps?error=input#new");
   const account = await db.account.upsert({ where: { name: client }, update: {}, create: { name: client, createdBy: by } });
   const r = await db.integrationRoadmap.create({
     data: {
       accountId: account.id,
-      setting,
       lead,
-      notApplicable: c.settings.find((s) => s.id === setting)!.not_applicable,
       createdBy: by,
-      systems: { create: templateSystems(c, setting).map((s, i) => ({ key: `${s.kind}-${i + 1}`, kind: s.kind, name: s.name, levels: s.levels, sort: i, updatedBy: by })) },
+      systems: { create: templateSystems(c).map((s, i) => ({ key: `${s.kind}-${i + 1}`, kind: s.kind, name: s.name, levels: s.levels, sort: i, updatedBy: by })) },
     },
   });
   redirect(back(r.id, "tab=systems"));

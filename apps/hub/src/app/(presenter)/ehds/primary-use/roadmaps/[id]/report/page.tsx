@@ -35,7 +35,7 @@ export default async function RoadmapReport({ params }: { params: Promise<{ id: 
         <h1>Primary-use integration roadmap</h1>
         <p className="rp-org">{r.account.name}</p>
         <p className="muted">
-          {c.settings.find((s) => s.id === r.setting)?.name} · prepared with {r.lead} · {new Date().toISOString().slice(0, 10)}
+          For a hospital · prepared with {r.lead} · {new Date().toISOString().slice(0, 10)}
         </p>
       </section>
       <section className="rp-section">

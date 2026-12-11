@@ -49,10 +49,8 @@ async function seedSample(c: PrimaryUseContent, by: string): Promise<string> {
     data: {
       accountId: account.id,
       demoKey: SAMPLE_KEY,
-      setting: s.setting,
       lead: s.lead,
       progress: s.progress,
-      notApplicable: c.settings.find((x) => x.id === s.setting)!.not_applicable,
       createdBy: by,
       systems: {
         create: s.systems.map((x, i) => ({
@@ -103,6 +101,5 @@ export function roadmapView(c: PrimaryUseContent, r: LoadedRoadmap) {
 
 /** The sample straight from YAML (no database), for slides. */
 export function sampleView(c: PrimaryUseContent) {
-  const na = c.settings.find((x) => x.id === c.sample.setting)!.not_applicable;
-  return { notApplicable: na, ...integrationRoadmap(c, sampleSystems(c), na, c.sample.progress) };
+  return { notApplicable: [] as string[], ...integrationRoadmap(c, sampleSystems(c), [], c.sample.progress) };
 }
