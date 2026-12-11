@@ -16,6 +16,7 @@ import {
   StorylineSchema,
   findRepoRoot,
   PrimaryUseSchema,
+  SecondaryUseSchema,
   PatientSummarySchema,
 } from "@demo-hub/content";
 
@@ -29,6 +30,7 @@ const schemas = {
   "catalyst.schema.json": CatalystFileSchema,
   "ehds-regulation.schema.json": EhdsRegulationSchema,
   "ehds-primary-use.schema.json": PrimaryUseSchema,
+  "ehds-secondary-use.schema.json": SecondaryUseSchema,
   "ehds-patient-summary.schema.json": PatientSummarySchema,
   "ehds-programme.schema.json": EhdsProgrammeSchema,
   "ehds-readiness-model.schema.json": ReadinessModelSchema,

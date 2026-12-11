@@ -49,8 +49,11 @@ offerings:
     name: Secondary use
     status: roadmap
     summary: >-
-      A planned solution for secondary use of health data. Its scope is being defined; nothing
-      about it is available today.
+      A planned offering for hospitals as health data holders: secondary-use enablement, with BC
+      Platforms products that support the steps. Nothing about it is available today; the hub
+      shows a dataset catalogue and label builder and a request-to-result walkthrough, on
+      synthetic data.
+    href: /ehds/secondary-use
     refs: [ehds-def-secondary-use, ehds-a60-1, ehds-a77-1]
   - id: spe
     name: EHDS-compliant SPE

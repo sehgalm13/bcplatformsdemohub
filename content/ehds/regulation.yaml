@@ -44,6 +44,21 @@ excerpts:
   ref: Article 2(2), point (v)
   title: Definitions
   text: ‘data permit’ means an administrative decision issued to a health data user by a health data access body to process certain electronic health data specified in the data permit for specific secondary use purposes, based on conditions laid down in Chapter IV of this Regulation;
+- id: ehds-def-health-data-user
+  source: ehds
+  ref: Article 2(2), point (u)
+  title: Definitions
+  text: ‘health data user’ means a natural or legal person, including Union institutions, bodies, offices or agencies, which has been granted lawful access to electronic health data for secondary use pursuant to a data permit, a health data request approval or an access approval by an authorised participant in HealthData@EU;
+- id: ehds-def-non-personal
+  source: ehds
+  ref: Article 2(2), point (b)
+  title: Definitions
+  text: ‘non-personal electronic health data’ means electronic health data other than personal electronic health data, including both data that have been anonymised so that they no longer relate to an identified or identifiable natural person (the ‘data subject’) and data that have never related to a data subject;
+- id: ehds-def-dataset-catalogue
+  source: ehds
+  ref: Article 2(2), point (y)
+  title: Definitions
+  text: ‘dataset catalogue’ means a collection of dataset descriptions, arranged in a systematic manner and including a user-oriented public part, in which information concerning individual dataset parameters is accessible by electronic means through an online portal;
 - id: ehds-def-data-quality-label
   source: ehds
   ref: Article 2(2), point (aa)
@@ -254,6 +269,71 @@ excerpts:
     (i) development and innovation activities for products or services;
 
     (ii) training, testing and evaluation of algorithms, including in medical devices, in vitro diagnostic medical devices, AI systems and digital health applications;'
+- id: ehds-a51-1-list
+  source: ehds
+  ref: Article 51(1)
+  title: Minimum categories of electronic health data for secondary use
+  text: '1. Health data holders shall make the following categories of electronic health data available for secondary use in accordance with this Chapter:
+
+    (a) electronic health data from EHRs;
+
+    (b) data on factors impacting on health, including socioeconomic, environmental and behavioural determinants of health;
+
+    (c) aggregated data on healthcare needs, resources allocated to healthcare, the provision of and access to healthcare, healthcare expenditure and financing;
+
+    (d) data on pathogens that impact human health;
+
+    (e) healthcare-related administrative data, including on dispensations, reimbursement claims and reimbursements;
+
+    (f) human genetic, epigenomic and genomic data;
+
+    (g) other human molecular data such as proteomic, transcriptomic, metabolomic, lipidomic and other omic data;
+
+    (h) personal electronic health data automatically generated through medical devices;
+
+    (i) data from wellness applications;
+
+    (j) data on professional status, and on the specialisation and institution of health professionals involved in the treatment of a natural person;
+
+    (k) data from population-based health data registries such as public health registries;
+
+    (l) data from medical registries and mortality registries;
+
+    (m) data from clinical trials, clinical studies, clinical investigations and performance studies subject to Regulation (EU) No 536/2014, Regulation (EU) 2024/1938 of the European Parliament and of the Council (35), Regulation (EU) 2017/745 and Regulation (EU) 2017/746;
+
+    (n) other health data from medical devices;
+
+    (o) data from registries for medicinal products and medical devices;
+
+    (p) data from research cohorts, questionnaires and surveys related to health, after the first publication of the related results;
+
+    (q) health data from biobanks and associated databases.'
+- id: ehds-a54
+  source: ehds
+  ref: Article 54
+  title: Prohibited secondary use
+  text: 'Health data users shall only process electronic health data for secondary use on the basis of and in accordance with the purposes contained in a data permit issued pursuant to Article 68, health data requests approved pursuant to Article 69 or, in situations referred to in Article 67(3), an access approval from the relevant authorised participant in HealthData@EU referred to in Article 75.
+
+    In particular, seeking access to and processing electronic health data obtained via a data permit issued pursuant to Article 68 or a health data request approved pursuant to Article 69 for the following uses shall be prohibited:
+
+    (a) taking decisions detrimental to a natural person or a group of natural persons based on their electronic health data; in order to qualify as ‘decisions’ for the purposes of this point, they have to produce legal, social or economic effects or similarly significantly affect those natural persons;
+
+    (b) taking decisions in relation to a natural person or a group of natural persons in relation to job offers, offering less favourable terms in the provision of goods or services, including exclusion of such persons or groups from the benefit of an insurance or credit contract, the modification of their contributions and insurance premiums or conditions of loans, or taking any other decisions in relation to a natural person or a group of natural persons which result in discriminating against them on the basis of the health data obtained;
+
+    (c) carrying out advertising or marketing activities;
+
+    (d) developing products or services that may harm individuals, public health or society at large, such as illicit drugs, alcoholic beverages, tobacco and nicotine products, weaponry or products or services which are designed or modified in such a way that they create addiction, contravene public order or cause a risk for human health;
+
+    (e) carrying out activities in conflict with ethical provisions laid down in national law.
+
+    SECTION 2
+
+    Governance and mechanisms for secondary use'
+- id: ehds-a55-1
+  source: ehds
+  ref: Article 55(1)
+  title: Health data access bodies
+  text: 1. Member States shall designate one or more health data access bodies responsible for carrying out the tasks and obligations set out in Articles 57, 58 and 59. […]
 - id: ehds-a60-1
   source: ehds
   ref: Article 60(1)
@@ -279,6 +359,16 @@ excerpts:
   ref: Article 66(2)
   title: Data minimisation and purpose limitation
   text: 2. Health data access bodies shall provide electronic health data in an anonymised format, where the purpose of processing by the health data user can be achieved with such data, taking into account the information provided by the health data user.
+- id: ehds-a66-1
+  source: ehds
+  ref: Article 66(1)
+  title: Data minimisation and purpose limitation
+  text: 1. Where health data access bodies receive a health data access application, they shall ensure that access is only provided to electronic health data that are adequate, relevant and limited to what is necessary in relation to the purpose of processing indicated in the health data access application by the health data user and in line with the data permit issued pursuant to Article 68.
+- id: ehds-a66-3
+  source: ehds
+  ref: Article 66(3)
+  title: Data minimisation and purpose limitation
+  text: 3. Where the health data user has sufficiently demonstrated that the purpose of processing cannot be achieved with anonymised data in accordance with Article 68(1), point (c), health data access bodies shall provide access to electronic health data in pseudonymised format. The information necessary to reverse the pseudonymisation shall be available only to the health data access body or an entity that acts as a trusted third party in accordance with national law.
 - id: ehds-a71-1
   source: ehds
   ref: Article 71(1)
@@ -291,6 +381,108 @@ excerpts:
   text: '3. Once natural persons have exercised the right to opt out, and where personal electronic health data relating to them can be identified in a dataset, personal electronic health data relating to those natural persons shall not be made available or otherwise processed pursuant to data permits issued under Article 68 or health data requests under Article 69 approved after the natural person has exercised the right to opt out.
 
     The first subparagraph of this paragraph shall not affect the processing for secondary use of personal electronic health data relating to those natural persons pursuant to data permits or health data requests that were issued or approved before the natural persons exercised their right to opt out.'
+- id: ehds-a61-4
+  source: ehds
+  ref: Article 61(4)
+  title: Duties of health data users
+  text: '4. Health data users shall make public the results or output of secondary use, including information relevant for the provision of healthcare, within 18 months of the completion of the processing of the electronic health data in the secure processing environment or of having received the response to the health data request referred to in Article 69.
+
+    In justified cases related to the permitted purposes of the processing of electronic health data, the period referred to in the first subparagraph may be extended by the health data access body, in particular in cases where the result is published in a scientific journal or other scientific publication.
+
+    The results or output of secondary use shall contain only anonymous data.
+
+    Health data users shall inform the health data access bodies from which a data permit was obtained about the results or output of secondary use and assist them to make that information public on health data access bodies’ websites. Such publication shall be without prejudice to publication rights in scientific journals or other scientific publications.
+
+    When health data users use electronic health data in accordance with this Chapter, they shall acknowledge the sources of the electronic health data and the fact that the electronic health data have been obtained in the framework of the EHDS.'
+- id: ehds-a62-1
+  source: ehds
+  ref: Article 62(1), first and second subparagraphs
+  title: Fees
+  text: '1. Health data access bodies, including the Union health data access service, or trusted health data holders referred to in Article 72 may charge fees for making electronic health data available for secondary use.
+
+    The fees shall be in proportion to the cost of making the data available and they shall not restrict competition.
+
+    […]'
+- id: ehds-a67-2
+  source: ehds
+  ref: Article 67(2)
+  title: Health data access applications
+  text: '2. The health data access application shall include:
+
+    (a) the health data applicant’s identity, a description of that health data applicant’s professional functions and activities, including the identity of the natural persons who would have access to the electronic health data if a data permit were issued; the health data applicant shall notify the health data access body of any update of the list of natural persons;
+
+    (b) the purposes referred to in Article 53(1) for which access to data is applied for;
+
+    (c) a detailed explanation of the intended use of the electronic health data and expected benefit related to that use and how that benefit would contribute to the purposes referred to in Article 53(1);
+
+    (d) a description of the requested electronic health data, including their scope, time range, format, sources and, where possible, the geographical coverage where such data are requested from health data holders in several Member States or from authorised participants in HealthData@EU referred to in Article 75;
+
+    (e) a description explaining whether the electronic health data need to be made available in a pseudonymised or anonymised format; in the case of a pseudonymised format, a justification as to why the processing cannot be carried out using anonymised data;
+
+    (f) where the health data applicant intends to bring datasets already held by that health data applicant into the secure processing environment, a description of those datasets;
+
+    (g) a description of the safeguards, which are to be proportionate to the risks, planned to prevent any misuse of the electronic health data, as well as to protect the rights and interests of the health data holder and of the natural persons concerned, including to prevent any re-identification of natural persons in the dataset;
+
+    (h) a justified indication of the period during which the electronic health data are needed for processing in a secure processing environment;
+
+    (i) a description of the tools and computing resources needed for a secure processing environment;
+
+    (j) where applicable, information on any assessment of ethical aspects of the processing, required under national law, which may serve to replace the health data applicant’s own ethics assessment;
+
+    (k) where the health data applicant intends to make use of an exception under Article 71(4), the justification required by national law pursuant to that Article.'
+- id: ehds-a68-1
+  source: ehds
+  ref: Article 68(1)
+  title: Data permit
+  text: '1. For the purposes of granting access to electronic health data, the health data access bodies shall assess whether all the following criteria are fulfilled:
+
+    (a) the purposes described in the health data access application correspond to one or more of the purposes listed in Article 53(1);
+
+    (b) the requested data are necessary, adequate and proportionate for the purposes described in the health data access application, taking into account data minimisation and purpose limitation requirements provided for in Article 66;
+
+    (c) the processing complies with Article 6(1) of Regulation (EU) 2016/679 and, in the case of pseudonymised data, there is sufficient justification that the purpose cannot be achieved with anonymised data;
+
+    (d) the health data applicant is qualified in relation to the intended purposes of data use and has appropriate expertise, including professional qualifications in the areas of healthcare, care, public health or research, consistent with ethical practice and applicable laws and regulations;
+
+    (e) the health data applicant demonstrates sufficient technical and organisational measures to prevent the misuse of the electronic health data and to protect the rights and interests of the health data holder and of the natural persons concerned;
+
+    (f) the information on the assessment of ethical aspects of the processing, referred to in Article 67(2), point (j), where applicable, complies with national law;
+
+    (g) where the health data applicant intends to make use of an exception under Article 71(4), the justification required by national law adopted pursuant to that Article has been provided;
+
+    (h) all other requirements in this Chapter are fulfilled by the health data applicant.'
+- id: ehds-a68-4
+  source: ehds
+  ref: Article 68(4)
+  title: Data permit
+  text: '4. By way of derogation from Regulation (EU) 2022/868, the health data access body shall issue or refuse a data permit within three months of receiving a complete health data access application. If the health data access body finds that the health data access application is incomplete, it shall notify the health data applicant, which shall be given the possibility of completing that application. If the health data applicant does not complete the health data access application within four weeks, the data permit shall not be issued.
+
+    The health data access body may extend the period for responding to a health data access application by three additional months where necessary, taking into account the urgency and complexity of the health data access application and the volume of health data access applications submitted for decision. In such cases, the health data access body shall notify the health data applicant as soon as possible that more time is needed for examining the health data access application, together with the reasons for the delay.'
+- id: ehds-a68-7
+  source: ehds
+  ref: Article 68(7)
+  title: Data permit
+  text: 7. Following the issuance of the data permit, the health data access body shall immediately request the electronic health data from the health data holder. The health data access body shall make available the electronic health data to the health data user within two months of receiving them from the health data holders, unless the health data access body specifies that the data are to be provided within a longer specified timeframe.
+- id: ehds-a69-1
+  source: ehds
+  ref: Article 69(1)
+  title: Health data request
+  text: 1. The health data applicant may submit a health data request for the purposes referred to in Article 53 with the aim of obtaining a response only in an anonymised statistical format. A health data access body shall not provide a response to a health data request in any other format and the health data user shall have no access to the electronic health data used to provide that response.
+- id: ehds-a69-4
+  source: ehds
+  ref: Article 69(4)
+  title: Health data request
+  text: 4. The health data access body shall assess the health data request within three months of receipt of the request and, where possible, subsequently provide the response to the health data user within a further three months.
+- id: ehds-a70
+  source: ehds
+  ref: Article 70
+  title: Templates to support access to electronic health data for secondary use
+  text: By 26 March 2027, the Commission shall, by means of implementing acts, set out the templates for the health data access application, the data permit and the health data request referred to in Articles 67, 68 and 69, respectively. Those implementing acts shall be adopted in accordance with the examination procedure referred to in Article 98(2).
+- id: ehds-a72-1
+  source: ehds
+  ref: Article 72(1)
+  title: Simplified procedure for access to electronic health data from a trusted health data holder
+  text: 1. Where a health data access body receives a health data access application pursuant to Article 67 or a health data request pursuant to Article 69 that only covers electronic health data held by a trusted health data holder designated in accordance with paragraph 2 of this Article, the procedure set out in paragraphs 4 to 6 of this Article shall apply.
 - id: ehds-a73-1
   source: ehds
   ref: Article 73(1)
@@ -337,11 +529,21 @@ excerpts:
   ref: Article 77(4)
   title: Dataset description and dataset catalogue
   text: 4. By 26 March 2027, the Commission shall, by means of implementing acts, set out the minimum elements health data holders are to provide for datasets and the characteristics of those elements. Those implementing acts shall be adopted in accordance with the examination procedure referred to in Article 98(2).
+- id: ehds-a78-1
+  source: ehds
+  ref: Article 78(1)
+  title: Data quality and utility label
+  text: 1. Datasets made available through health data access bodies may have a Union data quality and utility label applied by the health data holders.
 - id: ehds-a78-2
   source: ehds
   ref: Article 78(2)
   title: Data quality and utility label
   text: 2. Datasets with electronic health data collected and processed with the support of Union or national public funding shall have a data quality and utility label covering the elements set out in paragraph 3.
+- id: ehds-a78-6
+  source: ehds
+  ref: Article 78(6)
+  title: Data quality and utility label
+  text: 6. By 26 March 2027, the Commission shall, by means of implementing acts, set out the visual characteristics and technical specifications of the data quality and utility label, based on the elements referred to in paragraph 3 of this Article. […]
 - id: ehds-a78-3
   source: ehds
   ref: Article 78(3)
@@ -359,6 +561,11 @@ excerpts:
     (e) for information on access and provision: the time between the collection of the electronic health data and their addition to the dataset and the time needed to provide electronic health data following the issuing of a data permit or a health data request approval;
 
     (f) for information on data modifications: merging and adding data to an existing dataset, including links with other datasets.'
+- id: ehds-a79-1
+  source: ehds
+  ref: Article 79(1)
+  title: EU dataset catalogue
+  text: 1. The Commission shall establish an EU dataset catalogue connecting the national dataset catalogues established by the health data access bodies in each Member State as well as the dataset catalogues of authorised participants in HealthData@EU.
 - id: ehds-a82
   source: ehds
   ref: Article 82

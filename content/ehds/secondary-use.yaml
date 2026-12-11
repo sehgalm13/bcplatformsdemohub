@@ -1,0 +1,407 @@
+# yaml-language-server: $schema=../schemas/ehds-secondary-use.schema.json
+#
+# EHDS Secondary use (ROADMAP offering): BC Platforms helping hospitals, as health data holders,
+# make their data available for secondary use, and showing the researcher's side of the same
+# workflow. Pages: /ehds/secondary-use (offering), /catalogue (dataset catalogue and label
+# builder), /request (request to result walkthrough).
+#
+# Rules:
+# - Secondary use is a roadmap offering: nothing here is available today; say so wherever shown.
+# - Never state what the law requires in our own words: cite excerpt ids from
+#   content/ehds/regulation.yaml. Time limits come from the cited articles only.
+# - No fee amounts, no named national access bodies, no real durations, no certification.
+# - Everything shown about a hospital or a researcher is fictional or synthetic and labelled.
+
+offering:
+  status: roadmap
+  summary: >-
+    A planned offering for hospitals as health data holders. BC Platforms would help a hospital
+    describe its datasets for the national catalogue, document their quality, and prepare and
+    deliver data when a health data access body issues a data permit or approves a data request,
+    while researchers see a clear path from question to published result.
+  in_brief:
+    - { title: What it is, text: "A planned offering: secondary-use enablement for hospitals, with BC Platforms products that support the steps, so data can be described, prepared and delivered for approved research." }
+    - { title: When, text: "The secondary-use chapter applies from 26 March 2029. Templates for applications, permits and requests are due by 26 March 2027." }
+    - { title: What you can show today, text: "A dataset catalogue and quality and utility label built from a synthetic site, and one synthetic study taken from request to published result. Nothing here is available as a service today." }
+  roles:
+    - id: hospital
+      name: Hospital (health data holder)
+      text: Describes its datasets, keeps the description current, and makes the requested data available to the health data access body.
+      refs: [ehds-def-health-data-holder, ehds-a60-1, ehds-a60-2, ehds-a60-3]
+    - id: hdab
+      name: Health data access body
+      text: Runs the catalogue, decides on applications and requests, and provides access through a secure processing environment.
+      refs: [ehds-a55-1, ehds-a68-1, ehds-a73-1]
+    - id: researcher
+      name: Researcher (health data user)
+      text: Applies for a permit or a statistics-only request, analyses inside the secure processing environment, and publishes the results.
+      refs: [ehds-def-health-data-user, ehds-a67-2, ehds-a61-4]
+  not_shown:
+    - Real hospitals, researchers or health data access bodies. The hospital is fictional and its data are synthetic.
+    - The official application, permit and request templates. They are set by implementing acts (Article 70); the forms shown are illustrative.
+    - Fees. Fees exist (Article 62) but are set by each health data access body; no amounts are shown.
+    - Legal advice on the lawful basis, ethics review or national rules for any study.
+    - How a step is carried out in a product. The hub shows what is done, not how a product does it.
+  # BC Platforms' own statement (bcplatforms.com/ehds-readiness), quoted from programme.yaml.
+  bc_statement: bc-support
+
+timeline:
+  - date: "2027-03-26"
+    title: The Regulation applies
+    text: >-
+      Implementing acts set the templates for applications, permits and requests, and the minimum
+      elements of dataset descriptions.
+    refs: [ehds-a105, ehds-a70, ehds-a77-4]
+  - date: "2029-03-26"
+    title: The secondary-use chapter applies
+    text: Health data access bodies take applications and requests, and hospitals make data available under permits.
+    refs: [ehds-a105]
+  - date: "2031-03-26"
+    title: Further data categories
+    text: Further categories listed in Article 51(1) apply from this date.
+    refs: [ehds-a105, ehds-a51-1-list]
+
+# The end-to-end workflow. `limit`: the latest time the cited text allows, measured from the
+# previous step (`months`, extendable by `extend` months where the text allows it).
+workflow:
+  - id: ready
+    title: Be ready to be found
+    who: [hospital]
+    hospital: Describe each dataset for the national catalogue, document its quality, and check the description at least once a year.
+    researcher: Can rely on a current description and a quality and utility label before asking for data.
+    refs: [ehds-a60-3, ehds-a60-4, ehds-a77-1, ehds-a78-3]
+  - id: find
+    title: Find data
+    who: [researcher]
+    hospital: Its dataset appears in the national catalogue, which the EU dataset catalogue connects.
+    researcher: Searches the catalogue and reads the dataset description and label.
+    refs: [ehds-a77-1, ehds-a79-1]
+  - id: ask
+    title: Ask
+    who: [researcher]
+    hospital: Nothing to do yet; the application goes to the health data access body.
+    researcher: Submits a data access application, or a data request for anonymised statistics only, for a purpose the Regulation allows.
+    refs: [ehds-a67-2, ehds-a69-1, ehds-a53-1, ehds-a54]
+  - id: decide
+    title: Decide
+    who: [hdab]
+    hospital: Waits for the decision; the health data access body assesses the application.
+    researcher: Receives a data permit, a refusal, or an answer in anonymised statistical format.
+    limit: { months: 3, extend: 3, ref: ehds-a68-4, from: complete application }
+    refs: [ehds-a68-1, ehds-a68-4, ehds-a62-1]
+  - id: deliver
+    title: Prepare and deliver
+    who: [hospital, hdab]
+    hospital: Prepares only the data the permit covers, leaves out people who opted out, and puts the data at the disposal of the health data access body.
+    researcher: Waits for the data to reach the secure processing environment.
+    limit: { months: 3, extend: 3, ref: ehds-a60-2, from: "the receipt of the request by the health data access body" }
+    refs: [ehds-a68-7, ehds-a60-2, ehds-a66-2, ehds-a71-3, ehds-a74-1]
+  - id: access
+    title: Analyse securely
+    who: [researcher, hdab]
+    hospital: Its data are processed only inside the secure processing environment, by the people the permit names.
+    researcher: Works inside the secure processing environment, with a personal account, every action logged.
+    limit: { months: 2, extend: 0, ref: ehds-a68-7, from: the data reaching the health data access body }
+    refs: [ehds-a73-1, ehds-a68-7]
+  - id: check
+    title: Check what leaves
+    who: [hdab]
+    hospital: Personal data stay inside; only non-personal results leave.
+    researcher: Asks to download results; the health data access body reviews them first.
+    refs: [ehds-a73-2, ehds-def-non-personal]
+  - id: publish
+    title: Publish
+    who: [researcher]
+    hospital: Sees the results published, with the source acknowledged.
+    researcher: Publishes the results, anonymous data only, and informs the health data access body.
+    limit: { months: 18, extend: 0, ref: ehds-a61-4, from: the end of processing }
+    refs: [ehds-a61-4]
+workflow_note:
+  text: Where the data come only from a trusted health data holder, a simplified procedure applies.
+  refs: [ehds-a72-1]
+
+# The planned service: secondary-use enablement. No durations or costs.
+enablement:
+  - id: assess
+    title: Assess
+    text: Start from the EHDS Readiness Assessment's secondary-use domains.
+    activities:
+      - Review the data inventory, data requests, secure processing, interoperability and privacy domains.
+      - Agree which datasets to describe first.
+    deliverables: [Dataset priority list, Gaps to close before the first request]
+    roles: { bc: Runs the review and proposes the priority list., client: Names dataset owners and agrees the priorities. }
+    done_when: The first datasets and their owners are agreed.
+  - id: describe
+    title: Describe
+    text: Describe each dataset and document its quality for the national catalogue.
+    activities:
+      - Write the dataset description with the source, scope, main characteristics and conditions.
+      - Compute the quality and utility label elements from the data, and document the rest.
+      - Set the annual check.
+    deliverables: [Dataset descriptions, Quality and utility label documentation, Annual check plan]
+    roles: { bc: Prepares the descriptions and the label documentation., client: Reviews and approves them; the dataset owner signs off. }
+    done_when: Each priority dataset has an approved description and label documentation.
+  - id: prepare
+    title: Prepare
+    text: Make data preparation repeatable before the first permit arrives.
+    activities:
+      - Build repeatable extraction to the format a permit specifies.
+      - Apply minimisation, opt-out exclusion and pseudonymisation as agreed with the data protection officer.
+      - Test the whole preparation on synthetic data first.
+    deliverables: [Preparation pipeline, Test report, Data protection review]
+    roles: { bc: Builds and tests the preparation., client: The data protection officer reviews and approves it. }
+    done_when: A test request runs end to end on synthetic data and is approved.
+  - id: deliver
+    title: Deliver
+    text: Deliver data to the health data access body's secure processing environment when a permit arrives.
+    activities:
+      - Agree the delivery route with the health data access body.
+      - Deliver, record what was delivered, and keep the records.
+    deliverables: [Delivery procedure, Delivery records]
+    roles: { bc: Runs the delivery with the hospital., client: Approves each delivery. }
+    done_when: The first permitted dataset is delivered within the time the Regulation sets.
+  - id: run
+    title: Run
+    text: Keep descriptions, labels and preparation current.
+    activities:
+      - Run the annual check of each description.
+      - Update the label when the data or the specifications change.
+    deliverables: [Annual check records, Updated labels]
+    roles: { bc: Monitors and updates., client: Reviews and approves changes. }
+    done_when: Agreed with the hospital as part of the service.
+
+product:
+  # Available today, described only in BC Platforms' own words.
+  today:
+    - name: BC Unify
+      source: unify
+    - name: BC Mosaic
+      text: "AI-powered trusted research environment (TRE). Secure workspaces, role-based access, audit logging and lineage, federated analysis. Available on AWS Marketplace."
+  # Planned (roadmap): what the product side would cover. Never how a product does it.
+  planned:
+    - { title: Dataset descriptions and labels, text: "Compute and maintain dataset descriptions and quality and utility label documentation from the data." }
+    - { title: Data preparation, text: "Repeatable preparation for permits and requests: minimisation, opt-out exclusion, pseudonymisation, harmonisation." }
+    - { title: Delivery records, text: "A record of what was delivered for which permit, kept for the hospital." }
+
+# The dataset catalogue and label builder (synthetic). The example hospital's data come from the
+# largest synthetic site in an EU member state.
+catalogue:
+  hospital: Example Regional Hospital (fictional)
+  countries: [FI, EE, ES, DE, FR, IT, SE, DK, NL]
+  datasets:
+    - id: cancer-registry
+      name: Cancer registry
+      indications: [nsclc, breast-cancer, colorectal-cancer, prostate-cancer, melanoma, ovarian-cancer, gastric-cancer, pancreatic-cancer]
+      categories: [k, l, a]
+      sources: [Hospital cancer registry, Electronic health record, Laboratory information system, Mortality registry link]
+      model: OMOP common data model (synthetic vocabulary)
+      mapped: true
+      conditions: Pseudonymised patient-level data under a data permit, inside a secure processing environment; anonymised statistics under a data request.
+      declared:
+        refresh: Updated monthly from the registry (declared by the hospital)
+        provision: Recent extractions took between six weeks and five months (declared by the hospital)
+    - id: chronic-outpatient
+      name: Diabetes and rheumatology outpatient records
+      indications: [t2d, ra]
+      categories: [a]
+      sources: [Electronic health record, Laboratory information system]
+      model: Local format, not yet mapped to a common data model
+      mapped: false
+      conditions: Pseudonymised patient-level data under a data permit, inside a secure processing environment; anonymised statistics under a data request.
+      declared:
+        refresh: Not yet defined
+        provision: Not yet measured
+  # Held by the hospital but not yet described (consistent with the readiness sample).
+  not_described:
+    - { name: Laboratory system, category: a }
+    - { name: Imaging archive, category: a }
+    - { name: Biobank, category: q }
+  # Article 78(3): what the label shows for each element, and how it is obtained.
+  label:
+    - { point: a, name: Data documentation, how: "Data model, tables, concepts and sources, read from the dataset." }
+    - { point: b, name: Technical quality, how: "Completeness, uniqueness, validity, timeliness and consistency, computed from the data. Accuracy needs checks against the source records and is not computed here." }
+    - { point: c, name: Data quality management, how: "Maturity of quality processes, from the EHDS Readiness Assessment." }
+    - { point: d, name: Coverage, how: "Period, population and the average time a person appears in the dataset, computed from the data. Representativity needs a reference population and is not computed here." }
+    - { point: e, name: Access and provision, how: "Declared by the hospital." }
+    - { point: f, name: Data modifications and links, how: "Links to other datasets, computed from the data." }
+  # Below this share, a completeness figure is flagged (as in the BC Unify walkthrough).
+  flag_below: 0.5
+
+# The request-to-result walkthrough (synthetic study, fictional researcher).
+request:
+  researcher: Research team, Example Pharma (fictional)
+  dataset: cancer-registry
+  indication: nsclc
+  title: Survival by first-line treatment in non-small cell lung cancer
+  # Illustrative: the date a complete application is received, after the chapter applies.
+  received: "2029-06-04"
+  # The processing period the researcher asks for (Article 67(2), point (h)); a scenario value.
+  processing_months: 12
+  purpose: { point: e, ref: ehds-a53-1e }
+  application:
+    - { point: a, label: Applicant and people with access, text: "Research team, Example Pharma (fictional): an epidemiologist, a statistician and a data scientist, named in the application." }
+    - { point: b, label: Purpose, text: "Scientific research related to health (Article 53(1), point (e))." }
+    - { point: c, label: Intended use and benefit, text: "Describe survival by first-line treatment in non-small cell lung cancer, to inform the design of a future study." }
+    - { point: d, label: Data requested, text: "The hospital's cancer registry: patients with non-small cell lung cancer, diagnosis to end of follow-up." }
+    - { point: e, label: Pseudonymised or anonymised, text: "Pseudonymised: survival over time needs one record per patient, which aggregated or anonymised data cannot give." }
+    - { point: f, label: Own datasets brought in, text: "None." }
+    - { point: g, label: Safeguards, text: "No attempt to re-identify; outputs reviewed before they leave; small groups suppressed." }
+    - { point: h, label: Period needed, text: "12 months in the secure processing environment." }
+    - { point: i, label: Tools and computing, text: "Statistical software for survival analysis." }
+    - { point: j, label: Ethics assessment, text: "As required by national law; not shown in this demo." }
+    - { point: k, label: Opt-out exception, text: "None requested." }
+  permit_checks:
+    - { point: a, text: "The purpose matches Article 53(1), point (e)." }
+    - { point: b, text: "Only the variables needed for survival by treatment are requested." }
+    - { point: c, text: "The lawful basis is documented; pseudonymised data are justified." }
+    - { point: d, text: "The applicants' qualifications are stated." }
+    - { point: e, text: "Safeguards against misuse are described." }
+    - { point: f, text: "Ethics assessment as national law requires: not shown in this demo." }
+    - { point: g, text: "No opt-out exception is used." }
+    - { point: h, text: "No other requirement is unmet in this example." }
+  # Minimisation: what is requested, and what stays out.
+  variables:
+    requested: [Age band at diagnosis, Sex, Year and month of diagnosis, Stage, Histology, Biomarker results, First-line treatment, Months of follow-up, Death (yes or no)]
+    left_out: [Name and address, Hospital number, Exact date of birth, Free-text notes, Other diagnoses]
+  # ILLUSTRATIVE scenario for the share of people who opted out; not a figure. A full opt-out
+  # impact tool comes later.
+  opt_out_scenario: 0.02
+  statistics:
+    text: "Counts by stage and first-line treatment, in anonymised statistical format only."
+    refs: [ehds-a69-1, ehds-a69-4]
+    # How the steps read on the statistics-only route (others as in the workflow).
+    steps:
+      ask:
+        hospital: Nothing to do yet; the request goes to the health data access body.
+        researcher: Submits a health data request, for an answer in anonymised statistical format only.
+        refs: [ehds-a69-1]
+      decide:
+        hospital: Waits; the health data access body assesses the request.
+        researcher: The request is assessed within three months of receipt.
+        refs: [ehds-a69-4]
+      deliver:
+        hospital: Prepares the data the approved request covers, leaves out people who opted out, and puts the data at the disposal of the health data access body.
+        researcher: Has no access to the data, now or later.
+        refs: [ehds-a60-1, ehds-a71-3, ehds-a69-1]
+      access:
+        title: Produce the answer
+        who: [hdab]
+        hospital: Its data are used to produce the answer; the researcher has no access to them.
+        researcher: Waits for the answer.
+        refs: [ehds-a69-1]
+      check:
+        title: Send the answer
+        who: [hdab]
+        hospital: Only the answer in anonymised statistical format leaves.
+        researcher: Receives the answer, where possible within a further three months of the assessment.
+        refs: [ehds-a69-1, ehds-a69-4]
+      publish:
+        hospital: Sees the results published, with the source acknowledged.
+        researcher: Publishes the results within 18 months of receiving the answer, anonymous data only.
+        refs: [ehds-a61-4]
+  # The people named in the application (point (a)); fictional accounts in the secure processing environment.
+  people:
+    - { role: Epidemiologist, account: user-01 }
+    - { role: Statistician, account: user-02 }
+    - { role: Data scientist, account: user-03 }
+  # What the researcher asks to take out of the secure processing environment, and the review.
+  outputs:
+    - id: survival
+      title: Survival by first-line treatment
+      decision: release
+      reason: Aggregated results. A treatment group is shown only with 10 or more patients with mortality data; smaller groups are suppressed.
+    - id: counts
+      title: Patients by stage and first-line treatment
+      decision: release
+      reason: Counts from 1 to 9 are shown as "<10".
+    - id: listing
+      title: List of patients with dates of diagnosis and death
+      decision: refuse
+      reason: Patient-level records are personal data and do not leave the secure processing environment.
+  publication:
+    acknowledgement: "Data: Cancer registry, Example Regional Hospital (fictional), obtained in the framework of the European Health Data Space."
+  # Presenter notes per workflow step: what to say and what to point at.
+  notes:
+    ready:
+      say: Before anyone can ask, the hospital has to be findable. This is its catalogue entry and label, built from its own data.
+      point: [The dataset description, The label strip and its gaps]
+    find:
+      say: The researcher sees the same entry from the other side, as a search result.
+      point: [The search result, The label read before applying]
+    ask:
+      say: The application follows the points the Regulation lists. Nothing reaches the hospital yet.
+      point: ["Point (e): pseudonymised, and why", "Point (h): the period needed"]
+    decide:
+      say: The access body checks eight criteria. The clock is the legal maximum, not a forecast.
+      point: [The eight checks, The latest decision date]
+    deliver:
+      say: This is the hospital's work. Only the variables in the permit, people who opted out left out, pseudonymised before anyone sees it.
+      point: [Requested and left out, "The opt-out scenario (illustrative)", Before and after]
+    access:
+      say: The data are used only inside the secure processing environment, by the people the permit names, and every action is logged.
+      point: [The three named accounts, The access log]
+    check:
+      say: Nothing leaves without review. Aggregated results go; a patient list does not.
+      point: [Small groups suppressed, The refused listing]
+    publish:
+      say: The result is published, anonymous only, with the source acknowledged. The hospital sees its data credited.
+      point: [The acknowledgement, The publication deadline]
+
+faq:
+  - q: Is this available today?
+    a: No. Secondary use is a roadmap offering. Available today is the EHDS Readiness Assessment, which covers secondary-use readiness.
+  - q: Does BC Platforms act as a health data access body?
+    a: No. The cited text says who designates health data access bodies. The planned offering supports the hospital as a health data holder.
+    refs: [ehds-a55-1]
+  - q: Is BC Mosaic a secure processing environment in the sense of Article 73?
+    a: We do not make that claim. We will confirm in writing.
+    refs: [ehds-a73-1]
+  - q: What would it cost, and what fees apply?
+    a: The service is agreed per hospital; we will confirm in writing. Fees for access are set by health data access bodies.
+    refs: [ehds-a62-1]
+  - q: Are these the official forms?
+    a: No. The templates are set by implementing acts; the application and permit shown are illustrative.
+    refs: [ehds-a70]
+  - q: How many people opt out?
+    a: That depends on the country and its arrangements. The walkthrough uses an illustrative scenario, not a figure.
+    refs: [ehds-a71-1]
+  - q: Is the data real?
+    a: No. The hospital is fictional and every record is synthetic and labelled as such.
+
+glossary:
+  - term: Health data holder
+    match: [health data holder]
+    ref: ehds-def-health-data-holder
+    quote: any natural or legal person, public authority, agency or other body in the healthcare or the care sectors
+  - term: Health data user
+    match: [health data user]
+    ref: ehds-def-health-data-user
+    quote: a natural or legal person, including Union institutions, bodies, offices or agencies, which has been granted lawful access to electronic health data for secondary use
+  - term: Data permit
+    match: [data permit]
+    ref: ehds-def-data-permit
+    quote: an administrative decision issued to a health data user by a health data access body
+  - term: Dataset catalogue
+    match: [national catalogue, dataset catalogue]
+    ref: ehds-def-dataset-catalogue
+    quote: a collection of dataset descriptions, arranged in a systematic manner and including a user-oriented public part
+  - term: Data quality and utility label
+    match: [quality and utility label]
+    ref: ehds-def-data-quality-label
+    quote: a graphic diagram, including a scale, describing the data quality and conditions of use of a dataset
+  - term: Non-personal electronic health data
+    match: [non-personal results, non-personal]
+    ref: ehds-def-non-personal
+    quote: electronic health data other than personal electronic health data
+  - term: Health data access body
+    match: [health data access body, health data access bodies]
+    ref: ehds-a55-1
+    text: The body each Member State designates to decide on applications and requests for secondary use.
+  - term: Secure processing environment
+    match: [secure processing environment]
+    ref: ehds-a73-1
+    text: The environment through which a health data access body gives access to data under a permit; the cited text lists its security measures.
+  - term: Opt-out
+    match: [opted out, opt-out]
+    ref: ehds-a71-1
+    text: A person's choice that their personal electronic health data are not processed for secondary use.

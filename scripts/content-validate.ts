@@ -14,6 +14,8 @@ import {
   checkEhds,
   checkPatientSummary,
   checkPrimaryUse,
+  checkSecondaryUse,
+  loadSecondaryUse,
   loadPatientSummary,
   loadPrimaryUse,
   loadEhds,
@@ -79,6 +81,39 @@ if (primaryUse && ehds) {
       ...primaryUse.glossary.flatMap((g) => (g.text ? [g.text] : [])),
     ])
       issues.push(...lintProspectText(t, { banned, file: "content/ehds/primary-use.yaml" }).map((i) => ({ ...i, line: undefined })));
+}
+
+// EHDS Secondary use (roadmap): offering, workflow, catalogue and the request walkthrough.
+const secondaryUse = attempt("content/ehds/secondary-use.yaml", () => loadSecondaryUse(root));
+if (secondaryUse && ehds) {
+  const cfg = loadSyntheticConfig(root);
+  issues.push(
+    ...checkSecondaryUse(
+      secondaryUse,
+      ehds.regulation,
+      ehds.programme.bc.statements.map((s) => s.id),
+      cfg.indications.map((i) => i.id),
+      cfg.countries.map((x) => x.code),
+    ),
+  );
+  if (banned)
+    for (const t of [
+      secondaryUse.offering.summary,
+      ...secondaryUse.offering.in_brief.map((b) => b.text),
+      ...secondaryUse.offering.roles.map((r) => r.text),
+      ...secondaryUse.timeline.map((t) => t.text),
+      ...secondaryUse.workflow.flatMap((s) => [s.hospital, s.researcher]),
+      ...secondaryUse.enablement.flatMap((p) => [p.text, ...p.activities, ...p.deliverables, p.roles.bc, p.roles.client, p.done_when]),
+      ...secondaryUse.product.planned.map((p) => p.text),
+      ...secondaryUse.request.application.map((a) => a.text),
+      ...secondaryUse.request.permit_checks.map((a) => a.text),
+      ...Object.values(secondaryUse.request.statistics.steps).flatMap((s) => [s.hospital, s.researcher]),
+      ...secondaryUse.request.outputs.map((o) => o.reason),
+      secondaryUse.request.publication.acknowledgement,
+      ...secondaryUse.faq.flatMap((f) => [f.q, f.a]),
+      ...secondaryUse.glossary.flatMap((g) => (g.text ? [g.text] : [])),
+    ])
+      issues.push(...lintProspectText(t, { banned, file: "content/ehds/secondary-use.yaml" }).map((i) => ({ ...i, line: undefined })));
 }
 
 // The patient summary walkthrough: Annex I section wording verbatim, systems and synthetic catalogs.
