@@ -1,7 +1,7 @@
 import "server-only";
 import { loadPatientSummary, loadUnify, type PatientSummaryContent } from "@demo-hub/content";
 import { getContent } from "./content";
-import { buildPatientSummary, type PatientSummaryModel, type PsDiagnosis, type PsEvent, type SectionStatus } from "./patient-summary-model";
+import { buildPatientSummary, type PatientSummaryModel, type PsDiagnosis, type PsEvent, type PsInput, type SectionStatus } from "./patient-summary-model";
 import { SimulatorError, querySynthetic, quote } from "./simulator";
 import type { DateFormat } from "./unify-model";
 
@@ -29,6 +29,8 @@ export interface PatientSummaryView {
   diagnoses: number;
   model: PatientSummaryModel;
   siteChecks: SiteSectionCheck[];
+  /** The synthetic patient's input, reused by the other categories' examples. */
+  input: PsInput;
 }
 
 const cache = new Map<string, PatientSummaryView>();
@@ -187,6 +189,7 @@ export async function patientSummaryFor(indicationId: string | null): Promise<Pa
     diagnoses: input.diagnoses.length,
     model,
     siteChecks,
+    input,
   };
   cache.set(key, view);
   return view;

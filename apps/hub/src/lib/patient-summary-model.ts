@@ -129,7 +129,7 @@ function pick<T extends { weight: number }>(r: () => number, list: T[]): T {
   return list[list.length - 1];
 }
 
-const addDays = (iso: string, d: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + d * 86400000).toISOString().slice(0, 10);
+export const addDays = (iso: string, d: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + d * 86400000).toISOString().slice(0, 10);
 const addMonths = (iso: string, m: number) => {
   const dt = new Date(`${iso}T00:00:00Z`);
   dt.setUTCMonth(dt.getUTCMonth() + m);
@@ -138,7 +138,7 @@ const addMonths = (iso: string, m: number) => {
 const clampDate = (iso: string, min: string, max: string) => (iso < min ? min : iso > max ? max : iso);
 
 /** Not medicines: treatment options in the extract that are not a drug given to the patient. */
-const NOT_MEDICINES = /^(no systemic therapy|lifestyle only|active surveillance|other or none)$/i;
+export const NOT_MEDICINES = /^(no systemic therapy|lifestyle only|active surveillance|other or none)$/i;
 
 export interface Supplements {
   birthDate: string;
@@ -217,11 +217,18 @@ function idFor(prefix: string, pid: number, salt: number) {
   return `${prefix}-${String(((pid * 2654435761 + salt * 40503) >>> 0) % 10000000).padStart(7, "0")}`;
 }
 
+/** A system's synthetic patient identifier: systems that share a prefix share the identifier. */
+export function systemIdFor(prefix: string, pid: number) {
+  return idFor(prefix, pid, [...prefix].reduce((n, ch) => n * 31 + ch.charCodeAt(0), 7));
+}
+
+/** The synthetic pseudonym shown as the patient's name. */
+export const pseudonymFor = (pid: number) => `Synthetic patient ${idFor("SYN", pid, 99)}`;
+
 export function buildPatientSummary(x: PsInput): PatientSummaryModel {
   const c = x.content;
   // Systems that share a prefix share the identifier (the clinical note is part of the EHR).
-  const salt = (prefix: string) => [...prefix].reduce((n, ch) => n * 31 + ch.charCodeAt(0), 7);
-  const sys = new Map(c.systems.map((s) => [s.id, { ...s, idValue: idFor(s.prefix, x.person.id, salt(s.prefix)) }]));
+  const sys = new Map(c.systems.map((s) => [s.id, { ...s, idValue: systemIdFor(s.prefix, x.person.id) }]));
   const df = x.person.dateFormat;
   const d = (iso: string | null) => (iso ? formatDate(iso, df) : "");
   const sup = supplementsFor(x);
@@ -236,7 +243,7 @@ export function buildPatientSummary(x: PsInput): PatientSummaryModel {
 
   // 1-3 Personal details, contact, insurance (administration system).
   const pas = from("personal")[0];
-  const pseudonym = `Synthetic patient ${idFor("SYN", x.person.id, 99)}`;
+  const pseudonym = pseudonymFor(x.person.id);
   add({ section: "personal", label: pseudonym, detail: `${sexName}, born ${d(sup.birthDate)}, ${x.person.countryName}`, date: sup.birthDate, status: null, system: pas, raw: `${sys.get(pas)!.idValue} | ${x.person.sex} | ${d(sup.birthDate)}`, local: null, standard: null, icd10: null, data: "derived" });
   add({ section: "contact", label: c.supplements.contact.name, detail: null, date: null, status: null, system: pas, raw: "ADDR: *** (synthetic)", local: null, standard: null, icd10: null, data: "supplement" });
   add({ section: "insurance", label: c.supplements.insurance.name, detail: sup.insuranceNumber, date: null, status: null, system: pas, raw: `${c.supplements.insurance.code} ${sup.insuranceNumber}`, local: c.supplements.insurance.code, standard: { conceptId: c.supplements.insurance.concept, name: c.supplements.insurance.name }, icd10: null, data: "supplement" });

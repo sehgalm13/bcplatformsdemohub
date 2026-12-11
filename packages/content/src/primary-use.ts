@@ -93,6 +93,21 @@ export const PrimaryUseSchema = z
           .strict(),
       )
       .min(1),
+    examples: z
+      .object({
+        framing: z.string().min(1),
+        systems: z.array(z.object({ id, name: z.string().min(1), id_label: z.string().min(1), prefix: z.string().regex(/^[A-Z]+$/) }).strict()).min(1),
+        routes: z.array(z.object({ match: z.string().min(1), route: z.enum(["oral", "injection", "hospital"]), form: z.string().min(1), quantity: z.string() }).strict()).min(1),
+        supportive: z.object({ name: z.string().min(1), code: z.string().min(1), form: z.string().min(1), quantity: z.string().min(1) }).strict(),
+        imaging: z
+          .object({
+            default: z.object({ modality: z.string().min(1), region: z.string().min(1), purpose: z.string().min(1) }).strict(),
+            by_indication: z.record(z.string(), z.object({ modality: z.string().min(1), region: z.string().min(1), purpose: z.string().min(1) }).strict()).default({}),
+          })
+          .strict(),
+        stay: z.object({ min_days: z.number().int().min(1), max_days: z.number().int().min(1) }).strict(),
+      })
+      .strict(),
     faq: z.array(z.object({ q: z.string().min(1), a: z.string().min(1), refs: z.array(id).default([]) }).strict()).default([]),
     kinds: z.array(z.object({ id, name: z.string().min(1), categories: z.array(id).default([]) }).strict()).min(1),
     template: z.object({ systems: z.array(id).min(1) }).strict(),
@@ -178,6 +193,15 @@ export function checkPrimaryUse(c: PrimaryUseContent, regulation: EhdsRegulation
     if (!c.categories.some((k) => k.due === x.due)) err(`Capability ${x.id}: due ${x.due} is not an Article 105 date`);
   }
   for (const k of Object.keys(c.sample.capabilities)) if (!caps.has(k)) err(`Sample capabilities: unknown capability ${k}`);
+  for (const d of dup(c.examples.systems.map((x) => x.id))) err(`Examples: duplicate system ${d}`);
+  if (c.examples.stay.min_days > c.examples.stay.max_days) err("Examples: stay min_days is above max_days");
+  if (!c.examples.routes.some((r) => r.match === ".")) err("Examples: the last route must match everything (\".\")");
+  for (const r of c.examples.routes)
+    try {
+      new RegExp(r.match, "i");
+    } catch {
+      err(`Examples: route ${r.match} is not a valid pattern`);
+    }
   for (const f of c.faq) for (const r of f.refs) if (!excerpt.has(r)) err(`FAQ "${f.q}": unknown excerpt ${r}`);
   return issues;
 }

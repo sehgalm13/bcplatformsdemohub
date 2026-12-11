@@ -1590,3 +1590,25 @@ body:has(.eh) > main { max-width: 1280px; }
 .pu-capgroup { break-inside: auto; box-decoration-break: clone; -webkit-box-decoration-break: clone; margin-bottom: var(--bc-space-4); }
 .pu-cap { break-inside: avoid; }
 .pu-capgroup h3 { break-after: avoid; }
+.pu-cx-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.pu-cx { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 0.95fr); gap: var(--bc-space-4); margin-top: var(--bc-space-3); align-items: start; }
+@media (max-width: 1100px) { .pu-cx { grid-template-columns: 1fr; } }
+.pu-cx-col { background: var(--bc-color-paper); border: 1px solid var(--bc-color-border); border-radius: var(--bc-radius-md); padding: var(--bc-space-3) var(--bc-space-4); display: grid; gap: 8px; align-content: start; min-width: 0; }
+.pu-cx-h { margin: 0; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.04em; color: var(--bc-color-brand); }
+.pu-cx-src { border: 1px solid var(--bc-color-border); border-radius: var(--bc-radius-sm); padding: 6px 8px; background: var(--bc-color-surface); }
+.pu-cx-src-head { margin: 0 0 4px; }
+.pu-cx-src pre { margin: 0; font-size: 0.78em; white-space: pre-wrap; word-break: break-word; }
+.pu-cx-group h4 { margin: 4px 0; font-size: 0.95em; }
+.pu-cx-group dl { margin: 0; display: grid; gap: 6px; }
+.pu-cx-field { display: grid; grid-template-columns: minmax(7.5em, 0.6fr) minmax(0, 1.4fr); gap: 2px 10px; border-top: 1px solid var(--bc-color-border); padding-top: 6px; }
+.pu-cx-field dt { font-weight: 600; font-size: 0.9em; color: var(--bc-color-muted); }
+.pu-cx-field dd { margin: 0; }
+.pu-cx-tags { display: inline-flex; gap: 4px; margin-left: 6px; }
+.pu-cx-tag { font-size: 0.72em; font-weight: 700; border: 1px solid var(--bc-chart-seq-500); color: var(--bc-chart-seq-700); border-radius: 999px; padding: 0 6px; }
+.pu-cx-tag-text { border-color: var(--bc-color-roadmap); color: var(--bc-color-roadmap); }
+.pu-cx-lineage { font-size: 0.85em; margin-top: 2px; }
+.pu-cx-lineage summary { cursor: pointer; color: var(--bc-color-brand); }
+.pu-cx-lineage ol { margin: 4px 0; padding-left: 1.3em; }
+.pu-cx-exchange { margin: 0; padding-left: 1.3em; font-size: 0.92em; display: grid; gap: 3px; }
+.pu-cx-empty { padding: var(--bc-space-3); border: 1px dashed var(--bc-color-border); border-radius: var(--bc-radius-md); }
+.pu-cx-compact { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }

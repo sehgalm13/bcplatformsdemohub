@@ -486,6 +486,201 @@
         "additionalProperties": false
       }
     },
+    "examples": {
+      "type": "object",
+      "properties": {
+        "framing": {
+          "type": "string",
+          "minLength": 1
+        },
+        "systems": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "id_label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "prefix": {
+                "type": "string",
+                "pattern": "^[A-Z]+$"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "id_label",
+              "prefix"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "routes": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "match": {
+                "type": "string",
+                "minLength": 1
+              },
+              "route": {
+                "type": "string",
+                "enum": [
+                  "oral",
+                  "injection",
+                  "hospital"
+                ]
+              },
+              "form": {
+                "type": "string",
+                "minLength": 1
+              },
+              "quantity": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "match",
+              "route",
+              "form",
+              "quantity"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "supportive": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "code": {
+              "type": "string",
+              "minLength": 1
+            },
+            "form": {
+              "type": "string",
+              "minLength": 1
+            },
+            "quantity": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "name",
+            "code",
+            "form",
+            "quantity"
+          ],
+          "additionalProperties": false
+        },
+        "imaging": {
+          "type": "object",
+          "properties": {
+            "default": {
+              "type": "object",
+              "properties": {
+                "modality": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "region": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "purpose": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "modality",
+                "region",
+                "purpose"
+              ],
+              "additionalProperties": false
+            },
+            "by_indication": {
+              "default": {},
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "modality": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "region": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "modality",
+                  "region",
+                  "purpose"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "default"
+          ],
+          "additionalProperties": false
+        },
+        "stay": {
+          "type": "object",
+          "properties": {
+            "min_days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "max_days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "min_days",
+            "max_days"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "framing",
+        "systems",
+        "routes",
+        "supportive",
+        "imaging",
+        "stay"
+      ],
+      "additionalProperties": false
+    },
     "faq": {
       "default": [],
       "type": "array",
@@ -696,6 +891,7 @@
     "capability_levels",
     "capability_groups",
     "capabilities",
+    "examples",
     "kinds",
     "template",
     "sample"

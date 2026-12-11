@@ -67,6 +67,47 @@ test("category pages: Annex I verbatim, the ladder and the example hospital's wo
   expect(res?.status()).toBe(404);
 });
 
+test("category examples on the synthetic patient: sources, assembled items with author and time, checks and hand-over", async ({ page }) => {
+  await signIn(page);
+  for (const [cat, example] of [
+    ["e-prescriptions", "e-prescription"],
+    ["e-dispensations", "e-dispensation"],
+    ["imaging", "imaging"],
+    ["test-results", "test-results"],
+    ["discharge-reports", "discharge-report"],
+  ]) {
+    await page.goto(`/ehds/primary-use/categories/${cat}?indication=nsclc`);
+    const x = page.getByTestId("category-example");
+    await expect(x).toHaveAttribute("data-example", example);
+    await expect(page.getByTestId("category-example-section")).toContainText("not the European electronic health record exchange format");
+    await expect(page.getByTestId("cx-checks").locator(".ps-check-flag")).toHaveCount(0);
+    await expect(page.getByTestId("cx-checks")).toContainText("Who registered it, and when");
+    await expect(page.getByTestId("cx-exchange")).toContainText("(simulated)");
+    await expect(x.getByTestId("synthetic-label")).toBeVisible();
+  }
+  // Lineage: where an item came from, back to its source record and author.
+  await page.goto("/ehds/primary-use/categories/imaging?indication=nsclc");
+  const first = page.locator(".pu-cx-field").first();
+  await first.locator("summary", { hasText: "Where it came from" }).click();
+  await expect(first.locator(".pu-cx-lineage")).toContainText("Recorded in Imaging system (PACS/RIS)");
+  await expect(first.locator(".pu-cx-lineage")).toContainText("Registered by Radiologist HP-");
+  await expect(page.getByTestId("category-example-section")).toContainText("the images stay in the imaging system");
+  // The prescription and its dispensation refer to the same prescription number.
+  await page.goto("/ehds/primary-use/categories/e-prescriptions?indication=t2d");
+  const rx = (await page.getByTestId("category-example").innerText()).match(/RX-\d{6}/)![0];
+  await page.getByTestId("pu-indication").selectOption("t2d");
+  await page.goto("/ehds/primary-use/categories/e-dispensations?indication=t2d");
+  await expect(page.getByTestId("category-example")).toContainText(rx);
+  // No inpatient stay for this patient: an honest empty state, not an invented stay.
+  await page.goto("/ehds/primary-use/categories/discharge-reports?indication=t2d");
+  await expect(page.getByTestId("cx-empty")).toContainText("No inpatient stay");
+  // The indication picker reloads the page with the same patient as the walkthrough.
+  await page.goto("/ehds/primary-use/categories/test-results");
+  await page.getByTestId("pu-indication").selectOption("ra");
+  await page.waitForURL(/indication=ra/);
+  await expect(page.getByTestId("category-example")).toContainText("rheumatoid arthritis");
+});
+
 test("the sample roadmap opens in one click and is view-only", async ({ page }) => {
   await signIn(page);
   await page.goto("/ehds/primary-use");

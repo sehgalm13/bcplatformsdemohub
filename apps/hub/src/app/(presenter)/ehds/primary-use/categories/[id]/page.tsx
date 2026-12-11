@@ -1,19 +1,26 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { RegRef, RegRefs } from "@/components/ehds/RegRef";
 import { fmtDate } from "@/components/ehds/RoadmapBoard";
+import { CategoryExample } from "@/components/primary-use/CategoryExample";
 import { LevelCell } from "@/components/primary-use/CoverageMatrix";
+import { IndicationPicker } from "@/components/primary-use/IndicationPicker";
 import { RoadmapLanes } from "@/components/primary-use/RoadmapLanes";
 import { excerptMap, getEhds } from "@/lib/ehds";
+import { categoryExamples } from "@/lib/category-model";
+import { patientSummaryFor } from "@/lib/patient-summary";
 import { getPrimaryUse, sampleView } from "@/lib/primary-use";
+import { SimulatorError } from "@/lib/simulator";
 import { requirePresenter } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 /** One priority category: the Annex I text, where it sits in a hospital, the work to exchange it, and the example hospital. */
-export default async function CategoryPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function CategoryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   await requirePresenter();
   const { id } = await params;
+  const q = await searchParams;
   const c = getPrimaryUse();
   const x = c.categories.find((k) => k.id === id);
   if (!x) notFound();
@@ -30,6 +37,18 @@ export default async function CategoryPage({ params }: { params: Promise<{ id: s
   const prev = c.categories[i - 1];
   const next = c.categories[i + 1];
   const annex = refs[x.annex];
+  // The same synthetic patient as the patient summary walkthrough, in this category.
+  let example: { view: Awaited<ReturnType<typeof patientSummaryFor>>; x: ReturnType<typeof categoryExamples>[keyof ReturnType<typeof categoryExamples>] } | null = null;
+  let missing = false;
+  if (x.example !== "patient-summary") {
+    try {
+      const view = await patientSummaryFor(q.indication ?? null);
+      example = { view, x: categoryExamples(view.input, c.examples)[x.example] };
+    } catch (e) {
+      if (!(e instanceof SimulatorError)) throw e;
+      missing = true;
+    }
+  }
 
   return (
     <div className="eh pu pu-category" data-testid="pu-category" data-category={x.id}>
@@ -119,6 +138,24 @@ export default async function CategoryPage({ params }: { params: Promise<{ id: s
           ))}
         </ol>
       </section>
+
+      {example && (
+        <section className="pu-section" data-testid="category-example-section">
+          <div className="pu-cx-head">
+            <h2 className="eh-h2">On a synthetic patient</h2>
+            <Suspense>
+              <IndicationPicker value={example.view.indication.id} options={example.view.indications} />
+            </Suspense>
+          </div>
+          <p className="small muted">{c.examples.framing}</p>
+          <p className="small">
+            {example.x.patient.pseudonym} at {example.x.patient.site}.{" "}
+            <Link href={`/ehds/primary-use/patient-summary?indication=${example.view.indication.id}`}>The same patient&apos;s summary →</Link>
+          </p>
+          <CategoryExample x={example.x} />
+        </section>
+      )}
+      {missing && <p className="issue-error">The synthetic extract is missing. Run: pnpm data:generate</p>}
 
       {x.example === "patient-summary" && (
         <section className="pu-section pu-example-callout" data-testid="category-example-link">

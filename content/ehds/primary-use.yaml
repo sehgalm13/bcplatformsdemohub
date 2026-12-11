@@ -402,6 +402,44 @@ kinds:
 template:
   systems: [ehr, lab, imaging, pharmacy, prescribing, letters]
 
+# Synthetic examples for the other five categories (/ehds/primary-use/categories/<id>), built from
+# the same synthetic patient as the patient summary walkthrough. Everything here is SYNTHETIC and
+# illustrative: system names are generic, product names are "(synthetic product)" with no real
+# brands, and no dose is ever given. Not the European electronic health record exchange format.
+examples:
+  framing: >-
+    Illustrative, on synthetic data: the same synthetic patient as the patient summary walkthrough,
+    as the hospital's systems would hold this category. Not a product interface, and not the
+    European electronic health record exchange format.
+  # Systems that hold these categories. Systems sharing a prefix with the patient summary
+  # walkthrough (EHR, LAB, RX) show the same patient identifier there.
+  systems:
+    - { id: ehr, name: Electronic health record, id_label: EHR patient ID, prefix: EHR }
+    - { id: prescribing, name: Prescribing module, id_label: Prescribing patient ID, prefix: EPR }
+    - { id: pharmacy, name: Hospital pharmacy system, id_label: Pharmacy ID, prefix: RX }
+    - { id: pacs, name: "Imaging system (PACS/RIS)", id_label: Imaging patient ID, prefix: IMG }
+    - { id: lis, name: Laboratory information system, id_label: Lab patient ID, prefix: LAB }
+    - { id: pathology, name: Pathology system, id_label: Pathology patient ID, prefix: PATH }
+    - { id: letters, name: Clinical letters and documents, id_label: Document patient ID, prefix: DOC }
+  # How a medicine from the extract would be prescribed. First match wins (case-insensitive).
+  # `hospital`: given in hospital (infusion), so no e-prescription for a pharmacy.
+  routes:
+    - { match: "insulin|glp-1|androgen deprivation|biologic", route: injection, form: Injection (synthetic product), quantity: 1 pack }
+    - { match: "tki|inhibitor|metformin|endocrine|conventional dmard", route: oral, form: Tablet (synthetic product), quantity: 28 tablets }
+    - { match: ".", route: hospital, form: Infusion given in hospital, quantity: "" }
+  # Prescribed at discharge when the patient's medicines are all given in hospital (oncology).
+  supportive: { name: Antiemetic, code: SYN-MP-901, form: Tablet (synthetic product), quantity: 10 tablets }
+  imaging:
+    default: { modality: CT, region: "Chest, abdomen and pelvis", purpose: Staging }
+    by_indication:
+      nsclc: { modality: CT, region: Chest and upper abdomen, purpose: Staging }
+      breast-cancer: { modality: Mammography, region: Both breasts, purpose: Diagnosis }
+      prostate-cancer: { modality: MRI, region: Pelvis, purpose: Staging }
+      t2d: { modality: Retinal photography, region: Both eyes, purpose: Screening }
+      ra: { modality: X-ray, region: Hands and feet, purpose: Assessment }
+  # Length of an inpatient stay around a procedure or the start of treatment, in days.
+  stay: { min_days: 2, max_days: 7 }
+
 # Questions presenters are asked, with answers that stay accurate. When something is not known,
 # the answer is "we will confirm in writing".
 faq:
