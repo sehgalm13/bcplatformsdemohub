@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PageBand } from "@/components/brand/PageBand";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useMemo, useState, useTransition } from "react";
 import { SyntheticLabel } from "@/components/charts/common";
@@ -69,32 +70,34 @@ export function UnifyWalkthrough({
 
   return (
     <div className={`uf ${loading ? "refetching" : ""}`} data-testid="unify-walkthrough" data-stage={stage.id}>
-      <div className="uf-top">
-        <div>
-          <p className="eyebrow-hub">BC Unify</p>
-          <h1>From raw source data to research-ready OMOP</h1>
-        </div>
-        <label className="ev-picker">
-          Indication:{" "}
-          <select
-            value={view.indication.id}
-            data-testid="unify-indication"
-            onChange={(e) => startTransition(() => router.push(`/unify?indication=${e.target.value}&stage=${stage.id}`, { scroll: false }))}
-          >
-            {view.indications.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <p className="uf-framing small muted" data-testid="unify-framing">
-        {view.content.framing}{" "}
-        <a href={view.content.product.source} target="_blank" rel="noopener noreferrer">
-          Source: bcplatforms.com/bc-unify
-        </a>
-      </p>
+      <PageBand
+        eyebrow="Demos · BC Unify"
+        icon="harmonize"
+        title="From raw source data to research-ready OMOP"
+        actions={
+          <label className="ev-picker">
+            Indication:{" "}
+            <select
+              value={view.indication.id}
+              data-testid="unify-indication"
+              onChange={(e) => startTransition(() => router.push(`/unify?indication=${e.target.value}&stage=${stage.id}`, { scroll: false }))}
+            >
+              {view.indications.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        }
+      >
+        <p className="uf-framing" data-testid="unify-framing">
+          {view.content.framing}{" "}
+          <a href={view.content.product.source} target="_blank" rel="noopener noreferrer">
+            Source: bcplatforms.com/bc-unify
+          </a>
+        </p>
+      </PageBand>
 
       <div className="uf-glance card" data-testid="unify-glance">
         <div className="uf-glance-side">

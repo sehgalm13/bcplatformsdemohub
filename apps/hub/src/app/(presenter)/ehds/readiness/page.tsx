@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageBand } from "@/components/brand/PageBand";
 import { ReadinessProfile } from "@/components/ehds/ReadinessProfile";
 import { RegRef, RegRefs } from "@/components/ehds/RegRef";
 import { RoadmapBoard, fmtDate } from "@/components/ehds/RoadmapBoard";
@@ -24,11 +25,19 @@ export default async function ReadinessOfferingPage() {
 
   return (
     <div className="eh" data-testid="ehds-readiness">
-      <p className="eyebrow-hub">
-        <Link href="/ehds">EHDS</Link> · Available
-      </p>
-      <h1>{offering.name}</h1>
-      <p className="eh-lead">{plan.summary}</p>
+      <PageBand
+        crumb={
+          <>
+            <Link href="/ehds">EHDS</Link> / {offering.name}
+          </>
+        }
+        eyebrow="Demos · EHDS"
+        icon="ehds"
+        title={offering.name}
+        actions={<span className="band-chip band-chip-ok">Available</span>}
+      >
+        <p className="eh-lead">{plan.summary}</p>
+      </PageBand>
       {model.status === "draft" && (
         <p className="eh-draft" data-testid="ehds-draft">
           Draft content: the readiness model and the 5-week plan are pending review by a BC Platforms EHDS expert.

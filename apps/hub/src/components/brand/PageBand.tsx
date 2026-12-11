@@ -12,7 +12,9 @@ export function PageBand({
   actions,
   children,
   testid,
+  crumb,
 }: {
+  crumb?: ReactNode;
   eyebrow: string;
   title: string;
   icon?: IconName;
@@ -25,6 +27,7 @@ export function PageBand({
       <img className="band-mark" src="/brand/bc-platforms-mark-green.png" alt="" aria-hidden="true" />
       <div className="band-inner">
         <div className="band-text">
+          {crumb && <p className="small band-crumb no-print">{crumb}</p>}
           <p className="band-eyebrow">
             {icon && <Icon name={icon} size={18} />}
             {eyebrow}

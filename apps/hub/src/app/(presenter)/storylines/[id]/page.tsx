@@ -40,11 +40,11 @@ export default async function StorylinePage({ params }: { params: Promise<{ id: 
 
   return (
     <div className="runsheet">
-      <p className="muted small no-print">
-        <Link href="/storylines">Storylines</Link> / {s.id}
-      </p>
-
-      <header className="rs-head">
+      <header className="rs-head band">
+        <img className="band-mark" src="/brand/bc-platforms-mark-green.png" alt="" aria-hidden="true" />
+        <p className="small no-print band-crumb">
+          <Link href="/storylines">Storylines</Link> / {s.id}
+        </p>
         <p className="eyebrow-hub">{s.kind === "supply-side" ? "Supply-side storyline" : s.kind === "flagship" ? "Flagship storyline" : "Offering storyline"}</p>
         <h1>{r(s.title)}</h1>
         <p className="muted">

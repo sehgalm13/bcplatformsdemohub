@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageBand } from "@/components/brand/PageBand";
 import { BiomarkerPanel, ComposerResult, Icd10Panel, PromptAnswer, Summary } from "@/components/catalyst/CatalystPanels";
 import { CriteriaForm, PromptBox, SegmentPicker, type CriteriaMeta } from "@/components/catalyst/CatalystControls";
 import { catalystContent, promptVocabulary } from "@/lib/catalyst";
@@ -45,18 +46,14 @@ export default async function CatalystPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="ct" data-testid="catalyst">
-      <div className="uf-top">
-        <div>
-          <p className="eyebrow-hub">BC Catalyst</p>
-          <h1>From harmonized data to the next research decision</h1>
-        </div>
-      </div>
-      <p className="uf-framing small muted" data-testid="catalyst-framing">
-        {content.framing}{" "}
-        <a href={content.product.source} target="_blank" rel="noopener noreferrer">
-          Source: bcplatforms.com/bc-catalyst
-        </a>
-      </p>
+      <PageBand eyebrow="Demos · BC Catalyst" icon="explore" title="From harmonized data to the next research decision">
+        <p className="uf-framing" data-testid="catalyst-framing">
+          {content.framing}{" "}
+          <a href={content.product.source} target="_blank" rel="noopener noreferrer">
+            Source: bcplatforms.com/bc-catalyst
+          </a>
+        </p>
+      </PageBand>
 
       <div className="ct-foundation card">
         <div>

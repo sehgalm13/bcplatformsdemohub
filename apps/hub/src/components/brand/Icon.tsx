@@ -10,7 +10,9 @@ export type IconName =
   | "accounts"
   | "requests"
   | "ehds"
-  | "users";
+  | "users"
+  | "network"
+  | "tre";
 
 export function Icon({ name, size = 28 }: { name: IconName; size?: number }) {
   const common = {
@@ -99,6 +101,24 @@ export function Icon({ name, size = 28 }: { name: IconName; size?: number }) {
         <svg {...common}>
           <path d="M14 3.5 23 7v6.5c0 5.2-3.8 9.3-9 11-5.2-1.7-9-5.8-9-11V7z" />
           <path d="M10 14l3 3 5-6" />
+        </svg>
+      );
+    case "network":
+      return (
+        <svg {...common}>
+          <circle cx="14" cy="14" r="3.2" />
+          <circle cx="5.5" cy="6" r="2.5" />
+          <circle cx="22.5" cy="6" r="2.5" />
+          <circle cx="5.5" cy="22" r="2.5" />
+          <circle cx="22.5" cy="22" r="2.5" />
+          <path d="M7.5 7.8 11.6 11.8M20.5 7.8 16.4 11.8M7.5 20.2 11.6 16.2M20.5 20.2 16.4 16.2" />
+        </svg>
+      );
+    case "tre":
+      return (
+        <svg {...common}>
+          <rect x="4" y="11" width="20" height="13" rx="2" />
+          <path d="M9 11V8a5 5 0 0 1 10 0v3M14 16v3" />
         </svg>
       );
     case "users":

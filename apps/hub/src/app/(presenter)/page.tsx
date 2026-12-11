@@ -1,4 +1,4 @@
-import { Icon } from "@/components/brand/Icon";
+import { Icon, type IconName } from "@/components/brand/Icon";
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { loadHome, loadPatterns } from "@demo-hub/content";
@@ -74,6 +74,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
           <div className="home-offerings">
             {home.offerings.items.map((o) => (
               <article key={o.name} className="home-offering">
+                <span className="home-tile-icon" aria-hidden="true">
+                  <Icon name={offeringIcon(o.name)} />
+                </span>
                 <h3>{o.name}</h3>
                 <p className="home-offering-text">{o.text}</p>
                 {o.points.length > 0 && (
@@ -149,4 +152,14 @@ function SectionHead({ id, heading, intro }: { id: string; heading: string; intr
       <p>{intro}</p>
     </div>
   );
+}
+
+/** An icon for each offering on the home page, by name (decoration only). */
+function offeringIcon(name: string): IconName {
+  if (/network/i.test(name)) return "network";
+  if (/mosaic/i.test(name)) return "tre";
+  if (/unify/i.test(name)) return "harmonize";
+  if (/catalyst/i.test(name)) return "explore";
+  if (/ehds/i.test(name)) return "ehds";
+  return "data";
 }
