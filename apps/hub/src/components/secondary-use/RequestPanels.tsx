@@ -498,7 +498,10 @@ export function RequestStepPanel({
           </div>
           <div className="su-p small muted">
             The opt-out share is a scenario for this demo, not a figure.{" "}
-            <RegRefs ids={["ehds-a71-1", "ehds-a71-3"]} map={refs} />
+            <RegRefs ids={["ehds-a71-1", "ehds-a71-3"]} map={refs} />{" "}
+            <Link href="/ehds/secondary-use/opt-out" data-testid="su-optout-link">
+              Try other opt-out scenarios →
+            </Link>
           </div>
           <div className="su-two">
             <div>

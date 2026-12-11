@@ -138,3 +138,38 @@ test("request to result: the statistics-only route gives counts only, never data
   await expect(page.getByTestId("su-ack")).toContainText("Patients by stage and first-line treatment");
   await expect(page.getByTestId("panel-publish")).not.toContainText("informs the health data access body");
 });
+
+test("opt-out impact: scenarios, the study before and after, and the hospital's view", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/ehds/secondary-use");
+  await page.getByTestId("demo-optout").click();
+  await page.waitForURL(/\/ehds\/secondary-use\/opt-out/);
+  await expect(page.getByTestId("su-nav").getByRole("link", { name: "Opt-out impact" })).toHaveAttribute("aria-current", "page");
+  const t = page.getByTestId("su-optout");
+  await expect(t).toHaveAttribute("data-lens", "researcher");
+  // The default scenario is the walkthrough's: the same people are left out.
+  await expect(page.getByTestId("oo-scenario")).toContainText("Scenario, not a figure");
+  await expect(page.getByTestId("oo-cohort")).toContainText("1,885");
+  await expect(page.getByTestId("oo-summary")).toContainText("36 of 1,921 patients");
+  // An uneven pattern keeps the hospital's rate and changes the mix.
+  await page.getByTestId("rate-20").click();
+  await expect(t).toHaveAttribute("data-rate", "0.2");
+  await page.getByTestId("pattern-younger").click();
+  await expect(t).toHaveAttribute("data-pattern", "younger");
+  await expect(page.getByTestId("oo-summary")).toContainText("The mix changes");
+  await expect(page.getByTestId("oo-sweep").locator("tbody tr")).toHaveCount(6);
+  await expect(page.getByTestId("oo-sweep").locator("tr[aria-current]")).toContainText("20%");
+  await expect(page.getByTestId("oo-survival")).toContainText("Before opt-outs");
+  // The hospital's view: people left out per dataset, and which permits an opt-out affects.
+  await page.getByTestId("lens-hospital").click();
+  await expect(t).toHaveAttribute("data-lens", "hospital");
+  await expect(t).toHaveAttribute("data-pattern", "younger");
+  await expect(page.getByTestId("oo-dataset-cancer-registry")).toBeVisible();
+  await expect(page.getByTestId("oo-timing")).toContainText("Data included");
+  await expect(page.getByTestId("oo-timing")).toContainText("Data left out");
+  await page.getByTestId("oo-rules").locator("summary", { hasText: "Article 71(3)" }).click();
+  await expect(page.locator("details[open] blockquote").first()).toContainText("approved after the natural person has exercised the right to opt out");
+  // The walkthrough links here from the preparation step.
+  await page.goto("/ehds/secondary-use/request?step=deliver");
+  await expect(page.getByTestId("su-optout-link")).toHaveAttribute("href", "/ehds/secondary-use/opt-out");
+});

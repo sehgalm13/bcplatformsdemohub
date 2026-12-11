@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/ehds/secondary-use", label: "Overview", match: (p: string) => p === "/ehds/secondary-use" },
   { href: "/ehds/secondary-use/catalogue", label: "Dataset catalogue", match: (p: string) => p.startsWith("/ehds/secondary-use/catalogue") },
   { href: "/ehds/secondary-use/request", label: "Request to result", match: (p: string) => p.startsWith("/ehds/secondary-use/request") },
+  { href: "/ehds/secondary-use/opt-out", label: "Opt-out impact", match: (p: string) => p.startsWith("/ehds/secondary-use/opt-out") },
 ];
 
 /** The header of every Secondary use page: where you are, the status (planned, on the roadmap) and one menu. */

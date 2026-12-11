@@ -112,6 +112,9 @@ if (secondaryUse && ehds) {
       ...Object.values(secondaryUse.request.statistics.steps).flatMap((s) => [s.hospital, s.researcher]),
       ...secondaryUse.request.outputs.map((o) => o.reason),
       secondaryUse.request.publication.acknowledgement,
+      ...secondaryUse.opt_out.patterns.flatMap((p) => [p.name, p.text]),
+      ...secondaryUse.opt_out.rules.flatMap((r) => [r.title, r.text]),
+      secondaryUse.opt_out.timing.note,
       ...secondaryUse.faq.flatMap((f) => [f.q, f.a]),
       ...secondaryUse.glossary.flatMap((g) => (g.text ? [g.text] : [])),
     ])

@@ -23,7 +23,7 @@ offering:
   in_brief:
     - { title: What it is, text: "A planned offering: secondary-use enablement for hospitals, with BC Platforms products that support the steps, so data can be described, prepared and delivered for approved research." }
     - { title: When, text: "The secondary-use chapter applies from 26 March 2029. Templates for applications, permits and requests are due by 26 March 2027." }
-    - { title: What you can show today, text: "A dataset catalogue and quality and utility label built from a synthetic site, and one synthetic study taken from request to published result. Nothing here is available as a service today." }
+    - { title: What you can show today, text: "A dataset catalogue and quality and utility label built from a synthetic site, one synthetic study taken from request to published result, and what opt-outs would change, as scenarios. Nothing here is available as a service today." }
   roles:
     - id: hospital
       name: Hospital (health data holder)
@@ -374,6 +374,48 @@ request:
     publish:
       say: The result is published, anonymous only, with the source acknowledged. The hospital sees its data credited.
       point: [The acknowledgement, The publication deadline]
+
+# The opt-out impact tool (/ehds/secondary-use/opt-out). Every rate and pattern is a SCENARIO a
+# presenter picks, never a figure: how many people opt out, and who, is not known.
+opt_out:
+  rates: [0, 0.01, 0.02, 0.05, 0.1, 0.2]
+  default_rate: 0.02
+  patterns:
+    - id: even
+      name: Evenly
+      text: Every age group opts out at the same rate.
+      multipliers: { under-50: 1, 50-64: 1, 65-79: 1, 80-plus: 1 }
+    - id: younger
+      name: More often among younger people
+      text: People under 50 opt out at twice the rate of people aged 65 to 79, and people 80 and over at half that rate. The overall rate stays the one chosen.
+      multipliers: { under-50: 2, 50-64: 1.5, 65-79: 1, 80-plus: 0.5 }
+    - id: older
+      name: More often among older people
+      text: People 80 and over opt out at twice the rate of people aged 50 to 64, and people under 50 at half that rate. The overall rate stays the one chosen.
+      multipliers: { under-50: 0.5, 50-64: 1, 65-79: 1.5, 80-plus: 2 }
+  # A composition shift of at least this many percentage points is pointed out in the summary.
+  shift_note: 1
+  rules:
+    - { title: "At any time, and reversible", text: "A person can opt out at any time, without giving a reason, and can reverse it.", refs: [ehds-a71-1] }
+    - { title: A national mechanism, text: "Each Member State provides the way people opt out. The hospital applies it; it does not run it.", refs: [ehds-a71-2] }
+    - { title: From the next approval on, text: "An opt-out applies to permits and requests approved after it. Processing under a permit or request approved before the opt-out is not affected.", refs: [ehds-a71-3] }
+    - { title: National exceptions, text: "National law may allow data of people who opted out to be made available for some public-sector requests, under the cited conditions.", refs: [ehds-a71-4] }
+    - { title: No re-identification just for this, text: "Where the hospital no longer needs to identify people, it does not have to keep or obtain extra information only to apply opt-outs.", refs: [ehds-a71-8] }
+  # The timing example (Article 71(3)): one person, two permits.
+  timing:
+    person: A patient in the cancer registry (synthetic)
+    events:
+      - { date: "2029-09-04", text: "Permit A issued", included: true }
+      - { date: "2029-11-15", text: "The patient opts out", included: null }
+      - { date: "2030-02-10", text: "Permit B issued", included: false }
+    note: "Under permit A the patient's data are included: it was issued before the opt-out. Under permit B they are left out."
+  notes:
+    hospital:
+      say: The hospital applies opt-outs; it does not decide them. What matters is applying them to every permit approved after the opt-out, and knowing which permit came first.
+      point: [People left out per dataset, The two permits and the date between them, The national mechanism and exceptions]
+    researcher:
+      say: Opt-outs make the cohort smaller. If they are even, little else changes. If some groups opt out more often, the mix changes and the results can shift; this is a scenario, not a forecast.
+      point: [Groups that fall below 10, The shift in the age mix, Survival before and after]
 
 faq:
   - q: Is this available today?

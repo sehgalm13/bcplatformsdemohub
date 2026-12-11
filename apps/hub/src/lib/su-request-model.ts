@@ -25,6 +25,10 @@ export interface StudyRow {
   died: boolean | null;
   /** Biomarker id -> result (null: not tested). */
   biomarkers: Record<string, boolean | null>;
+  /** Age at the person's first diagnosis at the hospital: the age group used for opt-out scenarios. */
+  optAge?: number;
+  /** Kinds of data held for the patient (for completeness before and after opt-outs). */
+  data?: { labs: boolean; genomics: boolean; imaging: boolean };
 }
 
 export interface StudyMeta {

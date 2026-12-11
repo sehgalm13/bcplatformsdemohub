@@ -5,6 +5,7 @@ import { excerptMap, getEhds } from "./ehds";
 import { categoryNamesFrom, type DatasetFacts } from "./secondary-use-model";
 import { querySynthetic, quote, SimulatorError } from "./simulator";
 import { requestWalkthrough, type RequestWalkthrough, type StudyMeta, type StudyRow } from "./su-request-model";
+import type { OptOutPerson } from "./su-optout-model";
 
 /** EHDS Secondary use (roadmap offering): content from content/ehds/secondary-use.yaml. */
 export function getSecondaryUse(): SecondaryUseContent {
@@ -148,6 +149,8 @@ export async function catalogueFor(): Promise<CatalogueView> {
 
 export interface RequestView {
   site: CatalogueView["site"];
+  /** The study cohort at the hospital (synthetic), one row per patient. */
+  rows: StudyRow[];
   indication: { id: string; name: string };
   meta: StudyMeta;
   model: RequestWalkthrough;
@@ -163,9 +166,11 @@ export async function requestFor(): Promise<RequestView> {
   const ind = getContent().synthetic.indications.find((i) => i.id === c.request.indication);
   if (!ind) throw new SimulatorError(`Unknown indication ${c.request.indication}`, 404);
   const bms = ind.biomarkers;
+  const allInds = c.catalogue.datasets.flatMap((d) => d.indications).map(quote).join(", ");
   const rows = await querySynthetic(`
     SELECT f.person_id AS pid, f.sex, p.year_of_birth AS yob, f.age_at_dx AS age, f.dx_date::VARCHAR AS dx, f.stage, f.subtype, f.treatment,
-           f.followup_months AS fu, f.died${bms.map((b) => `, CASE WHEN f.bm_${b.id.replace(/-/g, "_")}_tested THEN f.bm_${b.id.replace(/-/g, "_")}_pos END AS bm_${b.id.replace(/-/g, "_")}`).join("")}
+           f.followup_months AS fu, f.died, f.has_labs AS lb, f.has_genomics AS gn, f.has_imaging AS im,
+           (SELECT min(g.age_at_dx) FROM feasibility_cohort g WHERE g.person_id = f.person_id AND g.care_site_id = f.care_site_id AND g.indication IN (${allInds})) AS opt_age${bms.map((b) => `, CASE WHEN f.bm_${b.id.replace(/-/g, "_")}_tested THEN f.bm_${b.id.replace(/-/g, "_")}_pos END AS bm_${b.id.replace(/-/g, "_")}`).join("")}
       FROM feasibility_cohort f JOIN person p USING (person_id)
      WHERE f.care_site_id = ${cat.site.id} AND f.indication = ${quote(ind.id)}
      ORDER BY f.person_id`);
@@ -180,6 +185,8 @@ export async function requestFor(): Promise<RequestView> {
     treatment: String(r.treatment),
     followup: Number(r.fu),
     died: r.died == null ? null : Boolean(r.died),
+    optAge: Number(r.opt_age),
+    data: { labs: Boolean(r.lb), genomics: Boolean(r.gn), imaging: Boolean(r.im) },
     biomarkers: Object.fromEntries(bms.map((b) => { const v = r[`bm_${b.id.replace(/-/g, "_")}`]; return [b.id, v == null ? null : Boolean(v)]; })),
   }));
   const meta: StudyMeta = {
@@ -187,6 +194,35 @@ export async function requestFor(): Promise<RequestView> {
     stages: Object.keys(ind.stages ?? {}),
     biomarkers: bms.map((b) => ({ id: b.id, name: b.name, labels: b.labels })),
   };
-  cachedRequest = { site: cat.site, indication: { id: ind.id, name: ind.name }, meta, model: requestWalkthrough(c, study, meta) };
+  cachedRequest = { site: cat.site, rows: study, indication: { id: ind.id, name: ind.name }, meta, model: requestWalkthrough(c, study, meta) };
   return cachedRequest;
+}
+
+// ---------- opt-out impact (synthetic; every rate and pattern is a scenario) ----------
+
+export interface OptOutPopulation {
+  /** Every patient at the hospital in a described dataset, with age at first diagnosis there. */
+  population: OptOutPerson[];
+  datasets: { id: string; name: string; persons: OptOutPerson[] }[];
+}
+
+let cachedPopulation: OptOutPopulation | null = null;
+
+export async function optOutPopulation(): Promise<OptOutPopulation> {
+  if (cachedPopulation) return cachedPopulation;
+  const c = getSecondaryUse();
+  const cat = await catalogueFor();
+  const all = c.catalogue.datasets.flatMap((d) => d.indications);
+  const rows = await querySynthetic(`
+    WITH p AS (SELECT person_id, min(age_at_dx) AS age FROM feasibility_cohort WHERE care_site_id = ${cat.site.id} AND indication IN (${all.map(quote).join(", ")}) GROUP BY person_id)
+    SELECT DISTINCT f.person_id AS pid, p.age, f.indication AS ind FROM feasibility_cohort f JOIN p USING (person_id)
+     WHERE f.care_site_id = ${cat.site.id} AND f.indication IN (${all.map(quote).join(", ")})`);
+  const age = new Map<number, number>();
+  for (const r of rows) age.set(Number(r.pid), Number(r.age));
+  const datasets = c.catalogue.datasets.map((d) => {
+    const ids = new Set(rows.filter((r) => d.indications.includes(String(r.ind))).map((r) => Number(r.pid)));
+    return { id: d.id, name: d.name, persons: [...ids].sort((a, b) => a - b).map((id) => ({ personId: id, age: age.get(id)! })) };
+  });
+  cachedPopulation = { population: [...age].sort((a, b) => a[0] - b[0]).map(([personId, a]) => ({ personId, age: a })), datasets };
+  return cachedPopulation;
 }

@@ -84,7 +84,7 @@ export default async function EmbedPage({
   // EHDS Secondary use (roadmap): catalogue, label and the request-to-result walkthrough.
   if (chart === "secondary-use") {
     try {
-      const body = await SecondaryUseEmbed({ view: q.get("view") ?? "payoff", step: q.get("step"), route: q.get("route"), lens: q.get("lens") });
+      const body = await SecondaryUseEmbed({ view: q.get("view") ?? "payoff", step: q.get("step"), route: q.get("route"), lens: q.get("lens"), optRate: q.get("rate"), optPattern: q.get("pattern") });
       return (
         <div className="embed" data-testid="embed-secondary-use">
           <KeyForwarder />

@@ -6,13 +6,29 @@ import { LabelSummary, QualityLabel } from "@/components/secondary-use/Label";
 import { DeadlineClock, RequestStepPanel, stepsFor, type Lens, type Route } from "@/components/secondary-use/RequestPanels";
 import { WorkflowStrip } from "@/components/secondary-use/Workflow";
 import { excerptMap, getEhds } from "@/lib/ehds";
-import { catalogueFor, getSecondaryUse, requestFor, suGlossary } from "@/lib/secondary-use";
+import { catalogueFor, getSecondaryUse, optOutPopulation, requestFor, suGlossary } from "@/lib/secondary-use";
+import { optOutImpact, optOutSummary, scenarioRates } from "@/lib/su-optout-model";
+import { ScenarioLine, SummaryBox, SurvivalCompareTable } from "@/components/secondary-use/OptOutPanels";
 import { buildLabel, fmtCount } from "@/lib/secondary-use-model";
 
-export const SU_VIEWS = ["payoff", "workflow", "catalogue", "label", "step", "timeline"] as const;
+export const SU_VIEWS = ["payoff", "workflow", "catalogue", "label", "step", "timeline", "optout"] as const;
 
 /** Slide views of Secondary use (roadmap), sized for a ~900 x 410 slide frame. */
-export async function SecondaryUseEmbed({ view, step, route, lens }: { view: string; step: string | null; route: string | null; lens: string | null }) {
+export async function SecondaryUseEmbed({
+  view,
+  step,
+  route,
+  lens,
+  optRate = null,
+  optPattern = null,
+}: {
+  view: string;
+  step: string | null;
+  route: string | null;
+  lens: string | null;
+  optRate?: string | null;
+  optPattern?: string | null;
+}) {
   const c = getSecondaryUse();
   const refs = excerptMap(getEhds());
   const g = suGlossary(c, refs);
@@ -102,6 +118,26 @@ export async function SecondaryUseEmbed({ view, step, route, lens }: { view: str
   }
 
   const r = await requestFor();
+  if (view === "optout") {
+    const pop = await optOutPopulation();
+    const oo = c.opt_out;
+    const rate = oo.rates.find((v) => String(Math.round(v * 1000) / 10) === optRate) ?? oo.default_rate;
+    const pattern = oo.patterns.find((p) => p.id === optPattern) ?? oo.patterns[0];
+    const rates = scenarioRates(pop.population, rate, pattern);
+    const x = optOutImpact(r.rows, r.meta, rates);
+    return (
+      <div className="ehe su-embed su-embed-optout" data-testid="su-embed-optout">
+        <div className="ehe-head">
+          <span className="embed-title">What opt-outs would change for this study</span>
+          <SyntheticLabel />
+        </div>
+        <ScenarioLine pattern={pattern} rate={rate} rates={rates} />
+        <SummaryBox summary={optOutSummary(x, rate, pattern, oo.shift_note)} compact />
+        <SurvivalCompareTable x={x} compact />
+        <p className="ehe-foot">Planned offering (roadmap). The rate and pattern are a scenario, not a figure.</p>
+      </div>
+    );
+  }
   const timeline = workflowTimeline(c, rt);
   if (view === "payoff")
     return (

@@ -36,6 +36,7 @@ const simulatorHref = computed(() => {
     const v = q.get("view") ?? "payoff";
     if (v === "catalogue" || v === "label") return "/ehds/secondary-use/catalogue?dataset=cancer-registry";
     if (v === "timeline" || v === "workflow") return "/ehds/secondary-use";
+    if (v === "optout") return `/ehds/secondary-use/opt-out?lens=researcher&rate=${q.get("rate") ?? "2"}&pattern=${q.get("pattern") ?? "even"}`;
     const p = new URLSearchParams();
     for (const k of ["step", "route", "lens"]) if (q.get(k)) p.set(k, q.get(k)!);
     return `/ehds/secondary-use/request?${p.toString()}`;

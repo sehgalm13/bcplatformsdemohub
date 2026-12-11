@@ -62,7 +62,7 @@ export default async function SecondaryUsePage({ searchParams }: { searchParams:
             What secondary use means: <RegRef e={refs["ehds-def-secondary-use"]} />
           </div>
 
-          <div className="eh-paths" data-testid="su-demos">
+          <div className="eh-paths su-demos-3" data-testid="su-demos">
             <Link className="eh-mode-card eh-mode-client eh-path" href="/ehds/secondary-use/catalogue" data-testid="demo-catalogue">
               <span className="eh-mode-kicker">Dataset catalogue and label</span>
               <strong>What a hospital&apos;s datasets look like in the national catalogue, with their quality and utility label</strong>
@@ -72,6 +72,11 @@ export default async function SecondaryUsePage({ searchParams }: { searchParams:
               <span className="eh-mode-kicker">Request to result</span>
               <strong>One synthetic study, from the application to the published result</strong>
               <span className="small">Every step with who acts and the time the Regulation allows. Illustrative.</span>
+            </Link>
+            <Link className="eh-mode-card eh-mode-client eh-path" href="/ehds/secondary-use/opt-out" data-testid="demo-optout">
+              <span className="eh-mode-kicker">Opt-out impact</span>
+              <strong>What opt-outs would change, for the hospital and for a study</strong>
+              <span className="small">Rates and patterns are scenarios you choose, never figures.</span>
             </Link>
           </div>
 

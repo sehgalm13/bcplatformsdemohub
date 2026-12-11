@@ -65,7 +65,7 @@ view: payoff
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="secondary-use" :query="'view=' + ($frontmatter.view ?? 'payoff') + ($frontmatter.step ? '&step=' + $frontmatter.step : '') + ($frontmatter.route ? '&route=' + $frontmatter.route : '') + ($frontmatter.lens ? '&lens=' + $frontmatter.lens : '')" height="410px" />
+<HubChart chart="secondary-use" :query="'view=' + ($frontmatter.view ?? 'payoff') + ($frontmatter.step ? '&step=' + $frontmatter.step : '') + ($frontmatter.route ? '&route=' + $frontmatter.route : '') + ($frontmatter.lens ? '&lens=' + $frontmatter.lens : '') + ($frontmatter.rate ? '&rate=' + $frontmatter.rate : '') + ($frontmatter.pattern ? '&pattern=' + $frontmatter.pattern : '')" height="410px" />
 
 <!--
 **Say:** This is one synthetic study, from the researcher's application to the published result. Each date is the latest the Regulation allows if every step took its full time.
@@ -97,7 +97,7 @@ view: catalogue
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="secondary-use" :query="'view=' + ($frontmatter.view ?? 'payoff') + ($frontmatter.step ? '&step=' + $frontmatter.step : '') + ($frontmatter.route ? '&route=' + $frontmatter.route : '') + ($frontmatter.lens ? '&lens=' + $frontmatter.lens : '')" height="410px" />
+<HubChart chart="secondary-use" :query="'view=' + ($frontmatter.view ?? 'payoff') + ($frontmatter.step ? '&step=' + $frontmatter.step : '') + ($frontmatter.route ? '&route=' + $frontmatter.route : '') + ($frontmatter.lens ? '&lens=' + $frontmatter.lens : '') + ($frontmatter.rate ? '&rate=' + $frontmatter.rate : '') + ($frontmatter.pattern ? '&pattern=' + $frontmatter.pattern : '')" height="410px" />
 
 <!--
 **Say:** A dataset that is not described cannot be found. Here are the example hospital's entries, and its label computed from the data itself.
@@ -131,7 +131,7 @@ step: deliver
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="secondary-use" :query="'view=' + ($frontmatter.view ?? 'payoff') + ($frontmatter.step ? '&step=' + $frontmatter.step : '') + ($frontmatter.route ? '&route=' + $frontmatter.route : '') + ($frontmatter.lens ? '&lens=' + $frontmatter.lens : '')" height="410px" />
+<HubChart chart="secondary-use" :query="'view=' + ($frontmatter.view ?? 'payoff') + ($frontmatter.step ? '&step=' + $frontmatter.step : '') + ($frontmatter.route ? '&route=' + $frontmatter.route : '') + ($frontmatter.lens ? '&lens=' + $frontmatter.lens : '') + ($frontmatter.rate ? '&rate=' + $frontmatter.rate : '') + ($frontmatter.pattern ? '&pattern=' + $frontmatter.pattern : '')" height="410px" />
 
 <!--
 **Say:** Only what the permit covers leaves. People who opted out are left out, and what is made available is pseudonymised.
@@ -146,7 +146,7 @@ step: deliver
 
 **If asked:**
 - *So patient-level data leave the hospital?* Under a data permit, pseudonymised data are made available to the health data access body, which gives access only inside a secure processing environment (Article 73(1)). Where anonymised data are enough, they are provided anonymised (Article 66(2)).
-- *How many people will opt out?* That depends on your country. The 2% here is a scenario for the demo, not a figure.
+- *How many people will opt out?* That is not known yet. The 2% here is a scenario for the demo, not a figure. The appendix shows what other scenarios would change.
 - *Who is the controller?* The hospital is deemed controller for making the data available (Article 74(1)). For anything beyond the cited text, we will confirm in writing.
 
 **Next:** Now the same steps from the researcher's side.
@@ -166,7 +166,7 @@ lens: researcher
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="secondary-use" :query="'view=' + ($frontmatter.view ?? 'payoff') + ($frontmatter.step ? '&step=' + $frontmatter.step : '') + ($frontmatter.route ? '&route=' + $frontmatter.route : '') + ($frontmatter.lens ? '&lens=' + $frontmatter.lens : '')" height="410px" />
+<HubChart chart="secondary-use" :query="'view=' + ($frontmatter.view ?? 'payoff') + ($frontmatter.step ? '&step=' + $frontmatter.step : '') + ($frontmatter.route ? '&route=' + $frontmatter.route : '') + ($frontmatter.lens ? '&lens=' + $frontmatter.lens : '') + ($frontmatter.rate ? '&rate=' + $frontmatter.rate : '') + ($frontmatter.pattern ? '&pattern=' + $frontmatter.pattern : '')" height="410px" />
 
 <!--
 **Say:** This is what a researcher sends: who they are, the purpose, the data, why pseudonymised, and the safeguards. The access body checks it before anything reaches the hospital.
@@ -198,7 +198,7 @@ step: check
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="secondary-use" :query="'view=' + ($frontmatter.view ?? 'payoff') + ($frontmatter.step ? '&step=' + $frontmatter.step : '') + ($frontmatter.route ? '&route=' + $frontmatter.route : '') + ($frontmatter.lens ? '&lens=' + $frontmatter.lens : '')" height="410px" />
+<HubChart chart="secondary-use" :query="'view=' + ($frontmatter.view ?? 'payoff') + ($frontmatter.step ? '&step=' + $frontmatter.step : '') + ($frontmatter.route ? '&route=' + $frontmatter.route : '') + ($frontmatter.lens ? '&lens=' + $frontmatter.lens : '') + ($frontmatter.rate ? '&rate=' + $frontmatter.rate : '') + ($frontmatter.pattern ? '&pattern=' + $frontmatter.pattern : '')" height="410px" />
 
 <!--
 **Say:** Only non-personal results leave. Survival by treatment and the counts are released; the patient list is refused.
@@ -302,6 +302,26 @@ steps:
 ---
 layout: default
 class: ehds
+heading: What opt-outs would change for this study
+eyebrow: Appendix
+view: optout
+rate: 10
+pattern: younger
+---
+
+<p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
+
+# {{ $frontmatter.heading }}
+
+<HubChart chart="secondary-use" :query="'view=' + ($frontmatter.view ?? 'payoff') + ($frontmatter.step ? '&step=' + $frontmatter.step : '') + ($frontmatter.route ? '&route=' + $frontmatter.route : '') + ($frontmatter.lens ? '&lens=' + $frontmatter.lens : '') + ($frontmatter.rate ? '&rate=' + $frontmatter.rate : '') + ($frontmatter.pattern ? '&pattern=' + $frontmatter.pattern : '')" height="410px" />
+
+<!--
+Only if asked how many people will opt out, or whether it biases results. The rate and pattern are a scenario, not a figure: 10% across the hospital, more often among younger people. Open in hub to try other rates, an even pattern and the hospital view. With fewer patients, estimates also move by chance.
+-->
+
+---
+layout: default
+class: ehds
 heading: "A statistics-only request: the researcher never sees the data"
 eyebrow: Appendix
 view: step
@@ -313,7 +333,7 @@ route: statistics
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="secondary-use" :query="'view=' + ($frontmatter.view ?? 'payoff') + ($frontmatter.step ? '&step=' + $frontmatter.step : '') + ($frontmatter.route ? '&route=' + $frontmatter.route : '') + ($frontmatter.lens ? '&lens=' + $frontmatter.lens : '')" height="410px" />
+<HubChart chart="secondary-use" :query="'view=' + ($frontmatter.view ?? 'payoff') + ($frontmatter.step ? '&step=' + $frontmatter.step : '') + ($frontmatter.route ? '&route=' + $frontmatter.route : '') + ($frontmatter.lens ? '&lens=' + $frontmatter.lens : '') + ($frontmatter.rate ? '&rate=' + $frontmatter.rate : '') + ($frontmatter.pattern ? '&pattern=' + $frontmatter.pattern : '')" height="410px" />
 
 <!--
 Only if asked about requests for statistics. The answer comes in anonymised statistical format only (Article 69(1)); in this demo, counts from 1 to 9 show as "<10".
@@ -332,7 +352,7 @@ step: access
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="secondary-use" :query="'view=' + ($frontmatter.view ?? 'payoff') + ($frontmatter.step ? '&step=' + $frontmatter.step : '') + ($frontmatter.route ? '&route=' + $frontmatter.route : '') + ($frontmatter.lens ? '&lens=' + $frontmatter.lens : '')" height="410px" />
+<HubChart chart="secondary-use" :query="'view=' + ($frontmatter.view ?? 'payoff') + ($frontmatter.step ? '&step=' + $frontmatter.step : '') + ($frontmatter.route ? '&route=' + $frontmatter.route : '') + ($frontmatter.lens ? '&lens=' + $frontmatter.lens : '') + ($frontmatter.rate ? '&rate=' + $frontmatter.rate : '') + ($frontmatter.pattern ? '&pattern=' + $frontmatter.pattern : '')" height="410px" />
 
 <!--
 Only if asked about access. The three people the permit names, each with their own account, and the log by day. Fictional accounts.
@@ -351,7 +371,7 @@ step: decide
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="secondary-use" :query="'view=' + ($frontmatter.view ?? 'payoff') + ($frontmatter.step ? '&step=' + $frontmatter.step : '') + ($frontmatter.route ? '&route=' + $frontmatter.route : '') + ($frontmatter.lens ? '&lens=' + $frontmatter.lens : '')" height="410px" />
+<HubChart chart="secondary-use" :query="'view=' + ($frontmatter.view ?? 'payoff') + ($frontmatter.step ? '&step=' + $frontmatter.step : '') + ($frontmatter.route ? '&route=' + $frontmatter.route : '') + ($frontmatter.lens ? '&lens=' + $frontmatter.lens : '') + ($frontmatter.rate ? '&rate=' + $frontmatter.rate : '') + ($frontmatter.pattern ? '&pattern=' + $frontmatter.pattern : '')" height="410px" />
 
 <!--
 Only if asked how applications are assessed. Each criterion of Article 68(1) with why it is met in this example; illustrative.
@@ -369,7 +389,7 @@ view: timeline
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="secondary-use" :query="'view=' + ($frontmatter.view ?? 'payoff') + ($frontmatter.step ? '&step=' + $frontmatter.step : '') + ($frontmatter.route ? '&route=' + $frontmatter.route : '') + ($frontmatter.lens ? '&lens=' + $frontmatter.lens : '')" height="410px" />
+<HubChart chart="secondary-use" :query="'view=' + ($frontmatter.view ?? 'payoff') + ($frontmatter.step ? '&step=' + $frontmatter.step : '') + ($frontmatter.route ? '&route=' + $frontmatter.route : '') + ($frontmatter.lens ? '&lens=' + $frontmatter.lens : '') + ($frontmatter.rate ? '&rate=' + $frontmatter.rate : '') + ($frontmatter.pattern ? '&pattern=' + $frontmatter.pattern : '')" height="410px" />
 
 <!--
 Only if asked about dates. Each date cites Article 105.

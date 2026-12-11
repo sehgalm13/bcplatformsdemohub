@@ -140,7 +140,7 @@ agenda:
         - q: "So patient-level data leave the hospital?"
           a: "Under a data permit, pseudonymised data are made available to the health data access body, which gives access only inside a secure processing environment (Article 73(1)). Where anonymised data are enough, they are provided anonymised (Article 66(2))."
         - q: "How many people will opt out?"
-          a: "That depends on your country. The 2% here is a scenario for the demo, not a figure."
+          a: "That is not known yet. The 2% here is a scenario for the demo, not a figure. The appendix shows what other scenarios would change."
         - q: "Who is the controller?"
           a: "The hospital is deemed controller for making the data available (Article 74(1)). For anything beyond the cited text, we will confirm in writing."
       transition: "Now the same steps from the researcher's side."
@@ -245,6 +245,22 @@ agenda:
           a: "We will confirm the terms in writing."
         - q: "Should we do the readiness assessment first?"
           a: "If you have not assessed your wider EHDS readiness, the five-week EHDS Readiness Assessment is available today and covers secondary use."
+
+  - id: opt-out
+    title: What opt-outs would change (appendix)
+    heading: What opt-outs would change for this study
+    kind: appendix
+    minutes: 0
+    module: modules/ehds/secondary-use-view.md
+    slide:
+      view: optout
+      rate: 10
+      pattern: younger
+    talk_track: >-
+      Only if asked how many people will opt out, or whether it biases results. The rate and pattern
+      are a scenario, not a figure: 10% across the hospital, more often among younger people. Open
+      in hub to try other rates, an even pattern and the hospital view. With fewer patients,
+      estimates also move by chance.
 
   - id: statistics
     title: Statistics only (appendix)

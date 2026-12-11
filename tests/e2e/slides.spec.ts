@@ -199,4 +199,9 @@ test("the EHDS secondary use deck: the payoff, the catalogue for IT, preparation
   const check = page.frameLocator('iframe[src*="/embed/secondary-use"][src*="step=check"]');
   await expect(check.getByTestId("output-listing")).toHaveAttribute("data-decision", "refuse", { timeout: 20000 });
   await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", /step=check/);
+  // Appendix: what opt-outs would change, as a scenario.
+  await page.goto("/decks/ehds-secondary-use/9");
+  const oo = page.frameLocator('iframe[src*="/embed/secondary-use"][src*="view=optout"]');
+  await expect(oo.getByTestId("oo-scenario")).toContainText("Scenario, not a figure", { timeout: 20000 });
+  await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", "/ehds/secondary-use/opt-out?lens=researcher&rate=10&pattern=younger");
 });

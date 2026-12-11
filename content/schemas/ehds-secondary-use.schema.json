@@ -946,6 +946,228 @@
       ],
       "additionalProperties": false
     },
+    "opt_out": {
+      "type": "object",
+      "properties": {
+        "rates": {
+          "minItems": 2,
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.5
+          }
+        },
+        "default_rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.5
+        },
+        "patterns": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "multipliers": {
+                "type": "object",
+                "properties": {
+                  "under-50": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "50-64": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "65-79": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "80-plus": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "under-50",
+                  "50-64",
+                  "65-79",
+                  "80-plus"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "text",
+              "multipliers"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "shift_note": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "rules": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "refs": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]+$"
+                }
+              }
+            },
+            "required": [
+              "title",
+              "text",
+              "refs"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "timing": {
+          "type": "object",
+          "properties": {
+            "person": {
+              "type": "string",
+              "minLength": 1
+            },
+            "events": {
+              "minItems": 2,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "included": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "date",
+                  "text",
+                  "included"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "note": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "person",
+            "events",
+            "note"
+          ],
+          "additionalProperties": false
+        },
+        "notes": {
+          "type": "object",
+          "properties": {
+            "hospital": {
+              "type": "object",
+              "properties": {
+                "say": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "point": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "required": [
+                "say",
+                "point"
+              ],
+              "additionalProperties": false
+            },
+            "researcher": {
+              "type": "object",
+              "properties": {
+                "say": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "point": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "required": [
+                "say",
+                "point"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "hospital",
+            "researcher"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "rates",
+        "default_rate",
+        "patterns",
+        "shift_note",
+        "rules",
+        "timing",
+        "notes"
+      ],
+      "additionalProperties": false
+    },
     "faq": {
       "default": [],
       "type": "array",
@@ -1025,7 +1247,8 @@
     "enablement",
     "product",
     "catalogue",
-    "request"
+    "request",
+    "opt_out"
   ],
   "additionalProperties": false
 }

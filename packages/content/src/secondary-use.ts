@@ -134,6 +134,34 @@ export const SecondaryUseSchema = z
         notes: z.record(id, z.object({ say: text, point: z.array(text).min(1) }).strict()),
       })
       .strict(),
+    opt_out: z
+      .object({
+        rates: z.array(z.number().min(0).max(0.5)).min(2),
+        default_rate: z.number().min(0).max(0.5),
+        patterns: z
+          .array(
+            z
+              .object({
+                id,
+                name: text,
+                text,
+                multipliers: z.object({ "under-50": z.number().positive(), "50-64": z.number().positive(), "65-79": z.number().positive(), "80-plus": z.number().positive() }).strict(),
+              })
+              .strict(),
+          )
+          .min(1),
+        shift_note: z.number().positive(),
+        rules: z.array(z.object({ title: text, text, refs: z.array(id).min(1) }).strict()).min(1),
+        timing: z
+          .object({
+            person: text,
+            events: z.array(z.object({ date: isoDate, text, included: z.boolean().nullable() }).strict()).min(2),
+            note: text,
+          })
+          .strict(),
+        notes: z.object({ hospital: z.object({ say: text, point: z.array(text).min(1) }).strict(), researcher: z.object({ say: text, point: z.array(text).min(1) }).strict() }).strict(),
+      })
+      .strict(),
     faq: z.array(z.object({ q: text, a: text, refs }).strict()).default([]),
     glossary: z
       .array(
@@ -199,6 +227,12 @@ export function checkSecondaryUse(c: SecondaryUseContent, regulation: EhdsRegula
   for (const s of c.workflow) if (!c.request.notes[s.id]) err(`request.notes: no presenter notes for step ${s.id}`);
   for (const k of Object.keys(c.request.notes)) if (!c.workflow.some((s) => s.id === k)) err(`request.notes: unknown step ${k}`);
   if (c.request.received < "2029-03-26") err("request.received must be after the secondary-use chapter applies (26 March 2029)");
+  const oo = c.opt_out;
+  if (!oo.rates.includes(oo.default_rate)) err("opt_out.default_rate must be one of opt_out.rates");
+  if (oo.default_rate !== c.request.opt_out_scenario) err("opt_out.default_rate must equal request.opt_out_scenario, so the tool and the walkthrough agree");
+  if (oo.patterns[0]?.id !== "even" || Object.values(oo.patterns[0].multipliers).some((m) => m !== 1)) err("opt_out.patterns must start with an even pattern (all multipliers 1)");
+  for (const r of oo.rules) cite(`opt_out rule "${r.title}"`, r.refs);
+  if (oo.timing.events.some((e, i, a) => i > 0 && e.date < a[i - 1].date)) err("opt_out.timing.events must be in date order");
   for (const f of c.faq) cite(`FAQ "${f.q}"`, f.refs);
   const norm = (t: string) => t.replace(/\s+/g, " ").trim();
   for (const g of c.glossary) {
