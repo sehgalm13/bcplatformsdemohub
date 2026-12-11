@@ -2,16 +2,28 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-/** Header navigation; the current section is marked for screen readers and styled. */
-export function NavLinks({ links }: { links: { href: string; label: string }[] }) {
+export interface NavGroup {
+  label: string;
+  links: { href: string; label: string }[];
+}
+
+/** Header navigation in labelled groups; the current section is marked for screen readers and styled. */
+export function NavLinks({ groups }: { groups: NavGroup[] }) {
   const path = usePathname();
   const current = (href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
   return (
-    <nav>
-      {links.map((l) => (
-        <Link key={l.href} href={l.href} aria-current={current(l.href) ? "page" : undefined}>
-          {l.label}
-        </Link>
+    <nav aria-label="Main">
+      {groups.map((g) => (
+        <div key={g.label} className="nav-group" role="group" aria-label={g.label}>
+          <span className="nav-group-label" aria-hidden="true">
+            {g.label}
+          </span>
+          {g.links.map((l) => (
+            <Link key={l.href} href={l.href} aria-current={current(l.href) ? "page" : undefined}>
+              {l.label}
+            </Link>
+          ))}
+        </div>
       ))}
     </nav>
   );

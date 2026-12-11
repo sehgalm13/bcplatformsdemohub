@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageBand } from "@/components/brand/PageBand";
 import { SyntheticLabel } from "@/components/charts/common";
 import { syntheticCatalog } from "@/lib/catalog";
 import { getContent } from "@/lib/content";
@@ -30,20 +31,18 @@ export default async function DataCatalogPage() {
 
   return (
     <>
-      <div className="chart-head">
-        <h1>Synthetic data catalog</h1>
-        <SyntheticLabel />
-      </div>
-      <p className="muted">
-        What the demo data already covers. Every indication below works today in the feasibility simulator, in live
-        slide charts and in the storyline request form, so a new storyline on any of them needs no new data. Sites and
-        countries are synthetic, not the partner network. These counts are generator output: never quote them on
-        slides, talk tracks or account pages. Counts under 10 show as &quot;&lt;10&quot;.
-      </p>
-      <p className="small">
-        {catalog.length} indications · {cfg.countries.length} countries · {cfg.data_types.length} data types ·{" "}
-        <Link href="#countries">countries and data types</Link>
-      </p>
+      <PageBand eyebrow="Demos" icon="data" title="Synthetic data catalog" actions={<SyntheticLabel />}>
+        <p>
+          What the demo data already covers. Every indication below works today in the feasibility simulator, in live
+          slide charts and in the storyline request form, so a new storyline on any of them needs no new data. Sites and
+          countries are synthetic, not the partner network. These counts are generator output: never quote them on
+          slides, talk tracks or account pages. Counts under 10 show as &quot;&lt;10&quot;.
+        </p>
+        <p className="small">
+          {catalog.length} indications · {cfg.countries.length} countries · {cfg.data_types.length} data types ·{" "}
+          <Link href="#countries">countries and data types</Link>
+        </p>
+      </PageBand>
 
       <section className="card" aria-labelledby="matrix-h">
         <div className="chart-head">

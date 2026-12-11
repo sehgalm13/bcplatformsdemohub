@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { PageBand } from "@/components/brand/PageBand";
 import path from "node:path";
 import Link from "next/link";
 import { getContent } from "@/lib/content";
@@ -12,12 +13,11 @@ export default async function SlidesPage() {
 
   return (
     <>
-      <h1>Slides</h1>
-      <p className="muted">
+      <PageBand eyebrow="Prepare" icon="slides" title="Slides">
         Each storyline&apos;s deck. Open <strong>Presenter view</strong> on your laptop (slides, speaker notes, timer)
         and <strong>Slides</strong> on the projector. Move with the arrow keys, the space bar, or the ‹ › buttons at
         the bottom right of each slide.
-      </p>
+      </PageBand>
       <div className="card">
         <table>
           <thead>

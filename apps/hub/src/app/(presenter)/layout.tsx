@@ -21,22 +21,35 @@ export default async function PresenterLayout({ children }: { children: React.Re
           <span className="brand-product">Demo Hub</span>
         </Link>
         <NavLinks
-          links={[
-            { href: "/storylines", label: "Storylines" },
-            { href: "/slides", label: "Slides" },
-            { href: "/simulator", label: "Simulator" },
-            { href: "/data", label: "Data" },
-            { href: "/patterns", label: "Patterns" },
-            { href: "/unify", label: "BC Unify" },
-            { href: "/catalyst", label: "BC Catalyst" },
-            { href: "/ehds", label: "EHDS" },
-            { href: "/accounts", label: "Accounts" },
-            { href: "/requests", label: "Requests" },
-            ...(me.isAdmin ? [{ href: "/admin/users", label: "Users" }] : []),
+          groups={[
+            {
+              label: "Prepare",
+              links: [
+                { href: "/storylines", label: "Storylines" },
+                { href: "/slides", label: "Slides" },
+                { href: "/accounts", label: "Accounts" },
+                { href: "/requests", label: "Requests" },
+                ...(me.isAdmin ? [{ href: "/admin/users", label: "Users" }] : []),
+              ],
+            },
+            {
+              label: "Demos",
+              links: [
+                { href: "/simulator", label: "Simulator" },
+                { href: "/data", label: "Data" },
+                { href: "/patterns", label: "Patterns" },
+                { href: "/unify", label: "BC Unify" },
+                { href: "/catalyst", label: "BC Catalyst" },
+                { href: "/ehds", label: "EHDS" },
+              ],
+            },
           ]}
         />
         <Link className="who" href="/password" title="Change password">
-          {me.username}
+          <span className="who-avatar" aria-hidden="true">
+            {me.username.slice(0, 1).toUpperCase()}
+          </span>
+          <span className="who-name">{me.username}</span>
         </Link>
         <form action={doSignOut}>
           <button className="secondary" type="submit">

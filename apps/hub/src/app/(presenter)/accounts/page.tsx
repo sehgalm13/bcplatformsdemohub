@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageBand } from "@/components/brand/PageBand";
 import { db } from "@/lib/db";
 import { requirePresenter } from "@/lib/session";
 import { createAccount } from "./actions";
@@ -14,7 +15,9 @@ export default async function AccountsPage() {
 
   return (
     <>
-      <h1>Account pages</h1>
+      <PageBand eyebrow="Prepare" icon="accounts" title="Account pages">
+        Private leave-behind pages for prospects, each shared through an unguessable link that expires.
+      </PageBand>
       <div className="card">
         <form action={createAccount} className="inline">
           <label>

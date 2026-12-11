@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageBand } from "@/components/brand/PageBand";
 import { RegRef, RegRefs } from "@/components/ehds/RegRef";
 import { fmtDate } from "@/components/ehds/RoadmapBoard";
 import { excerptMap, getEhds } from "@/lib/ehds";
@@ -15,17 +16,17 @@ export default async function EhdsPage() {
   const today = new Date().toISOString().slice(0, 10);
   return (
     <div className="eh" data-testid="ehds-programme">
-      <p className="eyebrow-hub">EHDS</p>
-      <h1>European Health Data Space</h1>
-      <blockquote className="eh-bc-quote">
-        <p>“{bc["bc-understanding"]}”</p>
-        <footer>
-          BC Platforms,{" "}
-          <a href={c.programme.bc.source} target="_blank" rel="noopener noreferrer">
-            bcplatforms.com/ehds-readiness
-          </a>
-        </footer>
-      </blockquote>
+      <PageBand eyebrow="Demos · EHDS" icon="ehds" title="European Health Data Space">
+        <blockquote className="eh-bc-quote band-quote">
+          <p>“{bc["bc-understanding"]}”</p>
+          <footer>
+            BC Platforms,{" "}
+            <a href={c.programme.bc.source} target="_blank" rel="noopener noreferrer">
+              bcplatforms.com/ehds-readiness
+            </a>
+          </footer>
+        </blockquote>
+      </PageBand>
 
       <h2 className="eh-h2">Offerings</h2>
       <div className="eh-offerings">

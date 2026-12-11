@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { PageBand } from "@/components/brand/PageBand";
 import path from "node:path";
 import Link from "next/link";
 import { PERSONA_EYEBROW } from "@demo-hub/content";
@@ -17,16 +18,19 @@ export default async function StorylinesPage() {
 
   return (
     <>
-      <div className="chart-head">
-        <h1>Storylines</h1>
-        <Link className="btn" href="/requests/new">
-          Request a new storyline
-        </Link>
-      </div>
-      <p className="muted">
+      <PageBand
+        eyebrow="Prepare"
+        icon="storylines"
+        title="Storylines"
+        actions={
+          <Link className="btn" href="/requests/new">
+            Request a new storyline
+          </Link>
+        }
+      >
         Pick the storyline closest to your meeting. Open its run sheet to prepare: discovery questions, a
         minute-by-minute script with likely questions, and a leave-behind draft.
-      </p>
+      </PageBand>
       <div className="story-grid">
         {storylines.map((s) => {
           const issues = storylineIssues(s, c);

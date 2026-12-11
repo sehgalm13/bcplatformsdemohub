@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageBand } from "@/components/brand/PageBand";
 import { db } from "@/lib/db";
 import { requirePresenter } from "@/lib/session";
 import { STATUS_LABEL } from "./status";
@@ -53,16 +54,19 @@ export default async function RequestsPage() {
 
   return (
     <>
-      <div className="chart-head">
-        <h1>Storyline requests</h1>
-        <Link className="btn" href="/requests/new">
-          New storyline request
-        </Link>
-      </div>
-      <p className="muted">
+      <PageBand
+        eyebrow="Prepare"
+        icon="requests"
+        title="Storyline requests"
+        actions={
+          <Link className="btn" href="/requests/new">
+            New storyline request
+          </Link>
+        }
+      >
         The standard form for a new storyline. Fill it in, check the live preview, and submit. The request turns into a
         brief with a storyline skeleton, which becomes the slides, simulator question, run sheet and leave-behind.
-      </p>
+      </PageBand>
       <div className="card">
         <h2>Your requests</h2>
         {table(mine, "You have no requests yet.")}

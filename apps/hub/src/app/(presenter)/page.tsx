@@ -1,3 +1,4 @@
+import { Icon } from "@/components/brand/Icon";
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { loadHome, loadPatterns } from "@demo-hub/content";
@@ -148,58 +149,4 @@ function SectionHead({ id, heading, intro }: { id: string; heading: string; intr
       <p>{intro}</p>
     </div>
   );
-}
-
-/** Simple line icons, drawn in the current text colour. */
-function Icon({ name }: { name: "simulator" | "patterns" | "data" | "slides" | "harmonize" | "explore" }) {
-  const common = { width: 28, height: 28, viewBox: "0 0 28 28", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-  switch (name) {
-    case "simulator":
-      return (
-        <svg {...common}>
-          <rect x="3" y="5" width="22" height="4" rx="1.5" />
-          <rect x="6.5" y="12" width="15" height="4" rx="1.5" />
-          <rect x="10" y="19" width="8" height="4" rx="1.5" />
-        </svg>
-      );
-    case "patterns":
-      return (
-        <svg {...common}>
-          <rect x="9" y="3" width="10" height="6" rx="1.5" />
-          <circle cx="5" cy="22" r="3" />
-          <circle cx="14" cy="22" r="3" />
-          <circle cx="23" cy="22" r="3" />
-          <path d="M12 9.5 6.5 19M14 9.5V19M16 9.5 21.5 19" />
-        </svg>
-      );
-    case "data":
-      return (
-        <svg {...common}>
-          <rect x="3.5" y="4.5" width="21" height="19" rx="2" />
-          <path d="M3.5 10h21M3.5 15.5h21M11 10v13.5" />
-        </svg>
-      );
-    case "explore":
-      return (
-        <svg {...common}>
-          <circle cx="12" cy="12" r="7.5" />
-          <path d="M17.5 17.5 24 24M8.5 14V11M12 14V8.5M15.5 14v-2" />
-        </svg>
-      );
-    case "harmonize":
-      return (
-        <svg {...common}>
-          <path d="M4 6h5M4 14h7M4 22h5" />
-          <path d="M9 6c5 0 5 8 10 8M11 14h8M9 22c5 0 5-8 10-8" />
-          <rect x="19" y="10" width="6" height="8" rx="1.5" />
-        </svg>
-      );
-    case "slides":
-      return (
-        <svg {...common}>
-          <rect x="3" y="4" width="22" height="15" rx="2" />
-          <path d="M14 19v4M9 24h10M8 14l4-4 3 3 5-5" />
-        </svg>
-      );
-  }
 }

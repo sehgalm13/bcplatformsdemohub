@@ -1,4 +1,5 @@
 import { getContent } from "@/lib/content";
+import { PageBand } from "@/components/brand/PageBand";
 import { requirePresenter } from "@/lib/session";
 import { SimulatorError, runFeasibility } from "@/lib/simulator";
 import { fromSearchParams, type SimulatorRequestInput, type SimulatorResult } from "@/lib/simulator-query";
@@ -40,12 +41,11 @@ export default async function SimulatorPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <h1>Feasibility simulator</h1>
-      <p className="muted">
+      <PageBand eyebrow="Demos" icon="simulator" title="Feasibility simulator">
         Runs on a seeded synthetic OMOP extract ({synthetic.persons.toLocaleString("en-GB")} synthetic patients across{" "}
         {synthetic.countries.reduce((n, c) => n + c.sites.length, 0)} synthetic sites). It shows how a feasibility
         answer looks, not how many patients exist. Counts under 10 are suppressed.
-      </p>
+      </PageBand>
       <SimulatorView
         indications={indications}
         countries={synthetic.countries.map((c) => ({ code: c.code, name: c.name }))}

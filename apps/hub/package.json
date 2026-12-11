@@ -14,6 +14,7 @@
   "dependencies": {
     "@demo-hub/content": "workspace:*",
     "@duckdb/node-api": "2.0.1-r.1",
+    "@fontsource-variable/inter": "^5.3.1",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "d3-geo": "^3.1.2",
