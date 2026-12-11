@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { PuNav } from "@/components/primary-use/PuNav";
 import { notFound } from "next/navigation";
 import { RegRefs } from "@/components/ehds/RegRef";
-import { supplierView, integrationMap } from "@demo-hub/content";
+import { gettingStarted, integrationMap, roadmapSummary, supplierView } from "@demo-hub/content";
+import { GettingStarted, RoadmapSummaryBox } from "@/components/primary-use/RoadmapSummary";
 import { CapabilityBoard } from "@/components/primary-use/CapabilityBoard";
 import { CoverageMatrix } from "@/components/primary-use/CoverageMatrix";
 import { IntegrationMap } from "@/components/primary-use/IntegrationMap";
@@ -41,19 +43,11 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
 
   return (
     <div className={`eh pu ${sample ? "eh-is-sample" : "eh-is-client"}`} data-testid="roadmap" data-mode={sample ? "sample" : "client"}>
-      <p className="eyebrow-hub">
-        <Link href="/ehds">EHDS</Link> · <Link href="/ehds/primary-use">Primary use</Link> · <span className="eh-st-roadmap-text">Roadmap</span>
-        {!sample && (
-          <>
-            {" "}
-            · <Link href="/ehds/primary-use/roadmaps">Integration roadmaps</Link>
-          </>
-        )}
-      </p>
+      <PuNav />
       {!sample && (
         <div className="eh-mode-banner eh-mode-client" role="note" data-testid="mode-banner">
           <strong>Client roadmap.</strong>
-          <span>Primary use is a roadmap offering: use this to plan the work with the client. Internal notes stay internal and are never in the report.</span>
+          <span>Use this to plan the work with the client. Internal notes stay internal and are never in the report.</span>
         </div>
       )}
       <div className="eh-eng-head">
@@ -109,6 +103,9 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
           <dd>categories and capabilities not assessed yet</dd>
         </div>
       </dl>
+
+      {!sample && !gettingStarted(systems, v).complete && <GettingStarted steps={gettingStarted(systems, v).steps} base={`/ehds/primary-use/roadmaps/${r.id}`} />}
+      <RoadmapSummaryBox summary={roadmapSummary(c, v, systems, v.notApplicable)} />
 
       <nav className="ct-tabs" aria-label="Roadmap">
         {TABS.map((t) => (

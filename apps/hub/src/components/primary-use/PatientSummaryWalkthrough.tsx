@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { SyntheticLabel } from "@/components/charts/common";
+import { PuNav } from "./PuNav";
 import { RegRef } from "@/components/ehds/RegRef";
 import type { Excerpt } from "@/lib/ehds";
 import type { PatientSummaryView } from "@/lib/patient-summary";
@@ -62,9 +63,7 @@ export function PatientSummaryWalkthrough({
     <div className={`uf ps ${loading ? "refetching" : ""}`} data-testid="patient-summary" data-stage={stage.id}>
       <div className="uf-top">
         <div>
-          <p className="eyebrow-hub">
-            <a href="/ehds">EHDS</a> · <a href="/ehds/primary-use">Primary use</a> · <span className="eh-st-roadmap-text">Roadmap</span>
-          </p>
+          <PuNav />
           <h1>Patient summary service</h1>
         </div>
         <div className="ps-controls">
@@ -134,6 +133,13 @@ export function PatientSummaryWalkthrough({
               Next ›
             </button>
           </div>
+          {i === stages.length - 1 && (
+            <div className="pu-next" data-testid="ps-what-next">
+              <p className="uf-q">What next?</p>
+              <a href={`/ehds/primary-use/categories/e-prescriptions?indication=${view.indication.id}`}>See this patient in the other five categories →</a>
+              <a href="/ehds/primary-use/sample">Plan it for a hospital: the integration roadmap →</a>
+            </div>
+          )}
         </aside>
         <section className="card uf-panel" aria-label={stage.title}>
           {panel}

@@ -469,3 +469,97 @@ export function templateSystems(c: PrimaryUseContent) {
     return { kind: kind.id, name: kind.name, levels: Object.fromEntries(kind.categories.map((x) => [x, null])) as Record<string, number | null> };
   });
 }
+
+// ---------- what the roadmap means, in plain sentences (pure, fixed template) ----------
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const day = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+const andList = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+export interface RoadmapSummary {
+  headline: string;
+  points: string[];
+}
+
+/**
+ * A short reading of a roadmap: how many categories are connected, what is due next and where it
+ * stands, the biggest gap, capabilities, suppliers and the work. Written from the numbers by a
+ * fixed template; nothing is estimated.
+ */
+export function roadmapSummary(c: PrimaryUseContent, r: IntegrationRoadmap, systems: RoadmapSystem[], notApplicable: string[] = []): RoadmapSummary {
+  const lvName = (n: number) => c.levels.find((l) => l.level === n)!.name.toLowerCase();
+  const app = r.coverage.filter((x) => x.applicable);
+  const caps = r.counts.capabilities;
+  const nothing = app.every((x) => x.status === null) && caps.notAssessed === caps.total;
+  if (nothing)
+    return {
+      headline: "Nothing is assessed yet.",
+      points: ["Start on the Systems tab: record each system's supplier and rate the categories it holds.", "Then answer the capabilities, and the roadmap fills in."],
+    };
+
+  const describe = (x: CategoryCoverage) => {
+    if (x.holders.length === 0) return `${x.short}: no system holds it yet`;
+    if (x.status === null) return `${x.short}: not assessed yet`;
+    const low = x.holders.filter((h) => h.level === x.status).map((h) => h.name);
+    const na = x.notAssessed ? ` (${x.notAssessed} ${x.notAssessed === 1 ? "system" : "systems"} not assessed)` : "";
+    return `${x.short}: ${lvName(x.status)} in the ${andList(low)}${na}`;
+  };
+  const open = app.filter((x) => !(x.status === 3 && x.notAssessed === 0));
+  const points: string[] = [];
+  let headline: string;
+  if (!open.length) headline = `All ${app.length} applicable priority categories are connected for exchange.`;
+  else {
+    const next = open.map((x) => x.due).sort()[0];
+    headline = `${r.counts.connected} of ${app.length} priority categories ${r.counts.connected === 1 ? "is" : "are"} connected for exchange. Next date: ${day(next)}.`;
+    points.push(`By ${day(next)}: ${open.filter((x) => x.due === next).map(describe).join("; ")}.`);
+    const rank = (x: CategoryCoverage) => (x.holders.length === 0 ? -1 : (x.status ?? 4));
+    const gap = [...open].sort((a, b) => rank(a) - rank(b) || a.due.localeCompare(b.due))[0];
+    if (gap.due !== next && rank(gap) <= 1) points.push(`Biggest gap: ${describe(gap).replace(/^[^:]+: /, `${gap.short.toLowerCase().startsWith("e-") ? gap.short : gap.short.toLowerCase()}, `)}, due ${day(gap.due)}.`);
+  }
+
+  if (caps.notAssessed === caps.total) points.push("Capabilities: none assessed yet.");
+  else {
+    const no = r.capabilities.filter((x) => x.level === "no").map((x) => x.title.toLowerCase());
+    points.push(
+      `${caps.yes} of ${caps.total} capabilities in place${caps.partly ? `, ${caps.partly} partly` : ""}${caps.notAssessed ? `, ${caps.notAssessed} not assessed` : ""}.` +
+        (no.length ? ` Not in place yet: ${andList(no.slice(0, 3))}${no.length > 3 ? ` and ${no.length - 3} more` : ""}.` : ""),
+    );
+  }
+
+  const unsettled = supplierView(c, systems, notApplicable).filter((s) => s.status !== "confirmed" && s.open.length && s.supplier);
+  if (unsettled.length) {
+    const short = new Map(c.categories.map((x) => [x.id, x.short]));
+    const named = unsettled.slice(0, 3).map((s) => `${s.supplier} for ${andList(s.open.map((x) => short.get(x)!))}`);
+    points.push(
+      `${unsettled.length} ${unsettled.length === 1 ? "supplier has" : "suppliers have"} not confirmed EHDS plans for categories still open: ${named.join("; ")}${unsettled.length > 3 ? `; and ${unsettled.length - 3} more` : ""}.`,
+    );
+  }
+
+  const k = r.counts;
+  points.push(
+    `${k.packages} work ${k.packages === 1 ? "package" : "packages"} to the Article 105 dates, ${k.ledByBc} led by BC Platforms as integrator${k.inProgress ? `, ${k.inProgress} in progress` : ""}${k.done ? `, ${k.done} done` : ""}.`,
+  );
+  return { headline, points };
+}
+
+// ---------- getting started with a client roadmap (pure) ----------
+
+export interface StartStep {
+  id: "suppliers" | "levels" | "capabilities" | "progress" | "report";
+  title: string;
+  done: boolean;
+  tab: string;
+}
+
+/** The first steps with a new client roadmap; each ticks itself off. The report step is a link, never ticked. */
+export function gettingStarted(systems: RoadmapSystem[], r: IntegrationRoadmap): { steps: StartStep[]; complete: boolean } {
+  const held = r.coverage.some((x) => x.applicable && x.holders.length);
+  const steps: StartStep[] = [
+    { id: "suppliers", title: "Record each system's supplier", done: systems.length > 0 && systems.every((s) => !!s.supplier?.trim()), tab: "systems" },
+    { id: "levels", title: "Rate every category each system holds", done: held && r.counts.notAssessed === 0, tab: "systems" },
+    { id: "capabilities", title: "Answer the capabilities", done: r.counts.capabilities.notAssessed === 0, tab: "capabilities" },
+    { id: "progress", title: "Agree owners and start the first work package", done: r.counts.inProgress + r.counts.done > 0, tab: "roadmap" },
+    { id: "report", title: "Print the report for the hospital", done: false, tab: "report" },
+  ];
+  return { steps, complete: steps.slice(0, 4).every((s) => s.done) };
+}

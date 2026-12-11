@@ -7,7 +7,16 @@ test("primary use is a roadmap offering, with the six priority categories and th
   await page.getByTestId("ehds-offering-primary-use").getByRole("link", { name: /See the offering/ }).click();
   await page.waitForURL(/\/ehds\/primary-use$/);
   const p = page.getByTestId("primary-use");
-  await expect(p).toContainText("Roadmap offering: nothing on this page is available today.");
+  await expect(p).toContainText("Planned offering (roadmap): nothing on this page is available today.");
+  // One menu on every Primary use page, with the status said once in the header.
+  await expect(page.getByTestId("pu-status")).toHaveText("Planned offering (roadmap)");
+  await expect(page.getByTestId("pu-nav").getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+  // The example hospital's roadmap in plain sentences, and each category row opens its page.
+  await expect(page.getByTestId("roadmap-summary")).toContainText("1 of 6 priority categories is connected for exchange. Next date: 26 March 2029.");
+  await page.getByTestId("coverage-imaging").getByRole("link").click();
+  await page.waitForURL(/\/categories\/imaging$/);
+  await expect(page.getByTestId("pu-nav").getByRole("link", { name: "Other categories" })).toHaveAttribute("aria-current", "page");
+  await page.goBack();
   await expect(page.getByTestId("primary-use-categories").locator(".pu-cat")).toHaveCount(6);
   await expect(page.getByTestId("primary-use-categories")).toContainText("from 26 March 2029");
   await expect(page.getByTestId("primary-use-categories")).toContainText("from 26 March 2031");
@@ -60,7 +69,7 @@ test("category pages: Annex I verbatim, the ladder and the example hospital's wo
   // Only this category's work is listed.
   await expect(sample.getByTestId("pkg-supplier:ehr")).toHaveCount(0);
   // The patient summary page links to the walkthrough; unknown categories are not found.
-  await page.getByRole("link", { name: "Patient summary", exact: true }).click();
+  await page.locator(".pu-cat-tabs").getByRole("link", { name: "Patient summary", exact: true }).click();
   await page.getByTestId("category-example-link").getByRole("link").click();
   await page.waitForURL(/\/ehds\/primary-use\/patient-summary/);
   const res = await page.goto("/ehds/primary-use/categories/not-a-category");
@@ -137,6 +146,9 @@ test("the sample roadmap opens in one click and is view-only", async ({ page }) 
   await expect(page.getByTestId("supplier-table")).toContainText("EHR supplier (fictional)");
   // Capabilities: status from the YAML, view-only.
   await expect(page.getByTestId("roadmap-facts")).toContainText("2/14");
+  await expect(page.getByTestId("roadmap-summary")).toContainText("Biggest gap: imaging, not electronic in the Scanned imaging report archive");
+  await expect(page.getByTestId("getting-started")).toHaveCount(0);
+  await expect(page.getByTestId("pu-nav").getByRole("link", { name: "Integration roadmaps" })).toHaveAttribute("aria-current", "page");
   await page.getByTestId("roadmap-tab-capabilities").click();
   await expect(page.getByTestId("capability-summary")).toContainText("Yes 2");
   await expect(page.getByTestId("cap-restrictions")).toContainText("No");
@@ -167,6 +179,9 @@ test("a client roadmap: start from the hospital template, assess systems, track 
   await expect(page.getByTestId("roadmap-title")).toHaveText(client);
   // The hospital template holds every category, none assessed yet; a category can be marked as not applying.
   await expect(page.getByTestId("roadmap")).not.toContainText("Treatment centre");
+  // Getting started: nothing done yet; the summary says so plainly.
+  await expect(page.getByTestId("getting-started").locator("li[data-done=yes]")).toHaveCount(0);
+  await expect(page.getByTestId("roadmap-summary")).toContainText("Nothing is assessed yet.");
   await expect(page.getByTestId("roadmap-facts")).toContainText("0/6");
   await page.getByTestId("applies-form").getByLabel("e-Dispensations").uncheck();
   await page.getByTestId("applies-form").getByRole("button", { name: "Save" }).click();
@@ -220,6 +235,14 @@ test("a client roadmap: start from the hospital template, assess systems, track 
   await expect(page.getByTestId("roadmap-facts")).toContainText("1/14");
   await page.goto(`${url}?tab=roadmap`);
   await expect(page.getByTestId("pkg-cap:author-time")).toHaveCount(0);
+  // The capability step is not done until every capability is answered; the progress step is done.
+  await expect(page.getByTestId("start-capabilities")).toHaveAttribute("data-done", "no");
+  await expect(page.getByTestId("start-progress")).toHaveAttribute("data-done", "no");
+  await page.goto(`${url}?tab=roadmap`);
+  await page.getByTestId("progress-cap:restrictions-in-progress").click();
+  await page.waitForURL(/tab=roadmap/);
+  await expect(page.getByTestId("start-progress")).toHaveAttribute("data-done", "yes");
+  await expect(page.getByTestId("roadmap-summary")).toContainText("1 of 14 capabilities in place");
 
   // The printable report: coverage, capabilities, map, packages and cited text, never the internal notes.
   await page.goto(`${url}/report`);
@@ -276,6 +299,10 @@ test("patient summary walkthrough: sources to patient view, with review and line
   await page.getByTestId("ps-stage-patient").click();
   await expect(page.getByTestId("ps-patient")).toContainText("Your health summary");
   await expect(page.getByTestId("ps-patient").locator(".ps-phone")).not.toContainText("MED-");
+  // The last stage says where to go next: the other categories (same patient) or a roadmap.
+  const next = page.getByTestId("ps-what-next");
+  await expect(next.getByRole("link", { name: /other five categories/ })).toHaveAttribute("href", /\/categories\/e-prescriptions\?indication=/);
+  await expect(next.getByRole("link", { name: /integration roadmap/ })).toHaveAttribute("href", "/ehds/primary-use/sample");
 
   // Another indication.
   await page.getByTestId("ps-indication").selectOption("t2d");
@@ -290,10 +317,11 @@ test("the primary use run sheet and every slide view render", async ({ page }) =
   const text = await page.locator("main").innerText();
   expect(text).toContain("Primary use is on our roadmap");
   expect(text).not.toMatch(/\b(is|are) EHDS[- ]compliant\b/i);
-  for (const view of ["coverage", "roadmap", "categories", "capabilities", "map", "suppliers", "timeline"]) {
+  for (const view of ["coverage", "roadmap", "categories", "capabilities", "map", "suppliers", "timeline", "summary"]) {
     await page.goto(`/embed/primary-use?view=${view}`);
     await expect(page.getByTestId("embed-primary-use")).toBeVisible();
   }
+  await page.goto("/embed/primary-use?view=timeline");
   await expect(page.getByTestId("primary-use-timeline")).toContainText("26 March 2031");
   for (const category of ["e-prescriptions", "e-dispensations", "imaging", "test-results", "discharge-reports"]) {
     await page.goto(`/embed/category?category=${category}&indication=nsclc`);

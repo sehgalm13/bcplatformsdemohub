@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Logo } from "@/components/brand/Logo";
-import { integrationMap, supplierView } from "@demo-hub/content";
+import { integrationMap, roadmapSummary, supplierView } from "@demo-hub/content";
+import { RoadmapSummaryBox } from "@/components/primary-use/RoadmapSummary";
 import { CapabilityBoard } from "@/components/primary-use/CapabilityBoard";
 import { CoverageMatrix } from "@/components/primary-use/CoverageMatrix";
 import { IntegrationMap } from "@/components/primary-use/IntegrationMap";
@@ -39,7 +40,7 @@ export default async function RoadmapReport({ params }: { params: Promise<{ id: 
         <div className="rp-band">
           <Logo height={30} />
         </div>
-        <p className="eyebrow-hub">EHDS Primary use · Roadmap offering</p>
+        <p className="eyebrow-hub">EHDS Primary use · Planned offering (roadmap)</p>
         <h1>Primary-use integration roadmap</h1>
         <p className="rp-org">{r.account.name}</p>
         <p className="muted">
@@ -74,8 +75,9 @@ export default async function RoadmapReport({ params }: { params: Promise<{ id: 
             <dd>categories and capabilities still to assess</dd>
           </div>
         </dl>
+        <RoadmapSummaryBox summary={roadmapSummary(c, v, systems, v.notApplicable)} />
         <h3 className="eh-h3">Where each priority category stands</h3>
-        <CoverageMatrix coverage={v.coverage} systems={r.systems.map((s) => ({ key: s.key, name: s.name }))} levels={c.levels} />
+        <CoverageMatrix coverage={v.coverage} systems={r.systems.map((s) => ({ key: s.key, name: s.name }))} levels={c.levels} linkCategories={false} />
       </section>
       <section className="rp-section" data-testid="report-capabilities">
         <h2 className="eh-h2">What the hospital&apos;s systems support</h2>

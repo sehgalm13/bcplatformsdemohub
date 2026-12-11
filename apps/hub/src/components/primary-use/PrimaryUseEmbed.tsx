@@ -1,4 +1,5 @@
-import { integrationMap, sampleSystems, supplierView } from "@demo-hub/content";
+import { integrationMap, roadmapSummary, sampleSystems, supplierView } from "@demo-hub/content";
+import { RoadmapSummaryBox } from "./RoadmapSummary";
 import { fmtDate } from "@/components/ehds/RoadmapBoard";
 import { excerptMap, getEhds } from "@/lib/ehds";
 import { getPrimaryUse, sampleView } from "@/lib/primary-use";
@@ -25,6 +26,16 @@ export function PrimaryUseEmbed({ view }: { view: string }) {
           <span className="eh-sample-label">{c.sample.account}</span>
         </div>
         <RoadmapLanes lanes={v.lanes} content={c} refs={refs} compact limit={4} />
+      </div>
+    );
+  if (view === "summary")
+    return (
+      <div className="ehe pu-embed" data-testid="primary-use-summary">
+        <div className="ehe-head">
+          <span className="embed-title">The example hospital&apos;s roadmap, in plain words</span>
+          <span className="eh-sample-label">{c.sample.account}</span>
+        </div>
+        <RoadmapSummaryBox summary={roadmapSummary(c, v, sampleSystems(c))} compact />
       </div>
     );
   if (view === "capabilities")
@@ -89,7 +100,7 @@ export function PrimaryUseEmbed({ view }: { view: string }) {
         </span>
         <span className="eh-sample-label">{c.sample.account}</span>
       </div>
-      <CoverageMatrix coverage={v.coverage} systems={systems} levels={c.levels} compact />
+      <CoverageMatrix coverage={v.coverage} systems={systems} levels={c.levels} compact linkCategories={false} />
     </div>
   );
 }

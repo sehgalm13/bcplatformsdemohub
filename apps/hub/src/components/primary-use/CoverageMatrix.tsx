@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { CategoryCoverage, PrimaryUseContent } from "@demo-hub/content";
 import { fmtDate } from "@/components/ehds/RoadmapBoard";
 
@@ -31,11 +32,14 @@ export function CoverageMatrix({
   systems,
   levels,
   compact,
+  linkCategories = true,
 }: {
   coverage: CategoryCoverage[];
   systems: { key: string; name: string }[];
   levels: PrimaryUseContent["levels"];
   compact?: boolean;
+  /** Each category opens its page (off in slides and the printable report). */
+  linkCategories?: boolean;
 }) {
   const shown = systems.filter((s) => coverage.some((c) => c.holders.some((h) => h.key === s.key)));
   return (
@@ -59,7 +63,9 @@ export function CoverageMatrix({
           <tbody>
             {coverage.map((c) => (
               <tr key={c.id} className={c.applicable ? "" : "pu-na"} data-testid={`coverage-${c.id}`}>
-                <th scope="row">{compact ? c.short : c.name}</th>
+                <th scope="row">
+                  {linkCategories ? <Link href={`/ehds/primary-use/categories/${c.id}`}>{compact ? c.short : c.name}</Link> : compact ? c.short : c.name}
+                </th>
                 <td className="pu-due">{c.applicable ? fmtDate(c.due) : "Not applicable"}</td>
                 {shown.map((s) => {
                   const h = c.holders.find((x) => x.key === s.key);

@@ -41,7 +41,8 @@ offerings:
     summary: >-
       A planned offering for hospitals, with BC Platforms as systems
       integrator for the six priority categories. Nothing about it is available today; the hub
-      shows an integration roadmap tool and an illustrative patient summary walkthrough.
+      shows an integration roadmap tool, an illustrative patient summary walkthrough and synthetic
+      examples for the other five categories.
     href: /ehds/primary-use
     refs: [ehds-def-primary-use, ehds-a14-1, ehds-a105]
   - id: secondary-use

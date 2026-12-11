@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkPrimaryUse, findRepoRoot, integrationMap, integrationRoadmap, loadEhds, loadPrimaryUse, sampleSystems, supplierView, templateSystems, type RoadmapSystem } from "../src/index";
+import { checkPrimaryUse, findRepoRoot, gettingStarted, integrationMap, integrationRoadmap, loadEhds, loadPrimaryUse, roadmapSummary, sampleSystems, supplierView, templateSystems, type RoadmapSystem } from "../src/index";
 
 const root = findRepoRoot();
 const c = loadPrimaryUse(root);
@@ -117,4 +117,41 @@ test("suppliers: grouped, least settled first, with the categories still open", 
   assert.equal(ehr.status, "unknown");
   assert.equal(ehr.due, "2029-03-26");
   assert.ok(rows.every((r) => r.supplier.length > 0));
+});
+
+test("the roadmap summary reads the sample in plain sentences, from the numbers only", () => {
+  const sys = sampleSystems(c);
+  const r = integrationRoadmap(c, sys, [], c.sample.progress, c.sample.capabilities);
+  const s = roadmapSummary(c, r, sys);
+  assert.equal(s.headline, "1 of 6 priority categories is connected for exchange. Next date: 26 March 2029.");
+  const by = s.points[0];
+  assert.match(by, /^By 26 March 2029: Patient summary: electronic, local format in the Electronic health record \(1 system not assessed\); e-Dispensations: structured and coded in the Hospital pharmacy system\.$/);
+  assert.ok(s.points.some((p) => p.startsWith("Biggest gap: imaging, not electronic in the Scanned imaging report archive, due 26 March 2031.")));
+  assert.ok(s.points.some((p) => p.startsWith("2 of 14 capabilities in place, 6 partly, 1 not assessed. Not in place yet:")));
+  assert.ok(s.points.some((p) => /suppliers have not confirmed EHDS plans/.test(p) && p.includes("EHR supplier (fictional) for Patient summary and Discharge reports;")));
+  assert.match(s.points.at(-1)!, /^27 work packages to the Article 105 dates, 16 led by BC Platforms as integrator, 4 in progress\.$/);
+});
+
+test("the roadmap summary: nothing assessed, and everything connected", () => {
+  const t = templateSystems(c).map((s, i) => ({ key: `s${i}`, name: s.name, kind: s.kind, supplierStatus: "unknown" as const, levels: s.levels }));
+  const empty = roadmapSummary(c, integrationRoadmap(c, t, [], {}), t);
+  assert.equal(empty.headline, "Nothing is assessed yet.");
+  const done = t.map((s) => ({ ...s, supplierStatus: "confirmed" as const, levels: Object.fromEntries(Object.keys(s.levels).map((k) => [k, 3])) }));
+  const all = Object.fromEntries(c.capabilities.map((x) => [x.id, "yes"]));
+  const s = roadmapSummary(c, integrationRoadmap(c, done, [], {}, all), done);
+  assert.equal(s.headline, "All 6 applicable priority categories are connected for exchange.");
+  assert.deepEqual(s.points, ["14 of 14 capabilities in place.", "0 work packages to the Article 105 dates, 0 led by BC Platforms as integrator."]);
+});
+
+test("getting started ticks itself off; the report step is never ticked", () => {
+  const t = templateSystems(c).map((s, i) => ({ key: `s${i}`, name: s.name, kind: s.kind, supplierStatus: "unknown" as const, levels: s.levels }));
+  const g0 = gettingStarted(t, integrationRoadmap(c, t, [], {}));
+  assert.deepEqual(g0.steps.map((s) => s.done), [false, false, false, false, false]);
+  assert.equal(g0.complete, false);
+  const rated = t.map((s) => ({ ...s, supplier: "Supplier (fictional)", levels: Object.fromEntries(Object.keys(s.levels).map((k) => [k, 1])) }));
+  const all = Object.fromEntries(c.capabilities.map((x) => [x.id, "partly"]));
+  const r = integrationRoadmap(c, rated, [], { "code:s0": "in-progress" }, all);
+  const g = gettingStarted(rated, r);
+  assert.deepEqual(g.steps.map((s) => s.done), [true, true, true, true, false]);
+  assert.equal(g.complete, true);
 });

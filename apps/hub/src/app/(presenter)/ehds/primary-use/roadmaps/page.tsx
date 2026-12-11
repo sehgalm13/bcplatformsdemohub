@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PuNav } from "@/components/primary-use/PuNav";
 import { db } from "@/lib/db";
 import { ensureSampleRoadmap, getPrimaryUse, roadmapView } from "@/lib/primary-use";
 import { requirePresenter } from "@/lib/session";
@@ -22,9 +23,7 @@ export default async function RoadmapsPage({ searchParams }: { searchParams: Pro
   ]);
   return (
     <div className="eh pu" data-testid="roadmaps">
-      <p className="eyebrow-hub">
-        <Link href="/ehds">EHDS</Link> · <Link href="/ehds/primary-use">Primary use</Link> · Roadmap
-      </p>
+      <PuNav />
       <h1>Integration roadmaps</h1>
       <p className="eh-mode-strip eh-mode-sample" data-testid="sample-roadmap">
         <span>For a sales meeting, use the prefilled sample roadmap.</span>

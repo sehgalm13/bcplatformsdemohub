@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PuNav } from "@/components/primary-use/PuNav";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { RegRef, RegRefs } from "@/components/ehds/RegRef";
@@ -52,9 +53,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
 
   return (
     <div className="eh pu pu-category" data-testid="pu-category" data-category={x.id}>
-      <p className="eyebrow-hub">
-        <Link href="/ehds">EHDS</Link> · <Link href="/ehds/primary-use">Primary use</Link> · <span className="eh-st-roadmap-text">Roadmap</span>
-      </p>
+      <PuNav />
       <nav className="pu-cat-tabs" aria-label="Priority categories">
         {c.categories.map((k) => (
           <Link key={k.id} href={`/ehds/primary-use/categories/${k.id}`} aria-current={k.id === x.id ? "page" : undefined}>
@@ -66,7 +65,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
       <div className="pu-cat-sub">
         <span className="pu-due-chip">from {fmtDate(x.due)}</span> <RegRefs ids={[c.due_ref, "ehds-a14-1"]} map={refs} />
       </div>
-      <p className="eh-draft">Primary use is a roadmap offering: nothing on this page is available today.</p>
+      <p className="eh-draft">Primary use is a planned offering (roadmap): nothing on this page is available today.</p>
 
       <section className="pu-section">
         <h2 className="eh-h2">What Annex I says</h2>

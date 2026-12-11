@@ -1,7 +1,10 @@
 import Link from "next/link";
+import { PuNav } from "@/components/primary-use/PuNav";
 import { RegRef, RegRefs } from "@/components/ehds/RegRef";
 import { fmtDate } from "@/components/ehds/RoadmapBoard";
+import { roadmapSummary, sampleSystems } from "@demo-hub/content";
 import { CapabilityBoard } from "@/components/primary-use/CapabilityBoard";
+import { RoadmapSummaryBox } from "@/components/primary-use/RoadmapSummary";
 import { CoverageMatrix, LevelCell } from "@/components/primary-use/CoverageMatrix";
 import { PuTimeline } from "@/components/primary-use/Timeline";
 import { excerptMap, getEhds } from "@/lib/ehds";
@@ -35,11 +38,9 @@ export default async function PrimaryUsePage() {
 
   return (
     <div className="eh pu" data-testid="primary-use">
-      <p className="eyebrow-hub">
-        <Link href="/ehds">EHDS</Link> · Roadmap
-      </p>
+      <PuNav />
       <h1>{offering.name}</h1>
-      <p className="eh-draft">Roadmap offering: nothing on this page is available today.</p>
+      <p className="eh-draft">Planned offering (roadmap): nothing on this page is available today.</p>
       <p className="eh-lead">{c.offering.summary}</p>
       <div className="small">
         What primary use means: <RegRef e={refs["ehds-def-primary-use"]} /> · The six priority categories: <RegRef e={refs["ehds-a14-1"]} />
@@ -206,6 +207,7 @@ export default async function PrimaryUsePage() {
           <h2 className="eh-h2">Sample coverage</h2>
           <span className="eh-sample-label">{c.sample.account}</span>
         </div>
+        <RoadmapSummaryBox summary={roadmapSummary(c, v, sampleSystems(c))} compact />
         <CoverageMatrix coverage={v.coverage} systems={c.sample.systems.map((s) => ({ key: s.key, name: s.name }))} levels={c.levels} compact />
         <p className="small">
           {v.counts.packages} work packages, {v.counts.capabilities.yes} of {v.counts.capabilities.total} capabilities in place.{" "}
