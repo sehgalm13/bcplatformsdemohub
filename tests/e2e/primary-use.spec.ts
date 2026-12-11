@@ -105,6 +105,9 @@ test("category examples on the synthetic patient: sources, assembled items with 
   ]) {
     await page.goto(`/ehds/primary-use/categories/${cat}?indication=nsclc`);
     const x = page.getByTestId("category-example");
+    // The example comes right after the Annex I text, before the systems and the ladder.
+    const order = await page.locator("[data-testid=category-annex], [data-testid=category-example-section], [data-testid=category-ladder]").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
+    expect(order).toEqual(["category-annex", "category-example-section", "category-ladder"]);
     await expect(x).toHaveAttribute("data-example", example);
     await expect(page.getByTestId("category-example-section")).toContainText("not the European electronic health record exchange format");
     await expect(page.getByTestId("cx-checks").locator(".ps-check-flag")).toHaveCount(0);
@@ -317,6 +320,17 @@ test("patient summary walkthrough: sources to patient view, with review and line
   await page.getByTestId("ps-stage-patient").click();
   await expect(page.getByTestId("ps-patient")).toContainText("Your health summary");
   await expect(page.getByTestId("ps-patient").locator(".ps-phone")).not.toContainText("MED-");
+  // Presenter notes: off by default, what to say and point at per stage, remembered on reload.
+  await expect(page.getByTestId("ps-notes")).toHaveCount(0);
+  await page.getByTestId("ps-notes-toggle").click();
+  await expect(page.getByTestId("ps-notes")).toContainText("plain words, confirmed items only");
+  await page.reload();
+  await expect(page.getByTestId("ps-notes-toggle")).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("ps-stage-sources").click();
+  await expect(page.getByTestId("ps-notes")).toContainText("seven systems");
+  await page.getByTestId("ps-notes-toggle").click();
+  await expect(page.getByTestId("ps-notes")).toHaveCount(0);
+  await page.getByTestId("ps-stage-patient").click();
   // The last stage says where to go next: the other categories (same patient) or a roadmap.
   const next = page.getByTestId("ps-what-next");
   await expect(next.getByRole("link", { name: /other five categories/ })).toHaveAttribute("href", /\/categories\/e-prescriptions\?indication=/);

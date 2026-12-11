@@ -23,7 +23,19 @@ export const PatientSummarySchema = z
     framing: z.string().min(1),
     annex: id,
     refs: z.array(id).default([]),
-    stages: z.array(z.object({ id: z.enum(PS_STAGES), title: z.string().min(1), question: z.string().min(1), explain: z.string().min(1) }).strict()).length(7),
+    stages: z
+      .array(
+        z
+          .object({
+            id: z.enum(PS_STAGES),
+            title: z.string().min(1),
+            question: z.string().min(1),
+            explain: z.string().min(1),
+            notes: z.object({ say: z.string().min(1), point: z.array(z.string().min(1)).min(1) }).strict(),
+          })
+          .strict(),
+      )
+      .length(7),
     sections: z
       .array(
         z

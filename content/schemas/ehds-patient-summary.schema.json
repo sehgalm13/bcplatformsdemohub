@@ -48,13 +48,36 @@
           "explain": {
             "type": "string",
             "minLength": 1
+          },
+          "notes": {
+            "type": "object",
+            "properties": {
+              "say": {
+                "type": "string",
+                "minLength": 1
+              },
+              "point": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "required": [
+              "say",
+              "point"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
           "id",
           "title",
           "question",
-          "explain"
+          "explain",
+          "notes"
         ],
         "additionalProperties": false
       }

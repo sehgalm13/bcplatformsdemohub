@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { SyntheticLabel } from "@/components/charts/common";
 import { PuNav } from "./PuNav";
 import { RegRef } from "@/components/ehds/RegRef";
@@ -35,6 +35,14 @@ export function PatientSummaryWalkthrough({
   const [i, setI] = useState(Math.max(0, stages.findIndex((s) => s.id === initial)));
   const pending = useMemo(() => view.model.items.filter((x) => x.review), [view]);
   const [approved, setApproved] = useState<Set<string>>(() => new Set());
+  // Presenter notes: what to say and point at in each stage; the choice is remembered on this browser.
+  const [notesOn, setNotesOn] = useState(false);
+  useEffect(() => setNotesOn(localStorage.getItem("ps-notes") === "on"), []);
+  const toggleNotes = () =>
+    setNotesOn((on) => {
+      localStorage.setItem("ps-notes", on ? "off" : "on");
+      return !on;
+    });
   const stage = stages[i];
   // In slides the clinician's confirmations are taken as made from the check stage on.
   const effApproved = embed && stages.findIndex((s) => s.id === "check") <= i ? new Set(pending.map((x) => x.key)) : approved;
@@ -67,6 +75,9 @@ export function PatientSummaryWalkthrough({
           <h1>Patient summary service</h1>
         </div>
         <div className="ps-controls">
+          <button type="button" className="secondary ps-notes-toggle" aria-pressed={notesOn} onClick={toggleNotes} data-testid="ps-notes-toggle">
+            Presenter notes {notesOn ? "on" : "off"}
+          </button>
           <label className="ev-picker">
             Indication:{" "}
             <select value={view.indication.id} data-testid="ps-indication" onChange={(e) => go({ indication: e.target.value })}>
@@ -125,6 +136,18 @@ export function PatientSummaryWalkthrough({
           <h2>{stage.title}</h2>
           <p className="uf-q">{stage.question}</p>
           <p>{stage.explain}</p>
+          {notesOn && (
+            <div className="ps-notes" data-testid="ps-notes">
+              <p className="ps-notes-h">Say</p>
+              <p>&ldquo;{stage.notes.say}&rdquo;</p>
+              <p className="ps-notes-h">Point at</p>
+              <ul>
+                {stage.notes.point.map((x) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="pattern-controls">
             <button type="button" className="secondary" onClick={() => setI(i - 1)} disabled={i === 0}>
               ‹ Back

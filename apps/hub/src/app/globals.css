@@ -1668,3 +1668,9 @@ body:has(.eh) > main { max-width: 1280px; }
 .pu-brief dt { font-weight: 700; margin-bottom: 2px; }
 .pu-brief dd { margin: 0; }
 @media (max-width: 1000px) { .pu-brief dl { grid-template-columns: 1fr; } }
+/* Patient summary walkthrough: presenter notes */
+.ps-notes-toggle[aria-pressed="true"] { background: var(--bc-color-brand); color: var(--bc-chart-on-fill-light); border-color: var(--bc-color-brand); }
+.ps-notes { background: var(--bc-color-surface); border: 1px dashed var(--bc-color-brand); border-radius: var(--bc-radius-sm); padding: 8px 12px; margin: 8px 0; font-size: 0.92em; }
+.ps-notes p { margin: 2px 0 6px; }
+.ps-notes-h { font-size: 0.78em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--bc-color-brand); margin-bottom: 0 !important; }
+.ps-notes ul { margin: 0; padding-left: 1.1em; }

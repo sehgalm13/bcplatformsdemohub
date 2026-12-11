@@ -79,6 +79,39 @@ export default async function CategoryPage({ params, searchParams }: { params: P
         </div>
       </section>
 
+      {example && (
+        <section className="pu-section" data-testid="category-example-section">
+          <div className="pu-cx-head">
+            <h2 className="eh-h2">On a synthetic patient</h2>
+            <Suspense>
+              <IndicationPicker value={example.view.indication.id} options={example.view.indications} />
+            </Suspense>
+          </div>
+          <p className="small muted">{c.examples.framing}</p>
+          <p className="small">
+            {example.x.patient.pseudonym} at {example.x.patient.site}.{" "}
+            <Link href={`/ehds/primary-use/patient-summary?indication=${example.view.indication.id}`}>The same patient&apos;s summary →</Link>
+          </p>
+          <CategoryExample x={example.x} />
+        </section>
+      )}
+      {missing && <p className="issue-error">The synthetic extract is missing. Run: pnpm data:generate</p>}
+
+      {x.example === "patient-summary" && (
+        <section className="pu-section pu-example-callout" data-testid="category-example-link">
+          <h2 className="eh-h2">See it on a synthetic patient</h2>
+          <p>
+            The patient summary walkthrough takes one synthetic patient&apos;s records from a hospital&apos;s systems to the 18 sections of Annex I,
+            checked and reviewed.
+          </p>
+          <p>
+            <Link className="btn" href="/ehds/primary-use/patient-summary">
+              Open the patient summary walkthrough
+            </Link>
+          </p>
+        </section>
+      )}
+
       <div className="eh-two pu-section">
         <section>
           <h2 className="eh-h2">Where it usually sits in a hospital</h2>
@@ -141,39 +174,6 @@ export default async function CategoryPage({ params, searchParams }: { params: P
           ))}
         </ol>
       </section>
-
-      {example && (
-        <section className="pu-section" data-testid="category-example-section">
-          <div className="pu-cx-head">
-            <h2 className="eh-h2">On a synthetic patient</h2>
-            <Suspense>
-              <IndicationPicker value={example.view.indication.id} options={example.view.indications} />
-            </Suspense>
-          </div>
-          <p className="small muted">{c.examples.framing}</p>
-          <p className="small">
-            {example.x.patient.pseudonym} at {example.x.patient.site}.{" "}
-            <Link href={`/ehds/primary-use/patient-summary?indication=${example.view.indication.id}`}>The same patient&apos;s summary →</Link>
-          </p>
-          <CategoryExample x={example.x} />
-        </section>
-      )}
-      {missing && <p className="issue-error">The synthetic extract is missing. Run: pnpm data:generate</p>}
-
-      {x.example === "patient-summary" && (
-        <section className="pu-section pu-example-callout" data-testid="category-example-link">
-          <h2 className="eh-h2">See it on a synthetic patient</h2>
-          <p>
-            The patient summary walkthrough takes one synthetic patient&apos;s records from a hospital&apos;s systems to the 18 sections of Annex I,
-            checked and reviewed.
-          </p>
-          <p>
-            <Link className="btn" href="/ehds/primary-use/patient-summary">
-              Open the patient summary walkthrough
-            </Link>
-          </p>
-        </section>
-      )}
 
       <section className="eh-sample pu-section" data-testid="category-sample">
         <div className="eh-fig-head">
