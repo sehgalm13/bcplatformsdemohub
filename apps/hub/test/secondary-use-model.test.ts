@@ -69,6 +69,21 @@ test("timeliness reports the lag to the end of the extract", () => {
   assert.match(item(buildLabel(c, registry, same, maturity), "b", "Timeliness").value, /the end of the extract$/);
 });
 
+test("a dataset without a mortality registry link says so, without a gap", () => {
+  const els = buildLabel(c, outpatient, { ...facts, datasetId: "chronic-outpatient", mortalityLinked: null }, null);
+  assert.equal(item(els, "f", "Linked to the mortality registry").value, "No link");
+  assert.equal(item(els, "f", "Linked to the mortality registry").status, "ok");
+  assert.equal(item(els, "f", "Merged sources").value, `${outpatient.sources.length} sources linked by patient`);
+});
+
+test("only the kinds of data a dataset holds are listed, and the scope reads as a sentence", () => {
+  assert.deepEqual(outpatient.data_types, ["diagnoses", "medications", "labs"]);
+  assert.equal(outpatient.mortality_link, false);
+  const two = { ...facts, byIndication: [{ id: "t2d", name: "Type 2 diabetes", n: 600 }, { id: "ra", name: "Rheumatoid arthritis", n: 450 }] };
+  const d = datasetDescription(c, outpatient, two, {});
+  assert.match(d.fields.find((f) => f.id === "scope")!.value, /type 2 diabetes or rheumatoid arthritis, diagnosed/);
+});
+
 test("an unmapped dataset flags its data model and dictionary; no maturity means not assessed", () => {
   const els = buildLabel(c, outpatient, { ...facts, datasetId: "chronic-outpatient" }, null);
   assert.equal(item(els, "a", "Data model").status, "flag");

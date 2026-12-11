@@ -80,7 +80,7 @@ view: payoff
 
 **If asked:**
 - *Who decides on the application?* The health data access body each Member State designates. BC Platforms does not act as one.
-- *What fees apply?* Health data access bodies may charge fees (Article 62(1)). We do not show amounts; your country sets them.
+- *What fees apply?* Health data access bodies may charge fees (Article 62(1)). We do not show amounts; we will confirm in writing for your country.
 
 **Next:** Everything starts with being found. For IT, that means the catalogue entry and its label.
 -->

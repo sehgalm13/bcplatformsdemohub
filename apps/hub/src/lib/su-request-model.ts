@@ -81,8 +81,13 @@ export function requestWalkthrough(c: SecondaryUseContent, rows: StudyRow[], met
   const persons = [...rows].sort((a, b) => a.personId - b.personId);
   const delivered = persons.filter((r) => !optedOut(r.personId, rate));
 
-  // Three example rows before and after preparation: the first delivered patients by pseudonym.
-  const sample = [...delivered].sort((a, b) => pseudonym(a.personId).localeCompare(pseudonym(b.personId))).slice(0, 3);
+  // Three example rows before and after preparation: by pseudonym, the first patient who died, the
+  // first known to be alive and the first without linked mortality data (so all three values show).
+  const byPseudonym = [...delivered].sort((a, b) => pseudonym(a.personId).localeCompare(pseudonym(b.personId)));
+  const pick = [byPseudonym.find((r) => r.died === true), byPseudonym.find((r) => r.died === false), byPseudonym.find((r) => r.died === null)].filter(
+    (r): r is StudyRow => !!r,
+  );
+  const sample = [...pick, ...byPseudonym.filter((r) => !pick.includes(r))].slice(0, 3);
   const tName = (id: string) => meta.treatments.find((t) => t.id === id)?.name ?? id;
   const bm = (r: StudyRow) =>
     meta.biomarkers
@@ -91,7 +96,7 @@ export function requestWalkthrough(c: SecondaryUseContent, rows: StudyRow[], met
         return v === null || v === undefined ? `${b.name} not tested` : `${b.name} ${v ? b.labels.positive : b.labels.negative}`;
       })
       .join("; ");
-  const vital = (r: StudyRow) => (r.died === null ? "Unknown (no link)" : r.died ? "Yes" : "No");
+  const vital = (r: StudyRow) => (r.died === null ? "Not known (no mortality link)" : r.died ? "Yes" : "No");
   const before = [
     { label: "Hospital number", values: sample.map((r) => hospitalNumber(r.personId)) },
     { label: "Year of birth", values: sample.map((r) => String(r.yearOfBirth)) },

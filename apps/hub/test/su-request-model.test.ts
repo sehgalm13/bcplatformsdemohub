@@ -50,6 +50,8 @@ test("pseudonymised rows drop identifiers and coarsen dates and ages", () => {
   assert.ok(w.after[0].values.every((v) => /^P-[0-9A-F]{6}$/.test(v)));
   assert.ok(w.after.find((r) => r.label === "Month of diagnosis")!.values.every((v) => /^[A-Z][a-z]{2} \d{4}$/.test(v)));
   assert.equal(w.before[0].values.length, 3);
+  // The three example rows show each vital status once: died, alive and not known.
+  assert.deepEqual([...w.after.find((r) => r.label === "Died")!.values].sort(), ["No", "Not known (no mortality link)", "Yes"]);
   assert.match(hospitalNumber(1), /^H\d{7}$/);
   assert.notEqual(pseudonym(1), pseudonym(2));
   assert.equal(ageBand(64), "60 to 69");

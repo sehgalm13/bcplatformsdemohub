@@ -108,19 +108,34 @@ export default async function SecondaryUsePage({ searchParams }: { searchParams:
 
       {tab === "needs" && (
         <section className="pu-section" data-testid="su-needs">
-          <h2 className="eh-h2">What the hospital will need, step by step</h2>
-          <p className="muted">The hospital&apos;s side of each step. Each describes practice; open the citation for the text itself.</p>
-          <ol className="su-duties">
-            {c.workflow.map((s) => (
-              <li key={s.id}>
-                <h3>{s.title}</h3>
-                <p>
-                  <Gloss text={s.hospital} g={g} />
+          <h2 className="eh-h2">What the hospital will need</h2>
+          <p className="muted">
+            Questions to answer before the first permit, for the two steps where the hospital acts. Each is about practice; open the citation for the text itself.
+          </p>
+          {c.needs.map((n) => {
+            const st = c.workflow.find((w) => w.id === n.step)!;
+            return (
+              <div key={n.step} className="su-needs-step" data-testid={`su-needs-${n.step}`}>
+                <h3>
+                  Step {c.workflow.indexOf(st) + 1}: {st.title}
+                </h3>
+                <p className="small muted">
+                  <Gloss text={st.hospital} g={g} />
                 </p>
-                <RegRefs ids={s.refs} map={refs} />
-              </li>
-            ))}
-          </ol>
+                <ul className="su-needs-list">
+                  {n.questions.map((q) => (
+                    <li key={q.q}>
+                      <span>
+                        <Gloss text={q.q} g={g} />
+                      </span>
+                      <RegRefs ids={q.refs} map={refs} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+          <p className="small muted">{c.needs_note}</p>
           <h3 className="eh-h3">The quality and utility label, element by element</h3>
           <ul className="su-label-how">
             {c.catalogue.label.map((l) => (

@@ -92,16 +92,16 @@ export async function catalogueFor(): Promise<CatalogueView> {
         UNION ALL SELECT drug_concept_id FROM drug_exposure WHERE person_id IN (SELECT person_id FROM ids)
         UNION ALL SELECT procedure_concept_id FROM procedure_occurrence WHERE person_id IN (SELECT person_id FROM ids))`);
     const byInd = await querySynthetic(`SELECT indication AS id, count(DISTINCT person_id) AS n FROM (${cohort}) GROUP BY indication ORDER BY n DESC`);
-    const oncology = ds.indications.every((i) => cfg.indications.find((x) => x.id === i)?.area === "Oncology");
-    const completeness = [
-      { id: "diagnoses", label: "Diagnoses", share: num(a.dg) },
-      ...(oncology ? [{ id: "stage", label: "Stage", share: num(a.st) }] : []),
-      { id: "medications", label: "Medicines", share: num(a.md) },
-      { id: "labs", label: "Laboratory results", share: num(a.lb) },
-      { id: "outcomes", label: "Outcomes", share: num(a.oc) },
-      { id: "genomics", label: "Genomics", share: num(a.gn) },
-      { id: "imaging", label: "Imaging", share: num(a.im) },
-    ];
+    const shares: Record<string, { label: string; share: number }> = {
+      diagnoses: { label: "Diagnoses", share: num(a.dg) },
+      stage: { label: "Stage", share: num(a.st) },
+      medications: { label: "Medicines", share: num(a.md) },
+      labs: { label: "Laboratory results", share: num(a.lb) },
+      genomics: { label: "Genomics", share: num(a.gn) },
+      imaging: { label: "Imaging", share: num(a.im) },
+    };
+    // Completeness only for the kinds of data the dataset holds (content/ehds/secondary-use.yaml).
+    const completeness = ds.data_types.map((t) => ({ id: t, ...shares[t] }));
     facts[ds.id] = {
       datasetId: ds.id,
       patients: num(a.n),
@@ -121,7 +121,7 @@ export async function catalogueFor(): Promise<CatalogueView> {
       invalidAges: num(a.bad_age),
       outsideObservation: num(b.outside),
       afterDeath: num(b.after_death),
-      mortalityLinked: num(a.oc),
+      mortalityLinked: ds.mortality_link ? num(a.oc) : null,
       tables: tables.map((t) => ({ table: String(t.t), rows: num(t.n) })),
       concepts: num(cc.n),
       byIndication: byInd.map((r) => ({ id: String(r.id), name: cfg.indications.find((i) => i.id === r.id)?.name ?? String(r.id), n: num(r.n) })),
@@ -132,7 +132,7 @@ export async function catalogueFor(): Promise<CatalogueView> {
   const q = ehds.demo.answers["int-quality"];
   const level = q?.maturity ?? null;
   const maturity = level
-    ? { level, name: ehds.model.maturity.find((s) => s.level === level)?.name ?? "", source: "EHDS Readiness Assessment, data quality question (fictional sample)" }
+    ? { level, name: ehds.model.maturity.find((s) => s.level === level)?.name ?? "", source: "EHDS Readiness Assessment of this fictional hospital (data quality question)" }
     : null;
   const refs = excerptMap(ehds);
   cached = {

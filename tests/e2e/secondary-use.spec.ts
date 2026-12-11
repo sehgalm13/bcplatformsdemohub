@@ -16,6 +16,14 @@ test("secondary use is a roadmap offering with roles, eight steps and four tabs"
   await page.getByTestId("su-step-decide").locator("summary", { hasText: "Article 68(4)" }).click();
   await expect(page.locator("details[open] blockquote").first()).toContainText("within three months of receiving a complete health data access application");
 
+  // Each step says what it means for the hospital and for the researcher, numbered 1 to 8.
+  await expect(page.getByTestId("su-step-find")).toContainText("Hospital");
+  await expect(page.getByTestId("su-step-find")).toContainText("Searches the catalogue");
+  await expect(page.getByTestId("su-step-ready").locator(".su-step-n")).toHaveText("1");
+  await page.getByTestId("su-tab-needs").click();
+  await expect(page.getByTestId("su-needs-ready").locator("li")).toHaveCount(5);
+  await expect(page.getByTestId("su-needs-deliver")).toContainText("opted out");
+
   await page.getByTestId("su-tab-work").click();
   await expect(page.getByTestId("su-phases").locator("[data-testid^=su-phase-]")).toHaveCount(5);
   await expect(page.getByTestId("su-product")).toContainText("BC Unify");
@@ -31,6 +39,10 @@ test("dataset catalogue: hospital entries with gaps, the label, and the research
   // The example hospital is a synthetic site in an EU member state.
   await expect(page.getByTestId("su-catalogue-framing")).not.toContainText(/Japan|United States|United Kingdom/);
   await expect(page.getByTestId("entry-missing")).toHaveCount(3);
+  // The outpatient records hold diagnoses, medicines and laboratory results only, with no mortality link.
+  await page.getByTestId("entry-chronic-outpatient").click();
+  await expect(page.getByTestId("quality-label").getByTestId("label-b")).not.toContainText("Genomics");
+  await expect(page.getByTestId("quality-label").getByTestId("label-f")).toContainText("No link");
   await page.getByTestId("entry-cancer-registry").click();
   await page.waitForURL(/dataset=cancer-registry/);
   const label = page.getByTestId("quality-label");
@@ -112,11 +124,17 @@ test("request to result: the statistics-only route gives counts only, never data
   await signIn(page);
   await page.goto("/ehds/secondary-use/request?step=deliver&route=statistics");
   await expect(page.getByTestId("su-after")).toHaveCount(0);
-  await expect(page.getByTestId("panel-deliver")).toContainText("never sees these rows");
+  await expect(page.getByTestId("panel-deliver")).toContainText("never sees the prepared data");
   await page.getByTestId("su-go-check").click();
   await expect(page.getByTestId("su-go-access")).toContainText("Produce the answer");
   await expect(page.getByTestId("su-counts")).toBeVisible();
   await expect(page.getByTestId("su-survival")).toHaveCount(0);
   await expect(page.getByTestId("su-clock").locator("li")).toHaveCount(4);
   await expect(page.getByTestId("su-clock")).toContainText("4 June 2031");
+  // The researcher receives no data on this route; the study is the counts, and only a permit holder informs the access body.
+  await page.goto("/ehds/secondary-use/request?step=deliver&route=statistics&lens=researcher");
+  await expect(page.getByTestId("panel-deliver").locator("h3")).toHaveText("What the hospital prepares");
+  await page.getByTestId("su-go-publish").click();
+  await expect(page.getByTestId("su-ack")).toContainText("Patients by stage and first-line treatment");
+  await expect(page.getByTestId("panel-publish")).not.toContainText("informs the health data access body");
 });

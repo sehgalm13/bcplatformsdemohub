@@ -46,7 +46,7 @@ export async function SecondaryUseEmbed({ view, step, route, lens }: { view: str
         <div className="ehe-head">
           <span className="embed-title">Eight steps from being found to a published result</span>
         </div>
-        <WorkflowStrip c={c} refs={refs} view={ln} g={g} compact />
+        <WorkflowStrip c={c} refs={refs} g={g} compact />
         {foot}
       </div>
     );
@@ -113,7 +113,7 @@ export async function SecondaryUseEmbed({ view, step, route, lens }: { view: str
           <SyntheticLabel />
         </div>
         <DeadlineClock timeline={timeline} step="" route={rt} refs={refs} />
-        <WorkflowStrip c={c} refs={refs} view={ln} g={g} compact />
+        <WorkflowStrip c={c} refs={refs} g={g} compact />
         {foot}
       </div>
     );
@@ -125,7 +125,7 @@ export async function SecondaryUseEmbed({ view, step, route, lens }: { view: str
     <div className="ehe su-embed su-embed-step" data-testid="su-embed-step" data-step={s.id} data-route={rt}>
       <div className="ehe-head">
         <span className="embed-title">
-          Step {steps.indexOf(s)}: {s.title}
+          Step {steps.indexOf(s) + 1}: {s.title}
           {rt === "statistics" ? " (statistics only)" : ""}
         </span>
         <SyntheticLabel />

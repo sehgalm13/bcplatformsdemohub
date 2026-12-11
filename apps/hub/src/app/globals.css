@@ -1843,3 +1843,9 @@ html[data-su-notes="on"] .su-notes { display: block; }
 .su-embed .su-dl { font-size: 12.5px; gap: 2px 10px; }
 .su-embed .su-permit { margin: 0; padding: 6px 10px; }
 .su-embed .su-log td { font-size: 12px; }
+.su-step-line { display: block; }
+.su-step-who { display: block; font-size: 0.75em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--bc-color-muted); }
+.su-needs-step { margin: var(--bc-space-3) 0; }
+.su-needs-step h3 { margin: 0 0 2px; }
+.su-needs-list { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 6px; }
+.su-needs-list li { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; padding: 6px 10px; background: var(--bc-color-paper); border: 1px solid var(--bc-color-border); border-radius: var(--bc-radius-sm); }

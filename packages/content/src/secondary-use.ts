@@ -48,6 +48,10 @@ export const SecondaryUseSchema = z
       )
       .length(8),
     workflow_note: z.object({ text, refs: z.array(id).min(1) }).strict(),
+    needs: z
+      .array(z.object({ step: id, questions: z.array(z.object({ q: text, refs: z.array(id).min(1) }).strict()).min(1) }).strict())
+      .min(1),
+    needs_note: text,
     enablement: z
       .array(
         z
@@ -84,6 +88,8 @@ export const SecondaryUseSchema = z
                 sources: z.array(text).min(1),
                 model: text,
                 mapped: z.boolean(),
+                data_types: z.array(z.enum(["diagnoses", "stage", "medications", "labs", "genomics", "imaging"])).min(1),
+                mortality_link: z.boolean(),
                 conditions: text,
                 declared: z.object({ refresh: text, provision: text }).strict(),
               })
@@ -110,7 +116,9 @@ export const SecondaryUseSchema = z
         opt_out_scenario: z.number().min(0).lt(0.5),
         statistics: z
           .object({
+            title: text,
             text,
+            variables: z.array(text).min(1),
             refs: z.array(id).min(1),
             steps: z.record(
               id,
@@ -165,6 +173,12 @@ export function checkSecondaryUse(c: SecondaryUseContent, regulation: EhdsRegula
     if (s.limit) cite(`Step ${s.id} limit`, [s.limit.ref]);
   }
   cite("workflow_note", c.workflow_note.refs);
+  for (const n of c.needs) {
+    const st = c.workflow.find((s) => s.id === n.step);
+    if (!st) err(`needs: unknown step ${n.step}`);
+    else if (!st.who.includes("hospital")) err(`needs: the hospital does not act at step ${n.step}`);
+    for (const q of n.questions) cite(`needs ${n.step}`, q.refs);
+  }
   for (const d of dup(c.enablement.map((p) => p.id))) err(`Duplicate enablement phase ${d}`);
   if (c.catalogue.label.map((l) => l.point).join("") !== "abcdef") err("catalogue.label must list Article 78(3) points a to f in order");
   const known = new Set(indications);

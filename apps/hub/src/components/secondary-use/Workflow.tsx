@@ -6,19 +6,17 @@ import { ROLE_NAME } from "@/lib/secondary-use";
 
 /**
  * The end-to-end workflow as a strip of steps: who acts, what it means for the hospital or the
- * researcher (`view`), and the legal time limit where the cited text sets one.
+ * researcher, and the legal time limit where the cited text sets one.
  */
 export function WorkflowStrip({
   c,
   refs,
-  view = "hospital",
   g,
   compact = false,
   current,
 }: {
   c: SecondaryUseContent;
   refs: Record<string, Excerpt>;
-  view?: "hospital" | "researcher";
   g?: GlossEntry[];
   compact?: boolean;
   current?: string;
@@ -27,7 +25,7 @@ export function WorkflowStrip({
     <ol className={`su-flow${compact ? " su-flow-compact" : ""}`} data-testid="su-workflow">
       {c.workflow.map((s, i) => (
         <li key={s.id} className={`su-step${s.id === current ? " su-step-current" : ""}`} data-testid={`su-step-${s.id}`}>
-          <span className="su-step-n">{i}</span>
+          <span className="su-step-n">{i + 1}</span>
           <strong>{s.title}</strong>
           <span className="su-who">
             {s.who.map((w) => (
@@ -37,9 +35,16 @@ export function WorkflowStrip({
             ))}
           </span>
           {!compact && (
-            <p>
-              <Gloss text={view === "hospital" ? s.hospital : s.researcher} g={g} />
-            </p>
+            <>
+              <p className="su-step-line">
+                <span className="su-step-who">Hospital</span>
+                <Gloss text={s.hospital} g={g} />
+              </p>
+              <p className="su-step-line">
+                <span className="su-step-who">Researcher</span>
+                <Gloss text={s.researcher} g={g} />
+              </p>
+            </>
           )}
           {s.limit && (
             <span className="su-limit">

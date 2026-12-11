@@ -81,7 +81,7 @@ export default async function RequestPage({ searchParams }: { searchParams: Prom
         <div className="uf-glance-side">
           <span className="uf-glance-label">The study</span>
           <span>
-            <strong>{c.request.title}</strong>
+            <strong>{route === "statistics" ? c.request.statistics.title : c.request.title}</strong>
           </span>
         </div>
         <span className="uf-glance-arrow" aria-hidden="true">
@@ -103,7 +103,7 @@ export default async function RequestPage({ searchParams }: { searchParams: Prom
         {steps.map((s, k) => (
           <li key={s.id} className={k === i ? "active" : k < i ? "done" : ""}>
             <Link href={href({ step: s.id })} aria-current={k === i ? "step" : undefined} data-testid={`su-go-${s.id}`}>
-              <span className="uf-n">{k < i ? "✓" : k}</span> {s.title}
+              <span className="uf-n">{k < i ? "✓" : k + 1}</span> {s.title}
             </Link>
           </li>
         ))}
@@ -112,7 +112,7 @@ export default async function RequestPage({ searchParams }: { searchParams: Prom
       <div className="uf-grid">
         <aside className="card uf-stage" aria-live="polite">
           <p className="uf-stage-n">
-            Step {i} of {steps.length - 1}
+            Step {i + 1} of {steps.length}
           </p>
           <h2>{step.title}</h2>
           <span className="su-who">

@@ -224,6 +224,12 @@ export function RequestStepPanel({
   timeline: TimelineStep[];
 }) {
   const ds = c.catalogue.datasets.find((d) => d.id === c.request.dataset)!;
+  // What the hospital prepares: the permit's variables, or only what the statistics need.
+  const vars =
+    route === "statistics"
+      ? { requested: c.request.statistics.variables, left_out: ["All other data: the answer is counts only"] }
+      : c.request.variables;
+  const title = route === "statistics" ? c.request.statistics.title : c.request.title;
   const date = (id: string) => timeline.find((t) => t.id === id);
   const gaps = label
     .flatMap((e) => e.items)
@@ -409,9 +415,9 @@ export function RequestStepPanel({
             </div>
             <p className="small">
               <strong>Requested:</strong>{" "}
-              {c.request.variables.requested.join(", ")}.{" "}
+              {vars.requested.join(", ")}.{" "}
               <strong>Left out:</strong>{" "}
-              {c.request.variables.left_out.join(", ")}.
+              {vars.left_out.join(", ")}.
             </p>
             <table
               className="data-table su-rows"
@@ -465,9 +471,9 @@ export function RequestStepPanel({
       return (
         <div data-testid="panel-deliver">
           <h3>
-            {lens === "hospital"
-              ? "What the hospital prepares"
-              : "What the researcher will receive"}
+            {lens === "researcher" && route === "permit"
+              ? "What the researcher will receive"
+              : "What the hospital prepares"}
           </h3>
           <div className="su-funnel" data-testid="su-funnel">
             <div>
@@ -491,15 +497,14 @@ export function RequestStepPanel({
             </div>
           </div>
           <div className="su-p small muted">
-            The opt-out share is a scenario for this demo, not a figure; it
-            depends on each country.{" "}
+            The opt-out share is a scenario for this demo, not a figure.{" "}
             <RegRefs ids={["ehds-a71-1", "ehds-a71-3"]} map={refs} />
           </div>
           <div className="su-two">
             <div>
-              <h4>Requested ({c.request.variables.requested.length})</h4>
+              <h4>Requested ({vars.requested.length})</h4>
               <ul className="small">
-                {c.request.variables.requested.map((v) => (
+                {vars.requested.map((v) => (
                   <li key={v}>{v}</li>
                 ))}
               </ul>
@@ -507,7 +512,7 @@ export function RequestStepPanel({
             <div>
               <h4>Left out</h4>
               <ul className="small muted" data-testid="su-left-out">
-                {c.request.variables.left_out.map((v) => (
+                {vars.left_out.map((v) => (
                   <li key={v}>{v}</li>
                 ))}
               </ul>
@@ -566,7 +571,7 @@ export function RequestStepPanel({
           )}
           {route === "statistics" && (
             <div className="su-p small">
-              On this route the researcher never sees these rows.{" "}
+              On this route the researcher never sees the prepared data.{" "}
               <RegRef e={refs["ehds-a69-1"]} />
             </div>
           )}
@@ -717,15 +722,17 @@ export function RequestStepPanel({
         <div data-testid="panel-publish">
           <h3>Published, with the source acknowledged</h3>
           <blockquote className="su-ack" data-testid="su-ack">
-            {c.request.title}. {c.request.researcher}.{" "}
+            {title}. {c.request.researcher}.{" "}
             {c.request.publication.acknowledgement}
           </blockquote>
           <ul className="small">
             <li>Anonymous data only.</li>
-            <li>
-              The researcher informs the health data access body, which can
-              publish the information on its website.
-            </li>
+            {route === "permit" && (
+              <li>
+                The researcher informs the health data access body that issued
+                the permit, which can publish the information on its website.
+              </li>
+            )}
             {d?.latest && (
               <li>
                 Published by <strong>{fmtDate(d.latest)}</strong> at the latest

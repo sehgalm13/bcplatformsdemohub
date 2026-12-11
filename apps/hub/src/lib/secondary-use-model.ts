@@ -23,8 +23,8 @@ export interface DatasetFacts {
   invalidAges: number;
   outsideObservation: number;
   afterDeath: number;
-  /** Share of patients linked to the mortality registry. */
-  mortalityLinked: number;
+  /** Share of patients linked to the mortality registry; null where the dataset has no such link. */
+  mortalityLinked: number | null;
   tables: { table: string; rows: number }[];
   concepts: number;
   byIndication: { id: string; name: string; n: number }[];
@@ -71,7 +71,7 @@ export function buildLabel(
     ]),
     el("b", [
       ...f.completeness.map((x) => ({ label: `Completeness: ${x.label}`, value: pct(x.share), status: (x.share < flagBelow ? "flag" : "ok") as LabelStatus })),
-      { label: "Uniqueness", value: f.duplicates === 0 ? "No duplicate patients" : `${fmtCount(f.duplicates)} duplicate patients`, status: zero(f.duplicates) },
+      { label: "Uniqueness", value: f.duplicates === 0 ? "No duplicate records" : `${fmtCount(f.duplicates)} duplicate records`, status: zero(f.duplicates) },
       { label: "Validity", value: f.invalidAges + f.outsideObservation === 0 ? "Ages and dates within range" : `${fmtCount(f.invalidAges + f.outsideObservation)} records out of range`, status: zero(f.invalidAges + f.outsideObservation) },
       { label: "Consistency", value: f.afterDeath === 0 ? "No diagnosis after death" : `${fmtCount(f.afterDeath)} diagnoses after death`, status: zero(f.afterDeath) },
       { label: "Timeliness", value: lag === 0 ? `Latest record ${monthName(f.period.to)}, the end of the extract` : `Latest record ${monthName(f.period.to)}; ${lag} ${lag === 1 ? "month" : "months"} before the end of the extract`, status: "ok" },
@@ -81,7 +81,7 @@ export function buildLabel(
       maturity
         ? { label: "Quality management maturity", value: `${maturity.level} ${maturity.name}`, status: maturity.level >= 3 ? "ok" : "flag" }
         : { label: "Quality management maturity", value: "Not assessed", status: "not-assessed" },
-      { label: "Source", value: maturity?.source ?? "EHDS Readiness Assessment", status: "declared" },
+      { label: "Source", value: maturity?.source ?? "EHDS Readiness Assessment", status: "ok" },
     ]),
     el("d", [
       { label: "Period", value: `${monthName(f.period.from)} to ${monthName(f.period.to)}`, status: "ok" },
@@ -95,7 +95,9 @@ export function buildLabel(
       { label: "Time to provide data after a permit", value: ds.declared.provision, status: "declared" },
     ]),
     el("f", [
-      { label: "Linked to the mortality registry", value: pct(f.mortalityLinked), status: f.mortalityLinked < flagBelow ? "flag" : "ok" },
+      f.mortalityLinked === null
+        ? { label: "Linked to the mortality registry", value: "No link", status: "ok" }
+        : { label: "Linked to the mortality registry", value: `${pct(f.mortalityLinked)} of patients`, status: f.mortalityLinked < flagBelow ? "flag" : "ok" },
       { label: "Merged sources", value: ds.sources.length > 1 ? `${ds.sources.length} sources linked by patient` : "One source", status: "ok" },
     ]),
   ];
@@ -107,17 +109,19 @@ export interface DatasetDescription {
 }
 
 /** The description Article 77(1) asks for: source, scope, main characteristics, nature, conditions. */
+const listWith = (xs: string[], word: "and" | "or") => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${word} ${xs[xs.length - 1]}`);
+
 export function datasetDescription(c: SecondaryUseContent, ds: Dataset, f: DatasetFacts, categoryNames: Record<string, string>): DatasetDescription {
   const cats = ds.categories.map((p) => `(${p}) ${categoryNames[p] ?? ""}`.trim());
   const fields: DatasetDescription["fields"] = [
     { id: "source", label: "Source", value: `${c.catalogue.hospital}: ${ds.sources.join(", ")}` },
-    { id: "scope", label: "Scope", value: `${fmtCount(f.patients)} patients with ${f.byIndication.map((i) => i.name.toLowerCase()).join(", ")}, diagnosed ${monthName(f.period.from)} to ${monthName(f.period.to)}` },
+    { id: "scope", label: "Scope", value: `${fmtCount(f.patients)} patients with ${listWith(f.byIndication.map((i) => i.name.toLowerCase()), "or")}, diagnosed ${monthName(f.period.from)} to ${monthName(f.period.to)}` },
     {
       id: "characteristics",
       label: "Main characteristics",
-      value: `${f.completeness.map((x) => x.label.toLowerCase()).join(", ")}; follow-up ${f.meanFollowUpMonths.toFixed(1)} months on average`,
+      value: `${listWith(f.completeness.map((x) => x.label.toLowerCase()), "and")}${f.mortalityLinked === null ? "" : ", linked to the mortality registry"}; follow-up ${f.meanFollowUpMonths.toFixed(1)} months on average`,
     },
-    { id: "nature", label: "Nature", value: `Pseudonymised patient-level records. ${ds.model}. Categories in Article 51(1): ${cats.join("; ")}` },
+    { id: "nature", label: "Nature", value: `Patient-level records. ${ds.model}. Categories in Article 51(1): ${cats.join("; ")}` },
     { id: "conditions", label: "Conditions for making the data available", value: ds.conditions },
   ];
   // Illustrative machine-readable view: not the format the catalogue will use.

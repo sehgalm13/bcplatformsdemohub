@@ -105,6 +105,8 @@ if (secondaryUse && ehds) {
       ...secondaryUse.workflow.flatMap((s) => [s.hospital, s.researcher]),
       ...secondaryUse.enablement.flatMap((p) => [p.text, ...p.activities, ...p.deliverables, p.roles.bc, p.roles.client, p.done_when]),
       ...secondaryUse.product.planned.map((p) => p.text),
+      ...secondaryUse.needs.flatMap((n) => n.questions.map((q) => q.q)),
+      secondaryUse.needs_note,
       ...secondaryUse.request.application.map((a) => a.text),
       ...secondaryUse.request.permit_checks.map((a) => a.text),
       ...Object.values(secondaryUse.request.statistics.steps).flatMap((s) => [s.hospital, s.researcher]),

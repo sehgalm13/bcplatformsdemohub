@@ -75,7 +75,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
         <section className="pu-section" data-testid="su-hospital-entry">
           <h2 className="eh-h2">Your entries in the national catalogue</h2>
           <p className="muted">
-            <Gloss text="Each dataset the hospital describes for the national catalogue, with its quality and utility label. Datasets not yet described cannot be found by researchers." g={g} />
+            <Gloss text="Each dataset the hospital describes for the national catalogue, with the quality and utility label the hospital applies to it. Datasets not yet described cannot be found by researchers." g={g} />
           </p>
           <div className="su-cards">
             {datasets.map((d) => (
@@ -174,6 +174,9 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
                   ))}
                 </tbody>
               </table>
+              {open.f.byIndication.reduce((a, i) => a + i.n, 0) > open.f.patients && (
+                <p className="small muted">A patient with more than one of these diagnoses is counted under each, so the rows add up to more than {fmtCount(open.f.patients)}.</p>
+              )}
               <details className="su-machine">
                 <summary>Machine-readable view (illustrative)</summary>
                 <pre data-testid="su-machine">{JSON.stringify(open.description.machine, null, 2)}</pre>
@@ -183,7 +186,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
           <h3 className="eh-h3">Data quality and utility label</h3>
           <QualityLabel elements={open.label} />
           <div className="small muted">
-            Elements: <RegRef e={refs["ehds-a78-3"]} /> · Applied by the hospital: <RegRef e={refs["ehds-a78-1"]} /> · The label&apos;s visual design is set by implementing acts; this
+            Elements: <RegRef e={refs["ehds-a78-3"]} /> · When a label is applied: <RegRef e={refs["ehds-a78-1"]} /> <RegRef e={refs["ehds-a78-2"]} /> · The label&apos;s visual design is set by implementing acts; this
             layout is illustrative: <RegRef e={refs["ehds-a78-6"]} />
           </div>
           <p className="small">

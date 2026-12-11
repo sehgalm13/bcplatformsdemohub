@@ -81,7 +81,7 @@ agenda:
         - q: "Who decides on the application?"
           a: "The health data access body each Member State designates. BC Platforms does not act as one."
         - q: "What fees apply?"
-          a: "Health data access bodies may charge fees (Article 62(1)). We do not show amounts; your country sets them."
+          a: "Health data access bodies may charge fees (Article 62(1)). We do not show amounts; we will confirm in writing for your country."
       transition: "Everything starts with being found. For IT, that means the catalogue entry and its label."
 
   - id: catalogue

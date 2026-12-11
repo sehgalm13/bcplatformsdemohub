@@ -243,6 +243,54 @@
       ],
       "additionalProperties": false
     },
+    "needs": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "questions": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "refs": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9-]+$"
+                  }
+                }
+              },
+              "required": [
+                "q",
+                "refs"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "step",
+          "questions"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "needs_note": {
+      "type": "string",
+      "minLength": 1
+    },
     "enablement": {
       "minItems": 1,
       "type": "array",
@@ -429,6 +477,24 @@
               "mapped": {
                 "type": "boolean"
               },
+              "data_types": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "diagnoses",
+                    "stage",
+                    "medications",
+                    "labs",
+                    "genomics",
+                    "imaging"
+                  ]
+                }
+              },
+              "mortality_link": {
+                "type": "boolean"
+              },
               "conditions": {
                 "type": "string",
                 "minLength": 1
@@ -460,6 +526,8 @@
               "sources",
               "model",
               "mapped",
+              "data_types",
+              "mortality_link",
               "conditions",
               "declared"
             ],
@@ -669,9 +737,21 @@
         "statistics": {
           "type": "object",
           "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
             "text": {
               "type": "string",
               "minLength": 1
+            },
+            "variables": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
             },
             "refs": {
               "minItems": 1,
@@ -733,7 +813,9 @@
             }
           },
           "required": [
+            "title",
             "text",
+            "variables",
             "refs",
             "steps"
           ],
@@ -938,6 +1020,8 @@
     "timeline",
     "workflow",
     "workflow_note",
+    "needs",
+    "needs_note",
     "enablement",
     "product",
     "catalogue",
