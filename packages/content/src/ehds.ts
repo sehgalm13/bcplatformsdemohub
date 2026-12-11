@@ -163,6 +163,8 @@ export const DemoEngagementSchema = z
     domain_notes: z.record(id, z.object({ client_summary: z.string().min(1), internal_notes: z.string().default("") }).strict()).default({}),
     pre_responses: z.array(z.object({ role: id, answers: z.record(id, id), comment: z.string().max(500).default("") }).strict()).default([]),
     activities_done_through_week: z.number().int().min(0).max(5),
+    // Expert overrides of a recommendation's roadmap horizon (question id -> now / next / later).
+    horizon_overrides: z.record(id, z.enum(["now", "next", "later"])).default({}),
   })
   .strict();
 export type DemoEngagement = z.infer<typeof DemoEngagementSchema>;
@@ -250,6 +252,7 @@ export function checkEhds(c: EhdsContent): Issue[] {
   const qIds = new Set(qs.map((q) => q.id));
   for (const q of qs) if (!demo.answers[q.id]) err("demo-engagement.yaml", `Missing answer for ${q.id}`);
   for (const k of Object.keys(demo.answers)) if (!qIds.has(k)) err("demo-engagement.yaml", `Answer for unknown question ${k}`);
+  for (const k of Object.keys(demo.horizon_overrides)) if (!qIds.has(k)) err("demo-engagement.yaml", `Horizon override for unknown question ${k}`);
   for (const k of Object.keys(demo.targets)) if (!domainIds.has(k)) err("demo-engagement.yaml", `Target for unknown domain ${k}`);
   for (const k of Object.keys(demo.domain_notes)) if (!domainIds.has(k)) err("demo-engagement.yaml", `Note for unknown domain ${k}`);
   const roles = new Set(m.respondent_roles.map((r) => r.id));

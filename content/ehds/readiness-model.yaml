@@ -81,7 +81,7 @@ domains:
         text: Is there a named executive owner for EHDS readiness, with a mandate and a budget?
         plain: Someone in our organisation is named as responsible for EHDS readiness, with a mandate and a budget.
         evidence: Appointment or governance charter; steering group terms of reference and minutes.
-        recommendation: Name an executive owner and a cross-functional steering group (data protection, legal, IT, data management, research, clinical) with a mandate and budget for EHDS readiness.
+        recommendation: Make sure an executive owner and a cross-functional steering group (data protection, legal, IT, data management, research, clinical) have a written mandate and budget for EHDS readiness, and review progress each quarter.
         pre: true
       - id: gov-roles
         text: Has the organisation established which EHDS roles apply to it (for example health data holder, healthcare provider) and documented the duties that follow?
@@ -129,7 +129,7 @@ domains:
         text: Is there a process to check dataset descriptions at least once a year?
         plain: We check our dataset descriptions at least once a year.
         evidence: Review calendar, owner and the last review record.
-        recommendation: Set an annual review of every dataset description, with an owner and a record of each review.
+        recommendation: Give each dataset description an owner and an annual review, starting with the descriptions that exist, and record each review.
         refs: [ehds-a60-3]
       - id: inv-metadata
         text: Are data dictionaries and metadata kept up to date in a machine-readable form?
@@ -170,7 +170,7 @@ domains:
         text: Are requests, decisions and deliveries recorded so that they can be audited?
         plain: We keep records of each request, decision and delivery.
         evidence: Request log with decisions, dates and delivery records.
-        recommendation: Keep an auditable log of every request, decision and delivery, linked to the dataset descriptions.
+        recommendation: Keep an auditable log of every request, decision and delivery, linked to the dataset descriptions, and review it regularly.
         refs: [ehds-a74-1]
 
   - id: secure-processing
@@ -191,7 +191,7 @@ domains:
       - id: spe-logging
         text: Are access and activity in research environments logged, and are the logs kept and reviewable?
         plain: Access to our research environments is logged and the logs are kept.
-        evidence: Logging configuration; retention settings; a sample review.
+        evidence: Logging configuration; retention settings; a spot-check of the logs.
         recommendation: Log access and activity in research environments, keep the logs for at least the period in Article 73(1), point (e), and review them.
         refs: [ehds-a73-1]
       - id: spe-output
@@ -252,8 +252,8 @@ domains:
       - id: prv-optout
         text: When data are prepared for secondary use, can the organisation exclude data of people who have opted out?
         plain: We could leave out the data of people who have opted out of secondary use.
-        evidence: Opt-out data flow design; a test of exclusion in a sample extraction.
-        recommendation: Design how opt-out status reaches data preparation and test exclusion on a sample extraction.
+        evidence: Opt-out data flow design; a tested exclusion in a trial extraction.
+        recommendation: Design how opt-out status reaches data preparation, and test the exclusion on a trial extraction.
         refs: [ehds-a71-1, ehds-a71-3]
         pre: true
       - id: prv-anon
@@ -359,7 +359,7 @@ domains:
         text: Are AI use cases prioritised by value, feasibility and risk?
         plain: We choose AI projects by value, feasibility and risk.
         evidence: Prioritisation criteria and the latest ranking.
-        recommendation: Agree prioritisation criteria for AI use cases (value, feasibility, risk) and rank the register.
+        recommendation: Agree prioritisation criteria for AI use cases (value, feasibility, risk) and use them to rank the use cases collected so far.
       - id: ai-uc-ehds
         text: Has the organisation considered AI uses that could draw on health data available for secondary use?
         plain: We have thought about AI projects that could use health data made available for research.

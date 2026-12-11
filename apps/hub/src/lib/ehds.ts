@@ -37,7 +37,7 @@ export function demoResults(c: EhdsContent) {
   const domains = domainResults(c.model, answers, c.demo.pre_responses, c.demo.targets);
   return {
     domains,
-    gaps: gapRegister(c.model, answers, c.demo.targets),
+    gaps: gapRegister(c.model, answers, c.demo.targets, c.demo.horizon_overrides),
     ehdsScore: groupScore(domains, "ehds"),
     aiScore: groupScore(domains, "ai"),
     respondents: c.demo.pre_responses.length,

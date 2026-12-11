@@ -155,6 +155,11 @@ test("the EHDS readiness deck shows the sample engagement: results, evidence and
   await page.goto("/decks/ehds-readiness/8");
   await expect(page.frameLocator('iframe[src*="/embed/readiness"][src*="view=weeks"]').getByTestId("readiness-weeks")).toContainText("Week 5");
   await expect(page.getByRole("link", { name: /Open in hub/ })).toHaveAttribute("href", "/ehds/readiness");
+  // Appendix: "Your hospital" is a synthetic site in an EU member state, never Japan.
+  await page.goto("/decks/ehds-readiness/13");
+  const ev = page.frameLocator('iframe[src*="/embed/evidence"]');
+  await expect(ev.getByText(/Your hospital/).first()).toBeVisible({ timeout: 20000 });
+  await expect(ev.locator("body")).not.toContainText("Japan");
 });
 
 test("the EHDS primary use deck: a patient summary payoff, coverage for IT, capabilities for the DPO, and a discharge report", async ({ page }) => {

@@ -34,7 +34,7 @@ export default async function EngagementsPage({ searchParams }: { searchParams: 
         <p className="eh-mode-strip eh-mode-sample" data-testid="sample-engagement">
           <span>For a sales meeting, use the prefilled sample: {sample.account.name}.</span>
           <Link href="/ehds/sample" data-testid="open-sample">
-            Open the sample engagement →
+            Open it →
           </Link>
         </p>
       )}

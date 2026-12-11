@@ -136,6 +136,9 @@ test("the roadmap summary: nothing assessed, and everything connected", () => {
   const t = templateSystems(c).map((s, i) => ({ key: `s${i}`, name: s.name, kind: s.kind, supplierStatus: "unknown" as const, levels: s.levels }));
   const empty = roadmapSummary(c, integrationRoadmap(c, t, [], {}), t);
   assert.equal(empty.headline, "Nothing is assessed yet.");
+  // The printed report gives no instructions meant for the presenter.
+  const client = roadmapSummary(c, integrationRoadmap(c, t, [], {}), t, [], "client");
+  assert.ok(client.points.every((p) => !/tab/i.test(p)));
   const done = t.map((s) => ({ ...s, supplierStatus: "confirmed" as const, levels: Object.fromEntries(Object.keys(s.levels).map((k) => [k, 3])) }));
   const all = Object.fromEntries(c.capabilities.map((x) => [x.id, "yes"]));
   const s = roadmapSummary(c, integrationRoadmap(c, done, [], {}, all), done);

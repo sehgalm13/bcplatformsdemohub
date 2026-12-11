@@ -3,7 +3,7 @@ theme: default
 title: Meeting the primary-use dates with the systems you already have
 generated_from: content/storylines/ehds-primary-use.yaml
 prospect: Example City Hospital (fictional)
-situation: Example City Hospital runs an electronic health record, a laboratory system, an imaging system, a pharmacy system and several departmental systems. Patient summaries, electronic prescriptions and electronic dispensations must be ready for the dates in Article 105, and imaging, results and discharge reports follow. IT does not know where each category stands across its systems, clinicians worry about a summary built from letters and free text, and the data protection officer wants to know what patients will see and what leaves the hospital.
+situation: Example City Hospital runs an electronic health record, laboratory, imaging, pharmacy and departmental systems. The Article 105 dates start in 2029 with patient summaries and prescriptions. IT does not know where each category stands, clinicians distrust summaries built from free text, and the data protection officer asks what patients will see.
 priorities:
   - Know what it takes to meet the 2029 and 2031 dates across our systems
   - A patient summary that clinicians can trust
@@ -114,7 +114,7 @@ view: coverage
 **If asked:**
 - *How long would it take to close these gaps?* We do not estimate before the roadmap is built with your team. We will confirm in writing.
 - *Which suppliers do you integrate with?* We will confirm in writing.
-- *Do you certify EHR systems?* No. The obligations for EHR systems sit with their manufacturers. We help you hold suppliers to the dates.
+- *Do you certify EHR systems?* No. BC Platforms does not certify EHR systems; the rules for EHR systems are in Chapter III of the Regulation. The roadmap helps you hold suppliers to the dates.
 
 **Next:** For clinicians, the question is whether the summary can be trusted.
 -->
@@ -176,7 +176,7 @@ view: capabilities
 **Ask:** Which of these has your data protection officer already looked at?
 
 **If asked:**
-- *Does BC Platforms run the patients' access service?* No. Access services are national, regional or local services, see Article 4(1). The roadmap covers what the hospital's systems would feed into them.
+- *Does BC Platforms run the patients' access service?* Not in this offering. Access services are national, regional or local services (Article 4(1)); the roadmap covers what the hospital's systems would feed into them.
 - *Is a restriction visible to our clinicians?* Open the citation for Article 8 and Article 11(5): the hub quotes the text, it does not interpret it. How your systems would handle it is part of the roadmap.
 - *Who decides the rules for restrictions in our country?* We will confirm in writing for your country.
 
@@ -473,13 +473,14 @@ heading: What travels out, and what comes back
 eyebrow: Appendix
 pattern: federated-analysis
 you: true
+chart_query: indication=nsclc&countries=FI,EE,ES,DE,FR,IT,SE,DK,NL
 ---
 
 <p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="evidence" :query="'pattern=' + ($frontmatter.pattern ?? 'federated-query') + ($frontmatter.you ? '&you=1' : '')" height="390px" />
+<HubChart chart="evidence" :query="'pattern=' + ($frontmatter.pattern ?? 'federated-query') + ($frontmatter.you ? '&you=1' : '') + ($frontmatter.chart_query ? '&' + $frontmatter.chart_query : '')" height="390px" />
 
 <!--
 Only if asked what an analysis returns. Computed live on synthetic data; only aggregate tables leave.

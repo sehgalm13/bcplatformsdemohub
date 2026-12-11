@@ -504,7 +504,14 @@ export interface RoadmapSummary {
  * stands, the biggest gap, capabilities, suppliers and the work. Written from the numbers by a
  * fixed template; nothing is estimated.
  */
-export function roadmapSummary(c: PrimaryUseContent, r: IntegrationRoadmap, systems: RoadmapSystem[], notApplicable: string[] = []): RoadmapSummary {
+export function roadmapSummary(
+  c: PrimaryUseContent,
+  r: IntegrationRoadmap,
+  systems: RoadmapSystem[],
+  notApplicable: string[] = [],
+  /** "client": for the printed report, without instructions for the presenter. */
+  audience: "presenter" | "client" = "presenter",
+): RoadmapSummary {
   const lvName = (n: number) => c.levels.find((l) => l.level === n)!.name.toLowerCase();
   const app = r.coverage.filter((x) => x.applicable);
   const caps = r.counts.capabilities;
@@ -512,7 +519,10 @@ export function roadmapSummary(c: PrimaryUseContent, r: IntegrationRoadmap, syst
   if (nothing)
     return {
       headline: "Nothing is assessed yet.",
-      points: ["Start on the Systems tab: record each system's supplier and rate the categories it holds.", "Then answer the capabilities, and the roadmap fills in."],
+      points:
+        audience === "client"
+          ? ["The roadmap fills in as each system and capability is assessed with the hospital's team."]
+          : ["Start on the Systems tab: record each system's supplier and rate the categories it holds.", "Then answer the capabilities, and the roadmap fills in."],
     };
 
   const describe = (x: CategoryCoverage) => {

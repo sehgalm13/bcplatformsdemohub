@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Logo } from "@/components/brand/Logo";
+import { fmtDate } from "@/components/ehds/RoadmapBoard";
 import { integrationMap, roadmapSummary, supplierView } from "@demo-hub/content";
 import { RoadmapSummaryBox } from "@/components/primary-use/RoadmapSummary";
 import { CapabilityBoard } from "@/components/primary-use/CapabilityBoard";
@@ -44,7 +45,7 @@ export default async function RoadmapReport({ params }: { params: Promise<{ id: 
         <h1>Primary-use integration roadmap</h1>
         <p className="rp-org">{r.account.name}</p>
         <p className="muted">
-          For a hospital · prepared with {r.lead} · {new Date().toISOString().slice(0, 10)}
+          For a hospital · prepared with {r.lead} · {fmtDate(new Date().toISOString().slice(0, 10))}
         </p>
       </section>
       <section className="rp-section">
@@ -75,7 +76,7 @@ export default async function RoadmapReport({ params }: { params: Promise<{ id: 
             <dd>categories and capabilities still to assess</dd>
           </div>
         </dl>
-        <RoadmapSummaryBox summary={roadmapSummary(c, v, systems, v.notApplicable)} />
+        <RoadmapSummaryBox summary={roadmapSummary(c, v, systems, v.notApplicable, "client")} />
         <h3 className="eh-h3">Where each priority category stands</h3>
         <CoverageMatrix coverage={v.coverage} systems={r.systems.map((s) => ({ key: s.key, name: s.name }))} levels={c.levels} linkCategories={false} />
       </section>

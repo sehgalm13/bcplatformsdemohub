@@ -272,6 +272,7 @@ test("a client roadmap: start from the hospital template, assess systems, track 
   // The printable report: coverage, capabilities, map, packages and cited text, never the internal notes.
   await page.goto(`${url}/report`);
   await expect(page.getByTestId("report-capabilities")).toContainText("Restrictions patients set");
+  expect(await page.getByTestId("roadmap-report").innerText()).not.toContain("Systems tab");
   await expect(page.getByTestId("report-map").getByTestId("integration-map")).toBeVisible();
   await expect(page.getByTestId("roadmap-report")).toContainText(client);
   await expect(page.getByTestId("roadmap-citations")).toContainText("Annex I, point 1");
@@ -290,6 +291,8 @@ test("patient summary walkthrough: sources to patient view, with review and line
   await page.waitForURL(/\/ehds\/primary-use\/patient-summary/);
   const w = page.getByTestId("patient-summary");
   await expect(page.getByTestId("ps-glance")).toContainText("In: one hospital");
+  // The EHDS is an EU regulation: the synthetic hospital is in an EU member state.
+  await expect(page.getByTestId("ps-glance")).toContainText(/SYNTHETIC SITE (FI|EE|ES|DE|FR|IT|SE|DK|NL)-\d/i);
   await expect(page.getByText("Treatment centre")).toHaveCount(0);
   await expect(page.getByTestId("ps-framing")).toContainText("not the European electronic health record exchange format");
   await expect(page.getByTestId("ps-glance")).toContainText("Illustrative (synthetic data)");

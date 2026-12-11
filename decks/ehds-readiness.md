@@ -3,9 +3,9 @@ theme: default
 title: Where you stand on EHDS, and what to do first
 generated_from: content/storylines/ehds-readiness.yaml
 prospect: Example University Hospital (fictional)
-situation: Example University Hospital holds electronic health data that researchers ask for more every year, so it expects to be a health data holder under the EHDS Regulation. Requests are handled case by case. The data protection officer does not yet know how opt-out will work, IT runs a research environment that has never been audited against the regulation, and the board wants a clear view of where the hospital stands and what to do first, without slowing research or new work on AI.
+situation: Example University Hospital expects to be a health data holder under the EHDS Regulation. Research requests grow every year and are handled case by case. Opt-out is not designed yet, and the research environment has never been audited against the regulation. The board wants to know where the hospital stands and what to do first.
 priorities:
-  - A clear view of where we stand against the EHDS Regulation, and what to do first
+  - Where we stand against the EHDS Regulation, and what to do first
   - Opt-out and data protection for secondary use
   - A secure processing environment that IT can run and audit
   - Value for research and AI, not only compliance
@@ -112,7 +112,7 @@ domain: privacy
 **Ask:** How would opt-out status reach the people who prepare data in your hospital today?
 
 **If asked:**
-- *How should we implement opt-out?* That is what the assessment works out with you. The recommendation in the model is to design how opt-out status reaches data preparation and to test exclusion on a sample extraction.
+- *How should we implement opt-out?* That is what the assessment works out with you. The recommendation in the model is to design how opt-out status reaches data preparation, and to test the exclusion on a trial extraction.
 - *Which national opt-out rules apply to us?* We do not give legal conclusions. We will confirm in writing, together with your legal team.
 - *Do you see patient data during the assessment?* The assessment works from documents, interviews and workshops. We will confirm in writing any data access, and we would agree it with you first.
 
@@ -314,7 +314,7 @@ Only if asked why now. Each date cites its article; the AI Act date is marked se
 ---
 layout: default
 class: ehds
-heading: The phased roadmap, sample hospital
+heading: The phased roadmap, in three horizons
 eyebrow: Appendix
 view: roadmap
 ---
@@ -375,13 +375,14 @@ heading: What travels out, and what comes back
 eyebrow: Appendix
 pattern: federated-analysis
 you: true
+chart_query: indication=nsclc&countries=FI,EE,ES,DE,FR,IT,SE,DK,NL
 ---
 
 <p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="evidence" :query="'pattern=' + ($frontmatter.pattern ?? 'federated-query') + ($frontmatter.you ? '&you=1' : '')" height="390px" />
+<HubChart chart="evidence" :query="'pattern=' + ($frontmatter.pattern ?? 'federated-query') + ($frontmatter.you ? '&you=1' : '') + ($frontmatter.chart_query ? '&' + $frontmatter.chart_query : '')" height="390px" />
 
 <!--
 Only if asked what an analysis returns. Computed live on synthetic data; only aggregate tables leave.

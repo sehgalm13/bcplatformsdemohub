@@ -23,6 +23,7 @@ export const PatientSummarySchema = z
     framing: z.string().min(1),
     annex: id,
     refs: z.array(id).default([]),
+    countries: z.array(z.string().regex(/^[A-Z]{2}$/)).min(1),
     stages: z
       .array(
         z

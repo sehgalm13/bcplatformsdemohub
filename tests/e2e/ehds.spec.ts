@@ -39,7 +39,7 @@ test("a BC expert runs a readiness engagement: create, track weeks, score a doma
   // Results: the gap becomes a recommendation; the horizon can be overridden.
   await page.getByTestId("engagement-tab-results").click();
   const gaps = page.getByTestId("gap-register");
-  await expect(gaps).toContainText("Name an executive owner");
+  await expect(gaps).toContainText("Make sure an executive owner");
   await expect(gaps.locator("tbody tr")).toHaveCount(1);
   await gaps.getByLabel("Horizon").selectOption("later");
   await gaps.getByRole("button", { name: "Set" }).click();
@@ -67,6 +67,15 @@ test("the sample engagement is complete, and only admins can reset it", async ({
   await page.waitForURL(/\/ehds\/engagements\/[a-z0-9]+$/);
   await expect(page.getByTestId("engagement")).toContainText("44/44");
   await expect(page.getByRole("button", { name: "Reset the sample engagement" })).toHaveCount(0);
+  // View-only, so the hub and the slides always show the same results.
+  await expect(page.locator("[data-testid^=act-]").first()).toBeDisabled();
+  await page.getByTestId("engagement-tab-scoring").click();
+  await expect(page.getByTestId("view-only")).toBeVisible();
+  await expect(page.getByTestId("save-domain")).toBeDisabled();
+  await page.getByTestId("engagement-tab-results").click();
+  await expect(page.getByTestId("gap-register").getByRole("button", { name: "Set" }).first()).toBeDisabled();
+  // An expert override: AI literacy (AI Act Article 4) already applies, so it starts now.
+  await expect(page.getByTestId("gap-register").locator("tr", { hasText: "AI literacy measures" }).getByLabel("Horizon")).toHaveValue("now");
 
   const ctx = await browser.newContext();
   const admin = await ctx.newPage();

@@ -116,3 +116,9 @@ pre_responses:
     answers: { gov-owner: in-place, gov-roles: in-progress, inv-sources: in-progress, inv-description: in-progress, req-process: in-progress, req-timeline: in-progress, spe-access: in-place, spe-output: in-progress, int-standards: in-place, int-quality: in-progress, prv-optout: planned, prv-anon: in-progress, pri-registration: in-place, pri-access: in-progress, op-capacity: planned, ai-uc-list: in-progress, ai-data-access: in-progress, ai-gov-inventory: planned, ai-skills-literacy: planned }
   - role: clinical
     answers: { gov-owner: in-progress, gov-roles: dont-know, inv-sources: dont-know, inv-description: dont-know, req-process: dont-know, req-timeline: dont-know, spe-access: in-progress, spe-output: dont-know, int-standards: dont-know, int-quality: dont-know, prv-optout: dont-know, prv-anon: dont-know, pri-registration: in-place, pri-access: in-progress, op-capacity: planned, ai-uc-list: in-progress, ai-data-access: dont-know, ai-gov-inventory: not-started, ai-skills-literacy: not-started }
+
+# Expert overrides of the roadmap horizon, as an expert would set them in the Results tab.
+# AI literacy (AI Act Article 4, Chapter I) has applied since 2 February 2025 (Article 113), so it
+# starts now even though its domain weight would place it later.
+horizon_overrides:
+  ai-skills-literacy: now

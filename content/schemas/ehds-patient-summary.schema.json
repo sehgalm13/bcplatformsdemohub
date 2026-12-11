@@ -18,6 +18,14 @@
         "pattern": "^[a-z0-9-]+$"
       }
     },
+    "countries": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z]{2}$"
+      }
+    },
     "stages": {
       "minItems": 7,
       "maxItems": 7,
@@ -568,6 +576,7 @@
   "required": [
     "framing",
     "annex",
+    "countries",
     "stages",
     "sections",
     "systems",

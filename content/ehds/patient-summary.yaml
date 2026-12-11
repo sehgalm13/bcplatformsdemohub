@@ -18,6 +18,9 @@ framing: >-
   sections listed in Annex I, coded, checked, reviewed and made available. It is not a product
   interface, and the output is not the European electronic health record exchange format.
 annex: ehds-annex1-ps
+# The EHDS is an EU regulation: the hospital is a synthetic site in an EU member state.
+# These are the EU member states in the synthetic extract (not GB, US or JP).
+countries: [FI, EE, ES, DE, FR, IT, SE, DK, NL]
 refs: [ehds-a14-1, ehds-a15-1, ehds-a15-4, ehds-a23-3, ehds-a3-1]
 
 # `notes`: what a presenter says and points at in each stage (shown with "Presenter notes" on).

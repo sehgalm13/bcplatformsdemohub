@@ -16,12 +16,10 @@ kind: offering
 audience:
   prospect: Example City Hospital (fictional)
   situation: >-
-    Example City Hospital runs an electronic health record, a laboratory system, an imaging
-    system, a pharmacy system and several departmental systems. Patient summaries, electronic
-    prescriptions and electronic dispensations must be ready for the dates in Article 105, and
-    imaging, results and discharge reports follow. IT does not know where each category stands
-    across its systems, clinicians worry about a summary built from letters and free text, and
-    the data protection officer wants to know what patients will see and what leaves the hospital.
+    Example City Hospital runs an electronic health record, laboratory, imaging, pharmacy and
+    departmental systems. The Article 105 dates start in 2029 with patient summaries and
+    prescriptions. IT does not know where each category stands, clinicians distrust summaries
+    built from free text, and the data protection officer asks what patients will see.
   countries: []
   priorities:
     - Know what it takes to meet the 2029 and 2031 dates across our systems
@@ -114,7 +112,7 @@ agenda:
         - q: "Which suppliers do you integrate with?"
           a: "We will confirm in writing."
         - q: "Do you certify EHR systems?"
-          a: "No. The obligations for EHR systems sit with their manufacturers. We help you hold suppliers to the dates."
+          a: "No. BC Platforms does not certify EHR systems; the rules for EHR systems are in Chapter III of the Regulation. The roadmap helps you hold suppliers to the dates."
       transition: "For clinicians, the question is whether the summary can be trusted."
 
   - id: assemble
@@ -166,7 +164,7 @@ agenda:
       ask: "Which of these has your data protection officer already looked at?"
       if_asked:
         - q: "Does BC Platforms run the patients' access service?"
-          a: "No. Access services are national, regional or local services, see Article 4(1). The roadmap covers what the hospital's systems would feed into them."
+          a: "Not in this offering. Access services are national, regional or local services (Article 4(1)); the roadmap covers what the hospital's systems would feed into them."
         - q: "Is a restriction visible to our clinicians?"
           a: "Open the citation for Article 8 and Article 11(5): the hub quotes the text, it does not interpret it. How your systems would handle it is part of the roadmap."
         - q: "Who decides the rules for restrictions in our country?"
@@ -352,6 +350,7 @@ agenda:
     slide:
       pattern: federated-analysis
       you: true
+      chart_query: indication=nsclc&countries=FI,EE,ES,DE,FR,IT,SE,DK,NL
     talk_track: Only if asked what an analysis returns. Computed live on synthetic data; only aggregate tables leave.
 
 next_step:

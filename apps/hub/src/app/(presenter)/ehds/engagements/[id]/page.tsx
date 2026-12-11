@@ -100,7 +100,11 @@ export default async function EngagementPage({ params, searchParams }: { params:
           Saved.
         </p>
       )}
-      {q.error && <p className="issue-error">That change was not saved: please check the values.</p>}
+      {q.error && (
+        <p className="issue-error">
+          {q.error === "sample" ? "This engagement is view-only: it stays as it is for demos." : "That change was not saved: please check the values."}
+        </p>
+      )}
 
       <nav className="ct-tabs" aria-label="Engagement">
         {TABS.map((t) => (
@@ -177,7 +181,7 @@ export default async function EngagementPage({ params, searchParams }: { params:
                           <input type="hidden" name="id" value={e.id} />
                           <input type="hidden" name="activityId" value={a.id} />
                           {(["todo", "done", "skipped"] as const).map((s) => (
-                            <button key={s} type="submit" name="status" value={s} className={st === s ? "on" : ""} aria-pressed={st === s} data-testid={`act-${a.id}-${s}`}>
+                            <button key={s} type="submit" name="status" value={s} className={st === s ? "on" : ""} aria-pressed={st === s} disabled={!!e.demoKey} data-testid={`act-${a.id}-${s}`}>
                               {s === "todo" ? "To do" : s === "done" ? "Done" : "Skip"}
                             </button>
                           ))}
@@ -234,7 +238,7 @@ export default async function EngagementPage({ params, searchParams }: { params:
                       <form action={setHorizon} className="eh-horizon-form">
                         <input type="hidden" name="id" value={e.id} />
                         <input type="hidden" name="questionId" value={g.questionId} />
-                        <select name="horizon" defaultValue={r.overrides[g.questionId] ?? ""} aria-label="Horizon">
+                        <select name="horizon" defaultValue={r.overrides[g.questionId] ?? ""} aria-label="Horizon" disabled={!!e.demoKey}>
                           <option value="">Auto ({c.model.horizons.find((h) => h.id === g.horizon)?.label})</option>
                           {c.model.horizons.map((h) => (
                             <option key={h.id} value={h.id}>
@@ -242,7 +246,7 @@ export default async function EngagementPage({ params, searchParams }: { params:
                             </option>
                           ))}
                         </select>
-                        <button type="submit" className="secondary">
+                        <button type="submit" className="secondary" disabled={!!e.demoKey}>
                           Set
                         </button>
                       </form>
@@ -427,6 +431,12 @@ function Scoring({
       <form action={saveDomain} className="card eh-domain-form" data-testid="domain-form">
         <input type="hidden" name="id" value={e.id} />
         <input type="hidden" name="domainId" value={domain.id} />
+        {e.demoKey && (
+          <p className="small muted" data-testid="view-only">
+            View-only: these scores stay as they are, so the hub and the slides always show the same results.
+          </p>
+        )}
+        <fieldset disabled={!!e.demoKey} className="eh-eng-fields">
         <header className="eh-fig-head">
           <div>
             <h2>{domain.name}</h2>
@@ -518,6 +528,7 @@ function Scoring({
         <button type="submit" data-testid="save-domain">
           Save {domain.name}
         </button>
+        </fieldset>
       </form>
     </div>
   );

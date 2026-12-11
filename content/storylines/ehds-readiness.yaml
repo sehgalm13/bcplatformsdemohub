@@ -17,15 +17,13 @@ kind: offering
 audience:
   prospect: Example University Hospital (fictional)
   situation: >-
-    Example University Hospital holds electronic health data that researchers ask for more
-    every year, so it expects to be a health data holder under the EHDS Regulation. Requests are
-    handled case by case. The data protection officer does not yet know how opt-out will work,
-    IT runs a research environment that has never been audited against the regulation, and the
-    board wants a clear view of where the hospital stands and what to do first, without slowing
-    research or new work on AI.
+    Example University Hospital expects to be a health data holder under the EHDS Regulation.
+    Research requests grow every year and are handled case by case. Opt-out is not designed yet,
+    and the research environment has never been audited against the regulation. The board wants
+    to know where the hospital stands and what to do first.
   countries: []
   priorities:
-    - A clear view of where we stand against the EHDS Regulation, and what to do first
+    - Where we stand against the EHDS Regulation, and what to do first
     - Opt-out and data protection for secondary use
     - A secure processing environment that IT can run and audit
     - Value for research and AI, not only compliance
@@ -114,7 +112,7 @@ agenda:
       ask: "How would opt-out status reach the people who prepare data in your hospital today?"
       if_asked:
         - q: "How should we implement opt-out?"
-          a: "That is what the assessment works out with you. The recommendation in the model is to design how opt-out status reaches data preparation and to test exclusion on a sample extraction."
+          a: "That is what the assessment works out with you. The recommendation in the model is to design how opt-out status reaches data preparation, and to test the exclusion on a trial extraction."
         - q: "Which national opt-out rules apply to us?"
           a: "We do not give legal conclusions. We will confirm in writing, together with your legal team."
         - q: "Do you see patient data during the assessment?"
@@ -262,7 +260,7 @@ agenda:
 
   - id: roadmap
     title: The phased roadmap (appendix)
-    heading: The phased roadmap, sample hospital
+    heading: The phased roadmap, in three horizons
     kind: appendix
     minutes: 0
     module: modules/ehds/readiness-view.md
@@ -304,6 +302,7 @@ agenda:
     slide:
       pattern: federated-analysis
       you: true
+      chart_query: indication=nsclc&countries=FI,EE,ES,DE,FR,IT,SE,DK,NL
     talk_track: Only if asked what an analysis returns. Computed live on synthetic data; only aggregate tables leave.
 
 next_step:

@@ -28,7 +28,7 @@ export default async function RoadmapsPage({ searchParams }: { searchParams: Pro
       <p className="eh-mode-strip eh-mode-sample" data-testid="sample-roadmap">
         <span>For a sales meeting, use the prefilled sample roadmap.</span>
         <Link href="/ehds/primary-use/sample" data-testid="open-sample-roadmap">
-          Open the sample roadmap →
+          Open it →
         </Link>
       </p>
       {error && <p className="issue-error">Please check the form: every field is required, and the sample&apos;s fictional account cannot be used.</p>}

@@ -41,13 +41,15 @@ export const DEMO_KEY = "sample";
 
 /** The sample engagement exists in every database (production included); created from YAML on first use. */
 export async function ensureDemoEngagement(): Promise<string> {
-  const found = await db.readinessEngagement.findUnique({ where: { demoKey: DEMO_KEY }, select: { id: true, status: true, startDate: true, leadExpert: true } });
+  const found = await db.readinessEngagement.findUnique({ where: { demoKey: DEMO_KEY }, select: { id: true, status: true, startDate: true, leadExpert: true, horizonOverrides: true } });
   if (found) {
     // The sample's header is locked in the hub; keep it in line with the YAML (also after content changes).
     const d = getEhds().demo;
     const start = new Date(`${d.start_date}T00:00:00Z`);
-    if (found.status !== d.status || found.startDate.getTime() !== start.getTime() || found.leadExpert !== d.lead_expert)
-      await db.readinessEngagement.update({ where: { id: found.id }, data: { status: d.status, startDate: start, leadExpert: d.lead_expert } });
+    const stored = (found.horizonOverrides ?? {}) as Record<string, string>;
+    const sameOverrides = Object.keys(stored).length === Object.keys(d.horizon_overrides).length && Object.entries(d.horizon_overrides).every(([k, v]) => stored[k] === v);
+    if (found.status !== d.status || found.startDate.getTime() !== start.getTime() || found.leadExpert !== d.lead_expert || !sameOverrides)
+      await db.readinessEngagement.update({ where: { id: found.id }, data: { status: d.status, startDate: start, leadExpert: d.lead_expert, horizonOverrides: d.horizon_overrides } });
     return found.id;
   }
   try {
@@ -79,6 +81,7 @@ async function seedDemo(c: EhdsContent, by: string): Promise<string> {
       startDate: new Date(`${d.start_date}T00:00:00Z`),
       leadExpert: d.lead_expert,
       targets: d.targets,
+      horizonOverrides: d.horizon_overrides,
       createdBy: by,
       answers: {
         create: Object.entries(d.answers).map(([questionId, a]) => ({ questionId, maturity: a.maturity, evidence: a.evidence, validated: true, updatedBy: by })),
@@ -149,10 +152,13 @@ export function publishIssues(c: EhdsContent, e: LoadedEngagement, otherAccounts
   if (blocked) issues.push(blocked);
   if (!PUBLISHABLE_STATUSES.includes(e.status)) issues.push("Results can be published from week 5 (readout) onwards.");
   const r = engagementResults(c, e);
+  // One line per domain: what is still missing.
   for (const d of r.domains.filter((x) => x.group === "ehds")) {
-    if (d.score === null) issues.push(`${d.name}: no validated score yet.`);
+    const missing: string[] = [];
+    if (d.score === null) missing.push("no validated score yet");
     const note = e.notes.find((n) => n.domainId === d.id);
-    if (!note?.clientSummary.trim()) issues.push(`${d.name}: no summary for the client.`);
+    if (!note?.clientSummary.trim()) missing.push("no summary for the client");
+    if (missing.length) issues.push(`${d.name}: ${missing.join(" and ")}.`);
   }
   const banned = contentForLint().banned;
   for (const n of e.notes) {

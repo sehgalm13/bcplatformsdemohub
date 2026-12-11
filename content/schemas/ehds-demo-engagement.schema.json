@@ -132,6 +132,22 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 5
+    },
+    "horizon_overrides": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "enum": [
+          "now",
+          "next",
+          "later"
+        ]
+      }
     }
   },
   "required": [

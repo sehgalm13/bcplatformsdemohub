@@ -84,6 +84,11 @@ if (primaryUse && ehds) {
 // The patient summary walkthrough: Annex I section wording verbatim, systems and synthetic catalogs.
 const patientSummary = attempt("content/ehds/patient-summary.yaml", () => loadPatientSummary(root));
 if (patientSummary && ehds) issues.push(...checkPatientSummary(patientSummary, ehds.regulation));
+if (patientSummary) {
+  const known = new Set(loadSyntheticConfig(root).countries.map((x) => x.code));
+  for (const cc of patientSummary.countries)
+    if (!known.has(cc)) issues.push({ level: "error", rule: "patient-summary", message: `countries: ${cc} is not in the synthetic extract`, file: "content/ehds/patient-summary.yaml" });
+}
 
 // Home page: presenters may show it in meetings, so it gets the same check as prospect pages.
 const home = attempt("content/home.yaml", () => loadHome(root));

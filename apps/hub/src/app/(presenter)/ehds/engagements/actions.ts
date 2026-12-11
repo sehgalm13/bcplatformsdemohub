@@ -20,6 +20,13 @@ async function engagementOr404(id: string) {
   return e;
 }
 
+/** Client engagements only: the demo engagement is view-only, so slides and the hub always show the same results. */
+async function editableEngagement(id: string) {
+  const e = await engagementOr404(id);
+  if (e.demoKey) redirect(back(id, "error=sample"));
+  return e;
+}
+
 /** New client engagement. The client is an existing account (matched by name) or a new one; every activity starts as to-do. */
 export async function createEngagement(f: FormData) {
   const by = await requirePresenter();
@@ -71,7 +78,7 @@ export async function updateEngagement(f: FormData) {
 export async function saveDomain(f: FormData) {
   const by = await requirePresenter();
   const id = str(f, "id");
-  await engagementOr404(id);
+  await editableEngagement(id);
   const model = getEhds().model;
   const domain = model.domains.find((d) => d.id === str(f, "domainId"));
   if (!domain) redirect(back(id, "error=input"));
@@ -109,7 +116,7 @@ export async function saveDomain(f: FormData) {
 export async function setActivity(f: FormData) {
   const by = await requirePresenter();
   const id = str(f, "id");
-  await engagementOr404(id);
+  await editableEngagement(id);
   const activityId = str(f, "activityId");
   const status = z.enum(["todo", "done", "skipped"]).safeParse(str(f, "status"));
   const known = getEhds().plan.weeks.some((w) => w.activities.some((a) => a.id === activityId));
@@ -127,7 +134,7 @@ export async function setActivity(f: FormData) {
 export async function setHorizon(f: FormData) {
   await requirePresenter();
   const id = str(f, "id");
-  await engagementOr404(id);
+  await editableEngagement(id);
   const questionId = str(f, "questionId");
   const horizon = str(f, "horizon");
   if (!allQuestions(getEhds().model).some((q) => q.id === questionId) || !["", "now", "next", "later"].includes(horizon)) redirect(back(id, "error=input"));
@@ -205,8 +212,8 @@ export async function publishResults(f: FormData) {
         headline: "Your EHDS readiness results",
         summary: `The results of the EHDS Readiness Assessment that BC Platforms carried out with ${e.account.name}: readiness by domain, the phased roadmap and the complimentary AI readiness assessment.`,
         nextSteps: [
-          { action: "Agree owners for the roadmap items marked Now", owner: `${e.account.name} EHDS readiness owner`, date: "TBD" },
-          { action: "Proposal for the next phase", owner: "BC Platforms engagement lead", date: "TBD" },
+          { action: "Agree owners for the roadmap items marked Now", owner: `${e.account.name} EHDS readiness owner`, date: "To be agreed" },
+          { action: "Proposal for the next phase", owner: "BC Platforms engagement lead", date: "To be agreed" },
         ],
       },
     });

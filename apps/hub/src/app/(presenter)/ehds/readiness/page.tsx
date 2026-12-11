@@ -186,7 +186,7 @@ export default async function ReadinessOfferingPage() {
 
       <section className="eh-sample" data-testid="ehds-sample">
         <div className="eh-fig-head">
-          <h2 className="eh-h2">Sample outputs</h2>
+          <h2 className="eh-h2">What the outputs look like</h2>
           <span className="eh-sample-label">{c.demo.account}</span>
         </div>
         <div className="eh-profiles">

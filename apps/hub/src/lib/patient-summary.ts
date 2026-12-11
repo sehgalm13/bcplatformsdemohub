@@ -64,7 +64,8 @@ export async function patientSummaryFor(indicationId: string | null): Promise<Pa
   const [site] = await querySynthetic(`
     SELECT f.care_site_id AS id, cs.care_site_name AS name, f.country_code AS cc, l.country_name AS country, count(*) AS n
       FROM feasibility_cohort f JOIN care_site cs USING (care_site_id) JOIN location l ON l.location_id = cs.location_id
-     WHERE f.indication = ${indLit} GROUP BY ALL ORDER BY n DESC, id LIMIT 1`);
+     WHERE f.indication = ${indLit} AND f.country_code IN (${content.countries.map((cc) => quote(cc)).join(", ")})
+     GROUP BY ALL ORDER BY n DESC, id LIMIT 1`);
   if (!site) throw new SimulatorError(`No synthetic patients for ${ind.id}`, 404);
   const siteId = Number(site.id);
   const cc = String(site.cc);
