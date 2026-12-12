@@ -2018,3 +2018,5 @@ html[data-su-notes="on"] .su-notes { display: block; }
 .band-chip { display: inline-block; padding: 4px 14px; border-radius: var(--bc-radius-pill); font-weight: 700; font-size: 0.85em; background: color-mix(in srgb, var(--bc-color-brand-ink) 14%, transparent); color: var(--bc-color-brand-ink); border: 1px solid color-mix(in srgb, var(--bc-color-brand-ink) 35%, transparent); }
 .band-chip-ok { background: var(--bc-color-brand-highlight); color: var(--bc-color-brand-900); border-color: var(--bc-color-brand-highlight); }
 .band .eh-lead { color: inherit; margin: 0; font-size: 1em; }
+/* Slide embeds: the same table header tint as the hub pages */
+.embed thead th { background: var(--bc-color-brand-50); color: var(--bc-color-brand-700); border-bottom-color: var(--bc-color-brand-100); }

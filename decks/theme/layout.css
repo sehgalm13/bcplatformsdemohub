@@ -214,3 +214,68 @@
 .capability-grid .feature-card { font-size: 0.78em; display: grid; gap: 0.3rem; align-content: start; }
 .capability-grid .feature-card p { margin: 0; font-style: italic; color: var(--bc-color-muted); }
 .capability-status { font-size: 0.85em; font-weight: 600; color: var(--bc-color-accent); }
+
+/* ---- Refresh: the hub's look on slides (tokens only) ---- */
+.slidev-layout {
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  background:
+    linear-gradient(90deg, var(--bc-color-brand-900), var(--bc-color-brand) 55%, var(--bc-color-brand-highlight)) top / 100% 5px no-repeat,
+    radial-gradient(600px 260px at 100% 100%, var(--bc-color-brand-50), transparent 70%),
+    var(--bc-color-paper);
+}
+.slidev-layout h1 { font-weight: 700; letter-spacing: -0.025em; color: var(--bc-color-ink); }
+.slidev-layout .eyebrow {
+  display: inline-flex; align-items: center; gap: 0.45em;
+  padding: 0.18em 0.75em 0.18em 0.6em; border-radius: var(--bc-radius-pill);
+  background: var(--bc-color-brand-50); color: var(--bc-color-brand);
+  font-size: 0.68em; font-weight: 700; letter-spacing: 0.09em;
+}
+.slidev-layout .eyebrow::before { content: ""; width: 0.5em; height: 0.5em; border-radius: 50%; background: var(--bc-color-brand-highlight); box-shadow: 0 0 0 2px var(--bc-color-brand); }
+.slidev-layout.limits .eyebrow { background: color-mix(in srgb, var(--bc-color-roadmap) 10%, var(--bc-color-paper)); color: var(--bc-color-roadmap); }
+.slidev-layout.limits .eyebrow::before { background: var(--bc-color-roadmap); box-shadow: none; }
+.slidev-layout.appendix .eyebrow { background: var(--bc-color-surface); color: var(--bc-color-muted); }
+.slidev-layout.appendix .eyebrow::before { background: var(--bc-color-border); box-shadow: none; }
+.slidev-layout .ask { display: inline-flex; align-items: center; gap: 0.5em; }
+.slidev-layout .ask::before { content: "?"; display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 50%; background: var(--bc-color-brand); color: var(--bc-color-brand-highlight); font-size: 0.8em; font-weight: 700; }
+.slidev-layout .statement { color: var(--bc-color-brand-900); border-left: 4px solid var(--bc-color-brand-highlight); padding-left: 0.8em; }
+
+/* Cards: white, soft border and depth, rounded, gradient top edge */
+.priority-list li, .step, .feature-card, .flow-step, .limit-card, .fed-node, .omop-card, .prompt-bubble {
+  background: var(--bc-color-paper);
+  border: 1px solid var(--bc-color-border-soft);
+  border-radius: var(--bc-radius-lg);
+  box-shadow: var(--bc-shadow-sm);
+}
+.priority-list li::before { background: linear-gradient(135deg, var(--bc-color-brand), var(--bc-color-brand-700)); box-shadow: 0 0 0 3px var(--bc-color-highlight-100); }
+.step, .feature-card, .flow-step { border-top: 0; position: relative; overflow: hidden; }
+.step::before, .feature-card::before, .flow-step::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 4px;
+  background: linear-gradient(90deg, var(--bc-color-brand), var(--bc-color-brand-highlight));
+}
+.card-grid-1 .feature-card { border-left: 1px solid var(--bc-color-border-soft); padding-left: 1.4rem; }
+.card-grid-1 .feature-card::before { inset: 0 auto 0 0; width: 4px; height: auto; background: linear-gradient(180deg, var(--bc-color-brand), var(--bc-color-brand-highlight)); }
+.step-n, .flow-n { color: var(--bc-color-brand); }
+.limit-card { border-left: 4px solid var(--bc-color-roadmap); background: color-mix(in srgb, var(--bc-color-roadmap) 4%, var(--bc-color-paper)); }
+.prompt-bubble { border-left: 4px solid var(--bc-color-brand-highlight); }
+.fed-you { background: linear-gradient(135deg, var(--bc-color-brand-900), var(--bc-color-brand)); border-color: var(--bc-color-brand); box-shadow: var(--bc-shadow-md); }
+.fed-arrow { border-bottom-color: var(--bc-color-brand-highlight); }
+.omop-target { border-color: var(--bc-color-brand); box-shadow: 0 0 0 3px var(--bc-color-brand-50), var(--bc-shadow-sm); }
+.audit { border-color: var(--bc-color-border-soft); border-radius: var(--bc-radius-lg); box-shadow: var(--bc-shadow-sm); }
+.audit-head { background: var(--bc-color-brand-50); color: var(--bc-color-brand-700); }
+.owner { background: var(--bc-color-brand-50); border-color: var(--bc-color-brand-100); color: var(--bc-color-brand-900); font-weight: 600; }
+.cap-chip { background: var(--bc-color-surface); border-color: var(--bc-color-border-soft); }
+.slidev-layout .persona, .roadmap-tag, .label-synthetic { border-radius: var(--bc-radius-pill); }
+.label-synthetic { background: color-mix(in srgb, var(--bc-color-synthetic) 8%, var(--bc-color-paper)); border-color: color-mix(in srgb, var(--bc-color-synthetic) 45%, transparent); padding: 0.15rem 0.7rem; font-size: 0.85em; }
+
+/* Live hub views in a rounded card */
+.hub-chart { border: 1px solid var(--bc-color-border-soft); border-radius: var(--bc-radius-lg); box-shadow: var(--bc-shadow-sm); }
+.hub-open { border-radius: var(--bc-radius-pill); border-color: var(--bc-color-brand-100); background: var(--bc-color-brand-50); }
+
+/* Brand tab and navigation */
+.deck-brand { top: 5px; border-radius: 0 0 var(--bc-radius-lg) var(--bc-radius-lg); background: linear-gradient(135deg, var(--bc-color-brand-900), var(--bc-color-brand)); box-shadow: var(--bc-shadow-md); }
+.deck-nav { border-color: var(--bc-color-border-soft); box-shadow: var(--bc-shadow-sm); }
+.deck-nav button:hover:not(:disabled) { background: var(--bc-color-brand-50); color: var(--bc-color-brand); }
+/* The navigation pill stays out of the way of tall views until it is used */
+.deck-nav { opacity: 0.45; transition: opacity 0.15s; }
+.deck-nav:hover, .deck-nav:focus-within { opacity: 1; }
