@@ -2020,3 +2020,11 @@ html[data-su-notes="on"] .su-notes { display: block; }
 .band .eh-lead { color: inherit; margin: 0; font-size: 1em; }
 /* Slide embeds: the same table header tint as the hub pages */
 .embed thead th { background: var(--bc-color-brand-50); color: var(--bc-color-brand-700); border-bottom-color: var(--bc-color-brand-100); }
+
+/* Home offerings: four products, then the three EHDS offerings, with status chips */
+@media (min-width: 1000px) { .home-offerings { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.home-offering-top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--bc-space-2); }
+.home-status { font-size: 0.72em; font-weight: 700; border-radius: var(--bc-radius-pill); padding: 2px 9px; white-space: nowrap; border: 1px solid; }
+.home-status-available { color: var(--bc-color-ok); border-color: color-mix(in srgb, var(--bc-color-ok) 45%, transparent); background: color-mix(in srgb, var(--bc-color-ok) 8%, var(--bc-color-paper)); }
+.home-status-roadmap { color: var(--bc-color-roadmap); border-color: color-mix(in srgb, var(--bc-color-roadmap) 45%, transparent); background: color-mix(in srgb, var(--bc-color-roadmap) 8%, var(--bc-color-paper)); }
+.home-offering-roadmap::before { background: repeating-linear-gradient(90deg, var(--bc-color-roadmap) 0 10px, transparent 10px 16px); }

@@ -137,7 +137,7 @@
         },
         "items": {
           "minItems": 1,
-          "maxItems": 6,
+          "maxItems": 8,
           "type": "array",
           "items": {
             "type": "object",
@@ -158,6 +158,13 @@
                   "type": "string",
                   "minLength": 1
                 }
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "available",
+                  "roadmap"
+                ]
               },
               "link": {
                 "type": "object",

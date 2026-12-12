@@ -73,10 +73,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
           <SectionHead id="home-offerings" heading={home.offerings.heading} intro={home.offerings.intro} />
           <div className="home-offerings">
             {home.offerings.items.map((o) => (
-              <article key={o.name} className="home-offering">
-                <span className="home-tile-icon" aria-hidden="true">
-                  <Icon name={offeringIcon(o.name)} />
-                </span>
+              <article
+                key={o.name}
+                className={`home-offering${o.status === "roadmap" ? " home-offering-roadmap" : ""}`}
+                data-testid={`home-offering-${o.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+              >
+                <div className="home-offering-top">
+                  <span className="home-tile-icon" aria-hidden="true">
+                    <Icon name={offeringIcon(o.name)} />
+                  </span>
+                  {o.status && (
+                    <span className={`home-status home-status-${o.status}`}>{o.status === "available" ? "Available today" : "Planned (roadmap)"}</span>
+                  )}
+                </div>
                 <h3>{o.name}</h3>
                 <p className="home-offering-text">{o.text}</p>
                 {o.points.length > 0 && (
@@ -160,6 +169,8 @@ function offeringIcon(name: string): IconName {
   if (/mosaic/i.test(name)) return "tre";
   if (/unify/i.test(name)) return "harmonize";
   if (/catalyst/i.test(name)) return "explore";
+  if (/primary use/i.test(name)) return "hospital";
+  if (/secondary use/i.test(name)) return "research";
   if (/ehds/i.test(name)) return "ehds";
   return "data";
 }

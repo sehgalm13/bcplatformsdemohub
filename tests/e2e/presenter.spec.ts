@@ -17,6 +17,9 @@ test("the home page introduces the hub and leads to every tool; storylines have 
   await expect(home.getByRole("heading", { name: "Our offerings" })).toBeVisible();
   for (const name of ["Global data partner network", "BC Mosaic", "BC Unify", "BC Catalyst"])
     await expect(home.getByRole("heading", { name, exact: true })).toBeVisible();
+  // Three EHDS offerings, each with its status: only the Readiness Assessment is available today.
+  await expect(home.getByTestId("home-offering-ehds-readiness-assessment")).toContainText("Available today");
+  for (const id of ["ehds-primary-use", "ehds-secondary-use"]) await expect(home.getByTestId(`home-offering-${id}`)).toContainText("Planned (roadmap)");
   // Every link on the home page opens a hub page.
   const hrefs = [...new Set(await home.locator("a").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? "")))];
   expect(hrefs.length).toBeGreaterThan(5);

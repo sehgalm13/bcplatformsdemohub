@@ -58,19 +58,35 @@ offerings:
       points:
         - Raw multimodal health data to research-ready OMOP and other standards
       link: { label: "Harmonization walkthrough (illustrative, synthetic data)", href: /unify }
-    - name: EHDS Readiness Assessment
-      text: A 5-week assessment for European health data holders, run by BC Platforms experts.
-      points:
-        - Eight EHDS domains, scored from evidence and workshops
-        - A phased roadmap, with the cited regulation text
-        - A complimentary AI readiness assessment
-      link: { label: The 5-week assessment, href: /ehds/readiness }
     - name: BC Catalyst
       text: AI-native analytics.
       points:
         - Prompt-based cohort building
         - Biomarker intelligence and standard-of-care insights
       link: { label: "Catalyst walkthrough (illustrative, synthetic data)", href: /catalyst }
+    - name: EHDS Readiness Assessment
+      status: available
+      text: A 5-week assessment for European health data holders, run by BC Platforms experts.
+      points:
+        - Eight EHDS domains, scored from evidence and workshops
+        - A phased roadmap, with the cited regulation text
+        - A complimentary AI readiness assessment
+      link: { label: The 5-week assessment, href: /ehds/readiness }
+    - name: EHDS Primary use
+      status: roadmap
+      text: "A planned offering for hospitals, with BC Platforms as systems integrator for the six priority categories."
+      points:
+        - "An integration roadmap across the hospital's systems (illustrative)"
+        - A patient summary walkthrough on synthetic data
+      link: { label: The planned offering, href: /ehds/primary-use }
+    - name: EHDS Secondary use
+      status: roadmap
+      text: "A planned offering for hospitals as health data holders: secondary-use enablement."
+      points:
+        - A dataset catalogue and quality and utility label (illustrative)
+        - A request-to-result walkthrough on synthetic data
+        - Opt-out impact, as scenarios
+      link: { label: The planned offering, href: /ehds/secondary-use }
 
 explore:
   heading: Explore the live demos

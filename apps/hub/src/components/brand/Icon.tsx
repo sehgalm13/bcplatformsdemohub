@@ -12,7 +12,9 @@ export type IconName =
   | "ehds"
   | "users"
   | "network"
-  | "tre";
+  | "tre"
+  | "hospital"
+  | "research";
 
 export function Icon({ name, size = 28 }: { name: IconName; size?: number }) {
   const common = {
@@ -119,6 +121,20 @@ export function Icon({ name, size = 28 }: { name: IconName; size?: number }) {
         <svg {...common}>
           <rect x="4" y="11" width="20" height="13" rx="2" />
           <path d="M9 11V8a5 5 0 0 1 10 0v3M14 16v3" />
+        </svg>
+      );
+    case "hospital":
+      return (
+        <svg {...common}>
+          <path d="M5 24V8l9-4 9 4v16M3 24h22" />
+          <path d="M14 9v6M11 12h6M11 24v-4h6v4" />
+        </svg>
+      );
+    case "research":
+      return (
+        <svg {...common}>
+          <path d="M11 3.5h6M12 3.5v7L6 22a1.6 1.6 0 0 0 1.4 2.5h13.2A1.6 1.6 0 0 0 22 22l-6-11.5v-7" />
+          <path d="M8.5 17h11" />
         </svg>
       );
     case "users":

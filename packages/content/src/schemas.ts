@@ -252,13 +252,15 @@ export const HomeFileSchema = z
                 name: z.string().min(1),
                 text: z.string().min(1),
                 points: z.array(z.string().min(1)).max(4).default([]),
+                /** Shown as a chip: available today, or a planned offering on the roadmap. */
+                status: z.enum(["available", "roadmap"]).optional(),
                 /** Only where a hub page shows how the offering's concept works. Never imply a product demo. */
                 link: HubLinkSchema.optional(),
               })
               .strict(),
           )
           .min(1)
-          .max(6),
+          .max(8),
       })
       .strict(),
     explore: z
