@@ -5,6 +5,8 @@ import {
   BannedTermsSchema,
   CatalystFileSchema,
   HomeFileSchema,
+  SiteTopicsFileSchema,
+  type SiteTopicsFile,
   PatternsFileSchema,
   UnifyFileSchema,
   PersonaFrontmatterSchema,
@@ -90,6 +92,10 @@ export function loadContent(root = findRepoRoot()) {
 
 export function loadHome(root = findRepoRoot()): HomeFile {
   return HomeFileSchema.parse(readYaml(contentPath(root, "home.yaml")));
+}
+
+export function loadSiteTopics(root = findRepoRoot()): SiteTopicsFile {
+  return SiteTopicsFileSchema.parse(readYaml(contentPath(root, "sites", "topics.yaml")));
 }
 
 export function loadCatalyst(root = findRepoRoot()): CatalystFile {

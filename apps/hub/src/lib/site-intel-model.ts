@@ -80,6 +80,8 @@ export interface SiteQuery {
   since: number | null;
   /** Registries to search; both when none is chosen. */
   registries: Registry[];
+  /** Only studies whose title matches this topic (an id from content/sites/topics.yaml). */
+  topic: string | null;
 }
 
 export class SiteQueryError extends Error {}
@@ -110,7 +112,9 @@ export function parseSiteQuery(q: Record<string, string | string[] | undefined>)
   const regs = many("registries");
   for (const r of regs) if (!(r in REGISTRIES)) throw new SiteQueryError(`Unknown registry: ${r}`);
   const registries = (regs.length ? REGISTRY_ORDER.filter((r) => regs.includes(r)) : [...REGISTRY_ORDER]) as Registry[];
-  return { condition, terms, countries: [...new Set(countries)], types: [...new Set(typesRaw)] as SiteQuery["types"], status, since, registries };
+  const topic = one("topic").trim() || null;
+  if (topic && !/^[a-z0-9-]{1,40}$/.test(topic)) throw new SiteQueryError("Unknown topic.");
+  return { condition, terms, countries: [...new Set(countries)], types: [...new Set(typesRaw)] as SiteQuery["types"], status, since, registries, topic };
 }
 
 const quoteArea = (v: string) => `"${v.replace(/"/g, "")}"`;
@@ -661,7 +665,7 @@ const csvCell = (v: string | number) => {
 /** CSV for the internal team, with each source, its date and our changes stated. */
 export function sitesCsv(
   sites: Site[],
-  meta: { query: string; sources: string[]; retrieved: string; papersLabel?: string },
+  meta: { query: string; sources: string[]; retrieved: string; papersLabel?: string; topicsOf?: (s: Site) => string },
 ): string {
   const lines: (string | number)[][] = [
     ...meta.sources.map((src) => [`# Source: ${src}`]),
@@ -670,7 +674,7 @@ export function sitesCsv(
     [
       "# Changes made: facility names cleaned (site numbers removed) and grouped by name, city and country across registries; sponsor placeholders such as \"Research Site\" left out; a CTIS trial that records an NCT number is counted once with that study; rows matched to the same ROR organisation combined; CTIS status is the trial's status in the country, not at the site; no investigator names or contact details.",
     ],
-    ["Institution", "Other spellings", "City", "Country", "ROR ID", "ROR name", "Type (Wikidata)", "Beds (Wikidata)", "Beds year", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersLabel ? [meta.papersLabel] : []), "Top sponsors", "NCT numbers", "EU CT numbers", "ISRCTN numbers"],
+    ["Institution", "Other spellings", "City", "Country", "ROR ID", "ROR name", "Type (Wikidata)", "Beds (Wikidata)", "Beds year", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersLabel ? [meta.papersLabel] : []), ...(meta.topicsOf ? ["Topics (from study titles)"] : []), "Top sponsors", "NCT numbers", "EU CT numbers", "ISRCTN numbers"],
     ...sites.map((s) => [
       s.name,
       s.variants.join("; "),
@@ -688,6 +692,7 @@ export function sitesCsv(
       s.recruitingHere,
       s.latestStart,
       ...(meta.papersLabel ? [s.papers ?? ""] : []),
+      ...(meta.topicsOf ? [meta.topicsOf(s)] : []),
       s.sponsors.slice(0, 3).map((x) => `${x.name} (${x.n})`).join("; "),
       s.studies.flatMap((x) => (x.nctId ? [x.nctId] : [])).join(" "),
       s.studies.flatMap((x) => (x.euCt ? [x.euCt] : [])).join(" "),
@@ -1283,3 +1288,207 @@ export function parseWikidata(bindings: Binding[]): Map<string, WikidataFacts> {
 
 export const rorShort = (id: string) => id.replace("https://ror.org/", "");
 
+// ---------- topics (content/sites/topics.yaml), read from study titles ----------
+
+export interface TopicDef {
+  id: string;
+  label: string;
+  keywords: string[];
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** A keyword in capitals (EGFR, MET) matches only in capitals; any other in any case. Whole words only. */
+function keywordRe(k: string): RegExp {
+  const caseSensitive = k === k.toUpperCase() && /[A-Z]/.test(k);
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(k)}(?![\\p{L}\\p{N}])`, caseSensitive ? "u" : "iu");
+}
+
+/** Which topics a title is about. */
+export function topicMatcher(topics: TopicDef[]): (title: string) => string[] {
+  const compiled = topics.map((t) => ({ id: t.id, res: t.keywords.map(keywordRe) }));
+  return (title) => compiled.filter((t) => t.res.some((re) => re.test(title))).map((t) => t.id);
+}
+
+/** The topics of a site's studies, most frequent first (each study counts once per topic). */
+export function siteTopics(site: Pick<Site, "studies">, match: (title: string) => string[], limit = 4): { id: string; n: number }[] {
+  const counts = new Map<string, number>();
+  for (const st of site.studies) for (const id of match(st.title)) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return [...counts.entries()]
+    .map(([id, n]) => ({ id, n }))
+    .sort((a, b) => b.n - a.n || a.id.localeCompare(b.id))
+    .slice(0, limit);
+}
+
+
+// ---------- study and sponsor views of the same search ----------
+
+export interface StudyRow {
+  key: string;
+  links: { label: string; href: string }[];
+  title: string;
+  type: string;
+  phase: string;
+  status: string;
+  start: string;
+  sponsor: string;
+  sponsorClass: string;
+  registries: Registry[];
+  /** Site records in the chosen countries (named or not). */
+  sites: number;
+  recruitingSites: number;
+  countries: string[];
+}
+
+/** One row per study with at least one site in the chosen countries, latest start first. */
+export function studyRows(studies: RegStudy[], countries: string[]): StudyRow[] {
+  const inScope = (c: string | undefined) => !!c && (countries.length === 0 || countries.includes(c));
+  return studies
+    .map((st) => {
+      const here = st.sites.filter((l) => inScope(l.country));
+      return {
+        key: st.key,
+        links: studyLinks(st),
+        title: st.title,
+        type: st.type,
+        phase: st.phase,
+        status: st.status,
+        start: st.start,
+        sponsor: st.sponsor,
+        sponsorClass: st.sponsorClass,
+        registries: st.registries,
+        sites: here.length,
+        recruitingSites: here.filter((l) => l.recruiting).length,
+        countries: [...new Set(here.map((l) => l.country!))].sort(),
+      };
+    })
+    .filter((r) => r.sites > 0)
+    .sort((a, b) => b.start.localeCompare(a.start) || a.key.localeCompare(b.key));
+}
+
+const SPONSOR_WORDS = /\b(pharmaceuticals?|pharma|inc|incorporated|corporation|corp|company|co|group|international|limited|llc|ltd|gmbh|ag|sa|se|plc|nv|bv|ab|as|kk|holdings?)\b/g;
+/** A grouping key for sponsor names: "F. Hoffmann-La Roche AG" and "Hoffmann-La Roche" are one sponsor. */
+export function sponsorKey(name: string): string {
+  return normaliseName(name)
+    .replace(SPONSOR_WORDS, " ")
+    .split(" ")
+    .filter((t, i) => !(i === 0 && t.length === 1))
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export interface SponsorRow {
+  key: string;
+  name: string;
+  variants: string[];
+  industry: boolean;
+  studies: number;
+  observational: number;
+  interventional: number;
+  /** Studies with at least one site recruiting in the chosen countries. */
+  recruiting: number;
+  countries: string[];
+  latestStart: string;
+  /** Named institutions in the chosen countries with the most of this sponsor's studies. */
+  topSites: { name: string; city: string; n: number }[];
+  studyKeys: string[];
+}
+
+/** One row per lead sponsor (spellings merged), most studies first. */
+export function sponsorRows(rows: StudyRow[], sites: Site[]): SponsorRow[] {
+  const acc = new Map<string, { names: Map<string, number>; rows: StudyRow[] }>();
+  for (const r of rows) {
+    if (!r.sponsor) continue;
+    const k = sponsorKey(r.sponsor) || normaliseName(r.sponsor);
+    const a = acc.get(k) ?? { names: new Map<string, number>(), rows: [] as StudyRow[] };
+    a.names.set(r.sponsor, (a.names.get(r.sponsor) ?? 0) + 1);
+    a.rows.push(r);
+    acc.set(k, a);
+  }
+  return [...acc.entries()]
+    .map(([key, a]) => {
+      const names = [...a.names.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+      const keys = new Set(a.rows.map((r) => r.key));
+      const topSites = sites
+        .map((s) => ({ name: s.name, city: s.city, n: s.studies.filter((st) => keys.has(st.key)).length }))
+        .filter((x) => x.n > 0)
+        .sort((x, y) => y.n - x.n || x.name.localeCompare(y.name))
+        .slice(0, 3);
+      return {
+        key,
+        name: names[0][0],
+        variants: names.slice(1).map((n) => n[0]),
+        industry: a.rows.some((r) => r.sponsorClass === "INDUSTRY"),
+        studies: a.rows.length,
+        observational: a.rows.filter((r) => r.type === "OBSERVATIONAL").length,
+        interventional: a.rows.filter((r) => r.type === "INTERVENTIONAL").length,
+        recruiting: a.rows.filter((r) => r.recruitingSites > 0).length,
+        countries: [...new Set(a.rows.flatMap((r) => r.countries))].sort(),
+        latestStart: a.rows.map((r) => r.start).filter(Boolean).sort().at(-1) ?? "",
+        topSites,
+        studyKeys: [...keys],
+      };
+    })
+    .sort((x, y) => y.studies - x.studies || x.name.localeCompare(y.name));
+}
+
+/** CSV of the study or sponsor view, with the same source lines as the institutions CSV. */
+export function viewCsv(view: "studies" | "sponsors", rows: StudyRow[] | SponsorRow[], meta: { query: string; sources: string[]; retrieved: string }): string {
+  const head: (string | number)[][] = [
+    ...meta.sources.map((src) => [`# Source: ${src}`]),
+    ["# Real public registry data; not synthetic; not the BC Platforms partner network. Internal use."],
+    [`# Retrieved: ${meta.retrieved}. Search: ${meta.query}`],
+  ];
+  const body: (string | number)[][] =
+    view === "studies"
+      ? [
+          ["Study", "Title", "Type", "Phase", "Status", "Start", "Lead sponsor", "Registries", "Sites in the chosen countries", "Recruiting sites", "Countries"],
+          ...(rows as StudyRow[]).map((r) => [
+            r.links.map((l) => l.label).join(" "),
+            r.title,
+            r.type.toLowerCase(),
+            r.phase,
+            r.status,
+            r.start,
+            r.sponsor,
+            r.registries.map((x) => REGISTRIES[x].label).join("; "),
+            r.sites,
+            r.recruitingSites,
+            r.countries.join("; "),
+          ]),
+        ]
+      : [
+          ["Sponsor", "Other spellings", "Industry", "Studies", "Observational", "Interventional", "Recruiting", "Countries", "Latest start", "Top sites", "Studies (ids)"],
+          ...(rows as SponsorRow[]).map((r) => [
+            r.name,
+            r.variants.join("; "),
+            r.industry ? "yes" : "no",
+            r.studies,
+            r.observational,
+            r.interventional,
+            r.recruiting,
+            r.countries.join("; "),
+            r.latestStart,
+            r.topSites.map((x) => `${x.name}, ${x.city} (${x.n})`).join("; "),
+            r.studyKeys.join(" "),
+          ]),
+        ];
+  return [...head, ...body].map((row) => (row.length === 1 ? String(row[0]) : row.map(csvCell).join(","))).join("\n") + "\n";
+}
+
+/**
+ * A site's topics, up to `perGroup` from each topic group (in the groups' order), so one frequent kind
+ * (e.g. "advanced") does not crowd out biomarkers or treatments.
+ */
+export function siteTopicsByGroup(
+  site: Pick<Site, "studies">,
+  groups: { topics: { id: string }[] }[],
+  match: (title: string) => string[],
+  perGroup = 2,
+): { id: string; n: number }[] {
+  const all = siteTopics(site, match, Number.MAX_SAFE_INTEGER);
+  return groups.flatMap((g) => {
+    const ids = new Set(g.topics.map((t) => t.id));
+    return all.filter((t) => ids.has(t.id)).slice(0, perGroup);
+  });
+}

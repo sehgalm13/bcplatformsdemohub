@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requirePresenter, requireSignedIn } from "@/lib/session";
 import { runSiteSearch } from "@/lib/site-intel";
-import { findSite, parseSiteQuery, SHORTLIST_STATUS, shortlistKey, siteSnapshot, SiteQueryError, type SiteSnapshot } from "@/lib/site-intel-model";
+import { findSite, parseSiteQuery, SHORTLIST_STATUS, shortlistChanges, shortlistKey, siteSnapshot, SiteQueryError, type SiteSnapshot } from "@/lib/site-intel-model";
 
 const text = (v: FormDataEntryValue | null, max: number) => String(v ?? "").trim().slice(0, max);
 
@@ -108,8 +108,9 @@ export async function acceptChanges(formData: FormData) {
       data: { studyKeys: snap.studyKeys, studies: snap.studies, recruiting: snap.recruiting, papers: snap.papers, rorId: snap.rorId ?? e.rorId },
     });
   }
-  await db.siteShortlist.update({ where: { id }, data: { checkedAt: new Date() } });
+  await db.siteShortlist.update({ where: { id }, data: { checkedAt: new Date(), changeCount: 0, changesCheckedAt: new Date() } });
   revalidatePath(`/sites/shortlists/${id}`);
+  revalidatePath("/sites/shortlists");
   redirect(`/sites/shortlists/${id}?accepted=1`);
 }
 
@@ -124,3 +125,26 @@ export async function deleteShortlist(formData: FormData) {
   revalidatePath("/sites/shortlists");
   redirect("/sites/shortlists?deleted=1");
 }
+
+/**
+ * Re-runs every shortlist's stored search (one after the other; the registries' 12-hour caches make
+ * repeated searches quick) and records how many of its sites changed. Nothing else is touched: the
+ * snapshots change only when someone records the figures on the shortlist's own page.
+ */
+export async function checkAllShortlists() {
+  await requirePresenter();
+  const lists = await db.siteShortlist.findMany({ where: { search: { not: "" } }, include: { entries: true } });
+  let failed = 0;
+  for (const l of lists) {
+    try {
+      const { result } = await resultFor(l.search);
+      const changes = shortlistChanges(l.entries as SiteSnapshot[], result.sites);
+      await db.siteShortlist.update({ where: { id: l.id }, data: { changeCount: changes.length, changesCheckedAt: new Date() } });
+    } catch {
+      failed++;
+    }
+  }
+  revalidatePath("/sites/shortlists");
+  redirect(`/sites/shortlists?checked=${lists.length - failed}${failed ? `&failed=${failed}` : ""}`);
+}
+

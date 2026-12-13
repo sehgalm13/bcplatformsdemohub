@@ -371,3 +371,21 @@ export type UnifyStageId = UnifyFile["stages"][number]["id"];
 export type Pattern = z.infer<typeof PatternSchema>;
 export type PatternStep = Pattern["steps"][number];
 export type PatternsFile = z.infer<typeof PatternsFileSchema>;
+
+/** Site Intelligence topics (content/sites/topics.yaml): what a site's studies are about, from their titles. */
+export const SiteTopicSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9-]{1,40}$/),
+    label: z.string().min(1),
+    keywords: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+export const SiteTopicsFileSchema = z
+  .object({ groups: z.array(z.object({ label: z.string().min(1), topics: z.array(SiteTopicSchema).min(1) }).strict()).min(1) })
+  .strict()
+  .superRefine((f, ctx) => {
+    const ids = f.groups.flatMap((g) => g.topics.map((t) => t.id));
+    for (const id of new Set(ids)) if (ids.filter((x) => x === id).length > 1) ctx.addIssue({ code: "custom", message: `Topic id "${id}" is used twice` });
+  });
+export type SiteTopicsFile = z.infer<typeof SiteTopicsFileSchema>;
+

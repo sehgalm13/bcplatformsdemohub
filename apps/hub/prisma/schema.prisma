@@ -281,6 +281,10 @@ model SiteShortlist {
   updatedAt DateTime             @updatedAt
   /// When someone last accepted the changes (entries' snapshots updated)
   checkedAt DateTime?
+  /// Sites with changes found at the last check (null: never checked)
+  changeCount      Int?
+  /// When the last check ran (from the shortlist page or "Check all")
+  changesCheckedAt DateTime?
   entries   SiteShortlistEntry[]
 }
 

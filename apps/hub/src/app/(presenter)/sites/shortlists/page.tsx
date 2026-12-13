@@ -3,12 +3,23 @@ import { PageBand } from "@/components/brand/PageBand";
 import { db } from "@/lib/db";
 import { requirePresenter } from "@/lib/session";
 import { SHORTLIST_STATUS, type ShortlistStatus } from "@/lib/site-intel-model";
-import { createShortlist } from "./actions";
+import { checkAllShortlists, createShortlist } from "./actions";
 import { STATUS_CLASS } from "./status";
 
 export const dynamic = "force-dynamic";
 
-export default async function ShortlistsPage({ searchParams }: { searchParams: Promise<{ error?: string; deleted?: string }> }) {
+function ago(d: Date) {
+  const h = Math.round((Date.now() - d.getTime()) / 3_600_000);
+  if (h < 1) return "less than an hour ago";
+  if (h < 48) return `${h} hour${h === 1 ? "" : "s"} ago`;
+  return `${Math.round(h / 24)} days ago`;
+}
+
+export default async function ShortlistsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; deleted?: string; checked?: string; failed?: string }>;
+}) {
   await requirePresenter();
   const sp = await searchParams;
   const lists = await db.siteShortlist.findMany({
@@ -32,8 +43,30 @@ export default async function ShortlistsPage({ searchParams }: { searchParams: P
       </PageBand>
       {sp.error && <p className="card issue-error">{sp.error}</p>}
       {sp.deleted && <p className="card ok">Shortlist deleted.</p>}
+      {sp.checked && (
+        <p className="card ok" data-testid="sl-checked">
+          Checked {sp.checked} shortlist{sp.checked === "1" ? "" : "s"} for changes.
+          {sp.failed ? ` ${sp.failed} could not be checked (a registry did not answer); try again later.` : ""}
+        </p>
+      )}
 
       <section className="card">
+        {lists.length > 0 && (
+          <div className="chart-head">
+            <h2>Shortlists ({lists.length})</h2>
+            <form action={checkAllShortlists}>
+              <button type="submit" className="secondary" data-testid="sl-check-all">
+                Check all for changes
+              </button>
+            </form>
+          </div>
+        )}
+        {lists.length > 0 && (
+          <p className="chart-sub">
+            &quot;Check all&quot; re-runs each shortlist&apos;s search and counts the sites with new studies, studies no longer listed, or changes in recruiting or papers.
+            It can take a few minutes; open a shortlist to see the changes and record them.
+          </p>
+        )}
         {lists.length === 0 ? (
           <p data-testid="sl-empty">
             No shortlists yet. Run a search in <Link href="/sites">Site Intelligence</Link>, tick institutions and add them to a new shortlist.
@@ -47,6 +80,7 @@ export default async function ShortlistsPage({ searchParams }: { searchParams: P
                   <th scope="col">For</th>
                   <th scope="col">Sites</th>
                   <th scope="col">Status</th>
+                  <th scope="col">Changes</th>
                   <th scope="col">By</th>
                   <th scope="col">Updated</th>
                 </tr>
@@ -71,6 +105,18 @@ export default async function ShortlistsPage({ searchParams }: { searchParams: P
                             {n} {SHORTLIST_STATUS[k].toLowerCase()}
                           </span>
                         ))}
+                    </td>
+                    <td className="small" data-testid="sl-row-changes">
+                      {l.changesCheckedAt === null || l.changeCount === null ? (
+                        <span className="muted">Not checked yet</span>
+                      ) : l.changeCount > 0 ? (
+                        <Link href={`/sites/shortlists/${l.id}?check=1`} className="status status-in_progress">
+                          {l.changeCount} site{l.changeCount === 1 ? "" : "s"} changed
+                        </Link>
+                      ) : (
+                        <span>No changes</span>
+                      )}
+                      {l.changesCheckedAt && <span className="muted"> · {ago(l.changesCheckedAt)}</span>}
                     </td>
                     <td>{l.createdBy}</td>
                     <td className="si-nowrap">{l.updatedAt.toISOString().slice(0, 10)}</td>

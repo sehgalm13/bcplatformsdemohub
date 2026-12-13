@@ -20,6 +20,7 @@ import {
   loadPrimaryUse,
   loadEhds,
   loadHome,
+  loadSiteTopics,
   loadPatterns,
   loadPersonas,
   leaveBehindProse,
@@ -133,6 +134,7 @@ if (patientSummary) {
 
 // Home page: presenters may show it in meetings, so it gets the same check as prospect pages.
 const home = attempt("content/home.yaml", () => loadHome(root));
+attempt("content/sites/topics.yaml", () => loadSiteTopics(root));
 if (home && banned) {
   const strings: string[] = [];
   const walk = (v: unknown) => {

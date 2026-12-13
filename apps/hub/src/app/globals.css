@@ -2076,3 +2076,7 @@ html[data-su-notes="on"] .su-notes { display: block; }
 .sl-entry-form button { grid-row: 1; grid-column: 2; }
 [data-testid="sl-entries"] .si-name { min-width: 220px; width: 32%; }
 .sl-remove { padding: 4px 10px; font-size: 0.85em; }
+.si-topic-pick select { max-width: 420px; }
+.si-views { display: flex; gap: var(--bc-space-1); margin: 0 0 var(--bc-space-3); }
+.si-views a { padding: 6px 14px; border-radius: var(--bc-radius-pill); border: 1px solid var(--bc-color-border); text-decoration: none; color: var(--bc-color-ink); background: var(--bc-color-paper); font-weight: 600; font-size: 0.9em; }
+.si-views a[aria-current="page"] { background: var(--bc-color-brand); border-color: var(--bc-color-brand); color: var(--bc-color-brand-ink); }

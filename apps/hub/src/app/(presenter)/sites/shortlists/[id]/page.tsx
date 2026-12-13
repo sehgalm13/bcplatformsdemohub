@@ -40,6 +40,8 @@ export default async function ShortlistPage({
       if (!q) throw new SiteQueryError("The search behind this shortlist has no condition.");
       const { result } = await runSiteSearch(q);
       changes = shortlistChanges(list.entries as SiteSnapshot[], result.sites);
+      // Remember the outcome for the shortlists page.
+      await db.siteShortlist.update({ where: { id: list.id }, data: { changeCount: changes.length, changesCheckedAt: new Date() } });
     } catch (e) {
       if (e instanceof SiteQueryError) checkError = e.message;
       else throw e;

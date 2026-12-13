@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=../schemas/site-topics.schema.json
+# Topics for Site Intelligence: what a site's studies are about, read from study titles only.
+# A keyword in capitals (EGFR, ALK, MET) matches only in capitals, so ordinary words ("met") do not count;
+# any other keyword matches in any case. Keywords match whole words ("adjuvant" does not match "neoadjuvant").
+# Edit freely: content:validate checks the ids are unique and every topic has keywords.
+groups:
+  - label: Biomarkers
+    topics:
+      - { id: egfr, label: EGFR, keywords: [EGFR] }
+      - { id: alk, label: ALK, keywords: [ALK] }
+      - { id: ros1, label: ROS1, keywords: [ROS1] }
+      - { id: kras, label: KRAS, keywords: [KRAS] }
+      - { id: braf, label: BRAF, keywords: [BRAF] }
+      - { id: met, label: MET, keywords: [MET, c-MET] }
+      - { id: ret, label: RET, keywords: [RET] }
+      - { id: her2, label: HER2, keywords: [HER2, ERBB2, HER-2] }
+      - { id: pd-l1, label: PD-L1, keywords: [PD-L1, PDL1] }
+      - { id: brca, label: BRCA, keywords: [BRCA, BRCA1, BRCA2] }
+      - { id: msi, label: MSI or mismatch repair, keywords: [MSI-H, MSI, dMMR, microsatellite instability, mismatch repair] }
+      - { id: hormone-receptor, label: Hormone receptor, keywords: [HR+, HR-positive, hormone receptor, oestrogen receptor, estrogen receptor] }
+  - label: Treatment
+    topics:
+      - { id: immunotherapy, label: Immunotherapy, keywords: [immunotherapy, immune checkpoint, checkpoint inhibitor, pembrolizumab, nivolumab, atezolizumab, durvalumab, ipilimumab, cemiplimab, PD-1, CTLA-4] }
+      - { id: chemotherapy, label: Chemotherapy, keywords: [chemotherapy, platinum, cisplatin, carboplatin, docetaxel, paclitaxel, pemetrexed, gemcitabine, oxaliplatin, capecitabine, FOLFOX, FOLFIRINOX] }
+      - { id: targeted, label: Targeted therapy, keywords: [targeted therapy, tyrosine kinase, TKI, osimertinib, alectinib, lorlatinib, sotorasib, adagrasib, olaparib, palbociclib, ribociclib, abemaciclib] }
+      - { id: adc, label: Antibody-drug conjugate, keywords: [antibody-drug conjugate, antibody drug conjugate, ADC, trastuzumab deruxtecan, sacituzumab] }
+      - { id: radiotherapy, label: Radiotherapy, keywords: [radiotherapy, radiation therapy, chemoradiotherapy, chemoradiation, SBRT, SABR, stereotactic, proton] }
+      - { id: surgery, label: Surgery, keywords: [surgery, surgical, resection, lobectomy, mastectomy, prostatectomy, colectomy] }
+      - { id: hormone-therapy, label: Hormone therapy, keywords: [endocrine therapy, hormone therapy, hormonal therapy, tamoxifen, aromatase inhibitor, letrozole, anastrozole, enzalutamide, abiraterone, androgen deprivation] }
+      - { id: diabetes-drugs, label: Diabetes medicines, keywords: [insulin, metformin, GLP-1, semaglutide, liraglutide, tirzepatide, SGLT2, empagliflozin, dapagliflozin] }
+      - { id: ra-drugs, label: RA medicines, keywords: [biologic, biologics, TNF, adalimumab, etanercept, infliximab, JAK, tofacitinib, baricitinib, upadacitinib, methotrexate, rituximab, tocilizumab] }
+  - label: Setting
+    topics:
+      - { id: adjuvant, label: Adjuvant, keywords: [adjuvant] }
+      - { id: neoadjuvant, label: Neoadjuvant or perioperative, keywords: [neoadjuvant, neo-adjuvant, perioperative, preoperative] }
+      - { id: first-line, label: First line, keywords: [first-line, first line, 1L, treatment-naive, treatment-naïve, previously untreated] }
+      - { id: later-line, label: Later lines, keywords: [second-line, second line, previously treated, pretreated, refractory, relapsed, progressed] }
+      - { id: advanced, label: Advanced or metastatic, keywords: [metastatic, advanced, stage IV, unresectable] }
+      - { id: early, label: Early stage, keywords: [early-stage, early stage, resectable, resected, localised, localized] }
+      - { id: maintenance, label: Maintenance, keywords: [maintenance] }
+  - label: Study focus
+    topics:
+      - { id: real-world, label: Real-world or registry, keywords: [real-world, real world, registry, retrospective, cohort, observational] }
+      - { id: quality-of-life, label: Quality of life and PROs, keywords: [quality of life, QoL, patient-reported, patient reported, PRO, PROs, symptom burden] }
+      - { id: screening, label: Screening and diagnosis, keywords: [screening, early detection, diagnostic, diagnosis] }
+      - { id: biomarker-testing, label: Biomarker testing, keywords: [biomarker, biomarkers, liquid biopsy, ctDNA, circulating tumor DNA, circulating tumour DNA, next-generation sequencing, NGS, genomic profiling] }
+      - { id: elderly, label: Older patients, keywords: [elderly, older patients, older adults, geriatric] }
+      - { id: supportive-care, label: Supportive care, keywords: [supportive care, cachexia, pain, nausea, fatigue, exercise, rehabilitation, nutrition, palliative] }

@@ -34,6 +34,8 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(uni.getByTestId("si-ror")).toContainText("part of Beispielstadt University (fictional)");
   // Wikidata facts through the ROR id: meaningful types only, beds with their year.
   await expect(uni.getByTestId("si-wikidata")).toHaveText("Wikidata: university hospital · 1,234 beds (2022)");
+  // Topics from study titles (fixture titles are made up).
+  await expect(uni.getByTestId("si-topics")).toContainText("EGFR (2)");
   // Real-world papers from OpenAlex for rows matched to ROR; "–" otherwise.
   await expect(uni.getByTestId("si-papers").getByRole("link")).toHaveText("12");
   await expect(uni.getByTestId("si-papers").getByRole("link")).toHaveAttribute("href", /^https:\/\/openalex\.org\/works\?filter=/);
@@ -161,9 +163,36 @@ test("a presenter shortlists sites, sets their status and notes, checks for chan
   await page.goto("/sites/shortlists");
   await expect(page.getByTestId("sl-row").filter({ hasText: name })).toContainText("1 contacted");
 
+  // Check all shortlists: this one has no changes in the fixed fixture.
+  await page.getByTestId("sl-check-all").click();
+  await expect(page.getByTestId("sl-checked")).toContainText("for changes");
+  await expect(page.getByTestId("sl-row").filter({ hasText: name }).getByTestId("sl-row-changes")).toContainText("No changes");
+
   // Delete.
   await page.getByTestId("sl-row").filter({ hasText: name }).getByRole("link").click();
   await page.getByRole("button", { name: "Delete this shortlist" }).click();
   await page.waitForURL(/\/sites\/shortlists\?deleted=1/);
   await expect(page.getByTestId("sl-row").filter({ hasText: name })).toHaveCount(0);
+});
+
+test("a topic narrows the search to studies about it; sponsor and study views of the same search", async ({ page }) => {
+  await signIn(page);
+  await page.goto(`${SEARCH}&topic=egfr`);
+  await expect(page.getByTestId("si-topic-note")).toContainText("Topic: EGFR.");
+  await expect(page.getByTestId("si-topic-note")).toContainText("2 of the 4 studies");
+  await expect(page.getByTestId("si-studies")).toHaveText("2");
+  await expect(page.getByTestId("si-topic")).toHaveValue("egfr");
+
+  await page.goto(SEARCH);
+  await page.getByTestId("si-views").getByRole("link", { name: "Studies" }).click();
+  await expect(page.getByTestId("si-study-row")).toHaveCount(4);
+  await expect(page.getByTestId("si-study-table")).toContainText("Fictional adjuvant chemotherapy trial");
+  await page.getByTestId("si-views").getByRole("link", { name: "Sponsors" }).click();
+  await expect(page.getByTestId("si-sponsor-row")).toHaveCount(3);
+  await expect(page.getByTestId("si-sponsor-row").first()).toContainText("Example Pharma");
+  await expect(page.getByTestId("si-sponsor-row").first().locator("td").nth(1)).toHaveText("2");
+  const csv = await page.request.get(`${SEARCH.replace("/sites", "/sites/export")}&view=sponsors`);
+  const lines = (await csv.text()).trim().split("\n");
+  expect(lines.find((l) => l.startsWith("Sponsor,"))).toBeTruthy();
+  expect(lines.filter((l) => !l.startsWith("#") && !l.startsWith("\ufeff#"))).toHaveLength(4);
 });

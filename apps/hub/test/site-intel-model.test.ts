@@ -501,3 +501,61 @@ test("parseWikidata keeps the latest recent bed count and meaningful types only"
   const q = wikidataQuery(["02na8dn90", 'x" } DELETE {']);
   assert.match(q, /VALUES \?ror \{ "02na8dn90" \}/);
 });
+
+// ---------- topics, study and sponsor views ----------
+import { findRepoRoot, loadSiteTopics } from "@demo-hub/content";
+import { siteTopics, sponsorKey, sponsorRows, studyRows, topicMatcher, viewCsv } from "../src/lib/site-intel-model";
+
+test("topics come from titles: capitals match only in capitals, whole words only", () => {
+  const topics = loadSiteTopics(findRepoRoot()).groups.flatMap((g) => g.topics);
+  const m = topicMatcher(topics);
+  assert.deepEqual(m("Patients who met the criteria").includes("met"), false);
+  assert.ok(m("MET exon 14 skipping in NSCLC").includes("met"));
+  assert.ok(m("Adjuvant osimertinib after resection").includes("adjuvant"));
+  assert.ok(!m("Neoadjuvant chemotherapy").includes("adjuvant"));
+  assert.ok(m("Neoadjuvant chemotherapy").includes("neoadjuvant"));
+  assert.ok(m("Anti-PD-1 therapy").includes("immunotherapy"));
+  const site = aggregateSites(
+    [
+      fromCtgov(study("NCT1", { locations: [de("Example Klinik")], start: "2024-01" })),
+      fromCtgov(study("NCT2", { locations: [de("Example Klinik")], start: "2024-02" })),
+    ].map((s, i) => ({ ...s, title: i === 0 ? "EGFR registry study" : "EGFR and immunotherapy" })),
+    ["Germany"],
+    2021,
+  ).sites[0];
+  assert.deepEqual(siteTopics(site, m).slice(0, 2), [
+    { id: "egfr", n: 2 },
+    { id: "immunotherapy", n: 1 },
+  ]);
+});
+
+test("study rows keep studies with a site in the chosen countries; sponsor spellings merge", () => {
+  const rows = studyRows(studies, ["Germany"]);
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].key, "NCT00000003"); // latest start first
+  assert.equal(studyRows(studies, ["Spain"]).length, 0);
+  assert.equal(sponsorKey("F. Hoffmann-La Roche AG"), sponsorKey("Hoffmann-La Roche"));
+  assert.equal(sponsorKey("Novartis Pharmaceuticals"), sponsorKey("Novartis"));
+  assert.notEqual(sponsorKey("Example Pharma"), sponsorKey("Other Example Pharma"));
+  const sp = sponsorRows(rows, aggregateSites(studies, ["Germany"], 2021).sites);
+  assert.deepEqual(sp.map((r) => [r.name, r.studies]), [
+    ["Example Pharma", 1],
+    ["Example University", 1],
+    ["Other Pharma", 1],
+  ]);
+  assert.deepEqual(sp[0].topSites.map((x) => x.city).sort(), ["Beispielburg", "Musterstadt"]);
+  const csv = viewCsv("sponsors", sp, { query: "x", sources: ["S"], retrieved: "2026" });
+  assert.match(csv.split("\n")[3], /^Sponsor,Other spellings,Industry,Studies/);
+});
+
+import { siteTopicsByGroup } from "../src/lib/site-intel-model";
+test("siteTopicsByGroup keeps a frequent group from crowding out the others", () => {
+  const groups = [{ topics: [{ id: "egfr" }] }, { topics: [{ id: "advanced" }, { id: "first-line" }, { id: "early" }] }];
+  const m = (t: string) => (t.includes("EGFR") ? ["egfr", "advanced"] : ["advanced", "first-line", "early"]);
+  const site = { studies: ["EGFR a", "b", "c", "d"].map((title, i) => ({ key: `S${i}`, title })) } as unknown as Parameters<typeof siteTopicsByGroup>[0];
+  assert.deepEqual(siteTopicsByGroup(site, groups, m), [
+    { id: "egfr", n: 1 },
+    { id: "advanced", n: 4 },
+    { id: "early", n: 3 },
+  ]);
+});

@@ -9,7 +9,7 @@
    "protocolSection": {
     "identificationModule": {
      "nctId": "NCT90000001",
-     "briefTitle": "Fictional observational study one"
+     "briefTitle": "Fictional registry of EGFR-mutated lung cancer"
     },
     "statusModule": {
      "overallStatus": "RECRUITING",
@@ -63,7 +63,7 @@
    "protocolSection": {
     "identificationModule": {
      "nctId": "NCT90000002",
-     "briefTitle": "Fictional interventional study two"
+     "briefTitle": "Fictional adjuvant chemotherapy trial"
     },
     "statusModule": {
      "overallStatus": "RECRUITING",
@@ -113,7 +113,7 @@
    "protocolSection": {
     "identificationModule": {
      "nctId": "NCT90000003",
-     "briefTitle": "Fictional observational study three"
+     "briefTitle": "Fictional cohort on immunotherapy in EGFR lung cancer"
     },
     "statusModule": {
      "overallStatus": "RECRUITING",

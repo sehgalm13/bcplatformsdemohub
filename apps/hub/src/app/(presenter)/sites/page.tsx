@@ -3,7 +3,7 @@ import { PageBand } from "@/components/brand/PageBand";
 import { STUDY_CAP } from "@/lib/ctgov";
 import { CTIS_CAP } from "@/lib/ctis";
 import { ISRCTN_CAP } from "@/lib/isrctn";
-import { runSiteSearch, sourceLines, type RegistriesFetch } from "@/lib/site-intel";
+import { runSiteSearch, siteTopicGroups, sourceLines, type RegistriesFetch } from "@/lib/site-intel";
 import type { RorInfo } from "@/lib/ror";
 import type { PapersInfo } from "@/lib/openalex";
 import { RealSitesMap } from "@/components/sites/RealSitesMap";
@@ -19,6 +19,13 @@ import {
   mapPoints,
   parseSiteQuery,
   shortlistKey,
+  sponsorRows,
+  studyRows,
+  type SponsorRow,
+  type StudyRow,
+  siteTopicsByGroup,
+  topicMatcher,
+  type TopicDef,
   REGISTRIES,
   REGISTRY_ORDER,
   RWE_TERMS,
@@ -65,10 +72,12 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   let result: SiteResult | null = null;
   let ror: RorInfo | null = null;
   let papers: PapersInfo | null = null;
+  let topic: { def: TopicDef; before: number } | null = null;
+  const topicGroups = siteTopicGroups();
   try {
     q = parseSiteQuery(sp);
     if (q) {
-      ({ fetched, result, ror, papers } = await runSiteSearch(q, { refresh: sp.refresh === "1" }));
+      ({ fetched, result, ror, papers, topic } = await runSiteSearch(q, { refresh: sp.refresh === "1" }));
     }
   } catch (e) {
     if (e instanceof SiteQueryError) error = e.message;
@@ -137,6 +146,21 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
             <input name="since" type="number" min={1990} max={2100} defaultValue={q?.since ?? ""} placeholder="any" />
           </label>
         </div>
+        <label className="si-topic-pick">
+          Topic <span className="muted small">(only studies with it in their title; optional)</span>
+          <select name="topic" defaultValue={q?.topic ?? (typeof sp.topic === "string" ? sp.topic : "")} data-testid="si-topic">
+            <option value="">Any topic</option>
+            {topicGroups.map((g) => (
+              <optgroup key={g.label} label={g.label}>
+                {g.topics.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
         <div className="si-pair">
         <fieldset className="si-types" data-testid="si-registries">
           <legend>Registries</legend>
@@ -207,6 +231,8 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           recentFrom={recentFrom}
           shortlists={shortlists}
           onShortlists={onShortlists}
+          topic={topic}
+          topicGroups={topicGroups}
         />
       )}
 
@@ -236,6 +262,8 @@ function Results({
   recentFrom,
   shortlists,
   onShortlists,
+  topic,
+  topicGroups,
 }: {
   q: SiteQuery;
   sp: Params;
@@ -247,8 +275,16 @@ function Results({
   recentFrom: number;
   shortlists: { id: string; name: string }[];
   onShortlists: Map<string, { id: string; name: string }[]>;
+  topic: { def: TopicDef; before: number } | null;
+  topicGroups: { label: string; topics: TopicDef[] }[];
 }) {
   const sites = sortSites(r.sites, sort);
+  const view = sp.view === "sponsors" || sp.view === "studies" ? sp.view : "institutions";
+  const studyList = studyRows(fetched.studies, q.countries);
+  const sponsorList = sponsorRows(studyList, r.sites);
+  const topics = topicGroups.flatMap((g) => g.topics);
+  const matchAll = topicMatcher(topics);
+  const topicLabel = new Map(topics.map((t) => [t.id, t.label]));
   const query = withParams(sp, {});
   return (
     <>
@@ -307,6 +343,13 @@ function Results({
             ISRCTN: only {nf(ISRCTN_CAP)} of {nf(fetched.isrctn.total)} studies were read. Narrow the search for a complete list.
           </p>
         )}
+        {topic && (
+          <p className="small" data-testid="si-topic-note">
+            <strong>Topic: {topic.def.label}.</strong> {nf(fetched.studies.length)} of the {nf(topic.before)} studies have it in their title (
+            {topic.def.keywords.join(", ")}); the counts below are for those studies. Real-world papers are counted for the condition, not the topic.{" "}
+            <Link href={`/sites?${withParams(sp, { topic: undefined })}`}>Any topic</Link>
+          </p>
+        )}
         <p className="small" data-testid="si-ror-note">
           {ror.error ? (
             <span className="issue-warning">{ror.error}</span>
@@ -347,6 +390,8 @@ function Results({
               ·{" "}
             </>
           )} <a href={`/sites/export?${query}`} data-testid="si-csv">Download CSV (all {nf(r.sites.length)} sites)</a> ·{" "}
+          <a href={`/sites/export?${withParams(sp, { view: "sponsors" })}`} data-testid="si-csv-sponsors">sponsors CSV</a> ·{" "}
+          <a href={`/sites/export?${withParams(sp, { view: "studies" })}`} data-testid="si-csv-studies">studies CSV</a> ·{" "}
           <Link href={`/sites?${withParams(sp, { refresh: "1" })}`} prefetch={false}>
             Read again now
           </Link>
@@ -381,6 +426,22 @@ function Results({
         </section>
       )}
 
+      <nav className="si-views no-print" aria-label="Views" data-testid="si-views">
+        {(
+          [
+            ["institutions", "Institutions"],
+            ["sponsors", "Sponsors"],
+            ["studies", "Studies"],
+          ] as const
+        ).map(([v, label]) => (
+          <Link key={v} href={`/sites?${withParams(sp, { view: v === "institutions" ? undefined : v })}`} aria-current={view === v ? "page" : undefined} prefetch={false}>
+            {label}
+          </Link>
+        ))}
+      </nav>
+
+      {view === "institutions" && (
+        <>
       {sites.length > 0 && (
         <section className="card" aria-labelledby="si-map-h">
           <details open data-testid="si-map-section">
@@ -522,6 +583,20 @@ function Results({
                                 .join(" · ")}
                             </span>
                           )}
+                          {(() => {
+                            const tops = siteTopicsByGroup(s, topicGroups, matchAll);
+                            return tops.length ? (
+                              <span className="si-place" data-testid="si-topics">
+                                Topics:{" "}
+                                {tops.map((t, k) => (
+                                  <span key={t.id}>
+                                    {k > 0 && " · "}
+                                    {topicLabel.get(t.id)} ({t.n})
+                                  </span>
+                                ))}
+                              </span>
+                            ) : null;
+                          })()}
                           <span className="si-place">
                             Lead sponsors: {s.sponsors.slice(0, 3).map((x) => `${x.name} (${x.n})`).join("; ")}
                             {s.sponsors.length > 3 ? ` and ${s.sponsors.length - 3} more` : ""}
@@ -623,6 +698,12 @@ function Results({
         </section>
       )}
 
+        </>
+      )}
+
+      {view === "studies" && <StudyTable rows={studyList} />}
+      {view === "sponsors" && <SponsorTable rows={sponsorList} />}
+
       <section className="card" aria-labelledby="si-limits-h">
         <h2 id="si-limits-h">Read before using the list</h2>
         <Limits />
@@ -672,3 +753,110 @@ function Attribution({ fetched }: { fetched: RegistriesFetch }) {
     </div>
   );
 }
+
+const VIEW_SHOWN = 300;
+
+function StudyTable({ rows }: { rows: StudyRow[] }) {
+  return (
+    <section className="card" aria-labelledby="si-studies-h" data-testid="si-study-view">
+      <div className="chart-head">
+        <h2 id="si-studies-h">Studies ({nf(rows.length)})</h2>
+      </div>
+      <p className="chart-sub">
+        Every study with at least one site in the chosen countries, latest start first. Sites counts include sites without an institution name.
+        {rows.length > VIEW_SHOWN ? ` The first ${VIEW_SHOWN} are shown; the studies CSV has all ${nf(rows.length)}.` : ""}
+      </p>
+      <div className="table-scroll">
+        <table className="si-table" data-testid="si-study-table">
+          <thead>
+            <tr>
+              <th scope="col">Study</th>
+              <th scope="col">Type</th>
+              <th scope="col">Status</th>
+              <th scope="col">Start</th>
+              <th scope="col">Lead sponsor</th>
+              <th scope="col">Sites here</th>
+              <th scope="col">Recruiting</th>
+              <th scope="col">Countries</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.slice(0, VIEW_SHOWN).map((r) => (
+              <tr key={r.key} data-testid="si-study-row">
+                <td className="si-name">
+                  {r.links.map((l, k) => (
+                    <span key={l.label}>
+                      {k > 0 && " · "}
+                      <a href={l.href} target="_blank" rel="noreferrer">
+                        {l.label}
+                      </a>
+                    </span>
+                  ))}
+                  <span className="si-place">{r.title}</span>
+                </td>
+                <td className="small">
+                  {r.type.toLowerCase() || "–"}
+                  {r.phase ? <span className="muted"> · {r.phase}</span> : null}
+                </td>
+                <td className="small">{r.status || "–"}</td>
+                <td className="si-nowrap">{r.start.slice(0, 7) || "–"}</td>
+                <td className="small">{r.sponsor}</td>
+                <td>{r.sites}</td>
+                <td>{r.recruitingSites}</td>
+                <td className="small">{r.countries.join(", ")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function SponsorTable({ rows }: { rows: SponsorRow[] }) {
+  return (
+    <section className="card" aria-labelledby="si-sponsors-h" data-testid="si-sponsor-view">
+      <div className="chart-head">
+        <h2 id="si-sponsors-h">Lead sponsors ({nf(rows.length)})</h2>
+      </div>
+      <p className="chart-sub">
+        Lead sponsors of the studies in the chosen countries, spellings merged (e.g. &quot;F. Hoffmann-La Roche AG&quot; and &quot;Hoffmann-La Roche&quot;). &quot;Recruiting&quot;:
+        studies with at least one site recruiting there. Internal view: keep sponsor commentary off account pages.
+        {rows.length > VIEW_SHOWN ? ` The first ${VIEW_SHOWN} are shown; the sponsors CSV has all ${nf(rows.length)}.` : ""}
+      </p>
+      <div className="table-scroll">
+        <table className="si-table" data-testid="si-sponsor-table">
+          <thead>
+            <tr>
+              <th scope="col">Sponsor</th>
+              <th scope="col">Studies</th>
+              <th scope="col">Observational</th>
+              <th scope="col">Recruiting</th>
+              <th scope="col">Latest start</th>
+              <th scope="col">Top sites</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.slice(0, VIEW_SHOWN).map((r) => (
+              <tr key={r.key} data-testid="si-sponsor-row">
+                <td className="si-name">
+                  <span className="si-inst">{r.name}</span>
+                  <span className="si-place">
+                    {r.industry ? "Industry" : "Academic or other"} · {r.countries.join(", ")}
+                  </span>
+                  {r.variants.length > 0 && <span className="si-place">Also: {r.variants.join("; ")}</span>}
+                </td>
+                <td className="strong">{r.studies}</td>
+                <td>{r.observational}</td>
+                <td>{r.recruiting}</td>
+                <td className="si-nowrap">{r.latestStart.slice(0, 7) || "–"}</td>
+                <td className="small">{r.topSites.map((x) => `${x.name}, ${x.city} (${x.n})`).join("; ") || "–"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+

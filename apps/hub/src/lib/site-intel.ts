@@ -5,7 +5,8 @@ import { IsrctnError, searchIsrctn, type IsrctnFetch } from "./isrctn";
 import { withPapers, type PapersInfo } from "./openalex";
 import { withRor, type RorInfo } from "./ror";
 import { withWikidata, type WikidataInfo } from "./wikidata";
-import { aggregateSites, COUNTRY_GROUPS, fromCtgov, mergeStudies, type RegStudy, type Registry, type SiteQuery, type SiteResult } from "./site-intel-model";
+import { loadSiteTopics } from "@demo-hub/content";
+import { aggregateSites, SiteQueryError, topicMatcher, type TopicDef, COUNTRY_GROUPS, fromCtgov, mergeStudies, type RegStudy, type Registry, type SiteQuery, type SiteResult } from "./site-intel-model";
 
 /** EU and EEA countries: the only ones CTIS covers. */
 const EEA = new Set(COUNTRY_GROUPS[0].countries);
@@ -86,15 +87,43 @@ export function sourceLines(f: RegistriesFetch): string[] {
 export async function runSiteSearch(
   q: SiteQuery,
   opts: { refresh?: boolean } = {},
-): Promise<{ fetched: RegistriesFetch; result: SiteResult; ror: RorInfo; papers: PapersInfo; wikidata: WikidataInfo; recentFrom: number; toYear: number }> {
+): Promise<{
+  fetched: RegistriesFetch;
+  result: SiteResult;
+  ror: RorInfo;
+  papers: PapersInfo;
+  wikidata: WikidataInfo;
+  recentFrom: number;
+  toYear: number;
+  topic: { def: TopicDef; before: number } | null;
+}> {
   const toYear = new Date().getUTCFullYear();
   const recentFrom = toYear - 4;
-  const fetched = await searchRegistries(q, opts);
+  let topic: { def: TopicDef; before: number } | null = null;
+  let match: ((title: string) => string[]) | null = null;
+  if (q.topic) {
+    const def = siteTopicList().find((t) => t.id === q.topic);
+    if (!def) throw new SiteQueryError("Unknown topic.");
+    match = topicMatcher([def]);
+    topic = { def, before: 0 };
+  }
+  const all = await searchRegistries(q, opts);
+  // A topic keeps the studies whose title is about it; the registries' own results stay cached as they are.
+  const fetched = match ? { ...all, studies: all.studies.filter((st) => match(st.title).length > 0) } : all;
+  if (topic) topic.before = all.studies.length;
   const { result: grouped, ror } = await withRor(aggregateSites(fetched.studies, q.countries, recentFrom), recentFrom);
   const [{ result: withP, papers }, { result: withW, wikidata }] = await Promise.all([withPapers(grouped, q.condition, recentFrom, toYear), withWikidata(grouped)]);
   // Both add to the same rows: take paper counts from one and Wikidata facts from the other.
   const facts = new Map(withW.sites.map((s) => [s.key, s.wikidata]));
   const result = { ...withP, sites: withP.sites.map((s) => (facts.get(s.key) ? { ...s, wikidata: facts.get(s.key) } : s)) };
-  return { fetched, result, ror, papers, wikidata, recentFrom, toYear };
+  return { fetched, result, ror, papers, wikidata, recentFrom, toYear, topic };
+}
+
+/** Every topic from content/sites/topics.yaml, with its group. */
+export function siteTopicGroups() {
+  return loadSiteTopics().groups;
+}
+export function siteTopicList(): TopicDef[] {
+  return siteTopicGroups().flatMap((g) => g.topics);
 }
 
