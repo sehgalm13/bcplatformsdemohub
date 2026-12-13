@@ -50,6 +50,8 @@ test("a presenter fills in the storyline request form and gets a brief with a sk
   await expect(brief).toContainText("id: example-lung-pharma-nsclc");
   await expect(brief).toContainText("persona: governance-dpo");
   await expect(brief).toContainText("/simulator?indication=nsclc");
+  // The request links to Site Intelligence with the same indication and countries.
+  await expect(page.getByTestId("request-sites-link")).toHaveAttribute("href", /^\/sites\?condition=Non-small\+cell\+lung\+cancer&countries=/);
 
   await page.goto("/requests");
   await expect(page.getByTestId("request-row").filter({ hasText: "EGFR-mutated lung cancer comparator" }).first()).toBeVisible();

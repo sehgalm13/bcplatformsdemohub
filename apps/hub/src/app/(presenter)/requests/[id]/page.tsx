@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { StorylineRequestSchema, checkRequestChoices, questionInWords, requestBrief, type StorylineRequestInput } from "@demo-hub/content";
 import { getContent } from "@/lib/content";
+import { sitesSearchHref } from "@/lib/site-intel-model";
 import { db } from "@/lib/db";
 import { requirePresenter, requireSignedIn } from "@/lib/session";
 import { deleteDraft, setRequestStatus, withdrawRequest } from "../actions";
@@ -43,6 +44,16 @@ export default async function RequestPage({
       ? requestBrief(parsed.data, cfg, { id: r.id, createdBy: r.createdBy, status: STATUS_LABEL[r.status] ?? r.status, hubUrl: await origin() })
       : null;
 
+  const question = parsed.success ? parsed.data.question : null;
+  const indication = question ? cfg.indications.find((i) => i.id === question.indication) : undefined;
+  const sitesHref =
+    question && indication
+      ? sitesSearchHref(
+          indication.name,
+          question.countries.map((c) => cfg.countries.find((x) => x.code === c)?.name ?? c),
+        )
+      : null;
+
   return (
     <>
       <p className="muted small">
@@ -60,6 +71,15 @@ export default async function RequestPage({
           <>
             {" "}
             · <Link href={`/storylines/${r.storylineId}`}>open the storyline</Link>
+          </>
+        )}
+        {sitesHref && (
+          <>
+            {" "}
+            ·{" "}
+            <Link href={sitesHref} data-testid="request-sites-link">
+              Find candidate sites (real public registries)
+            </Link>
           </>
         )}
       </p>

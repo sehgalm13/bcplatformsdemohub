@@ -428,3 +428,8 @@ test("an ISRCTN record with an NCT number joins that study; placeholders stay ap
   assert.equal(r.sites[0].studies.length, 2);
   assert.equal(r.unnamedRecords, 1); // "tbc"
 });
+
+import { sitesSearchHref } from "../src/lib/site-intel-model";
+test("sitesSearchHref keeps only countries Site Intelligence knows", () => {
+  assert.equal(sitesSearchHref("Breast cancer", ["Germany", "Atlantis", "United Kingdom"]), "/sites?condition=Breast+cancer&countries=Germany&countries=United+Kingdom");
+});

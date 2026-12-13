@@ -101,3 +101,10 @@ test("Site Intelligence export needs a signed-in presenter", async ({ request })
   const r = await request.get(SEARCH.replace("/sites", "/sites/export"), { maxRedirects: 0 });
   expect(r.status()).toBe(401);
 });
+
+test("the simulator points presenters to Site Intelligence for the same question", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/simulator?indication=nsclc&countries=FI,DE");
+  const link = page.getByTestId("sim-sites-link").getByRole("link", { name: "Site Intelligence" });
+  await expect(link).toHaveAttribute("href", "/sites?condition=Non-small+cell+lung+cancer&countries=Finland&countries=Germany");
+});

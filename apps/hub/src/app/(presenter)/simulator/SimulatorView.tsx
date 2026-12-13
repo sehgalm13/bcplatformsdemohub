@@ -9,6 +9,7 @@ import { SurvivalCurves } from "@/components/charts/SurvivalCurves";
 import { TreatmentBars } from "@/components/charts/TreatmentBars";
 import { SyntheticLabel } from "@/components/charts/common";
 import { toSearchParams, type SimulatorRequestInput, type SimulatorResult } from "@/lib/simulator-query";
+import { sitesSearchHref } from "@/lib/site-intel-model";
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -198,6 +199,11 @@ export function SimulatorView({ indications, countries, dataTypes, initial, init
           </label>
         </div>
         {req.countries.length === 0 && <p className="issue-error">Choose at least one country.</p>}
+        <p className="small muted no-print" data-testid="sim-sites-link">
+          For presenters: real candidate sites for this indication and these countries are in{" "}
+          <a href={sitesSearchHref(ind.name, req.countries.map((code) => countries.find((c) => c.code === code)?.name ?? code))}>Site Intelligence</a> (public
+          registries, internal).
+        </p>
       </div>
 
       {error && <p className="issue-error">{error}</p>}

@@ -1048,3 +1048,13 @@ export function isrctnQuery(q: SiteQuery): string {
   if (q.countries.length) parts.push(`(${q.countries.map((c) => `recruitmentCountry:"${c === "Turkey (Türkiye)" ? "Turkey" : c}"`).join(" OR ")})`);
   return parts.join(" AND ");
 }
+
+/**
+ * A Site Intelligence search for a synthetic-data question (storyline request, simulator): the
+ * indication's name as the condition and the question's countries, where Site Intelligence knows them.
+ */
+export function sitesSearchHref(condition: string, countryNames: string[]): string {
+  const p = new URLSearchParams({ condition });
+  for (const c of countryNames) if (ALL_COUNTRIES.includes(c)) p.append("countries", c);
+  return `/sites?${p.toString()}`;
+}
