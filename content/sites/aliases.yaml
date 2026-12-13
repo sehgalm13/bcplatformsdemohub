@@ -1,0 +1,851 @@
+# yaml-language-server: $schema=../schemas/site-aliases.schema.json
+# Site Intelligence alias list: registry spellings that name the same institution, so they become one row.
+#
+# How it works
+# - A site record joins an institution here when its country is the same, its city is `city` (or one of
+#   `city_spellings`), and its name is one of the `spellings` (or `name` itself).
+# - Matching ignores case, accents, punctuation and legal suffixes (GmbH, gGmbH, AöR, S.L. ...), and
+#   "ä"/"ae", "ö"/"oe", "ü"/"ue" count as the same.
+# - A spelling ending in * also takes every longer name that starts with it, for example departments:
+#   "Royal Marsden Hospital*" takes "Royal Marsden Hospital; Dept of Medical Oncology". The longest
+#   matching spelling wins, so a more specific entry can sit next to a general one.
+# - `ror` (optional) is the ROR id of the institution (the part after https://ror.org/). Rows listed here
+#   are not matched to ROR automatically; with `ror` they get that organisation (its name, the papers
+#   count and the Wikidata facts), and any other row matched to the same id joins them. Give `ror` only
+#   when the organisation is this one place: an id can appear only once in this file.
+#
+# What to combine
+# - Spellings of one hospital, its departments, and the campuses or sites of one hospital in one city
+#   (Charité's campuses, a CHU's hospitals).
+# - Not separate hospitals of a group (AP-HP, AP-HM, Hospices Civils de Lyon, Vivantes, Asklepios, München
+#   Klinik), not a university with its university hospital when they are different legal entities, and
+#   not a hospital with a research company or practice on its site.
+# - Only names seen in registry records; check each change with a search in Site Intelligence.
+#
+# content:validate checks the file: known countries, unique ROR ids, and no spelling claimed by two entries
+# in the same city.
+institutions:
+  # ---------------- Germany ----------------
+  - name: Charité – Universitätsmedizin Berlin
+    country: Germany
+    city: Berlin
+    ror: 001w7jn25
+    spellings:
+      - Charité - Universitätsmedizin Berlin*
+      - Charite Universitatsmedizin Berlin*
+      - Charité Universitätsmedizin Campus*
+      - Charité Campus Virchow-Klinikum*
+      - Charité Campus Benjamin Franklin*
+      - Charité Campus Mitte*
+      - Charité Berlin
+      - Charité
+      - Charite University, Berlin, Germany
+      - Charite University Hospital
+      - Universitätsklinikum Charité
+      - Charite Universitaetsklinikum Berlin*
+  - name: Evangelische Lungenklinik Berlin
+    country: Germany
+    city: Berlin
+    ror: 05q4r1796
+    spellings:
+      - Evangelische Lungenklinik Berlin*
+      - Evangelische Lungenklinik
+      - Evang. Lungenklinik Berlin*
+  - name: Universitätsklinikum Frankfurt
+    country: Germany
+    city: Frankfurt am Main
+    ror: 03f6n9m15
+    spellings:
+      - Universitaetsklinikum Frankfurt*
+      - University Hospital Frankfurt*
+      - Klinikum der Johann Wolfgang Goethe Universitaet*
+      - Klinikum der J.W. Goethe Universitaet*
+      - Klinikum der J. W. Goethe-Universität*
+  - name: Krankenhaus Nordwest
+    country: Germany
+    city: Frankfurt am Main
+    ror: 02rppq041
+    spellings:
+      - Krankenhaus Nordwest*
+      - IKF Krankenhaus Nordwest
+  - name: Universitätsklinikum Augsburg
+    country: Germany
+    city: Augsburg
+    ror: 03b0k9c14
+    spellings:
+      - Universitaetsklinikum Augsburg*
+      - University Hospital Augsburg*
+      - Klinikum Augsburg
+  - name: Universitätsklinikum Hamburg-Eppendorf
+    country: Germany
+    city: Hamburg
+    ror: 01zgy1s35
+    spellings:
+      - Universitaetsklinikum Hamburg-Eppendorf*
+      - University Medical Center Hamburg-Eppendorf*
+      - University Hospital Hamburg-Eppendorf*
+  - name: Asklepios Klinikum Harburg
+    country: Germany
+    city: Hamburg
+    ror: 03weyyh46
+    spellings:
+      - Asklepios Klinik Harburg*
+      - Asklepios Klinikum Harburg*
+  - name: Marienkrankenhaus Hamburg
+    country: Germany
+    city: Hamburg
+    ror: 02psykc67
+    spellings:
+      - Katholisches Marienkrankenhaus*
+      - Kath. Marienkrankenhaus*
+      - Marienkrankenhaus Hamburg*
+  - name: Hämato-Onkologie Hamburg (Prof. Laack und Partner)
+    country: Germany
+    city: Hamburg
+    spellings:
+      - Hämato-Onkologie Hamburg*
+      - Studiengesellschaft Hämato-Onkologie Hamburg*
+      - Studiengesellschaft Haematologie-Onkologie Hamburg*
+  - name: Asklepios Fachkliniken München-Gauting
+    country: Germany
+    city: Gauting
+    city_spellings: [München-Gauting, München]
+    ror: 02v4fpg03
+    spellings:
+      - Asklepios Fachkliniken München-Gauting*
+      - Asklepios Fachkliniken Munchen Gauting*
+      - Asklepios Fachkliniken M. Gaut
+      - Asklepios Fachklinik München-Gauting*
+      - Asklepios Klinik Gauting*
+      - ASKLEPIOS - Fachkliniken München - Gauting*
+  - name: Universitätsklinikum Essen
+    country: Germany
+    city: Essen
+    ror: 02na8dn90
+    spellings:
+      - Universitaetsklinikum Essen*
+      - University Hospital Essen*
+      - Universitätsklinik Essen*
+  - name: Kliniken Essen-Mitte
+    country: Germany
+    city: Essen
+    ror: 03v958f45
+    spellings:
+      - Kliniken Essen-Mitte*
+      - KEM I Evang. Kliniken Essen-Mitte*
+      - KEM/Evang. Kliniken Essen Mitte*
+      - KEM Evang. Kliniken Essen-Mitte*
+      - Evang. Kliniken Essen Mitte*
+      - Evangelische Kliniken Essen-Mitte*
+      - Clinics Essen-Mitte*
+      - Klinikum Essen-Mitte*
+  - name: Thoraxklinik Heidelberg
+    country: Germany
+    city: Heidelberg
+    spellings:
+      - Thoraxklinik*
+      - Thorax Klinik*
+      - Thorax Clinic Heidelberg*
+      - Thoraxklinik-Heidelberg*
+      - Universitaetsklinikum Heidelberg Thoraxklinik*
+      - Thoraxklinik Universitätsklinikum Heidelberg*
+  - name: Universitätsklinikum Heidelberg
+    country: Germany
+    city: Heidelberg
+    ror: 013czdx64
+    spellings:
+      - Universitaetsklinikum Heidelberg
+      - University Hospital Heidelberg*
+      - University Hospital of Heidelberg*
+  - name: Lungenklinik Hemer
+    country: Germany
+    city: Hemer
+    ror: 03r29tc70
+    spellings:
+      - Lungenklinik Hemer*
+  - name: LungenClinic Grosshansdorf
+    country: Germany
+    city: Grosshansdorf
+    city_spellings: [Grohansdorf]
+    ror: 041wfjw90
+    spellings:
+      - LungenClinic Grosshansdorf*
+      - Lungen Clinic Grosshansdorf*
+      - Krankenhaus Grosshansdorf*
+      - Hospital Grosshansdorf*
+  - name: Uniklinik Köln
+    country: Germany
+    city: Cologne
+    ror: 05mxhda18
+    spellings:
+      - Universitaetsklinikum Koeln*
+      - University Hospital of Cologne*
+      - University Hospital Cologne*
+      - Uniklinik Köln*
+      - Universitaet zu Koeln - Uniklinik Koeln*
+      - Klinikum der Universitaet zu Koeln*
+  - name: Kliniken der Stadt Köln
+    country: Germany
+    city: Cologne
+    ror: 03hxbk195
+    spellings:
+      - Kliniken der Stadt Koeln*
+      - Kliniken der Stadt Koln*
+      - Klinikum Koeln-Merheim*
+      - Krankenhaus Koeln-Merheim*
+      - Lungenklinik Köln - Merheim*
+      - Lungenklinik Köln-Merheim*
+  - name: LMU Klinikum
+    country: Germany
+    city: Munich
+    ror: 02jet3w32
+    spellings:
+      - LMU Klinikum*
+      - Klinikum der Universitaet Muenchen*
+      - Klinikum der Universität München*
+      - Klinikum der Universitat Munchen*
+  - name: TUM Klinikum Rechts der Isar
+    country: Germany
+    city: Munich
+    ror: 04jc43x05
+    spellings:
+      - Klinikum rechts der Isar*
+      - Klinikum der Technischen Universitaet Muenchen*
+      - TUM Klinikum*
+  - name: München Klinik Bogenhausen
+    country: Germany
+    city: Munich
+    ror: 011x7hd11
+    spellings:
+      - Klinikum Bogenhausen*
+      - Staedtisches Klinikum Muenchen Bogenhausen*
+      - Muenchen Klinik Bogenhausen*
+      - Munchen Klinik Bogenhausen*
+  - name: Universitätsklinikum Schleswig-Holstein, Campus Lübeck
+    country: Germany
+    city: Lübeck
+    spellings:
+      - Universitaetsklinikum Schleswig-Holstein*
+      - Universitatsklinikum Schleswig-Holstein*
+      - University Medical Centre Schleswig-Holstein*
+      - University Hospital Schleswig-Holstein*
+  - name: Universitätsklinikum Schleswig-Holstein, Campus Kiel
+    country: Germany
+    city: Kiel
+    spellings:
+      - Universitaetsklinikum Schleswig-Holstein*
+      - Universitatsklinikum Schleswig-Holstein*
+      - University Medical Centre Schleswig-Holstein*
+      - University Hospital Schleswig-Holstein*
+  - name: Universitätsmedizin Mainz
+    country: Germany
+    city: Mainz
+    ror: 00q1fsf04
+    spellings:
+      - Universitaetsmedizin der Johannes Gutenberg-Universitaet Mainz*
+      - Universitätsmedizin Mainz*
+      - Universitaetsklinikum Mainz*
+      - Klinikum der Johannes Gutenberg-Universität Mainz*
+      - University Medical Center of Johannes Gutenberg-University Mainz*
+      - University Medical Center of the Johannes Gutenberg University Mainz*
+  - name: Universitätsklinikum Freiburg
+    country: Germany
+    city: Freiburg im Breisgau
+    ror: 03vzbgh69
+    spellings:
+      - Universitaetsklinikum Freiburg*
+      - Medical Center - University Of Freiburg*
+      - University Medical Center Freiburg*
+  - name: Universitätsklinikum Carl Gustav Carus Dresden
+    country: Germany
+    city: Dresden
+    ror: 04za5zm41
+    spellings:
+      - Universitätsklinikum Carl Gustav Carus*
+      - Universitaetsklinik Carl Gustav Carus*
+      - University Hospital Carl Gustav Carus*
+
+  # ---------------- United Kingdom ----------------
+  - name: The Christie NHS Foundation Trust
+    country: United Kingdom
+    city: Manchester
+    ror: 03v9efr22
+    spellings:
+      - The Christie
+      - The Christie NHS Foundation Trust*
+      - The Christie Hospital*
+      - Christie Hospital*
+      - Christie NHS Foundation Trust*
+  - name: The Royal Marsden, Chelsea
+    country: United Kingdom
+    city: London
+    ror: 0008wzh48
+    spellings:
+      - The Royal Marsden NHS Foundation Trust*
+      - Royal Marsden NHS Foundation Trust*
+      - Royal Marsden Hospital*
+      - The Royal Marsden Hospital*
+      - The Royal Marsden
+      - Royal Marsden
+  - name: The Royal Marsden, Sutton
+    country: United Kingdom
+    city: Sutton
+    spellings:
+      - Royal Marsden*
+      - The Royal Marsden*
+  - name: Addenbrooke's Hospital (Cambridge University Hospitals)
+    country: United Kingdom
+    city: Cambridge
+    ror: 055vbxf86
+    spellings:
+      - Addenbrooke's Hospital*
+      - Addenbrookes Hospital*
+      - Addenbrookes
+      - Addenbrooke's NHS Trust
+      - Cambridge University Hospitals NHS Foundation Trust*
+      - Cambridge University Hospitals NHS Trust*
+      - Cambridge University Hospital
+  - name: Western General Hospital (Edinburgh Cancer Centre)
+    country: United Kingdom
+    city: Edinburgh
+    ror: 009kr6r15
+    spellings:
+      - Western General Hospital*
+      - Western General
+      - Edinburgh Cancer Centre*
+      - NHS Lothian - Western General Hospital*
+      - NHS Lothian Edinburgh Cancer Centre*
+  - name: Nottingham City Hospital
+    country: United Kingdom
+    city: Nottingham
+    ror: 0022b3c04
+    spellings:
+      - Nottingham City Hospital*
+      - Nottingham University Hospitals NHS Trust - City Campus*
+      - Nottingham University Hospitals NHS Trust - City Hospital*
+      - Nottingham University Hospitals City Campus*
+      - City Hospital
+  - name: Nottingham University Hospitals NHS Trust
+    country: United Kingdom
+    city: Nottingham
+    ror: 05y3qh794
+    spellings:
+      - Nottingham University Hospitals NHS Trust
+      - Nottingham University Hospital NHS Trust
+      - Nottingham University Hospitals
+      - Nottingham University Hospital
+  - name: St James's University Hospital
+    country: United Kingdom
+    city: Leeds
+    ror: 013s89d74
+    spellings:
+      - St James's University Hospital*
+      - St James University Hospital*
+      - St James's Hospital*
+      - St James Hospital*
+      - Leeds Cancer Centre at St. James's University Hospital*
+      - Leeds Teaching Hospitals NHS Trust - St. James's University Hospital*
+      - St James' Institute of Oncology*
+      - St James's Institute of Oncology*
+      - Leeds Teaching Hosp NHS Trust;St James's Institute of Onc*
+  - name: Leeds Teaching Hospitals NHS Trust
+    country: United Kingdom
+    city: Leeds
+    ror: 00v4dac24
+    spellings:
+      - Leeds Teaching Hospitals NHS Trust
+      - The Leeds Teaching Hospitals NHS Trust
+      - Leeds Teaching Hospitals
+  - name: Weston Park Cancer Centre
+    country: United Kingdom
+    city: Sheffield
+    ror: 042gs1a72
+    spellings:
+      - Weston Park Hospital*
+      - Weston Park Cancer Centre*
+      - Cancer Research Centre at Weston Park Hospital*
+      - Sheffield Teaching Hospitals NHS Foundation Trust / Weston Park Hospital*
+  - name: Ninewells Hospital
+    country: United Kingdom
+    city: Dundee
+    ror: 039c6rk82
+    spellings:
+      - Ninewells Hospital*
+  - name: Royal Cornwall Hospital
+    country: United Kingdom
+    city: Truro
+    ror: 00cfdk448
+    spellings:
+      - Royal Cornwall Hospital*
+      - The Royal Cornwall Hospital*
+      - Treliske Royal Cornwall Hospital*
+      - Royal Cornwall Hospitals NHS Trust*
+  - name: Beatson West of Scotland Cancer Centre
+    country: United Kingdom
+    city: Glasgow
+    ror: 03pp86w19
+    spellings:
+      - Beatson West of Scotland Cancer Centre*
+      - Beatson West of Scotland Cancer Center*
+      - The Beatson West of Scotland Cancer Centre*
+  - name: Queen Elizabeth Hospital Birmingham
+    country: United Kingdom
+    city: Birmingham
+    ror: 048emj907
+    spellings:
+      - Queen Elizabeth Hospital*
+      - University Hospital Birmingham Queen Elizabeth Hospital*
+
+  # ---------------- France ----------------
+  - name: Gustave Roussy
+    country: France
+    city: Villejuif
+    ror: 0321g0743
+    spellings:
+      - Institut Gustave Roussy*
+      - Gustave Roussy*
+      - Institute Gustave Roussy*
+  - name: Centre Léon Bérard
+    country: France
+    city: Lyon
+    ror: 01cmnjq37
+    spellings:
+      - Centre Leon Berard*
+      - CTR Leon Berard*
+      - CRLCC
+  - name: Hôpital Tenon
+    country: France
+    city: Paris
+    ror: 05h5v3c50
+    spellings:
+      - Hopital Tenon*
+  - name: Hôpital Cochin
+    country: France
+    city: Paris
+    ror: 00ph8tk69
+    spellings:
+      - Hôpital Cochin*
+      - Hopitaux Universitaires Paris Centre-Hopital Cochin*
+  - name: Hôpital Européen Georges-Pompidou
+    country: France
+    city: Paris
+    ror: 016vx5156
+    spellings:
+      - Hôpital Européen Georges Pompidou*
+  - name: Hôpital Bichat-Claude-Bernard
+    country: France
+    city: Paris
+    ror: 03fdnmv92
+    spellings:
+      - Hôpital Bichat*
+  - name: Hôpital Saint-Louis
+    country: France
+    city: Paris
+    ror: 049am9t04
+    spellings:
+      - Hopital Saint Louis*
+  - name: Hôpital Paris Saint-Joseph
+    country: France
+    city: Paris
+    ror: 046bx1082
+    spellings:
+      - Groupe hospitalier Paris Saint Joseph*
+      - GIE Groupe hospitalier Paris Saint-Joseph*
+      - Fondation Hopital Saint Joseph*
+      - Hôpital Paris Saint-Joseph*
+  - name: Institut Paoli-Calmettes
+    country: France
+    city: Marseille
+    ror: 04s3t1g37
+    spellings:
+      - Institut Paoli Calmettes*
+      - Institut Paoli Calmette*
+  - name: Hôpital Nord (AP-HM)
+    country: France
+    city: Marseille
+    ror: 029a4pp87
+    spellings:
+      - Hôpital Nord*
+      - AP-HM Hôpital Nord*
+      - APHM - Hopital Nord*
+      - Assistance Publique Hôpitaux de Marseille - Hôpital Nord*
+  - name: Hôpital de la Timone (AP-HM)
+    country: France
+    city: Marseille
+    ror: 05jrr4320
+    spellings:
+      - Hopital de la Timone*
+      - Hôpital La Timone*
+  - name: Hôpital Européen Marseille
+    country: France
+    city: Marseille
+    ror: 01tfhsg94
+    spellings:
+      - Hopital Europeen Marseille*
+      - Hopital Europeen
+  - name: CHU de Toulouse
+    country: France
+    city: Toulouse
+    ror: 017h5q109
+    spellings:
+      - Centre Hospitalier Universitaire De Toulouse*
+      - CHU de Toulouse*
+      - CHU Toulouse*
+      - CHU Larrey*
+      - CHU
+      - Hôpital Larrey*
+  - name: IUCT-Oncopole (Institut Claudius Regaud)
+    country: France
+    city: Toulouse
+    ror: 014hxhm89
+    spellings:
+      - Institut Claudius Regaud*
+      - Oncopole Claudius Regaud*
+      - Institut Universitaire du Cancer de Toulouse*
+      - IUCT Oncopole*
+  - name: Institut Bergonié
+    country: France
+    city: Bordeaux
+    ror: 02yw1f353
+    spellings:
+      - Institut Bergonie*
+  - name: CHU de Bordeaux
+    country: France
+    city: Bordeaux
+    ror: 01hq89f96
+    spellings:
+      - Centre Hospitalier Universitaire De Bordeaux*
+      - CHU Bordeaux*
+      - CHU de Bordeaux*
+      - Hôpital Saint André*
+      - CHU
+  - name: Centre Oscar Lambret
+    country: France
+    city: Lille
+    ror: 03xfq7a50
+    spellings:
+      - Centre Oscar Lambret*
+      - Oscar Lambret Center*
+  - name: CHU de Lille
+    country: France
+    city: Lille
+    ror: 02ppyfa04
+    spellings:
+      - Centre Hospitalier Universitaire De Lille*
+      - CHRU de Lille*
+      - CHRU Lille*
+      - CHU Lille*
+      - CHU de Lille*
+      - Hopital Albert Calmette*
+      - Hôpital Calmette*
+      - CHU (Hôpital Calmette)*
+      - CHU
+  - name: Centre François Baclesse
+    country: France
+    city: Caen
+    ror: 02x9y0j10
+    spellings:
+      - Centre François Baclesse*
+      - Centre F. Baclesse*
+  - name: CHU de Caen Normandie
+    country: France
+    city: Caen
+    ror: 027arzy69
+    spellings:
+      - Centre Hospitalier Universitaire De Caen*
+      - CHU de Caen*
+      - CHU Caen*
+      - CHU Côte de Nacre*
+      - CHU*
+  - name: CHU d'Angers
+    country: France
+    city: Angers
+    ror: 0250ngj72
+    spellings:
+      - Centre Hospitalier Universitaire D'Angers*
+      - Centre Hospitalier Universitaire
+      - Centre Hospitalier Regional D'Angers*
+      - CHU d'Angers*
+      - CHU Angers*
+      - CHU
+  - name: Institut de Cancérologie de l'Ouest, Angers (Paul Papin)
+    country: France
+    city: Angers
+    spellings:
+      - Institut De Cancerologie De L Ouest*
+      - Centre Paul Papin*
+      - ICO - Site Paul Papin*
+      - ICO Paul Papin*
+  - name: Centre Georges-François Leclerc
+    country: France
+    city: Dijon
+    ror: 00pjqzf38
+    spellings:
+      - Centre Georges François Leclerc*
+      - Centre de Lute Contre le Cancer,Georges-Francois Leclerc*
+      - Centre de Lutte Contre le Cancer Georges-François Leclerc*
+      - CTR Georges-François Leclerc*
+      - CHU de Dijon - Centre Georges-François-Leclerc*
+      - CRLCC
+      - CAC
+  - name: CHU Dijon Bourgogne
+    country: France
+    city: Dijon
+    ror: 0377z4z10
+    spellings:
+      - Centre Hospitalier Universitaire De Dijon*
+      - CHU Dijon*
+      - CHU de Dijon*
+      - CHU Hôpital du Bocage*
+      - CHU Bocage*
+      - CHU
+  - name: CHU de Rennes
+    country: France
+    city: Rennes
+    ror: 05qec5a53
+    spellings:
+      - Centre Hospitalier Universitaire De Rennes*
+      - CHU Rennes*
+      - CHU de Rennes*
+      - CHU
+      - Hôpital Pontchaillou*
+      - Hopital de Pontchaillou*
+      - Hospital Pontchaillou*
+  - name: Centre Eugène Marquis
+    country: France
+    city: Rennes
+    ror: 01yezas83
+    spellings:
+      - Centre Eugène Marquis*
+  - name: Hôpitaux Universitaires de Strasbourg
+    country: France
+    city: Strasbourg
+    ror: 04bckew43
+    spellings:
+      - Hôpitaux Universitaires de Strasbourg*
+      - Les Hopitaux Universitaires De Strasbourg*
+      - CHU Strasbourg*
+      - Nouvel Hôpital Civil*
+      - NHC
+      - HOP Civil
+  - name: Institut de cancérologie Strasbourg Europe (ICANS, formerly Centre Paul Strauss)
+    country: France
+    city: Strasbourg
+    spellings:
+      - Institut De Cancerologie Strasbourg Europe*
+      - Centre Paul Strauss*
+
+  # ---------------- Spain ----------------
+  - name: Hospital Universitario 12 de Octubre
+    country: Spain
+    city: Madrid
+    ror: 00qyh5r35
+    spellings:
+      - Hospital Universitario 12 de Octubre*
+      - Hospital 12 de Octubre*
+  - name: Hospital Universitario Fundación Jiménez Díaz
+    country: Spain
+    city: Madrid
+    ror: 049nvyb15
+    spellings:
+      - Hospital Universitario Fundacion Jimenez Diaz*
+      - Fundacion Jimenez Diaz*
+      - Hospital Fundacion Jimenez Diaz*
+  - name: Clínica Universidad de Navarra, Madrid
+    country: Spain
+    city: Madrid
+    spellings:
+      - Clinica Universidad De Navarra*
+  - name: Hospital Universitari Vall d'Hebron
+    country: Spain
+    city: Barcelona
+    spellings:
+      - Hospital Universitari Vall D Hebron*
+      - Hospital Universitario Vall d'Hebron*
+      - Hospital Vall d'Hebron*
+      - Vall d'Hebron University Hospital*
+  - name: Hospital Clínic de Barcelona
+    country: Spain
+    city: Barcelona
+    ror: 02a2kzf50
+    spellings:
+      - Hospital Clinic De Barcelona*
+      - Hospital Clinic i Provincial de Barcelona*
+  - name: Hospital de la Santa Creu i Sant Pau
+    country: Spain
+    city: Barcelona
+    ror: 059n1d175
+    spellings:
+      - Hospital de la Santa Creu i Sant Pau*
+      - Hospital de Sant Pau*
+      - Hospital Sant Pau*
+  - name: Hospital Universitario Dexeus
+    country: Spain
+    city: Barcelona
+    ror: 00scfzf83
+    spellings:
+      - Hospital Universitari Dexeus*
+      - Hospital Universitario Dexeus*
+  - name: Hospital Universitari i Politècnic La Fe
+    country: Spain
+    city: Valencia
+    ror: 01ar2v535
+    spellings:
+      - Hospital Universitario Y Politecnico La Fe*
+      - Hospital Universitari i Politecnic La Fe*
+      - Hospital Universitario La Fe*
+      - Hospital La Fe*
+  - name: Hospital Clínico Universitario de Valencia
+    country: Spain
+    city: Valencia
+    ror: 00hpnj894
+    spellings:
+      - Hospital Clinico Universitario de Valencia*
+      - Hospital Clínico de Valencia*
+  - name: Fundación Instituto Valenciano de Oncología
+    country: Spain
+    city: Valencia
+    ror: 01fh9k283
+    spellings:
+      - Fundacion Instituto Valenciano De Oncologia*
+      - Instituto Valenciano de Oncologia*
+  - name: Hospital General Universitario de Valencia
+    country: Spain
+    city: Valencia
+    ror: 03sz8rb35
+    spellings:
+      - Hospital General Universitario de Valencia*
+      - Hospital General de Valencia*
+      - Consorcio Hospital General Universitario de Valencia*
+  - name: Hospital Universitario Virgen del Rocío
+    country: Spain
+    city: Seville
+    ror: 04vfhnm78
+    spellings:
+      - Hospital Universitario Virgen del Rocio*
+      - Hospital Virgen del Rocio*
+      - Hosp. Virgen Del Rocio*
+  - name: Hospital Universitario Virgen Macarena
+    country: Spain
+    city: Seville
+    ror: 016p83279
+    spellings:
+      - Hospital Universitario Virgen Macarena*
+      - Hospital Universitario Virgen De La Macarena*
+      - Hospital Virgen Macarena*
+  - name: Hospital Universitario de Valme
+    country: Spain
+    city: Seville
+    ror: 04cxs7048
+    spellings:
+      - Hospital Universitario Virgen de Valme*
+      - Hospital Universitario Nuestra Señora de Valme*
+      - Hospital Universitario de Valme*
+      - Hospital De Valme*
+  - name: Hospital Regional Universitario de Málaga
+    country: Spain
+    city: Málaga
+    ror: 01mqsmm97
+    spellings:
+      - Hospital Regional Universitario de Malaga*
+      - H.R.U Málaga*
+      - Hosp Regional Univ de Malaga*
+      - Hospital Regional Universitario Carlos Haya*
+  - name: Hospital Clínico Universitario Virgen de la Victoria
+    country: Spain
+    city: Málaga
+    ror: 05xxs2z38
+    spellings:
+      - Hospital Universitario Virgen De La Victoria*
+      - Hospital Clinico Universitario Virgen de la Victoria*
+      - Hospital Virgen de la Victoria*
+
+  # ---------------- Italy ----------------
+  - name: Fondazione IRCCS Istituto Nazionale dei Tumori
+    country: Italy
+    city: Milan
+    ror: 05dwj7825
+    spellings:
+      - Fondazione IRCCS Istituto Nazionale Dei Tumori*
+      - Istituto Nazionale dei Tumori*
+  - name: Istituto Europeo di Oncologia (IEO)
+    country: Italy
+    city: Milan
+    ror: 02vr0ne26
+    spellings:
+      - Istituto Europeo Di Oncologia*
+      - European Institute of Oncology*
+      - IEO Istituto Europeo di Oncologia*
+      - Irccs Istituto Europeo di Oncologia*
+  - name: IRCCS Ospedale San Raffaele
+    country: Italy
+    city: Milan
+    ror: 039zxt351
+    spellings:
+      - Ospedale San Raffaele*
+      - IRCCS Ospedale San Raffaele*
+  - name: Fondazione Policlinico Universitario Agostino Gemelli IRCCS
+    country: Italy
+    city: Rome
+    ror: 00rg70c39
+    spellings:
+      - Fondazione Policlinico Universitario Agostino Gemelli*
+      - Fondazione Policlinico Universitario A. Gemelli*
+      - Policlinico Universitario Agostino Gemelli*
+  - name: Istituti Fisioterapici Ospitalieri (Regina Elena and San Gallicano)
+    country: Italy
+    city: Rome
+    ror: 04j6jb515
+    spellings:
+      - I.F.O. Istituti Fisioterapici Ospitalieri*
+      - Istituti Fisioterapici Ospitalieri*
+      - Istituto Nazionale Tumori Regina Elena*
+      - IRCCS Istituto Nazionale Tumori Regina Elena*
+      - IRCCS Istituto Nazionale dei Tumori Regina Elena*
+  - name: Azienda Ospedaliera San Camillo-Forlanini
+    country: Italy
+    city: Rome
+    ror: 00j707644
+    spellings:
+      - San Camillo Forlanini Hospital*
+      - Azienda Ospedaliera San Camillo Forlanini*
+      - Ospedale San Camillo Forlanini*
+  - name: Policlinico Universitario Campus Bio-Medico
+    country: Italy
+    city: Rome
+    ror: 04gqbd180
+    spellings:
+      - Fondazione Policlinico Universitario Campus Bio-medico*
+      - Policlinico Universitario Campus Bio-Medico*
+  - name: Istituto Nazionale Tumori IRCCS Fondazione G. Pascale
+    country: Italy
+    city: Naples
+    ror: 0506y2b23
+    spellings:
+      - IRCCS Istituto Nazionale Tumori Fondazione Pascale*
+      - Istituto Nazionale Tumori IRCCS Fondazione Pascale*
+      - Istituto Nazionale Tumori Fondazione G. Pascale*
+      - Istituto Nazionale Tumori IRCCS Fondazione G. Pascale*
+      - Istituto Nazionale dei Tumori*
+      - Istituto Nazionale per lo Studio e la Cura dei Tumori*
+
+  # ---------------- Netherlands ----------------
+  - name: The Netherlands Cancer Institute – Antoni van Leeuwenhoek
+    country: Netherlands
+    city: Amsterdam
+    ror: 03xqtf034
+    spellings:
+      - Het Nederlands Kanker Instituut-Antoni van Leeuwenhoek Ziekenhuis*
+      - Netherlands Cancer Institute*
+      - The Netherlands Cancer Institute*
+      - Antoni van Leeuwenhoek*
+      - NKI-AvL*
+  - name: Amsterdam UMC
+    country: Netherlands
+    city: Amsterdam
+    ror: 05grdyy37
+    spellings:
+      - Amsterdam UMC*
+      - Vrije Universiteit Medisch Centrum*
+      - VU Medical Center*
+      - VU University Medical Center*

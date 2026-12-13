@@ -7,6 +7,8 @@ import {
   HomeFileSchema,
   SiteTopicsFileSchema,
   type SiteTopicsFile,
+  SiteAliasesFileSchema,
+  type SiteAliasesFile,
   PatternsFileSchema,
   UnifyFileSchema,
   PersonaFrontmatterSchema,
@@ -96,6 +98,11 @@ export function loadHome(root = findRepoRoot()): HomeFile {
 
 export function loadSiteTopics(root = findRepoRoot()): SiteTopicsFile {
   return SiteTopicsFileSchema.parse(readYaml(contentPath(root, "sites", "topics.yaml")));
+}
+
+/** The alias list; `file` replaces content/sites/aliases.yaml (the e2e tests use a fictional one). */
+export function loadSiteAliases(root = findRepoRoot(), file?: string): SiteAliasesFile {
+  return SiteAliasesFileSchema.parse(readYaml(file ?? contentPath(root, "sites", "aliases.yaml")));
 }
 
 export function loadCatalyst(root = findRepoRoot()): CatalystFile {

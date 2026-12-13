@@ -21,6 +21,7 @@ import {
   loadEhds,
   loadHome,
   loadSiteTopics,
+  loadSiteAliases,
   loadPatterns,
   loadPersonas,
   leaveBehindProse,
@@ -30,6 +31,7 @@ import {
   type Issue,
 } from "@demo-hub/content";
 import { report } from "./report";
+import { aliasIndex, ALL_COUNTRIES } from "../apps/hub/src/lib/site-intel-model";
 
 const root = findRepoRoot();
 const rel = (f: string) => path.relative(root, f);
@@ -135,6 +137,15 @@ if (patientSummary) {
 // Home page: presenters may show it in meetings, so it gets the same check as prospect pages.
 const home = attempt("content/home.yaml", () => loadHome(root));
 attempt("content/sites/topics.yaml", () => loadSiteTopics(root));
+// Site Intelligence alias list: known countries, no spelling claimed twice in one city, each ROR id once.
+attempt("content/sites/aliases.yaml", () => {
+  const f = loadSiteAliases(root);
+  for (const a of f.institutions)
+    if (!ALL_COUNTRIES.includes(a.country))
+      issues.push({ level: "error", rule: "site-aliases", message: `${a.name}: unknown country "${a.country}" (use the name as Site Intelligence lists it)`, file: "content/sites/aliases.yaml" });
+  aliasIndex(f.institutions);
+  return f;
+});
 if (home && banned) {
   const strings: string[] = [];
   const walk = (v: unknown) => {

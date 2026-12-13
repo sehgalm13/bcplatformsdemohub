@@ -559,3 +559,92 @@ test("siteTopicsByGroup keeps a frequent group from crowding out the others", ()
     { id: "early", n: 3 },
   ]);
 });
+
+import { ALL_COUNTRIES, aliasIndex, rorOrganisation, withoutCityPrefix, type SiteAliasDef } from "../src/lib/site-intel-model";
+import { loadSiteAliases } from "@demo-hub/content";
+
+// Fictional institutions: the alias list's rules, not its content.
+const aliasDefs: SiteAliasDef[] = [
+  {
+    name: "Beispiel-Universitätsklinikum",
+    country: "Germany",
+    city: "Musterstadt",
+    city_spellings: ["Musterstadt-Süd"],
+    ror: "0abcdef12",
+    spellings: ["Uniklinik Musterstadt*", "Beispiel University Hospital", "Universitaetsklinikum Musterstadt Campus*"],
+  },
+  { name: "Thoraxzentrum Musterstadt", country: "Germany", city: "Musterstadt", spellings: ["Uniklinik Musterstadt Thoraxzentrum*"] },
+];
+
+test("aliasIndex matches spellings in the same city and country; the longest spelling wins", () => {
+  const find = aliasIndex(aliasDefs);
+  assert.equal(find("Beispiel University Hospital", "Musterstadt", "Germany")?.name, "Beispiel-Universitätsklinikum");
+  // Case, accents, punctuation, legal suffixes, ae/ä and a trailing department.
+  assert.equal(find("UNIKLINIK MUSTERSTADT gGmbH; Klinik für Onkologie", "Musterstadt", "Germany")?.ror, "0abcdef12");
+  assert.equal(find("Universitätsklinikum Musterstadt - Campus Nord", "Musterstadt-Süd", "Germany")?.name, "Beispiel-Universitätsklinikum");
+  // A more specific spelling in another entry wins over the shorter prefix.
+  assert.equal(find("Uniklinik Musterstadt Thoraxzentrum, Studienzentrale", "Musterstadt", "Germany")?.name, "Thoraxzentrum Musterstadt");
+  // The entry's own name counts; a prefix needs a whole word after it.
+  assert.equal(find("Beispiel Universitaetsklinikum", "Musterstadt", "Germany")?.id, "beispiel-universitaetsklinikum");
+  assert.equal(find("Uniklinik Musterstadtfeld", "Musterstadt", "Germany"), undefined);
+  // Another city or country never matches; an exact spelling without * takes no departments.
+  assert.equal(find("Beispiel University Hospital", "Anderstadt", "Germany"), undefined);
+  assert.equal(find("Beispiel University Hospital", "Musterstadt", "Austria"), undefined);
+  assert.equal(find("Beispiel University Hospital, Oncology", "Musterstadt", "Germany"), undefined);
+});
+
+test("aliasIndex refuses a spelling claimed twice in one city and a ROR id given twice", () => {
+  assert.throws(() => aliasIndex([...aliasDefs, { name: "Other", country: "Germany", city: "Musterstadt", spellings: ["Beispiel University Hospital"] }]), /both claim/);
+  assert.doesNotThrow(() => aliasIndex([...aliasDefs, { name: "Other", country: "Germany", city: "Anderstadt", spellings: ["Beispiel University Hospital"] }]));
+  assert.throws(() => aliasIndex([...aliasDefs, { name: "Other", country: "Germany", city: "Anderstadt", ror: "0abcdef12", spellings: ["X Klinik"] }]), /ROR id/);
+});
+
+test("the alias list in content/sites/aliases.yaml loads without conflicts and uses known countries", () => {
+  const f = loadSiteAliases();
+  assert.ok(f.institutions.length > 50);
+  assert.doesNotThrow(() => aliasIndex(f.institutions));
+  for (const a of f.institutions) assert.ok(ALL_COUNTRIES.includes(a.country), a.country);
+});
+
+test("withoutCityPrefix drops a leading city only", () => {
+  assert.equal(withoutCityPrefix("Musterstadt - Centre Exemple", "Musterstadt"), "Centre Exemple");
+  assert.equal(withoutCityPrefix("Rome - Ospedale Esempio", "Roma"), "Ospedale Esempio");
+  assert.equal(withoutCityPrefix("Klinik Beispiel - Onkologie", "Musterstadt"), "Klinik Beispiel - Onkologie");
+});
+
+test("aggregateSites combines alias spellings into one row named by the list; city spellings and city prefixes group too", () => {
+  const studies = [
+    fromCtgov(study("NCT00000101", { locations: [de("Uniklinik Musterstadt, Klinik für Onkologie"), de("Klinik Beispiel", "Munich")] })),
+    fromCtgov(study("NCT00000102", { locations: [de("Beispiel University Hospital"), de("Klinik Beispiel", "München")] })),
+    fromCtgov(study("NCT00000103", { locations: [de("Musterstadt - Uniklinik Musterstadt"), de("Musterstadt - Klinik Zwei"), de("Klinik Zwei")] })),
+  ];
+  const r = aggregateSites(studies, ["Germany"], 2022, aliasIndex(aliasDefs));
+  const uni = r.sites.find((s) => s.alias)!;
+  assert.equal(uni.name, "Beispiel-Universitätsklinikum");
+  assert.equal(uni.key, "alias:beispiel-universitaetsklinikum");
+  assert.equal(uni.studies.length, 3);
+  assert.ok(uni.variants.includes("Beispiel University Hospital"));
+  assert.deepEqual(r.aliased, { rows: 1, spellings: 3 });
+  // "Munich" and "München" are one place; "Musterstadt - Klinik Zwei" is "Klinik Zwei" in Musterstadt.
+  assert.equal(r.sites.filter((s) => s.name === "Klinik Beispiel").length, 1);
+  assert.equal(r.sites.find((s) => s.name === "Klinik Beispiel")!.studies.length, 2);
+  assert.equal(r.sites.filter((s) => /Klinik Zwei/.test(s.name)).length, 1);
+  // Without the list nothing is combined by alias.
+  assert.equal(aggregateSites(studies, ["Germany"], 2022).aliased, undefined);
+});
+
+test("mergeByRor keeps the alias name when a ROR-matched row joins an alias row", () => {
+  const studies = [
+    fromCtgov(study("NCT00000201", { locations: [de("Beispiel University Hospital")] })),
+    fromCtgov(study("NCT00000202", { locations: [de("Musterstadt Medical Centre"), de("Musterstadt Medical Centre")] })),
+    fromCtgov(study("NCT00000203", { locations: [de("Musterstadt Medical Centre")] })),
+  ];
+  const r = aggregateSites(studies, ["Germany"], 2022, aliasIndex(aliasDefs));
+  const org = rorOrganisation({ id: "https://ror.org/0abcdef12", names: [{ value: "Beispiel Universitätsklinikum", types: ["ror_display"] }], locations: [{ geonames_details: { name: "Musterstadt", country_name: "Germany" } }] });
+  const matches = new Map(r.sites.map((s) => [s.key, org]));
+  const merged = mergeByRor(r, matches, 2022);
+  assert.equal(merged.sites.length, 1);
+  assert.equal(merged.sites[0].name, "Beispiel-Universitätsklinikum");
+  assert.equal(merged.sites[0].studies.length, 3);
+  assert.equal(merged.sites[0].ror?.score, 1);
+});

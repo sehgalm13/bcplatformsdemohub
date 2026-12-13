@@ -18,6 +18,9 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
     // Site Intelligence reads a crafted fixture instead of ClinicalTrials.gov, so the tests run offline.
-    env: { CTGOV_FIXTURE: `${process.cwd()}/tests/e2e/fixtures/ctgov-studies.json` },
+    env: {
+      CTGOV_FIXTURE: `${process.cwd()}/tests/e2e/fixtures/ctgov-studies.json`,
+      SITE_ALIASES_FILE: `${process.cwd()}/tests/e2e/fixtures/site-aliases.yaml`,
+    },
   },
 });

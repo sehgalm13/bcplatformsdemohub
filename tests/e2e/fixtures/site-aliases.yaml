@@ -1,0 +1,7 @@
+# Fictional alias list for the e2e tests (the dev server reads it through SITE_ALIASES_FILE).
+institutions:
+  - name: Klinik Muster Musterburg (fictional)
+    country: Germany
+    city: Musterburg
+    spellings:
+      - Klinik Muster*

@@ -355,13 +355,20 @@ function Results({
             <span className="issue-warning">{ror.error}</span>
           ) : (
             <>
-              Institutions matched to ROR, the Research Organization Registry: {nf(ror.matched)} of the {nf(ror.checked)} with the most studies
+              Institutions matched to ROR, the Research Organization Registry: {nf(ror.matched)} of the {nf(ror.checked)} looked up (those with the most studies, and
+              those the alias list names)
               {ror.combined > 0 ? `; ${nf(ror.combined)} ${ror.combined === 1 ? "row" : "rows"} combined because ${ror.combined === 1 ? "it is" : "they are"} the same organisation as another` : ""}
               {ror.missing > 0 ? `; ${nf(ror.missing)} not looked up this time (grouped by spelling only)` : ""}. A match needs the same city (or a place within
               25 km) and the same identifying words.
             </>
           )}
         </p>
+        {r.aliased && (
+          <p className="small" data-testid="si-alias-note">
+            The team&apos;s alias list combined {nf(r.aliased.spellings)} registry spellings into {nf(r.aliased.rows)}{" "}
+            {r.aliased.rows === 1 ? "institution" : "institutions"} (marked &quot;Alias list&quot;). Anyone can add to it: <code>content/sites/aliases.yaml</code>.
+          </p>
+        )}
         {fetched.ctis && fetched.ctis.failed > 0 && (
           <p className="issue-warning small">CTIS: {nf(fetched.ctis.failed)} trial records could not be read and are left out.</p>
         )}
@@ -560,6 +567,11 @@ function Results({
                               On shortlist: <Link href={`/sites/shortlists/${l.id}`}>{l.name}</Link>
                             </span>
                           ))}
+                          {s.alias && (
+                            <span className="si-place" data-testid="si-alias" title="Registry spellings of this institution combined by content/sites/aliases.yaml">
+                              Alias list: {s.variants.length + 1} spellings combined
+                            </span>
+                          )}
                           {s.ror && (
                             <span className="si-place" data-testid="si-ror">
                               ROR:{" "}

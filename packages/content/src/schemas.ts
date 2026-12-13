@@ -389,3 +389,20 @@ export const SiteTopicsFileSchema = z
   });
 export type SiteTopicsFile = z.infer<typeof SiteTopicsFileSchema>;
 
+/** Site Intelligence alias list (content/sites/aliases.yaml): registry spellings of one institution. */
+export const SiteAliasSchema = z
+  .object({
+    name: z.string().min(2),
+    country: z.string().min(2),
+    city: z.string().min(1),
+    city_spellings: z.array(z.string().min(1)).optional(),
+    ror: z
+      .string()
+      .regex(/^0[a-z0-9]{6}[0-9]{2}$/, "a ROR id is 9 characters, for example 001w7jn25 (without https://ror.org/)")
+      .optional(),
+    spellings: z.array(z.string().min(2)).min(1),
+  })
+  .strict();
+export const SiteAliasesFileSchema = z.object({ institutions: z.array(SiteAliasSchema) }).strict();
+export type SiteAliasesFile = z.infer<typeof SiteAliasesFileSchema>;
+

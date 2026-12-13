@@ -45,8 +45,13 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(page.getByTestId("si-map-section")).toContainText("Real data · not the partner network");
   await expect(page.getByTestId("si-map-point")).toHaveCount(2);
   await expect(page.getByTestId("si-map")).toContainText("2 of these rows have no place");
-  // ROR's choice of a namesake in another city is not accepted.
-  await expect(rows.filter({ hasText: "Klinik Muster" }).getByTestId("si-ror")).toHaveCount(0);
+  // ROR's choice of a namesake in another city is not accepted; here the (fictional) alias list names the row,
+  // so it is not matched by name at all.
+  const muster = rows.filter({ hasText: "Klinik Muster" });
+  await expect(muster.getByTestId("si-ror")).toHaveCount(0);
+  await expect(muster.locator(".si-inst")).toHaveText("Klinik Muster Musterburg (fictional)");
+  await expect(muster.getByTestId("si-alias")).toContainText("Alias list");
+  await expect(page.getByTestId("si-alias-note")).toContainText("combined 2 registry spellings into 1 institution");
   await expect(uni).toContainText("CT.gov");
   await expect(uni).toContainText("CTIS");
   await expect(uni).toContainText("ISRCTN");

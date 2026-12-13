@@ -1,6 +1,6 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { acceptRorMatch, mergeByRor, normaliseName, type RorCandidate, type RorMatch, type SiteResult } from "./site-intel-model";
+import { acceptRorMatch, mergeByRor, normaliseName, rorOrganisation, type RorCandidate, type RorMatch, type SiteResult } from "./site-intel-model";
 
 /**
  * Matches Site Intelligence institutions to ROR (Research Organization Registry, ror.org; data CC0)
@@ -52,8 +52,26 @@ async function lookup(affiliation: string): Promise<RorCandidate[]> {
   return ((await res.json()) as { items?: RorCandidate[] }).items ?? [];
 }
 
+/** One ROR organisation by id (for rows the alias list names), in the shape of a match. */
+async function byId(id: string): Promise<RorMatch | null> {
+  const hit = idCache.get(id);
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.match;
+  if (!allowRequest()) return null;
+  const res = await fetch(`${API}/${encodeURIComponent(id)}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
+  if (!res.ok) throw new Error(`ROR answered ${res.status}`);
+  const match = rorOrganisation((await res.json()) as RorCandidate["organization"]);
+  idCache.set(id, { at: Date.now(), match });
+  return match;
+}
+const idCache = new Map<string, { at: number; match: RorMatch }>();
+
 export async function withRor(r: SiteResult, recentFrom: number): Promise<{ result: SiteResult; ror: RorInfo }> {
-  const top = [...r.sites].sort((a, b) => b.studies.length - a.studies.length || a.key.localeCompare(b.key)).slice(0, ROR_TOP);
+  // Rows from the alias list are never matched by name: they take the list's ROR id, or none.
+  const listed = r.sites.filter((s) => s.alias?.ror);
+  const top = r.sites
+    .filter((s) => !s.alias)
+    .sort((a, b) => b.studies.length - a.studies.length || a.key.localeCompare(b.key))
+    .slice(0, ROR_TOP);
   const matches = new Map<string, RorMatch>();
   let missing = 0;
   let failures = 0;
@@ -61,12 +79,27 @@ export async function withRor(r: SiteResult, recentFrom: number): Promise<{ resu
 
   if (process.env.CTGOV_FIXTURE) {
     fixture = true;
-    const data = JSON.parse(await readFile(process.env.CTGOV_FIXTURE, "utf8")) as { ror?: Record<string, RorCandidate[]> };
+    const data = JSON.parse(await readFile(process.env.CTGOV_FIXTURE, "utf8")) as { ror?: Record<string, RorCandidate[]>; rorById?: Record<string, RorCandidate["organization"]> };
     for (const s of top) {
       const m = acceptRorMatch(s, data.ror?.[normaliseName(s.name)] ?? []);
       if (m) matches.set(s.key, m);
     }
+    for (const s of listed) {
+      const o = data.rorById?.[s.alias!.ror!];
+      if (o) matches.set(s.key, rorOrganisation(o));
+    }
   } else {
+    await Promise.all(
+      listed.map(async (s) => {
+        try {
+          const m = await byId(s.alias!.ror!);
+          if (m) matches.set(s.key, m);
+          else missing++;
+        } catch {
+          missing++;
+        }
+      }),
+    );
     let i = 0;
     await Promise.all(
       Array.from({ length: CONCURRENCY }, async () => {
@@ -99,7 +132,7 @@ export async function withRor(r: SiteResult, recentFrom: number): Promise<{ resu
   return {
     result,
     ror: {
-      checked: top.length,
+      checked: top.length + listed.length,
       matched: matches.size,
       combined: r.sites.length - result.sites.length,
       missing,

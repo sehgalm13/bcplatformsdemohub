@@ -222,6 +222,99 @@ export function normaliseName(name: string): string {
 /** A city key: as the name key, without a bracketed addition ("Halle (Saale)" = "Halle"). */
 const cityKey = (c: string | undefined) => normaliseName((c ?? "").replace(/\(.*?\)/g, " "));
 
+/**
+ * A name that starts with its own city ("Caen - CHU", "Lyon - Centre Léon Bérard"), as some sponsors
+ * register sites: the name without the city, for grouping. Other names are returned as they are.
+ */
+export function withoutCityPrefix(facility: string, city: string | undefined): string {
+  const m = facility.match(/^(.+?)\s+[-–]\s+(.+)$/);
+  return m && city && sameCity(m[1], city) ? m[2].trim() : facility;
+}
+
+// ---------- alias list (content/sites/aliases.yaml): spellings of one institution ----------
+
+/** One institution in the alias list, as the YAML gives it. */
+export interface SiteAliasDef {
+  name: string;
+  country: string;
+  city: string;
+  city_spellings?: string[];
+  /** ROR id without the https://ror.org/ prefix. */
+  ror?: string;
+  spellings: string[];
+}
+/** What a site record takes from the alias list. */
+export interface SiteAliasHit {
+  id: string;
+  name: string;
+  city: string;
+  ror?: string;
+}
+export type AliasLookup = (name: string, city: string | undefined, country: string | undefined) => SiteAliasHit | undefined;
+
+/** The alias list's matching key: the grouping key, with "ae"/"a" (and oe, ue) and "Addenbrooke's"/"Addenbrookes" alike. */
+const aliasKey = (s: string) =>
+  normaliseName(s)
+    .replace(/([aou])e/g, "$1")
+    .replace(/ s(?= |$)/g, "s");
+
+/**
+ * Builds the alias lookup. A name matches an entry in the same country and city (or one of its city
+ * spellings) when it equals the entry's name or a spelling, or starts with a spelling that ends in "*";
+ * the longest match wins. Throws when two entries claim the same spelling in the same city, or share
+ * a ROR id, so content:validate can report it.
+ */
+export function aliasIndex(defs: SiteAliasDef[]): AliasLookup {
+  type Entry = { hit: SiteAliasHit; country: string; cities: string[]; exact: Set<string>; prefixes: string[] };
+  const entries: Entry[] = defs.map((d) => {
+    const exact = new Set<string>([aliasKey(d.name)]);
+    const prefixes: string[] = [];
+    for (const s of d.spellings) {
+      if (s.trim().endsWith("*")) prefixes.push(aliasKey(s.replace(/\*\s*$/, "")));
+      else exact.add(aliasKey(s));
+    }
+    return {
+      hit: { id: normaliseName(d.name).replace(/ /g, "-"), name: d.name, city: d.city, ...(d.ror ? { ror: d.ror } : {}) },
+      country: countryNorm(d.country),
+      cities: [d.city, ...(d.city_spellings ?? [])],
+      exact,
+      prefixes: prefixes.filter(Boolean),
+    };
+  });
+  const rors = new Map<string, string>();
+  for (const e of entries) {
+    if (e.hit.ror) {
+      if (rors.has(e.hit.ror)) throw new Error(`ROR id ${e.hit.ror} is given to both "${rors.get(e.hit.ror)}" and "${e.hit.name}"`);
+      rors.set(e.hit.ror, e.hit.name);
+    }
+  }
+  const ids = new Set<string>();
+  for (const e of entries) {
+    if (ids.has(e.hit.id)) throw new Error(`"${e.hit.name}" is listed twice`);
+    ids.add(e.hit.id);
+  }
+  for (let i = 0; i < entries.length; i++)
+    for (let j = i + 1; j < entries.length; j++) {
+      const a = entries[i];
+      const b = entries[j];
+      if (a.country !== b.country || !a.cities.some((x) => b.cities.some((y) => sameCity(x, y)))) continue;
+      const shared = [...a.exact].filter((k) => b.exact.has(k)).concat(a.prefixes.filter((p) => b.prefixes.includes(p)));
+      if (shared.length) throw new Error(`"${a.hit.name}" and "${b.hit.name}" both claim "${shared[0]}"`);
+    }
+  return (name, city, country) => {
+    if (!country) return undefined;
+    const c = countryNorm(country);
+    const k = aliasKey(name);
+    let best: { score: number; hit: SiteAliasHit } | undefined;
+    for (const e of entries) {
+      if (e.country !== c || !e.cities.some((x) => sameCity(city ?? "", x))) continue;
+      const score = e.exact.has(k) ? Number.MAX_SAFE_INTEGER : Math.max(-1, ...e.prefixes.filter((p) => k === p || k.startsWith(`${p} `)).map((p) => p.length));
+      if (score >= 0 && (!best || score > best.score)) best = { score, hit: e.hit };
+    }
+    return best?.hit;
+  };
+}
+
 // ---------- one study shape for both registries ----------
 
 /** A site in a study record, from either registry. */
@@ -482,6 +575,8 @@ export interface Site {
   industry: number;
   /** The ROR organisation this row was matched to, when the match passed every check. */
   ror?: RorMatch;
+  /** The alias-list entry (content/sites/aliases.yaml) that combined this row's spellings. */
+  alias?: SiteAliasHit;
   /** Real-world papers on the condition in OpenAlex (see `openalexSearch`); null when not counted. */
   papers?: number | null;
   openalexId?: string;
@@ -500,6 +595,8 @@ export interface UnnamedGroup {
 export interface SiteResult {
   studies: number;
   sites: Site[];
+  /** Rows formed by the alias list, and how many spellings it combined into them. */
+  aliased?: { rows: number; spellings: number };
   unnamed: UnnamedGroup[];
   siteRecords: number;
   unnamedRecords: number;
@@ -552,6 +649,14 @@ function buildSite(
   };
 }
 
+/** A row formed by the alias list shows the list's name; the registry spellings stay as variants. */
+function withAliasName(s: Site): Site {
+  if (!s.alias) return s;
+  const all = [s.name, ...s.variants];
+  const name = s.alias.name;
+  return { ...s, name, variants: all.filter((n) => n !== name) };
+}
+
 function countrySummary(sites: Site[], unnamed: UnnamedGroup[]): SiteResult["byCountry"] {
   const countryNames = [...new Set([...sites.map((s) => s.country), ...unnamed.map((u) => u.country)])];
   return countryNames
@@ -570,11 +675,12 @@ function countrySummary(sites: Site[], unnamed: UnnamedGroup[]): SiteResult["byC
 /**
  * Groups site records from the studies into institutions. Only locations in the selected countries
  * count (all countries when none is selected). `recentFrom` is the year from which a start counts as
- * recent.
+ * recent. Records are grouped by name, city and country (city spellings such as "Roma" and "Rome"
+ * alike, a leading city in the name dropped); names in the alias list join their institution.
  */
-export function aggregateSites(studies: RegStudy[], countries: string[], recentFrom: number): SiteResult {
+export function aggregateSites(studies: RegStudy[], countries: string[], recentFrom: number, aliases?: AliasLookup): SiteResult {
   const inScope = (c: string | undefined) => !!c && (countries.length === 0 || countries.includes(c));
-  const sites = new Map<string, SiteAcc>();
+  const sites = new Map<string, SiteAcc & { aliasHit?: SiteAliasHit }>();
   const unnamed = new Map<string, UnnamedGroup>();
   let siteRecords = 0;
   let unnamedRecords = 0;
@@ -593,14 +699,17 @@ export function aggregateSites(studies: RegStudy[], countries: string[], recentF
         continue;
       }
       const facility = cleanFacility(l.name!);
-      const key = `${normaliseName(l.country!)}|${cityKey(l.city)}|${normaliseName(facility)}`;
-      const site: SiteAcc =
+      const bare = withoutCityPrefix(facility, l.city);
+      const aliasHit = aliases?.(bare, l.city, l.country) ?? (bare !== facility ? aliases?.(facility, l.city, l.country) : undefined);
+      const key = aliasHit ? `alias:${aliasHit.id}` : `${normaliseName(l.country!)}|${cityNorm(l.city ?? "")}|${normaliseName(bare)}`;
+      const site: SiteAcc & { aliasHit?: SiteAliasHit } =
         sites.get(key) ??
         ({
           key,
           name: "",
           variants: [],
-          city: l.city ?? "",
+          city: aliasHit?.city ?? l.city ?? "",
+          ...(aliasHit ? { aliasHit } : {}),
           country: l.country!,
           registries: [],
           geo: null,
@@ -630,11 +739,16 @@ export function aggregateSites(studies: RegStudy[], countries: string[], recentF
       sites.set(key, site);
     }
   }
-  const out: Site[] = [...sites.values()].map((s) => buildSite(s.key, s.names, s.city, s.country, s.regs, s.geo, s.studies, recentFrom));
+  const out: Site[] = [...sites.values()].map((s) => {
+    const site = buildSite(s.key, s.names, s.city, s.country, s.regs, s.geo, s.studies, recentFrom);
+    return s.aliasHit ? withAliasName({ ...site, alias: s.aliasHit }) : site;
+  });
   const byCountry = countrySummary(out, [...unnamed.values()]);
+  const aliasRows = [...sites.values()].filter((s) => s.aliasHit);
   return {
     studies: studies.length,
     sites: out,
+    ...(aliasRows.length ? { aliased: { rows: aliasRows.length, spellings: aliasRows.reduce((a, s) => a + s.names.size, 0) } } : {}),
     unnamed: [...unnamed.values()].sort((a, b) => b.records - a.records || a.country.localeCompare(b.country)),
     siteRecords,
     unnamedRecords,
@@ -844,15 +958,21 @@ export function acceptRorMatch(site: { name: string; city: string; country: stri
   const strong = c.chosen || c.score >= ROR_MIN_SCORE;
   const enough = strong || (city && allFound && want.length >= 1 && c.score >= ROR_MIN_SCORE_FULL_NAME);
   if (!enough) return null;
+  return { ...rorOrganisation(o), score: c.score };
+}
+
+/** A ROR organisation record as a match (score 1: taken by id, from the alias list). */
+export function rorOrganisation(o: RorCandidate["organization"]): RorMatch {
+  const loc = o.locations?.[0]?.geonames_details;
   const display = o.names.find((n) => n.types.includes("ror_display"))?.value ?? o.names[0]?.value ?? "";
   const parent = o.relationships?.find((r) => r.type === "parent")?.label;
   return {
     id: o.id,
     name: display,
-    city: loc.name ?? "",
-    score: c.score,
+    city: loc?.name ?? "",
+    score: 1,
     ...(parent ? { parent } : {}),
-    ...(loc.lat !== undefined && loc.lng !== undefined ? { lat: loc.lat, lon: loc.lng } : {}),
+    ...(loc?.lat !== undefined && loc?.lng !== undefined ? { lat: loc.lat, lon: loc.lng } : {}),
   };
 }
 
@@ -884,10 +1004,11 @@ export function mergeByRor(r: SiteResult, matches: Map<string, RorMatch>, recent
         }
       }
     const regs = new Set(members.flatMap((m) => m.registries));
-    return buildSite(
+    const aliased = members.find((m) => m.alias);
+    const site = buildSite(
       members.length > 1 ? `ror:${id}` : lead.key,
       names,
-      lead.city,
+      aliased?.city ?? lead.city,
       lead.country,
       regs,
       lead.geo ?? members.find((m) => m.geo)?.geo ?? null,
@@ -895,6 +1016,7 @@ export function mergeByRor(r: SiteResult, matches: Map<string, RorMatch>, recent
       recentFrom,
       matches.get(lead.key),
     );
+    return aliased ? withAliasName({ ...site, alias: aliased.alias }) : site;
   });
   const sites = [...merged, ...rest];
   return { ...r, sites, byCountry: countrySummary(sites, r.unnamed) };
@@ -1164,7 +1286,10 @@ export function findSite(entry: Pick<SiteSnapshot, "siteKey" | "name" | "city" |
   if (byKey) return byKey;
   const n = normaliseName(entry.name);
   return sites.find(
-    (s) => s.country === entry.country && cityKey(s.city) === cityKey(entry.city) && [s.name, ...s.variants].some((v) => normaliseName(cleanFacility(v)) === n),
+    (s) =>
+      s.country === entry.country &&
+      (cityKey(s.city) === cityKey(entry.city) || sameCity(s.city, entry.city)) &&
+      [s.name, ...s.variants].some((v) => normaliseName(cleanFacility(v)) === n),
   );
 }
 
