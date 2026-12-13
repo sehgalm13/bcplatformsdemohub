@@ -169,7 +169,7 @@ test("sitesCsv states the source and changes and guards against formulas", () =>
   assert.match(lines[0], /^# Source: ClinicalTrials\.gov/);
   assert.match(lines[1], /^# Source: EU CTIS\. Source: European Medicines Agency/);
   assert.match(lines[4], /Changes made/);
-  assert.match(lines[5], /^Institution,Other spellings,City,Country,ROR ID,ROR name,Registries,/);
+  assert.match(lines[5], /^Institution,Other spellings,City,Country,ROR ID,ROR name,Type \(Wikidata\),Beds \(Wikidata\),Beds year,Registries,/);
   assert.ok(csv.includes("'=HYPERLINK(1)"));
   assert.equal(lines.length, 6 + r.sites.length);
 });
@@ -478,4 +478,26 @@ test("shortlistCsv says it is internal and lists status and notes", () => {
   assert.match(lines[0], /Internal record/);
   assert.match(lines[3], /^Institution,City,Country,ROR ID,Status,Notes/);
   assert.match(lines[4], /,Contacted,'=call back,/);
+});
+
+// ---------- Wikidata ----------
+import { parseWikidata, wikidataQuery, WIKIDATA_BEDS_FROM } from "../src/lib/site-intel-model";
+
+test("parseWikidata keeps the latest recent bed count and meaningful types only", () => {
+  const row = (ror: string, extra: Record<string, string>) =>
+    Object.fromEntries(Object.entries({ ror, item: "http://www.wikidata.org/entity/Q1", ...extra }).map(([k, v]) => [k, { value: v }]));
+  const facts = parseWikidata([
+    row("0aaaaaa11", { typeLabel: "university hospital", beds: "1200", bedsDate: "2015-01-01T00:00:00Z" }),
+    row("0aaaaaa11", { typeLabel: "organization", beds: "1350", bedsDate: "2021-01-01T00:00:00Z", parentLabel: "Example University" }),
+    row("0bbbbbb22", { typeLabel: "skyscraper", beds: "1500", bedsDate: "1945-01-01T00:00:00Z" }),
+    row("0ccccc33", { typeLabel: "hospital", beds: "400" }),
+  ]);
+  assert.deepEqual(facts.get("0aaaaaa11"), { qid: "Q1", types: ["university hospital"], beds: { n: 1350, year: 2021 }, parents: ["Example University"] });
+  assert.deepEqual(facts.get("0bbbbbb22")?.types, []);
+  assert.equal(facts.get("0bbbbbb22")?.beds, null); // only a count from 1945: too old (before WIKIDATA_BEDS_FROM)
+  assert.ok(WIKIDATA_BEDS_FROM >= 2010);
+  assert.deepEqual(facts.get("0ccccc33")?.beds, { n: 400, year: null }); // undated: shown as "year not given"
+  // Only well-formed ROR ids reach the query.
+  const q = wikidataQuery(["02na8dn90", 'x" } DELETE {']);
+  assert.match(q, /VALUES \?ror \{ "02na8dn90" \}/);
 });

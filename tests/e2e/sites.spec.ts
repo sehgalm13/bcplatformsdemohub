@@ -32,6 +32,8 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(uni.locator("td").nth(3)).toHaveText("3");
   await expect(uni.getByTestId("si-ror")).toContainText("University Hospital Beispielstadt (fictional)");
   await expect(uni.getByTestId("si-ror")).toContainText("part of Beispielstadt University (fictional)");
+  // Wikidata facts through the ROR id: meaningful types only, beds with their year.
+  await expect(uni.getByTestId("si-wikidata")).toHaveText("Wikidata: university hospital · 1,234 beds (2022)");
   // Real-world papers from OpenAlex for rows matched to ROR; "–" otherwise.
   await expect(uni.getByTestId("si-papers").getByRole("link")).toHaveText("12");
   await expect(uni.getByTestId("si-papers").getByRole("link")).toHaveAttribute("href", /^https:\/\/openalex\.org\/works\?filter=/);
@@ -68,6 +70,7 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(page.getByTestId("si-attribution")).toContainText("Obtained from the ISRCTN registry");
   await expect(page.getByTestId("si-attribution")).toContainText("ROR (Research Organization Registry)");
   await expect(page.getByTestId("si-attribution")).toContainText("Data from OpenAlex (openalex.org), CC0");
+  await expect(page.getByTestId("si-attribution")).toContainText("Data from Wikidata (wikidata.org), CC0");
   await expect(page.getByTestId("si-attribution")).toContainText("2026-01-01 00:00 UTC");
   await expect(page.getByTestId("si-attribution")).toContainText("Changes made");
 });
@@ -82,9 +85,11 @@ test("Site Intelligence CSV states the source and has every site; bad input is r
   expect(lines[1]).toContain("European Medicines Agency");
   expect(lines[2]).toContain("ISRCTN registry");
   expect(lines[3]).toContain("ROR (Research Organization Registry)");
-  expect(lines[4]).toContain("Data from OpenAlex (openalex.org), CC0");
-  expect(lines[8]).toMatch(/^Institution,.*Real-world papers.*ISRCTN numbers/);
-  expect(lines).toHaveLength(9 + 4);
+  expect(lines[4]).toContain("Data from Wikidata (wikidata.org), CC0");
+  expect(lines[5]).toContain("Data from OpenAlex (openalex.org), CC0");
+  expect(lines[9]).toMatch(/^Institution,.*Beds \(Wikidata\).*Real-world papers.*ISRCTN numbers/);
+  expect(lines.join("\n")).toContain("university hospital,1234,2022");
+  expect(lines).toHaveLength(10 + 4);
   expect(lines.join("\n")).not.toContain("investigator@example.org");
 
   // One registry only, and CTIS skipped for observational-only searches.

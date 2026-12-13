@@ -481,6 +481,8 @@ export interface Site {
   /** Real-world papers on the condition in OpenAlex (see `openalexSearch`); null when not counted. */
   papers?: number | null;
   openalexId?: string;
+  /** Facts about the institution from Wikidata, linked through its ROR id. */
+  wikidata?: WikidataFacts;
 }
 
 export interface UnnamedGroup {
@@ -668,7 +670,7 @@ export function sitesCsv(
     [
       "# Changes made: facility names cleaned (site numbers removed) and grouped by name, city and country across registries; sponsor placeholders such as \"Research Site\" left out; a CTIS trial that records an NCT number is counted once with that study; rows matched to the same ROR organisation combined; CTIS status is the trial's status in the country, not at the site; no investigator names or contact details.",
     ],
-    ["Institution", "Other spellings", "City", "Country", "ROR ID", "ROR name", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersLabel ? [meta.papersLabel] : []), "Top sponsors", "NCT numbers", "EU CT numbers", "ISRCTN numbers"],
+    ["Institution", "Other spellings", "City", "Country", "ROR ID", "ROR name", "Type (Wikidata)", "Beds (Wikidata)", "Beds year", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersLabel ? [meta.papersLabel] : []), "Top sponsors", "NCT numbers", "EU CT numbers", "ISRCTN numbers"],
     ...sites.map((s) => [
       s.name,
       s.variants.join("; "),
@@ -676,6 +678,9 @@ export function sitesCsv(
       s.country,
       s.ror?.id ?? "",
       s.ror?.name ?? "",
+      s.wikidata?.types.join("; ") ?? "",
+      s.wikidata?.beds?.n ?? "",
+      s.wikidata?.beds?.year ?? "",
       s.registries.map((r) => REGISTRIES[r].label).join("; "),
       s.studies.length,
       s.observational,
@@ -1216,3 +1221,65 @@ export function shortlistCsv(
   ];
   return lines.map((row) => (row.length === 1 ? String(row[0]) : row.map(csvCell).join(","))).join("\n") + "\n";
 }
+
+// ---------- Wikidata (wikidata.org; data CC0): institution facts through the ROR id ----------
+
+export interface WikidataFacts {
+  /** Q-id, e.g. "Q162684". */
+  qid: string;
+  types: string[];
+  /** Hospital beds (P6801) from the latest dated statement; null when none is recent enough. */
+  beds: { n: number; year: number | null } | null;
+  parents: string[];
+}
+
+/** Wikidata types that say nothing about care or research (buildings, legal forms, "organization"). */
+const GENERIC_TYPES =
+  /^(organi[sz]ation|nonprofit organi[sz]ation|non-profit organi[sz]ation|business|enterprise|company|foundation|legal person|juridical person|facility|building|building complex|skyscraper|structure|architectural structure|hospital building|medical organi[sz]ation|scientific organi[sz]ation|health facility|establishment|institution|private company|public company|association|charitable organi[sz]ation|voluntary association)$/i;
+
+/** Bed counts dated before this year are left out as too old to describe the hospital today. */
+export const WIKIDATA_BEDS_FROM = 2010;
+
+/** The SPARQL query for a batch of ROR ids (short form, e.g. "02na8dn90"); one row per statement. */
+export function wikidataQuery(rorIds: string[]): string {
+  const values = rorIds.filter((r) => /^0[a-z0-9]{6}[0-9]{2}$/.test(r)).map((r) => `"${r}"`).join(" ");
+  return `SELECT ?ror ?item ?typeLabel ?beds ?bedsDate ?parentLabel WHERE {
+  VALUES ?ror { ${values} }
+  ?item wdt:P6782 ?ror .
+  OPTIONAL { ?item wdt:P31 ?type . ?type rdfs:label ?typeLabel . FILTER(LANG(?typeLabel) = "en") }
+  OPTIONAL { ?item p:P6801 ?bs . ?bs ps:P6801 ?beds . OPTIONAL { ?bs pq:P585 ?bedsDate } }
+  OPTIONAL { ?item wdt:P749 ?parent . ?parent rdfs:label ?parentLabel . FILTER(LANG(?parentLabel) = "en") }
+}`;
+}
+
+type Binding = Record<string, { value: string } | undefined>;
+
+/** Facts per ROR id (short form) from the query's rows. */
+export function parseWikidata(bindings: Binding[]): Map<string, WikidataFacts> {
+  const acc = new Map<string, { qid: string; types: Set<string>; parents: Set<string>; beds: { n: number; year: number | null }[] }>();
+  for (const b of bindings) {
+    const ror = b.ror?.value;
+    const item = b.item?.value;
+    if (!ror || !item) continue;
+    const a = acc.get(ror) ?? { qid: item.split("/").pop()!, types: new Set(), parents: new Set(), beds: [] };
+    if (b.typeLabel?.value) a.types.add(b.typeLabel.value);
+    if (b.parentLabel?.value) a.parents.add(b.parentLabel.value);
+    const n = Number(b.beds?.value);
+    if (Number.isFinite(n) && n > 0) {
+      const year = b.bedsDate?.value ? Number(b.bedsDate.value.slice(0, 4)) : null;
+      if (!a.beds.some((x) => x.n === n && x.year === year)) a.beds.push({ n, year });
+    }
+    acc.set(ror, a);
+  }
+  const out = new Map<string, WikidataFacts>();
+  for (const [ror, a] of acc) {
+    // The latest dated count, if recent enough; else an undated one; never an old one.
+    const dated = a.beds.filter((x) => x.year !== null).sort((x, y) => (y.year ?? 0) - (x.year ?? 0));
+    const beds = dated.length ? (dated[0].year! >= WIKIDATA_BEDS_FROM ? dated[0] : null) : (a.beds[0] ?? null);
+    out.set(ror, { qid: a.qid, types: [...a.types].filter((t) => !GENERIC_TYPES.test(t)).sort(), beds, parents: [...a.parents].sort() });
+  }
+  return out;
+}
+
+export const rorShort = (id: string) => id.replace("https://ror.org/", "");
+

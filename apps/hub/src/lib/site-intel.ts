@@ -4,6 +4,7 @@ import { CtisError, searchCtis, type CtisFetch } from "./ctis";
 import { IsrctnError, searchIsrctn, type IsrctnFetch } from "./isrctn";
 import { withPapers, type PapersInfo } from "./openalex";
 import { withRor, type RorInfo } from "./ror";
+import { withWikidata, type WikidataInfo } from "./wikidata";
 import { aggregateSites, COUNTRY_GROUPS, fromCtgov, mergeStudies, type RegStudy, type Registry, type SiteQuery, type SiteResult } from "./site-intel-model";
 
 /** EU and EEA countries: the only ones CTIS covers. */
@@ -85,12 +86,15 @@ export function sourceLines(f: RegistriesFetch): string[] {
 export async function runSiteSearch(
   q: SiteQuery,
   opts: { refresh?: boolean } = {},
-): Promise<{ fetched: RegistriesFetch; result: SiteResult; ror: RorInfo; papers: PapersInfo; recentFrom: number; toYear: number }> {
+): Promise<{ fetched: RegistriesFetch; result: SiteResult; ror: RorInfo; papers: PapersInfo; wikidata: WikidataInfo; recentFrom: number; toYear: number }> {
   const toYear = new Date().getUTCFullYear();
   const recentFrom = toYear - 4;
   const fetched = await searchRegistries(q, opts);
   const { result: grouped, ror } = await withRor(aggregateSites(fetched.studies, q.countries, recentFrom), recentFrom);
-  const { result, papers } = await withPapers(grouped, q.condition, recentFrom, toYear);
-  return { fetched, result, ror, papers, recentFrom, toYear };
+  const [{ result: withP, papers }, { result: withW, wikidata }] = await Promise.all([withPapers(grouped, q.condition, recentFrom, toYear), withWikidata(grouped)]);
+  // Both add to the same rows: take paper counts from one and Wikidata facts from the other.
+  const facts = new Map(withW.sites.map((s) => [s.key, s.wikidata]));
+  const result = { ...withP, sites: withP.sites.map((s) => (facts.get(s.key) ? { ...s, wikidata: facts.get(s.key) } : s)) };
+  return { fetched, result, ror, papers, wikidata, recentFrom, toYear };
 }
 

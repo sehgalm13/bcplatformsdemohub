@@ -508,6 +508,20 @@ function Results({
                               {s.ror.parent ? ` · part of ${s.ror.parent}` : ""}
                             </span>
                           )}
+                          {s.wikidata && (s.wikidata.types.length > 0 || s.wikidata.beds) && (
+                            <span className="si-place" data-testid="si-wikidata">
+                              <a href={`https://www.wikidata.org/wiki/${s.wikidata.qid}`} target="_blank" rel="noreferrer">
+                                Wikidata
+                              </a>
+                              :{" "}
+                              {[
+                                s.wikidata.types.slice(0, 2).join(", "),
+                                s.wikidata.beds && `${nf(s.wikidata.beds.n)} beds (${s.wikidata.beds.year ?? "year not given"})`,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                          )}
                           <span className="si-place">
                             Lead sponsors: {s.sponsors.slice(0, 3).map((x) => `${x.name} (${x.n})`).join("; ")}
                             {s.sponsors.length > 3 ? ` and ${s.sponsors.length - 3} more` : ""}
@@ -647,7 +661,8 @@ function Attribution({ fetched }: { fetched: RegistriesFetch }) {
         <p key={l}>Source: {l}</p>
       ))}
       <p>
-        Institution identifiers: ROR (Research Organization Registry), ror.org; data CC0. Real-world papers: Data from OpenAlex (openalex.org), CC0.
+        Institution identifiers: ROR (Research Organization Registry), ror.org; data CC0. Institution type and beds: Data from Wikidata (wikidata.org), CC0;
+        bed counts are shown with their year and left out when dated before 2010. Real-world papers: Data from OpenAlex (openalex.org), CC0.
       </p>
       <p>
         Changes made: facility names cleaned (site numbers removed) and grouped by spelling, city and country across registries, and by ROR organisation where matched; sponsor placeholders listed separately;

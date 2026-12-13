@@ -39,6 +39,7 @@ export async function GET(req: Request) {
       sources: [
         ...sourceLines(f),
         "ROR (Research Organization Registry), ror.org, institution identifiers; data CC0.",
+        "Data from Wikidata (wikidata.org), CC0: institution type and beds (bed counts dated before 2010 left out).",
         `Data from OpenAlex (openalex.org), CC0: papers ${recentFrom}-${toYear} with the condition and one of ${RWE_TERMS.join(", ")} in the title or abstract, by author institution.`,
       ],
       ...(papers.error ? {} : { papersLabel: `Real-world papers ${recentFrom}-${toYear} (OpenAlex)` }),

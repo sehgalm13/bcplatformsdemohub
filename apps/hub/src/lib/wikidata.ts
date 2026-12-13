@@ -1,0 +1,79 @@
+import "server-only";
+import { readFile } from "node:fs/promises";
+import { parseWikidata, rorShort, wikidataQuery, type SiteResult, type WikidataFacts } from "./site-intel-model";
+
+/**
+ * Wikidata (wikidata.org; structured data CC0) facts for rows matched to ROR: institution type, bed
+ * count (latest dated, from 2010) and parent organisation, found through Wikidata's ROR id property
+ * (P6782). One SPARQL query per 100 institutions; answers (including "nothing found") cached a week.
+ * The query service asks automated clients for a descriptive User-Agent; a generic one is sent.
+ * With CTGOV_FIXTURE set, facts come from the fixture's `wikidata` part (SPARQL result rows).
+ */
+
+const ENDPOINT = "https://query.wikidata.org/sparql";
+const TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const TIMEOUT_MS = 30_000;
+
+export interface WikidataInfo {
+  matched: number;
+  error?: string;
+  fixture: boolean;
+}
+
+const cache = new Map<string, { at: number; facts: WikidataFacts | null }>();
+
+async function query(rors: string[]): Promise<Map<string, WikidataFacts>> {
+  const res = await fetch(ENDPOINT, {
+    method: "POST",
+    headers: {
+      accept: "application/sparql-results+json",
+      "content-type": "application/x-www-form-urlencoded",
+      "user-agent": "site-intelligence-tool/1.0 (internal research tool)",
+    },
+    body: new URLSearchParams({ query: wikidataQuery(rors) }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Wikidata answered ${res.status}`);
+  const j = (await res.json()) as { results: { bindings: Record<string, { value: string }>[] } };
+  return parseWikidata(j.results.bindings);
+}
+
+export async function withWikidata(r: SiteResult): Promise<{ result: SiteResult; wikidata: WikidataInfo }> {
+  const rors = [...new Set(r.sites.flatMap((s) => (s.ror ? [rorShort(s.ror.id)] : [])))];
+  const info: WikidataInfo = { matched: 0, fixture: !!process.env.CTGOV_FIXTURE };
+  if (!rors.length) return { result: r, wikidata: info };
+  const facts = new Map<string, WikidataFacts | null>();
+  try {
+    if (process.env.CTGOV_FIXTURE) {
+      const data = JSON.parse(await readFile(process.env.CTGOV_FIXTURE, "utf8")) as { wikidata?: Record<string, { value: string }>[] };
+      const parsed = parseWikidata(data.wikidata ?? []);
+      for (const ror of rors) facts.set(ror, parsed.get(ror) ?? null);
+    } else {
+      const todo: string[] = [];
+      for (const ror of rors) {
+        const hit = cache.get(ror);
+        if (hit && Date.now() - hit.at < TTL_MS) facts.set(ror, hit.facts);
+        else todo.push(ror);
+      }
+      for (let i = 0; i < todo.length; i += 100) {
+        const batch = todo.slice(i, i + 100);
+        const found = await query(batch);
+        for (const ror of batch) {
+          const f = found.get(ror) ?? null;
+          cache.set(ror, { at: Date.now(), facts: f });
+          facts.set(ror, f);
+        }
+      }
+      if (cache.size > 20_000) for (const k of [...cache.keys()].slice(0, 5_000)) cache.delete(k);
+    }
+  } catch {
+    return { result: r, wikidata: { ...info, error: "Wikidata could not be reached; institution facts are left out this time." } };
+  }
+  const sites = r.sites.map((s) => {
+    const f = s.ror ? facts.get(rorShort(s.ror.id)) : null;
+    if (f) info.matched++;
+    return f ? { ...s, wikidata: f } : s;
+  });
+  return { result: { ...r, sites }, wikidata: info };
+}
