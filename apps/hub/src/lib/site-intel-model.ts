@@ -460,6 +460,9 @@ export interface Site {
   industry: number;
   /** The ROR organisation this row was matched to, when the match passed every check. */
   ror?: RorMatch;
+  /** Real-world papers on the condition in OpenAlex (see `openalexSearch`); null when not counted. */
+  papers?: number | null;
+  openalexId?: string;
 }
 
 export interface UnnamedGroup {
@@ -479,12 +482,13 @@ export interface SiteResult {
   byCountry: { country: string; sites: number; studies: number; unnamedRecords: number }[];
 }
 
-export type SiteSort = "studies" | "observational" | "recruiting" | "recent";
+export type SiteSort = "studies" | "observational" | "recruiting" | "recent" | "papers";
 export const SORTS: Record<SiteSort, string> = {
   studies: "Most studies",
   observational: "Most observational studies",
   recruiting: "Most recruiting now",
   recent: "Most recent start",
+  papers: "Most real-world papers",
 };
 
 type SiteAcc = Site & { names: Map<string, number>; regs: Set<Registry> };
@@ -620,6 +624,7 @@ export function sortSites(sites: Site[], sort: SiteSort): Site[] {
     observational: (s) => s.observational,
     recruiting: (s) => s.recruitingHere,
     recent: (s) => s.recentStarts,
+    papers: (s) => s.papers ?? -1,
   };
   return [...sites].sort(
     (a, b) => by[sort](b) - by[sort](a) || b.latestStart.localeCompare(a.latestStart) || b.studies.length - a.studies.length || a.name.localeCompare(b.name),
@@ -634,7 +639,10 @@ const csvCell = (v: string | number) => {
 };
 
 /** CSV for the internal team, with each source, its date and our changes stated. */
-export function sitesCsv(sites: Site[], meta: { query: string; sources: string[]; retrieved: string }): string {
+export function sitesCsv(
+  sites: Site[],
+  meta: { query: string; sources: string[]; retrieved: string; papersLabel?: string },
+): string {
   const lines: (string | number)[][] = [
     ...meta.sources.map((src) => [`# Source: ${src}`]),
     ["# Real public registry data; not synthetic; not the BC Platforms partner network. Internal use."],
@@ -642,7 +650,7 @@ export function sitesCsv(sites: Site[], meta: { query: string; sources: string[]
     [
       "# Changes made: facility names cleaned (site numbers removed) and grouped by name, city and country across registries; sponsor placeholders such as \"Research Site\" left out; a CTIS trial that records an NCT number is counted once with that study; rows matched to the same ROR organisation combined; CTIS status is the trial's status in the country, not at the site; no investigator names or contact details.",
     ],
-    ["Institution", "Other spellings", "City", "Country", "ROR ID", "ROR name", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", "Top sponsors", "NCT numbers", "EU CT numbers"],
+    ["Institution", "Other spellings", "City", "Country", "ROR ID", "ROR name", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersLabel ? [meta.papersLabel] : []), "Top sponsors", "NCT numbers", "EU CT numbers"],
     ...sites.map((s) => [
       s.name,
       s.variants.join("; "),
@@ -656,6 +664,7 @@ export function sitesCsv(sites: Site[], meta: { query: string; sources: string[]
       s.interventional,
       s.recruitingHere,
       s.latestStart,
+      ...(meta.papersLabel ? [s.papers ?? ""] : []),
       s.sponsors.slice(0, 3).map((x) => `${x.name} (${x.n})`).join("; "),
       s.studies.flatMap((x) => (x.nctId ? [x.nctId] : [])).join(" "),
       s.studies.flatMap((x) => (x.euCt ? [x.euCt] : [])).join(" "),
@@ -851,3 +860,31 @@ export function mergeByRor(r: SiteResult, matches: Map<string, RorMatch>, recent
   const sites = [...merged, ...rest];
   return { ...r, sites, byCountry: countrySummary(sites, r.unnamed) };
 }
+
+// ---------- OpenAlex (openalex.org; data CC0): real-world papers per institution ----------
+
+/** Words that mark a paper as real-world or observational for the count (title or abstract). */
+export const RWE_TERMS = ['"real-world"', "observational", "retrospective", "registry", '"cohort study"'];
+
+/**
+ * The OpenAlex title-and-abstract search for real-world papers on a condition. Five boolean operators
+ * at most (OpenAlex slows searches with more); commas would split the filter, so they become spaces.
+ */
+export function openalexSearch(condition: string): string {
+  const c = condition.replace(/[",]/g, " ").replace(/\s+/g, " ").trim();
+  return `"${c}" AND (${RWE_TERMS.join(" OR ")})`;
+}
+
+/** The works filter for a search, a year range and OpenAlex institution ids (counted with their sub-units). */
+export function openalexFilter(condition: string, from: number, to: number, institutionIds: string[]): string {
+  return [
+    `title_and_abstract.search:${openalexSearch(condition)}`,
+    `publication_year:${from}-${to}`,
+    `authorships.institutions.lineage:${institutionIds.join("|")}`,
+  ].join(",");
+}
+
+/** The same papers on openalex.org, for checking a count. */
+export const openalexWorksUrl = (condition: string, from: number, to: number, institutionId: string) =>
+  `https://openalex.org/works?filter=${encodeURIComponent(openalexFilter(condition, from, to, [institutionId]))}`;
+

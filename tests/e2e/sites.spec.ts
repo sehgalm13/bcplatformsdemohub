@@ -31,6 +31,11 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(uni.locator("td").nth(2)).toHaveText("3");
   await expect(uni.getByTestId("si-ror")).toContainText("University Hospital Beispielstadt (fictional)");
   await expect(uni.getByTestId("si-ror")).toContainText("part of Beispielstadt University (fictional)");
+  // Real-world papers from OpenAlex for rows matched to ROR; "–" otherwise.
+  await expect(uni.getByTestId("si-papers").getByRole("link")).toHaveText("12");
+  await expect(uni.getByTestId("si-papers").getByRole("link")).toHaveAttribute("href", /^https:\/\/openalex\.org\/works\?filter=/);
+  await expect(rows.filter({ hasText: "Klinikum Neustadt" }).getByTestId("si-papers")).toHaveText("–");
+  await expect(page.getByTestId("si-papers-note")).toContainText("Publication experience, not patient numbers");
   // ROR's choice of a namesake in another city is not accepted.
   await expect(rows.filter({ hasText: "Klinik Muster" }).getByTestId("si-ror")).toHaveCount(0);
   await expect(uni).toContainText("CT.gov");
@@ -54,6 +59,7 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(page.getByTestId("si-attribution")).toContainText("Source: ClinicalTrials.gov");
   await expect(page.getByTestId("si-attribution")).toContainText("EMA is acknowledged as the source");
   await expect(page.getByTestId("si-attribution")).toContainText("ROR (Research Organization Registry)");
+  await expect(page.getByTestId("si-attribution")).toContainText("Data from OpenAlex (openalex.org), CC0");
   await expect(page.getByTestId("si-attribution")).toContainText("2026-01-01 00:00 UTC");
   await expect(page.getByTestId("si-attribution")).toContainText("Changes made");
 });
@@ -67,8 +73,9 @@ test("Site Intelligence CSV states the source and has every site; bad input is r
   expect(lines[0]).toContain("Source: ClinicalTrials.gov");
   expect(lines[1]).toContain("European Medicines Agency");
   expect(lines[2]).toContain("ROR (Research Organization Registry)");
-  expect(lines[6]).toMatch(/^Institution,/);
-  expect(lines).toHaveLength(7 + 4);
+  expect(lines[3]).toContain("Data from OpenAlex (openalex.org), CC0");
+  expect(lines[7]).toMatch(/^Institution,.*Real-world papers/);
+  expect(lines).toHaveLength(8 + 4);
   expect(lines.join("\n")).not.toContain("investigator@example.org");
 
   // One registry only, and CTIS skipped for observational-only searches.

@@ -1,5 +1,5 @@
 {
- "_note": "Crafted test fixture: fictional study and trial records shaped like ClinicalTrials.gov API v2 and CTIS public search responses, and fictional ROR answers. Not real data.",
+ "_note": "Crafted test fixture: fictional study and trial records shaped like ClinicalTrials.gov API v2 and CTIS public search responses, and fictional ROR and OpenAlex answers. Not real data.",
  "version": {
   "apiVersion": "2.0.5",
   "dataTimestamp": "2026-01-01T00:00:00"
@@ -398,5 +398,8 @@
     }
    }
   ]
+ },
+ "openalex": {
+  "https://ror.org/0example01": 12
  }
 }

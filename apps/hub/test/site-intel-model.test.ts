@@ -333,3 +333,26 @@ test("mergeByRor combines rows of one organisation and counts each study once", 
   assert.ok(row.variants.length >= 1);
   assert.equal(merged.byCountry[0].sites, merged.sites.length);
 });
+
+// ---------- OpenAlex ----------
+import { openalexFilter, openalexSearch, openalexWorksUrl } from "../src/lib/site-intel-model";
+
+test("openalexSearch keeps to five boolean operators and cannot break the filter", () => {
+  const s = openalexSearch('lung cancer, "stage IV"');
+  assert.equal(s, '"lung cancer stage IV" AND ("real-world" OR observational OR retrospective OR registry OR "cohort study")');
+  assert.equal((s.match(/\b(AND|OR|NOT)\b/g) ?? []).length, 5);
+  assert.ok(!s.includes(","));
+  const f = openalexFilter("lung cancer", 2022, 2026, ["I1", "I2"]);
+  assert.equal(f.split(",").length, 3);
+  assert.match(f, /publication_year:2022-2026/);
+  assert.match(f, /authorships\.institutions\.lineage:I1\|I2$/);
+  assert.match(openalexWorksUrl("lung cancer", 2022, 2026, "I1"), /^https:\/\/openalex\.org\/works\?filter=/);
+});
+
+test("sorting by real-world papers puts uncounted rows last", () => {
+  const r = aggregateSites(studies, ["Germany"], 2021);
+  const withPapers = r.sites.map((s, i) => ({ ...s, papers: i === 0 ? null : i * 5 }));
+  const sorted = sortSites(withPapers, "papers");
+  assert.equal(sorted.at(-1)!.papers, null);
+  assert.ok((sorted[0].papers ?? 0) >= (sorted[1].papers ?? 0));
+});

@@ -4,6 +4,7 @@ import { STUDY_CAP } from "@/lib/ctgov";
 import { CTIS_CAP } from "@/lib/ctis";
 import { searchRegistries, sourceLines, type RegistriesFetch } from "@/lib/site-intel";
 import { withRor, type RorInfo } from "@/lib/ror";
+import { withPapers, type PapersInfo } from "@/lib/openalex";
 import { getContent } from "@/lib/content";
 import { requirePresenter } from "@/lib/session";
 import {
@@ -11,8 +12,10 @@ import {
   COUNTRY_GROUPS,
   ctgovSearchUrl,
   EU27,
+  openalexWorksUrl,
   parseSiteQuery,
   REGISTRIES,
+  RWE_TERMS,
   SiteQueryError,
   studyLinks,
   SORTS,
@@ -53,11 +56,13 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   let fetched: RegistriesFetch | null = null;
   let result: SiteResult | null = null;
   let ror: RorInfo | null = null;
+  let papers: PapersInfo | null = null;
   try {
     q = parseSiteQuery(sp);
     if (q) {
       fetched = await searchRegistries(q, { refresh: sp.refresh === "1" });
       ({ result, ror } = await withRor(aggregateSites(fetched.studies, q.countries, recentFrom), recentFrom));
+      ({ result, papers } = await withPapers(result, q.condition, recentFrom, new Date().getUTCFullYear()));
     }
   } catch (e) {
     if (e instanceof SiteQueryError) error = e.message;
@@ -167,7 +172,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
         </p>
       )}
 
-      {q && fetched && result && ror && <Results q={q} sp={sp} sort={sort} fetched={fetched} r={result} ror={ror} recentFrom={recentFrom} />}
+      {q && fetched && result && ror && papers && <Results q={q} sp={sp} sort={sort} fetched={fetched} r={result} ror={ror} papers={papers} recentFrom={recentFrom} />}
 
       {!q && !error && (
         <section className="card">
@@ -191,6 +196,7 @@ function Results({
   fetched,
   r,
   ror,
+  papers,
   recentFrom,
 }: {
   q: SiteQuery;
@@ -199,6 +205,7 @@ function Results({
   fetched: RegistriesFetch;
   r: SiteResult;
   ror: RorInfo;
+  papers: PapersInfo;
   recentFrom: number;
 }) {
   const sites = sortSites(r.sites, sort);
@@ -341,6 +348,17 @@ function Results({
           Each study counts once per institution, also when both registries list it. &quot;Recruiting now&quot; is the site&apos;s own status on ClinicalTrials.gov;
           CTIS gives the status per country, not per site. &quot;Recent&quot; means a start in {recentFrom} or later. Start dates of trials not yet started are planned dates (CTIS: the first start of trial notified, else the estimated recruitment start). Open a row for its studies.{sites.length > SHOWN ? ` The first ${SHOWN} are shown; the CSV has all ${nf(sites.length)}.` : ""}
         </p>
+        <p className="small" data-testid="si-papers-note">
+          {papers.error ? (
+            <span className="issue-warning">Real-world papers: {papers.error}</span>
+          ) : (
+            <>
+              <strong>Real-world papers</strong> ({papers.from}–{papers.to}): papers in OpenAlex with &quot;{q.condition}&quot; and one of {RWE_TERMS.join(", ")} in the title or
+              abstract, with an author at the institution (OpenAlex links authors to ROR organisations, sub-units included). Counted for the {nf(papers.counted)} rows
+              matched to ROR; &quot;–&quot; where there is no match. Each count opens its papers. Publication experience, not patient numbers.
+            </>
+          )}
+        </p>
         {sites.length === 0 ? (
           <p data-testid="si-none">No named institution in the selected countries for this search.</p>
         ) : (
@@ -355,6 +373,7 @@ function Results({
                   <th scope="col">Recruiting now</th>
                   <th scope="col">Recent</th>
                   <th scope="col">Latest start</th>
+                  <th scope="col">Real-world papers</th>
                 </tr>
               </thead>
               <tbody>
@@ -416,6 +435,15 @@ function Results({
                     <td>{s.recruitingHere}</td>
                     <td>{s.recentStarts}</td>
                     <td className="si-nowrap">{s.latestStart.slice(0, 7) || "–"}</td>
+                    <td data-testid="si-papers">
+                      {s.papers != null && s.openalexId ? (
+                        <a href={openalexWorksUrl(q.condition, papers.from, papers.to, s.openalexId)} target="_blank" rel="noreferrer" title="Open these papers in OpenAlex">
+                          {s.papers}
+                        </a>
+                      ) : (
+                        <span className="muted">–</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -511,7 +539,7 @@ function Attribution({ fetched }: { fetched: RegistriesFetch }) {
         <p key={l}>Source: {l}</p>
       ))}
       <p>
-        Institution identifiers: ROR (Research Organization Registry), ror.org; data CC0.
+        Institution identifiers: ROR (Research Organization Registry), ror.org; data CC0. Real-world papers: Data from OpenAlex (openalex.org), CC0.
       </p>
       <p>
         Changes made: facility names cleaned (site numbers removed) and grouped by spelling, city and country across registries, and by ROR organisation where matched; sponsor placeholders listed separately;
