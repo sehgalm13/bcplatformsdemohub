@@ -458,6 +458,8 @@ export interface Site {
   latestStart: string;
   sponsors: { name: string; n: number }[];
   industry: number;
+  /** The ROR organisation this row was matched to, when the match passed every check. */
+  ror?: RorMatch;
 }
 
 export interface UnnamedGroup {
@@ -486,6 +488,56 @@ export const SORTS: Record<SiteSort, string> = {
 };
 
 type SiteAcc = Site & { names: Map<string, number>; regs: Set<Registry> };
+
+function buildSite(
+  key: string,
+  nameCounts: Map<string, number>,
+  city: string,
+  country: string,
+  regs: Set<Registry>,
+  geo: Site["geo"],
+  studies: SiteStudy[],
+  recentFrom: number,
+  ror?: RorMatch,
+): Site {
+  const names = [...nameCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const sponsorCount = new Map<string, number>();
+  for (const st of studies) if (st.sponsor) sponsorCount.set(st.sponsor, (sponsorCount.get(st.sponsor) ?? 0) + 1);
+  const sorted = [...studies].sort((a, b) => b.start.localeCompare(a.start));
+  return {
+    key,
+    name: names[0][0],
+    variants: names.slice(1).map((n) => n[0]),
+    city,
+    country,
+    registries: (["ctgov", "ctis"] as Registry[]).filter((r) => regs.has(r)),
+    geo,
+    studies: sorted,
+    observational: sorted.filter((x) => x.type === "OBSERVATIONAL").length,
+    interventional: sorted.filter((x) => x.type === "INTERVENTIONAL").length,
+    recruitingHere: sorted.filter((x) => x.recruitingHere).length,
+    recentStarts: sorted.filter((x) => x.start && Number(x.start.slice(0, 4)) >= recentFrom).length,
+    latestStart: sorted[0]?.start ?? "",
+    sponsors: [...sponsorCount.entries()].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)),
+    industry: sorted.filter((x) => x.sponsorClass === "INDUSTRY").length,
+    ...(ror ? { ror } : {}),
+  };
+}
+
+function countrySummary(sites: Site[], unnamed: UnnamedGroup[]): SiteResult["byCountry"] {
+  const countryNames = [...new Set([...sites.map((s) => s.country), ...unnamed.map((u) => u.country)])];
+  return countryNames
+    .map((country) => {
+      const cs = sites.filter((s) => s.country === country);
+      return {
+        country,
+        sites: cs.length,
+        studies: new Set(cs.flatMap((s) => s.studies.map((x) => x.key))).size,
+        unnamedRecords: unnamed.filter((u) => u.country === country).reduce((a, u) => a + u.records, 0),
+      };
+    })
+    .sort((a, b) => b.sites - a.sites || a.country.localeCompare(b.country));
+}
 
 /**
  * Groups site records from the studies into institutions. Only locations in the selected countries
@@ -550,41 +602,8 @@ export function aggregateSites(studies: RegStudy[], countries: string[], recentF
       sites.set(key, site);
     }
   }
-  const out: Site[] = [...sites.values()].map((s) => {
-    const names = [...s.names.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-    const sponsorCount = new Map<string, number>();
-    for (const st of s.studies) if (st.sponsor) sponsorCount.set(st.sponsor, (sponsorCount.get(st.sponsor) ?? 0) + 1);
-    s.studies.sort((a, b) => b.start.localeCompare(a.start));
-    return {
-      key: s.key,
-      name: names[0][0],
-      variants: names.slice(1).map((n) => n[0]),
-      city: s.city,
-      country: s.country,
-      registries: (["ctgov", "ctis"] as Registry[]).filter((r) => s.regs.has(r)),
-      geo: s.geo,
-      studies: s.studies,
-      observational: s.studies.filter((x) => x.type === "OBSERVATIONAL").length,
-      interventional: s.studies.filter((x) => x.type === "INTERVENTIONAL").length,
-      recruitingHere: s.studies.filter((x) => x.recruitingHere).length,
-      recentStarts: s.studies.filter((x) => x.start && Number(x.start.slice(0, 4)) >= recentFrom).length,
-      latestStart: s.studies[0]?.start ?? "",
-      sponsors: [...sponsorCount.entries()].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)),
-      industry: s.studies.filter((x) => x.sponsorClass === "INDUSTRY").length,
-    };
-  });
-  const countryNames = [...new Set([...out.map((s) => s.country), ...[...unnamed.values()].map((u) => u.country)])];
-  const byCountry = countryNames
-    .map((country) => {
-      const cs = out.filter((s) => s.country === country);
-      return {
-        country,
-        sites: cs.length,
-        studies: new Set(cs.flatMap((s) => s.studies.map((x) => x.key))).size,
-        unnamedRecords: [...unnamed.values()].filter((u) => u.country === country).reduce((a, u) => a + u.records, 0),
-      };
-    })
-    .sort((a, b) => b.sites - a.sites || a.country.localeCompare(b.country));
+  const out: Site[] = [...sites.values()].map((s) => buildSite(s.key, s.names, s.city, s.country, s.regs, s.geo, s.studies, recentFrom));
+  const byCountry = countrySummary(out, [...unnamed.values()]);
   return {
     studies: studies.length,
     sites: out,
@@ -621,14 +640,16 @@ export function sitesCsv(sites: Site[], meta: { query: string; sources: string[]
     ["# Real public registry data; not synthetic; not the BC Platforms partner network. Internal use."],
     [`# Retrieved: ${meta.retrieved}. Search: ${meta.query}`],
     [
-      "# Changes made: facility names cleaned (site numbers removed) and grouped by name, city and country across registries; sponsor placeholders such as \"Research Site\" left out; a CTIS trial that records an NCT number is counted once with that study; CTIS status is the trial's status in the country, not at the site; no investigator names or contact details.",
+      "# Changes made: facility names cleaned (site numbers removed) and grouped by name, city and country across registries; sponsor placeholders such as \"Research Site\" left out; a CTIS trial that records an NCT number is counted once with that study; rows matched to the same ROR organisation combined; CTIS status is the trial's status in the country, not at the site; no investigator names or contact details.",
     ],
-    ["Institution", "Other spellings", "City", "Country", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", "Top sponsors", "NCT numbers", "EU CT numbers"],
+    ["Institution", "Other spellings", "City", "Country", "ROR ID", "ROR name", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", "Top sponsors", "NCT numbers", "EU CT numbers"],
     ...sites.map((s) => [
       s.name,
       s.variants.join("; "),
       s.city,
       s.country,
+      s.ror?.id ?? "",
+      s.ror?.name ?? "",
       s.registries.map((r) => REGISTRIES[r].label).join("; "),
       s.studies.length,
       s.observational,
@@ -641,4 +662,192 @@ export function sitesCsv(sites: Site[], meta: { query: string; sources: string[]
     ]),
   ];
   return lines.map((row) => (row.length === 1 ? String(row[0]) : row.map(csvCell).join(","))).join("\n") + "\n";
+}
+
+// ---------- ROR (Research Organization Registry, ror.org; data CC0) ----------
+
+/** One candidate from ROR's affiliation matching (`/v2/organizations?affiliation=`), the fields the tool reads. */
+export interface RorCandidate {
+  score: number;
+  chosen: boolean;
+  matching_type?: string;
+  organization: {
+    id: string;
+    names: { value: string; types: string[] }[];
+    locations?: { geonames_details?: { name?: string; country_name?: string; lat?: number; lng?: number } }[];
+    relationships?: { type: string; label: string; id: string }[];
+  };
+}
+
+export interface RorMatch {
+  id: string;
+  name: string;
+  city: string;
+  parent?: string;
+  score: number;
+}
+
+/** Accepted when ROR chose it or scored it at least this high (and every check below passes). */
+export const ROR_MIN_SCORE = 0.9;
+/** A lower score is enough when the city agrees and every identifying word is found. */
+export const ROR_MIN_SCORE_FULL_NAME = 0.85;
+/** ROR files some hospitals under the nearby city (Bron under Lyon): accepted within this distance. */
+export const ROR_NEAR_KM = 25;
+
+/** City names as registries and ROR (English GeoNames names) can differ. */
+const CITY_ALIASES: Record<string, string> = {
+  muenchen: "munich",
+  koeln: "cologne",
+  nuernberg: "nuremberg",
+  hannover: "hanover",
+  wien: "vienna",
+  praha: "prague",
+  warszawa: "warsaw",
+  roma: "rome",
+  milano: "milan",
+  torino: "turin",
+  napoli: "naples",
+  firenze: "florence",
+  genova: "genoa",
+  lisboa: "lisbon",
+  bruxelles: "brussels",
+  brussel: "brussels",
+  antwerpen: "antwerp",
+  gent: "ghent",
+  kobenhavn: "copenhagen",
+  goteborg: "gothenburg",
+  "den haag": "the hague",
+  "s gravenhage": "the hague",
+  athina: "athens",
+  bucuresti: "bucharest",
+  sevilla: "seville",
+  geneve: "geneva",
+  luebeck: "lubeck",
+};
+const cityNorm = (c: string) => {
+  const k = cityKey(c);
+  return CITY_ALIASES[k] ?? k;
+};
+const COUNTRY_ALIASES: Record<string, string> = { tuerkiye: "turkey", "turkey tuerkiye": "turkey", "czech republic": "czechia", "korea republic of": "south korea" };
+const countryNorm = (c: string) => {
+  const k = normaliseName(c);
+  return COUNTRY_ALIASES[k] ?? k;
+};
+/** Same city: equal, or one is the start of the other ("Frankfurt" and "Frankfurt am Main"). */
+export function sameCity(a: string, b: string): boolean {
+  const x = cityNorm(a);
+  const y = cityNorm(b);
+  if (!x || !y) return false;
+  return x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `);
+}
+
+/** Words that say what kind of place it is, not which one; they never decide a match. */
+const GENERIC = new Set(
+  (
+    "universitaetsklinikum universitaetsklinik universitaetsmedizin universitaet universitat universite universitaire universitario universitaria universita " +
+    "universitair university universiteit uniklinik universitetssjukhus universitetshospital klinikum kliniken klinik fachklinik fachkliniken krankenhaus " +
+    "spital hospital hospitals hospitalier hospitaliere hopital hopitaux ospedale ospedaliera azienda policlinico centre center centro centrum medical " +
+    "medizinische medicine medizin clinic clinics clinica clinique clinico sjukhus sygehus sykehus ziekenhuis academisch akademisch academic health care " +
+    "general regional stiftung campus standort site department dept abteilung service servizio servicio unit unite unidad institut institute instituto istituto " +
+    "onkologie oncology oncologia oncologie oncologico haematologie hematology haematology hematologie ematologia pneumologie pneumology pulmonology " +
+    "thoraxchirurgie innere internal and und et der des die das dem den am an im in de del della dei di du la le les el los las the of for fuer y e " +
+    "i ii iii iv chu chru chr chi chd complejo complexo hospitalario hospitalaria hospitalar ospedaliero ospedaliera universitari universitaris " +
+    "consorci consorcio fundacion fundacio foundation fondazione groupe gruppo grupo group hopitaux praxis gemeinschaftspraxis practice private privat"
+  ).split(" "),
+);
+const tokens = (s: string) => normaliseName(s).split(" ").filter((t) => t.length >= 3 || /\d/.test(t));
+const isGeneric = (t: string) => GENERIC.has(t) || (t.endsWith("s") && GENERIC.has(t.slice(0, -1)));
+/** Group acronyms such as "APHM" or "LKI" name the group or a ward, not the hospital: never required. */
+const acronyms = (name: string) => new Set((name.match(/\b[A-Z]{2,5}\b/g) ?? []).map((a) => a.toLowerCase()));
+/** The words of a registry name that identify the institution (not its type, department, group acronym or city). */
+export function distinctiveTokens(name: string, city: string, country: string): string[] {
+  const place = new Set([...tokens(city), ...tokens(cityNorm(city)), ...tokens(country)]);
+  const acr = acronyms(name);
+  return [...new Set(tokens(name).filter((t) => !isGeneric(t) && !place.has(t) && !acr.has(t)))];
+}
+/** Great-circle distance in km. */
+export function distanceKm(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+  const r = (d: number) => (d * Math.PI) / 180;
+  const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lon - a.lon) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+const tokenIn = (t: string, pool: string[]) => pool.some((p) => p === t || (t.length >= 4 && p.length >= 4 && (p.startsWith(t) || t.startsWith(p))));
+
+/**
+ * Accepts a ROR candidate for a registry institution only when it is the same place and the same
+ * institution: the country agrees; the words that identify the institution appear among ROR's names
+ * for it (at least three in four, and all of them when there are three or fewer); the city agrees, or
+ * the site is within ROR_NEAR_KM of ROR's place and at least two identifying words all match; and ROR
+ * chose it or scored it at least ROR_MIN_SCORE (ROR_MIN_SCORE_FULL_NAME when the city agrees and every
+ * identifying word is found). So a hospital is not matched to its group, its university, another
+ * campus or a namesake elsewhere.
+ */
+export function acceptRorMatch(site: { name: string; city: string; country: string; geo?: { lat: number; lon: number } | null }, items: RorCandidate[]): RorMatch | null {
+  const c = items.find((x) => x.chosen) ?? items[0];
+  if (!c) return null;
+  const o = c.organization;
+  const loc = o.locations?.[0]?.geonames_details;
+  if (!loc?.country_name || countryNorm(loc.country_name) !== countryNorm(site.country)) return null;
+  const want = distinctiveTokens(site.name, site.city, site.country);
+  const pool = o.names.flatMap((n) => tokens(n.value));
+  const found = want.filter((t) => tokenIn(t, pool)).length;
+  const need = want.length <= 3 ? want.length : Math.ceil(want.length * 0.75);
+  if (found < need) return null;
+  const allFound = found === want.length;
+  const city = !!loc.name && sameCity(site.city, loc.name);
+  const near =
+    !city && want.length >= 2 && allFound && site.geo && loc.lat !== undefined && loc.lng !== undefined
+      ? distanceKm(site.geo, { lat: loc.lat, lon: loc.lng }) <= ROR_NEAR_KM
+      : false;
+  if (!city && !near) return null;
+  const strong = c.chosen || c.score >= ROR_MIN_SCORE;
+  const enough = strong || (city && allFound && want.length >= 1 && c.score >= ROR_MIN_SCORE_FULL_NAME);
+  if (!enough) return null;
+  const display = o.names.find((n) => n.types.includes("ror_display"))?.value ?? o.names[0]?.value ?? "";
+  const parent = o.relationships?.find((r) => r.type === "parent")?.label;
+  return { id: o.id, name: display, city: loc.name ?? "", score: c.score, ...(parent ? { parent } : {}) };
+}
+
+/**
+ * Rows matched to the same ROR organisation become one row (each study once, all spellings kept);
+ * the result is otherwise unchanged.
+ */
+export function mergeByRor(r: SiteResult, matches: Map<string, RorMatch>, recentFrom: number): SiteResult {
+  const groups = new Map<string, Site[]>();
+  const rest: Site[] = [];
+  for (const s of r.sites) {
+    const m = matches.get(s.key);
+    if (!m) rest.push(s);
+    else groups.set(m.id, [...(groups.get(m.id) ?? []), s]);
+  }
+  const merged: Site[] = [...groups.entries()].map(([id, members]) => {
+    members.sort((a, b) => b.studies.length - a.studies.length || a.name.localeCompare(b.name));
+    const lead = members[0];
+    const names = new Map<string, number>();
+    members.forEach((m, i) => [m.name, ...m.variants].forEach((n, j) => names.set(n, Math.max(names.get(n) ?? 0, (members.length - i) * 1000 - j))));
+    const studies = new Map<string, SiteStudy>();
+    for (const m of members)
+      for (const st of m.studies) {
+        const ex = studies.get(st.key);
+        if (!ex) studies.set(st.key, { ...st });
+        else {
+          ex.recruitingHere ||= st.recruitingHere;
+          if (st.scope === "site" && ex.scope === "country") Object.assign(ex, { siteStatus: st.siteStatus, scope: "site" });
+        }
+      }
+    const regs = new Set(members.flatMap((m) => m.registries));
+    return buildSite(
+      members.length > 1 ? `ror:${id}` : lead.key,
+      names,
+      lead.city,
+      lead.country,
+      regs,
+      lead.geo ?? members.find((m) => m.geo)?.geo ?? null,
+      [...studies.values()],
+      recentFrom,
+      matches.get(lead.key),
+    );
+  });
+  const sites = [...merged, ...rest];
+  return { ...r, sites, byCountry: countrySummary(sites, r.unnamed) };
 }

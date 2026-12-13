@@ -169,7 +169,7 @@ test("sitesCsv states the source and changes and guards against formulas", () =>
   assert.match(lines[0], /^# Source: ClinicalTrials\.gov/);
   assert.match(lines[1], /^# Source: EU CTIS\. Source: European Medicines Agency/);
   assert.match(lines[4], /Changes made/);
-  assert.match(lines[5], /^Institution,Other spellings,City,Country,Registries,/);
+  assert.match(lines[5], /^Institution,Other spellings,City,Country,ROR ID,ROR name,Registries,/);
   assert.ok(csv.includes("'=HYPERLINK(1)"));
   assert.equal(lines.length, 6 + r.sites.length);
 });
@@ -264,4 +264,72 @@ test("mergeStudies counts a trial in both registries once and joins its sites", 
   assert.equal(neu.studies.length, 2);
   assert.deepEqual(neu.registries, ["ctis"]);
   assert.equal(neu.recruitingHere, 2); // status in the country, as CTIS gives it
+});
+
+// ---------- ROR ----------
+import { acceptRorMatch, distinctiveTokens, mergeByRor, sameCity, type RorCandidate } from "../src/lib/site-intel-model";
+
+const cand = (name: string, city: string, country: string, o: { score?: number; chosen?: boolean; lat?: number; lng?: number; parent?: string; also?: string[] } = {}): RorCandidate => ({
+  score: o.score ?? 1,
+  chosen: o.chosen ?? true,
+  organization: {
+    id: `https://ror.org/x${name.length}${city.length}`,
+    names: [{ value: name, types: ["ror_display", "label"] }, ...(o.also ?? []).map((v) => ({ value: v, types: ["alias"] }))],
+    locations: [{ geonames_details: { name: city, country_name: country, lat: o.lat, lng: o.lng } }],
+    relationships: o.parent ? [{ type: "parent", label: o.parent, id: "https://ror.org/parent" }] : [],
+  },
+});
+const lyon = { lat: 45.748, lon: 4.847 };
+const bron = { lat: 45.738, lon: 4.913 };
+
+test("sameCity and distinctiveTokens", () => {
+  assert.ok(sameCity("München", "Munich"));
+  assert.ok(sameCity("Frankfurt", "Frankfurt am Main"));
+  assert.ok(sameCity("Halle (Saale)", "Halle"));
+  assert.ok(!sameCity("Lübeck", "Kiel"));
+  // Type words, departments, acronyms and the city never decide a match.
+  assert.deepEqual(distinctiveTokens("Universitätsklinikum Musterstadt", "Musterstadt", "Germany"), []);
+  assert.deepEqual(distinctiveTokens("EXHP - Hôpital Nord; Service d'Oncologie", "Marseille", "France"), ["nord"]);
+  assert.deepEqual(distinctiveTokens("Hopitaux Universitaires Paris Centre - Hopital Exemple", "Paris", "France"), ["exemple"]);
+});
+
+test("acceptRorMatch accepts the same institution and rejects namesakes, groups and other campuses", () => {
+  const site = (name: string, city: string, country = "Germany", geo: { lat: number; lon: number } | null = null) => ({ name, city, country, geo });
+  // Same place, same name.
+  const m = acceptRorMatch(site("Universitaetsklinikum Musterstadt", "Musterstadt"), [cand("University Hospital Musterstadt", "Musterstadt", "Germany", { parent: "Musterstadt University" })]);
+  assert.equal(m?.name, "University Hospital Musterstadt");
+  assert.equal(m?.parent, "Musterstadt University");
+  // ROR chose a namesake in another city: rejected.
+  assert.equal(acceptRorMatch(site("Krankenhaus Martha-Maria Beispielstadt", "Beispielstadt"), [cand("Krankenhaus Mara", "Anderstadt", "Germany", { score: 0.97 })]), null);
+  // A hospital is not its group: the identifying word "Spandau" is missing.
+  assert.equal(acceptRorMatch(site("Example Klinikum Spandau", "Berlin"), [cand("Example Klinikum", "Berlin", "Germany")]), null);
+  // Another country.
+  assert.equal(acceptRorMatch(site("Example Klinik Gauting", "Gauting"), [cand("Example", "Szeged", "Hungary", { score: 0.94, chosen: false })]), null);
+  // Filed under the nearby city (6 km) with two identifying words: accepted.
+  assert.ok(acceptRorMatch(site("Hopital Louis Exemple", "Bron", "France", bron), [cand("Hôpital Louis Exemple", "Lyon", "France", { ...{ lat: lyon.lat, lng: lyon.lon } })]));
+  // Without coordinates the city must agree.
+  assert.equal(acceptRorMatch(site("Hopital Louis Exemple", "Bron", "France"), [cand("Hôpital Louis Exemple", "Lyon", "France", { lat: lyon.lat, lng: lyon.lon })]), null);
+  // Another campus far away: rejected.
+  assert.equal(
+    acceptRorMatch(site("Clinica Universidad de Ejemplo", "Madrid", "Spain", { lat: 40.42, lon: -3.7 }), [cand("Clinica Universidad de Ejemplo", "Pamplona", "Spain", { lat: 42.82, lng: -1.64 })]),
+    null,
+  );
+  // A lower score is enough when the city agrees and every identifying word is found, not otherwise.
+  assert.ok(acceptRorMatch(site("Hôpital Bichat - Claude - Bernard", "Paris", "France"), [cand("Hôpital Bichat-Claude-Bernard", "Paris", "France", { score: 0.86, chosen: false })]));
+  assert.equal(acceptRorMatch(site("Hôpital Bichat - Claude - Bernard", "Paris", "France"), [cand("Hôpital Bichat-Claude-Bernard", "Paris", "France", { score: 0.8, chosen: false })]), null);
+  // A group acronym in front is not required.
+  assert.ok(acceptRorMatch(site("EXHP - Hopital Nord", "Marseille", "France"), [cand("Hôpital Nord", "Marseille", "France")]));
+});
+
+test("mergeByRor combines rows of one organisation and counts each study once", () => {
+  const r = aggregateSites(studies, ["Germany"], 2021);
+  const [a, b] = r.sites;
+  const match = { id: "https://ror.org/xyz", name: "Example Organisation", city: a.city, score: 1 };
+  const merged = mergeByRor(r, new Map([[a.key, match], [b.key, match]]), 2021);
+  assert.equal(merged.sites.length, r.sites.length - 1);
+  const row = merged.sites.find((s) => s.ror?.id === "https://ror.org/xyz")!;
+  const keys = new Set([...a.studies, ...b.studies].map((s) => s.key));
+  assert.equal(row.studies.length, keys.size);
+  assert.ok(row.variants.length >= 1);
+  assert.equal(merged.byCountry[0].sites, merged.sites.length);
 });

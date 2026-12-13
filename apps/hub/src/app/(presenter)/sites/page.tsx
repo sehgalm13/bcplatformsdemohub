@@ -3,6 +3,7 @@ import { PageBand } from "@/components/brand/PageBand";
 import { STUDY_CAP } from "@/lib/ctgov";
 import { CTIS_CAP } from "@/lib/ctis";
 import { searchRegistries, sourceLines, type RegistriesFetch } from "@/lib/site-intel";
+import { withRor, type RorInfo } from "@/lib/ror";
 import { getContent } from "@/lib/content";
 import { requirePresenter } from "@/lib/session";
 import {
@@ -51,11 +52,12 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   let error: string | null = null;
   let fetched: RegistriesFetch | null = null;
   let result: SiteResult | null = null;
+  let ror: RorInfo | null = null;
   try {
     q = parseSiteQuery(sp);
     if (q) {
       fetched = await searchRegistries(q, { refresh: sp.refresh === "1" });
-      result = aggregateSites(fetched.studies, q.countries, recentFrom);
+      ({ result, ror } = await withRor(aggregateSites(fetched.studies, q.countries, recentFrom), recentFrom));
     }
   } catch (e) {
     if (e instanceof SiteQueryError) error = e.message;
@@ -165,7 +167,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
         </p>
       )}
 
-      {q && fetched && result && <Results q={q} sp={sp} sort={sort} fetched={fetched} r={result} recentFrom={recentFrom} />}
+      {q && fetched && result && ror && <Results q={q} sp={sp} sort={sort} fetched={fetched} r={result} ror={ror} recentFrom={recentFrom} />}
 
       {!q && !error && (
         <section className="card">
@@ -182,7 +184,23 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   );
 }
 
-function Results({ q, sp, sort, fetched, r, recentFrom }: { q: SiteQuery; sp: Params; sort: SiteSort; fetched: RegistriesFetch; r: SiteResult; recentFrom: number }) {
+function Results({
+  q,
+  sp,
+  sort,
+  fetched,
+  r,
+  ror,
+  recentFrom,
+}: {
+  q: SiteQuery;
+  sp: Params;
+  sort: SiteSort;
+  fetched: RegistriesFetch;
+  r: SiteResult;
+  ror: RorInfo;
+  recentFrom: number;
+}) {
   const sites = sortSites(r.sites, sort);
   const query = withParams(sp, {});
   return (
@@ -231,6 +249,18 @@ function Results({ q, sp, sort, fetched, r, recentFrom }: { q: SiteQuery; sp: Pa
             CTIS: only the latest {nf(CTIS_CAP)} of {nf(fetched.ctis.matched)} trials were read. Narrow the search for a complete list.
           </p>
         )}
+        <p className="small" data-testid="si-ror-note">
+          {ror.error ? (
+            <span className="issue-warning">{ror.error}</span>
+          ) : (
+            <>
+              Institutions matched to ROR, the Research Organization Registry: {nf(ror.matched)} of the {nf(ror.checked)} with the most studies
+              {ror.combined > 0 ? `; ${nf(ror.combined)} ${ror.combined === 1 ? "row" : "rows"} combined because ${ror.combined === 1 ? "it is" : "they are"} the same organisation as another` : ""}
+              {ror.missing > 0 ? `; ${nf(ror.missing)} not looked up this time (grouped by spelling only)` : ""}. A match needs the same city (or a place within
+              25 km) and the same identifying words.
+            </>
+          )}
+        </p>
         {fetched.ctis && fetched.ctis.failed > 0 && (
           <p className="issue-warning small">CTIS: {nf(fetched.ctis.failed)} trial records could not be read and are left out.</p>
         )}
@@ -344,6 +374,15 @@ function Results({ q, sp, sort, fetched, r, recentFrom }: { q: SiteQuery; sp: Pa
                               </span>
                             ))}
                           </span>
+                          {s.ror && (
+                            <span className="si-place" data-testid="si-ror">
+                              ROR:{" "}
+                              <a href={s.ror.id} target="_blank" rel="noreferrer">
+                                {s.ror.name}
+                              </a>
+                              {s.ror.parent ? ` · part of ${s.ror.parent}` : ""}
+                            </span>
+                          )}
                           <span className="si-place">
                             Lead sponsors: {s.sponsors.slice(0, 3).map((x) => `${x.name} (${x.n})`).join("; ")}
                             {s.sponsors.length > 3 ? ` and ${s.sponsors.length - 3} more` : ""}
@@ -453,8 +492,10 @@ function Limits() {
         the earlier EU register), not observational studies; studies only in other registries are missing.
       </li>
       <li>
-        Names are grouped by spelling within a city, also across the two registries. CTIS often names the legal entity (e.g. a hospital group) where
-        ClinicalTrials.gov names a hospital or department, so one institution can appear as separate rows.
+        Names are grouped by spelling within a city, across both registries, and the institutions with the most studies are matched to ROR (the Research
+        Organization Registry) so that different names of one organisation become one row. A match needs the same country, the same city (or a place within 25
+        km) and the same identifying words, so hospitals of one group or campuses in other cities stay apart; some duplicates remain, and CTIS often names a legal
+        entity where ClinicalTrials.gov names a hospital.
       </li>
       <li>The condition search follows each registry, which also matches related terms; open the studies to check them.</li>
       <li>CTIS is read through the calls its public search page makes, not a documented service; if they change, CTIS shows an error here and the rest still works.</li>
@@ -470,7 +511,10 @@ function Attribution({ fetched }: { fetched: RegistriesFetch }) {
         <p key={l}>Source: {l}</p>
       ))}
       <p>
-        Changes made: facility names cleaned (site numbers removed) and grouped by spelling, city and country across registries; sponsor placeholders listed separately;
+        Institution identifiers: ROR (Research Organization Registry), ror.org; data CC0.
+      </p>
+      <p>
+        Changes made: facility names cleaned (site numbers removed) and grouped by spelling, city and country across registries, and by ROR organisation where matched; sponsor placeholders listed separately;
         studies counted once per institution, and a CTIS trial that records an NCT number counted once with that study. Investigator names and contact details are not
         read or shown.
       </p>

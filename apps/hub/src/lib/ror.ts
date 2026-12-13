@@ -1,0 +1,110 @@
+import "server-only";
+import { readFile } from "node:fs/promises";
+import { acceptRorMatch, mergeByRor, normaliseName, type RorCandidate, type RorMatch, type SiteResult } from "./site-intel-model";
+
+/**
+ * Matches Site Intelligence institutions to ROR (Research Organization Registry, ror.org; data CC0)
+ * with its affiliation matching, then combines rows that are the same organisation. Only the
+ * institutions with the most studies are matched; answers (including "no match") are cached for a
+ * week. ROR allows 2,000 requests in 5 minutes per IP address; this stops well below that. With
+ * CTGOV_FIXTURE set, answers come from the fixture's `ror` part and nothing leaves the server.
+ */
+
+const API = "https://api.ror.org/v2/organizations";
+/** Institutions matched per search (by number of studies). */
+export const ROR_TOP = 120;
+const CONCURRENCY = 8;
+const TIMEOUT_MS = 15_000;
+const TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const WINDOW_MS = 5 * 60 * 1000;
+const MAX_IN_WINDOW = 1500;
+
+export interface RorInfo {
+  /** Institutions looked up (the top ones by studies). */
+  checked: number;
+  matched: number;
+  /** Rows combined into others because they are the same ROR organisation. */
+  combined: number;
+  /** Lookups not made or failed (rate guard, timeouts); those rows keep spelling-only grouping. */
+  missing: number;
+  error?: string;
+  fixture: boolean;
+}
+
+const cache = new Map<string, { at: number; match: RorMatch | null }>();
+const recent: number[] = [];
+
+function allowRequest(): boolean {
+  const now = Date.now();
+  while (recent.length && now - recent[0] > WINDOW_MS) recent.shift();
+  if (recent.length >= MAX_IN_WINDOW) return false;
+  recent.push(now);
+  return true;
+}
+
+async function lookup(affiliation: string): Promise<RorCandidate[]> {
+  const res = await fetch(`${API}?affiliation=${encodeURIComponent(affiliation)}`, {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`ROR answered ${res.status}`);
+  return ((await res.json()) as { items?: RorCandidate[] }).items ?? [];
+}
+
+export async function withRor(r: SiteResult, recentFrom: number): Promise<{ result: SiteResult; ror: RorInfo }> {
+  const top = [...r.sites].sort((a, b) => b.studies.length - a.studies.length || a.key.localeCompare(b.key)).slice(0, ROR_TOP);
+  const matches = new Map<string, RorMatch>();
+  let missing = 0;
+  let failures = 0;
+  let fixture = false;
+
+  if (process.env.CTGOV_FIXTURE) {
+    fixture = true;
+    const data = JSON.parse(await readFile(process.env.CTGOV_FIXTURE, "utf8")) as { ror?: Record<string, RorCandidate[]> };
+    for (const s of top) {
+      const m = acceptRorMatch(s, data.ror?.[normaliseName(s.name)] ?? []);
+      if (m) matches.set(s.key, m);
+    }
+  } else {
+    let i = 0;
+    await Promise.all(
+      Array.from({ length: CONCURRENCY }, async () => {
+        while (i < top.length) {
+          const s = top[i++];
+          const key = `${normaliseName(s.name)}|${normaliseName(s.city)}|${s.country}`;
+          const hit = cache.get(key);
+          if (hit && Date.now() - hit.at < TTL_MS) {
+            if (hit.match) matches.set(s.key, hit.match);
+            continue;
+          }
+          if (!allowRequest()) {
+            missing++;
+            continue;
+          }
+          try {
+            const m = acceptRorMatch(s, await lookup(`${s.name}, ${s.city}, ${s.country}`));
+            cache.set(key, { at: Date.now(), match: m });
+            if (m) matches.set(s.key, m);
+          } catch {
+            missing++;
+            failures++;
+          }
+        }
+      }),
+    );
+    if (cache.size > 20_000) for (const k of [...cache.keys()].slice(0, 5_000)) cache.delete(k);
+  }
+  const result = mergeByRor(r, matches, recentFrom);
+  return {
+    result,
+    ror: {
+      checked: top.length,
+      matched: matches.size,
+      combined: r.sites.length - result.sites.length,
+      missing,
+      ...(failures > 0 && failures === top.length ? { error: "ROR could not be reached; rows are grouped by spelling only." } : {}),
+      fixture,
+    },
+  };
+}

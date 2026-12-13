@@ -24,9 +24,15 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(page.getByTestId("si-unnamed-count")).toHaveText("2");
   const rows = page.getByTestId("si-row");
   await expect(rows).toHaveCount(4);
-  // Three spellings (a site number, an AöR) of one hospital across both registries: one row, each study once.
+  // Spellings of one hospital across both registries (a site number, an AöR) and an English name that ROR
+  // matches to the same organisation: one row, each study once.
+  await expect(page.getByTestId("si-ror-note")).toContainText("1 row combined");
   const uni = rows.filter({ hasText: "Beispielstadt" });
-  await expect(uni.locator("td").nth(2)).toHaveText("2");
+  await expect(uni.locator("td").nth(2)).toHaveText("3");
+  await expect(uni.getByTestId("si-ror")).toContainText("University Hospital Beispielstadt (fictional)");
+  await expect(uni.getByTestId("si-ror")).toContainText("part of Beispielstadt University (fictional)");
+  // ROR's choice of a namesake in another city is not accepted.
+  await expect(rows.filter({ hasText: "Klinik Muster" }).getByTestId("si-ror")).toHaveCount(0);
   await expect(uni).toContainText("CT.gov");
   await expect(uni).toContainText("CTIS");
   await uni.locator("summary").click();
@@ -47,6 +53,7 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
 
   await expect(page.getByTestId("si-attribution")).toContainText("Source: ClinicalTrials.gov");
   await expect(page.getByTestId("si-attribution")).toContainText("EMA is acknowledged as the source");
+  await expect(page.getByTestId("si-attribution")).toContainText("ROR (Research Organization Registry)");
   await expect(page.getByTestId("si-attribution")).toContainText("2026-01-01 00:00 UTC");
   await expect(page.getByTestId("si-attribution")).toContainText("Changes made");
 });
@@ -59,8 +66,9 @@ test("Site Intelligence CSV states the source and has every site; bad input is r
   const lines = (await csv.text()).trim().split("\n");
   expect(lines[0]).toContain("Source: ClinicalTrials.gov");
   expect(lines[1]).toContain("European Medicines Agency");
-  expect(lines[5]).toMatch(/^Institution,/);
-  expect(lines).toHaveLength(6 + 4);
+  expect(lines[2]).toContain("ROR (Research Organization Registry)");
+  expect(lines[6]).toMatch(/^Institution,/);
+  expect(lines).toHaveLength(7 + 4);
   expect(lines.join("\n")).not.toContain("investigator@example.org");
 
   // One registry only, and CTIS skipped for observational-only searches.

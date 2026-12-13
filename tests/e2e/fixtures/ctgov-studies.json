@@ -1,5 +1,5 @@
 {
- "_note": "Crafted test fixture: fictional study and trial records shaped like ClinicalTrials.gov API v2 and CTIS public search responses. Not real data.",
+ "_note": "Crafted test fixture: fictional study and trial records shaped like ClinicalTrials.gov API v2 and CTIS public search responses, and fictional ROR answers. Not real data.",
  "version": {
   "apiVersion": "2.0.5",
   "dataTimestamp": "2026-01-01T00:00:00"
@@ -132,6 +132,12 @@
        "city": "Lyon",
        "country": "France",
        "status": "NOT_YET_RECRUITING"
+      },
+      {
+       "facility": "Beispielstadt University Hospital",
+       "city": "Beispielstadt",
+       "country": "Germany",
+       "status": "RECRUITING"
       }
      ]
     }
@@ -292,6 +298,101 @@
          "date": "2025-04-01"
         }
        ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "ror": {
+  "universitaetsklinikum beispielstadt": [
+   {
+    "score": 1,
+    "chosen": true,
+    "matching_type": "SINGLE SEARCH",
+    "organization": {
+     "id": "https://ror.org/0example01",
+     "names": [
+      {
+       "value": "University Hospital Beispielstadt (fictional)",
+       "types": [
+        "ror_display",
+        "label"
+       ]
+      }
+     ],
+     "locations": [
+      {
+       "geonames_details": {
+        "name": "Beispielstadt",
+        "country_name": "Germany"
+       }
+      }
+     ],
+     "relationships": [
+      {
+       "type": "parent",
+       "label": "Beispielstadt University (fictional)",
+       "id": "https://ror.org/0parent00"
+      }
+     ]
+    }
+   }
+  ],
+  "beispielstadt university hospital": [
+   {
+    "score": 1,
+    "chosen": true,
+    "matching_type": "SINGLE SEARCH",
+    "organization": {
+     "id": "https://ror.org/0example01",
+     "names": [
+      {
+       "value": "University Hospital Beispielstadt (fictional)",
+       "types": [
+        "ror_display",
+        "label"
+       ]
+      }
+     ],
+     "locations": [
+      {
+       "geonames_details": {
+        "name": "Beispielstadt",
+        "country_name": "Germany"
+       }
+      }
+     ],
+     "relationships": [
+      {
+       "type": "parent",
+       "label": "Beispielstadt University (fictional)",
+       "id": "https://ror.org/0parent00"
+      }
+     ]
+    }
+   }
+  ],
+  "klinik muster": [
+   {
+    "score": 0.97,
+    "chosen": true,
+    "organization": {
+     "id": "https://ror.org/0example02",
+     "names": [
+      {
+       "value": "Krankenhaus Mara (fictional)",
+       "types": [
+        "ror_display"
+       ]
+      }
+     ],
+     "locations": [
+      {
+       "geonames_details": {
+        "name": "Anderstadt",
+        "country_name": "Germany"
+       }
       }
      ]
     }
