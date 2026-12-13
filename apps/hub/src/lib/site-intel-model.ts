@@ -1107,3 +1107,112 @@ export function mapPoints(sites: Site[], limit: number): { points: MapPoint[]; w
   return { points, withoutPlace };
 }
 
+
+// ---------- shortlists ----------
+
+export const SHORTLIST_STATUS = {
+  candidate: "Candidate",
+  contacted: "Contacted",
+  interested: "Interested",
+  declined: "Declined",
+} as const;
+export type ShortlistStatus = keyof typeof SHORTLIST_STATUS;
+
+/** The institution's key across searches: its ROR id when matched, else the grouping key. */
+export const shortlistKey = (s: Pick<Site, "key" | "ror">) => s.ror?.id ?? s.key;
+
+/** What a shortlist keeps of a row: who it is and what the registries said then. */
+export interface SiteSnapshot {
+  siteKey: string;
+  name: string;
+  city: string;
+  country: string;
+  rorId: string | null;
+  studyKeys: string[];
+  studies: number;
+  recruiting: number;
+  papers: number | null;
+}
+
+export function siteSnapshot(s: Site): SiteSnapshot {
+  return {
+    siteKey: shortlistKey(s),
+    name: s.name,
+    city: s.city,
+    country: s.country,
+    rorId: s.ror?.id ?? null,
+    studyKeys: s.studies.map((x) => x.key).sort(),
+    studies: s.studies.length,
+    recruiting: s.recruitingHere,
+    papers: s.papers ?? null,
+  };
+}
+
+/** Finds a shortlisted institution in a new result: by key, else by name (or a spelling) in the same city and country. */
+export function findSite(entry: Pick<SiteSnapshot, "siteKey" | "name" | "city" | "country">, sites: Site[]): Site | undefined {
+  const byKey = sites.find((s) => shortlistKey(s) === entry.siteKey || s.key === entry.siteKey);
+  if (byKey) return byKey;
+  const n = normaliseName(entry.name);
+  return sites.find(
+    (s) => s.country === entry.country && cityKey(s.city) === cityKey(entry.city) && [s.name, ...s.variants].some((v) => normaliseName(cleanFacility(v)) === n),
+  );
+}
+
+export interface EntryChange {
+  siteKey: string;
+  name: string;
+  /** False when the institution is no longer in the search's result. */
+  found: boolean;
+  added: { key: string; title: string; start: string; links: { label: string; href: string }[] }[];
+  removed: string[];
+  recruiting: [number, number];
+  papers: [number | null, number | null];
+}
+
+/** What changed for each shortlisted institution since its snapshot (only entries with a change). */
+export function shortlistChanges(entries: SiteSnapshot[], sites: Site[]): EntryChange[] {
+  const out: EntryChange[] = [];
+  for (const e of entries) {
+    const s = findSite(e, sites);
+    if (!s) {
+      out.push({ siteKey: e.siteKey, name: e.name, found: false, added: [], removed: [], recruiting: [e.recruiting, 0], papers: [e.papers, null] });
+      continue;
+    }
+    const before = new Set(e.studyKeys);
+    const now = new Set(s.studies.map((x) => x.key));
+    const added = s.studies.filter((x) => !before.has(x.key)).map((x) => ({ key: x.key, title: x.title, start: x.start, links: studyLinks(x) }));
+    const removed = e.studyKeys.filter((k) => !now.has(k));
+    const papersNow = s.papers ?? null;
+    const papersChanged = e.papers !== null && papersNow !== null && e.papers !== papersNow;
+    if (added.length || removed.length || s.recruitingHere !== e.recruiting || papersChanged)
+      out.push({ siteKey: e.siteKey, name: e.name, found: true, added, removed, recruiting: [e.recruiting, s.recruitingHere], papers: [e.papers, papersNow] });
+  }
+  return out;
+}
+
+/** CSV of a shortlist for the team, with the sources it came from. */
+export function shortlistCsv(
+  list: { name: string; purpose: string; search: string },
+  entries: (SiteSnapshot & { status: string; notes: string; addedBy: string; addedAt: string })[],
+): string {
+  const lines: (string | number)[][] = [
+    [`# Site Intelligence shortlist: ${list.name}${list.purpose ? ` (${list.purpose})` : ""}. Internal record.`],
+    ["# Sources: ClinicalTrials.gov (U.S. National Library of Medicine); EU CTIS (source: European Medicines Agency); ISRCTN registry; ROR (CC0); OpenAlex (CC0)."],
+    [`# Counts are as recorded when each site was added or last checked. Search: /sites?${list.search}`],
+    ["Institution", "City", "Country", "ROR ID", "Status", "Notes", "Studies", "Recruiting now", "Real-world papers", "Added by", "Added on"],
+    ...entries.map((e) => [
+      e.name,
+      e.city,
+      e.country,
+      e.rorId ?? "",
+      SHORTLIST_STATUS[e.status as ShortlistStatus] ?? e.status,
+      e.notes,
+      e.studies,
+      e.recruiting,
+      e.papers ?? "",
+      e.addedBy,
+      e.addedAt.slice(0, 10),
+    ]),
+  ];
+  return lines.map((row) => (row.length === 1 ? String(row[0]) : row.map(csvCell).join(","))).join("\n") + "\n";
+}

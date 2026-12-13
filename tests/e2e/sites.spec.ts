@@ -29,7 +29,7 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   // matches to the same organisation: one row, each study once.
   await expect(page.getByTestId("si-ror-note")).toContainText("1 row combined");
   const uni = rows.filter({ hasText: "Beispielstadt" });
-  await expect(uni.locator("td").nth(2)).toHaveText("3");
+  await expect(uni.locator("td").nth(3)).toHaveText("3");
   await expect(uni.getByTestId("si-ror")).toContainText("University Hospital Beispielstadt (fictional)");
   await expect(uni.getByTestId("si-ror")).toContainText("part of Beispielstadt University (fictional)");
   // Real-world papers from OpenAlex for rows matched to ROR; "–" otherwise.
@@ -53,7 +53,7 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(uni.getByRole("link", { name: "ISRCTN90000002" })).toHaveAttribute("href", "https://www.isrctn.com/ISRCTN90000002");
   // A CTIS-only trial: status given for the country.
   const neu = rows.filter({ hasText: "Klinikum Neustadt" });
-  await expect(neu.locator("td").nth(4)).toHaveText("1");
+  await expect(neu.locator("td").nth(5)).toHaveText("1");
   await neu.locator("summary").click();
   await expect(neu).toContainText("status in this country: ongoing, recruiting");
   // Investigator names and contact details in CTIS records never reach the page.
@@ -111,4 +111,54 @@ test("the simulator points presenters to Site Intelligence for the same question
   await page.goto("/simulator?indication=nsclc&countries=FI,DE");
   const link = page.getByTestId("sim-sites-link").getByRole("link", { name: "Site Intelligence" });
   await expect(link).toHaveAttribute("href", "/sites?condition=Non-small+cell+lung+cancer&countries=Finland&countries=Germany");
+});
+
+test("a presenter shortlists sites, sets their status and notes, checks for changes and exports", async ({ page }) => {
+  await signIn(page);
+  await page.goto(SEARCH);
+  const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
+  await uni.getByRole("checkbox").check();
+  const form = page.getByTestId("si-shortlist-form");
+  await form.getByLabel("Shortlist", { exact: true }).selectOption("new");
+  const name = `E2E shortlist ${Date.now()}`;
+  await form.getByLabel("Name of a new shortlist").fill(name);
+  await form.getByRole("button", { name: "Add to shortlist" }).click();
+  await page.waitForURL(/\/sites\/shortlists\/[a-z0-9]+\?added=1/);
+  await expect(page.getByTestId("sl-added")).toHaveText("1 institution added.");
+  await expect(page.getByTestId("sl-detail-band")).toContainText(name);
+  const entry = page.getByTestId("sl-entry");
+  await expect(entry).toHaveCount(1);
+  await expect(entry).toContainText("Universitaetsklinikum Beispielstadt");
+  await expect(entry.locator("td").nth(2)).toHaveText("3");
+
+  // Status and internal notes.
+  await entry.getByLabel(/^Status of/).selectOption("contacted");
+  await entry.getByLabel(/^Notes on/).fill("Spoke to the research office (fictional note).");
+  await entry.getByRole("button", { name: "Save" }).click();
+  await page.reload();
+  await expect(page.getByTestId("sl-entry").getByLabel(/^Status of/)).toHaveValue("contacted");
+  await expect(page.getByTestId("sl-entry").getByLabel(/^Notes on/)).toHaveValue("Spoke to the research office (fictional note).");
+
+  // Nothing changed in the (fixed) fixture registries.
+  await page.getByTestId("sl-check").click();
+  await expect(page.getByTestId("sl-no-changes")).toBeVisible();
+
+  // CSV with status and notes.
+  const csv = await page.request.get(await page.getByTestId("sl-csv").getAttribute("href") as string);
+  const text = await csv.text();
+  expect(text).toContain("Internal record");
+  expect(text).toContain("Contacted");
+  expect(text).toContain("research office");
+
+  // The search shows the row is on the shortlist; the list page lists it.
+  await page.goto(SEARCH);
+  await expect(page.getByTestId("si-row").filter({ hasText: "Beispielstadt" }).getByTestId("si-on-shortlist")).toContainText(name);
+  await page.goto("/sites/shortlists");
+  await expect(page.getByTestId("sl-row").filter({ hasText: name })).toContainText("1 contacted");
+
+  // Delete.
+  await page.getByTestId("sl-row").filter({ hasText: name }).getByRole("link").click();
+  await page.getByRole("button", { name: "Delete this shortlist" }).click();
+  await page.waitForURL(/\/sites\/shortlists\?deleted=1/);
+  await expect(page.getByTestId("sl-row").filter({ hasText: name })).toHaveCount(0);
 });

@@ -2,7 +2,9 @@ import "server-only";
 import { CtgovError, searchStudies, type CtFetch } from "./ctgov";
 import { CtisError, searchCtis, type CtisFetch } from "./ctis";
 import { IsrctnError, searchIsrctn, type IsrctnFetch } from "./isrctn";
-import { COUNTRY_GROUPS, fromCtgov, mergeStudies, type RegStudy, type Registry, type SiteQuery } from "./site-intel-model";
+import { withPapers, type PapersInfo } from "./openalex";
+import { withRor, type RorInfo } from "./ror";
+import { aggregateSites, COUNTRY_GROUPS, fromCtgov, mergeStudies, type RegStudy, type Registry, type SiteQuery, type SiteResult } from "./site-intel-model";
 
 /** EU and EEA countries: the only ones CTIS covers. */
 const EEA = new Set(COUNTRY_GROUPS[0].countries);
@@ -78,3 +80,17 @@ export function sourceLines(f: RegistriesFetch): string[] {
       : []),
   ];
 }
+
+/** The whole search as the page shows it: registries, grouping, ROR matching, OpenAlex paper counts. */
+export async function runSiteSearch(
+  q: SiteQuery,
+  opts: { refresh?: boolean } = {},
+): Promise<{ fetched: RegistriesFetch; result: SiteResult; ror: RorInfo; papers: PapersInfo; recentFrom: number; toYear: number }> {
+  const toYear = new Date().getUTCFullYear();
+  const recentFrom = toYear - 4;
+  const fetched = await searchRegistries(q, opts);
+  const { result: grouped, ror } = await withRor(aggregateSites(fetched.studies, q.countries, recentFrom), recentFrom);
+  const { result, papers } = await withPapers(grouped, q.condition, recentFrom, toYear);
+  return { fetched, result, ror, papers, recentFrom, toYear };
+}
+

@@ -16,6 +16,7 @@ if (process.env.NODE_ENV === "production") throw new Error("Refusing to create f
 export const SENTINEL = "INTERNAL-NOTE-SENTINEL";
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
 
+await db.siteShortlist.deleteMany({ where: { name: { startsWith: "E2E " } } });
 await db.account.deleteMany({ where: { name: { startsWith: "E2E " } } });
 await db.presenter.deleteMany({ where: { username: { startsWith: "e2e-" } } });
 

@@ -19,6 +19,7 @@ model Account {
   notes     MeetingNote[]
   engagements ReadinessEngagement[]
   roadmaps    IntegrationRoadmap[]
+  shortlists  SiteShortlist[]
 }
 
 /// The leave-behind. Only headline, summary and nextSteps are shown to the prospect.
@@ -263,3 +264,48 @@ model IntegrationSystem {
 
   @@unique([roadmapId, key])
 }
+
+/// Site Intelligence shortlist: candidate sites the team picked for a study or account. Internal
+/// records (status, notes) built from public registry data; never shown on account pages.
+model SiteShortlist {
+  id        String               @id @default(cuid())
+  name      String
+  /// What it is for (study, question); free text
+  purpose   String               @default("")
+  accountId String?
+  account   Account?             @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  /// The Site Intelligence search (query string) it was built from, re-run to see what changed
+  search    String               @default("")
+  createdBy String
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+  /// When someone last accepted the changes (entries' snapshots updated)
+  checkedAt DateTime?
+  entries   SiteShortlistEntry[]
+}
+
+model SiteShortlistEntry {
+  id          String        @id @default(cuid())
+  shortlistId String
+  shortlist   SiteShortlist @relation(fields: [shortlistId], references: [id], onDelete: Cascade)
+  /// ROR id when matched, else the Site Intelligence grouping key
+  siteKey     String
+  name        String
+  city        String
+  country     String
+  rorId       String?
+  /// candidate | contacted | interested | declined
+  status      String        @default("candidate")
+  notes       String        @default("")
+  /// Snapshot at adding or at the last accepted check
+  studyKeys   String[]
+  studies     Int
+  recruiting  Int
+  papers      Int?
+  addedBy     String
+  addedAt     DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@unique([shortlistId, siteKey])
+}
+

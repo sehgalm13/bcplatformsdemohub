@@ -1,0 +1,286 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { PageBand } from "@/components/brand/PageBand";
+import { db } from "@/lib/db";
+import { requirePresenter, requireSignedIn } from "@/lib/session";
+import { runSiteSearch } from "@/lib/site-intel";
+import { parseSiteQuery, SHORTLIST_STATUS, shortlistChanges, SiteQueryError, type EntryChange, type ShortlistStatus, type SiteSnapshot } from "@/lib/site-intel-model";
+import { acceptChanges, deleteShortlist, removeEntry, updateEntry, updateShortlist } from "../actions";
+import { STATUS_CLASS } from "../status";
+
+export const dynamic = "force-dynamic";
+
+const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
+
+export default async function ShortlistPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ added?: string; check?: string; accepted?: string; saved?: string; error?: string }>;
+}) {
+  const username = await requirePresenter();
+  const me = await requireSignedIn();
+  const { id } = await params;
+  const sp = await searchParams;
+  const list = await db.siteShortlist.findUnique({
+    where: { id },
+    include: { account: true, entries: { orderBy: [{ studies: "desc" }, { addedAt: "asc" }] } },
+  });
+  if (!list) notFound();
+  const accounts = await db.account.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } });
+
+  // "Check for changes": re-run the search and compare with what was recorded.
+  let changes: EntryChange[] | null = null;
+  let checkError: string | null = null;
+  if (sp.check === "1" && list.search) {
+    try {
+      const p = new URLSearchParams(list.search);
+      const q = parseSiteQuery(Object.fromEntries([...new Set(p.keys())].map((k) => [k, p.getAll(k)])));
+      if (!q) throw new SiteQueryError("The search behind this shortlist has no condition.");
+      const { result } = await runSiteSearch(q);
+      changes = shortlistChanges(list.entries as SiteSnapshot[], result.sites);
+    } catch (e) {
+      if (e instanceof SiteQueryError) checkError = e.message;
+      else throw e;
+    }
+  }
+  const counts = (Object.keys(SHORTLIST_STATUS) as ShortlistStatus[]).map((k) => [k, list.entries.filter((e) => e.status === k).length] as const);
+
+  return (
+    <>
+      <PageBand
+        eyebrow="Prepare"
+        icon="sites"
+        title={list.name}
+        crumb={
+          <>
+            <Link href="/sites">Site Intelligence</Link> / <Link href="/sites/shortlists">Shortlists</Link>
+          </>
+        }
+        testid="sl-detail-band"
+        actions={
+          <span className="si-actions">
+            {list.search && (
+              <Link className="btn secondary" href={`/sites?${list.search}`}>
+                Open the search
+              </Link>
+            )}
+            <a className="btn secondary" href={`/sites/shortlists/${list.id}/export`} data-testid="sl-csv">
+              Download CSV
+            </a>
+          </span>
+        }
+      >
+        <p>
+          {list.purpose || "No purpose given."}
+          {list.account && <> · Account: {list.account.name}</>} · By {list.createdBy} · Internal record: not shown on account pages or slides.
+        </p>
+      </PageBand>
+      {sp.added !== undefined && (
+        <p className="card ok" data-testid="sl-added">
+          {sp.added === "0" ? "Those institutions were already on the shortlist." : `${sp.added} institution${sp.added === "1" ? "" : "s"} added.`}
+        </p>
+      )}
+      {sp.accepted && <p className="card ok">The current registry figures are now the recorded ones.</p>}
+      {sp.saved && <p className="card ok">Saved.</p>}
+      {sp.error && <p className="card issue-error">{sp.error}</p>}
+
+      <section className="card" aria-labelledby="sl-changes-h" data-testid="sl-changes">
+        <div className="chart-head">
+          <h2 id="sl-changes-h">What changed</h2>
+          {list.search ? (
+            <Link className="btn secondary" href={`/sites/shortlists/${list.id}?check=1`} prefetch={false} data-testid="sl-check">
+              Check for changes
+            </Link>
+          ) : (
+            <span className="muted small">No search recorded: add sites from a search to compare later.</span>
+          )}
+        </div>
+        <p className="chart-sub">
+          Compares each institution with what was recorded when it was added
+          {list.checkedAt ? ` or at the last accepted check (${day(list.checkedAt)})` : ""}: new studies, studies no longer listed, recruiting now and real-world
+          papers. Re-runs the search, which can take up to a minute.
+        </p>
+        {checkError && <p className="issue-error">{checkError}</p>}
+        {changes && changes.length === 0 && <p data-testid="sl-no-changes">Nothing changed for the institutions on this shortlist.</p>}
+        {changes && changes.length > 0 && (
+          <>
+            <ul className="sl-change-list">
+              {changes.map((c) => (
+                <li key={c.siteKey} data-testid="sl-change">
+                  <strong>{c.name}</strong>:{" "}
+                  {!c.found ? (
+                    <span className="issue-warning">not in the current result of the search (renamed, regrouped, or its studies no longer match).</span>
+                  ) : (
+                    <>
+                      {[
+                        c.added.length ? `${c.added.length} new ${c.added.length === 1 ? "study" : "studies"}` : "",
+                        c.removed.length ? `${c.removed.length} no longer listed` : "",
+                        c.recruiting[0] !== c.recruiting[1] ? `recruiting now ${c.recruiting[0]} → ${c.recruiting[1]}` : "",
+                        c.papers[0] !== null && c.papers[1] !== null && c.papers[0] !== c.papers[1] ? `real-world papers ${c.papers[0]} → ${c.papers[1]}` : "",
+                      ]
+                        .filter(Boolean)
+                        .join("; ")}
+                      {c.added.length > 0 && (
+                        <ul className="si-studies">
+                          {c.added.map((s) => (
+                            <li key={s.key}>
+                              {s.links.map((l, k) => (
+                                <span key={l.label}>
+                                  {k > 0 && " · "}
+                                  <a href={l.href} target="_blank" rel="noreferrer">
+                                    {l.label}
+                                  </a>
+                                </span>
+                              ))}{" "}
+                              {s.title} <span className="muted small">(start {s.start || "not given"})</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {c.removed.length > 0 && <p className="small muted">No longer listed: {c.removed.join(", ")}</p>}
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <form action={acceptChanges}>
+              <input type="hidden" name="id" value={list.id} />
+              <button type="submit" data-testid="sl-accept">
+                Record these as the current figures
+              </button>
+            </form>
+          </>
+        )}
+      </section>
+
+      <section className="card" aria-labelledby="sl-sites-h">
+        <div className="chart-head">
+          <h2 id="sl-sites-h">Sites ({list.entries.length})</h2>
+          <span>
+            {counts
+              .filter(([, n]) => n > 0)
+              .map(([k, n]) => (
+                <span key={k} className={STATUS_CLASS[k]} style={{ marginLeft: 4 }}>
+                  {n} {SHORTLIST_STATUS[k].toLowerCase()}
+                </span>
+              ))}
+          </span>
+        </div>
+        <p className="chart-sub">Figures as recorded when added or last checked. Status and notes are internal.</p>
+        {list.entries.length === 0 ? (
+          <p>No sites yet.</p>
+        ) : (
+          <div className="table-scroll">
+            <table className="si-table" data-testid="sl-entries">
+              <thead>
+                <tr>
+                  <th scope="col">Institution</th>
+                  <th scope="col">Status and notes</th>
+                  <th scope="col">Studies</th>
+                  <th scope="col">Recruiting now</th>
+                  <th scope="col">Real-world papers</th>
+                  <th scope="col">Added</th>
+                  <th scope="col">
+                    <span className="sr-only">Remove</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.entries.map((e) => (
+                  <tr key={`${e.id}:${e.updatedAt.getTime()}`} data-testid="sl-entry">
+                    <td className="si-name">
+                      <span className="si-inst">{e.name}</span>
+                      <span className="si-place">
+                        {e.city ? `${e.city}, ` : ""}
+                        {e.country}
+                      </span>
+                      {e.rorId && (
+                        <span className="si-place">
+                          ROR:{" "}
+                          <a href={e.rorId} target="_blank" rel="noreferrer">
+                            {e.rorId.replace("https://ror.org/", "")}
+                          </a>
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      <form action={updateEntry} className="sl-entry-form">
+                        <input type="hidden" name="id" value={e.id} />
+                        <select name="status" defaultValue={e.status} aria-label={`Status of ${e.name}`}>
+                          {(Object.keys(SHORTLIST_STATUS) as ShortlistStatus[]).map((k) => (
+                            <option key={k} value={k}>
+                              {SHORTLIST_STATUS[k]}
+                            </option>
+                          ))}
+                        </select>
+                        <textarea name="notes" defaultValue={e.notes} rows={2} maxLength={2000} placeholder="Internal notes" aria-label={`Notes on ${e.name}`} />
+                        <button type="submit" className="secondary">
+                          Save
+                        </button>
+                      </form>
+                    </td>
+                    <td>{e.studies}</td>
+                    <td>{e.recruiting}</td>
+                    <td>{e.papers ?? "–"}</td>
+                    <td className="small si-nowrap">
+                      {day(e.addedAt)}
+                      <br />
+                      {e.addedBy}
+                    </td>
+                    <td>
+                      <form action={removeEntry}>
+                        <input type="hidden" name="id" value={e.id} />
+                        <button type="submit" className="secondary sl-remove" aria-label={`Remove ${e.name}`}>
+                          Remove
+                        </button>
+                      </form>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="card" aria-labelledby="sl-edit-h">
+        <h2 id="sl-edit-h">About this shortlist</h2>
+        <form action={updateShortlist} className="si-row" style={{ gridTemplateColumns: "2fr 3fr 2fr auto" }}>
+          <input type="hidden" name="id" value={list.id} />
+          <label>
+            Name
+            <input name="name" required maxLength={120} defaultValue={list.name} />
+          </label>
+          <label>
+            For
+            <input name="purpose" maxLength={300} defaultValue={list.purpose} placeholder="study, question" />
+          </label>
+          <label>
+            Account <span className="muted small">(optional)</span>
+            <select name="accountId" defaultValue={list.accountId ?? ""}>
+              <option value="">None</option>
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="secondary">
+            Save
+          </button>
+        </form>
+        {(list.createdBy === username || me.isAdmin) && (
+          <form action={deleteShortlist} style={{ marginTop: 12 }}>
+            <input type="hidden" name="id" value={list.id} />
+            <button type="submit" className="secondary">
+              Delete this shortlist
+            </button>
+          </form>
+        )}
+      </section>
+    </>
+  );
+}

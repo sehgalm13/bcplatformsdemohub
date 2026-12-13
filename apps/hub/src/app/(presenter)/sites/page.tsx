@@ -3,20 +3,22 @@ import { PageBand } from "@/components/brand/PageBand";
 import { STUDY_CAP } from "@/lib/ctgov";
 import { CTIS_CAP } from "@/lib/ctis";
 import { ISRCTN_CAP } from "@/lib/isrctn";
-import { searchRegistries, sourceLines, type RegistriesFetch } from "@/lib/site-intel";
-import { withRor, type RorInfo } from "@/lib/ror";
-import { withPapers, type PapersInfo } from "@/lib/openalex";
+import { runSiteSearch, sourceLines, type RegistriesFetch } from "@/lib/site-intel";
+import type { RorInfo } from "@/lib/ror";
+import type { PapersInfo } from "@/lib/openalex";
 import { RealSitesMap } from "@/components/sites/RealSitesMap";
+import { db } from "@/lib/db";
+import { addToShortlist } from "./shortlists/actions";
 import { getContent } from "@/lib/content";
 import { requirePresenter } from "@/lib/session";
 import {
-  aggregateSites,
   COUNTRY_GROUPS,
   ctgovSearchUrl,
   EU27,
   openalexWorksUrl,
   mapPoints,
   parseSiteQuery,
+  shortlistKey,
   REGISTRIES,
   REGISTRY_ORDER,
   RWE_TERMS,
@@ -66,13 +68,18 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   try {
     q = parseSiteQuery(sp);
     if (q) {
-      fetched = await searchRegistries(q, { refresh: sp.refresh === "1" });
-      ({ result, ror } = await withRor(aggregateSites(fetched.studies, q.countries, recentFrom), recentFrom));
-      ({ result, papers } = await withPapers(result, q.condition, recentFrom, new Date().getUTCFullYear()));
+      ({ fetched, result, ror, papers } = await runSiteSearch(q, { refresh: sp.refresh === "1" }));
     }
   } catch (e) {
     if (e instanceof SiteQueryError) error = e.message;
     else throw e;
+  }
+  const shortlists = q ? await db.siteShortlist.findMany({ orderBy: { updatedAt: "desc" }, select: { id: true, name: true }, take: 50 }) : [];
+  const onShortlists = new Map<string, { id: string; name: string }[]>();
+  if (result) {
+    const keys = result.sites.map(shortlistKey);
+    const entries = await db.siteShortlistEntry.findMany({ where: { siteKey: { in: keys } }, select: { siteKey: true, shortlist: { select: { id: true, name: true } } } });
+    for (const e of entries) onShortlists.set(e.siteKey, [...(onShortlists.get(e.siteKey) ?? []), e.shortlist]);
   }
   const chosen = new Set(q?.countries ?? (Array.isArray(sp.countries) ? sp.countries : sp.countries ? [sp.countries] : ["Germany"]));
   const types = new Set(q?.types ?? []);
@@ -82,7 +89,17 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
 
   return (
     <>
-      <PageBand eyebrow="Prepare" icon="sites" title="Site Intelligence" testid="si-band">
+      <PageBand
+        eyebrow="Prepare"
+        icon="sites"
+        title="Site Intelligence"
+        testid="si-band"
+        actions={
+          <Link className="btn" href="/sites/shortlists" data-testid="si-shortlists-link">
+            Shortlists
+          </Link>
+        }
+      >
         <p>
           Candidate sites for an RWE study, from the institutions that have run studies on a condition, by country. Real
           public data from ClinicalTrials.gov, the EU Clinical Trials Information System (CTIS) and ISRCTN: not synthetic, not the
@@ -178,7 +195,20 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
         </p>
       )}
 
-      {q && fetched && result && ror && papers && <Results q={q} sp={sp} sort={sort} fetched={fetched} r={result} ror={ror} papers={papers} recentFrom={recentFrom} />}
+      {q && fetched && result && ror && papers && (
+        <Results
+          q={q}
+          sp={sp}
+          sort={sort}
+          fetched={fetched}
+          r={result}
+          ror={ror}
+          papers={papers}
+          recentFrom={recentFrom}
+          shortlists={shortlists}
+          onShortlists={onShortlists}
+        />
+      )}
 
       {!q && !error && (
         <section className="card">
@@ -204,6 +234,8 @@ function Results({
   ror,
   papers,
   recentFrom,
+  shortlists,
+  onShortlists,
 }: {
   q: SiteQuery;
   sp: Params;
@@ -213,6 +245,8 @@ function Results({
   ror: RorInfo;
   papers: PapersInfo;
   recentFrom: number;
+  shortlists: { id: string; name: string }[];
+  onShortlists: Map<string, { id: string; name: string }[]>;
 }) {
   const sites = sortSites(r.sites, sort);
   const query = withParams(sp, {});
@@ -405,10 +439,31 @@ function Results({
         {sites.length === 0 ? (
           <p data-testid="si-none">No named institution in the selected countries for this search.</p>
         ) : (
+          <form action={addToShortlist} data-testid="si-shortlist-form">
+            <input type="hidden" name="search" value={withParams(sp, {})} />
+            <div className="si-add-bar">
+              <span className="small strong">Add ticked institutions to</span>
+              <select name="shortlist" defaultValue={shortlists[0]?.id ?? "new"} aria-label="Shortlist">
+                <option value="new">a new shortlist named…</option>
+                {shortlists.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+              <input name="newName" maxLength={120} placeholder="Name of a new shortlist" aria-label="Name of a new shortlist" />
+              <button type="submit" className="secondary">
+                Add to shortlist
+              </button>
+              {typeof sp.shortlistError === "string" && <span className="issue-error small">{sp.shortlistError}</span>}
+            </div>
           <div className="table-scroll">
             <table className="si-table" data-testid="si-table">
               <thead>
                 <tr>
+                  <th scope="col">
+                    <span className="sr-only">Pick</span>
+                  </th>
                   <th scope="col">#</th>
                   <th scope="col">Institution</th>
                   <th scope="col">Studies</th>
@@ -422,6 +477,9 @@ function Results({
               <tbody>
                 {sites.slice(0, SHOWN).map((s, i) => (
                   <tr key={s.key} data-testid="si-row">
+                    <td>
+                      <input type="checkbox" name="site" value={shortlistKey(s)} aria-label={`Pick ${s.name}`} />
+                    </td>
                     <td className="muted">{i + 1}</td>
                     <td className="si-name">
                       <details>
@@ -436,6 +494,11 @@ function Results({
                               </span>
                             ))}
                           </span>
+                          {onShortlists.get(shortlistKey(s))?.map((l) => (
+                            <span key={l.id} className="si-place" data-testid="si-on-shortlist">
+                              On shortlist: <Link href={`/sites/shortlists/${l.id}`}>{l.name}</Link>
+                            </span>
+                          ))}
                           {s.ror && (
                             <span className="si-place" data-testid="si-ror">
                               ROR:{" "}
@@ -492,6 +555,7 @@ function Results({
               </tbody>
             </table>
           </div>
+          </form>
         )}
       </section>
 

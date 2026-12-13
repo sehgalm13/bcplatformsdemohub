@@ -1,8 +1,6 @@
 import { presenterOrNull } from "@/lib/session";
-import { searchRegistries, sourceLines } from "@/lib/site-intel";
-import { withRor } from "@/lib/ror";
-import { withPapers } from "@/lib/openalex";
-import { aggregateSites, RWE_TERMS, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "@/lib/site-intel-model";
+import { runSiteSearch, sourceLines } from "@/lib/site-intel";
+import { RWE_TERMS, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "@/lib/site-intel-model";
 
 export const dynamic = "force-dynamic";
 
@@ -15,12 +13,8 @@ export async function GET(req: Request) {
   try {
     const q = parseSiteQuery(sp);
     if (!q) return new Response("A condition is required", { status: 400 });
-    const f = await searchRegistries(q);
+    const { fetched: f, result: r, ror, papers, recentFrom, toYear } = await runSiteSearch(q);
     if (!f.ctgov && !f.ctis && !f.isrctn) return new Response(f.notes.map((n) => n.message).join(" ") || "No registry could be searched", { status: 502 });
-    const recentFrom = new Date().getUTCFullYear() - 4;
-    const toYear = new Date().getUTCFullYear();
-    const { result: rorResult, ror } = await withRor(aggregateSites(f.studies, q.countries, recentFrom), recentFrom);
-    const { result: r, papers } = await withPapers(rorResult, q.condition, recentFrom, toYear);
     const sort = (sp.sort?.[0] && sp.sort[0] in SORTS ? sp.sort[0] : "studies") as SiteSort;
     const counts = [
       f.ctgov && (f.ctgov.capped ? `ClinicalTrials.gov: first ${f.ctgov.studies.length} of ${f.ctgov.total} studies` : `ClinicalTrials.gov: ${f.ctgov.total} studies`),

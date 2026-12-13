@@ -433,3 +433,49 @@ import { sitesSearchHref } from "../src/lib/site-intel-model";
 test("sitesSearchHref keeps only countries Site Intelligence knows", () => {
   assert.equal(sitesSearchHref("Breast cancer", ["Germany", "Atlantis", "United Kingdom"]), "/sites?condition=Breast+cancer&countries=Germany&countries=United+Kingdom");
 });
+
+// ---------- shortlists ----------
+import { findSite, shortlistChanges, shortlistCsv, shortlistKey, siteSnapshot } from "../src/lib/site-intel-model";
+
+test("a shortlist snapshot finds its institution again and reports what changed", () => {
+  const before = aggregateSites(studies, ["Germany"], 2021);
+  const uni = before.sites.find((s) => s.city === "Musterstadt")!;
+  const snap = siteSnapshot({ ...uni, papers: 10 });
+  assert.equal(snap.siteKey, shortlistKey(uni));
+  assert.deepEqual(snap.studyKeys, ["NCT00000001", "NCT00000002"]);
+
+  // Unchanged: nothing reported.
+  assert.deepEqual(shortlistChanges([snap], before.sites.map((s) => (s.key === uni.key ? { ...s, papers: 10 } : s))), []);
+
+  // A new study at the same hospital (another spelling), one gone, papers up.
+  const later = aggregateSites(
+    [
+      studies[0],
+      fromCtgov(study("NCT00000004", { start: "2026-01", locations: [de("Universitätsklinikum Musterstadt GmbH")] })),
+    ],
+    ["Germany"],
+    2021,
+  );
+  const now = later.sites.map((s) => (s.city === "Musterstadt" ? { ...s, papers: 12 } : s));
+  assert.ok(findSite(snap, now));
+  const [c] = shortlistChanges([snap], now);
+  assert.equal(c.found, true);
+  assert.deepEqual(c.added.map((a) => a.key), ["NCT00000004"]);
+  assert.deepEqual(c.removed, ["NCT00000002"]);
+  assert.deepEqual(c.papers, [10, 12]);
+
+  // Gone from the result.
+  const [gone] = shortlistChanges([snap], []);
+  assert.equal(gone.found, false);
+});
+
+test("shortlistCsv says it is internal and lists status and notes", () => {
+  const snap = siteSnapshot(aggregateSites(studies, ["Germany"], 2021).sites[0]);
+  const csv = shortlistCsv({ name: "Test list", purpose: "NSCLC RWE", search: "condition=lung+cancer" }, [
+    { ...snap, status: "contacted", notes: "=call back", addedBy: "e2e", addedAt: "2026-12-13T10:00:00Z" },
+  ]);
+  const lines = csv.trim().split("\n");
+  assert.match(lines[0], /Internal record/);
+  assert.match(lines[3], /^Institution,City,Country,ROR ID,Status,Notes/);
+  assert.match(lines[4], /,Contacted,'=call back,/);
+});
