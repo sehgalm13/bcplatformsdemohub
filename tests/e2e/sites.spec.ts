@@ -17,22 +17,36 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await page.getByRole("button", { name: "Find sites" }).click();
   await page.waitForURL(/condition=lung\+cancer/);
 
-  await expect(page.getByTestId("si-studies")).toHaveText("3");
-  await expect(page.getByTestId("si-sites")).toHaveText("3");
+  // Both registries by default: 3 ClinicalTrials.gov studies and 2 CTIS trials, one of them the same study.
+  await expect(page.getByTestId("si-studies")).toHaveText("4");
+  await expect(page.getByTestId("si-summary")).toContainText("(3 ClinicalTrials.gov, 2 CTIS, 1 in both)");
+  await expect(page.getByTestId("si-sites")).toHaveText("4");
   await expect(page.getByTestId("si-unnamed-count")).toHaveText("2");
   const rows = page.getByTestId("si-row");
-  await expect(rows).toHaveCount(3);
-  // Two spellings (and a site number) of one hospital make one row with both studies.
+  await expect(rows).toHaveCount(4);
+  // Three spellings (a site number, an AöR) of one hospital across both registries: one row, each study once.
   const uni = rows.filter({ hasText: "Beispielstadt" });
   await expect(uni.locator("td").nth(2)).toHaveText("2");
+  await expect(uni).toContainText("CT.gov");
+  await expect(uni).toContainText("CTIS");
   await uni.locator("summary").click();
   await expect(uni).toContainText("Also registered as");
   await expect(uni.getByRole("link", { name: "NCT90000002" })).toHaveAttribute("href", "https://clinicaltrials.gov/study/NCT90000002");
+  await expect(uni.getByRole("link", { name: "2024-500001-11-00" })).toHaveAttribute("href", "https://euclinicaltrials.eu/ctis-public/view/2024-500001-11-00");
+  // A CTIS-only trial: status given for the country.
+  const neu = rows.filter({ hasText: "Klinikum Neustadt" });
+  await expect(neu.locator("td").nth(4)).toHaveText("1");
+  await neu.locator("summary").click();
+  await expect(neu).toContainText("status in this country: ongoing, recruiting");
+  // Investigator names and contact details in CTIS records never reach the page.
+  await expect(page.locator("main")).not.toContainText("investigator@example.org");
+  await expect(page.locator("main")).not.toContainText("Example Investigator");
   await expect(page.getByTestId("si-table")).not.toContainText("Research Site");
   await page.getByTestId("si-unnamed").locator("summary").click();
   await expect(page.getByTestId("si-unnamed")).toContainText("Example Pharma");
 
   await expect(page.getByTestId("si-attribution")).toContainText("Source: ClinicalTrials.gov");
+  await expect(page.getByTestId("si-attribution")).toContainText("EMA is acknowledged as the source");
   await expect(page.getByTestId("si-attribution")).toContainText("2026-01-01 00:00 UTC");
   await expect(page.getByTestId("si-attribution")).toContainText("Changes made");
 });
@@ -44,8 +58,18 @@ test("Site Intelligence CSV states the source and has every site; bad input is r
   expect(csv.headers()["content-type"]).toContain("text/csv");
   const lines = (await csv.text()).trim().split("\n");
   expect(lines[0]).toContain("Source: ClinicalTrials.gov");
-  expect(lines[3]).toMatch(/^Institution,/);
-  expect(lines).toHaveLength(4 + 3);
+  expect(lines[1]).toContain("European Medicines Agency");
+  expect(lines[5]).toMatch(/^Institution,/);
+  expect(lines).toHaveLength(6 + 4);
+  expect(lines.join("\n")).not.toContain("investigator@example.org");
+
+  // One registry only, and CTIS skipped for observational-only searches.
+  await page.goto(`${SEARCH}&registries=ctgov`);
+  await expect(page.getByTestId("si-studies")).toHaveText("3");
+  await page.goto(`${SEARCH}&types=OBSERVATIONAL`);
+  await expect(page.getByTestId("si-note-ctis")).toContainText("holds interventional trials of medicines only");
+  // (The ClinicalTrials.gov fixture ignores filters; only the CTIS trials drop out.)
+  await expect(page.getByTestId("si-studies")).toHaveText("3");
 
   await page.goto("/sites?condition=lung+cancer&countries=Atlantis");
   await expect(page.getByTestId("si-error")).toContainText("Unknown country");

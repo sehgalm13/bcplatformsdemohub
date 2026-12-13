@@ -48,11 +48,22 @@ export const EU27 = COUNTRY_GROUPS[0].countries.filter((c) => !["Iceland", "Norw
 /** Where the query spelling differs from the spelling in location records. */
 const QUERY_NAME: Record<string, string> = { "Turkey (Türkiye)": "Turkey" };
 
+/** Status choices, with the matching ClinicalTrials.gov statuses and CTIS public status codes. */
 export const STATUS_SETS = {
-  recruiting: { label: "Recruiting or not yet recruiting", values: ["RECRUITING", "NOT_YET_RECRUITING"] },
-  active: { label: "Recruiting, active or enrolling", values: ["RECRUITING", "NOT_YET_RECRUITING", "ACTIVE_NOT_RECRUITING", "ENROLLING_BY_INVITATION"] },
-  any: { label: "Any status", values: [] as string[] },
+  recruiting: { label: "Recruiting or not yet recruiting", values: ["RECRUITING", "NOT_YET_RECRUITING"], ctis: [2, 3, 4] },
+  active: {
+    label: "Recruiting, active or enrolling",
+    values: ["RECRUITING", "NOT_YET_RECRUITING", "ACTIVE_NOT_RECRUITING", "ENROLLING_BY_INVITATION"],
+    ctis: [2, 3, 4, 5],
+  },
+  any: { label: "Any status", values: [] as string[], ctis: [] as number[] },
 } as const;
+
+export type Registry = "ctgov" | "ctis";
+export const REGISTRIES: Record<Registry, { label: string; short: string }> = {
+  ctgov: { label: "ClinicalTrials.gov", short: "CT.gov" },
+  ctis: { label: "EU CTIS", short: "CTIS" },
+};
 export type StatusSet = keyof typeof STATUS_SETS;
 
 export interface SiteQuery {
@@ -62,6 +73,8 @@ export interface SiteQuery {
   types: ("INTERVENTIONAL" | "OBSERVATIONAL")[];
   status: StatusSet;
   since: number | null;
+  /** Registries to search; both when none is chosen. */
+  registries: Registry[];
 }
 
 export class SiteQueryError extends Error {}
@@ -89,7 +102,10 @@ export function parseSiteQuery(q: Record<string, string | string[] | undefined>)
   const sinceRaw = one("since");
   const since = sinceRaw ? Number(sinceRaw) : null;
   if (since !== null && (!Number.isInteger(since) || since < 1990 || since > 2100)) throw new SiteQueryError("Start year must be between 1990 and 2100.");
-  return { condition, terms, countries: [...new Set(countries)], types: [...new Set(typesRaw)] as SiteQuery["types"], status, since };
+  const regs = many("registries");
+  for (const r of regs) if (!(r in REGISTRIES)) throw new SiteQueryError(`Unknown registry: ${r}`);
+  const registries = (regs.length ? [...new Set(regs)] : ["ctgov", "ctis"]) as Registry[];
+  return { condition, terms, countries: [...new Set(countries)], types: [...new Set(typesRaw)] as SiteQuery["types"], status, since, registries };
 }
 
 const quoteArea = (v: string) => `"${v.replace(/"/g, "")}"`;
@@ -175,7 +191,7 @@ export const isPlaceholder = (facility: string | undefined) => {
   return !f || PLACEHOLDER_RES.some((re) => re.test(f));
 };
 
-const LEGAL = /\b(ggmbh|gmbh|ag|e\s?v|inc|llc|ltd|plc|sa|sas|srl|spa|bv|nv|ab|oy|as|aps|kg|ug|s\.?l\.?|s\.?r\.?o\.?)\b/g;
+const LEGAL = /\b(aoer|koer|kdoer|ggmbh|gmbh|ag|e\s?v|inc|llc|ltd|plc|sa|sas|srl|spa|bv|nv|ab|oy|as|aps|kg|ug|s\.?l\.?|s\.?r\.?o\.?)\b/g;
 /** A grouping key for a facility name: transliterated, lower case, no punctuation or legal suffixes. */
 export function normaliseName(name: string): string {
   return name
@@ -192,19 +208,238 @@ export function normaliseName(name: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
-const cityKey = (c: string | undefined) => normaliseName(c ?? "");
+/** A city key: as the name key, without a bracketed addition ("Halle (Saale)" = "Halle"). */
+const cityKey = (c: string | undefined) => normaliseName((c ?? "").replace(/\(.*?\)/g, " "));
 
-export interface SiteStudy {
-  nctId: string;
+// ---------- one study shape for both registries ----------
+
+/** A site in a study record, from either registry. */
+export interface RegSite {
+  name?: string;
+  city?: string;
+  country?: string;
+  /** Status as the registry words it. */
+  status: string;
+  recruiting: boolean;
+  /** ClinicalTrials.gov gives a status per site; CTIS per country. */
+  scope: "site" | "country";
+  geo?: { lat: number; lon: number };
+}
+
+export interface RegStudy {
+  /** NCT number when there is one, otherwise the EU CT number: one study, one key. */
+  key: string;
+  nctId?: string;
+  euCt?: string;
+  registries: Registry[];
   title: string;
   type: string;
-  registry: boolean;
-  phases: string[];
+  patientRegistry: boolean;
+  phase: string;
   status: string;
-  siteStatus: string;
+  /** YYYY-MM or YYYY-MM-DD. */
   start: string;
   sponsor: string;
   sponsorClass: string;
+  sites: RegSite[];
+}
+
+const CTGOV_STATUS: Record<string, string> = {
+  RECRUITING: "Recruiting",
+  NOT_YET_RECRUITING: "Not yet recruiting",
+  ACTIVE_NOT_RECRUITING: "Active, not recruiting",
+  ENROLLING_BY_INVITATION: "Enrolling by invitation",
+  COMPLETED: "Completed",
+  TERMINATED: "Terminated",
+  WITHDRAWN: "Withdrawn",
+  SUSPENDED: "Suspended",
+  UNKNOWN: "Unknown",
+};
+const ctgovStatus = (s: string | undefined) => (s ? (CTGOV_STATUS[s] ?? s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, " ")) : "");
+const ctgovPhase = (ps: string[] | undefined) =>
+  (ps ?? [])
+    .filter((p) => p !== "NA")
+    .map((p) => p.replace("EARLY_PHASE", "Early phase ").replace("PHASE", "Phase "))
+    .join("/");
+
+export function fromCtgov(s: CtStudy): RegStudy {
+  const ps = s.protocolSection;
+  const nctId = ps.identificationModule.nctId;
+  return {
+    key: nctId,
+    nctId,
+    registries: ["ctgov"],
+    title: ps.identificationModule.briefTitle ?? "",
+    type: ps.designModule?.studyType ?? "",
+    patientRegistry: !!ps.designModule?.patientRegistry,
+    phase: ctgovPhase(ps.designModule?.phases),
+    status: ctgovStatus(ps.statusModule?.overallStatus),
+    start: ps.statusModule?.startDateStruct?.date ?? "",
+    sponsor: ps.sponsorCollaboratorsModule?.leadSponsor?.name ?? "",
+    sponsorClass: ps.sponsorCollaboratorsModule?.leadSponsor?.class ?? "",
+    sites: (ps.contactsLocationsModule?.locations ?? []).map((l) => ({
+      name: l.facility,
+      city: l.city,
+      country: l.country,
+      status: ctgovStatus(l.status),
+      recruiting: l.status === "RECRUITING",
+      scope: "site",
+      geo: l.geoPoint ? { lat: l.geoPoint.lat, lon: l.geoPoint.lon } : undefined,
+    })),
+  };
+}
+
+// ---------- EU CTIS (euclinicaltrials.eu) ----------
+
+/** CTIS public status codes, as the CTIS search page names them. */
+export const CTIS_STATUS: Record<number, string> = {
+  1: "Under evaluation",
+  2: "Authorised, recruitment pending",
+  3: "Authorised, recruiting",
+  4: "Ongoing, recruiting",
+  5: "Ongoing, recruitment ended",
+  6: "Temporarily halted",
+  7: "Suspended",
+  8: "Ended",
+  9: "Expired",
+  10: "Revoked",
+  11: "Not authorised",
+  12: "Cancelled",
+};
+const CTIS_RECRUITING = new Set([3, 4]);
+
+/** A row of the CTIS search result (only the fields the tool reads). */
+export interface CtisSearchRow {
+  ctNumber: string;
+  ctStatus?: number;
+  ctTitle?: string;
+  /** "Germany:5": a member state and the trial's status code there. */
+  trialCountries?: string[];
+  trialPhase?: string;
+  decisionDateOverall?: string;
+}
+
+/**
+ * The parts of a CTIS trial record the tool reads. The record also names investigators with their
+ * contact details; those fields are never read, kept or shown.
+ */
+export interface CtisTrial {
+  ctNumber: string;
+  authorizedApplication?: {
+    authorizedPartI?: {
+      trialDetails?: {
+        clinicalTrialIdentifiers?: { secondaryIdentifyingNumbers?: { nctNumber?: { number?: string } | null } };
+        trialInformation?: { trialDuration?: { estimatedRecruitmentStartDate?: string } };
+      };
+      sponsors?: { primary?: boolean; isCommercial?: boolean; organisation?: { name?: string; type?: string } }[];
+    };
+    authorizedPartsII?: {
+      trialSites?: { organisationAddressInfo?: { organisation?: { name?: string }; address?: { city?: string; countryName?: string } } }[];
+    }[];
+  };
+  events?: { trialEvents?: { events?: { notificationType?: string; date?: string }[] }[] };
+}
+
+/** Status code per member state from a search row. */
+export function ctisCountryStatus(row: CtisSearchRow): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const c of row.trialCountries ?? []) {
+    const i = c.lastIndexOf(":");
+    if (i > 0) m.set(c.slice(0, i), Number(c.slice(i + 1)));
+  }
+  return m;
+}
+
+/** dd/mm/yyyy (CTIS search rows) to yyyy-mm-dd. */
+const dmy = (d: string | undefined) => (d && /^\d{2}\/\d{2}\/\d{4}$/.test(d) ? `${d.slice(6)}-${d.slice(3, 5)}-${d.slice(0, 2)}` : "");
+
+/** The earliest "start of trial" notice in any member state, else the estimated recruitment start, else the authorisation date. */
+export function ctisStart(row: CtisSearchRow, t: CtisTrial): string {
+  const starts = (t.events?.trialEvents ?? [])
+    .flatMap((e) => e.events ?? [])
+    .filter((e) => e.notificationType === "START_OF_TRIAL" && e.date)
+    .map((e) => e.date!.slice(0, 10))
+    .sort();
+  return starts[0] ?? t.authorizedApplication?.authorizedPartI?.trialDetails?.trialInformation?.trialDuration?.estimatedRecruitmentStartDate ?? dmy(row.decisionDateOverall);
+}
+
+const NCT_RE = /^NCT\d{8}$/;
+
+export function fromCtis(row: CtisSearchRow, t: CtisTrial): RegStudy {
+  const p1 = t.authorizedApplication?.authorizedPartI;
+  const nct = p1?.trialDetails?.clinicalTrialIdentifiers?.secondaryIdentifyingNumbers?.nctNumber?.number?.trim().toUpperCase();
+  const nctId = nct && NCT_RE.test(nct) ? nct : undefined;
+  const sponsor = p1?.sponsors?.find((x) => x.primary) ?? p1?.sponsors?.[0];
+  const countryStatus = ctisCountryStatus(row);
+  const sites: RegSite[] = (t.authorizedApplication?.authorizedPartsII ?? []).flatMap((part) =>
+    (part.trialSites ?? []).map((ts) => {
+      const country = ts.organisationAddressInfo?.address?.countryName;
+      const code = country ? countryStatus.get(country) : undefined;
+      return {
+        name: ts.organisationAddressInfo?.organisation?.name,
+        city: ts.organisationAddressInfo?.address?.city,
+        country,
+        status: code ? (CTIS_STATUS[code] ?? "") : "",
+        recruiting: code !== undefined && CTIS_RECRUITING.has(code),
+        scope: "country" as const,
+      };
+    }),
+  );
+  return {
+    key: nctId ?? t.ctNumber,
+    nctId,
+    euCt: t.ctNumber,
+    registries: ["ctis"],
+    title: row.ctTitle ?? "",
+    type: "INTERVENTIONAL",
+    patientRegistry: false,
+    phase: row.trialPhase ?? "",
+    status: row.ctStatus ? (CTIS_STATUS[row.ctStatus] ?? "") : "",
+    start: ctisStart(row, t),
+    sponsor: sponsor?.organisation?.name ?? "",
+    sponsorClass: sponsor?.isCommercial || sponsor?.organisation?.type === "Pharmaceutical company" ? "INDUSTRY" : "OTHER",
+    sites,
+  };
+}
+
+/** Whether a CTIS search row fits the search (countries, status, start year is checked later). */
+export function ctisRowMatches(row: CtisSearchRow, q: SiteQuery): boolean {
+  const st = STATUS_SETS[q.status].ctis as readonly number[];
+  if (st.length && !st.includes(row.ctStatus ?? 0)) return false;
+  if (!q.countries.length) return true;
+  return [...ctisCountryStatus(row).keys()].some((c) => q.countries.includes(c));
+}
+
+/**
+ * One list of studies from both registries: a CTIS trial that records the NCT number of a
+ * ClinicalTrials.gov study is the same study, so its sites join that study and it counts once.
+ */
+export function mergeStudies(ctgov: RegStudy[], ctis: RegStudy[]): RegStudy[] {
+  const byNct = new Map(ctgov.map((s) => [s.nctId!, { ...s, sites: [...s.sites] }]));
+  const out: RegStudy[] = [...byNct.values()];
+  for (const c of ctis) {
+    const match = c.nctId ? byNct.get(c.nctId) : undefined;
+    if (match) {
+      match.euCt = c.euCt;
+      match.registries = ["ctgov", "ctis"];
+      match.sites.push(...c.sites);
+    } else out.push(c);
+  }
+  return out;
+}
+
+export const studyLinks = (s: { nctId?: string; euCt?: string }) => [
+  ...(s.nctId ? [{ label: s.nctId, href: `https://clinicaltrials.gov/study/${s.nctId}` }] : []),
+  ...(s.euCt ? [{ label: s.euCt, href: `https://euclinicaltrials.eu/ctis-public/view/${s.euCt}` }] : []),
+];
+
+// ---------- grouping into institutions ----------
+
+export interface SiteStudy extends Omit<RegStudy, "sites"> {
+  /** The status at this site (ClinicalTrials.gov) or in its country (CTIS). */
+  siteStatus: string;
+  scope: "site" | "country";
+  recruitingHere: boolean;
 }
 
 export interface Site {
@@ -213,6 +448,7 @@ export interface Site {
   variants: string[];
   city: string;
   country: string;
+  registries: Registry[];
   geo: { lat: number; lon: number } | null;
   studies: SiteStudy[];
   observational: number;
@@ -245,64 +481,71 @@ export type SiteSort = "studies" | "observational" | "recruiting" | "recent";
 export const SORTS: Record<SiteSort, string> = {
   studies: "Most studies",
   observational: "Most observational studies",
-  recruiting: "Most recruiting here now",
+  recruiting: "Most recruiting now",
   recent: "Most recent start",
 };
+
+type SiteAcc = Site & { names: Map<string, number>; regs: Set<Registry> };
 
 /**
  * Groups site records from the studies into institutions. Only locations in the selected countries
  * count (all countries when none is selected). `recentFrom` is the year from which a start counts as
  * recent.
  */
-export function aggregateSites(studies: CtStudy[], countries: string[], recentFrom: number): SiteResult {
+export function aggregateSites(studies: RegStudy[], countries: string[], recentFrom: number): SiteResult {
   const inScope = (c: string | undefined) => !!c && (countries.length === 0 || countries.includes(c));
-  const sites = new Map<string, Site & { names: Map<string, number> }>();
+  const sites = new Map<string, SiteAcc>();
   const unnamed = new Map<string, UnnamedGroup>();
   let siteRecords = 0;
   let unnamedRecords = 0;
   for (const s of studies) {
-    const ps = s.protocolSection;
-    const base = {
-      nctId: ps.identificationModule.nctId,
-      title: ps.identificationModule.briefTitle ?? "",
-      type: ps.designModule?.studyType ?? "",
-      registry: !!ps.designModule?.patientRegistry,
-      phases: ps.designModule?.phases ?? [],
-      status: ps.statusModule?.overallStatus ?? "",
-      start: ps.statusModule?.startDateStruct?.date ?? "",
-      sponsor: ps.sponsorCollaboratorsModule?.leadSponsor?.name ?? "",
-      sponsorClass: ps.sponsorCollaboratorsModule?.leadSponsor?.class ?? "",
-    };
-    const seen = new Set<string>();
-    for (const l of ps.contactsLocationsModule?.locations ?? []) {
+    const { sites: locs, ...base } = s;
+    for (const l of locs) {
       if (!inScope(l.country)) continue;
       siteRecords++;
-      if (isPlaceholder(l.facility)) {
+      if (isPlaceholder(l.name)) {
         unnamedRecords++;
         const k = `${l.country}|${cityKey(l.city)}|${base.sponsor}`;
         const g = unnamed.get(k) ?? { country: l.country!, city: l.city ?? "", sponsor: base.sponsor || "Unknown sponsor", records: 0, studies: [] };
         g.records++;
-        if (!g.studies.includes(base.nctId)) g.studies.push(base.nctId);
+        if (!g.studies.includes(base.key)) g.studies.push(base.key);
         unnamed.set(k, g);
         continue;
       }
-      const facility = cleanFacility(l.facility!);
+      const facility = cleanFacility(l.name!);
       const key = `${normaliseName(l.country!)}|${cityKey(l.city)}|${normaliseName(facility)}`;
-      // One study can list the same institution more than once (departments); count the study once.
-      const studyKey = `${key}|${base.nctId}`;
-      const site =
+      const site: SiteAcc =
         sites.get(key) ??
-        ({ key, name: "", variants: [], city: l.city ?? "", country: l.country!, geo: null, studies: [], observational: 0, interventional: 0, recruitingHere: 0, recentStarts: 0, latestStart: "", sponsors: [], industry: 0, names: new Map() } as Site & {
-          names: Map<string, number>;
-        });
+        ({
+          key,
+          name: "",
+          variants: [],
+          city: l.city ?? "",
+          country: l.country!,
+          registries: [],
+          geo: null,
+          studies: [],
+          observational: 0,
+          interventional: 0,
+          recruitingHere: 0,
+          recentStarts: 0,
+          latestStart: "",
+          sponsors: [],
+          industry: 0,
+          names: new Map(),
+          regs: new Set(),
+        } as SiteAcc);
       site.names.set(facility, (site.names.get(facility) ?? 0) + 1);
-      if (!site.geo && l.geoPoint) site.geo = { lat: l.geoPoint.lat, lon: l.geoPoint.lon };
-      if (!seen.has(studyKey)) {
-        seen.add(studyKey);
-        site.studies.push({ ...base, siteStatus: l.status ?? "" });
-      } else if (l.status === "RECRUITING") {
-        const st = site.studies.find((x) => x.nctId === base.nctId);
-        if (st) st.siteStatus = "RECRUITING";
+      for (const r of base.registries) if (r === "ctgov" ? l.scope === "site" : l.scope === "country") site.regs.add(r);
+      if (!site.geo && l.geo) site.geo = l.geo;
+      // One study can list an institution more than once (departments, or both registries): count it once.
+      const existing = site.studies.find((x) => x.key === base.key);
+      if (!existing) site.studies.push({ ...base, siteStatus: l.status, scope: l.scope, recruitingHere: l.recruiting });
+      else {
+        existing.recruitingHere ||= l.recruiting;
+        // The site's own status is more precise than its country's.
+        if (l.scope === "site" && existing.scope === "country") Object.assign(existing, { siteStatus: l.status, scope: "site" });
+        else if (l.recruiting && existing.scope === l.scope) existing.siteStatus = l.status;
       }
       sites.set(key, site);
     }
@@ -311,7 +554,6 @@ export function aggregateSites(studies: CtStudy[], countries: string[], recentFr
     const names = [...s.names.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     const sponsorCount = new Map<string, number>();
     for (const st of s.studies) if (st.sponsor) sponsorCount.set(st.sponsor, (sponsorCount.get(st.sponsor) ?? 0) + 1);
-    const latest = s.studies.map((x) => x.start).filter(Boolean).sort().at(-1) ?? "";
     s.studies.sort((a, b) => b.start.localeCompare(a.start));
     return {
       key: s.key,
@@ -319,13 +561,14 @@ export function aggregateSites(studies: CtStudy[], countries: string[], recentFr
       variants: names.slice(1).map((n) => n[0]),
       city: s.city,
       country: s.country,
+      registries: (["ctgov", "ctis"] as Registry[]).filter((r) => s.regs.has(r)),
       geo: s.geo,
       studies: s.studies,
       observational: s.studies.filter((x) => x.type === "OBSERVATIONAL").length,
       interventional: s.studies.filter((x) => x.type === "INTERVENTIONAL").length,
-      recruitingHere: s.studies.filter((x) => x.siteStatus === "RECRUITING").length,
+      recruitingHere: s.studies.filter((x) => x.recruitingHere).length,
       recentStarts: s.studies.filter((x) => x.start && Number(x.start.slice(0, 4)) >= recentFrom).length,
-      latestStart: latest,
+      latestStart: s.studies[0]?.start ?? "",
       sponsors: [...sponsorCount.entries()].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)),
       industry: s.studies.filter((x) => x.sponsorClass === "INDUSTRY").length,
     };
@@ -337,7 +580,7 @@ export function aggregateSites(studies: CtStudy[], countries: string[], recentFr
       return {
         country,
         sites: cs.length,
-        studies: new Set(cs.flatMap((s) => s.studies.map((x) => x.nctId))).size,
+        studies: new Set(cs.flatMap((s) => s.studies.map((x) => x.key))).size,
         unnamedRecords: [...unnamed.values()].filter((u) => u.country === country).reduce((a, u) => a + u.records, 0),
       };
     })
@@ -353,17 +596,15 @@ export function aggregateSites(studies: CtStudy[], countries: string[], recentFr
 }
 
 export function sortSites(sites: Site[], sort: SiteSort): Site[] {
-  const by: Record<SiteSort, (s: Site) => [number, string]> = {
-    studies: (s) => [s.studies.length, s.latestStart],
-    observational: (s) => [s.observational, s.latestStart],
-    recruiting: (s) => [s.recruitingHere, s.latestStart],
-    recent: (s) => [s.recentStarts, s.latestStart],
+  const by: Record<SiteSort, (s: Site) => number> = {
+    studies: (s) => s.studies.length,
+    observational: (s) => s.observational,
+    recruiting: (s) => s.recruitingHere,
+    recent: (s) => s.recentStarts,
   };
-  return [...sites].sort((a, b) => {
-    const [na, la] = by[sort](a);
-    const [nb, lb] = by[sort](b);
-    return nb - na || lb.localeCompare(la) || b.studies.length - a.studies.length || a.name.localeCompare(b.name);
-  });
+  return [...sites].sort(
+    (a, b) => by[sort](b) - by[sort](a) || b.latestStart.localeCompare(a.latestStart) || b.studies.length - a.studies.length || a.name.localeCompare(b.name),
+  );
 }
 
 const csvCell = (v: string | number) => {
@@ -373,25 +614,30 @@ const csvCell = (v: string | number) => {
   return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 
-/** CSV for the internal team, with the source, its processing date and our changes stated. */
-export function sitesCsv(sites: Site[], meta: { query: string; dataTimestamp: string; retrieved: string }): string {
-  const lines = [
-    ["# Source: ClinicalTrials.gov (U.S. National Library of Medicine). Real public registry data; not synthetic; not the BC Platforms partner network."],
-    [`# Data processed by ClinicalTrials.gov: ${meta.dataTimestamp}. Retrieved: ${meta.retrieved}. Search: ${meta.query}`],
-    ["# Changes made: facility names normalised (accents, case, punctuation, legal suffixes) and grouped by name, city and country; sponsor placeholders such as \"Research Site\" left out; no contact details. Internal use."],
-    ["Institution", "Other spellings", "City", "Country", "Studies", "Observational", "Interventional", "Recruiting here now", "Latest start", "Top sponsors", "NCT IDs"],
+/** CSV for the internal team, with each source, its date and our changes stated. */
+export function sitesCsv(sites: Site[], meta: { query: string; sources: string[]; retrieved: string }): string {
+  const lines: (string | number)[][] = [
+    ...meta.sources.map((src) => [`# Source: ${src}`]),
+    ["# Real public registry data; not synthetic; not the BC Platforms partner network. Internal use."],
+    [`# Retrieved: ${meta.retrieved}. Search: ${meta.query}`],
+    [
+      "# Changes made: facility names cleaned (site numbers removed) and grouped by name, city and country across registries; sponsor placeholders such as \"Research Site\" left out; a CTIS trial that records an NCT number is counted once with that study; CTIS status is the trial's status in the country, not at the site; no investigator names or contact details.",
+    ],
+    ["Institution", "Other spellings", "City", "Country", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", "Top sponsors", "NCT numbers", "EU CT numbers"],
     ...sites.map((s) => [
       s.name,
       s.variants.join("; "),
       s.city,
       s.country,
+      s.registries.map((r) => REGISTRIES[r].label).join("; "),
       s.studies.length,
       s.observational,
       s.interventional,
       s.recruitingHere,
       s.latestStart,
       s.sponsors.slice(0, 3).map((x) => `${x.name} (${x.n})`).join("; "),
-      s.studies.map((x) => x.nctId).join(" "),
+      s.studies.flatMap((x) => (x.nctId ? [x.nctId] : [])).join(" "),
+      s.studies.flatMap((x) => (x.euCt ? [x.euCt] : [])).join(" "),
     ]),
   ];
   return lines.map((row) => (row.length === 1 ? String(row[0]) : row.map(csvCell).join(","))).join("\n") + "\n";

@@ -4,12 +4,18 @@ import {
   aggregateSites,
   cleanFacility,
   ctgovParams,
+  ctisRowMatches,
+  fromCtgov,
+  fromCtis,
+  mergeStudies,
   isPlaceholder,
   normaliseName,
   parseSiteQuery,
   SiteQueryError,
   sitesCsv,
   sortSites,
+  type CtisSearchRow,
+  type CtisTrial,
   type CtLocation,
   type CtStudy,
 } from "../src/lib/site-intel-model";
@@ -34,6 +40,7 @@ test("normaliseName folds umlauts, accents, case, punctuation and legal suffixes
   assert.equal(normaliseName("Klinik Beispiel gGmbH"), normaliseName("Klinik-Beispiel"));
   assert.equal(normaliseName("Hôpital d'Exemple"), "hopital d exemple");
   assert.equal(normaliseName("Example & Partners, Inc."), "example and partners");
+  assert.equal(normaliseName("Universitaetsklinikum Musterstadt AöR"), normaliseName("Universitätsklinikum Musterstadt"));
 });
 
 test("cleanFacility drops site numbers, codes and HTML entities", () => {
@@ -80,6 +87,9 @@ test("parseSiteQuery validates input", () => {
   const q = parseSiteQuery({ condition: "lung cancer", countries: "Germany,France", types: "observational", status: "active", since: "2015" })!;
   assert.deepEqual(q.countries, ["Germany", "France"]);
   assert.deepEqual(q.types, ["OBSERVATIONAL"]);
+  assert.deepEqual(q.registries, ["ctgov", "ctis"]); // none chosen: both
+  assert.deepEqual(parseSiteQuery({ condition: "lung cancer", registries: "ctis" })!.registries, ["ctis"]);
+  assert.throws(() => parseSiteQuery({ condition: "lung cancer", registries: "who" }), SiteQueryError);
   assert.throws(() => parseSiteQuery({ condition: "lung cancer", countries: "Atlantis" }), SiteQueryError);
   assert.throws(() => parseSiteQuery({ condition: 'x" OR AREA[x]' }), SiteQueryError);
   assert.throws(() => parseSiteQuery({ condition: "lung", since: "1900" }), SiteQueryError);
@@ -101,7 +111,7 @@ test("ctgovParams builds the advanced filter and asks for no contact fields", ()
   assert.equal(ctgovParams(parseSiteQuery({ condition: "lung cancer", types: "INTERVENTIONAL,OBSERVATIONAL" })!).get("filter.advanced"), null);
 });
 
-const studies = [
+const raw = [
   study("NCT00000001", {
     type: "OBSERVATIONAL",
     registry: true,
@@ -113,6 +123,7 @@ const studies = [
   study("NCT00000002", { start: "2016-02", locations: [de("Universitaetsklinikum Musterstadt", "Musterstadt", "COMPLETED"), de("Klinik Beispiel gGmbH", "Beispielburg"), de("Research Site", "Beispielburg")] }),
   study("NCT00000003", { start: "2024-09", sponsor: "Other Pharma", locations: [de("Klinik-Beispiel", "Beispielburg"), de(undefined, "Beispielburg")] }),
 ];
+const studies = raw.map(fromCtgov);
 
 test("aggregateSites groups spellings, counts each study once per site and keeps placeholders apart", () => {
   const r = aggregateSites(studies, ["Germany"], 2021);
@@ -148,13 +159,109 @@ test("sortSites orders by the chosen measure, then latest start", () => {
 });
 
 test("sitesCsv states the source and changes and guards against formulas", () => {
-  const r = aggregateSites([study("NCT00000009", { locations: [de("=HYPERLINK(1)")] }), ...studies], ["Germany"], 2021);
-  const csv = sitesCsv(sortSites(r.sites, "studies"), { query: "lung cancer", dataTimestamp: "2026-12-11T10:00:07", retrieved: "2026-12-13T09:00:00Z" });
+  const r = aggregateSites([fromCtgov(study("NCT00000009", { locations: [de("=HYPERLINK(1)")] })), ...studies], ["Germany"], 2021);
+  const csv = sitesCsv(sortSites(r.sites, "studies"), {
+    query: "lung cancer",
+    sources: ["ClinicalTrials.gov. Data processed: 2026-12-11 10:00 UTC.", "EU CTIS. Source: European Medicines Agency (EMA)."],
+    retrieved: "2026-12-13T09:00:00Z",
+  });
   const lines = csv.trim().split("\n");
   assert.match(lines[0], /^# Source: ClinicalTrials\.gov/);
-  assert.match(lines[1], /2026-12-11T10:00:07/);
-  assert.match(lines[2], /Changes made/);
-  assert.match(lines[3], /^Institution,/);
+  assert.match(lines[1], /^# Source: EU CTIS\. Source: European Medicines Agency/);
+  assert.match(lines[4], /Changes made/);
+  assert.match(lines[5], /^Institution,Other spellings,City,Country,Registries,/);
   assert.ok(csv.includes("'=HYPERLINK(1)"));
-  assert.equal(lines.length, 4 + r.sites.length);
+  assert.equal(lines.length, 6 + r.sites.length);
+});
+
+// ---------- EU CTIS ----------
+
+const ctisRow = (ctNumber: string, ctStatus: number, countries: string[]): CtisSearchRow => ({
+  ctNumber,
+  ctStatus,
+  ctTitle: `Trial ${ctNumber}`,
+  trialCountries: countries,
+  trialPhase: "Therapeutic confirmatory (Phase III)",
+  decisionDateOverall: "15/03/2024",
+});
+const ctisSite = (name: string, city: string, country: string) => ({
+  organisationAddressInfo: {
+    organisation: { name },
+    address: { city, countryName: country },
+    // Present in real records; must never reach the result.
+    email: "investigator@example.org",
+    phone: "+00 000",
+  },
+  personInfo: { firstName: "Example", lastName: "Investigator", email: "investigator@example.org" },
+});
+const ctisTrial = (ctNumber: string, nct: string | null, sites: ReturnType<typeof ctisSite>[], start?: string): CtisTrial =>
+  ({
+    ctNumber,
+    authorizedApplication: {
+      authorizedPartI: {
+        trialDetails: {
+          clinicalTrialIdentifiers: { secondaryIdentifyingNumbers: { nctNumber: nct ? { number: nct } : null } },
+          trialInformation: { trialDuration: { estimatedRecruitmentStartDate: "2024-05-01" } },
+        },
+        sponsors: [{ primary: true, isCommercial: true, organisation: { name: "Example Pharma", type: "Pharmaceutical company" } }],
+      },
+      authorizedPartsII: [{ trialSites: sites }],
+    },
+    events: { trialEvents: start ? [{ events: [{ notificationType: "START_OF_TRIAL", date: start }, { notificationType: "END_OF_TRIAL", date: "2020-01-01" }] }] : [] },
+  }) as CtisTrial;
+
+test("fromCtis reads sites, status by country and start, and keeps no personal data", () => {
+  const s = fromCtis(
+    ctisRow("2024-500001-11-00", 4, ["Germany:4", "France:5"]),
+    ctisTrial("2024-500001-11-00", "nct00000002", [ctisSite("Universitätsklinikum Beispielstadt", "Beispielstadt", "Germany"), ctisSite("Hopital Exemple", "Lyon", "France")], "2024-06-10"),
+  );
+  assert.equal(s.key, "NCT00000002"); // the NCT number, normalised, is the study key
+  assert.equal(s.euCt, "2024-500001-11-00");
+  assert.equal(s.type, "INTERVENTIONAL");
+  assert.equal(s.start, "2024-06-10"); // the start-of-trial notice, not the end
+  assert.equal(s.sponsorClass, "INDUSTRY");
+  assert.deepEqual(
+    s.sites.map((x) => [x.name, x.country, x.status, x.recruiting, x.scope]),
+    [
+      ["Universitätsklinikum Beispielstadt", "Germany", "Ongoing, recruiting", true, "country"],
+      ["Hopital Exemple", "France", "Ongoing, recruitment ended", false, "country"],
+    ],
+  );
+  assert.ok(!/investigator|Example Investigator|\+00/i.test(JSON.stringify(s)));
+  // No start notice: the estimated recruitment start.
+  assert.equal(fromCtis(ctisRow("2024-500002-11-00", 2, ["Germany:2"]), ctisTrial("2024-500002-11-00", null, [])).start, "2024-05-01");
+  assert.equal(fromCtis(ctisRow("2024-500002-11-00", 2, ["Germany:2"]), ctisTrial("2024-500002-11-00", "not an id", [])).nctId, undefined);
+});
+
+test("ctisRowMatches filters by country and status", () => {
+  const q = parseSiteQuery({ condition: "lung cancer", countries: "Germany", status: "recruiting" })!;
+  assert.equal(ctisRowMatches(ctisRow("a", 4, ["France:4", "Germany:5"]), q), true);
+  assert.equal(ctisRowMatches(ctisRow("b", 8, ["Germany:8"]), q), false);
+  assert.equal(ctisRowMatches(ctisRow("c", 4, ["France:4"]), q), false);
+  assert.equal(ctisRowMatches(ctisRow("d", 8, ["Spain:8"]), parseSiteQuery({ condition: "lung cancer" })!), true);
+});
+
+test("mergeStudies counts a trial in both registries once and joins its sites", () => {
+  const ctis = [
+    fromCtis(ctisRow("2024-500001-11-00", 4, ["Germany:4"]), ctisTrial("2024-500001-11-00", "NCT00000002", [ctisSite("Universitaetsklinikum Musterstadt", "Musterstadt", "Germany"), ctisSite("Klinikum Neu", "Neustadt", "Germany")], "2024-06-10")),
+    fromCtis(ctisRow("2025-500003-11-00", 3, ["Germany:3"]), ctisTrial("2025-500003-11-00", null, [ctisSite("Klinikum Neu", "Neustadt", "Germany")], "2025-02-01")),
+  ];
+  const merged = mergeStudies(studies, ctis);
+  assert.equal(merged.length, 4); // three ClinicalTrials.gov studies, one CTIS-only trial
+  const both = merged.find((s) => s.key === "NCT00000002")!;
+  assert.deepEqual(both.registries, ["ctgov", "ctis"]);
+  assert.equal(both.euCt, "2024-500001-11-00");
+  const r = aggregateSites(merged, ["Germany"], 2021);
+  const uni = r.sites.find((s) => s.city === "Musterstadt")!;
+  // NCT00000002 is listed by both registries at this hospital: still two studies, not three.
+  assert.equal(uni.studies.length, 2);
+  assert.deepEqual(uni.registries, ["ctgov", "ctis"]);
+  // CTIS says the trial recruits in Germany; ClinicalTrials.gov says this site has completed: the site's own status wins.
+  const st = uni.studies.find((x) => x.key === "NCT00000002")!;
+  assert.equal(st.scope, "site");
+  assert.equal(st.siteStatus, "Completed");
+  const neu = r.sites.find((s) => s.city === "Neustadt")!;
+  assert.equal(neu.studies.length, 2);
+  assert.deepEqual(neu.registries, ["ctis"]);
+  assert.equal(neu.recruitingHere, 2); // status in the country, as CTIS gives it
 });

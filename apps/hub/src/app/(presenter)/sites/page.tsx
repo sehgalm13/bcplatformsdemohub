@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { PageBand } from "@/components/brand/PageBand";
-import { CtgovError, STUDY_CAP, searchStudies, type CtFetch } from "@/lib/ctgov";
+import { STUDY_CAP } from "@/lib/ctgov";
+import { CTIS_CAP } from "@/lib/ctis";
+import { searchRegistries, sourceLines, type RegistriesFetch } from "@/lib/site-intel";
 import { getContent } from "@/lib/content";
 import { requirePresenter } from "@/lib/session";
 import {
@@ -9,7 +11,9 @@ import {
   ctgovSearchUrl,
   EU27,
   parseSiteQuery,
+  REGISTRIES,
   SiteQueryError,
+  studyLinks,
   SORTS,
   sortSites,
   STATUS_SETS,
@@ -22,20 +26,8 @@ export const dynamic = "force-dynamic";
 
 /** Rows shown on the page; the CSV has every site. */
 const SHOWN = 150;
-const STATUS_TEXT: Record<string, string> = {
-  RECRUITING: "Recruiting",
-  NOT_YET_RECRUITING: "Not yet recruiting",
-  ACTIVE_NOT_RECRUITING: "Active, not recruiting",
-  ENROLLING_BY_INVITATION: "Enrolling by invitation",
-  COMPLETED: "Completed",
-  TERMINATED: "Terminated",
-  WITHDRAWN: "Withdrawn",
-  SUSPENDED: "Suspended",
-  UNKNOWN: "Unknown",
-};
 const nf = (n: number) => n.toLocaleString("en-GB");
-const fmtStamp = (iso: string) => (iso ? iso.replace("T", " ").slice(0, 16) + " UTC" : "not given");
-const ctStudy = (id: string) => `https://clinicaltrials.gov/study/${id}`;
+const ctStudy = (id: string) => (id.startsWith("NCT") ? `https://clinicaltrials.gov/study/${id}` : `https://euclinicaltrials.eu/ctis-public/view/${id}`);
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -57,20 +49,21 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
 
   let q: SiteQuery | null = null;
   let error: string | null = null;
-  let fetched: CtFetch | null = null;
+  let fetched: RegistriesFetch | null = null;
   let result: SiteResult | null = null;
   try {
     q = parseSiteQuery(sp);
     if (q) {
-      fetched = await searchStudies(q, { refresh: sp.refresh === "1" });
+      fetched = await searchRegistries(q, { refresh: sp.refresh === "1" });
       result = aggregateSites(fetched.studies, q.countries, recentFrom);
     }
   } catch (e) {
-    if (e instanceof SiteQueryError || e instanceof CtgovError) error = e.message;
+    if (e instanceof SiteQueryError) error = e.message;
     else throw e;
   }
   const chosen = new Set(q?.countries ?? (Array.isArray(sp.countries) ? sp.countries : sp.countries ? [sp.countries] : ["Germany"]));
   const types = new Set(q?.types ?? []);
+  const regs = new Set(q?.registries ?? ["ctgov", "ctis"]);
   const cond = q?.condition ?? (typeof sp.condition === "string" ? sp.condition : "");
   const presetBase: Params = { ...sp, countries: undefined };
 
@@ -79,8 +72,8 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
       <PageBand eyebrow="Prepare" icon="sites" title="Site Intelligence" testid="si-band">
         <p>
           Candidate sites for an RWE study, from the institutions that have run studies on a condition, by country. Real
-          public data from ClinicalTrials.gov: not synthetic, not the BC Platforms partner network. Internal use only:
-          keep it off slides and account pages.
+          public data from ClinicalTrials.gov and the EU Clinical Trials Information System (CTIS): not synthetic, not the
+          BC Platforms partner network. Internal use only: keep it off slides and account pages.
         </p>
       </PageBand>
 
@@ -114,6 +107,16 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
             <input name="since" type="number" min={1990} max={2100} defaultValue={q?.since ?? ""} placeholder="any" />
           </label>
         </div>
+        <div className="si-pair">
+        <fieldset className="si-types" data-testid="si-registries">
+          <legend>Registries</legend>
+          {(Object.keys(REGISTRIES) as (keyof typeof REGISTRIES)[]).map((r) => (
+            <label key={r} className="chip">
+              <input type="checkbox" name="registries" value={r} defaultChecked={regs.has(r)} /> {REGISTRIES[r].label}
+            </label>
+          ))}
+          <span className="muted small">None ticked: both. CTIS has EU and EEA trials of medicines only, no observational studies.</span>
+        </fieldset>
         <fieldset className="si-types">
           <legend>Study type</legend>
           <label className="chip">
@@ -124,6 +127,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           </label>
           <span className="muted small">None ticked: both.</span>
         </fieldset>
+        </div>
         <fieldset className="si-countries" data-testid="si-countries">
           <legend>
             Countries <span className="muted small">({chosen.size} selected)</span>
@@ -151,7 +155,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
         <div className="si-actions">
           <input type="hidden" name="sort" value={sort} />
           <button type="submit">Find sites</button>
-          <span className="muted small">Reads ClinicalTrials.gov live (results are kept for 12 hours). Large searches can take up to a minute.</span>
+          <span className="muted small">Reads the registries live (results are kept for 12 hours). Large searches can take up to a minute.</span>
         </div>
       </form>
 
@@ -169,7 +173,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           <ol>
             <li>Enter the condition of the RWE study and tick the countries in scope.</li>
             <li>Narrow by study type, status or start year if needed (observational studies show RWE experience).</li>
-            <li>Read the ranked institutions, open their studies on ClinicalTrials.gov, and download the CSV for the team.</li>
+            <li>Read the ranked institutions, open their studies in the registry, and download the CSV for the team.</li>
           </ol>
           <Limits />
         </section>
@@ -178,7 +182,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   );
 }
 
-function Results({ q, sp, sort, fetched, r, recentFrom }: { q: SiteQuery; sp: Params; sort: SiteSort; fetched: CtFetch; r: SiteResult; recentFrom: number }) {
+function Results({ q, sp, sort, fetched, r, recentFrom }: { q: SiteQuery; sp: Params; sort: SiteSort; fetched: RegistriesFetch; r: SiteResult; recentFrom: number }) {
   const sites = sortSites(r.sites, sort);
   const query = withParams(sp, {});
   return (
@@ -186,12 +190,22 @@ function Results({ q, sp, sort, fetched, r, recentFrom }: { q: SiteQuery; sp: Pa
       <section className="card" data-testid="si-summary" aria-labelledby="si-sum-h">
         <div className="chart-head">
           <h2 id="si-sum-h">Candidate sites for {q.condition}</h2>
-          <span className="si-source">Real data · ClinicalTrials.gov</span>
+          <span className="si-source">Real data · {[fetched.ctgov && "ClinicalTrials.gov", fetched.ctis && "CTIS"].filter(Boolean).join(" + ")}</span>
         </div>
+        {fetched.notes.map((n) => (
+          <p key={n.registry + n.kind} className={`small ${n.kind === "error" ? "issue-error" : "issue-warning"}`} data-testid={`si-note-${n.registry}`}>
+            {n.kind === "error" ? `${REGISTRIES[n.registry].label} could not be searched: ${n.message} The results below are from the other registry only.` : n.message}
+          </p>
+        ))}
         <dl className="si-kpis">
           <div>
-            <dt data-testid="si-studies">{nf(fetched.total)}</dt>
-            <dd>studies matched</dd>
+            <dt data-testid="si-studies">{nf(fetched.studies.length)}</dt>
+            <dd>
+              studies
+              {fetched.ctgov && fetched.ctis
+                ? ` (${nf(fetched.ctgov.studies.length)} ClinicalTrials.gov, ${nf(fetched.ctis.studies.length)} CTIS, ${nf(fetched.inBoth)} in both)`
+                : ""}
+            </dd>
           </div>
           <div>
             <dt data-testid="si-sites">{nf(r.sites.length)}</dt>
@@ -206,16 +220,37 @@ function Results({ q, sp, sort, fetched, r, recentFrom }: { q: SiteQuery; sp: Pa
             <dd>site records without an institution name</dd>
           </div>
         </dl>
-        {fetched.capped && (
+        {fetched.ctgov?.capped && (
           <p className="issue-warning small" data-testid="si-capped">
-            Only the first {nf(STUDY_CAP)} of {nf(fetched.total)} studies were read. Narrow the search (countries, study type, status or start year) for a complete list.
+            ClinicalTrials.gov: only the first {nf(STUDY_CAP)} of {nf(fetched.ctgov.total)} studies were read. Narrow the search (countries, study type, status or start
+            year) for a complete list.
           </p>
         )}
+        {fetched.ctis?.capped && (
+          <p className="issue-warning small" data-testid="si-capped-ctis">
+            CTIS: only the latest {nf(CTIS_CAP)} of {nf(fetched.ctis.matched)} trials were read. Narrow the search for a complete list.
+          </p>
+        )}
+        {fetched.ctis && fetched.ctis.failed > 0 && (
+          <p className="issue-warning small">CTIS: {nf(fetched.ctis.failed)} trial records could not be read and are left out.</p>
+        )}
         <p className="small">
-          <a href={ctgovSearchUrl(q)} target="_blank" rel="noreferrer">
-            Open a similar search on ClinicalTrials.gov
-          </a>{" "}
-          · <a href={`/sites/export?${query}`} data-testid="si-csv">Download CSV (all {nf(r.sites.length)} sites)</a> ·{" "}
+          {fetched.ctgov && (
+            <>
+              <a href={ctgovSearchUrl(q)} target="_blank" rel="noreferrer">
+                Open a similar search on ClinicalTrials.gov
+              </a>{" "}
+              ·{" "}
+            </>
+          )}
+          {fetched.ctis && (
+            <>
+              <a href="https://euclinicaltrials.eu/ctis-public/search" target="_blank" rel="noreferrer">
+                Search CTIS
+              </a>{" "}
+              ·{" "}
+            </>
+          )} <a href={`/sites/export?${query}`} data-testid="si-csv">Download CSV (all {nf(r.sites.length)} sites)</a> ·{" "}
           <Link href={`/sites?${withParams(sp, { refresh: "1" })}`} prefetch={false}>
             Read again now
           </Link>
@@ -273,8 +308,8 @@ function Results({ q, sp, sort, fetched, r, recentFrom }: { q: SiteQuery; sp: Pa
           </form>
         </div>
         <p className="chart-sub">
-          Each study counts once per institution. &quot;Recruiting here&quot; is the site&apos;s own status in the record; &quot;recent&quot; means started in {recentFrom} or
-          later. Open a row for its studies.{sites.length > SHOWN ? ` The first ${SHOWN} are shown; the CSV has all ${nf(sites.length)}.` : ""}
+          Each study counts once per institution, also when both registries list it. &quot;Recruiting now&quot; is the site&apos;s own status on ClinicalTrials.gov;
+          CTIS gives the status per country, not per site. &quot;Recent&quot; means a start in {recentFrom} or later. Start dates of trials not yet started are planned dates (CTIS: the first start of trial notified, else the estimated recruitment start). Open a row for its studies.{sites.length > SHOWN ? ` The first ${SHOWN} are shown; the CSV has all ${nf(sites.length)}.` : ""}
         </p>
         {sites.length === 0 ? (
           <p data-testid="si-none">No named institution in the selected countries for this search.</p>
@@ -287,7 +322,7 @@ function Results({ q, sp, sort, fetched, r, recentFrom }: { q: SiteQuery; sp: Pa
                   <th scope="col">Institution</th>
                   <th scope="col">Studies</th>
                   <th scope="col">Observational</th>
-                  <th scope="col">Recruiting here</th>
+                  <th scope="col">Recruiting now</th>
                   <th scope="col">Recent</th>
                   <th scope="col">Latest start</th>
                 </tr>
@@ -303,6 +338,11 @@ function Results({ q, sp, sort, fetched, r, recentFrom }: { q: SiteQuery; sp: Pa
                           <span className="si-place">
                             {s.city ? `${s.city}, ` : ""}
                             {s.country}
+                            {s.registries.map((reg) => (
+                              <span key={reg} className={`si-reg si-reg-${reg}`}>
+                                {REGISTRIES[reg].short}
+                              </span>
+                            ))}
                           </span>
                           <span className="si-place">
                             Lead sponsors: {s.sponsors.slice(0, 3).map((x) => `${x.name} (${x.n})`).join("; ")}
@@ -312,15 +352,20 @@ function Results({ q, sp, sort, fetched, r, recentFrom }: { q: SiteQuery; sp: Pa
                         {s.variants.length > 0 && <p className="small muted">Also registered as: {s.variants.join("; ")}</p>}
                         <ul className="si-studies">
                           {s.studies.map((st) => (
-                            <li key={st.nctId}>
-                              <a href={ctStudy(st.nctId)} target="_blank" rel="noreferrer">
-                                {st.nctId}
-                              </a>{" "}
+                            <li key={st.key}>
+                              {studyLinks(st).map((l, k) => (
+                                <span key={l.label}>
+                                  {k > 0 && " · "}
+                                  <a href={l.href} target="_blank" rel="noreferrer">
+                                    {l.label}
+                                  </a>
+                                </span>
+                              ))}{" "}
                               {st.title}{" "}
                               <span className="muted small">
-                                ({st.type === "OBSERVATIONAL" ? (st.registry ? "observational, registry" : "observational") : st.type.toLowerCase() || "type not given"}
-                                {st.phases.length && st.phases[0] !== "NA" ? `, ${st.phases.join("/").replace(/PHASE/g, "phase ").toLowerCase()}` : ""}; started {st.start || "not given"}; {st.sponsor}; status at this site:{" "}
-                                {STATUS_TEXT[st.siteStatus] ?? (st.siteStatus ? st.siteStatus.toLowerCase() : "not given")})
+                                ({st.type === "OBSERVATIONAL" ? (st.patientRegistry ? "observational, registry" : "observational") : st.type.toLowerCase() || "type not given"}
+                                {st.phase ? `, ${st.phase}` : ""}; start {st.start || "not given"}; {st.sponsor}; {st.scope === "site" ? "status at this site" : "status in this country"}:{" "}
+                                {st.siteStatus ? st.siteStatus.toLowerCase() : "not given"})
                               </span>
                             </li>
                           ))}
@@ -403,21 +448,32 @@ function Limits() {
   return (
     <ul className="small">
       <li>A study at an institution shows experience with the condition. It says nothing about patient volumes, the data the site holds or its willingness to take part.</li>
-      <li>Only studies registered on ClinicalTrials.gov are included. Studies registered only in the EU Clinical Trials Information System (CTIS) or other registries are not.</li>
-      <li>Names are grouped by spelling within a city. Departments of one hospital, or a hospital registered under different names or cities, can appear as separate rows.</li>
-      <li>The condition search follows ClinicalTrials.gov, which also matches related terms; open the studies to check them.</li>
+      <li>
+        Only ClinicalTrials.gov and EU CTIS are searched. CTIS holds interventional trials of medicines in the EU and EEA (all trials since 2023 and those moved from
+        the earlier EU register), not observational studies; studies only in other registries are missing.
+      </li>
+      <li>
+        Names are grouped by spelling within a city, also across the two registries. CTIS often names the legal entity (e.g. a hospital group) where
+        ClinicalTrials.gov names a hospital or department, so one institution can appear as separate rows.
+      </li>
+      <li>The condition search follows each registry, which also matches related terms; open the studies to check them.</li>
+      <li>CTIS is read through the calls its public search page makes, not a documented service; if they change, CTIS shows an error here and the rest still works.</li>
       <li>No contact details are read or shown. Contact sites through the usual BC Platforms channels.</li>
     </ul>
   );
 }
 
-function Attribution({ fetched }: { fetched: CtFetch }) {
+function Attribution({ fetched }: { fetched: RegistriesFetch }) {
   return (
-    <p className="small muted si-attribution" data-testid="si-attribution">
-      Source: ClinicalTrials.gov, a database of the U.S. National Library of Medicine. Data processed by ClinicalTrials.gov: {fmtStamp(fetched.dataTimestamp)}. Read by the
-      hub: {fmtStamp(fetched.retrievedAt)}
-      {fetched.fixture ? " (test fixture, not live data)" : ""}. Changes made: facility names cleaned (site numbers removed) and grouped by spelling, city and country; sponsor
-      placeholders listed separately; studies counted once per institution.
-    </p>
+    <div className="small muted si-attribution" data-testid="si-attribution">
+      {sourceLines(fetched).map((l) => (
+        <p key={l}>Source: {l}</p>
+      ))}
+      <p>
+        Changes made: facility names cleaned (site numbers removed) and grouped by spelling, city and country across registries; sponsor placeholders listed separately;
+        studies counted once per institution, and a CTIS trial that records an NCT number counted once with that study. Investigator names and contact details are not
+        read or shown.
+      </p>
+    </div>
   );
 }

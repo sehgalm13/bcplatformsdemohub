@@ -1,5 +1,5 @@
 {
- "_note": "Crafted test fixture: fictional study records shaped like ClinicalTrials.gov API v2 responses. Not real data.",
+ "_note": "Crafted test fixture: fictional study and trial records shaped like ClinicalTrials.gov API v2 and CTIS public search responses. Not real data.",
  "version": {
   "apiVersion": "2.0.5",
   "dataTimestamp": "2026-01-01T00:00:00"
@@ -137,5 +137,165 @@
     }
    }
   }
- ]
+ ],
+ "ctis": {
+  "rows": [
+   {
+    "ctNumber": "2024-500001-11-00",
+    "ctStatus": 5,
+    "ctTitle": "Fictional CTIS trial also on ClinicalTrials.gov",
+    "trialCountries": [
+     "Germany:5"
+    ],
+    "trialPhase": "Therapeutic confirmatory (Phase III)",
+    "decisionDateOverall": "01/02/2016"
+   },
+   {
+    "ctNumber": "2025-500002-22-00",
+    "ctStatus": 4,
+    "ctTitle": "Fictional CTIS-only trial",
+    "trialCountries": [
+     "Germany:4"
+    ],
+    "trialPhase": "Therapeutic exploratory (Phase II)",
+    "decisionDateOverall": "01/03/2025"
+   }
+  ],
+  "trials": [
+   {
+    "ctNumber": "2024-500001-11-00",
+    "authorizedApplication": {
+     "authorizedPartI": {
+      "trialDetails": {
+       "clinicalTrialIdentifiers": {
+        "secondaryIdentifyingNumbers": {
+         "nctNumber": {
+          "number": "NCT90000002"
+         }
+        }
+       },
+       "trialInformation": {
+        "trialDuration": {
+         "estimatedRecruitmentStartDate": "2016-02-15"
+        }
+       }
+      },
+      "sponsors": [
+       {
+        "primary": true,
+        "isCommercial": true,
+        "organisation": {
+         "name": "Example Pharma",
+         "type": "Pharmaceutical company"
+        }
+       }
+      ]
+     },
+     "authorizedPartsII": [
+      {
+       "trialSites": [
+        {
+         "organisationAddressInfo": {
+          "organisation": {
+           "name": "Universitaetsklinikum Beispielstadt AöR"
+          },
+          "address": {
+           "city": "Beispielstadt",
+           "countryName": "Germany"
+          },
+          "email": "investigator@example.org",
+          "phone": "+00 000 0000"
+         },
+         "personInfo": {
+          "firstName": "Example",
+          "lastName": "Investigator",
+          "email": "investigator@example.org",
+          "telephone": "+00 000 0000"
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "events": {
+     "trialEvents": [
+      {
+       "events": [
+        {
+         "notificationType": "START_OF_TRIAL",
+         "date": "2016-02-15"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "ctNumber": "2025-500002-22-00",
+    "authorizedApplication": {
+     "authorizedPartI": {
+      "trialDetails": {
+       "clinicalTrialIdentifiers": {
+        "secondaryIdentifyingNumbers": {
+         "nctNumber": null
+        }
+       },
+       "trialInformation": {
+        "trialDuration": {
+         "estimatedRecruitmentStartDate": "2025-04-01"
+        }
+       }
+      },
+      "sponsors": [
+       {
+        "primary": true,
+        "isCommercial": true,
+        "organisation": {
+         "name": "Example Pharma",
+         "type": "Pharmaceutical company"
+        }
+       }
+      ]
+     },
+     "authorizedPartsII": [
+      {
+       "trialSites": [
+        {
+         "organisationAddressInfo": {
+          "organisation": {
+           "name": "Klinikum Neustadt"
+          },
+          "address": {
+           "city": "Neustadt",
+           "countryName": "Germany"
+          },
+          "email": "investigator@example.org",
+          "phone": "+00 000 0000"
+         },
+         "personInfo": {
+          "firstName": "Example",
+          "lastName": "Investigator",
+          "email": "investigator@example.org",
+          "telephone": "+00 000 0000"
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "events": {
+     "trialEvents": [
+      {
+       "events": [
+        {
+         "notificationType": "START_OF_TRIAL",
+         "date": "2025-04-01"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ }
 }

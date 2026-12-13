@@ -1,10 +1,10 @@
-import { CtgovError, searchStudies } from "@/lib/ctgov";
 import { presenterOrNull } from "@/lib/session";
-import { aggregateSites, parseSiteQuery, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "@/lib/site-intel-model";
+import { searchRegistries, sourceLines } from "@/lib/site-intel";
+import { aggregateSites, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "@/lib/site-intel-model";
 
 export const dynamic = "force-dynamic";
 
-/** Every candidate site of a Site Intelligence search as CSV, with the source and our changes stated. */
+/** Every candidate site of a Site Intelligence search as CSV, with the sources and our changes stated. */
 export async function GET(req: Request) {
   if (!(await presenterOrNull())) return new Response("Sign in required", { status: 401 });
   const url = new URL(req.url);
@@ -13,9 +13,15 @@ export async function GET(req: Request) {
   try {
     const q = parseSiteQuery(sp);
     if (!q) return new Response("A condition is required", { status: 400 });
-    const fetched = await searchStudies(q);
-    const r = aggregateSites(fetched.studies, q.countries, new Date().getUTCFullYear() - 4);
+    const f = await searchRegistries(q);
+    if (!f.ctgov && !f.ctis) return new Response(f.notes.map((n) => n.message).join(" ") || "No registry could be searched", { status: 502 });
+    const r = aggregateSites(f.studies, q.countries, new Date().getUTCFullYear() - 4);
     const sort = (sp.sort?.[0] && sp.sort[0] in SORTS ? sp.sort[0] : "studies") as SiteSort;
+    const counts = [
+      f.ctgov && (f.ctgov.capped ? `ClinicalTrials.gov: first ${f.ctgov.studies.length} of ${f.ctgov.total} studies` : `ClinicalTrials.gov: ${f.ctgov.total} studies`),
+      f.ctis && (f.ctis.capped ? `CTIS: latest ${f.ctis.read} of ${f.ctis.matched} trials` : `CTIS: ${f.ctis.studies.length} trials`),
+      ...f.notes.map((n) => `${REGISTRIES[n.registry].label}: ${n.message}`),
+    ];
     const csv = sitesCsv(sortSites(r.sites, sort), {
       query: [
         `condition "${q.condition}"`,
@@ -24,24 +30,23 @@ export async function GET(req: Request) {
         q.types.length ? `type ${q.types.join("; ").toLowerCase()}` : "",
         `status ${q.status}`,
         q.since ? `started ${q.since} or later` : "",
-        fetched.capped ? `first ${fetched.studies.length} of ${fetched.total} studies` : `${fetched.total} studies`,
+        ...counts,
       ]
         .filter(Boolean)
         .join(", "),
-      dataTimestamp: fetched.dataTimestamp,
-      retrieved: fetched.retrievedAt,
+      sources: sourceLines(f),
+      retrieved: f.retrievedAt,
     });
     const slug = q.condition.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
     return new Response("﻿" + csv, {
       headers: {
         "content-type": "text/csv; charset=utf-8",
-        "content-disposition": `attachment; filename="sites-${slug || "search"}-${fetched.retrievedAt.slice(0, 10)}.csv"`,
+        "content-disposition": `attachment; filename="sites-${slug || "search"}-${f.retrievedAt.slice(0, 10)}.csv"`,
         "cache-control": "private, no-store",
       },
     });
   } catch (e) {
     if (e instanceof SiteQueryError) return new Response(e.message, { status: 400 });
-    if (e instanceof CtgovError) return new Response(e.message, { status: 502 });
     throw e;
   }
 }
