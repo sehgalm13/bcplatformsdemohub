@@ -6,6 +6,7 @@ import { ISRCTN_CAP } from "@/lib/isrctn";
 import { searchRegistries, sourceLines, type RegistriesFetch } from "@/lib/site-intel";
 import { withRor, type RorInfo } from "@/lib/ror";
 import { withPapers, type PapersInfo } from "@/lib/openalex";
+import { RealSitesMap } from "@/components/sites/RealSitesMap";
 import { getContent } from "@/lib/content";
 import { requirePresenter } from "@/lib/session";
 import {
@@ -14,6 +15,7 @@ import {
   ctgovSearchUrl,
   EU27,
   openalexWorksUrl,
+  mapPoints,
   parseSiteQuery,
   REGISTRIES,
   REGISTRY_ORDER,
@@ -30,6 +32,8 @@ import {
 
 export const dynamic = "force-dynamic";
 
+/** Institutions on the map (in table order). */
+const MAP_TOP = 300;
 /** Rows shown on the page; the CSV has every site. */
 const SHOWN = 150;
 const nf = (n: number) => n.toLocaleString("en-GB");
@@ -343,6 +347,24 @@ function Results({
         </section>
       )}
 
+      {sites.length > 0 && (
+        <section className="card" aria-labelledby="si-map-h">
+          <details open data-testid="si-map-section">
+            <summary>
+              <h2 id="si-map-h" className="si-inline-h">
+                Map of the first {nf(Math.min(MAP_TOP, sites.length))} institutions
+              </h2>{" "}
+              <span className="si-source">Real data · not the partner network</span>
+            </summary>
+            <p className="chart-sub">In the order of the table below. Real public registry data, not synthetic and not the BC Platforms partner network.</p>
+            {(() => {
+              const m = mapPoints(sites, MAP_TOP);
+              return <RealSitesMap points={m.points} withoutPlace={m.withoutPlace} />;
+            })()}
+          </details>
+        </section>
+      )}
+
       <section className="card" aria-labelledby="si-sites-h">
         <div className="chart-head">
           <h2 id="si-sites-h">Institutions</h2>
@@ -366,7 +388,7 @@ function Results({
           </form>
         </div>
         <p className="chart-sub">
-          Each study counts once per institution, also when both registries list it. &quot;Recruiting now&quot; is the site&apos;s own status on ClinicalTrials.gov;
+          Each study counts once per institution, also when several registries list it. &quot;Recruiting now&quot; is the site&apos;s own status on ClinicalTrials.gov;
           CTIS gives the status per country and ISRCTN per study (from its recruitment dates), not per site. &quot;Recent&quot; means a start in {recentFrom} or later. Start dates of trials not yet started are planned dates (CTIS: the first start of trial notified, else the estimated recruitment start). Open a row for its studies.{sites.length > SHOWN ? ` The first ${SHOWN} are shown; the CSV has all ${nf(sites.length)}.` : ""}
         </p>
         <p className="small" data-testid="si-papers-note">

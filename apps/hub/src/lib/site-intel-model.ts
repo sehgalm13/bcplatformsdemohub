@@ -713,6 +713,9 @@ export interface RorMatch {
   city: string;
   parent?: string;
   score: number;
+  /** The organisation's place (GeoNames city coordinates), for the map. */
+  lat?: number;
+  lon?: number;
 }
 
 /** Accepted when ROR chose it or scored it at least this high (and every check below passes). */
@@ -833,7 +836,14 @@ export function acceptRorMatch(site: { name: string; city: string; country: stri
   if (!enough) return null;
   const display = o.names.find((n) => n.types.includes("ror_display"))?.value ?? o.names[0]?.value ?? "";
   const parent = o.relationships?.find((r) => r.type === "parent")?.label;
-  return { id: o.id, name: display, city: loc.name ?? "", score: c.score, ...(parent ? { parent } : {}) };
+  return {
+    id: o.id,
+    name: display,
+    city: loc.name ?? "",
+    score: c.score,
+    ...(parent ? { parent } : {}),
+    ...(loc.lat !== undefined && loc.lng !== undefined ? { lat: loc.lat, lon: loc.lng } : {}),
+  };
 }
 
 /**
@@ -1058,3 +1068,42 @@ export function sitesSearchHref(condition: string, countryNames: string[]): stri
   for (const c of countryNames) if (ALL_COUNTRIES.includes(c)) p.append("countries", c);
   return `/sites?${p.toString()}`;
 }
+
+/** One institution on the map: the registry's coordinates, else the ROR organisation's place. */
+export interface MapPoint {
+  key: string;
+  name: string;
+  city: string;
+  country: string;
+  lat: number;
+  lon: number;
+  studies: number;
+  recruiting: number;
+  /** "site": the registry's own coordinates; "city": the organisation's city (ROR). */
+  precision: "site" | "city";
+}
+
+export function mapPoints(sites: Site[], limit: number): { points: MapPoint[]; withoutPlace: number } {
+  const points: MapPoint[] = [];
+  let withoutPlace = 0;
+  for (const s of sites.slice(0, limit)) {
+    const geo = s.geo ?? (s.ror?.lat !== undefined && s.ror?.lon !== undefined ? { lat: s.ror.lat, lon: s.ror.lon } : null);
+    if (!geo) {
+      withoutPlace++;
+      continue;
+    }
+    points.push({
+      key: s.key,
+      name: s.name,
+      city: s.city,
+      country: s.country,
+      lat: geo.lat,
+      lon: geo.lon,
+      studies: s.studies.length,
+      recruiting: s.recruitingHere,
+      precision: s.geo ? "site" : "city",
+    });
+  }
+  return { points, withoutPlace };
+}
+

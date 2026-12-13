@@ -33,7 +33,11 @@
        "facility": "Universitätsklinikum Beispielstadt",
        "city": "Beispielstadt",
        "country": "Germany",
-       "status": "RECRUITING"
+       "status": "RECRUITING",
+       "geoPoint": {
+        "lat": 50.1,
+        "lon": 8.6
+       }
       },
       {
        "facility": "Research Site",
@@ -45,7 +49,11 @@
        "facility": "Hôpital Exemple",
        "city": "Lyon",
        "country": "France",
-       "status": "RECRUITING"
+       "status": "RECRUITING",
+       "geoPoint": {
+        "lat": 45.76,
+        "lon": 4.84
+       }
       }
      ]
     }
@@ -79,7 +87,11 @@
        "facility": "Universitaetsklinikum Beispielstadt ( Site 1201)",
        "city": "Beispielstadt",
        "country": "Germany",
-       "status": "COMPLETED"
+       "status": "COMPLETED",
+       "geoPoint": {
+        "lat": 50.1,
+        "lon": 8.6
+       }
       },
       {
        "facility": "Klinik Muster gGmbH",
@@ -131,13 +143,21 @@
        "facility": "Hopital Exemple",
        "city": "Lyon",
        "country": "France",
-       "status": "NOT_YET_RECRUITING"
+       "status": "NOT_YET_RECRUITING",
+       "geoPoint": {
+        "lat": 45.76,
+        "lon": 4.84
+       }
       },
       {
        "facility": "Beispielstadt University Hospital",
        "city": "Beispielstadt",
        "country": "Germany",
-       "status": "RECRUITING"
+       "status": "RECRUITING",
+       "geoPoint": {
+        "lat": 50.1,
+        "lon": 8.6
+       }
       }
      ]
     }

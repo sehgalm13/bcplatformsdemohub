@@ -37,6 +37,10 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(uni.getByTestId("si-papers").getByRole("link")).toHaveAttribute("href", /^https:\/\/openalex\.org\/works\?filter=/);
   await expect(rows.filter({ hasText: "Klinikum Neustadt" }).getByTestId("si-papers")).toHaveText("–");
   await expect(page.getByTestId("si-papers-note")).toContainText("Publication experience, not patient numbers");
+  // The map shows institutions with a place (fixture coordinates are made up) and counts the rest.
+  await expect(page.getByTestId("si-map-section")).toContainText("Real data · not the partner network");
+  await expect(page.getByTestId("si-map-point")).toHaveCount(2);
+  await expect(page.getByTestId("si-map")).toContainText("2 of these rows have no place");
   // ROR's choice of a namesake in another city is not accepted.
   await expect(rows.filter({ hasText: "Klinik Muster" }).getByTestId("si-ror")).toHaveCount(0);
   await expect(uni).toContainText("CT.gov");
