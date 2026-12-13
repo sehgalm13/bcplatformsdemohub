@@ -1,5 +1,5 @@
 {
- "_note": "Crafted test fixture: fictional study and trial records shaped like ClinicalTrials.gov API v2 and CTIS public search responses, and fictional ROR and OpenAlex answers. Not real data.",
+ "_note": "Crafted test fixture: fictional study and trial records shaped like ClinicalTrials.gov API v2, CTIS public search and ISRCTN API responses, and fictional ROR and OpenAlex answers. Not real data.",
  "version": {
   "apiVersion": "2.0.5",
   "dataTimestamp": "2026-01-01T00:00:00"
@@ -401,5 +401,6 @@
  },
  "openalex": {
   "https://ror.org/0example01": 12
- }
+ },
+ "isrctnXml": "<allTrials totalCount=\"1\" xmlns=\"http://www.67bricks.com/isrctn\"><fullTrial><trial><isrctn>90000002</isrctn><trialDescription><title>Fictional study also on ISRCTN</title></trialDescription><externalRefs><clinicalTrialsGovNumber>NCT90000002</clinicalTrialsGovNumber></externalRefs><trialDesign><primaryStudyDesign>Interventional</primaryStudyDesign><overallEndDate>2020-12-31T00:00:00.000Z</overallEndDate></trialDesign><participants><trialCentres><trialCentre id=\"x\"><name>Universitaetsklinikum Beispielstadt</name><city>Beispielstadt</city><country>Germany</country></trialCentre></trialCentres><recruitmentStart>2016-02-01T00:00:00.000Z</recruitmentStart><recruitmentEnd>2019-12-31T00:00:00.000Z</recruitmentEnd></participants></trial><contact id=\"c\"><forename>Example</forename><surname>Investigator</surname><contactDetails><email>investigator@example.org</email></contactDetails></contact><sponsor id=\"s\"><organisation>Example Pharma</organisation><commercialStatus>Commercial</commercialStatus></sponsor></fullTrial></allTrials>"
 }

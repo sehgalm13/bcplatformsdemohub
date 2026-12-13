@@ -19,7 +19,8 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
 
   // Both registries by default: 3 ClinicalTrials.gov studies and 2 CTIS trials, one of them the same study.
   await expect(page.getByTestId("si-studies")).toHaveText("4");
-  await expect(page.getByTestId("si-summary")).toContainText("(3 ClinicalTrials.gov, 2 CTIS, 1 in both)");
+  // ISRCTN's one fictional record carries NCT90000002, so it joins that study: still 4 studies.
+  await expect(page.getByTestId("si-summary")).toContainText("(3 ClinicalTrials.gov, 2 CTIS, 1 ISRCTN; 1 in more than one)");
   await expect(page.getByTestId("si-sites")).toHaveText("4");
   await expect(page.getByTestId("si-unnamed-count")).toHaveText("2");
   const rows = page.getByTestId("si-row");
@@ -40,10 +41,12 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(rows.filter({ hasText: "Klinik Muster" }).getByTestId("si-ror")).toHaveCount(0);
   await expect(uni).toContainText("CT.gov");
   await expect(uni).toContainText("CTIS");
+  await expect(uni).toContainText("ISRCTN");
   await uni.locator("summary").click();
   await expect(uni).toContainText("Also registered as");
   await expect(uni.getByRole("link", { name: "NCT90000002" })).toHaveAttribute("href", "https://clinicaltrials.gov/study/NCT90000002");
   await expect(uni.getByRole("link", { name: "2024-500001-11-00" })).toHaveAttribute("href", "https://euclinicaltrials.eu/ctis-public/view/2024-500001-11-00");
+  await expect(uni.getByRole("link", { name: "ISRCTN90000002" })).toHaveAttribute("href", "https://www.isrctn.com/ISRCTN90000002");
   // A CTIS-only trial: status given for the country.
   const neu = rows.filter({ hasText: "Klinikum Neustadt" });
   await expect(neu.locator("td").nth(4)).toHaveText("1");
@@ -58,6 +61,7 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
 
   await expect(page.getByTestId("si-attribution")).toContainText("Source: ClinicalTrials.gov");
   await expect(page.getByTestId("si-attribution")).toContainText("EMA is acknowledged as the source");
+  await expect(page.getByTestId("si-attribution")).toContainText("Obtained from the ISRCTN registry");
   await expect(page.getByTestId("si-attribution")).toContainText("ROR (Research Organization Registry)");
   await expect(page.getByTestId("si-attribution")).toContainText("Data from OpenAlex (openalex.org), CC0");
   await expect(page.getByTestId("si-attribution")).toContainText("2026-01-01 00:00 UTC");
@@ -72,10 +76,11 @@ test("Site Intelligence CSV states the source and has every site; bad input is r
   const lines = (await csv.text()).trim().split("\n");
   expect(lines[0]).toContain("Source: ClinicalTrials.gov");
   expect(lines[1]).toContain("European Medicines Agency");
-  expect(lines[2]).toContain("ROR (Research Organization Registry)");
-  expect(lines[3]).toContain("Data from OpenAlex (openalex.org), CC0");
-  expect(lines[7]).toMatch(/^Institution,.*Real-world papers/);
-  expect(lines).toHaveLength(8 + 4);
+  expect(lines[2]).toContain("ISRCTN registry");
+  expect(lines[3]).toContain("ROR (Research Organization Registry)");
+  expect(lines[4]).toContain("Data from OpenAlex (openalex.org), CC0");
+  expect(lines[8]).toMatch(/^Institution,.*Real-world papers.*ISRCTN numbers/);
+  expect(lines).toHaveLength(9 + 4);
   expect(lines.join("\n")).not.toContain("investigator@example.org");
 
   // One registry only, and CTIS skipped for observational-only searches.

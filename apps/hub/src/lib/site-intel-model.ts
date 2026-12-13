@@ -59,11 +59,16 @@ export const STATUS_SETS = {
   any: { label: "Any status", values: [] as string[], ctis: [] as number[] },
 } as const;
 
-export type Registry = "ctgov" | "ctis";
+export type Registry = "ctgov" | "ctis" | "isrctn";
 export const REGISTRIES: Record<Registry, { label: string; short: string }> = {
   ctgov: { label: "ClinicalTrials.gov", short: "CT.gov" },
   ctis: { label: "EU CTIS", short: "CTIS" },
+  isrctn: { label: "ISRCTN", short: "ISRCTN" },
 };
+export const REGISTRY_ORDER: Registry[] = ["ctgov", "ctis", "isrctn"];
+/** How precise a status is: the site's own, the trial's in that country, or the study's. */
+export type StatusScope = "site" | "country" | "study";
+const SCOPE_RANK: Record<StatusScope, number> = { site: 3, country: 2, study: 1 };
 export type StatusSet = keyof typeof STATUS_SETS;
 
 export interface SiteQuery {
@@ -104,7 +109,7 @@ export function parseSiteQuery(q: Record<string, string | string[] | undefined>)
   if (since !== null && (!Number.isInteger(since) || since < 1990 || since > 2100)) throw new SiteQueryError("Start year must be between 1990 and 2100.");
   const regs = many("registries");
   for (const r of regs) if (!(r in REGISTRIES)) throw new SiteQueryError(`Unknown registry: ${r}`);
-  const registries = (regs.length ? [...new Set(regs)] : ["ctgov", "ctis"]) as Registry[];
+  const registries = (regs.length ? REGISTRY_ORDER.filter((r) => regs.includes(r)) : [...REGISTRY_ORDER]) as Registry[];
   return { condition, terms, countries: [...new Set(countries)], types: [...new Set(typesRaw)] as SiteQuery["types"], status, since, registries };
 }
 
@@ -183,6 +188,8 @@ const PLACEHOLDER_RES = [
   /^site\s+(reference|ref\.?|number|no\.?|id)\b/i,
   /for additional information/i,
   /^multiple (sites|locations|centres|centers)\b/i,
+  /^(tbc|tba|tbd|n\/?a|none|unknown|various|-+|\.+)$/i,
+  /\bregist(er|ry) co-?ordinator\b/i,
   /^[A-Z]{2,6}\s*\d{1,6}$/,
   /^[\d\s#.:-]+$/,
 ];
@@ -221,8 +228,9 @@ export interface RegSite {
   /** Status as the registry words it. */
   status: string;
   recruiting: boolean;
-  /** ClinicalTrials.gov gives a status per site; CTIS per country. */
-  scope: "site" | "country";
+  /** ClinicalTrials.gov gives a status per site; CTIS per country; ISRCTN per study. */
+  scope: StatusScope;
+  registry: Registry;
   geo?: { lat: number; lon: number };
 }
 
@@ -231,6 +239,7 @@ export interface RegStudy {
   key: string;
   nctId?: string;
   euCt?: string;
+  isrctn?: string;
   registries: Registry[];
   title: string;
   type: string;
@@ -284,6 +293,7 @@ export function fromCtgov(s: CtStudy): RegStudy {
       status: ctgovStatus(l.status),
       recruiting: l.status === "RECRUITING",
       scope: "site",
+      registry: "ctgov",
       geo: l.geoPoint ? { lat: l.geoPoint.lat, lon: l.geoPoint.lon } : undefined,
     })),
   };
@@ -382,6 +392,7 @@ export function fromCtis(row: CtisSearchRow, t: CtisTrial): RegStudy {
         status: code ? (CTIS_STATUS[code] ?? "") : "",
         recruiting: code !== undefined && CTIS_RECRUITING.has(code),
         scope: "country" as const,
+        registry: "ctis" as const,
       };
     }),
   );
@@ -411,34 +422,41 @@ export function ctisRowMatches(row: CtisSearchRow, q: SiteQuery): boolean {
 }
 
 /**
- * One list of studies from both registries: a CTIS trial that records the NCT number of a
- * ClinicalTrials.gov study is the same study, so its sites join that study and it counts once.
+ * One list of studies from all registries: records that share an NCT number are the same study (CTIS
+ * and ISRCTN record it), so their sites join one study and it counts once.
  */
-export function mergeStudies(ctgov: RegStudy[], ctis: RegStudy[]): RegStudy[] {
-  const byNct = new Map(ctgov.map((s) => [s.nctId!, { ...s, sites: [...s.sites] }]));
-  const out: RegStudy[] = [...byNct.values()];
-  for (const c of ctis) {
-    const match = c.nctId ? byNct.get(c.nctId) : undefined;
-    if (match) {
-      match.euCt = c.euCt;
-      match.registries = ["ctgov", "ctis"];
-      match.sites.push(...c.sites);
-    } else out.push(c);
-  }
+export function mergeStudies(...lists: RegStudy[][]): RegStudy[] {
+  const out: RegStudy[] = [];
+  const byNct = new Map<string, RegStudy>();
+  for (const list of lists)
+    for (const st of list) {
+      const match = st.nctId ? byNct.get(st.nctId) : undefined;
+      if (match) {
+        match.euCt ??= st.euCt;
+        match.isrctn ??= st.isrctn;
+        match.registries = REGISTRY_ORDER.filter((r) => match.registries.includes(r) || st.registries.includes(r));
+        match.sites.push(...st.sites);
+      } else {
+        const copy = { ...st, sites: [...st.sites], registries: [...st.registries] };
+        out.push(copy);
+        if (st.nctId) byNct.set(st.nctId, copy);
+      }
+    }
   return out;
 }
 
-export const studyLinks = (s: { nctId?: string; euCt?: string }) => [
+export const studyLinks = (s: { nctId?: string; euCt?: string; isrctn?: string }) => [
   ...(s.nctId ? [{ label: s.nctId, href: `https://clinicaltrials.gov/study/${s.nctId}` }] : []),
   ...(s.euCt ? [{ label: s.euCt, href: `https://euclinicaltrials.eu/ctis-public/view/${s.euCt}` }] : []),
+  ...(s.isrctn ? [{ label: s.isrctn, href: `https://www.isrctn.com/${s.isrctn}` }] : []),
 ];
 
 // ---------- grouping into institutions ----------
 
 export interface SiteStudy extends Omit<RegStudy, "sites"> {
-  /** The status at this site (ClinicalTrials.gov) or in its country (CTIS). */
+  /** The status at this site (ClinicalTrials.gov), in its country (CTIS) or of the study (ISRCTN). */
   siteStatus: string;
-  scope: "site" | "country";
+  scope: StatusScope;
   recruitingHere: boolean;
 }
 
@@ -514,7 +532,7 @@ function buildSite(
     variants: names.slice(1).map((n) => n[0]),
     city,
     country,
-    registries: (["ctgov", "ctis"] as Registry[]).filter((r) => regs.has(r)),
+    registries: REGISTRY_ORDER.filter((r) => regs.has(r)),
     geo,
     studies: sorted,
     observational: sorted.filter((x) => x.type === "OBSERVATIONAL").length,
@@ -592,15 +610,15 @@ export function aggregateSites(studies: RegStudy[], countries: string[], recentF
           regs: new Set(),
         } as SiteAcc);
       site.names.set(facility, (site.names.get(facility) ?? 0) + 1);
-      for (const r of base.registries) if (r === "ctgov" ? l.scope === "site" : l.scope === "country") site.regs.add(r);
+      site.regs.add(l.registry);
       if (!site.geo && l.geo) site.geo = l.geo;
       // One study can list an institution more than once (departments, or both registries): count it once.
       const existing = site.studies.find((x) => x.key === base.key);
       if (!existing) site.studies.push({ ...base, siteStatus: l.status, scope: l.scope, recruitingHere: l.recruiting });
       else {
         existing.recruitingHere ||= l.recruiting;
-        // The site's own status is more precise than its country's.
-        if (l.scope === "site" && existing.scope === "country") Object.assign(existing, { siteStatus: l.status, scope: "site" });
+        // The site's own status is more precise than its country's, which is more precise than the study's.
+        if (SCOPE_RANK[l.scope] > SCOPE_RANK[existing.scope]) Object.assign(existing, { siteStatus: l.status, scope: l.scope });
         else if (l.recruiting && existing.scope === l.scope) existing.siteStatus = l.status;
       }
       sites.set(key, site);
@@ -650,7 +668,7 @@ export function sitesCsv(
     [
       "# Changes made: facility names cleaned (site numbers removed) and grouped by name, city and country across registries; sponsor placeholders such as \"Research Site\" left out; a CTIS trial that records an NCT number is counted once with that study; rows matched to the same ROR organisation combined; CTIS status is the trial's status in the country, not at the site; no investigator names or contact details.",
     ],
-    ["Institution", "Other spellings", "City", "Country", "ROR ID", "ROR name", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersLabel ? [meta.papersLabel] : []), "Top sponsors", "NCT numbers", "EU CT numbers"],
+    ["Institution", "Other spellings", "City", "Country", "ROR ID", "ROR name", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersLabel ? [meta.papersLabel] : []), "Top sponsors", "NCT numbers", "EU CT numbers", "ISRCTN numbers"],
     ...sites.map((s) => [
       s.name,
       s.variants.join("; "),
@@ -668,6 +686,7 @@ export function sitesCsv(
       s.sponsors.slice(0, 3).map((x) => `${x.name} (${x.n})`).join("; "),
       s.studies.flatMap((x) => (x.nctId ? [x.nctId] : [])).join(" "),
       s.studies.flatMap((x) => (x.euCt ? [x.euCt] : [])).join(" "),
+      s.studies.flatMap((x) => (x.isrctn ? [x.isrctn] : [])).join(" "),
     ]),
   ];
   return lines.map((row) => (row.length === 1 ? String(row[0]) : row.map(csvCell).join(","))).join("\n") + "\n";
@@ -841,7 +860,7 @@ export function mergeByRor(r: SiteResult, matches: Map<string, RorMatch>, recent
         if (!ex) studies.set(st.key, { ...st });
         else {
           ex.recruitingHere ||= st.recruitingHere;
-          if (st.scope === "site" && ex.scope === "country") Object.assign(ex, { siteStatus: st.siteStatus, scope: "site" });
+          if (SCOPE_RANK[st.scope] > SCOPE_RANK[ex.scope]) Object.assign(ex, { siteStatus: st.siteStatus, scope: st.scope });
         }
       }
     const regs = new Set(members.flatMap((m) => m.registries));
@@ -888,3 +907,144 @@ export function openalexFilter(condition: string, from: number, to: number, inst
 export const openalexWorksUrl = (condition: string, from: number, to: number, institutionId: string) =>
   `https://openalex.org/works?filter=${encodeURIComponent(openalexFilter(condition, from, to, [institutionId]))}`;
 
+
+// ---------- ISRCTN registry (isrctn.com; metadata CC0, narrative fields CC BY) ----------
+
+/** One ISRCTN trial, the fields the tool reads. Contact people (names, emails) are never read. */
+export interface IsrctnTrial {
+  isrctn: string;
+  title: string;
+  design: string;
+  secondaryDesign: string;
+  phase: string;
+  recruitmentStart: string;
+  recruitmentEnd: string;
+  overallEnd: string;
+  nct: string;
+  sponsor: string;
+  sponsorCommercial: boolean;
+  countries: string[];
+  centres: { name: string; city: string; country: string }[];
+}
+
+const XML_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const unxml = (s: string) =>
+  s
+    .replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e: string) =>
+      e[0] === "#" ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : (XML_ENTITIES[e] ?? m),
+    )
+    .trim();
+const tag = (xml: string, name: string) => {
+  const m = xml.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`));
+  return m ? unxml(m[1]) : "";
+};
+const blocks = (xml: string, name: string) => [...xml.matchAll(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`, "g"))].map((m) => m[1]);
+
+/**
+ * Reads the ISRCTN API's XML. Only the <trial> part and the trial's sponsor are read; <contact> blocks
+ * (people, emails, phone numbers) are cut out before anything else is looked at.
+ */
+export function parseIsrctnXml(xml: string): IsrctnTrial[] {
+  return blocks(xml, "fullTrial").map((full) => {
+    const noContacts = full.replace(/<contact(?:\s[^>]*)?>[\s\S]*?<\/contact>/g, "");
+    const trial = blocks(noContacts, "trial")[0] ?? "";
+    const description = blocks(trial, "trialDescription")[0] ?? "";
+    const design = blocks(trial, "trialDesign")[0] ?? "";
+    const participants = blocks(trial, "participants")[0] ?? "";
+    const refs = blocks(trial, "externalRefs")[0] ?? "";
+    const sponsor = blocks(noContacts, "sponsor").find((b) => b.includes("<organisation")) ?? "";
+    return {
+      isrctn: `ISRCTN${tag(trial, "isrctn")}`,
+      title: tag(description, "title"),
+      design: tag(design, "primaryStudyDesign"),
+      secondaryDesign: tag(design, "secondaryStudyDesign"),
+      phase: tag(design, "phase"),
+      recruitmentStart: tag(participants, "recruitmentStart").slice(0, 10),
+      recruitmentEnd: tag(participants, "recruitmentEnd").slice(0, 10),
+      overallEnd: tag(design, "overallEndDate").slice(0, 10),
+      nct: tag(refs, "clinicalTrialsGovNumber"),
+      sponsor: tag(sponsor, "organisation"),
+      sponsorCommercial: /^commercial$/i.test(tag(sponsor, "commercialStatus")),
+      countries: blocks(blocks(participants, "recruitmentCountries")[0] ?? "", "country").map(unxml),
+      centres: blocks(blocks(participants, "trialCentres")[0] ?? "", "trialCentre").map((c) => ({
+        name: tag(c, "name"),
+        city: tag(c, "city"),
+        country: tag(c, "country"),
+      })),
+    };
+  });
+}
+
+/** ISRCTN country names as the tool's country list spells them. */
+const ISRCTN_COUNTRY: Record<string, string> = {
+  England: "United Kingdom",
+  Scotland: "United Kingdom",
+  Wales: "United Kingdom",
+  "Northern Ireland": "United Kingdom",
+  "United States of America": "United States",
+  "Korea, South": "South Korea",
+  "Korea, Republic of": "South Korea",
+  "Czech Republic": "Czechia",
+  Turkey: "Turkey (Türkiye)",
+  Türkiye: "Turkey (Türkiye)",
+};
+export const isrctnCountry = (c: string) => ISRCTN_COUNTRY[c] ?? c;
+
+/** ISRCTN has no overall status: recruitment dates decide it. */
+export function isrctnStatus(t: Pick<IsrctnTrial, "recruitmentStart" | "recruitmentEnd" | "overallEnd">, today: string) {
+  if (t.recruitmentStart && t.recruitmentStart > today) return { text: "Not yet recruiting", recruiting: false, active: true };
+  if (t.recruitmentStart && (!t.recruitmentEnd || t.recruitmentEnd >= today)) return { text: "Recruiting", recruiting: true, active: true };
+  if (t.overallEnd && t.overallEnd >= today) return { text: "Recruitment ended", recruiting: false, active: true };
+  return { text: t.recruitmentEnd ? "Ended" : "Status not given", recruiting: false, active: false };
+}
+
+export function fromIsrctn(t: IsrctnTrial, today: string): RegStudy {
+  const st = isrctnStatus(t, today);
+  const nct = t.nct.trim().toUpperCase();
+  const nctId = NCT_RE.test(nct) ? nct : undefined;
+  return {
+    key: nctId ?? t.isrctn,
+    nctId,
+    isrctn: t.isrctn,
+    registries: ["isrctn"],
+    title: t.title,
+    type: /observational/i.test(t.design) ? "OBSERVATIONAL" : /interventional/i.test(t.design) ? "INTERVENTIONAL" : "",
+    patientRegistry: /registry/i.test(t.secondaryDesign),
+    phase: t.phase && !/not applicable/i.test(t.phase) ? t.phase : "",
+    status: st.text,
+    start: t.recruitmentStart,
+    sponsor: t.sponsor,
+    sponsorClass: t.sponsorCommercial ? "INDUSTRY" : "OTHER",
+    sites: t.centres.map((c) => ({
+      name: c.name,
+      city: c.city,
+      country: isrctnCountry(c.country),
+      status: st.text,
+      recruiting: st.recruiting,
+      scope: "study" as const,
+      registry: "isrctn" as const,
+    })),
+  };
+}
+
+/** Whether an ISRCTN trial fits the status, type and start-year choices (countries are in the query). */
+export function isrctnMatches(t: IsrctnTrial, q: SiteQuery, today: string): boolean {
+  const st = isrctnStatus(t, today);
+  if (q.status === "recruiting" && !(st.recruiting || st.text === "Not yet recruiting")) return false;
+  if (q.status === "active" && !st.active) return false;
+  if (q.types.length === 1) {
+    const type = /observational/i.test(t.design) ? "OBSERVATIONAL" : /interventional/i.test(t.design) ? "INTERVENTIONAL" : "";
+    if (type !== q.types[0]) return false;
+  }
+  if (q.since && !(t.recruitmentStart && Number(t.recruitmentStart.slice(0, 4)) >= q.since)) return false;
+  return true;
+}
+
+/** The ISRCTN API query (its own search syntax): condition, optional terms, recruitment countries. */
+export function isrctnQuery(q: SiteQuery): string {
+  const clean = (s: string) => s.replace(/["\\]/g, " ").replace(/\s+/g, " ").trim();
+  const parts = [`condition:"${clean(q.condition)}"`];
+  if (q.terms) parts.push(`"${clean(q.terms)}"`);
+  if (q.countries.length) parts.push(`(${q.countries.map((c) => `recruitmentCountry:"${c === "Turkey (Türkiye)" ? "Turkey" : c}"`).join(" OR ")})`);
+  return parts.join(" AND ");
+}

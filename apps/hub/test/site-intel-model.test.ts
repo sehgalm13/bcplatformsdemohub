@@ -87,7 +87,7 @@ test("parseSiteQuery validates input", () => {
   const q = parseSiteQuery({ condition: "lung cancer", countries: "Germany,France", types: "observational", status: "active", since: "2015" })!;
   assert.deepEqual(q.countries, ["Germany", "France"]);
   assert.deepEqual(q.types, ["OBSERVATIONAL"]);
-  assert.deepEqual(q.registries, ["ctgov", "ctis"]); // none chosen: both
+  assert.deepEqual(q.registries, ["ctgov", "ctis", "isrctn"]); // none chosen: all
   assert.deepEqual(parseSiteQuery({ condition: "lung cancer", registries: "ctis" })!.registries, ["ctis"]);
   assert.throws(() => parseSiteQuery({ condition: "lung cancer", registries: "who" }), SiteQueryError);
   assert.throws(() => parseSiteQuery({ condition: "lung cancer", countries: "Atlantis" }), SiteQueryError);
@@ -355,4 +355,76 @@ test("sorting by real-world papers puts uncounted rows last", () => {
   const sorted = sortSites(withPapers, "papers");
   assert.equal(sorted.at(-1)!.papers, null);
   assert.ok((sorted[0].papers ?? 0) >= (sorted[1].papers ?? 0));
+});
+
+// ---------- ISRCTN ----------
+import { fromIsrctn, isrctnMatches, isrctnQuery, isrctnStatus, parseIsrctnXml } from "../src/lib/site-intel-model";
+
+const ISRCTN_XML = `<allTrials totalCount="2" xmlns="http://www.67bricks.com/isrctn">
+<fullTrial><trial>
+  <isrctn dateAssigned="2024-01-01">12345678</isrctn>
+  <trialDescription><title>Fictional observational study &amp; registry</title></trialDescription>
+  <externalRefs><clinicalTrialsGovNumber>nct00000002</clinicalTrialsGovNumber></externalRefs>
+  <trialDesign><primaryStudyDesign>Observational</primaryStudyDesign><secondaryStudyDesign>Cohort study</secondaryStudyDesign><overallEndDate>2030-12-31T00:00:00.000Z</overallEndDate></trialDesign>
+  <participants><recruitmentCountries><country>England</country></recruitmentCountries>
+    <trialCentres>
+      <trialCentre id="a"><name>Example Teaching Hospital</name><city>Exampleton</city><country>England</country></trialCentre>
+      <trialCentre id="b"><name>tbc</name><city>-</city><country>Scotland</country></trialCentre>
+    </trialCentres>
+    <recruitmentStart>2024-02-01T00:00:00.000Z</recruitmentStart><recruitmentEnd>2029-06-30T00:00:00.000Z</recruitmentEnd>
+  </participants>
+</trial>
+<contact id="c"><forename>Example</forename><surname>Person</surname><contactDetails><email>person@example.org</email></contactDetails></contact>
+<sponsor id="s"><organisation>Example University</organisation><commercialStatus>Non-commercial</commercialStatus></sponsor>
+</fullTrial>
+<fullTrial><trial><isrctn>87654321</isrctn><trialDescription><title>Fictional interventional trial</title></trialDescription>
+  <externalRefs><clinicalTrialsGovNumber/></externalRefs>
+  <trialDesign><primaryStudyDesign>Interventional</primaryStudyDesign><overallEndDate>2020-01-01T00:00:00.000Z</overallEndDate></trialDesign>
+  <participants><trialCentres><trialCentre id="d"><name>Example Teaching Hospital</name><city>Exampleton</city><country>England</country></trialCentre></trialCentres>
+    <recruitmentStart>2015-01-01T00:00:00.000Z</recruitmentStart><recruitmentEnd>2018-01-01T00:00:00.000Z</recruitmentEnd></participants>
+</trial><sponsor id="t"><organisation>Example Pharma</organisation><commercialStatus>Commercial</commercialStatus></sponsor></fullTrial>
+</allTrials>`;
+const TODAY = "2026-06-01";
+
+test("parseIsrctnXml reads trial metadata and never contact people", () => {
+  const [a, b] = parseIsrctnXml(ISRCTN_XML);
+  assert.equal(a.isrctn, "ISRCTN12345678");
+  assert.equal(a.title, "Fictional observational study & registry");
+  assert.equal(a.nct, "nct00000002");
+  assert.equal(a.sponsor, "Example University");
+  assert.deepEqual(a.centres.map((c) => c.name), ["Example Teaching Hospital", "tbc"]);
+  assert.equal(b.sponsorCommercial, true);
+  assert.ok(!/person@example\.org|Person/.test(JSON.stringify([a, b])));
+});
+
+test("ISRCTN status comes from recruitment dates; sites map to the tool's countries", () => {
+  const [a, b] = parseIsrctnXml(ISRCTN_XML);
+  assert.deepEqual(isrctnStatus(a, TODAY), { text: "Recruiting", recruiting: true, active: true });
+  assert.equal(isrctnStatus(b, TODAY).text, "Ended");
+  assert.equal(isrctnStatus({ recruitmentStart: "2027-01-01", recruitmentEnd: "", overallEnd: "" }, TODAY).text, "Not yet recruiting");
+  const s = fromIsrctn(a, TODAY);
+  assert.equal(s.key, "NCT00000002");
+  assert.equal(s.type, "OBSERVATIONAL");
+  assert.deepEqual(s.sites.map((x) => [x.country, x.scope, x.registry]), [
+    ["United Kingdom", "study", "isrctn"],
+    ["United Kingdom", "study", "isrctn"],
+  ]);
+  const q = parseSiteQuery({ condition: "lung cancer", status: "recruiting" })!;
+  assert.equal(isrctnMatches(a, q, TODAY), true);
+  assert.equal(isrctnMatches(b, q, TODAY), false);
+  assert.equal(isrctnQuery(parseSiteQuery({ condition: "lung cancer", countries: "United Kingdom,Turkey (Türkiye)" })!), 'condition:"lung cancer" AND (recruitmentCountry:"United Kingdom" OR recruitmentCountry:"Turkey")');
+});
+
+test("an ISRCTN record with an NCT number joins that study; placeholders stay apart", () => {
+  const today = TODAY;
+  const isr = parseIsrctnXml(ISRCTN_XML).map((t) => fromIsrctn(t, today));
+  const merged = mergeStudies(studies, [], isr);
+  const both = merged.find((s) => s.key === "NCT00000002")!;
+  assert.deepEqual(both.registries, ["ctgov", "isrctn"]);
+  assert.equal(both.isrctn, "ISRCTN12345678");
+  assert.equal(merged.length, studies.length + 1);
+  const r = aggregateSites(merged, ["United Kingdom"], 2021);
+  assert.equal(r.sites.length, 1);
+  assert.equal(r.sites[0].studies.length, 2);
+  assert.equal(r.unnamedRecords, 1); // "tbc"
 });

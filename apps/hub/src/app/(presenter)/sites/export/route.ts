@@ -16,7 +16,7 @@ export async function GET(req: Request) {
     const q = parseSiteQuery(sp);
     if (!q) return new Response("A condition is required", { status: 400 });
     const f = await searchRegistries(q);
-    if (!f.ctgov && !f.ctis) return new Response(f.notes.map((n) => n.message).join(" ") || "No registry could be searched", { status: 502 });
+    if (!f.ctgov && !f.ctis && !f.isrctn) return new Response(f.notes.map((n) => n.message).join(" ") || "No registry could be searched", { status: 502 });
     const recentFrom = new Date().getUTCFullYear() - 4;
     const toYear = new Date().getUTCFullYear();
     const { result: rorResult, ror } = await withRor(aggregateSites(f.studies, q.countries, recentFrom), recentFrom);
@@ -25,6 +25,7 @@ export async function GET(req: Request) {
     const counts = [
       f.ctgov && (f.ctgov.capped ? `ClinicalTrials.gov: first ${f.ctgov.studies.length} of ${f.ctgov.total} studies` : `ClinicalTrials.gov: ${f.ctgov.total} studies`),
       f.ctis && (f.ctis.capped ? `CTIS: latest ${f.ctis.read} of ${f.ctis.matched} trials` : `CTIS: ${f.ctis.studies.length} trials`),
+      f.isrctn && (f.isrctn.capped ? `ISRCTN: first ${f.isrctn.read} of ${f.isrctn.total} studies` : `ISRCTN: ${f.isrctn.studies.length} studies`),
       ...f.notes.map((n) => `${REGISTRIES[n.registry].label}: ${n.message}`),
       ror.error ?? `ROR: ${ror.matched} of the ${ror.checked} institutions with the most studies matched, ${ror.combined} rows combined`,
       papers.error ? `OpenAlex: ${papers.error}` : `OpenAlex: real-world papers counted for ${papers.counted} rows matched to ROR`,

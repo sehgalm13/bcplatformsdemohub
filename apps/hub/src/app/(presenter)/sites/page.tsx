@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageBand } from "@/components/brand/PageBand";
 import { STUDY_CAP } from "@/lib/ctgov";
 import { CTIS_CAP } from "@/lib/ctis";
+import { ISRCTN_CAP } from "@/lib/isrctn";
 import { searchRegistries, sourceLines, type RegistriesFetch } from "@/lib/site-intel";
 import { withRor, type RorInfo } from "@/lib/ror";
 import { withPapers, type PapersInfo } from "@/lib/openalex";
@@ -15,6 +16,7 @@ import {
   openalexWorksUrl,
   parseSiteQuery,
   REGISTRIES,
+  REGISTRY_ORDER,
   RWE_TERMS,
   SiteQueryError,
   studyLinks,
@@ -70,7 +72,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   }
   const chosen = new Set(q?.countries ?? (Array.isArray(sp.countries) ? sp.countries : sp.countries ? [sp.countries] : ["Germany"]));
   const types = new Set(q?.types ?? []);
-  const regs = new Set(q?.registries ?? ["ctgov", "ctis"]);
+  const regs = new Set<string>(q?.registries ?? REGISTRY_ORDER);
   const cond = q?.condition ?? (typeof sp.condition === "string" ? sp.condition : "");
   const presetBase: Params = { ...sp, countries: undefined };
 
@@ -79,7 +81,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
       <PageBand eyebrow="Prepare" icon="sites" title="Site Intelligence" testid="si-band">
         <p>
           Candidate sites for an RWE study, from the institutions that have run studies on a condition, by country. Real
-          public data from ClinicalTrials.gov and the EU Clinical Trials Information System (CTIS): not synthetic, not the
+          public data from ClinicalTrials.gov, the EU Clinical Trials Information System (CTIS) and ISRCTN: not synthetic, not the
           BC Platforms partner network. Internal use only: keep it off slides and account pages.
         </p>
       </PageBand>
@@ -122,7 +124,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
               <input type="checkbox" name="registries" value={r} defaultChecked={regs.has(r)} /> {REGISTRIES[r].label}
             </label>
           ))}
-          <span className="muted small">None ticked: both. CTIS has EU and EEA trials of medicines only, no observational studies.</span>
+          <span className="muted small">None ticked: all. CTIS has EU and EEA trials of medicines only, no observational studies.</span>
         </fieldset>
         <fieldset className="si-types">
           <legend>Study type</legend>
@@ -215,7 +217,7 @@ function Results({
       <section className="card" data-testid="si-summary" aria-labelledby="si-sum-h">
         <div className="chart-head">
           <h2 id="si-sum-h">Candidate sites for {q.condition}</h2>
-          <span className="si-source">Real data · {[fetched.ctgov && "ClinicalTrials.gov", fetched.ctis && "CTIS"].filter(Boolean).join(" + ")}</span>
+          <span className="si-source">Real data · {[fetched.ctgov && "ClinicalTrials.gov", fetched.ctis && "CTIS", fetched.isrctn && "ISRCTN"].filter(Boolean).join(" + ")}</span>
         </div>
         {fetched.notes.map((n) => (
           <p key={n.registry + n.kind} className={`small ${n.kind === "error" ? "issue-error" : "issue-warning"}`} data-testid={`si-note-${n.registry}`}>
@@ -227,8 +229,14 @@ function Results({
             <dt data-testid="si-studies">{nf(fetched.studies.length)}</dt>
             <dd>
               studies
-              {fetched.ctgov && fetched.ctis
-                ? ` (${nf(fetched.ctgov.studies.length)} ClinicalTrials.gov, ${nf(fetched.ctis.studies.length)} CTIS, ${nf(fetched.inBoth)} in both)`
+              {[fetched.ctgov, fetched.ctis, fetched.isrctn].filter(Boolean).length > 1
+                ? ` (${[
+                    fetched.ctgov && `${nf(fetched.ctgov.studies.length)} ClinicalTrials.gov`,
+                    fetched.ctis && `${nf(fetched.ctis.studies.length)} CTIS`,
+                    fetched.isrctn && `${nf(fetched.isrctn.studies.length)} ISRCTN`,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}; ${nf(fetched.inSeveral)} in more than one)`
                 : ""}
             </dd>
           </div>
@@ -254,6 +262,11 @@ function Results({
         {fetched.ctis?.capped && (
           <p className="issue-warning small" data-testid="si-capped-ctis">
             CTIS: only the latest {nf(CTIS_CAP)} of {nf(fetched.ctis.matched)} trials were read. Narrow the search for a complete list.
+          </p>
+        )}
+        {fetched.isrctn?.capped && (
+          <p className="issue-warning small" data-testid="si-capped-isrctn">
+            ISRCTN: only {nf(ISRCTN_CAP)} of {nf(fetched.isrctn.total)} studies were read. Narrow the search for a complete list.
           </p>
         )}
         <p className="small" data-testid="si-ror-note">
@@ -284,6 +297,14 @@ function Results({
             <>
               <a href="https://euclinicaltrials.eu/ctis-public/search" target="_blank" rel="noreferrer">
                 Search CTIS
+              </a>{" "}
+              ·{" "}
+            </>
+          )}
+          {fetched.isrctn && (
+            <>
+              <a href="https://www.isrctn.com/" target="_blank" rel="noreferrer">
+                Search ISRCTN
               </a>{" "}
               ·{" "}
             </>
@@ -346,7 +367,7 @@ function Results({
         </div>
         <p className="chart-sub">
           Each study counts once per institution, also when both registries list it. &quot;Recruiting now&quot; is the site&apos;s own status on ClinicalTrials.gov;
-          CTIS gives the status per country, not per site. &quot;Recent&quot; means a start in {recentFrom} or later. Start dates of trials not yet started are planned dates (CTIS: the first start of trial notified, else the estimated recruitment start). Open a row for its studies.{sites.length > SHOWN ? ` The first ${SHOWN} are shown; the CSV has all ${nf(sites.length)}.` : ""}
+          CTIS gives the status per country and ISRCTN per study (from its recruitment dates), not per site. &quot;Recent&quot; means a start in {recentFrom} or later. Start dates of trials not yet started are planned dates (CTIS: the first start of trial notified, else the estimated recruitment start). Open a row for its studies.{sites.length > SHOWN ? ` The first ${SHOWN} are shown; the CSV has all ${nf(sites.length)}.` : ""}
         </p>
         <p className="small" data-testid="si-papers-note">
           {papers.error ? (
@@ -422,7 +443,7 @@ function Results({
                               {st.title}{" "}
                               <span className="muted small">
                                 ({st.type === "OBSERVATIONAL" ? (st.patientRegistry ? "observational, registry" : "observational") : st.type.toLowerCase() || "type not given"}
-                                {st.phase ? `, ${st.phase}` : ""}; start {st.start || "not given"}; {st.sponsor}; {st.scope === "site" ? "status at this site" : "status in this country"}:{" "}
+                                {st.phase ? `, ${st.phase}` : ""}; start {st.start || "not given"}; {st.sponsor}; {st.scope === "site" ? "status at this site" : st.scope === "country" ? "status in this country" : "status of the study"}:{" "}
                                 {st.siteStatus ? st.siteStatus.toLowerCase() : "not given"})
                               </span>
                             </li>
@@ -516,11 +537,12 @@ function Limits() {
     <ul className="small">
       <li>A study at an institution shows experience with the condition. It says nothing about patient volumes, the data the site holds or its willingness to take part.</li>
       <li>
-        Only ClinicalTrials.gov and EU CTIS are searched. CTIS holds interventional trials of medicines in the EU and EEA (all trials since 2023 and those moved from
-        the earlier EU register), not observational studies; studies only in other registries are missing.
+        Only ClinicalTrials.gov, EU CTIS and ISRCTN are searched. CTIS holds interventional trials of medicines in the EU and EEA (all trials since 2023 and those
+        moved from the earlier EU register), not observational studies; ISRCTN is strongest on UK and academic studies and gives recruitment dates, not a status.
+        Studies only in other registries are missing.
       </li>
       <li>
-        Names are grouped by spelling within a city, across both registries, and the institutions with the most studies are matched to ROR (the Research
+        Names are grouped by spelling within a city, across the registries, and the institutions with the most studies are matched to ROR (the Research
         Organization Registry) so that different names of one organisation become one row. A match needs the same country, the same city (or a place within 25
         km) and the same identifying words, so hospitals of one group or campuses in other cities stay apart; some duplicates remain, and CTIS often names a legal
         entity where ClinicalTrials.gov names a hospital.
