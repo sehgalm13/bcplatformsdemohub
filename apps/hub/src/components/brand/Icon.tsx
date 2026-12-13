@@ -14,7 +14,8 @@ export type IconName =
   | "network"
   | "tre"
   | "hospital"
-  | "research";
+  | "research"
+  | "sites";
 
 export function Icon({ name, size = 28 }: { name: IconName; size?: number }) {
   const common = {
@@ -30,6 +31,13 @@ export function Icon({ name, size = 28 }: { name: IconName; size?: number }) {
     focusable: false,
   };
   switch (name) {
+    case "sites":
+      return (
+        <svg {...common}>
+          <path d="M14 25s-7.5-7.2-7.5-13a7.5 7.5 0 0 1 15 0c0 5.8-7.5 13-7.5 13Z" />
+          <circle cx="14" cy="12" r="2.8" />
+        </svg>
+      );
     case "simulator":
       return (
         <svg {...common}>

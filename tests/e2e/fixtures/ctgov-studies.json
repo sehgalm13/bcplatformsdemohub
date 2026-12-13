@@ -1,0 +1,141 @@
+{
+ "_note": "Crafted test fixture: fictional study records shaped like ClinicalTrials.gov API v2 responses. Not real data.",
+ "version": {
+  "apiVersion": "2.0.5",
+  "dataTimestamp": "2026-01-01T00:00:00"
+ },
+ "studies": [
+  {
+   "protocolSection": {
+    "identificationModule": {
+     "nctId": "NCT90000001",
+     "briefTitle": "Fictional observational study one"
+    },
+    "statusModule": {
+     "overallStatus": "RECRUITING",
+     "startDateStruct": {
+      "date": "2023-05-01"
+     }
+    },
+    "sponsorCollaboratorsModule": {
+     "leadSponsor": {
+      "name": "Example University",
+      "class": "OTHER"
+     }
+    },
+    "designModule": {
+     "studyType": "OBSERVATIONAL",
+     "patientRegistry": true
+    },
+    "contactsLocationsModule": {
+     "locations": [
+      {
+       "facility": "Universitätsklinikum Beispielstadt",
+       "city": "Beispielstadt",
+       "country": "Germany",
+       "status": "RECRUITING"
+      },
+      {
+       "facility": "Research Site",
+       "city": "Musterburg",
+       "country": "Germany",
+       "status": "RECRUITING"
+      },
+      {
+       "facility": "Hôpital Exemple",
+       "city": "Lyon",
+       "country": "France",
+       "status": "RECRUITING"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "protocolSection": {
+    "identificationModule": {
+     "nctId": "NCT90000002",
+     "briefTitle": "Fictional interventional study two"
+    },
+    "statusModule": {
+     "overallStatus": "RECRUITING",
+     "startDateStruct": {
+      "date": "2016-02"
+     }
+    },
+    "sponsorCollaboratorsModule": {
+     "leadSponsor": {
+      "name": "Example Pharma",
+      "class": "INDUSTRY"
+     }
+    },
+    "designModule": {
+     "studyType": "INTERVENTIONAL",
+     "patientRegistry": false
+    },
+    "contactsLocationsModule": {
+     "locations": [
+      {
+       "facility": "Universitaetsklinikum Beispielstadt ( Site 1201)",
+       "city": "Beispielstadt",
+       "country": "Germany",
+       "status": "COMPLETED"
+      },
+      {
+       "facility": "Klinik Muster gGmbH",
+       "city": "Musterburg",
+       "country": "Germany",
+       "status": "COMPLETED"
+      },
+      {
+       "facility": "Example Pharma Investigative Site",
+       "city": "Musterburg",
+       "country": "Germany",
+       "status": "COMPLETED"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "protocolSection": {
+    "identificationModule": {
+     "nctId": "NCT90000003",
+     "briefTitle": "Fictional observational study three"
+    },
+    "statusModule": {
+     "overallStatus": "RECRUITING",
+     "startDateStruct": {
+      "date": "2024-09"
+     }
+    },
+    "sponsorCollaboratorsModule": {
+     "leadSponsor": {
+      "name": "Other Example Pharma",
+      "class": "INDUSTRY"
+     }
+    },
+    "designModule": {
+     "studyType": "OBSERVATIONAL",
+     "patientRegistry": false
+    },
+    "contactsLocationsModule": {
+     "locations": [
+      {
+       "facility": "Klinik-Muster",
+       "city": "Musterburg",
+       "country": "Germany",
+       "status": "RECRUITING"
+      },
+      {
+       "facility": "Hopital Exemple",
+       "city": "Lyon",
+       "country": "France",
+       "status": "NOT_YET_RECRUITING"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}
