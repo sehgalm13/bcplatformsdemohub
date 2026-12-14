@@ -2,60 +2,10 @@
  * Site Intelligence, real-world data mode: data sources from the HMA-EMA Catalogue of real-world data
  * sources (catalogues.ema.europa.eu, European Medicines Agency). Pure functions, unit-tested. Public
  * catalogue metadata about data sources (no patient data), not the BC Platforms partner network.
- * Contact details and free-text descriptions on the catalogue pages are never read: `parseEmaSource`
- * keeps only the fields listed in `EMA_FIELDS`.
+ * Read from the catalogue's own export (uploaded by an admin): `fromEmaExport` keeps only the fields
+ * listed in `EXPORT_COLUMNS` and never reads the export's contact names and emails.
  */
 import { ALL_COUNTRIES, allWordsIn, csvCell, distinctiveTokens, normaliseName, rorOrganisation, type RorCandidate, type RorMatch, type SiteAliasDef } from "./site-intel-model";
-
-// ---------- reading catalogue pages ----------
-
-export interface EmaField {
-  label: string;
-  items: string[];
-  links: string[];
-}
-
-const decode = (s: string) =>
-  s
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)));
-const text = (h: string) => decode(h.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
-
-/** The label/value pairs of a catalogue page (`<dl class="description-list-item">`: label in `<dt>`, values in `<dd>`). */
-export function parseEmaFields(html: string): EmaField[] {
-  const out: EmaField[] = [];
-  for (const m of html.matchAll(/<dl class="description-list-item[^"]*">([\s\S]*?)<\/dl>/g)) {
-    const dl = m[1];
-    const label = dl.match(/<p class="label[^"]*">([\s\S]*?)<\/p>/);
-    const dd = dl.match(/<dd>([\s\S]*?)<\/dd>/);
-    if (!label || !dd) continue;
-    const items = [...dd[1].matchAll(/<div class="field__item">([\s\S]*?)<\/div>/g)].map((x) => text(x[1])).filter(Boolean);
-    const links = [...dd[1].matchAll(/href="([^"]+)"/g)].map((x) => decode(x[1]));
-    const whole = text(dd[1]);
-    out.push({ label: text(label[1]), items: items.length ? items : whole ? [whole] : [], links });
-  }
-  return out;
-}
-
-/** The page's badges and dates: domain (Human or Veterinary), "Outdated", and the last update. */
-export function parseEmaHeader(html: string): { domain: string; outdated: boolean; updated: string; published: string } {
-  const badges = [...html.matchAll(/<span class="[^"]*badge[^"]*"><span class="label">([^<]+)<\/span><\/span>/g)].map((x) => text(x[1]));
-  const date = (label: string) => {
-    const m = html.match(new RegExp(`<label class="form-label">${label}</label>\\s*<span class="field-content">([^<]+)</span>`));
-    return m ? dmyToIso(m[1].trim()) : "";
-  };
-  return {
-    domain: badges.includes("Veterinary") ? "Veterinary" : badges.includes("Human") ? "Human" : "",
-    outdated: badges.includes("Outdated"),
-    updated: date("Last updated"),
-    published: date("First published"),
-  };
-}
 
 /** "17/10/2024" to "2024-10-17"; anything else as given. */
 export function dmyToIso(s: string): string {
@@ -89,11 +39,10 @@ export const emaCountry = (c: string) => {
 export interface EmaSource {
   /** Catalogue data source ID (the /data-source/<id> address). */
   id: string;
-  node: string;
   name: string;
   acronym: string;
   holder: string;
-  /** Catalogue institution ID of the data holder. */
+  /** The data holder's key (from its name, "h:..."; the export has no institution ID). */
   holderId: string;
   types: string[];
   settings: string[];
@@ -119,39 +68,9 @@ export interface EmaSource {
   /** "DARWIN EU data partner?" as declared in the catalogue. */
   darwin: boolean | null;
   outdated: boolean;
-  /** Catalogue's "Last updated" (YYYY-MM-DD). */
+  /** Catalogue's last update of the record (YYYY-MM-DD). */
   updated: string;
-  /** Sitemap lastmod when read, to know when to read again. */
-  lastmod: string;
 }
-
-/** The labels read from the four tabs; everything else (contact details, descriptions) is ignored. */
-export const EMA_FIELDS = [
-  "Data source ID",
-  "Name of data source",
-  "Data source acronym",
-  "Data holder",
-  "Data source type",
-  "Care setting",
-  "Data source website",
-  "Data source countries",
-  "Data source time span",
-  "Disease information",
-  "Disease details",
-  "Disease details, other",
-  "Rare diseases",
-  "Genetic data",
-  "Biomarker data",
-  "Linkage",
-  "Data source refresh",
-  "CDM mapping",
-  "CDM name",
-  "Data source ETL CDM version",
-  "Data source ETL status",
-  "Population size",
-  "Active population size",
-  "DARWIN EU data partner?",
-] as const;
 
 const yesNo = (v: string | undefined): boolean | null => {
   if (!v) return null;
@@ -160,56 +79,7 @@ const yesNo = (v: string | undefined): boolean | null => {
   return null;
 };
 
-/** A data source from its four tabs (administrative details, data elements, quantitative descriptors, data flows). */
-export function parseEmaSource(
-  pages: { admin: string; elements: string; quantitative: string; flows: string },
-  meta: { id: string; node: string; lastmod: string },
-): EmaSource | null {
-  const fields = new Map<string, EmaField>();
-  for (const html of [pages.admin, pages.elements, pages.quantitative, pages.flows])
-    for (const f of parseEmaFields(html)) if ((EMA_FIELDS as readonly string[]).includes(f.label) && !fields.has(f.label)) fields.set(f.label, f);
-  const one = (l: string) => fields.get(l)?.items[0] ?? "";
-  const many = (l: string) => fields.get(l)?.items ?? [];
-  const header = parseEmaHeader(pages.admin);
-  const name = one("Name of data source");
-  if (!name || header.domain === "Veterinary") return null;
-  const holderLink = fields.get("Data holder")?.links.find((l) => /\/institution\/\d+/.test(l)) ?? "";
-  const cdmMapped = yesNo(one("CDM mapping"));
-  const span = one("Data source time span").match(/First collection:\s*(\d{2}\/\d{2}\/\d{4})/);
-  return {
-    id: meta.id,
-    node: meta.node,
-    name,
-    acronym: one("Data source acronym"),
-    holder: one("Data holder"),
-    holderId: holderLink.match(/\/institution\/(\d+)/)?.[1] ?? "",
-    types: many("Data source type").filter((t) => t !== "Other"),
-    settings: many("Care setting"),
-    countries: [...new Set(many("Data source countries").map(emaCountry))],
-    website: fields.get("Data source website")?.links[0] ?? "",
-    firstCollection: span ? dmyToIso(span[1]) : "",
-    diseaseFocus: yesNo(one("Disease information")),
-    diseases: many("Disease details"),
-    diseaseOther: one("Disease details, other"),
-    rare: yesNo(one("Rare diseases")),
-    genetic: yesNo(one("Genetic data")),
-    biomarker: yesNo(one("Biomarker data")),
-    cdm: cdmMapped === true ? one("CDM name") || "Yes (name not given)" : cdmMapped === false ? "" : null,
-    cdmVersion: one("Data source ETL CDM version"),
-    cdmStatus: one("Data source ETL status"),
-    linkage: yesNo(one("Linkage")),
-    refresh: one("Data source refresh"),
-    population: parseCount(one("Population size")),
-    activePopulation: parseCount(one("Active population size")),
-    populationIsMin: false,
-    darwin: yesNo(one("DARWIN EU data partner?")),
-    outdated: header.outdated,
-    updated: header.updated,
-    lastmod: meta.lastmod,
-  };
-}
-
-/** A data holder's institution page: the fields the tool keeps. */
+/** A data holder: name, countries and website (from its data sources), and its ROR organisation once matched. */
 export interface EmaInstitution {
   id: string;
   name: string;
@@ -217,32 +87,6 @@ export interface EmaInstitution {
   type: string;
   website: string;
   ror?: RorMatch | null;
-}
-
-export function parseEmaInstitution(html: string, id: string): EmaInstitution | null {
-  const f = new Map(parseEmaFields(html).map((x) => [x.label, x]));
-  const name = f.get("Institution full name and acronym")?.items[0] ?? "";
-  if (!name) return null;
-  return {
-    id,
-    name,
-    countries: (f.get("Institution countries")?.items ?? []).map(emaCountry),
-    type: f.get("Type of institution")?.items[0] ?? "",
-    website: f.get("Institution website")?.links[0] ?? f.get("Institution website")?.items[0] ?? "",
-  };
-}
-
-/** The sitemap's data source addresses with their last change. */
-export function parseEmaSitemap(xml: string): { id: string; lastmod: string }[] {
-  return [...xml.matchAll(/<loc>https:\/\/catalogues\.ema\.europa\.eu\/data-source\/(\d+)<\/loc>\s*(?:<lastmod>([^<]+)<\/lastmod>)?/g)].map((m) => ({ id: m[1], lastmod: m[2] ?? "" }));
-}
-
-/**
- * Pages to read: data sources that are new, or changed on a later day than the copy we hold (veterinary
- * ones are remembered and skipped). Days are compared, as the export gives dates and the sitemap times.
- */
-export function emaToRead(listed: { id: string; lastmod: string }[], known: Record<string, { lastmod: string }>): string[] {
-  return listed.filter((l) => !known[l.id] || l.lastmod.slice(0, 10) > known[l.id].lastmod.slice(0, 10)).map((l) => l.id);
 }
 
 // ---------- the catalogue's own export (.xlsx, downloaded by a person from its search page) ----------
@@ -342,7 +186,6 @@ export function fromEmaExport(sheets: Map<string, string[][]>): { sources: EmaSo
     const lk = (links.get(id) ?? []).filter((x) => x !== null);
     sources.push({
       id,
-      node: "",
       name,
       acronym: col(r, "Data source acronym"),
       holder,
@@ -369,7 +212,6 @@ export function fromEmaExport(sheets: Map<string, string[][]>): { sources: EmaSo
       darwin: yesNo(col(r, "DARWIN EU data partner?")),
       outdated: /^yes$/i.test(col(r, "Outdated")),
       updated,
-      lastmod: updated,
     });
   }
   if (!sources.length) problems.push("No human data sources were found in the export.");
@@ -462,7 +304,7 @@ export interface RwdQuery {
   general: boolean;
   /** Keep records EMA marks "Outdated" (not reviewed by their holder in the last twelve months). */
   outdated: boolean;
-  /** Only this data holder's sources (catalogue institution ID), from registry mode's cross-reference. */
+  /** Only this data holder's sources (its key), from registry mode's cross-reference. */
   holder: string;
   /** Only sources whose record says they are a DARWIN EU data partner. */
   darwin: boolean;
@@ -486,7 +328,7 @@ export function parseRwdQuery(q: Record<string, string | string[] | undefined>):
   const minPopulation = minRaw ? Number(minRaw) : null;
   if (minPopulation !== null && (!Number.isInteger(minPopulation) || minPopulation < 0)) throw new RwdQueryError("Minimum population must be a whole number.");
   const holder = one("holder").trim();
-  if (holder && !/^(\d{1,12}|h:[a-z0-9-]{1,80})$/.test(holder)) throw new RwdQueryError("Unknown data holder.");
+  if (holder && !/^h:[a-z0-9-]{1,80}$/.test(holder)) throw new RwdQueryError("Unknown data holder.");
   return { condition, countries, types, cdm, genetic: one("genetic") === "1", biomarker: one("biomarker") === "1", minPopulation, general: one("general") !== "0", outdated: one("outdated") !== "0", holder, darwin: one("darwin") === "1" };
 }
 

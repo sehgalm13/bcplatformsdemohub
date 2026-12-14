@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { AutoRefresh } from "@/components/sites/AutoRefresh";
-import { EMA_SOURCE_LINE, searchRwd } from "@/lib/ema-rwd";
+import { EMA_SOURCE_LINE, searchRwd, uploadDate } from "@/lib/ema-rwd";
 import { COUNTRY_GROUPS } from "@/lib/site-intel-model";
 import { uploadEmaExport } from "./rwd-actions";
 import { cdmLabel, emaSourceUrl, parseRwdQuery, RwdQueryError, type RwdQuery, type RwdRow } from "@/lib/rwd-model";
@@ -121,7 +120,7 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
         </fieldset>
         <div className="si-actions">
           <button type="submit">Find data sources</button>
-          <span className="muted small">Searches the stored copy of the HMA-EMA catalogue (refreshed daily).</span>
+          <span className="muted small">Searches the last uploaded export of the HMA-EMA catalogue.</span>
         </div>
       </form>
 
@@ -134,6 +133,7 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
 
       {q && searched && <RwdResults q={q} sp={sp} f={f} />}
 
+      {!searched && <DataNote f={f} isAdmin={isAdmin} />}
       {isAdmin && <UploadBox f={f} />}
 
       {!searched && !error && (
@@ -144,7 +144,6 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
             <li>Narrow by data model (OMOP), data captured, source type or population size.</li>
             <li>Open a source in the EMA catalogue for its full description, access conditions and contacts.</li>
           </ol>
-          <Progress f={f} />
           <RwdLimits />
         </section>
       )}
@@ -159,7 +158,8 @@ function UploadMessage({ sp }: { sp: Params }) {
     const [, loaded, added] = raw.split(":");
     return (
       <p className="card small" role="status" data-testid="rwd-upload-result">
-        Loaded {loaded} human data sources from the EMA catalogue&apos;s export ({added} new to the copy). Data holders are matched to ROR in the background.
+        Loaded {loaded} human data sources from the EMA catalogue&apos;s export ({added} not in the previous upload). It replaces the previous upload; data
+        holders are matched to ROR in the background.
       </p>
     );
   }
@@ -173,16 +173,16 @@ function UploadMessage({ sp }: { sp: Params }) {
 /** Admins: load the catalogue's own export, which fills the copy at once instead of page by page. */
 function UploadBox({ f }: { f: Awaited<ReturnType<typeof searchRwd>> }) {
   return (
-    <details className="card" data-testid="rwd-upload">
+    <details className="card" data-testid="rwd-upload" open={!f.importedAt}>
       <summary className="strong">Load the EMA catalogue&apos;s export (admins)</summary>
       <p className="small">
-        Reading the catalogue page by page takes hours, as its server allows about 20 requests a minute. Its own export fills the copy at once:{" "}
+        Results come only from the catalogue&apos;s export uploaded here; the hub does not contact the catalogue. To refresh:{" "}
         <a href={EXPORT_URL} target="_blank" rel="noreferrer">
           open the catalogue&apos;s human data sources
         </a>
-        , click &quot;Export Results&quot;, and upload the .xlsx file here. Only the fields the tool shows are read; the export&apos;s contact names and
-        emails are never read, and the file is not kept. Afterwards only new or changed entries are read from the pages.
-        {f.importedAt ? ` Last loaded: ${f.importedAt.slice(0, 10)} (${f.imported} sources).` : ""}
+        , click &quot;Export Results&quot;, and upload the .xlsx file here. It replaces the previous upload. Only the fields the tool shows are read; the
+        export&apos;s contact names and emails are never read, and the file is not kept.
+        {f.importedAt ? ` Last upload: ${uploadDate(f.importedAt)} (${f.read} sources).` : ""}
       </p>
       <form action={uploadEmaExport} className="si-row">
         <input type="file" name="file" accept=".xlsx" required data-testid="rwd-upload-file" />
@@ -192,27 +192,21 @@ function UploadBox({ f }: { f: Awaited<ReturnType<typeof searchRwd>> }) {
   );
 }
 
-function Progress({ f }: { f: Awaited<ReturnType<typeof searchRwd>> }) {
-  if (f.fixture) return null;
-  if (f.listed === 0 && f.importedAt) return null;
-  if (f.listed === 0)
+/** Which upload the results come from (or that none has been uploaded yet). */
+function DataNote({ f, isAdmin }: { f: Awaited<ReturnType<typeof searchRwd>>; isAdmin: boolean }) {
+  if (!f.importedAt)
     return (
-      <p className="small issue-warning" data-testid="rwd-progress">
-        <AutoRefresh seconds={300} />
-        The EMA catalogue is being read for the first time ({f.reading ? "started" : "starting"}); search again in a few minutes.
+      <p className="card small issue-warning" data-testid="rwd-data-note">
+        No export of the HMA-EMA catalogue has been uploaded yet, so there is nothing to search.{" "}
+        {isAdmin ? "Upload the catalogue's export below." : "Ask an admin to upload the catalogue's export."}
       </p>
     );
-  if (f.pending > 0 || f.error)
-    return (
-      <p className="small issue-warning" data-testid="rwd-progress">
-        {f.pending > 0 && <AutoRefresh seconds={300} />}
-        EMA catalogue: {nf(f.read)} human data sources in the copy{f.importedAt ? ` (loaded from the catalogue's export on ${f.importedAt.slice(0, 10)})` : ""}; {nf(f.pending)} entries still to
-        check (new or changed ones, and veterinary entries, which are skipped after one request)
-        {f.reading ? " (reading continues in the background, one page every few seconds as the catalogue's server allows; this page refreshes itself every five minutes while it is open)" : " (reading resumes on the next search)"}.
-        {f.error ? ` Last stop: ${f.error}` : ""}
-      </p>
-    );
-  return null;
+  return (
+    <p className="small" data-testid="rwd-data-note">
+      The following results are per the last uploaded HMA-EMA catalogue export, which was uploaded on <strong>{uploadDate(f.importedAt)}</strong> (
+      {nf(f.read)} human data sources). Changes in the catalogue since then are not included{isAdmin ? "; upload a newer export below whenever you wish" : "; an admin can upload a newer export"}.
+    </p>
+  );
 }
 
 function RwdResults({ q, sp, f }: { q: RwdQuery; sp: Params; f: Awaited<ReturnType<typeof searchRwd>> }) {
@@ -226,7 +220,7 @@ function RwdResults({ q, sp, f }: { q: RwdQuery; sp: Params; f: Awaited<ReturnTy
           <h2 id="rwd-sum-h">Real-world data sources{q.condition ? ` for ${q.condition}` : ""}</h2>
           <span className="si-source">Real data · public catalogue metadata · not the partner network</span>
         </div>
-        <Progress f={f} />
+        <DataNote f={f} isAdmin={false} />
         {q.holder && (
           <p className="small" data-testid="rwd-holder-note">
             Showing one data holder&apos;s sources. <Link href={`/sites?${withParams(sp, { holder: undefined })}`}>All data holders</Link>
@@ -295,7 +289,7 @@ function RwdResults({ q, sp, f }: { q: RwdQuery; sp: Params; f: Awaited<ReturnTy
         <h2>Limits</h2>
         <RwdLimits />
         <p className="small muted" data-testid="rwd-attribution">
-          Source: {EMA_SOURCE_LINE(f.readAt, f.fixture)} Data holder identifiers: ROR (Research Organization Registry), ror.org; data CC0.
+          Source: {EMA_SOURCE_LINE(f.importedAt, f.fixture)} Data holder identifiers: ROR (Research Organization Registry), ror.org; data CC0.
         </p>
       </section>
     </>

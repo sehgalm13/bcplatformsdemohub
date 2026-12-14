@@ -260,7 +260,10 @@ test("real-world data mode lists HMA-EMA catalogue sources with their own filter
   await expect(page.getByTestId("rwd-form")).toBeVisible();
   await expect(page.getByTestId("si-form")).toHaveCount(0);
   // The condition carries over; the catalogue's fictional records are matched by the tool.
+  // Results come only from the last uploaded export, and the page says which.
+  await expect(page.getByTestId("rwd-data-note")).toContainText("uploaded on 30 November 2026");
   await page.getByRole("button", { name: "Find data sources" }).click();
+  await expect(page.getByTestId("rwd-data-note")).toContainText("The following results are per the last uploaded HMA-EMA catalogue export, which was uploaded on 30 November 2026 (3 human data sources)");
   await expect(page.getByTestId("rwd-count")).toHaveText("2");
   await expect(page.getByTestId("rwd-disease-count")).toHaveText("1");
   const rows = page.getByTestId("rwd-row");
@@ -283,6 +286,7 @@ test("real-world data mode lists HMA-EMA catalogue sources with their own filter
   // CSV with the source named.
   const csv = await (await page.request.get("/sites/export?mode=rwd&condition=lung+cancer")).text();
   expect(csv).toContain("Source: HMA-EMA Catalogue of real-world data sources");
+  expect(csv).toContain("export uploaded on 30 November 2026");
   expect(csv).toContain("Beispielstadt Lung Cancer Cohort (fictional)");
   expect(csv).not.toContain("Diabetes");
   // Registry mode: the institution whose ROR organisation holds a catalogue source links to it.
@@ -290,7 +294,7 @@ test("real-world data mode lists HMA-EMA catalogue sources with their own filter
   const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
   await expect(uni.getByTestId("si-rwd-xref")).toContainText("holds 1 data source in the EMA catalogue (BLCC)");
   await uni.getByTestId("si-rwd-xref").getByRole("link").click();
-  await page.waitForURL(/mode=rwd.*holder=3339001/);
+  await page.waitForURL(/mode=rwd.*holder=h%3Abeispielstadt-university-hospital-fictional/);
   await expect(page.getByTestId("rwd-holder-note")).toBeVisible();
   await expect(page.getByTestId("rwd-count")).toHaveText("1");
 });

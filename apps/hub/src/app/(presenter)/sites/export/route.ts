@@ -90,11 +90,11 @@ async function rwdExport(sp: Record<string, string[]>): Promise<Response> {
       q.general ? "sources without a disease focus included" : "sources without a disease focus left out",
       q.outdated ? "" : "outdated records left out",
       q.holder ? `data holder ${q.holder}` : "",
-      `${f.read} human data sources read of ${f.listed} listed`,
+      f.importedAt ? `from the catalogue export uploaded on ${f.importedAt.slice(0, 10)} (${f.read} human data sources)` : "no catalogue export uploaded yet",
     ]
       .filter(Boolean)
       .join(", ");
-    const csv = rwdCsv(f.rows, { query, source: EMA_SOURCE_LINE(f.readAt, f.fixture) });
+    const csv = rwdCsv(f.rows, { query, source: EMA_SOURCE_LINE(f.importedAt, f.fixture) });
     const slug = (q.condition || "all").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
     return new Response("\ufeff" + csv, {
       headers: {

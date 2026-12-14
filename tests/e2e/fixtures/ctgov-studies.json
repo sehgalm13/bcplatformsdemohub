@@ -1093,7 +1093,6 @@
  "emaRwd": {
   "sources": [
    {
-    "node": "",
     "acronym": "BLCC",
     "settings": [
      "Hospital inpatient care"
@@ -1118,11 +1117,10 @@
     "activePopulation": 2500,
     "outdated": false,
     "updated": "2026-10-01",
-    "lastmod": "2026-10-01",
     "id": "1000009001",
     "name": "Beispielstadt Lung Cancer Cohort (fictional)",
     "holder": "Beispielstadt University Hospital (fictional)",
-    "holderId": "3339001",
+    "holderId": "h:beispielstadt-university-hospital-fictional",
     "types": [
      "Disease registry",
      "Hospital inpatient records"
@@ -1134,7 +1132,6 @@
     "darwin": true
    },
    {
-    "node": "",
     "acronym": "",
     "settings": [],
     "website": "",
@@ -1154,11 +1151,10 @@
     "activePopulation": null,
     "outdated": true,
     "updated": "2026-10-01",
-    "lastmod": "2026-10-01",
     "id": "1000009002",
     "name": "Musterland Hospital EHR Database (fictional)",
     "holder": "Musterland Health Network (fictional)",
-    "holderId": "3339002",
+    "holderId": "h:musterland-health-network-fictional",
     "types": [
      "Hospital inpatient records",
      "Hospital outpatient visit records"
@@ -1171,7 +1167,6 @@
     "darwin": null
    },
    {
-    "node": "",
     "acronym": "",
     "settings": [],
     "website": "",
@@ -1193,11 +1188,10 @@
     "activePopulation": null,
     "outdated": false,
     "updated": "2026-10-01",
-    "lastmod": "2026-10-01",
     "id": "1000009003",
     "name": "Fictional Diabetes Registry",
     "holder": "Example Diabetes Society (fictional)",
-    "holderId": "3339003",
+    "holderId": "h:example-diabetes-society-fictional",
     "types": [
      "Disease registry"
     ],
@@ -1209,8 +1203,8 @@
    }
   ],
   "institutions": {
-   "3339001": {
-    "id": "3339001",
+   "h:beispielstadt-university-hospital-fictional": {
+    "id": "h:beispielstadt-university-hospital-fictional",
     "name": "Beispielstadt University Hospital (fictional)",
     "countries": [
      "Germany"
@@ -1224,8 +1218,8 @@
      "score": 1
     }
    },
-   "3339002": {
-    "id": "3339002",
+   "h:musterland-health-network-fictional": {
+    "id": "h:musterland-health-network-fictional",
     "name": "Musterland Health Network (fictional)",
     "countries": [
      "Germany"
@@ -1234,8 +1228,8 @@
     "website": "",
     "ror": null
    },
-   "3339003": {
-    "id": "3339003",
+   "h:example-diabetes-society-fictional": {
+    "id": "h:example-diabetes-society-fictional",
     "name": "Example Diabetes Society (fictional)",
     "countries": [
      "Germany"
@@ -1244,6 +1238,7 @@
     "website": "",
     "ror": null
    }
-  }
+  },
+  "importedAt": "2026-11-30T10:00:00.000Z"
  }
 }
