@@ -9,6 +9,7 @@
 /** The study fields the tool asks ClinicalTrials.gov for (no contacts). */
 export const CTGOV_FIELDS = [
   "NCTId",
+  "SecondaryId",
   "BriefTitle",
   "OverallStatus",
   "Phase",
@@ -59,13 +60,14 @@ export const STATUS_SETS = {
   any: { label: "Any status", values: [] as string[], ctis: [] as number[] },
 } as const;
 
-export type Registry = "ctgov" | "ctis" | "isrctn";
+export type Registry = "ctgov" | "ctis" | "isrctn" | "drks";
 export const REGISTRIES: Record<Registry, { label: string; short: string }> = {
   ctgov: { label: "ClinicalTrials.gov", short: "CT.gov" },
   ctis: { label: "EU CTIS", short: "CTIS" },
   isrctn: { label: "ISRCTN", short: "ISRCTN" },
+  drks: { label: "DRKS (Germany)", short: "DRKS" },
 };
-export const REGISTRY_ORDER: Registry[] = ["ctgov", "ctis", "isrctn"];
+export const REGISTRY_ORDER: Registry[] = ["ctgov", "ctis", "isrctn", "drks"];
 /** How precise a status is: the site's own, the trial's in that country, or the study's. */
 export type StatusScope = "site" | "country" | "study";
 const SCOPE_RANK: Record<StatusScope, number> = { site: 3, country: 2, study: 1 };
@@ -156,7 +158,7 @@ export interface CtLocation {
 }
 export interface CtStudy {
   protocolSection: {
-    identificationModule: { nctId: string; briefTitle?: string };
+    identificationModule: { nctId: string; briefTitle?: string; secondaryIdInfos?: { id?: string }[] };
     statusModule?: { overallStatus?: string; startDateStruct?: { date?: string }; lastUpdatePostDateStruct?: { date?: string } };
     sponsorCollaboratorsModule?: { leadSponsor?: { name?: string; class?: string } };
     designModule?: { studyType?: string; phases?: string[]; patientRegistry?: boolean; enrollmentInfo?: { count?: number } };
@@ -337,8 +339,12 @@ export interface RegStudy {
   nctId?: string;
   euCt?: string;
   isrctn?: string;
+  drks?: string;
   registries: Registry[];
+  /** Used for matching and topics; shown only when `titleHidden` is not set (see `shownTitle`). */
   title: string;
+  /** A DRKS entry not under CC BY 4.0 (registered by 2024 and last updated before 2025): its title is not shown. */
+  titleHidden?: boolean;
   type: string;
   patientRegistry: boolean;
   phase: string;
@@ -368,12 +374,22 @@ const ctgovPhase = (ps: string[] | undefined) =>
     .map((p) => p.replace("EARLY_PHASE", "Early phase ").replace("PHASE", "Phase "))
     .join("/");
 
+/** Other registries' numbers in ClinicalTrials.gov's secondary ids ("DRKS-ID: DRKS00012345", "EU-CT No: 2022-501058-12-00"). */
+export function secondaryRegistryIds(ids: (string | undefined)[]): { drks?: string; euCt?: string; isrctn?: string } {
+  const text = ids.filter(Boolean).join(" ");
+  const drks = text.match(/DRKS[\s:-]*(?:ID)?[\s:-]*(?:DRKS)?\s*(\d{8})\b/i)?.[1];
+  const euCt = text.match(/\b(20\d{2}-5\d{5}-\d{2}-\d{2})\b/)?.[1];
+  const isrctn = text.match(/\bISRCTN\s*(\d{8})\b/i)?.[1];
+  return { ...(drks ? { drks: `DRKS${drks}` } : {}), ...(euCt ? { euCt } : {}), ...(isrctn ? { isrctn: `ISRCTN${isrctn}` } : {}) };
+}
+
 export function fromCtgov(s: CtStudy): RegStudy {
   const ps = s.protocolSection;
   const nctId = ps.identificationModule.nctId;
   return {
     key: nctId,
     nctId,
+    ...secondaryRegistryIds((ps.identificationModule.secondaryIdInfos ?? []).map((x) => x.id)),
     registries: ["ctgov"],
     title: ps.identificationModule.briefTitle ?? "",
     type: ps.designModule?.studyType ?? "",
@@ -522,30 +538,47 @@ export function ctisRowMatches(row: CtisSearchRow, q: SiteQuery): boolean {
  * One list of studies from all registries: records that share an NCT number are the same study (CTIS
  * and ISRCTN record it), so their sites join one study and it counts once.
  */
+/**
+ * One study, one record: records that share a registry number (NCT, EU CT, ISRCTN or DRKS, as any of
+ * them records the others) are merged; their sites join. A visible title wins over a hidden one.
+ */
 export function mergeStudies(...lists: RegStudy[][]): RegStudy[] {
   const out: RegStudy[] = [];
-  const byNct = new Map<string, RegStudy>();
+  const ids = (st: RegStudy) => [st.nctId, st.euCt, st.isrctn, st.drks].filter((x): x is string => !!x);
+  const byId = new Map<string, RegStudy>();
   for (const list of lists)
     for (const st of list) {
-      const match = st.nctId ? byNct.get(st.nctId) : undefined;
+      const match = ids(st).map((i) => byId.get(i)).find(Boolean);
       if (match) {
+        match.nctId ??= st.nctId;
         match.euCt ??= st.euCt;
         match.isrctn ??= st.isrctn;
+        match.drks ??= st.drks;
+        if (match.titleHidden && !st.titleHidden) {
+          match.title = st.title;
+          delete match.titleHidden;
+        }
         match.registries = REGISTRY_ORDER.filter((r) => match.registries.includes(r) || st.registries.includes(r));
         match.sites.push(...st.sites);
+        for (const i of ids(match)) byId.set(i, match);
       } else {
         const copy = { ...st, sites: [...st.sites], registries: [...st.registries] };
         out.push(copy);
-        if (st.nctId) byNct.set(st.nctId, copy);
+        for (const i of ids(copy)) byId.set(i, copy);
       }
     }
   return out;
 }
 
-export const studyLinks = (s: { nctId?: string; euCt?: string; isrctn?: string }) => [
+/** What the page and the CSVs show as a study's title. */
+export const HIDDEN_TITLE = "Title not shown (DRKS entry from before 2025; open it in DRKS)";
+export const shownTitle = (st: { title: string; titleHidden?: boolean }) => (st.titleHidden ? HIDDEN_TITLE : st.title);
+
+export const studyLinks = (s: { nctId?: string; euCt?: string; isrctn?: string; drks?: string }) => [
   ...(s.nctId ? [{ label: s.nctId, href: `https://clinicaltrials.gov/study/${s.nctId}` }] : []),
   ...(s.euCt ? [{ label: s.euCt, href: `https://euclinicaltrials.eu/ctis-public/view/${s.euCt}` }] : []),
   ...(s.isrctn ? [{ label: s.isrctn, href: `https://www.isrctn.com/${s.isrctn}` }] : []),
+  ...(s.drks ? [{ label: s.drks, href: `https://drks.de/search/en/trial/${s.drks}` }] : []),
 ];
 
 // ---------- grouping into institutions ----------
@@ -788,7 +821,7 @@ export function sitesCsv(
     [
       "# Changes made: facility names cleaned (site numbers removed) and grouped by name, city and country across registries; sponsor placeholders such as \"Research Site\" left out; a CTIS trial that records an NCT number is counted once with that study; rows matched to the same ROR organisation combined; CTIS status is the trial's status in the country, not at the site; no investigator names or contact details.",
     ],
-    ["Institution", "Other spellings", "City", "Country", "ROR ID", "ROR name", "Type (Wikidata)", "Beds (Wikidata)", "Beds year", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersLabel ? [meta.papersLabel] : []), ...(meta.topicsOf ? ["Topics (from study titles)"] : []), "Top sponsors", "NCT numbers", "EU CT numbers", "ISRCTN numbers"],
+    ["Institution", "Other spellings", "City", "Country", "ROR ID", "ROR name", "Type (Wikidata)", "Beds (Wikidata)", "Beds year", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersLabel ? [meta.papersLabel] : []), ...(meta.topicsOf ? ["Topics (from study titles)"] : []), "Top sponsors", "NCT numbers", "EU CT numbers", "ISRCTN numbers", "DRKS numbers"],
     ...sites.map((s) => [
       s.name,
       s.variants.join("; "),
@@ -811,6 +844,7 @@ export function sitesCsv(
       s.studies.flatMap((x) => (x.nctId ? [x.nctId] : [])).join(" "),
       s.studies.flatMap((x) => (x.euCt ? [x.euCt] : [])).join(" "),
       s.studies.flatMap((x) => (x.isrctn ? [x.isrctn] : [])).join(" "),
+      s.studies.flatMap((x) => (x.drks ? [x.drks] : [])).join(" "),
     ]),
   ];
   return lines.map((row) => (row.length === 1 ? String(row[0]) : row.map(csvCell).join(","))).join("\n") + "\n";
@@ -1182,6 +1216,286 @@ export function isrctnMatches(t: IsrctnTrial, q: SiteQuery, today: string): bool
   return true;
 }
 
+// ---------- DRKS (German Clinical Trials Register, drks.de, run by BfArM) ----------
+
+/**
+ * What the tool keeps of a DRKS record from the bulk JSON export: ids, title, design, status, dates,
+ * the primary sponsor's organisation, ICD-10 codes, countries and the institutes (name and city). No
+ * summaries and no contact people: `compactDrks` reads only the primary sponsor's affiliation.
+ */
+export interface DrksRecord {
+  id: string;
+  nct?: string;
+  /** English title (German when there is none): for matching and topics; shown only when `open`. */
+  title: string;
+  /** CC BY 4.0 under BfArM's terms: registered from 2025, or last updated in 2025 or later. */
+  open: boolean;
+  type: "INTERVENTIONAL" | "OBSERVATIONAL" | "";
+  phase: string;
+  /** DRKS recruitment status code (RECRUITING, PENDING ...). */
+  status: string;
+  start: string;
+  sponsor: string;
+  icd: string[];
+  /** The condition descriptions in English. */
+  conditions: string;
+  /** ISO alpha-2 codes. */
+  countries: string[];
+  /** `country` (ISO alpha-2) is set by `placeDrksSites` for institutes of multi-country studies. */
+  sites: { name: string; city: string; country?: string }[];
+}
+
+/** The parts of a raw DRKS record (JSON export, schema at drks.de/search/download/jsonschema) the tool reads. */
+export interface DrksRaw {
+  drksId?: string | null;
+  registrationDrks?: string | null;
+  lastUpdate?: string | null;
+  trialDescriptions?: { idLocale?: { locale?: string } | null; title?: string | null }[] | null;
+  studyCharacteristic?: { type?: string | null; phase?: string | null } | null;
+  studiedHealthConditions?: { code?: string | null; studiedHealthConditionDescriptions?: { idLocale?: { locale?: string } | null; comment?: string | null }[] | null }[] | null;
+  recruitment?: {
+    institutes?: { name?: string | null; city?: string | null }[] | null;
+    countries?: { idCountry?: { code?: string | null } | null }[] | null;
+    status?: string | null;
+    actualStartDate?: string | null;
+    scheduledStartDate?: string | null;
+  } | null;
+  secondaryIds?: { otherPrimaryRegisterId?: string | null } | null;
+  otherSecondaryIds?: { value?: string | null }[] | null;
+  trialContacts?: { idContactIdType?: { type?: string | null } | null; contact?: { affiliation?: string | null } | null }[] | null;
+}
+
+/** From 2025 (registration or last update) DRKS entries are CC BY 4.0; older ones may be under copyright. */
+export const DRKS_OPEN_FROM = "2025-01-01";
+const DRKS_ID_RE = /^DRKS\d{8}$/;
+
+export function compactDrks(r: DrksRaw): DrksRecord | null {
+  const id = (r.drksId ?? "").trim();
+  if (!DRKS_ID_RE.test(id)) return null;
+  const desc = r.trialDescriptions ?? [];
+  const title = (desc.find((d) => d.idLocale?.locale === "en" && d.title)?.title ?? desc.find((d) => d.title)?.title ?? "").trim();
+  const ids = [r.secondaryIds?.otherPrimaryRegisterId, ...(r.otherSecondaryIds ?? []).map((o) => o.value)].filter(Boolean).join(" ");
+  const nct = ids.match(/\bNCT\d{8}\b/i)?.[0].toUpperCase();
+  const type = r.studyCharacteristic?.type === "INTERVENTIONAL" ? "INTERVENTIONAL" : r.studyCharacteristic?.type === "NON_INTERVENTIONAL" ? "OBSERVATIONAL" : "";
+  // Only the primary sponsor's organisation: never names, emails, phones or addresses of people.
+  const sponsor = (r.trialContacts ?? []).find((c) => c.idContactIdType?.type === "PRIMARY_SPONSOR")?.contact?.affiliation?.trim() ?? "";
+  const conds = r.studiedHealthConditions ?? [];
+  return {
+    id,
+    ...(nct ? { nct } : {}),
+    title,
+    open: (r.registrationDrks ?? "") >= DRKS_OPEN_FROM || (r.lastUpdate ?? "") >= DRKS_OPEN_FROM,
+    type,
+    phase: r.studyCharacteristic?.phase ?? "",
+    status: r.recruitment?.status ?? "",
+    start: r.recruitment?.actualStartDate ?? r.recruitment?.scheduledStartDate ?? "",
+    sponsor,
+    icd: conds.map((c) => (c.code ?? "").trim().toUpperCase()).filter(Boolean),
+    conditions: conds
+      .flatMap((c) => (c.studiedHealthConditionDescriptions ?? []).filter((d) => d.idLocale?.locale === "en").map((d) => d.comment ?? ""))
+      .filter(Boolean)
+      .join("; "),
+    countries: [...new Set((r.recruitment?.countries ?? []).map((c) => (c.idCountry?.code ?? "").toUpperCase()).filter(Boolean))],
+    sites: (r.recruitment?.institutes ?? [])
+      .map((i) => ({ name: (i.name ?? "").trim(), city: (i.city ?? "").trim() }))
+      .filter((i) => i.name),
+  };
+}
+
+/** DRKS recruitment statuses, worded as the DRKS search page words them. */
+export const DRKS_STATUS: Record<string, { text: string; recruiting: boolean; notYet: boolean; active: boolean }> = {
+  RECRUITING: { text: "Recruiting ongoing", recruiting: true, notYet: false, active: true },
+  PENDING: { text: "Recruiting planned", recruiting: false, notYet: true, active: true },
+  INVITE_ONLY: { text: "Enrolling by invitation", recruiting: false, notYet: false, active: true },
+  COMPLETE_FOLLOW_UP_CONTINUING: { text: "Recruiting complete, study continuing", recruiting: false, notYet: false, active: true },
+  SUSPENDED: { text: "Recruiting suspended on temporary hold", recruiting: false, notYet: false, active: false },
+  COMPLETE_FOLLOW_UP_COMPLETE: { text: "Recruiting complete, study complete", recruiting: false, notYet: false, active: false },
+  DISCONTINUED: { text: "Recruiting stopped after recruiting started", recruiting: false, notYet: false, active: false },
+  WITHDRAWN: { text: "Recruiting withdrawn before recruiting started", recruiting: false, notYet: false, active: false },
+};
+const drksStatus = (code: string) => DRKS_STATUS[code] ?? { text: code ? code.charAt(0) + code.slice(1).toLowerCase().replace(/_/g, " ") : "", recruiting: false, notYet: false, active: false };
+
+const DRKS_PHASE: Record<string, string> = {
+  PHASE_I: "Phase 1",
+  PHASE_I_II: "Phase 1/Phase 2",
+  PHASE_II: "Phase 2",
+  PHASE_II_III: "Phase 2/Phase 3",
+  PHASE_III: "Phase 3",
+  PHASE_IV: "Phase 4",
+};
+
+/** ISO alpha-2 codes of the countries Site Intelligence offers, to their names as the page spells them. */
+export const ISO_COUNTRY: Record<string, string> = {
+  AT: "Austria", BE: "Belgium", BG: "Bulgaria", HR: "Croatia", CY: "Cyprus", CZ: "Czechia", DK: "Denmark", EE: "Estonia", FI: "Finland",
+  FR: "France", DE: "Germany", GR: "Greece", HU: "Hungary", IS: "Iceland", IE: "Ireland", IT: "Italy", LV: "Latvia", LT: "Lithuania",
+  LU: "Luxembourg", MT: "Malta", NL: "Netherlands", NO: "Norway", PL: "Poland", PT: "Portugal", RO: "Romania", SK: "Slovakia",
+  SI: "Slovenia", ES: "Spain", SE: "Sweden", CH: "Switzerland", GB: "United Kingdom", TR: "Turkey (Türkiye)", US: "United States",
+  CA: "Canada", BR: "Brazil", JP: "Japan", KR: "South Korea", CN: "China", TW: "Taiwan", IN: "India", IL: "Israel", AU: "Australia",
+};
+
+/**
+ * ICD-10 categories for common conditions, so a DRKS study coded C34 counts for "lung cancer" even
+ * when its title says "NSCLC". Not used when the condition names a subtype ("small cell"), which the
+ * category does not separate.
+ */
+const CONDITION_ICD: [RegExp, string[]][] = [
+  [/\b(lung|bronch\w*) (cancer|carcinoma|neoplasm)/i, ["C34"]],
+  [/\bbreast (cancer|carcinoma|neoplasm)/i, ["C50"]],
+  [/\b(colorectal|colon|bowel) (cancer|carcinoma)/i, ["C18", "C19", "C20"]],
+  [/\brectal (cancer|carcinoma)/i, ["C20"]],
+  [/\bprostate (cancer|carcinoma)/i, ["C61"]],
+  [/\bmelanoma\b/i, ["C43"]],
+  [/\bovarian (cancer|carcinoma)/i, ["C56"]],
+  [/\b(gastric|stomach) (cancer|carcinoma)/i, ["C16"]],
+  [/\bpancreatic (cancer|carcinoma)/i, ["C25"]],
+  [/\btype 2 diabetes|\bdiabetes mellitus,? type 2|\bt2dm?\b/i, ["E11"]],
+  [/\brheumatoid arthritis/i, ["M05", "M06"]],
+];
+export function conditionIcd(condition: string): string[] {
+  if (/\bsmall[- ]cell\b/i.test(condition)) return [];
+  return CONDITION_ICD.filter(([re]) => re.test(condition)).flatMap(([, codes]) => codes);
+}
+
+/** Acronyms in titles, spelled out so their words count. */
+const ACRONYMS: [RegExp, string][] = [
+  [/\bNSCLC\b/g, "non small cell lung cancer"],
+  [/\bSCLC\b/g, "small cell lung cancer"],
+  [/\bCRC\b/g, "colorectal cancer"],
+  [/\bT2DM?\b/g, "type 2 diabetes"],
+  [/\bHCC\b/g, "hepatocellular carcinoma"],
+];
+const CANCER_WORDS = new Set(["cancer", "carcinoma", "neoplasm", "tumor", "tumour", "malignancy", "carcinomas", "cancers", "neoplasms", "tumors", "tumours"]);
+const MATCH_STOP = new Set(["of", "the", "and", "in", "with", "for", "a", "an"]);
+const words = (s: string) =>
+  s
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+/** Every word of `query` (stop words aside) is in `text`; "cancer" also as carcinoma, neoplasm or tumour; plurals count. */
+export function allWordsIn(query: string, text: string): boolean {
+  let t = text;
+  for (const [re, full] of ACRONYMS) t = t.replace(re, ` ${full} `);
+  const have = new Set(words(t).flatMap((w) => [w, w.replace(/s$/, "")]));
+  const hasCancer = [...CANCER_WORDS].some((w) => have.has(w));
+  const want = words(query).filter((w) => !MATCH_STOP.has(w));
+  return want.length > 0 && want.every((w) => have.has(w) || have.has(w.replace(/s$/, "")) || (CANCER_WORDS.has(w) && hasCancer));
+}
+
+/**
+ * Whether a DRKS study fits the search. DRKS has no search API, so the condition is matched here: all
+ * its words in the English title or condition text, or (for common conditions) an ICD-10 code in its
+ * category. Other terms, countries, type, status and start year as for the other registries.
+ */
+export function drksMatches(r: DrksRecord, q: SiteQuery): boolean {
+  const text = `${r.title} ${r.conditions}`;
+  const icd = conditionIcd(q.condition);
+  if (!(allWordsIn(q.condition, text) || (icd.length > 0 && r.icd.some((c) => icd.some((p) => c.startsWith(p)))))) return false;
+  if (q.terms && !allWordsIn(q.terms, text)) return false;
+  if (q.countries.length && !r.countries.some((c) => q.countries.includes(ISO_COUNTRY[c] ?? ""))) return false;
+  if (q.types.length === 1 && r.type !== q.types[0]) return false;
+  const st = drksStatus(r.status);
+  if (q.status === "recruiting" && !(st.recruiting || st.notYet)) return false;
+  if (q.status === "active" && !st.active) return false;
+  if (q.since && !(r.start && Number(r.start.slice(0, 4)) >= q.since)) return false;
+  return true;
+}
+
+/**
+ * DRKS gives countries per study, not per institute. For a multi-country study, an institute gets a
+ * country when its city appears, across all of DRKS, in single-country studies of exactly one of the
+ * study's countries ("München" only in German ones: Germany). Others stay without a country.
+ */
+export function placeDrksSites(records: DrksRecord[]): DrksRecord[] {
+  const cityCountries = new Map<string, Set<string>>();
+  for (const r of records)
+    if (r.countries.length === 1)
+      for (const s of r.sites) {
+        const k = cityNorm(s.city);
+        if (k) cityCountries.set(k, (cityCountries.get(k) ?? new Set()).add(r.countries[0]));
+      }
+  return records.map((r) => {
+    if (r.countries.length < 2) return r;
+    return {
+      ...r,
+      sites: r.sites.map((s) => {
+        const known = [...(cityCountries.get(cityNorm(s.city)) ?? [])].filter((c) => r.countries.includes(c));
+        return known.length === 1 ? { ...s, country: known[0] } : { name: s.name, city: s.city };
+      }),
+    };
+  });
+}
+
+/**
+ * A DRKS study as a study record. Institutes take the study's country when it has one, else the
+ * country `placeDrksSites` found; the rest are left out (`unplacedSites`).
+ */
+export function fromDrks(r: DrksRecord): RegStudy {
+  const st = drksStatus(r.status);
+  const only = r.countries.length === 1 ? r.countries[0] : undefined;
+  return {
+    key: r.nct ?? r.id,
+    ...(r.nct ? { nctId: r.nct } : {}),
+    drks: r.id,
+    registries: ["drks"],
+    title: r.title,
+    ...(r.open ? {} : { titleHidden: true }),
+    type: r.type,
+    patientRegistry: false,
+    phase: DRKS_PHASE[r.phase] ?? "",
+    status: st.text,
+    start: r.start,
+    sponsor: r.sponsor,
+    sponsorClass: "",
+    sites: r.sites
+      .filter((i) => only ?? i.country)
+      .map((i) => ({ name: i.name, city: i.city, country: ISO_COUNTRY[only ?? i.country!] ?? only ?? i.country!, status: st.text, recruiting: st.recruiting, scope: "study" as const, registry: "drks" as const })),
+  };
+}
+export const unplacedSites = (r: DrksRecord) => (r.countries.length === 1 ? 0 : r.sites.filter((s) => !s.country).length);
+
+/**
+ * Splits a streamed top-level JSON array (`[{...},{...}]`) into its objects' text, chunk by chunk,
+ * so a large export never has to be in memory at once. Strings and escapes are respected.
+ */
+export class JsonArraySplitter {
+  private depth = 0;
+  private inString = false;
+  private escape = false;
+  private buf = "";
+  push(chunk: string): string[] {
+    const out: string[] = [];
+    let start = this.depth >= 1 && this.buf ? 0 : -1;
+    for (let i = 0; i < chunk.length; i++) {
+      const c = chunk.charCodeAt(i);
+      if (this.inString) {
+        if (this.escape) this.escape = false;
+        else if (c === 92) this.escape = true;
+        else if (c === 34) this.inString = false;
+        continue;
+      }
+      if (c === 34) this.inString = true;
+      else if (c === 123 || c === 91) {
+        this.depth++;
+        if (this.depth === 2) {
+          start = i;
+          this.buf = "";
+        }
+      } else if (c === 125 || c === 93) {
+        if (this.depth === 2) {
+          out.push(this.buf + chunk.slice(start < 0 ? 0 : start, i + 1));
+          this.buf = "";
+          start = -1;
+        }
+        this.depth--;
+      }
+    }
+    if (this.depth >= 2) this.buf += chunk.slice(start < 0 ? 0 : start);
+    return out;
+  }
+}
+
 /** The ISRCTN API query (its own search syntax): condition, optional terms, recruitment countries. */
 export function isrctnQuery(q: SiteQuery): string {
   const clean = (s: string) => s.replace(/["\\]/g, " ").replace(/\s+/g, " ").trim();
@@ -1315,7 +1629,7 @@ export function shortlistChanges(entries: SiteSnapshot[], sites: Site[]): EntryC
     }
     const before = new Set(e.studyKeys);
     const now = new Set(s.studies.map((x) => x.key));
-    const added = s.studies.filter((x) => !before.has(x.key)).map((x) => ({ key: x.key, title: x.title, start: x.start, links: studyLinks(x) }));
+    const added = s.studies.filter((x) => !before.has(x.key)).map((x) => ({ key: x.key, title: shownTitle(x), start: x.start, links: studyLinks(x) }));
     const removed = e.studyKeys.filter((k) => !now.has(k));
     const papersNow = s.papers ?? null;
     const papersChanged = e.papers !== null && papersNow !== null && e.papers !== papersNow;
@@ -1473,7 +1787,7 @@ export function studyRows(studies: RegStudy[], countries: string[]): StudyRow[] 
       return {
         key: st.key,
         links: studyLinks(st),
-        title: st.title,
+        title: shownTitle(st),
         type: st.type,
         phase: st.phase,
         status: st.status,

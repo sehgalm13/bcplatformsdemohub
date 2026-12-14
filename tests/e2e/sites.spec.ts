@@ -20,7 +20,8 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   // Both registries by default: 3 ClinicalTrials.gov studies and 2 CTIS trials, one of them the same study.
   await expect(page.getByTestId("si-studies")).toHaveText("4");
   // ISRCTN's one fictional record carries NCT90000002, so it joins that study: still 4 studies.
-  await expect(page.getByTestId("si-summary")).toContainText("(3 ClinicalTrials.gov, 2 CTIS, 1 ISRCTN; 1 in more than one)");
+  // DRKS is matched by the tool itself; none of its fictional records is about lung cancer.
+  await expect(page.getByTestId("si-summary")).toContainText("(3 ClinicalTrials.gov, 2 CTIS, 1 ISRCTN, 0 DRKS; 1 in more than one)");
   await expect(page.getByTestId("si-sites")).toHaveText("4");
   await expect(page.getByTestId("si-unnamed-count")).toHaveText("2");
   const rows = page.getByTestId("si-row");
@@ -91,12 +92,13 @@ test("Site Intelligence CSV states the source and has every site; bad input is r
   expect(lines[0]).toContain("Source: ClinicalTrials.gov");
   expect(lines[1]).toContain("European Medicines Agency");
   expect(lines[2]).toContain("ISRCTN registry");
-  expect(lines[3]).toContain("ROR (Research Organization Registry)");
-  expect(lines[4]).toContain("Data from Wikidata (wikidata.org), CC0");
-  expect(lines[5]).toContain("Data from OpenAlex (openalex.org), CC0");
-  expect(lines[9]).toMatch(/^Institution,.*Beds \(Wikidata\).*Real-world papers.*ISRCTN numbers/);
+  expect(lines[3]).toContain("DRKS, the German Clinical Trials Register");
+  expect(lines[4]).toContain("ROR (Research Organization Registry)");
+  expect(lines[5]).toContain("Data from Wikidata (wikidata.org), CC0");
+  expect(lines[6]).toContain("Data from OpenAlex (openalex.org), CC0");
+  expect(lines[10]).toMatch(/^Institution,.*Beds \(Wikidata\).*Real-world papers.*ISRCTN numbers,DRKS numbers/);
   expect(lines.join("\n")).toContain("university hospital,1234,2022");
-  expect(lines).toHaveLength(10 + 4);
+  expect(lines).toHaveLength(11 + 4);
   expect(lines.join("\n")).not.toContain("investigator@example.org");
 
   // One registry only, and CTIS skipped for observational-only searches.
@@ -200,4 +202,51 @@ test("a topic narrows the search to studies about it; sponsor and study views of
   const lines = (await csv.text()).trim().split("\n");
   expect(lines.find((l) => l.startsWith("Sponsor,"))).toBeTruthy();
   expect(lines.filter((l) => !l.startsWith("#") && !l.startsWith("\ufeff#"))).toHaveLength(4);
+});
+
+test("DRKS studies join the search: titles of older entries are not shown, contacts are never read", async ({ page }) => {
+  await signIn(page);
+  // The other registries' fixtures ignore the condition; DRKS is matched here, and its fictional records are about asthma.
+  await page.goto("/sites?condition=asthma&countries=Germany&countries=France&status=any");
+  // 3 ClinicalTrials.gov + 2 CTIS (+ the ISRCTN record, which joins NCT90000002) + 4 DRKS, one of them NCT90000003: 7 studies.
+  await expect(page.getByTestId("si-summary")).toContainText("(3 ClinicalTrials.gov, 2 CTIS, 1 ISRCTN, 4 DRKS; 2 in more than one)");
+  await expect(page.getByTestId("si-studies")).toHaveText("7");
+  const rows = page.getByTestId("si-row");
+  // A practice only DRKS lists becomes a new row; its older entry shows its number and a link, not its title.
+  const praxis = rows.filter({ hasText: "Lungenpraxis Musterburg" });
+  await expect(praxis).toContainText("DRKS");
+  await praxis.locator("summary").click();
+  await expect(praxis.getByRole("link", { name: "DRKS00090002" })).toHaveAttribute("href", "https://drks.de/search/en/trial/DRKS00090002");
+  await expect(praxis).toContainText("Title not shown (DRKS entry from before 2025");
+  await expect(page.locator("main")).not.toContainText("hidden title");
+  await expect(page.getByTestId("si-drks-titles")).toContainText("may be subject to copyright");
+  // A CC BY entry shows its title; the multi-country study's Neustadt institute is placed in Germany (its city is in a German DRKS study).
+  const neu = rows.filter({ hasText: "Klinikum Neustadt" });
+  await expect(neu.locator("td").nth(3)).toHaveText("3");
+  await neu.locator("summary").click();
+  await expect(neu).toContainText("Fictional asthma registry at Neustadt");
+  await expect(neu).toContainText("status of the study: recruiting ongoing");
+  // The Vienna institute of the two-country study has no country in DRKS and is left out, with a note.
+  await expect(page.getByTestId("si-drks-unplaced")).toContainText("1 institute record");
+  await expect(page.getByTestId("si-table")).not.toContainText("Klinik Beispiel Wien");
+  // DRKS's study that records NCT90000003 joins that ClinicalTrials.gov study.
+  const uni = rows.filter({ hasText: "Beispielstadt" });
+  await uni.locator("summary").click();
+  await expect(uni.getByRole("link", { name: "DRKS00090003" })).toBeVisible();
+  // Contact people in DRKS records are never read; summaries are never read.
+  await expect(page.locator("main")).not.toContainText("Musterfrau");
+  await expect(page.locator("main")).not.toContainText("example.org");
+  await expect(page.locator("main")).not.toContainText("never read");
+  await expect(page.getByTestId("si-attribution")).toContainText("DRKS, the German Clinical Trials Register (drks.de, run by BfArM)");
+  await expect(page.getByTestId("si-attribution")).toContainText("CC BY 4.0");
+  // The studies view and its CSV hide the older title too.
+  await page.goto("/sites?condition=asthma&countries=Germany&countries=France&status=any&view=studies");
+  await expect(page.getByTestId("si-study-row").filter({ hasText: "DRKS00090002" })).toContainText("Title not shown");
+  const csv = await (await page.request.get("/sites/export?condition=asthma&countries=Germany&countries=France&status=any&view=studies")).text();
+  expect(csv).toContain("DRKS00090002");
+  expect(csv).not.toContain("hidden title");
+  expect(csv).not.toContain("Musterfrau");
+  // DRKS alone.
+  await page.goto("/sites?condition=asthma&countries=Germany&registries=drks");
+  await expect(page.getByTestId("si-studies")).toHaveText("4");
 });

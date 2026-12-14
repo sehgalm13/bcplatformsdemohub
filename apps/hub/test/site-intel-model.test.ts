@@ -87,7 +87,7 @@ test("parseSiteQuery validates input", () => {
   const q = parseSiteQuery({ condition: "lung cancer", countries: "Germany,France", types: "observational", status: "active", since: "2015" })!;
   assert.deepEqual(q.countries, ["Germany", "France"]);
   assert.deepEqual(q.types, ["OBSERVATIONAL"]);
-  assert.deepEqual(q.registries, ["ctgov", "ctis", "isrctn"]); // none chosen: all
+  assert.deepEqual(q.registries, ["ctgov", "ctis", "isrctn", "drks"]); // none chosen: all
   assert.deepEqual(parseSiteQuery({ condition: "lung cancer", registries: "ctis" })!.registries, ["ctis"]);
   assert.throws(() => parseSiteQuery({ condition: "lung cancer", registries: "who" }), SiteQueryError);
   assert.throws(() => parseSiteQuery({ condition: "lung cancer", countries: "Atlantis" }), SiteQueryError);
@@ -647,4 +647,130 @@ test("mergeByRor keeps the alias name when a ROR-matched row joins an alias row"
   assert.equal(merged.sites[0].name, "Beispiel-Universitätsklinikum");
   assert.equal(merged.sites[0].studies.length, 3);
   assert.equal(merged.sites[0].ror?.score, 1);
+});
+
+import {
+  allWordsIn,
+  compactDrks,
+  conditionIcd,
+  drksMatches,
+  fromDrks,
+  JsonArraySplitter,
+  placeDrksSites,
+  secondaryRegistryIds,
+  shownTitle,
+  studyRows,
+  type DrksRaw,
+} from "../src/lib/site-intel-model";
+
+// A fictional DRKS export record (raw shape), with contact people that must never be read.
+const drksRaw = (o: Partial<{ id: string; title: string; reg: string; upd: string; type: string; status: string; start: string; countries: string[]; institutes: { name: string; city: string }[]; nct: string; icd: string }> = {}): DrksRaw => ({
+  drksId: o.id ?? "DRKS00090001",
+  registrationDrks: o.reg ?? "2025-03-01",
+  lastUpdate: o.upd ?? "2025-03-01",
+  trialDescriptions: [
+    { idLocale: { locale: "de" }, title: "Fiktive Studie" },
+    { idLocale: { locale: "en" }, title: o.title ?? "Fictional real-world study in lung cancer" },
+  ],
+  studyCharacteristic: { type: o.type ?? "NON_INTERVENTIONAL", phase: null },
+  studiedHealthConditions: [{ code: o.icd ?? "C34.9", studiedHealthConditionDescriptions: [{ idLocale: { locale: "en" }, comment: null }] }],
+  recruitment: {
+    institutes: o.institutes ?? [{ name: "Klinik Beispiel", city: "Musterstadt" }],
+    countries: (o.countries ?? ["DE"]).map((code) => ({ idCountry: { code } })),
+    status: o.status ?? "RECRUITING",
+    actualStartDate: o.start ?? "2025-04-01",
+    scheduledStartDate: null,
+  },
+  secondaryIds: { otherPrimaryRegisterId: o.nct ?? null },
+  otherSecondaryIds: [],
+  trialContacts: [
+    { idContactIdType: { type: "PRIMARY_SPONSOR" }, contact: { affiliation: "Beispiel University", firstName: "Erika", lastName: "Musterfrau", email: "erika@example.org" } as never },
+    { idContactIdType: { type: "SCIENTIFIC_QUERIES" }, contact: { affiliation: "Other Org", firstName: "Max", email: "max@example.org" } as never },
+  ],
+});
+
+test("compactDrks keeps ids, title, design, status, sponsor organisation and institutes; never contact people", () => {
+  const r = compactDrks(drksRaw({ nct: "nct90000009" }))!;
+  assert.equal(r.id, "DRKS00090001");
+  assert.equal(r.nct, "NCT90000009");
+  assert.equal(r.title, "Fictional real-world study in lung cancer");
+  assert.equal(r.type, "OBSERVATIONAL");
+  assert.equal(r.sponsor, "Beispiel University");
+  assert.deepEqual(r.icd, ["C34.9"]);
+  assert.deepEqual(r.countries, ["DE"]);
+  assert.equal(r.open, true);
+  const text = JSON.stringify(r);
+  for (const leaked of ["Musterfrau", "Erika", "example.org", "Other Org", "Max"]) assert.ok(!text.includes(leaked), leaked);
+  // CC BY from 2025: an old entry updated in 2025 is open; one registered and last updated before 2025 is not.
+  assert.equal(compactDrks(drksRaw({ reg: "2019-01-01", upd: "2025-01-02" }))!.open, true);
+  assert.equal(compactDrks(drksRaw({ reg: "2019-01-01", upd: "2024-12-31" }))!.open, false);
+  assert.equal(compactDrks({ drksId: "not-an-id" }), null);
+});
+
+test("drksMatches reads the condition from the English title or the ICD-10 category, and the other choices", () => {
+  const q = (extra: Record<string, string> = {}) => parseSiteQuery({ condition: "lung cancer", countries: "Germany", ...extra })!;
+  const base = compactDrks(drksRaw())!;
+  assert.ok(drksMatches(base, q()));
+  // "cancer" also as carcinoma; acronyms spelled out; or only the ICD-10 code.
+  assert.ok(drksMatches(compactDrks(drksRaw({ title: "Outcomes in bronchial carcinoma of the lung", icd: "Z00" }))!, q()));
+  assert.ok(drksMatches(compactDrks(drksRaw({ title: "Registry of NSCLC patients", icd: "Z00" }))!, q({ condition: "non-small cell lung cancer" })));
+  assert.ok(drksMatches(compactDrks(drksRaw({ title: "A study of patients", icd: "C34.1" }))!, q()));
+  // A subtype is not inferred from the category; another condition does not match.
+  assert.equal(drksMatches(compactDrks(drksRaw({ title: "A study of patients", icd: "C34.1" }))!, q({ condition: "small cell lung cancer" })), false);
+  assert.equal(drksMatches(compactDrks(drksRaw({ title: "Asthma registry", icd: "J45" }))!, q()), false);
+  assert.deepEqual(conditionIcd("Rheumatoid arthritis"), ["M05", "M06"]);
+  // Countries, type, status and start year.
+  assert.equal(drksMatches(base, q({ countries: "France" })), false);
+  assert.equal(drksMatches(base, q({ types: "INTERVENTIONAL" })), false);
+  assert.equal(drksMatches(compactDrks(drksRaw({ status: "COMPLETE_FOLLOW_UP_COMPLETE" }))!, q({ status: "active" })), false);
+  assert.ok(drksMatches(compactDrks(drksRaw({ status: "PENDING" }))!, q({ status: "recruiting" })));
+  assert.equal(drksMatches(base, q({ since: "2026" })), false);
+  assert.ok(allWordsIn("breast cancers", "Tumours of the breast"));
+  assert.equal(allWordsIn("lung cancer", "Lungs of runners"), false);
+});
+
+test("fromDrks hides titles of entries before 2025 and places institutes of multi-country studies by city", () => {
+  const old = fromDrks(compactDrks(drksRaw({ reg: "2019-01-01", upd: "2020-01-01" }))!);
+  assert.equal(old.titleHidden, true);
+  assert.match(shownTitle(old), /^Title not shown/);
+  assert.equal(old.sites[0].country, "Germany");
+  assert.equal(old.sites[0].status, "Recruiting ongoing");
+  assert.equal(old.sites[0].scope, "study");
+  assert.equal(fromDrks(compactDrks(drksRaw())!).titleHidden, undefined);
+  const recs = placeDrksSites([
+    compactDrks(drksRaw({ id: "DRKS00090010", institutes: [{ name: "A", city: "München" }] }))!,
+    compactDrks(drksRaw({ id: "DRKS00090011", countries: ["AT"], institutes: [{ name: "B", city: "Wien" }] }))!,
+    compactDrks(drksRaw({ id: "DRKS00090012", countries: ["DE", "AT"], institutes: [{ name: "C", city: "Munich" }, { name: "D", city: "Wien" }, { name: "E", city: "Nowhere" }] }))!,
+  ]);
+  const multi = fromDrks(recs[2]);
+  assert.deepEqual(multi.sites.map((s) => [s.name, s.country]), [["C", "Germany"], ["D", "Austria"]]);
+});
+
+test("JsonArraySplitter returns each object of a streamed array, whatever the chunk boundaries", () => {
+  const items = [{ a: 1, s: 'brace } and [bracket] and "quote"' }, { b: [1, { c: "\\\\" }] }, { d: "ünïcödé" }];
+  const text = JSON.stringify(items);
+  for (const size of [1, 3, 7, 64]) {
+    const sp = new JsonArraySplitter();
+    const out: unknown[] = [];
+    for (let i = 0; i < text.length; i += size) for (const o of sp.push(text.slice(i, i + size))) out.push(JSON.parse(o));
+    assert.deepEqual(out, items, `chunk size ${size}`);
+  }
+});
+
+test("registry numbers in ClinicalTrials.gov's secondary ids merge studies across all four registries", () => {
+  assert.deepEqual(secondaryRegistryIds(["DRKS-ID: DRKS00006283", "EU-CT No: 2022-501058-12-00"]), { drks: "DRKS00006283", euCt: "2022-501058-12-00" });
+  assert.deepEqual(secondaryRegistryIds(["DRKS ID 00003498", "ISRCTN 12345678"]), { drks: "DRKS00003498", isrctn: "ISRCTN12345678" });
+  const ct = fromCtgov({
+    protocolSection: { identificationModule: { nctId: "NCT00000301", briefTitle: "Visible title", secondaryIdInfos: [{ id: "DRKS-ID: DRKS00090001" }] }, contactsLocationsModule: { locations: [de("Klinik Beispiel")] } },
+  });
+  const dr = fromDrks(compactDrks(drksRaw({ reg: "2019-01-01", upd: "2020-01-01" }))!);
+  // Either order: one study, the visible title, both registries, sites from both.
+  for (const merged of [mergeStudies([ct], [dr]), mergeStudies([dr], [ct])]) {
+    assert.equal(merged.length, 1);
+    assert.equal(merged[0].title, "Visible title");
+    assert.equal(merged[0].titleHidden, undefined);
+    assert.deepEqual(merged[0].registries, ["ctgov", "drks"]);
+    assert.equal(merged[0].sites.length, 2);
+  }
+  assert.match(studyRows([dr], ["Germany"])[0].title, /^Title not shown/);
 });

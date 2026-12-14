@@ -1,5 +1,5 @@
 {
- "_note": "Crafted test fixture: fictional study and trial records shaped like ClinicalTrials.gov API v2, CTIS public search and ISRCTN API responses, and fictional ROR, OpenAlex and Wikidata answers. Not real data.",
+ "_note": "Crafted test fixture: fictional study and trial records shaped like ClinicalTrials.gov API v2, CTIS public search and ISRCTN API responses and DRKS export records, and fictional ROR, OpenAlex and Wikidata answers. Not real data.",
  "version": {
   "apiVersion": "2.0.5",
   "dataTimestamp": "2026-01-01T00:00:00"
@@ -451,6 +451,643 @@
    "typeLabel": {
     "value": "organization"
    }
+  }
+ ],
+ "drks": [
+  {
+   "drksId": "DRKS00090001",
+   "trialStatus": "UPDATED",
+   "registrationDrks": "2025-03-01",
+   "registrationType": "PROSPECTIVE",
+   "lastUpdate": "2025-06-01",
+   "sponsored": true,
+   "url": null,
+   "trialDescriptions": [
+    {
+     "idLocale": {
+      "locale": "de"
+     },
+     "acronym": null,
+     "title": "Fiktive Studie",
+     "summary": "Fiktive Zusammenfassung (nie gelesen)",
+     "scientificSummary": null
+    },
+    {
+     "idLocale": {
+      "locale": "en"
+     },
+     "acronym": null,
+     "title": "Fictional asthma registry at Neustadt",
+     "summary": "Fictional summary that is never read",
+     "scientificSummary": null
+    }
+   ],
+   "observationalGroups": [],
+   "trialContacts": [
+    {
+     "idContactIdType": {
+      "type": "PRIMARY_SPONSOR"
+     },
+     "otherType": null,
+     "contact": {
+      "affiliation": "Example University",
+      "city": "Beispielstadt",
+      "country": "DE",
+      "email": "sponsor-office@example.org",
+      "firstName": "Erika",
+      "lastName": "Musterfrau",
+      "phone": "+00 000 0001",
+      "streetAndNo": "Musterweg 1",
+      "title": null,
+      "url": null,
+      "zip": "00000",
+      "fax": null
+     }
+    },
+    {
+     "idContactIdType": {
+      "type": "SCIENTIFIC_QUERIES"
+     },
+     "otherType": null,
+     "contact": {
+      "affiliation": "Example University",
+      "city": "Beispielstadt",
+      "country": "DE",
+      "email": "erika.musterfrau@example.org",
+      "firstName": "Erika",
+      "lastName": "Musterfrau",
+      "phone": "+00 000 0002",
+      "streetAndNo": "Musterweg 1",
+      "title": "Dr.",
+      "url": null,
+      "zip": "00000",
+      "fax": null
+     }
+    }
+   ],
+   "materialSupports": [],
+   "studyCharacteristic": {
+    "type": "NON_INTERVENTIONAL",
+    "phase": null,
+    "purpose": null
+   },
+   "trialResults": {},
+   "secondaryIds": {
+    "otherPrimaryRegisterId": null,
+    "otherPrimaryRegisterName": null,
+    "universalTrialNumber": null,
+    "eudraCtNumber": null,
+    "eudamedNumber": null,
+    "noOtherIdentificationNumbersAvailable": true
+   },
+   "otherSecondaryIds": [],
+   "studiedHealthConditions": [
+    {
+     "type": "MAIN",
+     "catalog": "ICD10",
+     "code": "J45.9",
+     "studiedHealthConditionDescriptions": [
+      {
+       "idLocale": {
+        "locale": "en"
+       },
+       "comment": null
+      }
+     ]
+    }
+   ],
+   "recruitment": {
+    "institutes": [
+     {
+      "type": "MEDICAL_CENTER",
+      "name": "Klinikum Neustadt",
+      "city": "Neustadt"
+     }
+    ],
+    "countries": [
+     {
+      "idCountry": {
+       "code": "DE"
+      }
+     }
+    ],
+    "centricType": "MULTICENTRIC",
+    "status": "RECRUITING",
+    "actualStartDate": "2025-04-01",
+    "scheduledStartDate": null,
+    "plannedParticipants": 100
+   },
+   "ethicsCommittee": {}
+  },
+  {
+   "drksId": "DRKS00090002",
+   "trialStatus": "UPDATED",
+   "registrationDrks": "2019-05-01",
+   "registrationType": "PROSPECTIVE",
+   "lastUpdate": "2023-02-01",
+   "sponsored": true,
+   "url": null,
+   "trialDescriptions": [
+    {
+     "idLocale": {
+      "locale": "de"
+     },
+     "acronym": null,
+     "title": "Fiktive Studie",
+     "summary": "Fiktive Zusammenfassung (nie gelesen)",
+     "scientificSummary": null
+    },
+    {
+     "idLocale": {
+      "locale": "en"
+     },
+     "acronym": null,
+     "title": "Fictional asthma study with a hidden title",
+     "summary": "Fictional summary that is never read",
+     "scientificSummary": null
+    }
+   ],
+   "observationalGroups": [],
+   "trialContacts": [
+    {
+     "idContactIdType": {
+      "type": "PRIMARY_SPONSOR"
+     },
+     "otherType": null,
+     "contact": {
+      "affiliation": "Example University",
+      "city": "Beispielstadt",
+      "country": "DE",
+      "email": "sponsor-office@example.org",
+      "firstName": "Erika",
+      "lastName": "Musterfrau",
+      "phone": "+00 000 0001",
+      "streetAndNo": "Musterweg 1",
+      "title": null,
+      "url": null,
+      "zip": "00000",
+      "fax": null
+     }
+    },
+    {
+     "idContactIdType": {
+      "type": "SCIENTIFIC_QUERIES"
+     },
+     "otherType": null,
+     "contact": {
+      "affiliation": "Example University",
+      "city": "Beispielstadt",
+      "country": "DE",
+      "email": "erika.musterfrau@example.org",
+      "firstName": "Erika",
+      "lastName": "Musterfrau",
+      "phone": "+00 000 0002",
+      "streetAndNo": "Musterweg 1",
+      "title": "Dr.",
+      "url": null,
+      "zip": "00000",
+      "fax": null
+     }
+    }
+   ],
+   "materialSupports": [],
+   "studyCharacteristic": {
+    "type": "INTERVENTIONAL",
+    "phase": null,
+    "purpose": null
+   },
+   "trialResults": {},
+   "secondaryIds": {
+    "otherPrimaryRegisterId": null,
+    "otherPrimaryRegisterName": null,
+    "universalTrialNumber": null,
+    "eudraCtNumber": null,
+    "eudamedNumber": null,
+    "noOtherIdentificationNumbersAvailable": true
+   },
+   "otherSecondaryIds": [],
+   "studiedHealthConditions": [
+    {
+     "type": "MAIN",
+     "catalog": "ICD10",
+     "code": "J45.9",
+     "studiedHealthConditionDescriptions": [
+      {
+       "idLocale": {
+        "locale": "en"
+       },
+       "comment": null
+      }
+     ]
+    }
+   ],
+   "recruitment": {
+    "institutes": [
+     {
+      "type": "PRACTICE",
+      "name": "Lungenpraxis Musterburg",
+      "city": "Musterburg"
+     }
+    ],
+    "countries": [
+     {
+      "idCountry": {
+       "code": "DE"
+      }
+     }
+    ],
+    "centricType": "MULTICENTRIC",
+    "status": "COMPLETE_FOLLOW_UP_COMPLETE",
+    "actualStartDate": "2019-06-01",
+    "scheduledStartDate": null,
+    "plannedParticipants": 100
+   },
+   "ethicsCommittee": {}
+  },
+  {
+   "drksId": "DRKS00090003",
+   "trialStatus": "UPDATED",
+   "registrationDrks": "2025-02-01",
+   "registrationType": "PROSPECTIVE",
+   "lastUpdate": "2025-02-01",
+   "sponsored": true,
+   "url": null,
+   "trialDescriptions": [
+    {
+     "idLocale": {
+      "locale": "de"
+     },
+     "acronym": null,
+     "title": "Fiktive Studie",
+     "summary": "Fiktive Zusammenfassung (nie gelesen)",
+     "scientificSummary": null
+    },
+    {
+     "idLocale": {
+      "locale": "en"
+     },
+     "acronym": null,
+     "title": "Fictional asthma study also on ClinicalTrials.gov",
+     "summary": "Fictional summary that is never read",
+     "scientificSummary": null
+    }
+   ],
+   "observationalGroups": [],
+   "trialContacts": [
+    {
+     "idContactIdType": {
+      "type": "PRIMARY_SPONSOR"
+     },
+     "otherType": null,
+     "contact": {
+      "affiliation": "Example University",
+      "city": "Beispielstadt",
+      "country": "DE",
+      "email": "sponsor-office@example.org",
+      "firstName": "Erika",
+      "lastName": "Musterfrau",
+      "phone": "+00 000 0001",
+      "streetAndNo": "Musterweg 1",
+      "title": null,
+      "url": null,
+      "zip": "00000",
+      "fax": null
+     }
+    },
+    {
+     "idContactIdType": {
+      "type": "SCIENTIFIC_QUERIES"
+     },
+     "otherType": null,
+     "contact": {
+      "affiliation": "Example University",
+      "city": "Beispielstadt",
+      "country": "DE",
+      "email": "erika.musterfrau@example.org",
+      "firstName": "Erika",
+      "lastName": "Musterfrau",
+      "phone": "+00 000 0002",
+      "streetAndNo": "Musterweg 1",
+      "title": "Dr.",
+      "url": null,
+      "zip": "00000",
+      "fax": null
+     }
+    }
+   ],
+   "materialSupports": [],
+   "studyCharacteristic": {
+    "type": "INTERVENTIONAL",
+    "phase": null,
+    "purpose": null
+   },
+   "trialResults": {},
+   "secondaryIds": {
+    "otherPrimaryRegisterId": "NCT90000003",
+    "otherPrimaryRegisterName": "ClinicalTrials.gov",
+    "universalTrialNumber": null,
+    "eudraCtNumber": null,
+    "eudamedNumber": null,
+    "noOtherIdentificationNumbersAvailable": false
+   },
+   "otherSecondaryIds": [],
+   "studiedHealthConditions": [
+    {
+     "type": "MAIN",
+     "catalog": "ICD10",
+     "code": "J45.9",
+     "studiedHealthConditionDescriptions": [
+      {
+       "idLocale": {
+        "locale": "en"
+       },
+       "comment": null
+      }
+     ]
+    }
+   ],
+   "recruitment": {
+    "institutes": [
+     {
+      "type": "UNI_MEDICAL_CENTER",
+      "name": "Beispielstadt University Hospital",
+      "city": "Beispielstadt"
+     }
+    ],
+    "countries": [
+     {
+      "idCountry": {
+       "code": "DE"
+      }
+     }
+    ],
+    "centricType": "MULTICENTRIC",
+    "status": "RECRUITING",
+    "actualStartDate": "2025-03-01",
+    "scheduledStartDate": null,
+    "plannedParticipants": 100
+   },
+   "ethicsCommittee": {}
+  },
+  {
+   "drksId": "DRKS00090004",
+   "trialStatus": "UPDATED",
+   "registrationDrks": "2025-05-01",
+   "registrationType": "PROSPECTIVE",
+   "lastUpdate": "2025-05-01",
+   "sponsored": true,
+   "url": null,
+   "trialDescriptions": [
+    {
+     "idLocale": {
+      "locale": "de"
+     },
+     "acronym": null,
+     "title": "Fiktive Studie",
+     "summary": "Fiktive Zusammenfassung (nie gelesen)",
+     "scientificSummary": null
+    },
+    {
+     "idLocale": {
+      "locale": "en"
+     },
+     "acronym": null,
+     "title": "Fictional asthma study in two countries",
+     "summary": "Fictional summary that is never read",
+     "scientificSummary": null
+    }
+   ],
+   "observationalGroups": [],
+   "trialContacts": [
+    {
+     "idContactIdType": {
+      "type": "PRIMARY_SPONSOR"
+     },
+     "otherType": null,
+     "contact": {
+      "affiliation": "Example University",
+      "city": "Beispielstadt",
+      "country": "DE",
+      "email": "sponsor-office@example.org",
+      "firstName": "Erika",
+      "lastName": "Musterfrau",
+      "phone": "+00 000 0001",
+      "streetAndNo": "Musterweg 1",
+      "title": null,
+      "url": null,
+      "zip": "00000",
+      "fax": null
+     }
+    },
+    {
+     "idContactIdType": {
+      "type": "SCIENTIFIC_QUERIES"
+     },
+     "otherType": null,
+     "contact": {
+      "affiliation": "Example University",
+      "city": "Beispielstadt",
+      "country": "DE",
+      "email": "erika.musterfrau@example.org",
+      "firstName": "Erika",
+      "lastName": "Musterfrau",
+      "phone": "+00 000 0002",
+      "streetAndNo": "Musterweg 1",
+      "title": "Dr.",
+      "url": null,
+      "zip": "00000",
+      "fax": null
+     }
+    }
+   ],
+   "materialSupports": [],
+   "studyCharacteristic": {
+    "type": "NON_INTERVENTIONAL",
+    "phase": null,
+    "purpose": null
+   },
+   "trialResults": {},
+   "secondaryIds": {
+    "otherPrimaryRegisterId": null,
+    "otherPrimaryRegisterName": null,
+    "universalTrialNumber": null,
+    "eudraCtNumber": null,
+    "eudamedNumber": null,
+    "noOtherIdentificationNumbersAvailable": true
+   },
+   "otherSecondaryIds": [],
+   "studiedHealthConditions": [
+    {
+     "type": "MAIN",
+     "catalog": "ICD10",
+     "code": "J45.9",
+     "studiedHealthConditionDescriptions": [
+      {
+       "idLocale": {
+        "locale": "en"
+       },
+       "comment": null
+      }
+     ]
+    }
+   ],
+   "recruitment": {
+    "institutes": [
+     {
+      "type": "MEDICAL_CENTER",
+      "name": "Klinikum Neustadt",
+      "city": "Neustadt"
+     },
+     {
+      "type": "MEDICAL_CENTER",
+      "name": "Klinik Beispiel Wien",
+      "city": "Wien"
+     }
+    ],
+    "countries": [
+     {
+      "idCountry": {
+       "code": "DE"
+      }
+     },
+     {
+      "idCountry": {
+       "code": "AT"
+      }
+     }
+    ],
+    "centricType": "MULTICENTRIC",
+    "status": "PENDING",
+    "actualStartDate": "2026-01-01",
+    "scheduledStartDate": null,
+    "plannedParticipants": 100
+   },
+   "ethicsCommittee": {}
+  },
+  {
+   "drksId": "DRKS00090005",
+   "trialStatus": "UPDATED",
+   "registrationDrks": "2025-05-01",
+   "registrationType": "PROSPECTIVE",
+   "lastUpdate": "2025-05-01",
+   "sponsored": true,
+   "url": null,
+   "trialDescriptions": [
+    {
+     "idLocale": {
+      "locale": "de"
+     },
+     "acronym": null,
+     "title": "Fiktive Studie",
+     "summary": "Fiktive Zusammenfassung (nie gelesen)",
+     "scientificSummary": null
+    },
+    {
+     "idLocale": {
+      "locale": "en"
+     },
+     "acronym": null,
+     "title": "Fictional diabetes study",
+     "summary": "Fictional summary that is never read",
+     "scientificSummary": null
+    }
+   ],
+   "observationalGroups": [],
+   "trialContacts": [
+    {
+     "idContactIdType": {
+      "type": "PRIMARY_SPONSOR"
+     },
+     "otherType": null,
+     "contact": {
+      "affiliation": "Example University",
+      "city": "Beispielstadt",
+      "country": "DE",
+      "email": "sponsor-office@example.org",
+      "firstName": "Erika",
+      "lastName": "Musterfrau",
+      "phone": "+00 000 0001",
+      "streetAndNo": "Musterweg 1",
+      "title": null,
+      "url": null,
+      "zip": "00000",
+      "fax": null
+     }
+    },
+    {
+     "idContactIdType": {
+      "type": "SCIENTIFIC_QUERIES"
+     },
+     "otherType": null,
+     "contact": {
+      "affiliation": "Example University",
+      "city": "Beispielstadt",
+      "country": "DE",
+      "email": "erika.musterfrau@example.org",
+      "firstName": "Erika",
+      "lastName": "Musterfrau",
+      "phone": "+00 000 0002",
+      "streetAndNo": "Musterweg 1",
+      "title": "Dr.",
+      "url": null,
+      "zip": "00000",
+      "fax": null
+     }
+    }
+   ],
+   "materialSupports": [],
+   "studyCharacteristic": {
+    "type": "NON_INTERVENTIONAL",
+    "phase": null,
+    "purpose": null
+   },
+   "trialResults": {},
+   "secondaryIds": {
+    "otherPrimaryRegisterId": null,
+    "otherPrimaryRegisterName": null,
+    "universalTrialNumber": null,
+    "eudraCtNumber": null,
+    "eudamedNumber": null,
+    "noOtherIdentificationNumbersAvailable": true
+   },
+   "otherSecondaryIds": [],
+   "studiedHealthConditions": [
+    {
+     "type": "MAIN",
+     "catalog": "ICD10",
+     "code": "E11.9",
+     "studiedHealthConditionDescriptions": [
+      {
+       "idLocale": {
+        "locale": "en"
+       },
+       "comment": null
+      }
+     ]
+    }
+   ],
+   "recruitment": {
+    "institutes": [
+     {
+      "type": "MEDICAL_CENTER",
+      "name": "Klinikum Neustadt",
+      "city": "Neustadt"
+     }
+    ],
+    "countries": [
+     {
+      "idCountry": {
+       "code": "DE"
+      }
+     }
+    ],
+    "centricType": "MULTICENTRIC",
+    "status": "RECRUITING",
+    "actualStartDate": "2025-06-01",
+    "scheduledStartDate": null,
+    "plannedParticipants": 100
+   },
+   "ethicsCommittee": {}
   }
  ]
 }

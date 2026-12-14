@@ -313,3 +313,12 @@ model SiteShortlistEntry {
   @@unique([shortlistId, siteKey])
 }
 
+
+/// A compact copy of a public registry's bulk export for Site Intelligence (DRKS has no search API):
+/// gzipped JSON of the fields the tool reads, refreshed daily. Public study data, no contact people.
+model RegistrySnapshot {
+  source    String   @id
+  fetchedAt DateTime
+  records   Int
+  data      Bytes
+}

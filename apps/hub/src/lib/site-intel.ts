@@ -1,6 +1,7 @@
 import "server-only";
 import { CtgovError, searchStudies, type CtFetch } from "./ctgov";
 import { CtisError, searchCtis, type CtisFetch } from "./ctis";
+import { DrksError, DrksLoading, searchDrks, type DrksFetch } from "./drks";
 import { IsrctnError, searchIsrctn, type IsrctnFetch } from "./isrctn";
 import { withPapers, type PapersInfo } from "./openalex";
 import { withRor, type RorInfo } from "./ror";
@@ -16,9 +17,10 @@ export interface RegistriesFetch {
   ctgov?: CtFetch;
   ctis?: CtisFetch;
   isrctn?: IsrctnFetch;
+  drks?: DrksFetch;
   /** Why a chosen registry was not searched, or why it failed. */
   notes: { registry: Registry; kind: "skipped" | "error"; message: string }[];
-  /** Studies found in more than one registry (matched by NCT number). */
+  /** Studies found in more than one registry (matched by a registry number one of them records). */
   inSeveral: number;
   retrievedAt: string;
 }
@@ -34,27 +36,33 @@ export async function searchRegistries(q: SiteQuery, opts: { refresh?: boolean }
     useCtis = false;
     notes.push({ registry: "ctis", kind: "skipped", message: "CTIS was not searched: it covers trials in the EU and EEA, and none of the selected countries is there." });
   }
-  const [ctgov, ctis, isrctn] = await Promise.allSettled([
+  const [ctgov, ctis, isrctn, drks] = await Promise.allSettled([
     q.registries.includes("ctgov") ? searchStudies(q, opts) : Promise.resolve(undefined),
     useCtis ? searchCtis(q, opts) : Promise.resolve(undefined),
     q.registries.includes("isrctn") ? searchIsrctn(q, opts) : Promise.resolve(undefined),
+    q.registries.includes("drks") ? searchDrks(q, opts) : Promise.resolve(undefined),
   ]);
   const fail = (registry: Registry, r: PromiseRejectedResult) => {
-    if (r.reason instanceof CtgovError || r.reason instanceof CtisError || r.reason instanceof IsrctnError) notes.push({ registry, kind: "error", message: r.reason.message });
+    if (r.reason instanceof DrksLoading) notes.push({ registry, kind: "skipped", message: r.reason.message });
+    else if (r.reason instanceof CtgovError || r.reason instanceof CtisError || r.reason instanceof IsrctnError || r.reason instanceof DrksError)
+      notes.push({ registry, kind: "error", message: r.reason.message });
     else throw r.reason;
   };
   if (ctgov.status === "rejected") fail("ctgov", ctgov);
   if (ctis.status === "rejected") fail("ctis", ctis);
   if (isrctn.status === "rejected") fail("isrctn", isrctn);
+  if (drks.status === "rejected") fail("drks", drks);
   const g = ctgov.status === "fulfilled" ? ctgov.value : undefined;
   const c = ctis.status === "fulfilled" ? ctis.value : undefined;
   const i = isrctn.status === "fulfilled" ? isrctn.value : undefined;
-  const merged = mergeStudies((g?.studies ?? []).map(fromCtgov), c?.studies ?? [], i?.studies ?? []);
+  const d = drks.status === "fulfilled" ? drks.value : undefined;
+  const merged = mergeStudies((g?.studies ?? []).map(fromCtgov), c?.studies ?? [], i?.studies ?? [], d?.studies ?? []);
   return {
     studies: merged,
     ctgov: g,
     ctis: c,
     isrctn: i,
+    drks: d,
     notes,
     inSeveral: merged.filter((s) => s.registries.length > 1).length,
     retrievedAt: new Date().toISOString(),
@@ -78,6 +86,11 @@ export function sourceLines(f: RegistriesFetch): string[] {
     ...(f.isrctn
       ? [
           `ISRCTN registry, www.isrctn.com (study metadata). Obtained from the ISRCTN registry: ${fmt(f.isrctn.retrievedAt)}${f.isrctn.fixture ? " (test fixture, not live data)" : ""}.`,
+        ]
+      : []),
+    ...(f.drks
+      ? [
+          `DRKS, the German Clinical Trials Register (drks.de, run by BfArM). Data obtained from DRKS: ${fmt(f.drks.retrievedAt)}${f.drks.fixture ? " (test fixture, not live data)" : ""}. Entries registered or updated from 2025 are licensed CC BY 4.0; titles of older entries are not shown (they may be subject to copyright).`,
         ]
       : []),
   ];
