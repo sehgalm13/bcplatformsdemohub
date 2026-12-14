@@ -382,6 +382,48 @@ test("EHDEN data partners: the list by country, and a badge where a row's ROR or
   await expect(page.getByTestId("hdr-row").first().getByTestId("si-ehden")).toBeVisible();
 });
 
+test("the French national metadata catalogue: French spellings, holders never a person, contacts never shown", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites?mode=rwd&condition=lung+cancer");
+  await page.getByTestId("rwd-catalogues").getByRole("link", { name: /French national catalogue/ }).click();
+  await page.waitForURL(/cat=hdhfr/);
+  await expect(page.getByTestId("hdh-data-note")).toContainText("read on 12 December 2026 (3 datasets)");
+  await page.getByRole("button", { name: "Find datasets" }).click();
+  await expect(page.getByTestId("hdh-french")).toContainText('"cancer poumon", "cancer bronchique"');
+  await expect(page.getByTestId("hdh-count")).toHaveText("2");
+  await expect(page.getByTestId("hdh-named-count")).toHaveText("1");
+  const rows = page.getByTestId("hdh-row");
+  // A French-only title is found through the French spelling; a warehouse mentions it only in its description.
+  await expect(rows.first()).toContainText("Cohorte des cancers du poumon");
+  await expect(rows.first().getByTestId("hdh-match")).toHaveText("Names it");
+  await expect(rows.first().getByTestId("hdh-pds")).toBeVisible();
+  await expect(rows.first()).toContainText("Hôpital Universitaire Exemple (fictif)");
+  await expect(rows.first().getByTestId("hdh-ror")).toContainText("University Hospital Beispielstadt (fictional)");
+  await expect(rows.first().getByTestId("hdh-pop-cell")).toContainText("3,200 individuals");
+  await expect(rows.first().getByRole("link", { name: /Cohorte des cancers du poumon/ })).toHaveAttribute("href", "https://catalogue-metadonnees.health-data-hub.fr/datasets/fx-1");
+  await expect(rows.nth(1).getByTestId("hdh-match")).toHaveText("In description");
+  // The holder is the publisher, never the person named as creator.
+  await expect(rows.nth(1)).toContainText("Groupe Hospitalier Exemple (fictif)");
+  await expect(page.locator("main")).not.toContainText(/Jean Exemple|jean\.exemple|example\.org/);
+  await expect(page.getByTestId("hdh-attribution")).toContainText("Health Data Hub, Catalogue national de métadonnées");
+  await expect(page.getByTestId("hdh-attribution")).toContainText("https://catalogue-metadonnees.health-data-hub.fr/");
+  // Stroke through "AVC"; a person with a title is not shown as the holder.
+  await page.goto("/sites?mode=rwd&cat=hdhfr&go=1&condition=stroke");
+  await expect(page.getByTestId("hdh-count")).toHaveText("1");
+  await expect(page.getByTestId("hdh-table")).toContainText("CHU Exemple (fictif)");
+  await expect(page.getByTestId("hdh-table")).not.toContainText("Pr Exemple");
+  await page.goto("/sites?mode=rwd&cat=hdhfr&go=1&condition=lung+cancer&desc=0");
+  await expect(page.getByTestId("hdh-count")).toHaveText("1");
+  const csv = await (await page.request.get("/sites/export?mode=rwd&cat=hdhfr&condition=lung+cancer")).text();
+  expect(csv).toContain("Source: Health Data Hub, Catalogue national de métadonnées");
+  expect(csv).toContain("also in French: cancer poumon");
+  expect(csv).not.toMatch(/Jean Exemple|example\.org|Pr Exemple/);
+  // Registry mode links an institution to its datasets in the catalogue.
+  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&status=any");
+  const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
+  await expect(uni.getByTestId("si-hdh-xref")).toContainText("holds 1 dataset in the French national catalogue");
+});
+
 test("admins load the EMA catalogue's own export; presenters do not see the upload", async ({ page }) => {
   await signIn(page);
   await page.goto("/sites?mode=rwd");

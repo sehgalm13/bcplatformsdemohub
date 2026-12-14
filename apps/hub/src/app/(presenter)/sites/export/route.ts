@@ -4,6 +4,8 @@ import { parseRwdQuery, rwdCsv, RwdQueryError } from "@/lib/rwd-model";
 import { HDR_SOURCE_LINE, searchHdr } from "@/lib/hdruk";
 import { hdrCsv, HdrQueryError, parseHdrQuery } from "@/lib/hdruk-model";
 import { EHDEN_SOURCE_LINE, searchEhden } from "@/lib/ehden";
+import { HDH_SOURCE_LINE, searchHdh } from "@/lib/hdhfr";
+import { hdhCsv, HdhQueryError, parseHdhQuery, frenchTerms } from "@/lib/hdhfr-model";
 import { ehdenCsv, EhdenQueryError, parseEhdenQuery } from "@/lib/ehden-model";
 import { runSiteSearch, siteTopicGroups, siteTopicList, sourceLines } from "@/lib/site-intel";
 import { siteTopicsByGroup, sponsorRows, studyRows, topicMatcher, viewCsv, RWE_TERMS, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "@/lib/site-intel-model";
@@ -16,7 +18,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const sp: Record<string, string[]> = {};
   for (const [k, v] of url.searchParams) (sp[k] ??= []).push(v);
-  if (sp.mode?.[0] === "rwd") return sp.cat?.[0] === "hdruk" ? hdrExport(sp) : sp.cat?.[0] === "ehden" ? ehdenExport(sp) : rwdExport(sp);
+  if (sp.mode?.[0] === "rwd") return sp.cat?.[0] === "hdruk" ? hdrExport(sp) : sp.cat?.[0] === "ehden" ? ehdenExport(sp) : sp.cat?.[0] === "hdhfr" ? hdhExport(sp) : rwdExport(sp);
   try {
     const q = parseSiteQuery(sp);
     if (!q) return new Response("A condition is required", { status: 400 });
@@ -163,6 +165,37 @@ async function ehdenExport(sp: Record<string, string[]>): Promise<Response> {
     });
   } catch (e) {
     if (e instanceof EhdenQueryError) return new Response(e.message, { status: 400 });
+    throw e;
+  }
+}
+
+/** The French national catalogue's datasets of an RWD-mode search as CSV. */
+async function hdhExport(sp: Record<string, string[]>): Promise<Response> {
+  try {
+    const q = parseHdhQuery(sp);
+    const f = await searchHdh(q);
+    if (!f.readAt) return new Response(f.loading ?? "The French national catalogue has not been read yet", { status: 503 });
+    const fr = q.condition ? frenchTerms(q.condition).map((t) => t.join(" ")) : [];
+    const query = [
+      q.condition ? `condition "${q.condition}"${fr.length ? ` (also in French: ${fr.join("; ")})` : " (no French spellings known)"}` : "any condition",
+      q.condition ? (q.description ? "datasets that mention it only in their description included" : "named in title, acronym or keywords only") : "",
+      q.minIndividuals !== null ? `individuals at least ${q.minIndividuals}` : "",
+      q.pds ? "made available via the Health Data Hub only" : "",
+      q.holder ? `data holder ${q.holder}` : "",
+      `from the copy read on ${f.readAt.slice(0, 10)} (${f.read} datasets)`,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    const slug = (q.condition || "all").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+    return new Response("\ufeff" + hdhCsv(f.rows, { query, source: HDH_SOURCE_LINE(f.readAt, f.fixture) }), {
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="hdh-fr-datasets-${slug || "all"}.csv"`,
+        "cache-control": "private, no-store",
+      },
+    });
+  } catch (e) {
+    if (e instanceof HdhQueryError) return new Response(e.message, { status: 400 });
     throw e;
   }
 }

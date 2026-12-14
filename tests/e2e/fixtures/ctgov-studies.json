@@ -1470,5 +1470,212 @@
     "score": 1
    }
   }
+ },
+ "hdhfr": {
+  "_note": "Fictional records in the shape of the French national metadata catalogue's full public records, with contacts that must never appear.",
+  "readAt": "2026-12-12T06:00:00.000Z",
+  "records": [
+   {
+    "id": "fx-1",
+    "titles": [
+     {
+      "content": "Cohorte des cancers du poumon de l'Hôpital Exemple (fictive)",
+      "language": "fr"
+     }
+    ],
+    "acronym": [],
+    "description": [
+     {
+      "content": "Patients suivis pour un cancer bronchique.",
+      "language": "fr"
+     }
+    ],
+    "keywords": [],
+    "population_coverage": "Adultes (contact: jean.exemple@example.org)",
+    "geographic_coverage": [
+     "http://data.europa.eu/nuts/code/FR"
+    ],
+    "temporal_coverage": {
+     "period_of_time_start_date": "2014-01-01",
+     "period_of_time_end_date": null
+    },
+    "frequency_of_update": null,
+    "number_of_records": null,
+    "effectif": 3200,
+    "minimum_age": 18,
+    "maximum_age": null,
+    "access_rights": "http://publications.europa.eu/resource/authority/access-right/SENSITIVE",
+    "primary_identifier": "https://catalogue-metadonnees.health-data-hub.fr/datasets/fx-1",
+    "creator": {
+     "name": "Hôpital Universitaire Exemple (fictif)",
+     "website": "https://hopital-exemple.example",
+     "email": "jean.exemple@example.org"
+    },
+    "publisher": {
+     "name": "Health Data Hub",
+     "website": "https://health-data-hub.fr/",
+     "email": "contact@example.org"
+    },
+    "contacts": [
+     {
+      "contact_point_name": "Jean Exemple",
+      "contact_point_email": "jean.exemple@example.org"
+     }
+    ],
+    "samples": [
+     {
+      "tables": [
+       {
+        "columns": [
+         1,
+         2,
+         3,
+         4,
+         5
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "fx-2",
+    "titles": [
+     {
+      "content": "Example Health Data Warehouse (fictional)",
+      "language": "en"
+     },
+     {
+      "content": "Entrepôt de données de santé Exemple (fictif)",
+      "language": "fr"
+     }
+    ],
+    "acronym": [],
+    "description": [
+     {
+      "content": "Tous les séjours, dont les patients atteints d'un cancer du poumon.",
+      "language": "fr"
+     }
+    ],
+    "keywords": [],
+    "population_coverage": "Adultes (contact: jean.exemple@example.org)",
+    "geographic_coverage": [
+     "http://data.europa.eu/nuts/code/FR"
+    ],
+    "temporal_coverage": {
+     "period_of_time_start_date": "2014-01-01",
+     "period_of_time_end_date": null
+    },
+    "frequency_of_update": null,
+    "number_of_records": null,
+    "effectif": 900000,
+    "minimum_age": 18,
+    "maximum_age": null,
+    "access_rights": "http://publications.europa.eu/resource/authority/access-right/SENSITIVE",
+    "primary_identifier": "https://catalogue-metadonnees.health-data-hub.fr/datasets/fx-2",
+    "creator": {
+     "name": "Jean Exemple",
+     "website": "https://hopital-exemple.example",
+     "email": "jean.exemple@example.org"
+    },
+    "publisher": {
+     "name": "Groupe Hospitalier Exemple (fictif)",
+     "website": "https://health-data-hub.fr/",
+     "email": "contact@example.org"
+    },
+    "contacts": [
+     {
+      "contact_point_name": "Jean Exemple",
+      "contact_point_email": "jean.exemple@example.org"
+     }
+    ],
+    "samples": [
+     {
+      "tables": [
+       {
+        "columns": [
+         1,
+         2,
+         3,
+         4,
+         5
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "fx-3",
+    "titles": [
+     {
+      "content": "Registre des AVC Exemple (fictif)",
+      "language": "fr"
+     }
+    ],
+    "acronym": [],
+    "description": [
+     {
+      "content": "Accidents vasculaires cérébraux.",
+      "language": "fr"
+     }
+    ],
+    "keywords": [],
+    "population_coverage": "Adultes (contact: jean.exemple@example.org)",
+    "geographic_coverage": [
+     "http://data.europa.eu/nuts/code/FR"
+    ],
+    "temporal_coverage": {
+     "period_of_time_start_date": "2014-01-01",
+     "period_of_time_end_date": null
+    },
+    "frequency_of_update": null,
+    "number_of_records": null,
+    "effectif": 14000,
+    "minimum_age": 18,
+    "maximum_age": null,
+    "access_rights": "http://publications.europa.eu/resource/authority/access-right/SENSITIVE",
+    "primary_identifier": "https://catalogue-metadonnees.health-data-hub.fr/datasets/fx-3",
+    "creator": {
+     "name": "Pr Exemple",
+     "website": "https://hopital-exemple.example",
+     "email": "jean.exemple@example.org"
+    },
+    "publisher": {
+     "name": "CHU Exemple (fictif)",
+     "website": "https://health-data-hub.fr/",
+     "email": "contact@example.org"
+    },
+    "contacts": [
+     {
+      "contact_point_name": "Jean Exemple",
+      "contact_point_email": "jean.exemple@example.org"
+     }
+    ],
+    "samples": [
+     {
+      "tables": [
+       {
+        "columns": [
+         1,
+         2,
+         3,
+         4,
+         5
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "ror": {
+   "h:hopital-universitaire-exemple-fictif": {
+    "id": "https://ror.org/0example01",
+    "name": "University Hospital Beispielstadt (fictional)",
+    "city": "Beispielstadt",
+    "score": 1
+   }
+  }
  }
 }
