@@ -3,6 +3,9 @@ import { EMA_SOURCE_LINE, searchRwd, uploadDate } from "@/lib/ema-rwd";
 import { COUNTRY_GROUPS } from "@/lib/site-intel-model";
 import { uploadEmaExport } from "./rwd-actions";
 import { HdrukMode } from "./HdrukMode";
+import { EhdenMode } from "./EhdenMode";
+import { EhdenBadge } from "./EhdenBadge";
+import { ehdenPartnersByRor } from "@/lib/ehden";
 import { cdmLabel, emaSourceUrl, parseRwdQuery, RwdQueryError, type RwdQuery, type RwdRow } from "@/lib/rwd-model";
 
 type Params = Record<string, string | string[] | undefined>;
@@ -27,7 +30,7 @@ function withParams(base: Params, change: Params): string {
 const EXPORT_URL = "https://catalogues.ema.europa.eu/search?f%5B0%5D=content_type%3Adarwin_data_source&f%5B1%5D=data_source_domain%3Ahuman&clean_compare=1";
 
 /** The catalogues of real-world data sources, searched one at a time (their fields differ). */
-function CatalogueTabs({ sp, cat }: { sp: Params; cat: "ema" | "hdruk" }) {
+function CatalogueTabs({ sp, cat }: { sp: Params; cat: "ema" | "hdruk" | "ehden" }) {
   const keep: Params = { mode: "rwd", condition: sp.condition };
   return (
     <nav className="si-views" aria-label="Which catalogue" data-testid="rwd-catalogues">
@@ -37,11 +40,21 @@ function CatalogueTabs({ sp, cat }: { sp: Params; cat: "ema" | "hdruk" }) {
       <Link href={`/sites?${withParams(keep, { cat: "hdruk" })}`} className={cat === "hdruk" ? "active" : ""} aria-current={cat === "hdruk" ? "page" : undefined}>
         HDR UK Gateway <span className="muted small">(UK)</span>
       </Link>
+      <Link href={`/sites?${withParams({ mode: "rwd" }, { cat: "ehden" })}`} className={cat === "ehden" ? "active" : ""} aria-current={cat === "ehden" ? "page" : undefined}>
+        EHDEN data partners <span className="muted small">(OMOP)</span>
+      </Link>
     </nav>
   );
 }
 
 export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditions: string[]; isAdmin: boolean }) {
+  if (sp.cat === "ehden")
+    return (
+      <>
+        <CatalogueTabs sp={sp} cat="ehden" />
+        <EhdenMode sp={sp} />
+      </>
+    );
   if (sp.cat === "hdruk")
     return (
       <>
@@ -155,7 +168,7 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
       )}
       <UploadMessage sp={sp} />
 
-      {q && searched && <RwdResults q={q} sp={sp} f={f} />}
+      {q && searched && <RwdResults q={q} sp={sp} f={f} ehden={await ehdenPartnersByRor()} />}
 
       {!searched && <DataNote f={f} isAdmin={isAdmin} />}
       {isAdmin && <UploadBox f={f} />}
@@ -233,7 +246,7 @@ function DataNote({ f, isAdmin }: { f: Awaited<ReturnType<typeof searchRwd>>; is
   );
 }
 
-function RwdResults({ q, sp, f }: { q: RwdQuery; sp: Params; f: Awaited<ReturnType<typeof searchRwd>> }) {
+function RwdResults({ q, sp, f, ehden }: { q: RwdQuery; sp: Params; f: Awaited<ReturnType<typeof searchRwd>>; ehden: Map<string, string[]> }) {
   const disease = f.rows.filter((r) => r.match === "disease").length;
   const general = f.rows.length - disease;
   const omop = f.rows.filter((r) => /omop/i.test(r.cdm ?? "")).length;
@@ -302,7 +315,7 @@ function RwdResults({ q, sp, f }: { q: RwdQuery; sp: Params; f: Awaited<ReturnTy
             </thead>
             <tbody>
               {f.rows.slice(0, SHOWN).map((r) => (
-                <Row key={r.id} r={r} />
+                <Row key={r.id} r={r} ehden={r.holderRor ? ehden.get(r.holderRor.id) : undefined} />
               ))}
             </tbody>
           </table>
@@ -322,7 +335,7 @@ function RwdResults({ q, sp, f }: { q: RwdQuery; sp: Params; f: Awaited<ReturnTy
 
 const yn = (v: boolean | null) => (v === null ? "not given" : v ? "yes" : "no");
 
-function Row({ r }: { r: RwdRow }) {
+function Row({ r, ehden }: { r: RwdRow; ehden?: string[] }) {
   return (
     <tr data-testid="rwd-row">
       <td>
@@ -360,6 +373,7 @@ function Row({ r }: { r: RwdRow }) {
             </a>
           </span>
         )}
+        <EhdenBadge names={ehden} />
       </td>
       <td className="small">
         {r.types.length ? r.types.slice(0, 3).join("; ") + (r.types.length > 3 ? ` and ${r.types.length - 3} more` : "") : "not given"}

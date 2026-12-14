@@ -12,6 +12,8 @@ import { addToShortlist } from "./shortlists/actions";
 import { RwdMode } from "./RwdMode";
 import { rwdHoldersByRor } from "@/lib/ema-rwd";
 import { hdrHoldersByRor } from "@/lib/hdruk";
+import { ehdenPartnersByRor } from "@/lib/ehden";
+import { EhdenBadge } from "./EhdenBadge";
 import { getContent } from "@/lib/content";
 import { currentPresenter, requirePresenter } from "@/lib/session";
 import {
@@ -93,7 +95,7 @@ function Band() {
     >
       <p>
         Candidate sites for an RWE study: institutions that have run studies on a condition (ClinicalTrials.gov, the EU Clinical Trials Information System
-        (CTIS), ISRCTN and DRKS), or real-world data sources and their holders (the HMA-EMA catalogue and the HDR UK Innovation Gateway). Real public data: not synthetic, not the BC
+        (CTIS), ISRCTN and DRKS), or real-world data sources and their holders (the HMA-EMA catalogue, the HDR UK Innovation Gateway and EHDEN's data partners). Real public data: not synthetic, not the BC
         Platforms partner network. Internal use only: keep it off slides and account pages.
       </p>
     </PageBand>
@@ -134,6 +136,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   }
   const holders = result ? await rwdHoldersByRor() : new Map<string, { holderId: string; names: string[] }>();
   const hdrHolders = result ? await hdrHoldersByRor() : new Map<string, { holderId: string; names: string[] }>();
+  const ehden = result ? await ehdenPartnersByRor() : new Map<string, string[]>();
   const shortlists = q ? await db.siteShortlist.findMany({ orderBy: { updatedAt: "desc" }, select: { id: true, name: true }, take: 50 }) : [];
   const onShortlists = new Map<string, { id: string; name: string }[]>();
   if (result) {
@@ -273,6 +276,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           topicGroups={topicGroups}
           holders={holders}
           hdrHolders={hdrHolders}
+          ehden={ehden}
         />
       )}
 
@@ -306,6 +310,7 @@ function Results({
   topicGroups,
   holders,
   hdrHolders,
+  ehden,
 }: {
   q: SiteQuery;
   sp: Params;
@@ -321,6 +326,7 @@ function Results({
   topicGroups: { label: string; topics: TopicDef[] }[];
   holders: Map<string, { holderId: string; names: string[] }>;
   hdrHolders: Map<string, { holderId: string; names: string[] }>;
+  ehden: Map<string, string[]>;
 }) {
   const sites = sortSites(r.sites, sort);
   const view = sp.view === "sponsors" || sp.view === "studies" ? sp.view : "institutions";
@@ -646,6 +652,7 @@ function Results({
                               ({holders.get(s.ror.id)!.names.slice(0, 3).join("; ")})
                             </span>
                           )}
+                          {s.ror && <EhdenBadge names={ehden.get(s.ror.id)} />}
                           {s.ror && hdrHolders.get(s.ror.id) && (
                             <span className="si-place" data-testid="si-hdr-xref">
                               RWD:{" "}

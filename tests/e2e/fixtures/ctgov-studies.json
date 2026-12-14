@@ -1457,5 +1457,18 @@
     }
    }
   }
+ },
+ "ehden": {
+  "_note": "A fictional page in the shape of EHDEN's data partner list, and ROR matches by partner key.",
+  "readAt": "2026-12-10T06:00:00.000Z",
+  "html": "<h3>DACH</h3><h4>Germany (2)</h4><p>Beispielland</p><ul><li><a href=\"https://uk-beispielstadt.example\">Beispielstadt University Hospital (fictional)</a></li><li>Musterstadt Example Clinic (fictional)</li></ul><h4>Belgium (1)</h4><p>Vlaanderen</p><ul><li>AZ Example (fictional)</li></ul><p>Our EHDEN Portal with a Data Partner Catalogue is live.</p>",
+  "ror": {
+   "e:beispielstadt-university-hospital-fictional-germany": {
+    "id": "https://ror.org/0example01",
+    "name": "University Hospital Beispielstadt (fictional)",
+    "city": "Beispielstadt",
+    "score": 1
+   }
+  }
  }
 }

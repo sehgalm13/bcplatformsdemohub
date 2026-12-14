@@ -57,7 +57,7 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(uni).toContainText("CT.gov");
   await expect(uni).toContainText("CTIS");
   await expect(uni).toContainText("ISRCTN");
-  await uni.locator("summary").click();
+  await uni.locator("summary").click({ position: { x: 4, y: 6 } });
   await expect(uni).toContainText("Also registered as");
   await expect(uni.getByRole("link", { name: "NCT90000002" })).toHaveAttribute("href", "https://clinicaltrials.gov/study/NCT90000002");
   await expect(uni.getByRole("link", { name: "2024-500001-11-00" })).toHaveAttribute("href", "https://euclinicaltrials.eu/ctis-public/view/2024-500001-11-00");
@@ -232,7 +232,7 @@ test("DRKS studies join the search: titles of older entries are not shown, conta
   await expect(page.getByTestId("si-table")).not.toContainText("Klinik Beispiel Wien");
   // DRKS's study that records NCT90000003 joins that ClinicalTrials.gov study.
   const uni = rows.filter({ hasText: "Beispielstadt" });
-  await uni.locator("summary").click();
+  await uni.locator("summary").click({ position: { x: 4, y: 6 } });
   await expect(uni.getByRole("link", { name: "DRKS00090003" })).toBeVisible();
   // Contact people in DRKS records are never read; summaries are never read.
   await expect(page.locator("main")).not.toContainText("Musterfrau");
@@ -348,6 +348,38 @@ test("real-world data mode also searches the HDR UK Gateway's datasets, never sh
   await uni.getByTestId("si-hdr-xref").getByRole("link").click();
   await page.waitForURL(/cat=hdruk.*holder=h%3Abeispielstadt-university-hospital-fictional/);
   await expect(page.getByTestId("hdr-count")).toHaveText("1");
+});
+
+test("EHDEN data partners: the list by country, and a badge where a row's ROR organisation is on it", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites?mode=rwd");
+  await page.getByTestId("rwd-catalogues").getByRole("link", { name: /EHDEN data partners/ }).click();
+  await page.waitForURL(/cat=ehden/);
+  await expect(page.getByTestId("ehden-data-note")).toContainText("The following results are per the hub's copy of EHDEN's data partner list, read on 10 December 2026 (3 partners)");
+  await expect(page.getByTestId("ehden-data-note")).toContainText("does not say whose mapping is finished");
+  await expect(page.getByTestId("ehden-count")).toHaveText("3");
+  const rows = page.getByTestId("ehden-row");
+  await expect(rows.first()).toContainText("AZ Example (fictional)");
+  const uni = rows.filter({ hasText: "Beispielstadt University Hospital (fictional)" });
+  await expect(uni.getByTestId("ehden-ror")).toContainText("University Hospital Beispielstadt (fictional)");
+  await expect(uni).toContainText("Beispielland");
+  await expect(page.getByTestId("ehden-table")).not.toContainText("Data Partner Catalogue");
+  await expect(page.getByTestId("ehden-attribution")).toContainText("EHDEN Foundation, list of EHDEN data partners");
+  // Filters: country and name.
+  await page.goto("/sites?mode=rwd&cat=ehden&countries=Germany");
+  await expect(page.getByTestId("ehden-count")).toHaveText("2");
+  await page.goto("/sites?mode=rwd&cat=ehden&q=musterstadt");
+  await expect(page.getByTestId("ehden-count")).toHaveText("1");
+  const csv = await (await page.request.get("/sites/export?mode=rwd&cat=ehden")).text();
+  expect(csv).toContain("Source: EHDEN Foundation");
+  expect(csv).toContain("Beispielstadt University Hospital (fictional),Germany,Beispielland,https://uk-beispielstadt.example,https://ror.org/0example01");
+  // Badges: registry rows, EMA and HDR UK rows whose ROR organisation is on the list.
+  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&status=any");
+  await expect(page.getByTestId("si-row").filter({ hasText: "Beispielstadt" }).getByTestId("si-ehden")).toContainText("EHDEN data partner Beispielstadt University Hospital (fictional) (mapping to OMOP, per EHDEN)");
+  await page.goto("/sites?mode=rwd&go=1&condition=lung+cancer");
+  await expect(page.getByTestId("rwd-row").first().getByTestId("si-ehden")).toBeVisible();
+  await page.goto("/sites?mode=rwd&cat=hdruk&go=1&condition=lung+cancer");
+  await expect(page.getByTestId("hdr-row").first().getByTestId("si-ehden")).toBeVisible();
 });
 
 test("admins load the EMA catalogue's own export; presenters do not see the upload", async ({ page }) => {

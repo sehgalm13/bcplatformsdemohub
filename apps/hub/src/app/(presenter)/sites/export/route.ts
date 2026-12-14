@@ -3,6 +3,8 @@ import { EMA_SOURCE_LINE, searchRwd } from "@/lib/ema-rwd";
 import { parseRwdQuery, rwdCsv, RwdQueryError } from "@/lib/rwd-model";
 import { HDR_SOURCE_LINE, searchHdr } from "@/lib/hdruk";
 import { hdrCsv, HdrQueryError, parseHdrQuery } from "@/lib/hdruk-model";
+import { EHDEN_SOURCE_LINE, searchEhden } from "@/lib/ehden";
+import { ehdenCsv, EhdenQueryError, parseEhdenQuery } from "@/lib/ehden-model";
 import { runSiteSearch, siteTopicGroups, siteTopicList, sourceLines } from "@/lib/site-intel";
 import { siteTopicsByGroup, sponsorRows, studyRows, topicMatcher, viewCsv, RWE_TERMS, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "@/lib/site-intel-model";
 
@@ -14,7 +16,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const sp: Record<string, string[]> = {};
   for (const [k, v] of url.searchParams) (sp[k] ??= []).push(v);
-  if (sp.mode?.[0] === "rwd") return sp.cat?.[0] === "hdruk" ? hdrExport(sp) : rwdExport(sp);
+  if (sp.mode?.[0] === "rwd") return sp.cat?.[0] === "hdruk" ? hdrExport(sp) : sp.cat?.[0] === "ehden" ? ehdenExport(sp) : rwdExport(sp);
   try {
     const q = parseSiteQuery(sp);
     if (!q) return new Response("A condition is required", { status: 400 });
@@ -141,6 +143,26 @@ async function hdrExport(sp: Record<string, string[]>): Promise<Response> {
     });
   } catch (e) {
     if (e instanceof HdrQueryError) return new Response(e.message, { status: 400 });
+    throw e;
+  }
+}
+
+/** EHDEN's data partners as CSV (names, countries, regions, websites, ROR). */
+async function ehdenExport(sp: Record<string, string[]>): Promise<Response> {
+  try {
+    const q = parseEhdenQuery(sp);
+    const f = await searchEhden(q);
+    if (!f.readAt) return new Response(f.error ?? "EHDEN's list has not been read yet", { status: 503 });
+    const query = [q.text ? `name or region "${q.text}"` : "all partners", `countries ${q.countries.length ? q.countries.join("; ") : "all"}`, `from the copy read on ${f.readAt.slice(0, 10)} (${f.read} partners)`].join(", ");
+    return new Response("\ufeff" + ehdenCsv(f.rows, { query, source: EHDEN_SOURCE_LINE(f.readAt, f.fixture) }), {
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="ehden-data-partners.csv"`,
+        "cache-control": "private, no-store",
+      },
+    });
+  } catch (e) {
+    if (e instanceof EhdenQueryError) return new Response(e.message, { status: 400 });
     throw e;
   }
 }

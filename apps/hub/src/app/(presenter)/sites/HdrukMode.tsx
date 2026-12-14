@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { EhdenBadge } from "./EhdenBadge";
+import { ehdenPartnersByRor } from "@/lib/ehden";
 import { HDR_SOURCE_LINE, searchHdr } from "@/lib/hdruk";
 import { hdrDatasetUrl, hdrPeriod, hdrStandardLabel, HdrQueryError, parseHdrQuery, type HdrQuery, type HdrRow } from "@/lib/hdruk-model";
 
@@ -119,7 +121,7 @@ export async function HdrukMode({ sp, conditions }: { sp: Params; conditions: st
         </p>
       )}
 
-      {q && searched && <HdrResults q={q} sp={sp} f={f} />}
+      {q && searched && <HdrResults q={q} sp={sp} f={f} ehden={await ehdenPartnersByRor()} />}
       {!searched && <DataNote f={f} />}
 
       {!searched && !error && (
@@ -153,7 +155,7 @@ function DataNote({ f }: { f: Fetch }) {
   );
 }
 
-function HdrResults({ q, sp, f }: { q: HdrQuery; sp: Params; f: Fetch }) {
+function HdrResults({ q, sp, f, ehden }: { q: HdrQuery; sp: Params; f: Fetch; ehden: Map<string, string[]> }) {
   const named = f.rows.filter((r) => r.match === "named").length;
   const desc = f.rows.filter((r) => r.match === "description").length;
   const omop = f.rows.filter((r) => r.standards.some((s) => /omop/i.test(s))).length;
@@ -233,7 +235,7 @@ function HdrResults({ q, sp, f }: { q: HdrQuery; sp: Params; f: Fetch }) {
             </thead>
             <tbody>
               {f.rows.slice(0, SHOWN).map((r) => (
-                <Row key={r.id} r={r} sp={sp} />
+                <Row key={r.id} r={r} sp={sp} ehden={r.holderRor ? ehden.get(r.holderRor.id) : undefined} />
               ))}
             </tbody>
           </table>
@@ -251,7 +253,7 @@ function HdrResults({ q, sp, f }: { q: HdrQuery; sp: Params; f: Fetch }) {
   );
 }
 
-function Row({ r, sp }: { r: HdrRow; sp: Params }) {
+function Row({ r, sp, ehden }: { r: HdrRow; sp: Params; ehden?: string[] }) {
   return (
     <tr data-testid="hdr-row">
       <td>
@@ -283,6 +285,7 @@ function Row({ r, sp }: { r: HdrRow; sp: Params }) {
             </a>
           </span>
         )}
+        <EhdenBadge names={ehden} />
       </td>
       <td className="small">{r.types.length ? r.types.slice(0, 3).join("; ") + (r.types.length > 3 ? ` and ${r.types.length - 3} more` : "") : "not given"}</td>
       <td className="small">
