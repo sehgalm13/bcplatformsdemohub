@@ -102,17 +102,21 @@ export function parseEhdenPartners(html: string): { partners: EhdenPartner[]; de
 const NAME_STOP = new Set(["the", "of", "and", "for", "in", "at", "de", "del", "la", "le", "du", "der", "die", "s"]);
 
 /**
- * Accepts a ROR candidate for a partner: the organisation's website is the partner's (same country), or
+ * Accepts a ROR candidate for a partner: the organisation's website is the partner's (same country, and
+ * no other candidate shares that website, as clinics of a hospital group do), or
  * the catalogue rule (`acceptRorForInstitution`) and every word of the partner's name among the
  * organisation's names, so a joint entry ("IN2 d.o.o. & Clinical Hospital Center Osijek") or a
  * department is not taken for a namesake.
  */
 export function acceptRorForPartner(p: Pick<EhdenPartner, "name" | "country" | "website">, items: RorCandidate[]): RorMatch | null {
-  const m = acceptRorForInstitution({ name: p.name, countries: [p.country], website: p.website }, items);
+  // A website several candidates share (a hospital group's domain) does not tell them apart.
+  const onSite = (o: RorCandidate["organization"]) => !!p.website && (o.links ?? []).some((l) => l.type === "website" && sameSite(l.value, p.website));
+  const website = items.slice(0, 5).filter((c) => onSite(c.organization)).length > 1 ? "" : p.website;
+  const m = acceptRorForInstitution({ name: p.name, countries: [p.country], website }, items);
   if (!m) return null;
   const o = items.find((c) => c.organization.id === m.id)?.organization;
   if (!o) return null;
-  if (p.website && (o.links ?? []).some((l) => l.type === "website" && sameSite(l.value, p.website))) return m;
+  if (website && onSite(o)) return m;
   const pool = new Set(o.names.flatMap((n) => normaliseName(n.value).split(" ")));
   const want = normaliseName(p.name.replace(/\(.*?\)/g, " "))
     .split(" ")

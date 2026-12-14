@@ -5,6 +5,7 @@ import { uploadEmaExport } from "./rwd-actions";
 import { HdrukMode } from "./HdrukMode";
 import { EhdenMode } from "./EhdenMode";
 import { HdhMode } from "./HdhMode";
+import { BbmriMode } from "./BbmriMode";
 import { EhdenBadge } from "./EhdenBadge";
 import { ehdenPartnersByRor } from "@/lib/ehden";
 import { cdmLabel, emaSourceUrl, parseRwdQuery, RwdQueryError, type RwdQuery, type RwdRow } from "@/lib/rwd-model";
@@ -31,7 +32,7 @@ function withParams(base: Params, change: Params): string {
 const EXPORT_URL = "https://catalogues.ema.europa.eu/search?f%5B0%5D=content_type%3Adarwin_data_source&f%5B1%5D=data_source_domain%3Ahuman&clean_compare=1";
 
 /** The catalogues of real-world data sources, searched one at a time (their fields differ). */
-function CatalogueTabs({ sp, cat }: { sp: Params; cat: "ema" | "hdruk" | "ehden" | "hdhfr" }) {
+function CatalogueTabs({ sp, cat }: { sp: Params; cat: "ema" | "hdruk" | "ehden" | "hdhfr" | "bbmri" }) {
   const keep: Params = { mode: "rwd", condition: sp.condition };
   return (
     <nav className="si-views" aria-label="Which catalogue" data-testid="rwd-catalogues">
@@ -44,6 +45,9 @@ function CatalogueTabs({ sp, cat }: { sp: Params; cat: "ema" | "hdruk" | "ehden"
       <Link href={`/sites?${withParams(keep, { cat: "hdhfr" })}`} className={cat === "hdhfr" ? "active" : ""} aria-current={cat === "hdhfr" ? "page" : undefined}>
         French national catalogue <span className="muted small">(Health Data Hub)</span>
       </Link>
+      <Link href={`/sites?${withParams(keep, { cat: "bbmri" })}`} className={cat === "bbmri" ? "active" : ""} aria-current={cat === "bbmri" ? "page" : undefined}>
+        BBMRI-ERIC Directory <span className="muted small">(biobanks)</span>
+      </Link>
       <Link href={`/sites?${withParams({ mode: "rwd" }, { cat: "ehden" })}`} className={cat === "ehden" ? "active" : ""} aria-current={cat === "ehden" ? "page" : undefined}>
         EHDEN data partners <span className="muted small">(OMOP)</span>
       </Link>
@@ -52,6 +56,13 @@ function CatalogueTabs({ sp, cat }: { sp: Params; cat: "ema" | "hdruk" | "ehden"
 }
 
 export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditions: string[]; isAdmin: boolean }) {
+  if (sp.cat === "bbmri")
+    return (
+      <>
+        <CatalogueTabs sp={sp} cat="bbmri" />
+        <BbmriMode sp={sp} conditions={conditions} />
+      </>
+    );
   if (sp.cat === "hdhfr")
     return (
       <>

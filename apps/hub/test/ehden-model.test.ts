@@ -67,4 +67,7 @@ test("ROR: the partner's website, or every word of its name among the organisati
   assert.equal(acceptRorForPartner({ name: "Example Clinic & Partner", country: "Belgium", website: "" }, [org("https://ror.org/0b", ["Example Clinic"], "")]), null);
   assert.equal(acceptRorForPartner({ name: "Example Clinic", country: "Belgium", website: "" }, [org("https://ror.org/0b", ["Example Clinic"], "")])?.id, "https://ror.org/0b");
   assert.equal(acceptRorForPartner({ name: "Example Clinic", country: "Germany", website: "" }, [org("https://ror.org/0b", ["Example Clinic"], "")]), null);
+  // A group's shared website does not pick one of its clinics: the name decides.
+  const group = [org("https://ror.org/0l", ["Example Group Clinic Langenstadt"], "https://group.example", 0.97), org("https://ror.org/0g", ["Example Group Clinic Gautingen"], "https://group.example", 0.8, false)];
+  assert.equal(acceptRorForPartner({ name: "Example Group Clinic Gautingen", country: "Belgium", website: "https://group.example/gautingen" }, group), null);
 });

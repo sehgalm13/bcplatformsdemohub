@@ -14,6 +14,7 @@ import { rwdHoldersByRor } from "@/lib/ema-rwd";
 import { hdrHoldersByRor } from "@/lib/hdruk";
 import { ehdenPartnersByRor } from "@/lib/ehden";
 import { hdhHoldersByRor } from "@/lib/hdhfr";
+import { bbmriBiobanksByRor } from "@/lib/bbmri";
 import { EhdenBadge } from "./EhdenBadge";
 import { getContent } from "@/lib/content";
 import { currentPresenter, requirePresenter } from "@/lib/session";
@@ -96,7 +97,7 @@ function Band() {
     >
       <p>
         Candidate sites for an RWE study: institutions that have run studies on a condition (ClinicalTrials.gov, the EU Clinical Trials Information System
-        (CTIS), ISRCTN and DRKS), or real-world data sources and their holders (the HMA-EMA catalogue, the HDR UK Innovation Gateway, the French national health data catalogue and EHDEN's data partners). Real public data: not synthetic, not the BC
+        (CTIS), ISRCTN and DRKS), or real-world data sources and their holders (the HMA-EMA catalogue, the HDR UK Innovation Gateway, the French national health data catalogue, the BBMRI-ERIC biobank Directory and EHDEN's data partners). Real public data: not synthetic, not the BC
         Platforms partner network. Internal use only: keep it off slides and account pages.
       </p>
     </PageBand>
@@ -139,6 +140,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   const hdrHolders = result ? await hdrHoldersByRor() : new Map<string, { holderId: string; names: string[] }>();
   const ehden = result ? await ehdenPartnersByRor() : new Map<string, string[]>();
   const hdhHolders = result ? await hdhHoldersByRor() : new Map<string, { holderId: string; names: string[] }>();
+  const bbmri = result ? await bbmriBiobanksByRor() : new Map<string, { biobankId: string; names: string[] }>();
   const shortlists = q ? await db.siteShortlist.findMany({ orderBy: { updatedAt: "desc" }, select: { id: true, name: true }, take: 50 }) : [];
   const onShortlists = new Map<string, { id: string; name: string }[]>();
   if (result) {
@@ -280,6 +282,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           hdrHolders={hdrHolders}
           ehden={ehden}
           hdhHolders={hdhHolders}
+          bbmri={bbmri}
         />
       )}
 
@@ -315,6 +318,7 @@ function Results({
   hdrHolders,
   ehden,
   hdhHolders,
+  bbmri,
 }: {
   q: SiteQuery;
   sp: Params;
@@ -332,6 +336,7 @@ function Results({
   hdrHolders: Map<string, { holderId: string; names: string[] }>;
   ehden: Map<string, string[]>;
   hdhHolders: Map<string, { holderId: string; names: string[] }>;
+  bbmri: Map<string, { biobankId: string; names: string[] }>;
 }) {
   const sites = sortSites(r.sites, sort);
   const view = sp.view === "sponsors" || sp.view === "studies" ? sp.view : "institutions";
@@ -658,6 +663,14 @@ function Results({
                             </span>
                           )}
                           {s.ror && <EhdenBadge names={ehden.get(s.ror.id)} />}
+                          {s.ror && bbmri.get(s.ror.id) && (
+                            <span className="si-place" data-testid="si-bbmri-xref">
+                              RWD:{" "}
+                              <Link href={`/sites?${withParams({ mode: "rwd", cat: "bbmri", go: "1", condition: q.condition, biobank: bbmri.get(s.ror.id)!.biobankId }, {})}`}>
+                                {bbmri.get(s.ror.id)!.names.length} sample {bbmri.get(s.ror.id)!.names.length === 1 ? "collection" : "collections"} in the BBMRI-ERIC Directory
+                              </Link>
+                            </span>
+                          )}
                           {s.ror && hdhHolders.get(s.ror.id) && (
                             <span className="si-place" data-testid="si-hdh-xref">
                               RWD:{" "}

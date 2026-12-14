@@ -5,6 +5,9 @@ import { HDR_SOURCE_LINE, searchHdr } from "@/lib/hdruk";
 import { hdrCsv, HdrQueryError, parseHdrQuery } from "@/lib/hdruk-model";
 import { EHDEN_SOURCE_LINE, searchEhden } from "@/lib/ehden";
 import { HDH_SOURCE_LINE, searchHdh } from "@/lib/hdhfr";
+import { BBMRI_SOURCE_LINE, searchBbmri } from "@/lib/bbmri";
+import { bbmriCsv, BbmriQueryError, parseBbmriQuery } from "@/lib/bbmri-model";
+import { conditionIcd } from "@/lib/site-intel-model";
 import { hdhCsv, HdhQueryError, parseHdhQuery, frenchTerms } from "@/lib/hdhfr-model";
 import { ehdenCsv, EhdenQueryError, parseEhdenQuery } from "@/lib/ehden-model";
 import { runSiteSearch, siteTopicGroups, siteTopicList, sourceLines } from "@/lib/site-intel";
@@ -18,7 +21,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const sp: Record<string, string[]> = {};
   for (const [k, v] of url.searchParams) (sp[k] ??= []).push(v);
-  if (sp.mode?.[0] === "rwd") return sp.cat?.[0] === "hdruk" ? hdrExport(sp) : sp.cat?.[0] === "ehden" ? ehdenExport(sp) : sp.cat?.[0] === "hdhfr" ? hdhExport(sp) : rwdExport(sp);
+  if (sp.mode?.[0] === "rwd") return sp.cat?.[0] === "hdruk" ? hdrExport(sp) : sp.cat?.[0] === "ehden" ? ehdenExport(sp) : sp.cat?.[0] === "hdhfr" ? hdhExport(sp) : sp.cat?.[0] === "bbmri" ? bbmriExport(sp) : rwdExport(sp);
   try {
     const q = parseSiteQuery(sp);
     if (!q) return new Response("A condition is required", { status: 400 });
@@ -196,6 +199,41 @@ async function hdhExport(sp: Record<string, string[]>): Promise<Response> {
     });
   } catch (e) {
     if (e instanceof HdhQueryError) return new Response(e.message, { status: 400 });
+    throw e;
+  }
+}
+
+/** The BBMRI-ERIC Directory's collections of an RWD-mode search as CSV. */
+async function bbmriExport(sp: Record<string, string[]>): Promise<Response> {
+  try {
+    const q = parseBbmriQuery(sp);
+    const f = await searchBbmri(q);
+    if (!f.readAt) return new Response(f.loading ?? "The BBMRI-ERIC Directory has not been read yet", { status: 503 });
+    const icd = q.condition ? conditionIcd(q.condition) : [];
+    const query = [
+      q.condition ? `condition "${q.condition}"${icd.length ? ` (also ICD-10 ${icd.join(", ")})` : ""}` : "any condition",
+      q.condition ? (q.broad ? "broad collections and description-only matches included" : "broad collections and description-only matches left out") : "",
+      `countries ${q.countries.length ? q.countries.join("; ") : "all"}`,
+      q.materials.length ? `materials ${q.materials.join("; ")}` : "",
+      q.dataCategories.length ? `data ${q.dataCategories.join("; ")}` : "",
+      q.minSamples !== null ? `samples at least ${q.minSamples}` : "",
+      q.minDonors !== null ? `donors at least ${q.minDonors}` : "",
+      q.commercial ? "open to commercial collaboration only" : "",
+      q.biobank ? `biobank ${q.biobank}` : "",
+      `from the copy read on ${f.readAt.slice(0, 10)} (${f.read} active collections)`,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    const slug = (q.condition || "all").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+    return new Response("\ufeff" + bbmriCsv(f.rows, { query, source: BBMRI_SOURCE_LINE(f.readAt, f.fixture) }), {
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="bbmri-collections-${slug || "all"}.csv"`,
+        "cache-control": "private, no-store",
+      },
+    });
+  } catch (e) {
+    if (e instanceof BbmriQueryError) return new Response(e.message, { status: 400 });
     throw e;
   }
 }

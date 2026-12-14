@@ -1677,5 +1677,295 @@
     "score": 1
    }
   }
+ },
+ "bbmri": {
+  "_note": "Fictional collections in the shape of the BBMRI-ERIC Directory's GraphQL answers, with people that must never appear.",
+  "readAt": "2026-12-13T06:00:00.000Z",
+  "collections": [
+   {
+    "id": "bbmri-eric:ID:DE_BSX:collection:1",
+    "name": "Lung Tumour Collection (fictional)",
+    "acronym": "",
+    "description": "Samples and clinical data.",
+    "withdrawn": false,
+    "parent_collection": null,
+    "country": {
+     "label": "Germany"
+    },
+    "size": 2400,
+    "number_of_donors": 800,
+    "type": [
+     {
+      "label": "Disease specific"
+     }
+    ],
+    "data_categories": [
+     {
+      "label": "Biological samples"
+     },
+     {
+      "label": "Clinical dataset"
+     }
+    ],
+    "materials": [
+     {
+      "label": "Tissue (frozen)"
+     },
+     {
+      "label": "Serum"
+     }
+    ],
+    "diagnosis_available": [
+     {
+      "code": "C34.1",
+      "label": "Malignant neoplasm: upper lobe, bronchus or lung"
+     }
+    ],
+    "age_low": 18,
+    "age_high": null,
+    "age_unit": [
+     {
+      "label": "Years"
+     }
+    ],
+    "collaboration_commercial": null,
+    "combined_quality": [],
+    "keywords": [],
+    "timestamp": "2025-03-01T10:00:00",
+    "biobank": {
+     "id": "bbmri-eric:ID:DE_BSX",
+     "name": "Beispielstadt Biobank (fictional)",
+     "location": "Beispielstadt",
+     "url": "https://biobank.uk-beispielstadt.example",
+     "juridical_person": "Beispielstadt University Hospital (fictional)",
+     "collaboration_commercial": true,
+     "withdrawn": false
+    },
+    "head": {
+     "first_name": "Erika",
+     "last_name": "Mustermann",
+     "email": "erika.mustermann@example.org"
+    },
+    "contact": {
+     "email": "erika.mustermann@example.org"
+    }
+   },
+   {
+    "id": "bbmri-eric:ID:DE_BSX:collection:2",
+    "name": "Oncology Collection (fictional)",
+    "acronym": "",
+    "description": "Samples and clinical data.",
+    "withdrawn": false,
+    "parent_collection": null,
+    "country": {
+     "label": "Germany"
+    },
+    "size": 9000,
+    "number_of_donors": 3000,
+    "type": [
+     {
+      "label": "Disease specific"
+     }
+    ],
+    "data_categories": [
+     {
+      "label": "Biological samples"
+     },
+     {
+      "label": "Clinical dataset"
+     }
+    ],
+    "materials": [
+     {
+      "label": "Tissue (frozen)"
+     },
+     {
+      "label": "Serum"
+     }
+    ],
+    "diagnosis_available": [
+     {
+      "code": "C18",
+      "label": "Malignant neoplasm of colon"
+     },
+     {
+      "code": "C34",
+      "label": "Malignant neoplasm of bronchus and lung"
+     }
+    ],
+    "age_low": 18,
+    "age_high": null,
+    "age_unit": [
+     {
+      "label": "Years"
+     }
+    ],
+    "collaboration_commercial": false,
+    "combined_quality": [],
+    "keywords": [],
+    "timestamp": "2025-03-01T10:00:00",
+    "biobank": {
+     "id": "bbmri-eric:ID:DE_BSX",
+     "name": "Beispielstadt Biobank (fictional)",
+     "location": "Beispielstadt",
+     "url": "https://biobank.uk-beispielstadt.example",
+     "juridical_person": "Beispielstadt University Hospital (fictional)",
+     "collaboration_commercial": true,
+     "withdrawn": false
+    },
+    "head": {
+     "first_name": "Erika",
+     "last_name": "Mustermann",
+     "email": "erika.mustermann@example.org"
+    },
+    "contact": {
+     "email": "erika.mustermann@example.org"
+    }
+   },
+   {
+    "id": "bbmri-eric:ID:DE_BSX:collection:3",
+    "name": "Diabetes Serum Bank (fictional)",
+    "acronym": "",
+    "description": "Samples and clinical data.",
+    "withdrawn": false,
+    "parent_collection": null,
+    "country": {
+     "label": "Germany"
+    },
+    "size": 500,
+    "number_of_donors": 166,
+    "type": [
+     {
+      "label": "Disease specific"
+     }
+    ],
+    "data_categories": [
+     {
+      "label": "Biological samples"
+     },
+     {
+      "label": "Clinical dataset"
+     }
+    ],
+    "materials": [
+     {
+      "label": "Tissue (frozen)"
+     },
+     {
+      "label": "Serum"
+     }
+    ],
+    "diagnosis_available": [
+     {
+      "code": "E11",
+      "label": "Type 2 diabetes mellitus"
+     }
+    ],
+    "age_low": 18,
+    "age_high": null,
+    "age_unit": [
+     {
+      "label": "Years"
+     }
+    ],
+    "collaboration_commercial": null,
+    "combined_quality": [],
+    "keywords": [],
+    "timestamp": "2025-03-01T10:00:00",
+    "biobank": {
+     "id": "bbmri-eric:ID:DE_BSX",
+     "name": "Beispielstadt Biobank (fictional)",
+     "location": "Beispielstadt",
+     "url": "https://biobank.uk-beispielstadt.example",
+     "juridical_person": "Beispielstadt University Hospital (fictional)",
+     "collaboration_commercial": true,
+     "withdrawn": false
+    },
+    "head": {
+     "first_name": "Erika",
+     "last_name": "Mustermann",
+     "email": "erika.mustermann@example.org"
+    },
+    "contact": {
+     "email": "erika.mustermann@example.org"
+    }
+   },
+   {
+    "id": "bbmri-eric:ID:DE_BSX:collection:4",
+    "name": "Withdrawn Lung Collection (fictional)",
+    "acronym": "",
+    "description": "Samples and clinical data.",
+    "withdrawn": true,
+    "parent_collection": null,
+    "country": {
+     "label": "Germany"
+    },
+    "size": 100,
+    "number_of_donors": 33,
+    "type": [
+     {
+      "label": "Disease specific"
+     }
+    ],
+    "data_categories": [
+     {
+      "label": "Biological samples"
+     },
+     {
+      "label": "Clinical dataset"
+     }
+    ],
+    "materials": [
+     {
+      "label": "Tissue (frozen)"
+     },
+     {
+      "label": "Serum"
+     }
+    ],
+    "diagnosis_available": [
+     {
+      "code": "C34",
+      "label": "lung"
+     }
+    ],
+    "age_low": 18,
+    "age_high": null,
+    "age_unit": [
+     {
+      "label": "Years"
+     }
+    ],
+    "collaboration_commercial": null,
+    "combined_quality": [],
+    "keywords": [],
+    "timestamp": "2025-03-01T10:00:00",
+    "biobank": {
+     "id": "bbmri-eric:ID:DE_BSX",
+     "name": "Beispielstadt Biobank (fictional)",
+     "location": "Beispielstadt",
+     "url": "https://biobank.uk-beispielstadt.example",
+     "juridical_person": "Beispielstadt University Hospital (fictional)",
+     "collaboration_commercial": true,
+     "withdrawn": false
+    },
+    "head": {
+     "first_name": "Erika",
+     "last_name": "Mustermann",
+     "email": "erika.mustermann@example.org"
+    },
+    "contact": {
+     "email": "erika.mustermann@example.org"
+    }
+   }
+  ],
+  "ror": {
+   "bbmri-eric:ID:DE_BSX": {
+    "id": "https://ror.org/0example01",
+    "name": "University Hospital Beispielstadt (fictional)",
+    "city": "Beispielstadt",
+    "score": 1
+   }
+  }
  }
 }

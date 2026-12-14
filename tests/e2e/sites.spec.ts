@@ -424,6 +424,45 @@ test("the French national metadata catalogue: French spellings, holders never a 
   await expect(uni.getByTestId("si-hdh-xref")).toContainText("holds 1 dataset in the French national catalogue");
 });
 
+test("BBMRI-ERIC Directory: collections by diagnosis code, commercial collaboration, people never shown", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites?mode=rwd&condition=lung+cancer");
+  await page.getByTestId("rwd-catalogues").getByRole("link", { name: /BBMRI-ERIC Directory/ }).click();
+  await page.waitForURL(/cat=bbmri/);
+  await expect(page.getByTestId("bbmri-data-note")).toContainText("read on 13 December 2026 (3 active collections in 1 biobanks)");
+  await page.getByRole("button", { name: "Find collections" }).click();
+  await expect(page.getByTestId("bbmri-icd")).toContainText("ICD-10 category C34");
+  // The withdrawn collection is left out; the collection with the condition in its name comes first.
+  await expect(page.getByTestId("bbmri-count")).toHaveText("2");
+  const rows = page.getByTestId("bbmri-row");
+  await expect(rows.first()).toContainText("Lung Tumour Collection (fictional)");
+  await expect(rows.first().getByTestId("bbmri-match")).toHaveText("Names it");
+  await expect(rows.first().getByTestId("bbmri-icd-cell")).toHaveText("C34.1");
+  await expect(rows.first().getByTestId("bbmri-commercial-cell")).toContainText("yes");
+  await expect(rows.first().getByTestId("bbmri-size-cell")).toContainText("2,400 samples");
+  await expect(rows.first().getByTestId("bbmri-ror")).toContainText("University Hospital Beispielstadt (fictional)");
+  await expect(rows.nth(1).getByTestId("bbmri-match")).toHaveText("Lists it (1 of 2 diagnoses)");
+  await expect(rows.nth(1).getByTestId("bbmri-commercial-cell")).toContainText("no");
+  // ICD-10 labels and people are never shown.
+  await expect(page.locator("main")).not.toContainText(/Malignant neoplasm|Mustermann|example\.org/);
+  await expect(page.getByTestId("bbmri-attribution")).toContainText("BBMRI-ERIC Directory (directory.bbmri-eric.eu)");
+  // Only collections open to commercial collaboration.
+  await page.goto("/sites?mode=rwd&cat=bbmri&go=1&condition=lung+cancer&commercial=1");
+  await expect(page.getByTestId("bbmri-count")).toHaveText("1");
+  const csv = await (await page.request.get("/sites/export?mode=rwd&cat=bbmri&condition=lung+cancer")).text();
+  expect(csv).toContain("Source: BBMRI-ERIC Directory");
+  expect(csv).toContain("Lung Tumour Collection (fictional)");
+  expect(csv).not.toMatch(/Malignant neoplasm|Mustermann|example\.org|Withdrawn/);
+  // Registry mode links an institution to its collections.
+  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&status=any");
+  const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
+  await expect(uni.getByTestId("si-bbmri-xref")).toContainText("3 sample collections in the BBMRI-ERIC Directory");
+  await uni.getByTestId("si-bbmri-xref").getByRole("link").click();
+  await page.waitForURL(/cat=bbmri.*biobank=bbmri-eric%3AID%3ADE_BSX/);
+  await expect(page.getByTestId("bbmri-biobank-note")).toBeVisible();
+  await expect(page.getByTestId("bbmri-count")).toHaveText("2");
+});
+
 test("admins load the EMA catalogue's own export; presenters do not see the upload", async ({ page }) => {
   await signIn(page);
   await page.goto("/sites?mode=rwd");
