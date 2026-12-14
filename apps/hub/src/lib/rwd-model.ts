@@ -5,7 +5,7 @@
  * Contact details and free-text descriptions on the catalogue pages are never read: `parseEmaSource`
  * keeps only the fields listed in `EMA_FIELDS`.
  */
-import { ALL_COUNTRIES, allWordsIn, csvCell, distinctiveTokens, normaliseName, rorOrganisation, type RorCandidate, type RorMatch } from "./site-intel-model";
+import { ALL_COUNTRIES, allWordsIn, csvCell, distinctiveTokens, normaliseName, rorOrganisation, type RorCandidate, type RorMatch, type SiteAliasDef } from "./site-intel-model";
 
 // ---------- reading catalogue pages ----------
 
@@ -114,6 +114,10 @@ export interface EmaSource {
   refresh: string;
   population: number | null;
   activePopulation: number | null;
+  /** True when no total was declared and `population` is the largest age group (so the total is at least that). */
+  populationIsMin: boolean;
+  /** "DARWIN EU data partner?" as declared in the catalogue. */
+  darwin: boolean | null;
   outdated: boolean;
   /** Catalogue's "Last updated" (YYYY-MM-DD). */
   updated: string;
@@ -146,6 +150,7 @@ export const EMA_FIELDS = [
   "Data source ETL status",
   "Population size",
   "Active population size",
+  "DARWIN EU data partner?",
 ] as const;
 
 const yesNo = (v: string | undefined): boolean | null => {
@@ -196,6 +201,8 @@ export function parseEmaSource(
     refresh: one("Data source refresh"),
     population: parseCount(one("Population size")),
     activePopulation: parseCount(one("Active population size")),
+    populationIsMin: false,
+    darwin: yesNo(one("DARWIN EU data partner?")),
     outdated: header.outdated,
     updated: header.updated,
     lastmod: meta.lastmod,
@@ -230,9 +237,154 @@ export function parseEmaSitemap(xml: string): { id: string; lastmod: string }[] 
   return [...xml.matchAll(/<loc>https:\/\/catalogues\.ema\.europa\.eu\/data-source\/(\d+)<\/loc>\s*(?:<lastmod>([^<]+)<\/lastmod>)?/g)].map((m) => ({ id: m[1], lastmod: m[2] ?? "" }));
 }
 
-/** Pages to read: data sources that are new or changed since they were read (veterinary ones are remembered and skipped). */
+/**
+ * Pages to read: data sources that are new, or changed on a later day than the copy we hold (veterinary
+ * ones are remembered and skipped). Days are compared, as the export gives dates and the sitemap times.
+ */
 export function emaToRead(listed: { id: string; lastmod: string }[], known: Record<string, { lastmod: string }>): string[] {
-  return listed.filter((l) => known[l.id]?.lastmod !== l.lastmod).map((l) => l.id);
+  return listed.filter((l) => !known[l.id] || l.lastmod.slice(0, 10) > known[l.id].lastmod.slice(0, 10)).map((l) => l.id);
+}
+
+// ---------- the catalogue's own export (.xlsx, downloaded by a person from its search page) ----------
+
+/** Columns of the export's "Data_sources" sheet the tool reads; contact columns are never read. */
+export const EXPORT_COLUMNS = [
+  "Data Source ID",
+  "Data source name",
+  "Data source acronym",
+  "Data holder",
+  "Data source domain",
+  "Data source type",
+  "Care setting",
+  "Data source countries",
+  "Data Source website",
+  "First collection",
+  "Disease information",
+  "Disease information collected",
+  "Disease information collected, other",
+  "Rare diseases",
+  "Genetic data",
+  "Biomarker data",
+  "Data source refresh",
+  "DARWIN EU data partner?",
+  "Outdated",
+  "Date of last update",
+  "Last published",
+] as const;
+
+const split = (v: string | undefined) =>
+  (v ?? "")
+    .split(/;\s*/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+/** Population from the age-group sheet: a declared total (no group, or "All"), else the largest group (a lower bound). */
+function populationOf(groups: { group: string; size: number | null; active: number | null }[]): { population: number | null; active: number | null; isMin: boolean } {
+  const total = groups.find((g) => !g.group || /^all$/i.test(g.group));
+  if (total && total.size !== null) return { population: total.size, active: total.active, isMin: false };
+  const sizes = groups.map((g) => g.size).filter((x): x is number => x !== null);
+  const actives = groups.map((g) => g.active).filter((x): x is number => x !== null);
+  if (!sizes.length) return { population: null, active: null, isMin: false };
+  return { population: Math.max(...sizes), active: actives.length ? Math.max(...actives) : null, isMin: true };
+}
+
+/**
+ * Data sources from the catalogue's export workbook (sheets Data_sources, CDM_Mapping,
+ * Data_source_linkage, Population_Size_By_Age_Group). Reads only EXPORT_COLUMNS and the data model,
+ * linkage and population columns: contact names and emails in the export are never read. Veterinary
+ * rows are left out. Data holders get a name key (the export has no institution ID).
+ */
+export function fromEmaExport(sheets: Map<string, string[][]>): { sources: EmaSource[]; problems: string[] } {
+  const problems: string[] = [];
+  const main = sheets.get("Data_sources");
+  if (!main || main.length < 2) return { sources: [], problems: ["The workbook has no Data_sources sheet: is this the HMA-EMA catalogue's data source export?"] };
+  const head = main[0].map((h) => h.trim());
+  const missing = EXPORT_COLUMNS.filter((c) => !head.includes(c) && c !== "Last published");
+  if (missing.length) return { sources: [], problems: [`The Data_sources sheet lacks these columns: ${missing.join(", ")}.`] };
+  const col = (row: string[], name: string) => (row[head.indexOf(name)] ?? "").trim();
+  const byId = <T,>(sheet: string, f: (row: string[], h: string[]) => T): Map<string, T[]> => {
+    const rows = sheets.get(sheet) ?? [];
+    const h = (rows[0] ?? []).map((x) => x.trim());
+    const out = new Map<string, T[]>();
+    const idCol = h.indexOf("Data Source ID");
+    if (idCol < 0) return out;
+    for (const r of rows.slice(1)) {
+      const id = (r[idCol] ?? "").trim();
+      if (id) out.set(id, [...(out.get(id) ?? []), f(r, h)]);
+    }
+    return out;
+  };
+  const cell = (r: string[], h: string[], name: string) => (r[h.indexOf(name)] ?? "").trim();
+  const cdms = byId("CDM_Mapping", (r, h) => ({
+    mapped: yesNo(cell(r, h, "CDM mapping")),
+    name: cell(r, h, "CDM name"),
+    other: cell(r, h, "CDM name (other)"),
+    version: cell(r, h, "Data source ETL CDM version"),
+    status: cell(r, h, "Data source ETL status"),
+  }));
+  const links = byId("Data_source_linkage", (r, h) => yesNo(cell(r, h, "Linkage")));
+  const pops = byId("Population_Size_By_Age_Group", (r, h) => ({ group: cell(r, h, "Age group"), size: parseCount(cell(r, h, "Population size")), active: parseCount(cell(r, h, "Active population size")) }));
+  const blank = (v: string) => !v || /^(undefined|not applicable|other|other cdm)$/i.test(v);
+  const sources: EmaSource[] = [];
+  for (const r of main.slice(1)) {
+    const id = col(r, "Data Source ID");
+    const name = col(r, "Data source name");
+    if (!id || !name) continue;
+    if (!/^human$/i.test(col(r, "Data source domain"))) continue;
+    const c = cdms.get(id) ?? [];
+    const mappedRows = c.filter((x) => x.mapped);
+    const cdmNames = [...new Set(mappedRows.map((x) => (blank(x.name) ? (blank(x.other) ? "" : x.other) : x.name)).filter(Boolean))];
+    const firstWith = (k: "version" | "status") => mappedRows.map((x) => x[k]).find((v) => v && !/^undefined$/i.test(v)) ?? "";
+    const pop = populationOf(pops.get(id) ?? []);
+    const holder = col(r, "Data holder");
+    const dates = [dmyToIso(col(r, "Date of last update")), dmyToIso(col(r, "Last published"))].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+    const updated = dates[dates.length - 1] ?? "";
+    const lk = (links.get(id) ?? []).filter((x) => x !== null);
+    sources.push({
+      id,
+      node: "",
+      name,
+      acronym: col(r, "Data source acronym"),
+      holder,
+      holderId: holder ? `h:${normaliseName(holder).replace(/ /g, "-").slice(0, 80)}` : "",
+      types: split(col(r, "Data source type")).filter((t) => t !== "Other"),
+      settings: split(col(r, "Care setting")),
+      countries: [...new Set(split(col(r, "Data source countries")).map(emaCountry))],
+      website: col(r, "Data Source website").split(/[\s;]+/)[0] ?? "",
+      firstCollection: dmyToIso(col(r, "First collection")).slice(0, 10),
+      diseaseFocus: yesNo(col(r, "Disease information")),
+      diseases: split(col(r, "Disease information collected")),
+      diseaseOther: col(r, "Disease information collected, other"),
+      rare: yesNo(col(r, "Rare diseases")),
+      genetic: yesNo(col(r, "Genetic data")),
+      biomarker: yesNo(col(r, "Biomarker data")),
+      cdm: mappedRows.length ? cdmNames.join("; ") || "Yes (name not given)" : c.length ? "" : null,
+      cdmVersion: firstWith("version"),
+      cdmStatus: firstWith("status"),
+      linkage: lk.length ? lk.some(Boolean) : null,
+      refresh: col(r, "Data source refresh"),
+      population: pop.population,
+      activePopulation: pop.active,
+      populationIsMin: pop.isMin,
+      darwin: yesNo(col(r, "DARWIN EU data partner?")),
+      outdated: /^yes$/i.test(col(r, "Outdated")),
+      updated,
+      lastmod: updated,
+    });
+  }
+  if (!sources.length) problems.push("No human data sources were found in the export.");
+  return { sources, problems };
+}
+
+/** A name-keyed institution for each data holder of exported sources (countries and website taken from its sources). */
+export function holdersFromSources(sources: EmaSource[]): Record<string, EmaInstitution> {
+  const out: Record<string, EmaInstitution> = {};
+  for (const s of sources) {
+    if (!s.holderId.startsWith("h:")) continue;
+    const e = (out[s.holderId] ??= { id: s.holderId, name: s.holder, countries: [], type: "", website: s.website });
+    for (const c of s.countries) if (!e.countries.includes(c)) e.countries.push(c);
+  }
+  return out;
 }
 
 // ---------- the data holder in ROR ----------
@@ -278,6 +430,23 @@ export function acceptRorForInstitution(inst: Pick<EmaInstitution, "name" | "cou
   return { ...rorOrganisation(o), score: c.score };
 }
 
+/**
+ * A data holder found in the team's alias list (content/sites/aliases.yaml) by name and country: the
+ * catalogue gives no city, so only the entry's name or an exact spelling counts (not "*" prefixes),
+ * and the entry must have a ROR id. Curated, so it is tried before ROR's own matching.
+ */
+export function aliasRorForHolder(defs: SiteAliasDef[], holder: string, countries: string[]): RorMatch | null {
+  const key = (x: string) => normaliseName(x.replace(/\(.*?\)/g, " ")).replace(/([aou])e/g, "$1");
+  const k = key(holder);
+  const kFull = normaliseName(holder).replace(/([aou])e/g, "$1");
+  for (const d of defs) {
+    if (!d.ror || !countries.some((c) => normaliseName(emaCountry(c)) === normaliseName(d.country))) continue;
+    const names = [d.name, ...d.spellings.filter((x) => !x.trim().endsWith("*"))].map((x) => normaliseName(x).replace(/([aou])e/g, "$1"));
+    if (names.includes(k) || names.includes(kFull)) return { id: `https://ror.org/${d.ror}`, name: d.name, city: d.city, score: 1 };
+  }
+  return null;
+}
+
 // ---------- the search ----------
 
 export type CdmChoice = "any" | "omop" | "cdm";
@@ -295,6 +464,8 @@ export interface RwdQuery {
   outdated: boolean;
   /** Only this data holder's sources (catalogue institution ID), from registry mode's cross-reference. */
   holder: string;
+  /** Only sources whose record says they are a DARWIN EU data partner. */
+  darwin: boolean;
 }
 
 export class RwdQueryError extends Error {}
@@ -315,8 +486,8 @@ export function parseRwdQuery(q: Record<string, string | string[] | undefined>):
   const minPopulation = minRaw ? Number(minRaw) : null;
   if (minPopulation !== null && (!Number.isInteger(minPopulation) || minPopulation < 0)) throw new RwdQueryError("Minimum population must be a whole number.");
   const holder = one("holder").trim();
-  if (holder && !/^\d{1,12}$/.test(holder)) throw new RwdQueryError("Unknown data holder.");
-  return { condition, countries, types, cdm, genetic: one("genetic") === "1", biomarker: one("biomarker") === "1", minPopulation, general: one("general") !== "0", outdated: one("outdated") !== "0", holder };
+  if (holder && !/^(\d{1,12}|h:[a-z0-9-]{1,80})$/.test(holder)) throw new RwdQueryError("Unknown data holder.");
+  return { condition, countries, types, cdm, genetic: one("genetic") === "1", biomarker: one("biomarker") === "1", minPopulation, general: one("general") !== "0", outdated: one("outdated") !== "0", holder, darwin: one("darwin") === "1" };
 }
 
 /** How a source answers the condition: its disease focus names it, or it has no disease focus (may hold any condition). */
@@ -324,6 +495,7 @@ export type RwdMatchKind = "disease" | "general";
 
 export function rwdMatch(s: EmaSource, q: RwdQuery): RwdMatchKind | null {
   if (q.holder && s.holderId !== q.holder) return null;
+  if (q.darwin && s.darwin !== true) return null;
   if (q.countries.length && !s.countries.some((c) => q.countries.includes(c))) return null;
   if (q.types.length && !s.types.some((t) => q.types.includes(t))) return null;
   if (q.cdm === "omop" && !/omop/i.test(s.cdm ?? "")) return null;
@@ -388,7 +560,7 @@ export function rwdCsv(rows: RwdRow[], meta: { query: string; source: string }):
     ["Real public catalogue metadata (declared by data holders), not patient data and not the BC Platforms partner network. Internal use only."],
     [`Search: ${meta.query}`],
     [],
-    ["Data source", "Acronym", "EMA catalogue ID", "Link", "Matches the condition", "Data holder", "Holder ROR ID", "Holder type", "Data source types", "Care settings", "Countries", "Population size", "Active population size", "First collection", "Common data model", "Genetic data", "Biomarker data", "Linkage", "Refresh", "Disease details", "Outdated (EMA)", "Last updated"],
+    ["Data source", "Acronym", "EMA catalogue ID", "Link", "Matches the condition", "Data holder", "Holder ROR ID", "Holder type", "Data source types", "Care settings", "Countries", "Population size", "Population size is", "Active population size", "First collection", "Common data model", "Genetic data", "Biomarker data", "Linkage", "Refresh", "Disease details", "DARWIN EU data partner", "Outdated (EMA)", "Last updated"],
     ...rows.map((r) => [
       r.name,
       r.acronym,
@@ -402,6 +574,7 @@ export function rwdCsv(rows: RwdRow[], meta: { query: string; source: string }):
       r.settings.join("; "),
       r.countries.join("; "),
       r.population ?? "",
+      r.population === null ? "" : r.populationIsMin ? "at least (largest age group; no total declared)" : "declared total",
       r.activePopulation ?? "",
       r.firstCollection,
       cdmLabel(r),
@@ -410,6 +583,7 @@ export function rwdCsv(rows: RwdRow[], meta: { query: string; source: string }):
       r.linkage === null ? "Not given" : r.linkage ? "Yes" : "No",
       r.refresh,
       [...r.diseases, r.diseaseOther].filter(Boolean).join("; "),
+      r.darwin === null ? "Not given" : r.darwin ? "Yes" : "No",
       r.outdated ? "Yes" : "No",
       r.updated,
     ]),

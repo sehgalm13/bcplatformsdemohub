@@ -3,9 +3,16 @@ import { readFile } from "node:fs/promises";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { db } from "./db";
 import { rorCandidates } from "./ror";
+import { readXlsx } from "./xlsx-lite";
+import { statSync } from "node:fs";
+import path from "node:path";
+import { findRepoRoot, loadSiteAliases } from "@demo-hub/content";
 import {
   acceptRorForInstitution,
+  aliasRorForHolder,
   emaToRead,
+  fromEmaExport,
+  holdersFromSources,
   parseEmaHeader,
   parseEmaInstitution,
   parseEmaSitemap,
@@ -44,7 +51,7 @@ const TIMEOUT_MS = 40_000;
 
 interface Skipped {
   id: string;
-  skip: "veterinary" | "unreadable";
+  skip: "veterinary" | "unreadable" | "not-in-export";
   lastmod: string;
 }
 interface EmaState {
@@ -53,9 +60,17 @@ interface EmaState {
   sources: Record<string, EmaSource | Skipped>;
   institutions: Record<string, EmaInstitution>;
   lastError?: string;
+  /** When an admin last loaded the catalogue's own export, and how many sources it held. */
+  importedAt?: string;
+  imported?: number;
+  /** When data holders were last checked against the alias list (they are again when the list changes). */
+  aliasCheckedAt?: string;
 }
 
 export interface RwdFetch {
+  /** When the catalogue's export was last loaded, and how many sources it held. */
+  importedAt?: string;
+  imported?: number;
   rows: RwdRow[];
   types: { type: string; n: number }[];
   /** Human data sources read so far, and data sources the sitemap lists (human and veterinary). */
@@ -163,6 +178,12 @@ async function crawl() {
       for (const id of Object.keys(s.sources)) if (!ids.has(id)) delete s.sources[id];
       await saveState(s);
     }
+    // After an import, entries the export did not hold and that have not changed since are not human
+    // data sources (veterinary or unpublished): no need to read their pages.
+    if (s.importedAt) {
+      const day = s.importedAt.slice(0, 10);
+      for (const l of s.listed) if (!s.sources[l.id] && l.lastmod.slice(0, 10) <= day) s.sources[l.id] = { id: l.id, skip: "not-in-export", lastmod: l.lastmod };
+    }
     let n = 0;
     for (const id of emaToRead(s.listed, s.sources)) {
       const lastmod = s.listed.find((l) => l.id === id)?.lastmod ?? "";
@@ -184,6 +205,73 @@ async function crawl() {
   }
 }
 
+let matching: Promise<void> | null = null;
+/** Changes when the alias list file changes (its modification time), so holders are checked against a new list. */
+function aliasListStamp(): string {
+  try {
+    const file = process.env.SITE_ALIASES_FILE || path.join(findRepoRoot(), "content", "sites", "aliases.yaml");
+    return statSync(file).mtime.toISOString();
+  } catch {
+    return "";
+  }
+}
+/** ROR for data holders not yet looked up (name-keyed holders from the export), a few at a time within ROR's guard. */
+async function matchHolders() {
+  const s = await loadState();
+  // The team's alias list first (curated, no requests), for every holder without a ROR organisation yet.
+  const defs = loadSiteAliases(undefined, process.env.SITE_ALIASES_FILE || undefined).institutions;
+  for (const inst of Object.values(s.institutions)) {
+    if (inst.ror) continue;
+    const m = aliasRorForHolder(defs, inst.name, inst.countries);
+    if (m) inst.ror = m;
+  }
+  const todo = Object.values(s.institutions).filter((i) => i.ror === undefined);
+  let n = 0;
+  for (const inst of todo) {
+    try {
+      const items = await rorCandidates(`${inst.name.replace(/\(.*?\)/g, " ")}, ${inst.countries[0] ?? ""}`);
+      if (!items) break;
+      inst.ror = acceptRorForInstitution(inst, items);
+    } catch {
+      // Left undefined: tried again on the next pass.
+    }
+    if (++n % 25 === 0) await saveState(s);
+  }
+  await saveState(s);
+}
+function startMatching() {
+  matching ??= matchHolders()
+    .catch((e) => console.error("EMA catalogue: ROR matching stopped:", e))
+    .finally(() => {
+      matching = null;
+    });
+}
+
+/**
+ * Loads the catalogue's own export (.xlsx, downloaded by a person from its search page): every human
+ * data source in it replaces the copy we hold; sources not in it stay. Returns what was loaded. The
+ * file itself is not kept, and its contact columns are never read.
+ */
+export async function importEmaExport(buf: Buffer): Promise<{ loaded: number; added: number; problems: string[] }> {
+  const { sources, problems } = fromEmaExport(readXlsx(buf));
+  if (!sources.length) return { loaded: 0, added: 0, problems };
+  // The offline test server (CTGOV_FIXTURE) reads its catalogue from the fixture: nothing is stored.
+  if (process.env.CTGOV_FIXTURE) return { loaded: sources.length, added: sources.length, problems };
+  const s = await loadState();
+  let added = 0;
+  for (const src of sources) {
+    if (!isSource(s.sources[src.id])) added++;
+    s.sources[src.id] = src;
+  }
+  for (const [id, inst] of Object.entries(holdersFromSources(sources))) if (!s.institutions[id]) s.institutions[id] = inst;
+  s.importedAt = new Date().toISOString();
+  s.imported = sources.length;
+  await saveState(s);
+  startMatching();
+  startCrawl();
+  return { loaded: sources.length, added, problems };
+}
+
 function startCrawl() {
   running ??= crawl().finally(() => {
     running = null;
@@ -202,6 +290,12 @@ async function current(): Promise<{ sources: EmaSource[]; institutions: Record<s
   if (fx) return { ...fx, s: null, fixture: true };
   const s = await loadState();
   if (!running && (!s.sitemapAt || Date.now() - Date.parse(s.sitemapAt) > SITEMAP_EVERY_MS || emaToRead(s.listed, s.sources).length > 0)) startCrawl();
+  const stamp = aliasListStamp();
+  const aliasListChanged = (s.aliasCheckedAt ?? "") !== stamp;
+  if (!matching && (aliasListChanged || Object.values(s.institutions).some((i) => i.ror === undefined))) {
+    s.aliasCheckedAt = stamp;
+    startMatching();
+  }
   return { sources: Object.values(s.sources).filter(isSource), institutions: s.institutions, s, fixture: false };
 }
 
@@ -216,6 +310,7 @@ export async function searchRwd(q: RwdQuery): Promise<RwdFetch> {
     reading: !!running,
     readAt: fx ? "2026-01-01T00:00:00.000Z" : (s?.sitemapAt ?? ""),
     ...(s?.lastError ? { error: s.lastError } : {}),
+    ...(s?.importedAt ? { importedAt: s.importedAt, imported: s.imported } : {}),
     fixture: fx,
   };
 }

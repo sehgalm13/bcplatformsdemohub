@@ -12,7 +12,7 @@ import { addToShortlist } from "./shortlists/actions";
 import { RwdMode } from "./RwdMode";
 import { rwdHoldersByRor } from "@/lib/ema-rwd";
 import { getContent } from "@/lib/content";
-import { requirePresenter } from "@/lib/session";
+import { currentPresenter, requirePresenter } from "@/lib/session";
 import {
   COUNTRY_GROUPS,
   ctgovSearchUrl,
@@ -108,7 +108,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
       <>
         <Band />
         <ModeTabs sp={sp} mode="rwd" />
-        <RwdMode sp={sp} conditions={conditions} />
+        <RwdMode sp={sp} conditions={conditions} isAdmin={!!(await currentPresenter())?.isAdmin} />
       </>
     );
   const sort = (typeof sp.sort === "string" && sp.sort in SORTS ? sp.sort : "studies") as SiteSort;

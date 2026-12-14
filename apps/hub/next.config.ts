@@ -4,6 +4,8 @@ const config: NextConfig = {
   transpilePackages: ["@demo-hub/content"],
   serverExternalPackages: ["@duckdb/node-api", "@duckdb/node-bindings"],
   poweredByHeader: false,
+  // Admins upload the HMA-EMA catalogue's export (.xlsx, a few hundred KB) to Site Intelligence.
+  experimental: { serverActions: { bodySizeLimit: "20mb" } },
   // Built Slidev decks live under /decks/<id>/ and need the trailing slash kept.
   skipTrailingSlashRedirect: true,
   async headers() {

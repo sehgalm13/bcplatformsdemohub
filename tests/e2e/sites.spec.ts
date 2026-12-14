@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { signIn } from "./helpers";
+import { fictionalEmaExport } from "../../apps/hub/test/xlsx-write";
 
 // The dev server runs with CTGOV_FIXTURE (playwright.config.ts): crafted, fictional study records.
 const SEARCH = "/sites?condition=lung+cancer&countries=Germany&countries=France&status=any";
@@ -267,6 +268,7 @@ test("real-world data mode lists HMA-EMA catalogue sources with their own filter
   await expect(rows.first()).toContainText("Beispielstadt Lung Cancer Cohort (fictional)");
   await expect(rows.first().getByTestId("rwd-match")).toHaveText("Disease focus");
   await expect(rows.first().getByTestId("rwd-cdm-cell")).toHaveText("OMOP 5.4 completed");
+  await expect(rows.first().getByTestId("rwd-darwin")).toBeVisible();
   await expect(rows.first().getByTestId("rwd-ror")).toContainText("University Hospital Beispielstadt (fictional)");
   await expect(rows.first().getByRole("link", { name: "Beispielstadt Lung Cancer Cohort (fictional)" })).toHaveAttribute("href", "https://catalogues.ema.europa.eu/data-source/1000009001");
   await expect(rows.nth(1).getByTestId("rwd-match")).toHaveText("General source");
@@ -291,4 +293,24 @@ test("real-world data mode lists HMA-EMA catalogue sources with their own filter
   await page.waitForURL(/mode=rwd.*holder=3339001/);
   await expect(page.getByTestId("rwd-holder-note")).toBeVisible();
   await expect(page.getByTestId("rwd-count")).toHaveText("1");
+});
+
+test("admins load the EMA catalogue's own export; presenters do not see the upload", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites?mode=rwd");
+  await expect(page.getByTestId("rwd-upload")).toHaveCount(0);
+  await page.context().clearCookies();
+  await signIn(page, "admin");
+  await page.goto("/sites?mode=rwd");
+  const box = page.getByTestId("rwd-upload");
+  await box.locator("summary").click();
+  await expect(box).toContainText("contact names and emails are never read");
+  await box.getByTestId("rwd-upload-file").setInputFiles({ name: "rwd-catalogues-data-source-human-export-public.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: fictionalEmaExport() });
+  await box.getByRole("button", { name: "Load the export" }).click();
+  await expect(page.getByTestId("rwd-upload-result")).toContainText("Loaded 2 human data sources");
+  // Something else is refused with a reason.
+  await page.getByTestId("rwd-upload").locator("summary").click();
+  await page.getByTestId("rwd-upload-file").setInputFiles({ name: "other.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("not a workbook") });
+  await page.getByRole("button", { name: "Load the export" }).click();
+  await expect(page.getByTestId("rwd-upload-result")).toContainText("could not be read");
 });

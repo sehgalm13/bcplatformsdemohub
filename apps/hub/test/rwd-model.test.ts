@@ -149,6 +149,8 @@ const src = (o: Partial<EmaSource>): EmaSource => ({
   refresh: "",
   population: null,
   activePopulation: null,
+  populationIsMin: false,
+  darwin: null,
   outdated: false,
   updated: "",
   lastmod: "",
@@ -184,4 +186,63 @@ test("sourcesByRor and the CSV", () => {
   assert.match(csv, /^Source: EMA/);
   assert.match(csv, /'=cmd\(\)/);
   assert.match(csv, /https:\/\/catalogues\.ema\.europa\.eu\/data-source\/1/);
+});
+
+import { fromEmaExport, holdersFromSources } from "../src/lib/rwd-model";
+import { readXlsx } from "../src/lib/xlsx-lite";
+import { fictionalEmaExport, makeXlsx } from "./xlsx-write";
+
+test("readXlsx reads every sheet as rows of text", () => {
+  const wb = readXlsx(makeXlsx({ One: [["a", "b & c"], ["", "ü"]], Two: [["x"]] }));
+  assert.deepEqual(wb.get("One"), [["a", "b & c"], ["", "ü"]]);
+  assert.deepEqual(wb.get("Two"), [["x"]]);
+  assert.throws(() => readXlsx(Buffer.from("not a zip")), /xlsx/i);
+});
+
+test("fromEmaExport maps the catalogue's export: human rows, data model, linkage, population; never contacts", () => {
+  const { sources, problems } = fromEmaExport(readXlsx(fictionalEmaExport()));
+  assert.deepEqual(problems, []);
+  assert.deepEqual(sources.map((s) => s.id), ["1000009101", "1000009102"]);
+  const [lung, claims] = sources;
+  assert.deepEqual(lung.types, ["Disease registry"]);
+  assert.deepEqual(lung.countries, ["Germany", "Austria"]);
+  assert.deepEqual(lung.diseases, ["Non-small cell lung cancer", "Small cell lung cancer"]);
+  assert.equal(cdmLabel(lung), "OMOP 5.4 completed");
+  assert.equal(lung.linkage, true);
+  assert.equal(lung.darwin, true);
+  // Sizes by age group only: the largest group, marked as a lower bound; a declared total is used as given.
+  assert.equal(lung.population, 3400);
+  assert.equal(lung.populationIsMin, true);
+  assert.equal(claims.population, 5000000);
+  assert.equal(claims.populationIsMin, false);
+  assert.equal(claims.cdm, "");
+  assert.equal(claims.outdated, true);
+  assert.equal(lung.updated, "2026-11-10");
+  assert.equal(lung.firstCollection, "2015-01-01");
+  const text = JSON.stringify(sources);
+  for (const leaked of ["Erika", "Musterfrau", "erika@"]) assert.ok(!text.includes(leaked), leaked);
+  // Holders get a name key; the DARWIN EU filter.
+  const holders = holdersFromSources(sources);
+  assert.deepEqual(holders[lung.holderId].countries, ["Germany", "Austria"]);
+  assert.equal(rwdRows(sources, holders, parseRwdQuery({ darwin: "1" })).length, 1);
+  assert.deepEqual(parseRwdQuery({ holder: lung.holderId }).holder, lung.holderId);
+  // A workbook that is not the export says so.
+  assert.match(fromEmaExport(readXlsx(makeXlsx({ Other: [["x"]] }))).problems[0], /Data_sources/);
+  // Pages are read again only when the sitemap shows a later day than the export.
+  assert.deepEqual(emaToRead([{ id: "1000009101", lastmod: "2026-11-10T12:00:00+01:00" }, { id: "1000009102", lastmod: "2026-11-12T08:00:00+01:00" }], { "1000009101": lung, "1000009102": claims }), ["1000009102"]);
+});
+
+import { aliasRorForHolder } from "../src/lib/rwd-model";
+
+test("a data holder is found in the alias list by its name or an exact spelling in the same country", () => {
+  const defs = [
+    { name: "Beispiel-Universitätsklinikum", country: "Germany", city: "Musterstadt", ror: "0abcdef12", spellings: ["Uniklinik Musterstadt*", "Beispiel University Hospital"] },
+    { name: "Klinik ohne ROR", country: "Germany", city: "Musterstadt", spellings: ["Klinik X"] },
+  ];
+  assert.equal(aliasRorForHolder(defs, "Beispiel University Hospital", ["Germany"])?.id, "https://ror.org/0abcdef12");
+  assert.equal(aliasRorForHolder(defs, "Beispiel-Universitaetsklinikum (BUK)", ["Germany", "Austria"])?.id, "https://ror.org/0abcdef12");
+  // Prefix spellings need a city, which the catalogue does not give; other countries and entries without ROR do not count.
+  assert.equal(aliasRorForHolder(defs, "Uniklinik Musterstadt", ["Germany"]), null);
+  assert.equal(aliasRorForHolder(defs, "Beispiel University Hospital", ["France"]), null);
+  assert.equal(aliasRorForHolder(defs, "Klinik X", ["Germany"]), null);
 });

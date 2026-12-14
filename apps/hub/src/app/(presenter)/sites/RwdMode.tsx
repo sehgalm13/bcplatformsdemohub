@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AutoRefresh } from "@/components/sites/AutoRefresh";
 import { EMA_SOURCE_LINE, searchRwd } from "@/lib/ema-rwd";
 import { COUNTRY_GROUPS } from "@/lib/site-intel-model";
+import { uploadEmaExport } from "./rwd-actions";
 import { cdmLabel, emaSourceUrl, parseRwdQuery, RwdQueryError, type RwdQuery, type RwdRow } from "@/lib/rwd-model";
 
 type Params = Record<string, string | string[] | undefined>;
@@ -23,7 +24,9 @@ function withParams(base: Params, change: Params): string {
  * sources, with their own filters and columns. Separate from the registry mode on purpose: a row here
  * is a data source (a database, registry or biobank and its data holder), not an institution's studies.
  */
-export async function RwdMode({ sp, conditions }: { sp: Params; conditions: string[] }) {
+const EXPORT_URL = "https://catalogues.ema.europa.eu/search?f%5B0%5D=content_type%3Adarwin_data_source&f%5B1%5D=data_source_domain%3Ahuman&clean_compare=1";
+
+export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditions: string[]; isAdmin: boolean }) {
   let q: RwdQuery | null = null;
   let error: string | null = null;
   try {
@@ -83,6 +86,9 @@ export async function RwdMode({ sp, conditions }: { sp: Params; conditions: stri
               <input type="checkbox" name="biomarker" value="1" defaultChecked={q?.biomarker} /> Biomarker data
             </label>
             <label className="chip">
+              <input type="checkbox" name="darwin" value="1" defaultChecked={q?.darwin} /> DARWIN EU data partners only
+            </label>
+            <label className="chip">
               <input type="checkbox" name="outdated" value="0" defaultChecked={q?.outdated === false} /> Leave out outdated records
             </label>
           </fieldset>
@@ -124,8 +130,11 @@ export async function RwdMode({ sp, conditions }: { sp: Params; conditions: stri
           {error}
         </p>
       )}
+      <UploadMessage sp={sp} />
 
       {q && searched && <RwdResults q={q} sp={sp} f={f} />}
+
+      {isAdmin && <UploadBox f={f} />}
 
       {!searched && !error && (
         <section className="card">
@@ -143,8 +152,49 @@ export async function RwdMode({ sp, conditions }: { sp: Params; conditions: stri
   );
 }
 
+function UploadMessage({ sp }: { sp: Params }) {
+  const raw = typeof sp.upload === "string" ? sp.upload : "";
+  if (!raw) return null;
+  if (raw.startsWith("ok:")) {
+    const [, loaded, added] = raw.split(":");
+    return (
+      <p className="card small" role="status" data-testid="rwd-upload-result">
+        Loaded {loaded} human data sources from the EMA catalogue&apos;s export ({added} new to the copy). Data holders are matched to ROR in the background.
+      </p>
+    );
+  }
+  return (
+    <p className="card issue-error small" role="alert" data-testid="rwd-upload-result">
+      {raw.replace(/^err:/, "")}
+    </p>
+  );
+}
+
+/** Admins: load the catalogue's own export, which fills the copy at once instead of page by page. */
+function UploadBox({ f }: { f: Awaited<ReturnType<typeof searchRwd>> }) {
+  return (
+    <details className="card" data-testid="rwd-upload">
+      <summary className="strong">Load the EMA catalogue&apos;s export (admins)</summary>
+      <p className="small">
+        Reading the catalogue page by page takes hours, as its server allows about 20 requests a minute. Its own export fills the copy at once:{" "}
+        <a href={EXPORT_URL} target="_blank" rel="noreferrer">
+          open the catalogue&apos;s human data sources
+        </a>
+        , click &quot;Export Results&quot;, and upload the .xlsx file here. Only the fields the tool shows are read; the export&apos;s contact names and
+        emails are never read, and the file is not kept. Afterwards only new or changed entries are read from the pages.
+        {f.importedAt ? ` Last loaded: ${f.importedAt.slice(0, 10)} (${f.imported} sources).` : ""}
+      </p>
+      <form action={uploadEmaExport} className="si-row">
+        <input type="file" name="file" accept=".xlsx" required data-testid="rwd-upload-file" />
+        <button type="submit">Load the export</button>
+      </form>
+    </details>
+  );
+}
+
 function Progress({ f }: { f: Awaited<ReturnType<typeof searchRwd>> }) {
   if (f.fixture) return null;
+  if (f.listed === 0 && f.importedAt) return null;
   if (f.listed === 0)
     return (
       <p className="small issue-warning" data-testid="rwd-progress">
@@ -156,7 +206,8 @@ function Progress({ f }: { f: Awaited<ReturnType<typeof searchRwd>> }) {
     return (
       <p className="small issue-warning" data-testid="rwd-progress">
         {f.pending > 0 && <AutoRefresh seconds={300} />}
-        EMA catalogue: {nf(f.read)} human data sources read so far; {nf(f.pending)} entries still to read
+        EMA catalogue: {nf(f.read)} human data sources in the copy{f.importedAt ? ` (loaded from the catalogue's export on ${f.importedAt.slice(0, 10)})` : ""}; {nf(f.pending)} entries still to
+        check (new or changed ones, and veterinary entries, which are skipped after one request)
         {f.reading ? " (reading continues in the background, one page every few seconds as the catalogue's server allows; this page refreshes itself every five minutes while it is open)" : " (reading resumes on the next search)"}.
         {f.error ? ` Last stop: ${f.error}` : ""}
       </p>
@@ -214,7 +265,7 @@ function RwdResults({ q, sp, f }: { q: RwdQuery; sp: Params; f: Awaited<ReturnTy
         <h2 id="rwd-tab-h">Data sources</h2>
         <p className="small muted">
           Sources that name the condition come first, then by population size. Population sizes, coverage and data models are as the data holders declared
-          them to EMA. &quot;Outdated&quot; is EMA&apos;s flag for a record its holder has not reviewed in the last twelve months.
+          them to EMA; &quot;≥&quot; marks a source that declared sizes by age group only (the largest group is shown, so the total is at least that). &quot;Outdated&quot; is EMA&apos;s flag for a record its holder has not reviewed in the last twelve months.
           {f.rows.length > SHOWN ? ` The first ${SHOWN} are shown; the CSV has all ${nf(f.rows.length)}.` : ""}
         </p>
         <div className="table-scroll">
@@ -265,6 +316,11 @@ function Row({ r }: { r: RwdRow }) {
           <span className={`chip ${r.match === "disease" ? "" : "muted"}`} data-testid="rwd-match">
             {r.match === "disease" ? "Disease focus" : "General source"}
           </span>
+          {r.darwin && (
+            <span className="chip" data-testid="rwd-darwin">
+              DARWIN EU data partner
+            </span>
+          )}
           {r.outdated && (
             <span className="chip issue-warning" data-testid="rwd-outdated">
               Outdated
@@ -301,7 +357,15 @@ function Row({ r }: { r: RwdRow }) {
         {r.countries.length > 6 ? ` and ${r.countries.length - 6} more` : ""}
       </td>
       <td className="small">
-        {r.population !== null ? nf(r.population) : "not given"}
+        {r.population !== null ? (
+          r.populationIsMin ? (
+            <span title="No total declared: the largest age group, so the total is at least this">≥ {nf(r.population)}</span>
+          ) : (
+            nf(r.population)
+          )
+        ) : (
+          "not given"
+        )}
         {r.activePopulation !== null && <span className="si-place muted">active {nf(r.activePopulation)}</span>}
         {r.firstCollection && <span className="si-place muted">since {r.firstCollection.slice(0, 4)}</span>}
       </td>

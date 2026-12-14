@@ -1129,7 +1129,9 @@
     ],
     "countries": [
      "Germany"
-    ]
+    ],
+    "populationIsMin": false,
+    "darwin": true
    },
    {
     "node": "",
@@ -1164,7 +1166,9 @@
     "countries": [
      "Germany",
      "France"
-    ]
+    ],
+    "populationIsMin": false,
+    "darwin": null
    },
    {
     "node": "",
@@ -1199,7 +1203,9 @@
     ],
     "countries": [
      "Germany"
-    ]
+    ],
+    "populationIsMin": false,
+    "darwin": null
    }
   ],
   "institutions": {
