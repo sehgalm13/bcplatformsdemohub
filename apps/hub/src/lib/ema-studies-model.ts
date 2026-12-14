@@ -9,40 +9,59 @@ import { textWords } from "./hdruk-model";
 import { dmyToIso, emaCountry } from "./rwd-model";
 import { ALL_COUNTRIES, allWordsIn, csvCell, normaliseName, type RorCandidate, type RorMatch } from "./site-intel-model";
 
-/** RFC 4180 CSV (quotes, doubled quotes, newlines inside quotes, CRLF, a BOM). */
-export function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
+/**
+ * RFC 4180 CSV rows, one at a time (quotes, doubled quotes, newlines inside quotes, CRLF, a BOM). Cells
+ * are cut from the text in one piece rather than built character by character, and rows are not
+ * collected, so a 14 MB export fits in a small server's memory.
+ */
+export function* csvRows(text: string): Generator<string[]> {
+  let i = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+  const n = text.length;
   let row: string[] = [];
-  let cell = "";
-  let quoted = false;
-  const s = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
-  for (let i = 0; i < s.length; i++) {
-    const ch = s[i];
-    if (quoted) {
-      if (ch === '"') {
-        if (s[i + 1] === '"') {
-          cell += '"';
-          i++;
-        } else quoted = false;
-      } else cell += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === ",") {
-      row.push(cell);
-      cell = "";
-    } else if (ch === "\n" || ch === "\r") {
-      if (ch === "\r" && s[i + 1] === "\n") i++;
-      row.push(cell);
-      rows.push(row);
-      row = [];
-      cell = "";
-    } else cell += ch;
-  }
-  if (cell || row.length) {
+  while (i < n) {
+    let cell = "";
+    if (text[i] === '"') {
+      let j = i + 1;
+      let parts: string[] | null = null;
+      for (;;) {
+        const q = text.indexOf('"', j);
+        if (q < 0) {
+          cell = (parts ? parts.join("") : "") + text.slice(j);
+          i = n;
+          break;
+        }
+        if (text[q + 1] === '"') {
+          (parts ??= []).push(text.slice(j, q + 1));
+          j = q + 2;
+          continue;
+        }
+        cell = (parts ? parts.join("") : "") + text.slice(j, q);
+        i = q + 1;
+        break;
+      }
+    } else {
+      let j = i;
+      while (j < n && text[j] !== "," && text[j] !== "\n" && text[j] !== "\r") j++;
+      cell = text.slice(i, j);
+      i = j;
+    }
     row.push(cell);
-    rows.push(row);
+    const ch = text[i];
+    if (ch === ",") {
+      i++;
+      if (i === n) row.push("");
+      continue;
+    }
+    if (ch === "\r" && text[i + 1] === "\n") i++;
+    i++;
+    if (row.some((c) => c.trim())) yield row;
+    row = [];
   }
-  return rows.filter((r) => r.some((c) => c.trim()));
+  if (row.length && row.some((c) => c.trim())) yield row;
 }
+
+/** All rows at once (small files and tests). */
+export const parseCsv = (text: string): string[][] => [...csvRows(text)];
 
 /** Columns of the export the tool reads; the contact columns are never read. */
 export const STUDY_COLUMNS = [
@@ -176,14 +195,17 @@ const iso = (v: string | undefined) => {
  * columns are never read). Free-text institutions keep organisations only (`orgsInText`), the funder only
  * a short organisation name, the description only its words.
  */
-export function fromStudiesExport(rows: string[][]): { studies: EmaStudy[]; problems: string[] } {
-  if (rows.length < 2) return { studies: [], problems: ["The file has no rows: is this the HMA-EMA catalogue's study export (CSV)?"] };
-  const head = rows[0].map((h) => h.replace(/ /g, " ").trim());
+export function fromStudiesExport(input: Iterable<string[]>): { studies: EmaStudy[]; problems: string[] } {
+  const it = input[Symbol.iterator]();
+  const first = it.next();
+  if (first.done) return { studies: [], problems: ["The file has no rows: is this the HMA-EMA catalogue's study export (CSV)?"] };
+  const head = first.value.map((h) => h.replace(/ /g, " ").trim());
   const missing = STUDY_COLUMNS.filter((c) => !head.includes(c));
   if (missing.length) return { studies: [], problems: [`The file lacks these columns of the catalogue's study export: ${missing.slice(0, 6).join(", ")}${missing.length > 6 ? " ..." : ""}.`] };
   const idx = new Map(STUDY_COLUMNS.map((c) => [c, head.indexOf(c)]));
   const studies: EmaStudy[] = [];
-  for (const r of rows.slice(1)) {
+  for (let next = it.next(); !next.done; next = it.next()) {
+    const r = next.value;
     const col = (c: (typeof STUDY_COLUMNS)[number]) => (r[idx.get(c)!] ?? "").replace(/ /g, " ").trim();
     const id = col("Study ID") || (col("URL LINK").match(/\/study\/(\d+)/)?.[1] ?? "");
     const title = col("Title");
@@ -224,7 +246,9 @@ export function fromStudiesExport(rows: string[][]): { studies: EmaStudy[]; prob
       updated: iso(col("Updated").slice(0, 10)),
     });
   }
-  return { studies, problems: studies.length ? [] : ["No studies were found in the export."] };
+  // Copy the kept strings so they do not hold on to the whole file's text.
+  const own: EmaStudy[] = studies.length ? JSON.parse(JSON.stringify(studies)) : [];
+  return { studies: own, problems: own.length ? [] : ["No studies were found in the export."] };
 }
 
 // ---------- the search ----------

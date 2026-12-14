@@ -36,6 +36,9 @@ const base = {
 
 test("CSV: quotes, doubled quotes, newlines in cells and a BOM", () => {
   assert.deepEqual(parseCsv('﻿a,"b ""x""","c\nd"\r\n1,2,3\n'), [["a", 'b "x"', "c\nd"], ["1", "2", "3"]]);
+  // Empty cells, a trailing empty cell, no final newline, blank lines.
+  assert.deepEqual(parseCsv('a,,c\n1,2,\n\n"x",""'), [["a", "", "c"], ["1", "2", ""], ["x", ""]]);
+  assert.deepEqual(parseCsv('"q ""a"", b",z'), [['q "a", b', "z"]]);
 });
 
 test("organisations only: never a person or an email", () => {

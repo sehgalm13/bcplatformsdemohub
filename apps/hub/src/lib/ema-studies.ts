@@ -6,6 +6,7 @@ import { db } from "./db";
 import { rorCandidates } from "./ror";
 import {
   acceptRorForStudyInstitution,
+  csvRows,
   fromStudiesExport,
   nameKey,
   parseCsv,
@@ -89,7 +90,7 @@ async function matchInstitutions(s: StudyState) {
 
 /** Loads the catalogue's study export (CSV). Its studies replace the copy; institutions already matched to ROR keep their match. */
 export async function importEmaStudies(text: string): Promise<{ loaded: number; added: number; problems: string[] }> {
-  const { studies, problems } = fromStudiesExport(parseCsv(text));
+  const { studies, problems } = fromStudiesExport(csvRows(text));
   if (!studies.length) return { loaded: 0, added: 0, problems };
   if (process.env.CTGOV_FIXTURE) return { loaded: studies.length, added: studies.length, problems };
   const prev = await loadState();
