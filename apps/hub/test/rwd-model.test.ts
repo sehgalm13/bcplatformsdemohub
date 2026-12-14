@@ -168,3 +168,8 @@ test("a data holder is found in the alias list by its name or an exact spelling 
   assert.equal(aliasRorForHolder(defs, "Beispiel University Hospital", ["France"]), null);
   assert.equal(aliasRorForHolder(defs, "Klinik X", ["Germany"]), null);
 });
+
+test("one data source by its catalogue ID, whatever the condition", () => {
+  assert.throws(() => parseRwdQuery({ source: "abc" }), RwdQueryError);
+  assert.equal(parseRwdQuery({ source: "1000009001" }).source, "1000009001");
+});

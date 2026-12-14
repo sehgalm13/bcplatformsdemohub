@@ -5,6 +5,7 @@ import { loadSiteAliases } from "@demo-hub/content";
 import { db } from "./db";
 import { rorCandidates } from "./ror";
 import { readXlsx } from "./xlsx-lite";
+import { nameKey } from "./ema-studies-model";
 import {
   acceptRorForInstitution,
   aliasRorForHolder,
@@ -146,6 +147,13 @@ export async function rwdHoldersByRor(): Promise<Map<string, { holderId: string;
   if (fx) return sourcesByRor(fx.sources, fx.institutions);
   const s = await loadState();
   return sourcesByRor(Object.values(s.sources), s.institutions);
+}
+
+/** Catalogue IDs of the uploaded data sources by name (`nameKey`), so a study's data source links to its row. */
+export async function emaSourceIdsByName(): Promise<Map<string, string>> {
+  const fx = await fixture();
+  const sources = fx ? fx.sources : Object.values((await loadState()).sources);
+  return new Map(sources.map((s) => [nameKey(s.name), s.id]));
 }
 
 /** "14 December 2026" (UTC). */

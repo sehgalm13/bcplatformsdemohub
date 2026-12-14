@@ -506,7 +506,15 @@ test("HMA-EMA catalogue studies: who ran real-world studies on which data, never
   await expect(rows.first().getByTestId("study-inst-cell")).toContainText("Beispielstadt University Hospital (fictional)");
   await expect(rows.first().getByTestId("study-inst-cell")).toContainText("6 centres (not named)");
   await expect(rows.first().getByTestId("study-inst-cell")).toContainText("Funded by Example Pharma (fictional)");
-  await expect(page.getByTestId("study-datasources")).toContainText("Beispielstadt Lung Cancer Cohort (fictional) (2)");
+  await expect(page.getByTestId("study-datasources")).toContainText("Beispielstadt Lung Cancer Cohort (fictional) (2 studies)");
+  // A data source named on a study opens that data source (not a list of studies); one not in the data-source export is not linked.
+  await expect(page.getByTestId("study-table").getByRole("link", { name: "Musterland EHR (fictional)" })).toHaveCount(0);
+  await rows.first().getByTestId("study-ds-link").filter({ hasText: "Beispielstadt Lung Cancer Cohort (fictional)" }).click();
+  await page.waitForURL(/mode=rwd.*source=1000009001/);
+  await expect(page.getByTestId("rwd-source-note")).toContainText("Showing one data source");
+  await expect(page.getByTestId("rwd-count")).toHaveText("1");
+  await expect(page.getByTestId("rwd-row").first()).toContainText("Beispielstadt Lung Cancer Cohort (fictional)");
+  await page.goBack();
   // Contacts and people named in free text never appear.
   await expect(page.locator("main")).not.toContainText(/Mustermann|Jane|Doe|example\.org/);
   await expect(page.getByTestId("study-attribution")).toContainText("HMA-EMA Catalogue of real-world data studies");

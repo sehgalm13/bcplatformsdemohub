@@ -306,6 +306,8 @@ export interface RwdQuery {
   outdated: boolean;
   /** Only this data holder's sources (its key), from registry mode's cross-reference. */
   holder: string;
+  /** Only this one data source (its catalogue ID), from a study's data-source link. */
+  source: string;
   /** Only sources whose record says they are a DARWIN EU data partner. */
   darwin: boolean;
 }
@@ -327,15 +329,18 @@ export function parseRwdQuery(q: Record<string, string | string[] | undefined>):
   const minRaw = one("minpop");
   const minPopulation = minRaw ? Number(minRaw) : null;
   if (minPopulation !== null && (!Number.isInteger(minPopulation) || minPopulation < 0)) throw new RwdQueryError("Minimum population must be a whole number.");
+  const source = one("source").trim();
+  if (source && !/^\d{1,15}$/.test(source)) throw new RwdQueryError("Unknown data source.");
   const holder = one("holder").trim();
   if (holder && !/^h:[a-z0-9-]{1,80}$/.test(holder)) throw new RwdQueryError("Unknown data holder.");
-  return { condition, countries, types, cdm, genetic: one("genetic") === "1", biomarker: one("biomarker") === "1", minPopulation, general: one("general") !== "0", outdated: one("outdated") !== "0", holder, darwin: one("darwin") === "1" };
+  return { condition, countries, types, cdm, genetic: one("genetic") === "1", biomarker: one("biomarker") === "1", minPopulation, general: one("general") !== "0", outdated: one("outdated") !== "0", holder, source, darwin: one("darwin") === "1" };
 }
 
 /** How a source answers the condition: its disease focus names it, or it has no disease focus (may hold any condition). */
 export type RwdMatchKind = "disease" | "general";
 
 export function rwdMatch(s: EmaSource, q: RwdQuery): RwdMatchKind | null {
+  if (q.source) return s.id === q.source ? (s.diseaseFocus ? "disease" : "general") : null;
   if (q.holder && s.holderId !== q.holder) return null;
   if (q.darwin && s.darwin !== true) return null;
   if (q.countries.length && !s.countries.some((c) => q.countries.includes(c))) return null;

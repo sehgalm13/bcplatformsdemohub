@@ -121,6 +121,7 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="go" value="1" />
         {q?.holder && <input type="hidden" name="holder" value={q.holder} />}
+        {q?.source && <input type="hidden" name="source" value={q.source} />}
         <div className="si-row">
           <label>
             Condition <span className="muted small">(optional)</span>
@@ -324,6 +325,11 @@ function RwdResults({ q, sp, f, ehden, usage }: { q: RwdQuery; sp: Params; f: Aw
           <span className="si-source">Real data · public catalogue metadata · not the partner network</span>
         </div>
         <DataNote f={f} isAdmin={false} />
+        {q.source && (
+          <p className="small" data-testid="rwd-source-note">
+            Showing one data source. <Link href={`/sites?${withParams({ mode: "rwd", go: "1" }, {})}`}>All data sources</Link>
+          </p>
+        )}
         {q.holder && (
           <p className="small" data-testid="rwd-holder-note">
             Showing one data holder&apos;s sources. <Link href={`/sites?${withParams(sp, { holder: undefined })}`}>All data holders</Link>

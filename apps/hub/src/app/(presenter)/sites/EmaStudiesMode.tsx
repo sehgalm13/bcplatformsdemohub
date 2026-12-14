@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { EMA_STUDIES_SOURCE_LINE, searchEmaStudies } from "@/lib/ema-studies";
-import { uploadDate } from "@/lib/ema-rwd";
+import { emaSourceIdsByName, uploadDate } from "@/lib/ema-rwd";
 import { emaStudyUrl, nameKey, parseStudyQuery, StudyQueryError, studyLeaders, type StudyQuery, type StudyRow } from "@/lib/ema-studies-model";
 
 type Params = Record<string, string | string[] | undefined>;
@@ -109,7 +109,7 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
           {error}
         </p>
       )}
-      {q && searched && f.importedAt && <StudyResults q={q} sp={sp} f={f} />}
+      {q && searched && f.importedAt && <StudyResults q={q} sp={sp} f={f} sources={await emaSourceIdsByName()} />}
       {(!searched || !f.importedAt) && <StudyNote f={f} />}
     </>
   );
@@ -131,7 +131,23 @@ export function StudyNote({ f }: { f: Pick<Fetch, "importedAt" | "read"> }) {
   );
 }
 
-function StudyResults({ q, sp, f }: { q: StudyQuery; sp: Params; f: Fetch }) {
+/** A data source's name, linked to its row in the Data sources view when the uploaded data-source export has it. */
+function SourceLink({ name, sources, testid }: { name: string; sources: Map<string, string>; testid?: string }) {
+  const id = sources.get(nameKey(name));
+  if (!id)
+    return (
+      <span title="Not in the uploaded data-source export of the catalogue" data-testid={testid}>
+        {name}
+      </span>
+    );
+  return (
+    <Link href={`/sites?${withParams({ mode: "rwd", go: "1", source: id }, {})}`} title="Open this data source" data-testid={testid}>
+      {name}
+    </Link>
+  );
+}
+
+function StudyResults({ q, sp, f, sources }: { q: StudyQuery; sp: Params; f: Fetch; sources: Map<string, string> }) {
   const lead = studyLeaders(f.rows);
   const named = f.rows.filter((r) => r.match === "named").length;
   const instName = q.inst ? f.rows.flatMap((r) => [...r.institutions, ...r.otherInstitutions]).find((n) => nameKey(n) === q.inst) : undefined;
@@ -188,7 +204,10 @@ function StudyResults({ q, sp, f }: { q: StudyQuery; sp: Params; f: Fetch }) {
             <ol className="small">
               {lead.dataSources.slice(0, 8).map((d) => (
                 <li key={d.key}>
-                  <Link href={filterLink({ ds: d.key })}>{d.name}</Link> <span className="muted">({d.n})</span>
+                  <SourceLink name={d.name} sources={sources} />{" "}
+                  <Link href={filterLink({ ds: d.key })} className="muted" title="The studies that used it">
+                    ({d.n} {d.n === 1 ? "study" : "studies"})
+                  </Link>
                 </li>
               ))}
             </ol>
@@ -222,7 +241,7 @@ function StudyResults({ q, sp, f }: { q: StudyQuery; sp: Params; f: Fetch }) {
             </thead>
             <tbody>
               {f.rows.slice(0, SHOWN).map((r) => (
-                <Row key={r.id} r={r} link={filterLink} />
+                <Row key={r.id} r={r} link={filterLink} sources={sources} />
               ))}
             </tbody>
           </table>
@@ -242,7 +261,7 @@ function StudyResults({ q, sp, f }: { q: StudyQuery; sp: Params; f: Fetch }) {
 
 const more = (list: string[], n: number) => list.slice(0, n).join("; ") + (list.length > n ? ` and ${list.length - n} more` : "");
 
-function Row({ r, link }: { r: StudyRow; link: (c: Params) => string }) {
+function Row({ r, link, sources }: { r: StudyRow; link: (c: Params) => string; sources: Map<string, string> }) {
   return (
     <tr data-testid="study-row">
       <td>
@@ -281,7 +300,7 @@ function Row({ r, link }: { r: StudyRow; link: (c: Params) => string }) {
           r.dataSources.slice(0, 3).map((d, n) => (
             <span key={d}>
               {n > 0 ? "; " : ""}
-              <Link href={link({ ds: nameKey(d) })}>{d}</Link>
+              <SourceLink name={d} sources={sources} testid="study-ds-link" />
             </span>
           ))
         ) : r.otherDataSources.length ? (
