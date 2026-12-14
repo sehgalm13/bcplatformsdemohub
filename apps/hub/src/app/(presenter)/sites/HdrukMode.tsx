@@ -1,0 +1,332 @@
+import Link from "next/link";
+import { HDR_SOURCE_LINE, searchHdr } from "@/lib/hdruk";
+import { hdrDatasetUrl, hdrPeriod, hdrStandardLabel, HdrQueryError, parseHdrQuery, type HdrQuery, type HdrRow } from "@/lib/hdruk-model";
+
+type Params = Record<string, string | string[] | undefined>;
+/** Rows shown on the page; the CSV has all. */
+const SHOWN = 300;
+const nf = (n: number) => n.toLocaleString("en-GB");
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+function withParams(base: Params, change: Params): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries({ ...base, ...change })) {
+    if (v === undefined) continue;
+    for (const x of Array.isArray(v) ? v : [v]) if (x !== "") p.append(k, x);
+  }
+  return p.toString();
+}
+
+type Fetch = Awaited<ReturnType<typeof searchHdr>>;
+
+/**
+ * Site Intelligence, real-world data mode, HDR UK Innovation Gateway: one row per active dataset and its
+ * data custodian (publisher), with the Gateway's own filters. Read from the Gateway's public API once a
+ * week; the page names the date of the copy.
+ */
+export async function HdrukMode({ sp, conditions }: { sp: Params; conditions: string[] }) {
+  let q: HdrQuery | null = null;
+  let error: string | null = null;
+  try {
+    q = parseHdrQuery(sp);
+  } catch (e) {
+    if (e instanceof HdrQueryError) error = e.message;
+    else throw e;
+  }
+  const searched = !!q && sp.go === "1";
+  const f = await searchHdr(q ?? parseHdrQuery({}));
+  const chosen = new Set(q?.countries ?? []);
+  const types = new Set(q?.types ?? []);
+  const access = new Set(q?.access ?? []);
+
+  return (
+    <>
+      <form className="card si-form" method="get" action="/sites" data-testid="hdr-form">
+        <input type="hidden" name="mode" value="rwd" />
+        <input type="hidden" name="cat" value="hdruk" />
+        <input type="hidden" name="go" value="1" />
+        {q?.holder && <input type="hidden" name="holder" value={q.holder} />}
+        <div className="si-row">
+          <label>
+            Condition <span className="muted small">(optional)</span>
+            <input name="condition" maxLength={120} defaultValue={q?.condition ?? ""} list="hdr-conditions" placeholder="e.g. lung cancer" />
+            <datalist id="hdr-conditions">
+              {conditions.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </label>
+          <label>
+            Datasets that mention it only in their description
+            <select name="desc" defaultValue={q?.description === false ? "0" : "1"} data-testid="hdr-desc">
+              <option value="1">Include</option>
+              <option value="0">Leave out</option>
+            </select>
+          </label>
+          <label>
+            Data standard
+            <select name="std" defaultValue={q?.standard ?? "any"} data-testid="hdr-std">
+              <option value="any">Any</option>
+              <option value="omop">OMOP</option>
+            </select>
+          </label>
+          <label>
+            Population at least <span className="muted small">(optional)</span>
+            <input name="minpop" type="number" min={0} step={1} defaultValue={q?.minPopulation ?? ""} placeholder="e.g. 10000" />
+          </label>
+        </div>
+        <div className="si-pair">
+          <fieldset className="si-types" data-testid="hdr-types">
+            <legend>Dataset type</legend>
+            {f.choices.types.slice(0, 10).map((t) => (
+              <label key={t.v} className="chip">
+                <input type="checkbox" name="htypes" value={t.v} defaultChecked={types.has(t.v)} /> {t.v} <span className="muted small">({t.n})</span>
+              </label>
+            ))}
+            <span className="muted small">None ticked: any.</span>
+          </fieldset>
+          <fieldset className="si-types" data-testid="hdr-access">
+            <legend>Access</legend>
+            {f.choices.access.map((t) => (
+              <label key={t.v} className="chip">
+                <input type="checkbox" name="access" value={t.v} defaultChecked={access.has(t.v)} /> {t.v} <span className="muted small">({t.n})</span>
+              </label>
+            ))}
+            <span className="muted small">None ticked: any.</span>
+          </fieldset>
+        </div>
+        <fieldset className="si-countries" data-testid="hdr-countries">
+          <legend>
+            Countries covered <span className="muted small">({chosen.size ? `${chosen.size} selected` : "none ticked: any"}; datasets that name only a region are always kept)</span>
+          </legend>
+          <div className="chips">
+            {f.choices.countries.slice(0, 12).map((c) => (
+              <label key={c.v} className="chip">
+                <input type="checkbox" name="countries" value={c.v} defaultChecked={chosen.has(c.v)} /> {c.v} <span className="muted small">({c.n})</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="si-actions">
+          <button type="submit">Find datasets</button>
+          <span className="muted small">Searches the hub&apos;s copy of the HDR UK Innovation Gateway&apos;s active datasets.</span>
+        </div>
+      </form>
+
+      {error && (
+        <p className="card issue-error" role="alert" data-testid="si-error">
+          {error}
+        </p>
+      )}
+
+      {q && searched && <HdrResults q={q} sp={sp} f={f} />}
+      {!searched && <DataNote f={f} />}
+
+      {!searched && !error && (
+        <section className="card">
+          <h2>How to use it</h2>
+          <ol>
+            <li>Enter the condition (or leave it empty) and narrow by data standard (OMOP), dataset type, access or population.</li>
+            <li>Datasets that name the condition in their title, keywords or disease area come first; those that mention it only in their description follow.</li>
+            <li>Open a dataset on the Gateway for its full description, access conditions and contacts.</li>
+          </ol>
+          <HdrLimits />
+        </section>
+      )}
+    </>
+  );
+}
+
+/** Which copy the results come from (or that it is being read). */
+function DataNote({ f }: { f: Fetch }) {
+  if (!f.readAt)
+    return (
+      <p className="card small issue-warning" data-testid="hdr-data-note">
+        {f.loading}
+      </p>
+    );
+  return (
+    <p className="small" data-testid="hdr-data-note">
+      The following results are per the hub&apos;s copy of the HDR UK Innovation Gateway, read on <strong>{day(f.readAt)}</strong> ({nf(f.read)} active datasets). The
+      copy is read again once a week.
+    </p>
+  );
+}
+
+function HdrResults({ q, sp, f }: { q: HdrQuery; sp: Params; f: Fetch }) {
+  const named = f.rows.filter((r) => r.match === "named").length;
+  const desc = f.rows.filter((r) => r.match === "description").length;
+  const omop = f.rows.filter((r) => r.standards.some((s) => /omop/i.test(s))).length;
+  const noCountry = f.rows.filter((r) => !r.countries.length).length;
+  const custodians = new Set(f.rows.map((r) => r.holderId)).size;
+  return (
+    <>
+      <section className="card" data-testid="hdr-summary" aria-labelledby="hdr-sum-h">
+        <div className="chart-head">
+          <h2 id="hdr-sum-h">HDR UK Gateway datasets{q.condition ? ` for ${q.condition}` : ""}</h2>
+          <span className="si-source">Real data · public catalogue metadata · not the partner network</span>
+        </div>
+        <DataNote f={f} />
+        {q.holder && (
+          <p className="small" data-testid="hdr-holder-note">
+            Showing one data custodian&apos;s datasets. <Link href={`/sites?${withParams(sp, { holder: undefined })}`}>All data custodians</Link>
+          </p>
+        )}
+        <dl className="si-kpis">
+          <div>
+            <dt data-testid="hdr-count">{nf(f.rows.length)}</dt>
+            <dd>datasets from {nf(custodians)} data custodians</dd>
+          </div>
+          {q.condition && (
+            <>
+              <div>
+                <dt data-testid="hdr-named-count">{nf(named)}</dt>
+                <dd>name the condition (title, keywords or disease area)</dd>
+              </div>
+              <div>
+                <dt>{nf(desc)}</dt>
+                <dd>mention it only in their description</dd>
+              </div>
+            </>
+          )}
+          <div>
+            <dt>{nf(omop)}</dt>
+            <dd>conform to OMOP</dd>
+          </div>
+        </dl>
+        {noCountry > 0 && (
+          <p className="small muted" data-testid="hdr-no-country">
+            {nf(noCountry)} of these name only a region or an organisation as their coverage, not a country; they are kept whatever countries are ticked.
+          </p>
+        )}
+        <p className="small">
+          <a href={`/sites/export?${withParams(sp, { go: undefined })}`} data-testid="hdr-csv">
+            Download CSV (all {nf(f.rows.length)})
+          </a>{" "}
+          ·{" "}
+          <a href="https://healthdatagateway.org/" target="_blank" rel="noreferrer">
+            Open the HDR UK Gateway
+          </a>
+        </p>
+      </section>
+
+      <section className="card" aria-labelledby="hdr-tab-h">
+        <h2 id="hdr-tab-h">Datasets</h2>
+        <p className="small muted">
+          Datasets that name the condition come first, then those that mention it only in their description; then by population size. Population sizes,
+          coverage and standards are as the data custodians declared them on the Gateway.
+          {f.rows.length > SHOWN ? ` The first ${SHOWN} are shown; the CSV has all ${nf(f.rows.length)}.` : ""}
+        </p>
+        <div className="table-scroll">
+          <table className="si-table" data-testid="hdr-table">
+            <thead>
+              <tr>
+                <th>Dataset</th>
+                <th>Data custodian</th>
+                <th>Type</th>
+                <th>Coverage</th>
+                <th>Population</th>
+                <th>Data standard</th>
+                <th>Access</th>
+                <th>Updated</th>
+              </tr>
+            </thead>
+            <tbody>
+              {f.rows.slice(0, SHOWN).map((r) => (
+                <Row key={r.id} r={r} sp={sp} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="card">
+        <h2>Limits</h2>
+        <HdrLimits />
+        <p className="small muted" data-testid="hdr-attribution">
+          Source: {HDR_SOURCE_LINE(f.readAt, f.fixture)} Data custodian identifiers: ROR (Research Organization Registry), ror.org; data CC0.
+        </p>
+      </section>
+    </>
+  );
+}
+
+function Row({ r, sp }: { r: HdrRow; sp: Params }) {
+  return (
+    <tr data-testid="hdr-row">
+      <td>
+        <a href={hdrDatasetUrl(r.id)} target="_blank" rel="noreferrer" className="strong">
+          {r.title}
+        </a>
+        {r.match !== "any" && (
+          <span className="si-place">
+            <span className={`chip ${r.match === "named" ? "" : "muted"}`} data-testid="hdr-match">
+              {r.match === "named" ? "Names it" : "In description"}
+            </span>
+          </span>
+        )}
+        {r.subTypes.length > 0 && <span className="si-place small">Areas: {r.subTypes.slice(0, 4).join("; ")}</span>}
+      </td>
+      <td>
+        {r.holderId && !sp.holder ? (
+          <Link href={`/sites?${withParams({ mode: "rwd", cat: "hdruk", go: "1", condition: sp.condition, holder: r.holderId }, {})}`} title="All datasets of this custodian">
+            {r.publisher}
+          </Link>
+        ) : (
+          r.publisher || "not given"
+        )}
+        {r.holderRor && (
+          <span className="si-place small" data-testid="hdr-ror">
+            ROR:{" "}
+            <a href={r.holderRor.id} target="_blank" rel="noreferrer">
+              {r.holderRor.name}
+            </a>
+          </span>
+        )}
+      </td>
+      <td className="small">{r.types.length ? r.types.slice(0, 3).join("; ") + (r.types.length > 3 ? ` and ${r.types.length - 3} more` : "") : "not given"}</td>
+      <td className="small">
+        {r.countries.length ? r.countries.slice(0, 4).join(", ") : <span className="muted">country not stated</span>}
+        {r.areas.length > 0 && (
+          <span className="si-place muted">
+            {r.areas.slice(0, 3).join(", ")}
+            {r.areas.length > 3 ? ` and ${r.areas.length - 3} more` : ""}
+          </span>
+        )}
+      </td>
+      <td className="small">
+        {r.population !== null ? nf(r.population) : "not given"}
+        {hdrPeriod(r) && <span className="si-place muted">{hdrPeriod(r)}</span>}
+      </td>
+      <td className="small" data-testid="hdr-std-cell">
+        {hdrStandardLabel(r)}
+      </td>
+      <td className="small">
+        {r.access || "not given"}
+        {r.periodicity && <span className="si-place muted">{r.periodicity.toLowerCase()} updates</span>}
+      </td>
+      <td className="small">{r.updated || "not given"}</td>
+    </tr>
+  );
+}
+
+function HdrLimits() {
+  return (
+    <ul className="small">
+      <li>
+        The Gateway lists datasets as their custodians describe them; HDR UK does not check that the data matches. Listing says nothing about access terms,
+        costs, timelines or a custodian&apos;s willingness to take part; open the dataset on the Gateway for its access conditions.
+      </li>
+      <li>
+        A dataset &quot;names the condition&quot; when all words of the condition appear in its title, keywords or disease area; &quot;in description&quot; when
+        they appear only in its description (read for matching, not shown). Broad datasets (hospital records, primary care, trusted research environments) may
+        hold the condition without naming it.
+      </li>
+      <li>
+        The Gateway is mostly UK data; some custodians are data hubs or directories (for example SDEs, PIONEER, the Tissue Directory) that publish datasets held
+        elsewhere. Only active datasets are listed; many databases are not on the Gateway.
+      </li>
+      <li>Contact details, named people and access text on the Gateway are not read or shown.</li>
+    </ul>
+  );
+}

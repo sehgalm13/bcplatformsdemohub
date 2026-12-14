@@ -2,6 +2,7 @@ import Link from "next/link";
 import { EMA_SOURCE_LINE, searchRwd, uploadDate } from "@/lib/ema-rwd";
 import { COUNTRY_GROUPS } from "@/lib/site-intel-model";
 import { uploadEmaExport } from "./rwd-actions";
+import { HdrukMode } from "./HdrukMode";
 import { cdmLabel, emaSourceUrl, parseRwdQuery, RwdQueryError, type RwdQuery, type RwdRow } from "@/lib/rwd-model";
 
 type Params = Record<string, string | string[] | undefined>;
@@ -20,12 +21,34 @@ function withParams(base: Params, change: Params): string {
 
 /**
  * Site Intelligence, real-world data mode: data sources from the HMA-EMA Catalogue of real-world data
- * sources, with their own filters and columns. Separate from the registry mode on purpose: a row here
+ * sources (or, with cat=hdruk, datasets from the HDR UK Innovation Gateway), with their own filters and columns. Separate from the registry mode on purpose: a row here
  * is a data source (a database, registry or biobank and its data holder), not an institution's studies.
  */
 const EXPORT_URL = "https://catalogues.ema.europa.eu/search?f%5B0%5D=content_type%3Adarwin_data_source&f%5B1%5D=data_source_domain%3Ahuman&clean_compare=1";
 
+/** The catalogues of real-world data sources, searched one at a time (their fields differ). */
+function CatalogueTabs({ sp, cat }: { sp: Params; cat: "ema" | "hdruk" }) {
+  const keep: Params = { mode: "rwd", condition: sp.condition };
+  return (
+    <nav className="si-views" aria-label="Which catalogue" data-testid="rwd-catalogues">
+      <Link href={`/sites?${withParams(keep, {})}`} className={cat === "ema" ? "active" : ""} aria-current={cat === "ema" ? "page" : undefined}>
+        HMA-EMA catalogue <span className="muted small">(Europe)</span>
+      </Link>
+      <Link href={`/sites?${withParams(keep, { cat: "hdruk" })}`} className={cat === "hdruk" ? "active" : ""} aria-current={cat === "hdruk" ? "page" : undefined}>
+        HDR UK Gateway <span className="muted small">(UK)</span>
+      </Link>
+    </nav>
+  );
+}
+
 export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditions: string[]; isAdmin: boolean }) {
+  if (sp.cat === "hdruk")
+    return (
+      <>
+        <CatalogueTabs sp={sp} cat="hdruk" />
+        <HdrukMode sp={sp} conditions={conditions} />
+      </>
+    );
   let q: RwdQuery | null = null;
   let error: string | null = null;
   try {
@@ -41,6 +64,7 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
 
   return (
     <>
+      <CatalogueTabs sp={sp} cat="ema" />
       <form className="card si-form" method="get" action="/sites" data-testid="rwd-form">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="go" value="1" />

@@ -1,6 +1,8 @@
 import { presenterOrNull } from "@/lib/session";
 import { EMA_SOURCE_LINE, searchRwd } from "@/lib/ema-rwd";
 import { parseRwdQuery, rwdCsv, RwdQueryError } from "@/lib/rwd-model";
+import { HDR_SOURCE_LINE, searchHdr } from "@/lib/hdruk";
+import { hdrCsv, HdrQueryError, parseHdrQuery } from "@/lib/hdruk-model";
 import { runSiteSearch, siteTopicGroups, siteTopicList, sourceLines } from "@/lib/site-intel";
 import { siteTopicsByGroup, sponsorRows, studyRows, topicMatcher, viewCsv, RWE_TERMS, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "@/lib/site-intel-model";
 
@@ -12,7 +14,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const sp: Record<string, string[]> = {};
   for (const [k, v] of url.searchParams) (sp[k] ??= []).push(v);
-  if (sp.mode?.[0] === "rwd") return rwdExport(sp);
+  if (sp.mode?.[0] === "rwd") return sp.cat?.[0] === "hdruk" ? hdrExport(sp) : rwdExport(sp);
   try {
     const q = parseSiteQuery(sp);
     if (!q) return new Response("A condition is required", { status: 400 });
@@ -105,6 +107,40 @@ async function rwdExport(sp: Record<string, string[]>): Promise<Response> {
     });
   } catch (e) {
     if (e instanceof RwdQueryError) return new Response(e.message, { status: 400 });
+    throw e;
+  }
+}
+
+/** The HDR UK Gateway datasets of an RWD-mode search as CSV. */
+async function hdrExport(sp: Record<string, string[]>): Promise<Response> {
+  try {
+    const q = parseHdrQuery(sp);
+    const f = await searchHdr(q);
+    if (!f.readAt) return new Response(f.loading ?? "The HDR UK Gateway has not been read yet", { status: 503 });
+    const query = [
+      q.condition ? `condition "${q.condition}"` : "any condition",
+      q.condition ? (q.description ? "datasets that mention it only in their description included" : "named in title, keywords or disease area only") : "",
+      `countries ${q.countries.length ? `${q.countries.join("; ")} (datasets that name only a region kept)` : "all"}`,
+      q.types.length ? `types ${q.types.join("; ")}` : "",
+      q.standard === "omop" ? "conforms to OMOP" : "",
+      q.access.length ? `access ${q.access.join("; ")}` : "",
+      q.minPopulation !== null ? `population at least ${q.minPopulation}` : "",
+      q.holder ? `data custodian ${q.holder}` : "",
+      `from the copy read on ${f.readAt.slice(0, 10)} (${f.read} active datasets)`,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    const csv = hdrCsv(f.rows, { query, source: HDR_SOURCE_LINE(f.readAt, f.fixture) });
+    const slug = (q.condition || "all").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+    return new Response("\ufeff" + csv, {
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="hdruk-datasets-${slug || "all"}.csv"`,
+        "cache-control": "private, no-store",
+      },
+    });
+  } catch (e) {
+    if (e instanceof HdrQueryError) return new Response(e.message, { status: 400 });
     throw e;
   }
 }

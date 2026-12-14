@@ -11,6 +11,7 @@ import { db } from "@/lib/db";
 import { addToShortlist } from "./shortlists/actions";
 import { RwdMode } from "./RwdMode";
 import { rwdHoldersByRor } from "@/lib/ema-rwd";
+import { hdrHoldersByRor } from "@/lib/hdruk";
 import { getContent } from "@/lib/content";
 import { currentPresenter, requirePresenter } from "@/lib/session";
 import {
@@ -92,7 +93,7 @@ function Band() {
     >
       <p>
         Candidate sites for an RWE study: institutions that have run studies on a condition (ClinicalTrials.gov, the EU Clinical Trials Information System
-        (CTIS), ISRCTN and DRKS), or real-world data sources and their holders (the HMA-EMA catalogue). Real public data: not synthetic, not the BC
+        (CTIS), ISRCTN and DRKS), or real-world data sources and their holders (the HMA-EMA catalogue and the HDR UK Innovation Gateway). Real public data: not synthetic, not the BC
         Platforms partner network. Internal use only: keep it off slides and account pages.
       </p>
     </PageBand>
@@ -132,6 +133,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
     else throw e;
   }
   const holders = result ? await rwdHoldersByRor() : new Map<string, { holderId: string; names: string[] }>();
+  const hdrHolders = result ? await hdrHoldersByRor() : new Map<string, { holderId: string; names: string[] }>();
   const shortlists = q ? await db.siteShortlist.findMany({ orderBy: { updatedAt: "desc" }, select: { id: true, name: true }, take: 50 }) : [];
   const onShortlists = new Map<string, { id: string; name: string }[]>();
   if (result) {
@@ -270,6 +272,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           topic={topic}
           topicGroups={topicGroups}
           holders={holders}
+          hdrHolders={hdrHolders}
         />
       )}
 
@@ -302,6 +305,7 @@ function Results({
   topic,
   topicGroups,
   holders,
+  hdrHolders,
 }: {
   q: SiteQuery;
   sp: Params;
@@ -316,6 +320,7 @@ function Results({
   topic: { def: TopicDef; before: number } | null;
   topicGroups: { label: string; topics: TopicDef[] }[];
   holders: Map<string, { holderId: string; names: string[] }>;
+  hdrHolders: Map<string, { holderId: string; names: string[] }>;
 }) {
   const sites = sortSites(r.sites, sort);
   const view = sp.view === "sponsors" || sp.view === "studies" ? sp.view : "institutions";
@@ -639,6 +644,14 @@ function Results({
                                 holds {holders.get(s.ror.id)!.names.length} {holders.get(s.ror.id)!.names.length === 1 ? "data source" : "data sources"} in the EMA catalogue
                               </Link>{" "}
                               ({holders.get(s.ror.id)!.names.slice(0, 3).join("; ")})
+                            </span>
+                          )}
+                          {s.ror && hdrHolders.get(s.ror.id) && (
+                            <span className="si-place" data-testid="si-hdr-xref">
+                              RWD:{" "}
+                              <Link href={`/sites?${withParams({ mode: "rwd", cat: "hdruk", go: "1", holder: hdrHolders.get(s.ror.id)!.holderId }, {})}`}>
+                                publishes {hdrHolders.get(s.ror.id)!.names.length} {hdrHolders.get(s.ror.id)!.names.length === 1 ? "dataset" : "datasets"} on the HDR UK Gateway
+                              </Link>
                             </span>
                           )}
                           {s.ror && (

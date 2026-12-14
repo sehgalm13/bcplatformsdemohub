@@ -1240,5 +1240,222 @@
    }
   },
   "importedAt": "2026-11-30T10:00:00.000Z"
+ },
+ "hdruk": {
+  "_note": "Fictional HDR UK Gateway datasets in the API's v2 shape, with fictional contact fields that must never appear.",
+  "readAt": "2026-12-07T06:00:00.000Z",
+  "datasets": [
+   {
+    "id": 900001,
+    "status": "ACTIVE",
+    "updated": "2026-11-20T09:00:00.000000Z",
+    "latest_metadata": {
+     "metadata": {
+      "metadata": {
+       "summary": {
+        "title": "Beispielstadt Thoracic Oncology Registry (fictional)",
+        "publisher": {
+         "name": "Beispielstadt University Hospital (fictional)",
+         "rorId": null
+        },
+        "datasetType": "Health and disease;,;Registry",
+        "datasetSubType": "Cancer",
+        "keywords": "Lung cancer;,;Thoracic surgery",
+        "abstract": "Patients treated for thoracic tumours.",
+        "description": "Patients treated for thoracic tumours.",
+        "populationSize": 8200,
+        "contactPoint": "fictional.person@example.org"
+       },
+       "coverage": {
+        "spatial": "Germany"
+       },
+       "provenance": {
+        "temporal": {
+         "startDate": "2012-01-01T00:00:00Z",
+         "endDate": null,
+         "accrualPeriodicity": "Quarterly"
+        }
+       },
+       "accessibility": {
+        "access": {
+         "accessServiceCategory": "TRE/SDE",
+         "accessRights": "Write to Erika Mustermann, fictional.person@example.org"
+        },
+        "formatAndStandards": {
+         "conformsTo": "OMOP;,;LOCAL"
+        },
+        "usage": {
+         "resourceCreator": {
+          "name": "Erika Mustermann"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": 900002,
+    "status": "ACTIVE",
+    "updated": "2026-11-20T09:00:00.000000Z",
+    "latest_metadata": {
+     "metadata": {
+      "metadata": {
+       "summary": {
+        "title": "Example Acute Care Records (fictional)",
+        "publisher": {
+         "name": "Example Data Hub (fictional)",
+         "rorId": null
+        },
+        "datasetType": "Health and disease;,;Registry",
+        "datasetSubType": "Not applicable",
+        "keywords": "Acute care;,;Hospital records",
+        "abstract": "All emergency admissions, including patients with lung cancer and asthma.",
+        "description": "All emergency admissions, including patients with lung cancer and asthma.",
+        "populationSize": 450000,
+        "contactPoint": "fictional.person@example.org"
+       },
+       "coverage": {
+        "spatial": "Yorkshire and The Humber"
+       },
+       "provenance": {
+        "temporal": {
+         "startDate": "2012-01-01T00:00:00Z",
+         "endDate": null,
+         "accrualPeriodicity": "Quarterly"
+        }
+       },
+       "accessibility": {
+        "access": {
+         "accessServiceCategory": "Varies based on project",
+         "accessRights": "Write to Erika Mustermann, fictional.person@example.org"
+        },
+        "formatAndStandards": {
+         "conformsTo": "LOCAL"
+        },
+        "usage": {
+         "resourceCreator": {
+          "name": "Erika Mustermann"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": 900003,
+    "status": "ACTIVE",
+    "updated": "2026-11-20T09:00:00.000000Z",
+    "latest_metadata": {
+     "metadata": {
+      "metadata": {
+       "summary": {
+        "title": "Example Diabetes Audit (fictional)",
+        "publisher": {
+         "name": "Example Data Hub (fictional)",
+         "rorId": null
+        },
+        "datasetType": "Health and disease;,;Registry",
+        "datasetSubType": "Metabolic",
+        "keywords": "Diabetes",
+        "abstract": "Annual audit of diabetes care.",
+        "description": "Annual audit of diabetes care.",
+        "populationSize": 30000,
+        "contactPoint": "fictional.person@example.org"
+       },
+       "coverage": {
+        "spatial": "United Kingdom,Wales"
+       },
+       "provenance": {
+        "temporal": {
+         "startDate": "2012-01-01T00:00:00Z",
+         "endDate": null,
+         "accrualPeriodicity": "Quarterly"
+        }
+       },
+       "accessibility": {
+        "access": {
+         "accessServiceCategory": "TRE/SDE",
+         "accessRights": "Write to Erika Mustermann, fictional.person@example.org"
+        },
+        "formatAndStandards": {
+         "conformsTo": "NHS DATA DICTIONARY"
+        },
+        "usage": {
+         "resourceCreator": {
+          "name": "Erika Mustermann"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": 900004,
+    "status": "DRAFT",
+    "updated": "2026-11-20T09:00:00.000000Z",
+    "latest_metadata": {
+     "metadata": {
+      "metadata": {
+       "summary": {
+        "title": "Draft Lung Cancer Dataset (fictional)",
+        "publisher": {
+         "name": "Example Data Hub (fictional)",
+         "rorId": null
+        },
+        "datasetType": "Health and disease;,;Registry",
+        "datasetSubType": "Cancer",
+        "keywords": "Lung cancer",
+        "abstract": "Not yet published.",
+        "description": "Not yet published.",
+        "populationSize": 100,
+        "contactPoint": "fictional.person@example.org"
+       },
+       "coverage": {
+        "spatial": "United Kingdom"
+       },
+       "provenance": {
+        "temporal": {
+         "startDate": "2012-01-01T00:00:00Z",
+         "endDate": null,
+         "accrualPeriodicity": "Quarterly"
+        }
+       },
+       "accessibility": {
+        "access": {
+         "accessServiceCategory": "TRE/SDE",
+         "accessRights": "Write to Erika Mustermann, fictional.person@example.org"
+        },
+        "formatAndStandards": {
+         "conformsTo": "LOCAL"
+        },
+        "usage": {
+         "resourceCreator": {
+          "name": "Erika Mustermann"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  ],
+  "institutions": {
+   "h:beispielstadt-university-hospital-fictional": {
+    "id": "h:beispielstadt-university-hospital-fictional",
+    "name": "Beispielstadt University Hospital (fictional)",
+    "countries": [
+     "Germany"
+    ],
+    "ror": {
+     "id": "https://ror.org/0example01",
+     "name": "University Hospital Beispielstadt (fictional)",
+     "city": "Beispielstadt",
+     "score": 1
+    }
+   }
+  }
  }
 }

@@ -299,6 +299,57 @@ test("real-world data mode lists HMA-EMA catalogue sources with their own filter
   await expect(page.getByTestId("rwd-count")).toHaveText("1");
 });
 
+test("real-world data mode also searches the HDR UK Gateway's datasets, never showing contacts", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites?mode=rwd&condition=lung+cancer");
+  await page.getByTestId("rwd-catalogues").getByRole("link", { name: /HDR UK Gateway/ }).click();
+  await page.waitForURL(/cat=hdruk/);
+  await expect(page.getByTestId("hdr-form")).toBeVisible();
+  await expect(page.getByTestId("rwd-form")).toHaveCount(0);
+  await expect(page.getByTestId("hdr-data-note")).toContainText("read on 7 December 2026");
+  await page.getByRole("button", { name: "Find datasets" }).click();
+  await expect(page.getByTestId("hdr-data-note")).toContainText("The following results are per the hub's copy of the HDR UK Innovation Gateway, read on 7 December 2026 (3 active datasets)");
+  // Named in the title, keywords or disease area first; then mentioned only in the description. Drafts are not listed.
+  await expect(page.getByTestId("hdr-count")).toHaveText("2");
+  await expect(page.getByTestId("hdr-named-count")).toHaveText("1");
+  const rows = page.getByTestId("hdr-row");
+  await expect(rows.first()).toContainText("Beispielstadt Thoracic Oncology Registry (fictional)");
+  await expect(rows.first().getByTestId("hdr-match")).toHaveText("Names it");
+  await expect(rows.first().getByTestId("hdr-std-cell")).toHaveText("OMOP; LOCAL");
+  await expect(rows.first().getByTestId("hdr-ror")).toContainText("University Hospital Beispielstadt (fictional)");
+  await expect(rows.first().getByRole("link", { name: "Beispielstadt Thoracic Oncology Registry (fictional)" })).toHaveAttribute("href", "https://healthdatagateway.org/en/dataset/900001");
+  await expect(rows.nth(1).getByTestId("hdr-match")).toHaveText("In description");
+  await expect(rows.nth(1)).toContainText("country not stated");
+  await expect(page.getByTestId("hdr-no-country")).toBeVisible();
+  await expect(page.getByTestId("hdr-table")).not.toContainText("Draft");
+  await expect(page.getByTestId("hdr-attribution")).toContainText("HDR UK Innovation Gateway (healthdatagateway.org), Health Data Research UK");
+  await expect(page.locator("main")).not.toContainText(/Mustermann|fictional\.person|@example/);
+  // Filters: OMOP only; description matches left out; a country (region-only datasets are kept).
+  await page.goto("/sites?mode=rwd&cat=hdruk&go=1&condition=lung+cancer&std=omop");
+  await expect(page.getByTestId("hdr-count")).toHaveText("1");
+  await page.goto("/sites?mode=rwd&cat=hdruk&go=1&condition=lung+cancer&desc=0");
+  await expect(page.getByTestId("hdr-count")).toHaveText("1");
+  await page.goto("/sites?mode=rwd&cat=hdruk&go=1&condition=lung+cancer&countries=United+Kingdom");
+  await expect(page.getByTestId("hdr-count")).toHaveText("1");
+  // A custodian's datasets.
+  await page.goto("/sites?mode=rwd&cat=hdruk&go=1");
+  await page.getByTestId("hdr-row").filter({ hasText: "Example Diabetes Audit" }).getByRole("link", { name: "Example Data Hub (fictional)" }).click();
+  await expect(page.getByTestId("hdr-holder-note")).toBeVisible();
+  await expect(page.getByTestId("hdr-count")).toHaveText("2");
+  // CSV with the source named and no contacts.
+  const csv = await (await page.request.get("/sites/export?mode=rwd&cat=hdruk&condition=lung+cancer")).text();
+  expect(csv).toContain("Source: HDR UK Innovation Gateway");
+  expect(csv).toContain("Beispielstadt Thoracic Oncology Registry (fictional)");
+  expect(csv).not.toMatch(/Mustermann|fictional\.person|Diabetes/);
+  // Registry mode: an institution whose ROR organisation publishes Gateway datasets links to them.
+  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&status=any");
+  const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
+  await expect(uni.getByTestId("si-hdr-xref")).toContainText("publishes 1 dataset on the HDR UK Gateway");
+  await uni.getByTestId("si-hdr-xref").getByRole("link").click();
+  await page.waitForURL(/cat=hdruk.*holder=h%3Abeispielstadt-university-hospital-fictional/);
+  await expect(page.getByTestId("hdr-count")).toHaveText("1");
+});
+
 test("admins load the EMA catalogue's own export; presenters do not see the upload", async ({ page }) => {
   await signIn(page);
   await page.goto("/sites?mode=rwd");
