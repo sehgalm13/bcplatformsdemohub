@@ -15,6 +15,7 @@ import { hdrHoldersByRor } from "@/lib/hdruk";
 import { ehdenPartnersByRor } from "@/lib/ehden";
 import { hdhHoldersByRor } from "@/lib/hdhfr";
 import { bbmriBiobanksByRor } from "@/lib/bbmri";
+import { emaStudiesByRor } from "@/lib/ema-studies";
 import { EhdenBadge } from "./EhdenBadge";
 import { getContent } from "@/lib/content";
 import { currentPresenter, requirePresenter } from "@/lib/session";
@@ -141,6 +142,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   const ehden = result ? await ehdenPartnersByRor() : new Map<string, string[]>();
   const hdhHolders = result ? await hdhHoldersByRor() : new Map<string, { holderId: string; names: string[] }>();
   const bbmri = result ? await bbmriBiobanksByRor() : new Map<string, { biobankId: string; names: string[] }>();
+  const emaStudies = result ? await emaStudiesByRor() : new Map<string, { key: string; n: number }>();
   const shortlists = q ? await db.siteShortlist.findMany({ orderBy: { updatedAt: "desc" }, select: { id: true, name: true }, take: 50 }) : [];
   const onShortlists = new Map<string, { id: string; name: string }[]>();
   if (result) {
@@ -283,6 +285,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           ehden={ehden}
           hdhHolders={hdhHolders}
           bbmri={bbmri}
+          emaStudies={emaStudies}
         />
       )}
 
@@ -319,6 +322,7 @@ function Results({
   ehden,
   hdhHolders,
   bbmri,
+  emaStudies,
 }: {
   q: SiteQuery;
   sp: Params;
@@ -337,6 +341,7 @@ function Results({
   ehden: Map<string, string[]>;
   hdhHolders: Map<string, { holderId: string; names: string[] }>;
   bbmri: Map<string, { biobankId: string; names: string[] }>;
+  emaStudies: Map<string, { key: string; n: number }>;
 }) {
   const sites = sortSites(r.sites, sort);
   const view = sp.view === "sponsors" || sp.view === "studies" ? sp.view : "institutions";
@@ -663,6 +668,14 @@ function Results({
                             </span>
                           )}
                           {s.ror && <EhdenBadge names={ehden.get(s.ror.id)} />}
+                          {s.ror && emaStudies.get(s.ror.id) && (
+                            <span className="si-place" data-testid="si-emastudy-xref">
+                              RWD:{" "}
+                              <Link href={`/sites?${withParams({ mode: "rwd", view: "studies", go: "1", inst: emaStudies.get(s.ror.id)!.key }, {})}`}>
+                                conducted {emaStudies.get(s.ror.id)!.n} real-world {emaStudies.get(s.ror.id)!.n === 1 ? "study" : "studies"} in the EMA catalogue
+                              </Link>
+                            </span>
+                          )}
                           {s.ror && bbmri.get(s.ror.id) && (
                             <span className="si-place" data-testid="si-bbmri-xref">
                               RWD:{" "}

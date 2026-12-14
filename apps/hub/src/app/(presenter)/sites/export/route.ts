@@ -6,6 +6,8 @@ import { hdrCsv, HdrQueryError, parseHdrQuery } from "@/lib/hdruk-model";
 import { EHDEN_SOURCE_LINE, searchEhden } from "@/lib/ehden";
 import { HDH_SOURCE_LINE, searchHdh } from "@/lib/hdhfr";
 import { BBMRI_SOURCE_LINE, searchBbmri } from "@/lib/bbmri";
+import { EMA_STUDIES_SOURCE_LINE, searchEmaStudies } from "@/lib/ema-studies";
+import { parseStudyQuery, studiesCsv, StudyQueryError } from "@/lib/ema-studies-model";
 import { bbmriCsv, BbmriQueryError, parseBbmriQuery } from "@/lib/bbmri-model";
 import { conditionIcd } from "@/lib/site-intel-model";
 import { hdhCsv, HdhQueryError, parseHdhQuery, frenchTerms } from "@/lib/hdhfr-model";
@@ -21,7 +23,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const sp: Record<string, string[]> = {};
   for (const [k, v] of url.searchParams) (sp[k] ??= []).push(v);
-  if (sp.mode?.[0] === "rwd") return sp.cat?.[0] === "hdruk" ? hdrExport(sp) : sp.cat?.[0] === "ehden" ? ehdenExport(sp) : sp.cat?.[0] === "hdhfr" ? hdhExport(sp) : sp.cat?.[0] === "bbmri" ? bbmriExport(sp) : rwdExport(sp);
+  if (sp.mode?.[0] === "rwd") return sp.cat?.[0] === "hdruk" ? hdrExport(sp) : sp.cat?.[0] === "ehden" ? ehdenExport(sp) : sp.cat?.[0] === "hdhfr" ? hdhExport(sp) : sp.cat?.[0] === "bbmri" ? bbmriExport(sp) : sp.view?.[0] === "studies" ? studiesExport(sp) : rwdExport(sp);
   try {
     const q = parseSiteQuery(sp);
     if (!q) return new Response("A condition is required", { status: 400 });
@@ -234,6 +236,40 @@ async function bbmriExport(sp: Record<string, string[]>): Promise<Response> {
     });
   } catch (e) {
     if (e instanceof BbmriQueryError) return new Response(e.message, { status: 400 });
+    throw e;
+  }
+}
+
+/** The HMA-EMA catalogue's studies of an RWD-mode search as CSV (from the last uploaded study export). */
+async function studiesExport(sp: Record<string, string[]>): Promise<Response> {
+  try {
+    const q = parseStudyQuery(sp);
+    const f = await searchEmaStudies(q);
+    if (!f.importedAt) return new Response("No study export of the HMA-EMA catalogue has been uploaded yet", { status: 503 });
+    const query = [
+      q.condition ? `condition "${q.condition}"` : "any condition",
+      q.condition ? (q.description ? "description-only matches included" : "description-only matches left out") : "",
+      `countries ${q.countries.length ? q.countries.join("; ") : "all"}`,
+      q.status !== "any" ? `status ${q.status}` : "",
+      q.cdm === "omop" ? "used OMOP" : q.cdm === "cdm" ? "used a common data model" : "",
+      q.darwin ? "DARWIN EU studies only" : "",
+      q.since !== null ? `started ${q.since} or later` : "",
+      q.inst ? `institution ${q.inst}` : "",
+      q.ds ? `data source ${q.ds}` : "",
+      `from the study export uploaded on ${f.importedAt.slice(0, 10)} (${f.read} studies)`,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    const slug = (q.condition || "all").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+    return new Response("\ufeff" + studiesCsv(f.rows, { query, source: EMA_STUDIES_SOURCE_LINE(f.importedAt, f.fixture) }), {
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="ema-studies-${slug || "all"}.csv"`,
+        "cache-control": "private, no-store",
+      },
+    });
+  } catch (e) {
+    if (e instanceof StudyQueryError) return new Response(e.message, { status: 400 });
     throw e;
   }
 }

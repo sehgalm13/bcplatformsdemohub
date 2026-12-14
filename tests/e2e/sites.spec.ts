@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { signIn } from "./helpers";
 import { fictionalEmaExport } from "../../apps/hub/test/xlsx-write";
+import { fictionalStudyCsv } from "../../apps/hub/test/study-csv-write";
 
 // The dev server runs with CTGOV_FIXTURE (playwright.config.ts): crafted, fictional study records.
 const SEARCH = "/sites?condition=lung+cancer&countries=Germany&countries=France&status=any";
@@ -481,4 +482,56 @@ test("admins load the EMA catalogue's own export; presenters do not see the uplo
   await page.getByTestId("rwd-upload-file").setInputFiles({ name: "other.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("not a workbook") });
   await page.getByRole("button", { name: "Load the export" }).click();
   await expect(page.getByTestId("rwd-upload-result")).toContainText("could not be read");
+  // The study export (CSV) goes in the same box and opens the studies view.
+  await page.getByTestId("rwd-upload").locator("summary").click();
+  const csv = fictionalStudyCsv([{ Title: "Uploaded study (fictional)", "Study ID": "990001", "EU PAS number": "EUPAS990001", "Study status": "Planned" }]);
+  await page.getByTestId("rwd-upload-file").setInputFiles({ name: "export-data.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await page.getByRole("button", { name: "Load the export" }).click();
+  await page.waitForURL(/view=studies/);
+  await expect(page.getByTestId("rwd-upload-result")).toContainText("Loaded 1 studies from the EMA catalogue's study export");
+});
+
+test("HMA-EMA catalogue studies: who ran real-world studies on which data, never the contacts", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites?mode=rwd&condition=lung+cancer");
+  await page.getByTestId("ema-views").getByRole("link", { name: "Studies" }).click();
+  await page.waitForURL(/view=studies/);
+  await expect(page.getByTestId("study-data-note")).toContainText("The following results are per the last uploaded HMA-EMA catalogue study export, which was uploaded on 1 December 2026 (3 studies)");
+  await page.getByRole("button", { name: "Find studies" }).click();
+  await expect(page.getByTestId("study-count")).toHaveText("2");
+  const rows = page.getByTestId("study-row");
+  // The latest start first.
+  await expect(rows.first()).toContainText("Treatment patterns in lung cancer, Beispielstadt (fictional)");
+  await expect(rows.first().getByRole("link", { name: /Treatment patterns/ })).toHaveAttribute("href", "https://catalogues.ema.europa.eu/study/910001");
+  await expect(rows.first().getByTestId("study-inst-cell")).toContainText("Beispielstadt University Hospital (fictional)");
+  await expect(rows.first().getByTestId("study-inst-cell")).toContainText("6 centres (not named)");
+  await expect(rows.first().getByTestId("study-inst-cell")).toContainText("Funded by Example Pharma (fictional)");
+  await expect(page.getByTestId("study-datasources")).toContainText("Beispielstadt Lung Cancer Cohort (fictional) (2)");
+  // Contacts and people named in free text never appear.
+  await expect(page.locator("main")).not.toContainText(/Mustermann|Jane|Doe|example\.org/);
+  await expect(page.getByTestId("study-attribution")).toContainText("HMA-EMA Catalogue of real-world data studies");
+  // Filters: status, OMOP; an institution's studies.
+  await page.goto("/sites?mode=rwd&view=studies&go=1&condition=lung+cancer&sstatus=finalised");
+  await expect(page.getByTestId("study-count")).toHaveText("1");
+  await page.goto("/sites?mode=rwd&view=studies&go=1&condition=lung+cancer&scdm=omop");
+  await expect(page.getByTestId("study-count")).toHaveText("1");
+  await page.goto("/sites?mode=rwd&view=studies&go=1");
+  await page.getByTestId("study-leaders").getByRole("link", { name: "Beispielstadt University Hospital (fictional)" }).click();
+  await expect(page.getByTestId("study-filter-note")).toContainText("Studies with Beispielstadt University Hospital (fictional)");
+  await expect(page.getByTestId("study-count")).toHaveText("2");
+  const csv = await (await page.request.get("/sites/export?mode=rwd&view=studies&condition=lung+cancer")).text();
+  expect(csv).toContain("Source: HMA-EMA Catalogue of real-world data studies");
+  expect(csv).toContain("EUPAS910001");
+  expect(csv).not.toMatch(/Mustermann|Jane|Doe|example\.org/);
+  // Data-source rows say how often a source was used in studies, and link to them.
+  await page.goto("/sites?mode=rwd&go=1&condition=lung+cancer");
+  const ds = page.getByTestId("rwd-row").filter({ hasText: "Beispielstadt Lung Cancer Cohort (fictional)" });
+  await expect(ds.getByTestId("rwd-study-use")).toContainText("Used in 2 studies in the catalogue");
+  await ds.getByTestId("rwd-study-use").getByRole("link").click();
+  await page.waitForURL(/view=studies.*ds=/);
+  await expect(page.getByTestId("study-count")).toHaveText("2");
+  // Registry mode: an institution that conducted catalogue studies links to them.
+  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&status=any");
+  const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
+  await expect(uni.getByTestId("si-emastudy-xref")).toContainText("conducted 2 real-world studies in the EMA catalogue");
 });

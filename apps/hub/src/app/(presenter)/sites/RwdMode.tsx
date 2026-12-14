@@ -6,6 +6,9 @@ import { HdrukMode } from "./HdrukMode";
 import { EhdenMode } from "./EhdenMode";
 import { HdhMode } from "./HdhMode";
 import { BbmriMode } from "./BbmriMode";
+import { EmaStudiesMode, STUDIES_EXPORT_URL } from "./EmaStudiesMode";
+import { emaStudiesByDataSource, searchEmaStudies } from "@/lib/ema-studies";
+import { nameKey, parseStudyQuery } from "@/lib/ema-studies-model";
 import { EhdenBadge } from "./EhdenBadge";
 import { ehdenPartnersByRor } from "@/lib/ehden";
 import { cdmLabel, emaSourceUrl, parseRwdQuery, RwdQueryError, type RwdQuery, type RwdRow } from "@/lib/rwd-model";
@@ -84,6 +87,19 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
         <HdrukMode sp={sp} conditions={conditions} />
       </>
     );
+  if (sp.view === "studies") {
+    const st = await searchEmaStudies(parseStudyQuery({}));
+    const ds = await searchRwd(parseRwdQuery({}));
+    return (
+      <>
+        <CatalogueTabs sp={sp} cat="ema" />
+        <EmaViewTabs sp={sp} view="studies" />
+        <UploadMessage sp={sp} />
+        <EmaStudiesMode sp={sp} conditions={conditions} />
+        {isAdmin && <UploadBox f={ds} studies={{ importedAt: st.importedAt, read: st.read }} />}
+      </>
+    );
+  }
   let q: RwdQuery | null = null;
   let error: string | null = null;
   try {
@@ -100,6 +116,7 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
   return (
     <>
       <CatalogueTabs sp={sp} cat="ema" />
+      <EmaViewTabs sp={sp} view="sources" />
       <form className="card si-form" method="get" action="/sites" data-testid="rwd-form">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="go" value="1" />
@@ -190,10 +207,10 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
       )}
       <UploadMessage sp={sp} />
 
-      {q && searched && <RwdResults q={q} sp={sp} f={f} ehden={await ehdenPartnersByRor()} />}
+      {q && searched && <RwdResults q={q} sp={sp} f={f} ehden={await ehdenPartnersByRor()} usage={await emaStudiesByDataSource()} />}
 
       {!searched && <DataNote f={f} isAdmin={isAdmin} />}
-      {isAdmin && <UploadBox f={f} />}
+      {isAdmin && <UploadBox f={f} studies={await searchEmaStudies(parseStudyQuery({})).then((x) => ({ importedAt: x.importedAt, read: x.read }))} />}
 
       {!searched && !error && (
         <section className="card">
@@ -214,7 +231,14 @@ function UploadMessage({ sp }: { sp: Params }) {
   const raw = typeof sp.upload === "string" ? sp.upload : "";
   if (!raw) return null;
   if (raw.startsWith("ok:")) {
-    const [, loaded, added] = raw.split(":");
+    const [, loaded, added, kind] = raw.split(":");
+    if (kind === "studies")
+      return (
+        <p className="card small" role="status" data-testid="rwd-upload-result">
+          Loaded {loaded} studies from the EMA catalogue&apos;s study export ({added} not in the previous upload). It replaces the previous study upload;
+          institutions are matched to ROR in the background.
+        </p>
+      );
     return (
       <p className="card small" role="status" data-testid="rwd-upload-result">
         Loaded {loaded} human data sources from the EMA catalogue&apos;s export ({added} not in the previous upload). It replaces the previous upload; data
@@ -229,25 +253,45 @@ function UploadMessage({ sp }: { sp: Params }) {
   );
 }
 
-/** Admins: load the catalogue's own export, which fills the copy at once instead of page by page. */
-function UploadBox({ f }: { f: Awaited<ReturnType<typeof searchRwd>> }) {
+/** Admins: load the catalogue's own exports (data sources as .xlsx, studies as .csv). */
+function UploadBox({ f, studies }: { f: Awaited<ReturnType<typeof searchRwd>>; studies: { importedAt?: string; read: number } }) {
   return (
-    <details className="card" data-testid="rwd-upload" open={!f.importedAt}>
-      <summary className="strong">Load the EMA catalogue&apos;s export (admins)</summary>
+    <details className="card" data-testid="rwd-upload" open={!f.importedAt || !studies.importedAt}>
+      <summary className="strong">Load the EMA catalogue&apos;s exports (admins)</summary>
       <p className="small">
-        Results come only from the catalogue&apos;s export uploaded here; the hub does not contact the catalogue. To refresh:{" "}
+        Results come only from the catalogue&apos;s exports uploaded here; the hub does not contact the catalogue. To refresh, open the catalogue&apos;s{" "}
         <a href={EXPORT_URL} target="_blank" rel="noreferrer">
-          open the catalogue&apos;s human data sources
+          human data sources
+        </a>{" "}
+        or its{" "}
+        <a href={STUDIES_EXPORT_URL} target="_blank" rel="noreferrer">
+          studies
         </a>
-        , click &quot;Export Results&quot;, and upload the .xlsx file here. It replaces the previous upload. Only the fields the tool shows are read; the
-        export&apos;s contact names and emails are never read, and the file is not kept.
-        {f.importedAt ? ` Last upload: ${uploadDate(f.importedAt)} (${f.read} sources).` : ""}
+        , click &quot;Export Results&quot;, and upload the file here: the .xlsx of data sources or the .csv of studies. Each replaces the previous upload of its
+        kind. Only the fields the tool shows are read; contact names and emails are never read, and the file is not kept.
+        {f.importedAt ? ` Data sources last uploaded: ${uploadDate(f.importedAt)} (${f.read}).` : " No data source export uploaded yet."}
+        {studies.importedAt ? ` Studies last uploaded: ${uploadDate(studies.importedAt)} (${studies.read}).` : " No study export uploaded yet."}
       </p>
       <form action={uploadEmaExport} className="si-row">
-        <input type="file" name="file" accept=".xlsx" required data-testid="rwd-upload-file" />
+        <input type="file" name="file" accept=".xlsx,.csv" required data-testid="rwd-upload-file" />
         <button type="submit">Load the export</button>
       </form>
     </details>
+  );
+}
+
+/** Data sources or studies of the HMA-EMA catalogue. */
+function EmaViewTabs({ sp, view }: { sp: Params; view: "sources" | "studies" }) {
+  const keep: Params = { mode: "rwd", condition: sp.condition };
+  return (
+    <nav className="si-views" aria-label="Data sources or studies" data-testid="ema-views">
+      <Link href={`/sites?${withParams(keep, {})}`} aria-current={view === "sources" ? "page" : undefined}>
+        Data sources
+      </Link>
+      <Link href={`/sites?${withParams(keep, { view: "studies" })}`} aria-current={view === "studies" ? "page" : undefined}>
+        Studies
+      </Link>
+    </nav>
   );
 }
 
@@ -268,7 +312,7 @@ function DataNote({ f, isAdmin }: { f: Awaited<ReturnType<typeof searchRwd>>; is
   );
 }
 
-function RwdResults({ q, sp, f, ehden }: { q: RwdQuery; sp: Params; f: Awaited<ReturnType<typeof searchRwd>>; ehden: Map<string, string[]> }) {
+function RwdResults({ q, sp, f, ehden, usage }: { q: RwdQuery; sp: Params; f: Awaited<ReturnType<typeof searchRwd>>; ehden: Map<string, string[]>; usage: Map<string, number> }) {
   const disease = f.rows.filter((r) => r.match === "disease").length;
   const general = f.rows.length - disease;
   const omop = f.rows.filter((r) => /omop/i.test(r.cdm ?? "")).length;
@@ -337,7 +381,7 @@ function RwdResults({ q, sp, f, ehden }: { q: RwdQuery; sp: Params; f: Awaited<R
             </thead>
             <tbody>
               {f.rows.slice(0, SHOWN).map((r) => (
-                <Row key={r.id} r={r} ehden={r.holderRor ? ehden.get(r.holderRor.id) : undefined} />
+                <Row key={r.id} r={r} ehden={r.holderRor ? ehden.get(r.holderRor.id) : undefined} studies={usage.get(nameKey(r.name))} condition={q.condition} />
               ))}
             </tbody>
           </table>
@@ -357,7 +401,7 @@ function RwdResults({ q, sp, f, ehden }: { q: RwdQuery; sp: Params; f: Awaited<R
 
 const yn = (v: boolean | null) => (v === null ? "not given" : v ? "yes" : "no");
 
-function Row({ r, ehden }: { r: RwdRow; ehden?: string[] }) {
+function Row({ r, ehden, studies, condition }: { r: RwdRow; ehden?: string[]; studies?: number; condition: string }) {
   return (
     <tr data-testid="rwd-row">
       <td>
@@ -380,6 +424,13 @@ function Row({ r, ehden }: { r: RwdRow; ehden?: string[] }) {
             </span>
           )}
         </span>
+        {studies ? (
+          <span className="si-place small" data-testid="rwd-study-use">
+            <Link href={`/sites?${withParams({ mode: "rwd", view: "studies", go: "1", condition, ds: nameKey(r.name) }, {})}`}>
+              Used in {studies} {studies === 1 ? "study" : "studies"} in the catalogue
+            </Link>
+          </span>
+        ) : null}
         {(r.diseases.length > 0 || r.diseaseOther) && (
           <span className="si-place small">Diseases: {[...r.diseases.slice(0, 4), ...(r.diseases.length > 4 ? [`and ${r.diseases.length - 4} more`] : [])].join("; ") || r.diseaseOther}</span>
         )}

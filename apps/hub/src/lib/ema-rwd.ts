@@ -58,8 +58,10 @@ async function loadState(): Promise<EmaState> {
   const row = await db.registrySnapshot.findUnique({ where: { source: SOURCE } });
   const raw = row ? (JSON.parse(gunzipSync(Buffer.from(row.data)).toString("utf8")) as Partial<EmaState>) : {};
   // A copy from before uploads only (read page by page) does not count: results come from an uploaded export.
+  // Entries without a name are leftovers of the page-by-page reading once tried; they are not sources.
+  const sources = Object.fromEntries(Object.entries(raw.sources ?? {}).filter(([, v]) => typeof (v as Partial<EmaSource>).name === "string" && (v as EmaSource).name));
   state = raw.importedAt
-    ? { sources: raw.sources ?? {}, institutions: raw.institutions ?? {}, importedAt: raw.importedAt, imported: raw.imported }
+    ? { sources, institutions: raw.institutions ?? {}, importedAt: raw.importedAt, imported: raw.imported }
     : { sources: {}, institutions: raw.institutions ?? {} };
   return state;
 }

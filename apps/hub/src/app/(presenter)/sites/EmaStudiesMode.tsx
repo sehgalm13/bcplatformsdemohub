@@ -1,0 +1,327 @@
+import Link from "next/link";
+import { EMA_STUDIES_SOURCE_LINE, searchEmaStudies } from "@/lib/ema-studies";
+import { uploadDate } from "@/lib/ema-rwd";
+import { emaStudyUrl, nameKey, parseStudyQuery, StudyQueryError, studyLeaders, type StudyQuery, type StudyRow } from "@/lib/ema-studies-model";
+
+type Params = Record<string, string | string[] | undefined>;
+/** Rows shown on the page; the CSV has all. */
+const SHOWN = 300;
+const nf = (n: number) => n.toLocaleString("en-GB");
+
+function withParams(base: Params, change: Params): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries({ ...base, ...change })) {
+    if (v === undefined) continue;
+    for (const x of Array.isArray(v) ? v : [v]) if (x !== "") p.append(k, x);
+  }
+  return p.toString();
+}
+
+type Fetch = Awaited<ReturnType<typeof searchEmaStudies>>;
+export const STUDIES_EXPORT_URL = "https://catalogues.ema.europa.eu/search?f%5B0%5D=content_type%3Adarwin_study";
+
+/**
+ * Site Intelligence, real-world data mode, HMA-EMA catalogue, studies: real-world studies registered in
+ * the catalogue (formerly the EU PAS Register), who conducted them and on which data sources. From the
+ * last uploaded study export only.
+ */
+export async function EmaStudiesMode({ sp, conditions }: { sp: Params; conditions: string[] }) {
+  let q: StudyQuery | null = null;
+  let error: string | null = null;
+  try {
+    q = parseStudyQuery(sp);
+  } catch (e) {
+    if (e instanceof StudyQueryError) error = e.message;
+    else throw e;
+  }
+  const searched = !!q && sp.go === "1";
+  const f = await searchEmaStudies(q ?? parseStudyQuery({}));
+  const chosen = new Set(q?.countries ?? []);
+
+  return (
+    <>
+      <form className="card si-form" method="get" action="/sites" data-testid="study-form">
+        <input type="hidden" name="mode" value="rwd" />
+        <input type="hidden" name="view" value="studies" />
+        <input type="hidden" name="go" value="1" />
+        {q?.inst && <input type="hidden" name="inst" value={q.inst} />}
+        {q?.ds && <input type="hidden" name="ds" value={q.ds} />}
+        <div className="si-row">
+          <label>
+            Condition <span className="muted small">(optional)</span>
+            <input name="condition" maxLength={120} defaultValue={q?.condition ?? ""} list="study-conditions" placeholder="e.g. lung cancer" />
+            <datalist id="study-conditions">
+              {conditions.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </label>
+          <label>
+            Status
+            <select name="sstatus" defaultValue={q?.status ?? "any"}>
+              <option value="any">Any</option>
+              <option value="ongoing">Planned or ongoing</option>
+              <option value="finalised">Finalised</option>
+            </select>
+          </label>
+          <label>
+            Data model
+            <select name="scdm" defaultValue={q?.cdm ?? "any"}>
+              <option value="any">Any</option>
+              <option value="cdm">A common data model</option>
+              <option value="omop">OMOP</option>
+            </select>
+          </label>
+          <label>
+            Started in or after <span className="muted small">(optional)</span>
+            <input name="since" type="number" min={1990} max={2100} step={1} defaultValue={q?.since ?? ""} placeholder="e.g. 2020" />
+          </label>
+        </div>
+        <fieldset className="si-types">
+          <legend>Also</legend>
+          <label className="chip">
+            <input type="checkbox" name="darwin" value="1" defaultChecked={q?.darwin} /> DARWIN EU studies only
+          </label>
+          <label className="chip">
+            <input type="checkbox" name="desc" value="0" defaultChecked={q?.description === false} /> Leave out studies that mention it only in their description
+          </label>
+        </fieldset>
+        <fieldset className="si-countries" data-testid="study-countries">
+          <legend>
+            Study countries <span className="muted small">({chosen.size ? `${chosen.size} selected` : "none ticked: any"})</span>
+          </legend>
+          <div className="chips">
+            {f.countries.slice(0, 30).map((c) => (
+              <label key={c.v} className="chip">
+                <input type="checkbox" name="countries" value={c.v} defaultChecked={chosen.has(c.v)} /> {c.v} <span className="muted small">({c.n})</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="si-actions">
+          <button type="submit">Find studies</button>
+          <span className="muted small">Searches the last uploaded study export of the HMA-EMA catalogue.</span>
+        </div>
+      </form>
+
+      {error && (
+        <p className="card issue-error" role="alert" data-testid="si-error">
+          {error}
+        </p>
+      )}
+      {q && searched && f.importedAt && <StudyResults q={q} sp={sp} f={f} />}
+      {(!searched || !f.importedAt) && <StudyNote f={f} />}
+    </>
+  );
+}
+
+export function StudyNote({ f }: { f: Pick<Fetch, "importedAt" | "read"> }) {
+  if (!f.importedAt)
+    return (
+      <p className="card small issue-warning" data-testid="study-data-note">
+        No study export of the HMA-EMA catalogue has been uploaded yet, so there are no studies to search. An admin can upload the catalogue&apos;s study export
+        (.csv) below.
+      </p>
+    );
+  return (
+    <p className="small" data-testid="study-data-note">
+      The following results are per the last uploaded HMA-EMA catalogue study export, which was uploaded on <strong>{uploadDate(f.importedAt)}</strong> (
+      {nf(f.read)} studies). Changes in the catalogue since then are not included.
+    </p>
+  );
+}
+
+function StudyResults({ q, sp, f }: { q: StudyQuery; sp: Params; f: Fetch }) {
+  const lead = studyLeaders(f.rows);
+  const named = f.rows.filter((r) => r.match === "named").length;
+  const instName = q.inst ? f.rows.flatMap((r) => [...r.institutions, ...r.otherInstitutions]).find((n) => nameKey(n) === q.inst) : undefined;
+  const dsName = q.ds ? f.rows.flatMap((r) => r.dataSources).find((n) => nameKey(n) === q.ds) : undefined;
+  const filterLink = (change: Params) => `/sites?${withParams({ mode: "rwd", view: "studies", go: "1", condition: sp.condition, countries: sp.countries }, change)}`;
+  return (
+    <>
+      <section className="card" data-testid="study-summary" aria-labelledby="study-sum-h">
+        <div className="chart-head">
+          <h2 id="study-sum-h">Real-world studies{q.condition ? ` on ${q.condition}` : ""}</h2>
+          <span className="si-source">Real data · public catalogue metadata · not the partner network</span>
+        </div>
+        <StudyNote f={f} />
+        {(instName || dsName) && (
+          <p className="small" data-testid="study-filter-note">
+            {instName ? `Studies with ${instName}. ` : ""}
+            {dsName ? `Studies that used ${dsName}. ` : ""}
+            <Link href={`/sites?${withParams(sp, { inst: undefined, ds: undefined })}`}>All studies</Link>
+          </p>
+        )}
+        <dl className="si-kpis">
+          <div>
+            <dt data-testid="study-count">{nf(f.rows.length)}</dt>
+            <dd>studies</dd>
+          </div>
+          {q.condition && (
+            <div>
+              <dt data-testid="study-named-count">{nf(named)}</dt>
+              <dd>name it (title, conditions or population)</dd>
+            </div>
+          )}
+          <div>
+            <dt>{nf(f.rows.filter((r) => /^(ongoing|planned)$/i.test(r.status)).length)}</dt>
+            <dd>planned or ongoing</dd>
+          </div>
+          <div>
+            <dt>{nf(f.rows.filter((r) => /omop/i.test(r.cdm)).length)}</dt>
+            <dd>used OMOP</dd>
+          </div>
+        </dl>
+        <div className="si-pair">
+          <div data-testid="study-leaders">
+            <h3 className="small strong">Institutions conducting most of these studies</h3>
+            <ol className="small">
+              {lead.institutions.slice(0, 8).map((i) => (
+                <li key={i.key}>
+                  <Link href={filterLink({ inst: i.key })}>{i.name}</Link> <span className="muted">({i.n})</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div data-testid="study-datasources">
+            <h3 className="small strong">Data sources used most</h3>
+            <ol className="small">
+              {lead.dataSources.slice(0, 8).map((d) => (
+                <li key={d.key}>
+                  <Link href={filterLink({ ds: d.key })}>{d.name}</Link> <span className="muted">({d.n})</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+        <p className="small">
+          <a href={`/sites/export?${withParams(sp, { go: undefined })}`} data-testid="study-csv">
+            Download CSV (all {nf(f.rows.length)})
+          </a>
+        </p>
+      </section>
+
+      <section className="card" aria-labelledby="study-tab-h">
+        <h2 id="study-tab-h">Studies</h2>
+        <p className="small muted">
+          Studies that name the condition come first, then those that mention it only in their description; then the latest start first (a planned start where no
+          actual start is given). As registered in the catalogue.
+          {f.rows.length > SHOWN ? ` The first ${SHOWN} are shown; the CSV has all ${nf(f.rows.length)}.` : ""}
+        </p>
+        <div className="table-scroll">
+          <table className="si-table" data-testid="study-table">
+            <thead>
+              <tr>
+                <th>Study</th>
+                <th>Conducted by</th>
+                <th>Data sources</th>
+                <th>Countries</th>
+                <th>Design and size</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {f.rows.slice(0, SHOWN).map((r) => (
+                <Row key={r.id} r={r} link={filterLink} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="card">
+        <h2>Limits</h2>
+        <StudyLimits />
+        <p className="small muted" data-testid="study-attribution">
+          Source: {EMA_STUDIES_SOURCE_LINE(f.importedAt, f.fixture)}
+        </p>
+      </section>
+    </>
+  );
+}
+
+const more = (list: string[], n: number) => list.slice(0, n).join("; ") + (list.length > n ? ` and ${list.length - n} more` : "");
+
+function Row({ r, link }: { r: StudyRow; link: (c: Params) => string }) {
+  return (
+    <tr data-testid="study-row">
+      <td>
+        <a href={emaStudyUrl(r.id)} target="_blank" rel="noreferrer" className="strong">
+          {r.title}
+        </a>
+        <span className="si-place small muted">{r.euPas}</span>
+        <span className="si-place">
+          {r.match !== "any" && (
+            <span className={`chip ${r.match === "named" ? "" : "muted"}`} data-testid="study-match">
+              {r.match === "named" ? "Names it" : "In description"}
+            </span>
+          )}
+          {r.darwin && <span className="chip">DARWIN EU</span>}
+        </span>
+        {r.conditions.length > 0 && <span className="si-place small">Conditions: {more(r.conditions, 3)}</span>}
+      </td>
+      <td className="small" data-testid="study-inst-cell">
+        {r.institutions.length ? (
+          r.institutions.slice(0, 3).map((i, n) => (
+            <span key={i}>
+              {n > 0 ? "; " : ""}
+              <Link href={link({ inst: nameKey(i) })}>{i}</Link>
+            </span>
+          ))
+        ) : (
+          <span className="muted">not given</span>
+        )}
+        {r.otherInstitutions.length > 0 && <span className="si-place muted">With {more(r.otherInstitutions, 3)}</span>}
+        {r.centres !== null && <span className="si-place muted">{nf(r.centres)} centres (not named)</span>}
+        {r.networks.length > 0 && <span className="si-place muted">Network: {more(r.networks, 2)}</span>}
+        {r.funder && <span className="si-place muted">Funded by {r.funder}</span>}
+      </td>
+      <td className="small">
+        {r.dataSources.length ? (
+          r.dataSources.slice(0, 3).map((d, n) => (
+            <span key={d}>
+              {n > 0 ? "; " : ""}
+              <Link href={link({ ds: nameKey(d) })}>{d}</Link>
+            </span>
+          ))
+        ) : r.otherDataSources.length ? (
+          more(r.otherDataSources, 3)
+        ) : (
+          <span className="muted">not given</span>
+        )}
+        {r.dataSources.length > 3 ? ` and ${r.dataSources.length - 3} more` : ""}
+        {r.cdm && <span className="si-place muted">{r.cdm}</span>}
+      </td>
+      <td className="small">{r.countries.length ? more(r.countries, 5) : <span className="muted">not given</span>}</td>
+      <td className="small">
+        {more(r.design, 2) || r.type || <span className="muted">not given</span>}
+        {r.scope.length > 0 && <span className="si-place muted">{more(r.scope, 1)}</span>}
+        {r.subjects !== null && <span className="si-place muted">{nf(r.subjects)} subjects (estimated)</span>}
+      </td>
+      <td className="small" data-testid="study-status-cell">
+        {r.status || "not given"}
+        {r.start && <span className="si-place muted">{r.startPlanned ? "planned start" : "started"} {r.start.slice(0, 7)}</span>}
+        {r.finalReport && <span className="si-place muted">final report {r.finalReport.slice(0, 7)}</span>}
+      </td>
+    </tr>
+  );
+}
+
+function StudyLimits() {
+  return (
+    <ul className="small">
+      <li>
+        The catalogue lists studies as their registrants declared them. &quot;Conducted by&quot; is often a company, a contract research organisation or a research
+        department rather than the sites; centres are mostly counted, not named. It shows study experience, not patient numbers or willingness to take part.
+      </li>
+      <li>
+        A study &quot;names the condition&quot; when all words of the condition appear in its title, conditions or population; others mention it only in their
+        description (read for matching, not shown).
+      </li>
+      <li>
+        Contact persons are not read. Institutions given as free text are kept only when they name an organisation; names of people are left out. Studies that are
+        not registered in the catalogue are missing.
+      </li>
+    </ul>
+  );
+}

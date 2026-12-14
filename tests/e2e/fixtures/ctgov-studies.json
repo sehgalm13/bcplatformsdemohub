@@ -1967,5 +1967,18 @@
     "score": 1
    }
   }
+ },
+ "emaStudies": {
+  "_note": "A fictional study export (CSV) in the shape of the HMA-EMA catalogue's, with contact columns and people that must never appear.",
+  "importedAt": "2026-12-01T10:00:00.000Z",
+  "csv": "\"Title\",\"URL LINK\",\"EU PAS number\",\"Study ID\",\"DARWIN EU® study\",\"Study countries\",\"Study description\",\"Study status\",\"Institutions conducting the study\",\"Institution conducting the study if not in the list\",\"Additional institutions\",\"Additional institutions if not in the list\",\"Networks conducting the study\",\"Main contact: First name\",\"Main contact: Last name\",\"Study start date (Planned)\",\"Study start date (Actual)\",\"Date of final study report (Planned)\",\"Date of final study report (Actual)\",\"Source of funding\",\"More details on source of funding\",\"Study type\",\"Scope of the study\",\"Non-interventional study design\",\"Medicinal condition to be studied\",\"Additional medical condition(s)\",\"Short description of the study population\",\"Estimated number of subjects\",\"Data source(s)\",\"Other linked data sources\",\"CDM mapping\",\"CDM name\",\"Updated\"\r\n\"Treatment patterns in lung cancer, Beispielstadt (fictional)\",\"\",\"EUPAS910001\",\"910001\",\"No\",\"Germany\",\"Routine care data. Contact erika.mustermann@example.org.\",\"Ongoing\",\"Beispielstadt University Hospital (fictional)\",\"Prof. Erika Mustermann\",\"\",\"Multiple centres: 6 centres are involved in the study\nDr. Max Mustermann\",\"\",\"Jane\",\"Doe\",\"\",\"01/06/2025\",\"\",\"\",\"Pharmaceutical company and other private sector\",\"Example Pharma (fictional)\",\"Non-interventional study\",\"\",\"Cohort\",\"Non-small cell lung cancer\",\"\",\"\",\"800\",\"Beispielstadt Lung Cancer Cohort (fictional)\",\"\",\"Yes\",\"OMOP\",\"01/11/2026 - 10:00\"\r\n\"Survival in lung cancer, Musterland (fictional)\",\"\",\"EUPAS910002\",\"910002\",\"No\",\"Germany\",\"Routine care data. Contact erika.mustermann@example.org.\",\"Finalised\",\"Example CRO (fictional)\",\"Prof. Erika Mustermann\",\"\",\"Multiple centres: 6 centres are involved in the study\nDr. Max Mustermann\",\"\",\"Jane\",\"Doe\",\"\",\"01/01/2019\",\"\",\"\",\"Pharmaceutical company and other private sector\",\"Example Pharma (fictional)\",\"Non-interventional study\",\"\",\"Cohort\",\"Lung cancer\",\"\",\"\",\"800\",\"Beispielstadt Lung Cancer Cohort (fictional); Musterland EHR (fictional)\",\"\",\"No\",\"OMOP\",\"01/11/2026 - 10:00\"\r\n\"Diabetes outcomes (fictional)\",\"\",\"EUPAS910003\",\"910003\",\"No\",\"Germany\",\"Routine care data. Contact erika.mustermann@example.org.\",\"Finalised\",\"Beispielstadt University Hospital (fictional)\",\"Prof. Erika Mustermann\",\"\",\"Multiple centres: 6 centres are involved in the study\nDr. Max Mustermann\",\"\",\"Jane\",\"Doe\",\"\",\"01/01/2020\",\"\",\"\",\"Pharmaceutical company and other private sector\",\"Example Pharma (fictional)\",\"Non-interventional study\",\"\",\"Cohort\",\"Type 2 diabetes mellitus\",\"\",\"\",\"800\",\"Musterland EHR (fictional)\",\"\",\"Yes\",\"OMOP\",\"01/11/2026 - 10:00\"\r\n",
+  "ror": {
+   "i:beispielstadt-university-hospital-fictional": {
+    "id": "https://ror.org/0example01",
+    "name": "University Hospital Beispielstadt (fictional)",
+    "city": "Beispielstadt",
+    "score": 1
+   }
+  }
  }
 }
