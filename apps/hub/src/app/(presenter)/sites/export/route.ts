@@ -1,4 +1,6 @@
 import { presenterOrNull } from "@/lib/session";
+import { EMA_SOURCE_LINE, searchRwd } from "@/lib/ema-rwd";
+import { parseRwdQuery, rwdCsv, RwdQueryError } from "@/lib/rwd-model";
 import { runSiteSearch, siteTopicGroups, siteTopicList, sourceLines } from "@/lib/site-intel";
 import { siteTopicsByGroup, sponsorRows, studyRows, topicMatcher, viewCsv, RWE_TERMS, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "@/lib/site-intel-model";
 
@@ -10,6 +12,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const sp: Record<string, string[]> = {};
   for (const [k, v] of url.searchParams) (sp[k] ??= []).push(v);
+  if (sp.mode?.[0] === "rwd") return rwdExport(sp);
   try {
     const q = parseSiteQuery(sp);
     if (!q) return new Response("A condition is required", { status: 400 });
@@ -17,12 +20,13 @@ export async function GET(req: Request) {
     const topics = siteTopicList();
     const matchAll = topicMatcher(topics);
     const label = new Map(topics.map((t) => [t.id, t.label]));
-    if (!f.ctgov && !f.ctis && !f.isrctn) return new Response(f.notes.map((n) => n.message).join(" ") || "No registry could be searched", { status: 502 });
+    if (!f.ctgov && !f.ctis && !f.isrctn && !f.drks) return new Response(f.notes.map((n) => n.message).join(" ") || "No registry could be searched", { status: 502 });
     const sort = (sp.sort?.[0] && sp.sort[0] in SORTS ? sp.sort[0] : "studies") as SiteSort;
     const counts = [
       f.ctgov && (f.ctgov.capped ? `ClinicalTrials.gov: first ${f.ctgov.studies.length} of ${f.ctgov.total} studies` : `ClinicalTrials.gov: ${f.ctgov.total} studies`),
       f.ctis && (f.ctis.capped ? `CTIS: latest ${f.ctis.read} of ${f.ctis.matched} trials` : `CTIS: ${f.ctis.studies.length} trials`),
       f.isrctn && (f.isrctn.capped ? `ISRCTN: first ${f.isrctn.read} of ${f.isrctn.total} studies` : `ISRCTN: ${f.isrctn.studies.length} studies`),
+      f.drks && `DRKS: ${f.drks.studies.length} studies`,
       ...f.notes.map((n) => `${REGISTRIES[n.registry].label}: ${n.message}`),
       ror.error ?? `ROR: ${ror.matched} of the ${ror.checked} institutions with the most studies matched, ${ror.combined} rows combined`,
       papers.error ? `OpenAlex: ${papers.error}` : `OpenAlex: real-world papers counted for ${papers.counted} rows matched to ROR`,
@@ -66,6 +70,41 @@ export async function GET(req: Request) {
     });
   } catch (e) {
     if (e instanceof SiteQueryError) return new Response(e.message, { status: 400 });
+    throw e;
+  }
+}
+
+/** The real-world data sources of an RWD-mode search as CSV (HMA-EMA catalogue metadata). */
+async function rwdExport(sp: Record<string, string[]>): Promise<Response> {
+  try {
+    const q = parseRwdQuery(sp);
+    const f = await searchRwd(q);
+    const query = [
+      q.condition ? `condition "${q.condition}"` : "any condition",
+      `countries ${q.countries.length ? q.countries.join("; ") : "all"}`,
+      q.types.length ? `types ${q.types.join("; ")}` : "",
+      q.cdm === "omop" ? "mapped to OMOP" : q.cdm === "cdm" ? "mapped to a common data model" : "",
+      q.genetic ? "genetic data captured" : "",
+      q.biomarker ? "biomarker data captured" : "",
+      q.minPopulation !== null ? `population at least ${q.minPopulation}` : "",
+      q.general ? "sources without a disease focus included" : "sources without a disease focus left out",
+      q.outdated ? "" : "outdated records left out",
+      q.holder ? `data holder ${q.holder}` : "",
+      `${f.read} human data sources read of ${f.listed} listed`,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    const csv = rwdCsv(f.rows, { query, source: EMA_SOURCE_LINE(f.readAt, f.fixture) });
+    const slug = (q.condition || "all").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+    return new Response("\ufeff" + csv, {
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="rwd-sources-${slug || "all"}.csv"`,
+        "cache-control": "private, no-store",
+      },
+    });
+  } catch (e) {
+    if (e instanceof RwdQueryError) return new Response(e.message, { status: 400 });
     throw e;
   }
 }

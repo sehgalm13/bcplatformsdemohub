@@ -9,7 +9,7 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await page.goto("/");
   await page.getByRole("navigation").getByRole("link", { name: "Site Intelligence" }).click();
   await page.waitForURL(/\/sites$/);
-  await expect(page.getByTestId("si-band")).toContainText("Real public data from ClinicalTrials.gov");
+  await expect(page.getByTestId("si-band")).toContainText("Real public data: not synthetic");
   await expect(page.getByTestId("si-band")).toContainText("not the BC Platforms partner network");
 
   await page.getByLabel("Condition").fill("lung cancer");
@@ -249,4 +249,46 @@ test("DRKS studies join the search: titles of older entries are not shown, conta
   // DRKS alone.
   await page.goto("/sites?condition=asthma&countries=Germany&registries=drks");
   await expect(page.getByTestId("si-studies")).toHaveText("4");
+});
+
+test("real-world data mode lists HMA-EMA catalogue sources with their own filters, and registry rows point to their holders' sources", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites?condition=lung+cancer&countries=Germany");
+  await page.getByTestId("si-modes").getByRole("link", { name: "Real-world data sources" }).click();
+  await page.waitForURL(/mode=rwd/);
+  await expect(page.getByTestId("rwd-form")).toBeVisible();
+  await expect(page.getByTestId("si-form")).toHaveCount(0);
+  // The condition carries over; the catalogue's fictional records are matched by the tool.
+  await page.getByRole("button", { name: "Find data sources" }).click();
+  await expect(page.getByTestId("rwd-count")).toHaveText("2");
+  await expect(page.getByTestId("rwd-disease-count")).toHaveText("1");
+  const rows = page.getByTestId("rwd-row");
+  // Sources naming the condition first; a source without a disease focus is shown as general, with EMA's "Outdated" flag.
+  await expect(rows.first()).toContainText("Beispielstadt Lung Cancer Cohort (fictional)");
+  await expect(rows.first().getByTestId("rwd-match")).toHaveText("Disease focus");
+  await expect(rows.first().getByTestId("rwd-cdm-cell")).toHaveText("OMOP 5.4 completed");
+  await expect(rows.first().getByTestId("rwd-ror")).toContainText("University Hospital Beispielstadt (fictional)");
+  await expect(rows.first().getByRole("link", { name: "Beispielstadt Lung Cancer Cohort (fictional)" })).toHaveAttribute("href", "https://catalogues.ema.europa.eu/data-source/1000009001");
+  await expect(rows.nth(1).getByTestId("rwd-match")).toHaveText("General source");
+  await expect(rows.nth(1).getByTestId("rwd-outdated")).toBeVisible();
+  await expect(page.getByTestId("rwd-table")).not.toContainText("Diabetes");
+  await expect(page.getByTestId("rwd-attribution")).toContainText("HMA-EMA Catalogue of real-world data sources");
+  // Filters: OMOP only; general sources left out.
+  await page.goto("/sites?mode=rwd&go=1&condition=lung+cancer&cdm=omop");
+  await expect(page.getByTestId("rwd-count")).toHaveText("1");
+  await page.goto("/sites?mode=rwd&go=1&condition=lung+cancer&general=0");
+  await expect(page.getByTestId("rwd-count")).toHaveText("1");
+  // CSV with the source named.
+  const csv = await (await page.request.get("/sites/export?mode=rwd&condition=lung+cancer")).text();
+  expect(csv).toContain("Source: HMA-EMA Catalogue of real-world data sources");
+  expect(csv).toContain("Beispielstadt Lung Cancer Cohort (fictional)");
+  expect(csv).not.toContain("Diabetes");
+  // Registry mode: the institution whose ROR organisation holds a catalogue source links to it.
+  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&status=any");
+  const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
+  await expect(uni.getByTestId("si-rwd-xref")).toContainText("holds 1 data source in the EMA catalogue (BLCC)");
+  await uni.getByTestId("si-rwd-xref").getByRole("link").click();
+  await page.waitForURL(/mode=rwd.*holder=3339001/);
+  await expect(page.getByTestId("rwd-holder-note")).toBeVisible();
+  await expect(page.getByTestId("rwd-count")).toHaveText("1");
 });

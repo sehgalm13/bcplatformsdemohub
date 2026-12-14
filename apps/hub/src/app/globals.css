@@ -2080,3 +2080,5 @@ html[data-su-notes="on"] .su-notes { display: block; }
 .si-views { display: flex; gap: var(--bc-space-1); margin: 0 0 var(--bc-space-3); }
 .si-views a { padding: 6px 14px; border-radius: var(--bc-radius-pill); border: 1px solid var(--bc-color-border); text-decoration: none; color: var(--bc-color-ink); background: var(--bc-color-paper); font-weight: 600; font-size: 0.9em; }
 .si-views a[aria-current="page"] { background: var(--bc-color-brand); border-color: var(--bc-color-brand); color: var(--bc-color-brand-ink); }
+.si-modes { margin: var(--bc-space-3) 0; }
+.si-modes a { font-size: 1em; padding: 8px 18px; }

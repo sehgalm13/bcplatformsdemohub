@@ -42,6 +42,12 @@ function allowRequest(): boolean {
   return true;
 }
 
+/** ROR's affiliation matching for one name, within the same rate guard (null when the guard says wait). */
+export async function rorCandidates(affiliation: string): Promise<RorCandidate[] | null> {
+  if (!allowRequest()) return null;
+  return lookup(affiliation);
+}
+
 async function lookup(affiliation: string): Promise<RorCandidate[]> {
   const res = await fetch(`${API}?affiliation=${encodeURIComponent(affiliation)}`, {
     headers: { accept: "application/json" },

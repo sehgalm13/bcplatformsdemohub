@@ -9,6 +9,8 @@ import type { PapersInfo } from "@/lib/openalex";
 import { RealSitesMap } from "@/components/sites/RealSitesMap";
 import { db } from "@/lib/db";
 import { addToShortlist } from "./shortlists/actions";
+import { RwdMode } from "./RwdMode";
+import { rwdHoldersByRor } from "@/lib/ema-rwd";
 import { getContent } from "@/lib/content";
 import { requirePresenter } from "@/lib/session";
 import {
@@ -60,10 +62,55 @@ function withParams(base: Params, change: Params): string {
   return p.toString();
 }
 
+/** The two modes, kept apart: clinical trial registries (institutions by study experience) or real-world data sources. */
+function ModeTabs({ sp, mode }: { sp: Params; mode: "registries" | "rwd" }) {
+  const keep: Params = { condition: sp.condition, countries: sp.countries };
+  return (
+    <nav className="si-views si-modes" aria-label="What to search" data-testid="si-modes">
+      <Link href={`/sites?${withParams(keep, {})}`} className={mode === "registries" ? "active" : ""} aria-current={mode === "registries" ? "page" : undefined}>
+        Clinical trial registries
+      </Link>
+      <Link href={`/sites?${withParams(keep, { mode: "rwd" })}`} className={mode === "rwd" ? "active" : ""} aria-current={mode === "rwd" ? "page" : undefined}>
+        Real-world data sources
+      </Link>
+    </nav>
+  );
+}
+
+function Band() {
+  return (
+    <PageBand
+      eyebrow="Prepare"
+      icon="sites"
+      title="Site Intelligence"
+      testid="si-band"
+      actions={
+        <Link className="btn" href="/sites/shortlists" data-testid="si-shortlists-link">
+          Shortlists
+        </Link>
+      }
+    >
+      <p>
+        Candidate sites for an RWE study: institutions that have run studies on a condition (ClinicalTrials.gov, the EU Clinical Trials Information System
+        (CTIS), ISRCTN and DRKS), or real-world data sources and their holders (the HMA-EMA catalogue). Real public data: not synthetic, not the BC
+        Platforms partner network. Internal use only: keep it off slides and account pages.
+      </p>
+    </PageBand>
+  );
+}
+
 export default async function SiteIntelligencePage({ searchParams }: { searchParams: Promise<Params> }) {
   await requirePresenter();
   const sp = await searchParams;
   const conditions = getContent().synthetic.indications.map((i) => i.name);
+  if (sp.mode === "rwd")
+    return (
+      <>
+        <Band />
+        <ModeTabs sp={sp} mode="rwd" />
+        <RwdMode sp={sp} conditions={conditions} />
+      </>
+    );
   const sort = (typeof sp.sort === "string" && sp.sort in SORTS ? sp.sort : "studies") as SiteSort;
   const recentFrom = new Date().getUTCFullYear() - 4;
 
@@ -84,6 +131,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
     if (e instanceof SiteQueryError) error = e.message;
     else throw e;
   }
+  const holders = result ? await rwdHoldersByRor() : new Map<string, { holderId: string; names: string[] }>();
   const shortlists = q ? await db.siteShortlist.findMany({ orderBy: { updatedAt: "desc" }, select: { id: true, name: true }, take: 50 }) : [];
   const onShortlists = new Map<string, { id: string; name: string }[]>();
   if (result) {
@@ -99,23 +147,8 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
 
   return (
     <>
-      <PageBand
-        eyebrow="Prepare"
-        icon="sites"
-        title="Site Intelligence"
-        testid="si-band"
-        actions={
-          <Link className="btn" href="/sites/shortlists" data-testid="si-shortlists-link">
-            Shortlists
-          </Link>
-        }
-      >
-        <p>
-          Candidate sites for an RWE study, from the institutions that have run studies on a condition, by country. Real
-          public data from ClinicalTrials.gov, the EU Clinical Trials Information System (CTIS), ISRCTN and DRKS: not synthetic, not the
-          BC Platforms partner network. Internal use only: keep it off slides and account pages.
-        </p>
-      </PageBand>
+      <Band />
+      <ModeTabs sp={sp} mode="registries" />
 
       <form className="card si-form" method="get" action="/sites" data-testid="si-form">
         <div className="si-row">
@@ -236,6 +269,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           onShortlists={onShortlists}
           topic={topic}
           topicGroups={topicGroups}
+          holders={holders}
         />
       )}
 
@@ -267,6 +301,7 @@ function Results({
   onShortlists,
   topic,
   topicGroups,
+  holders,
 }: {
   q: SiteQuery;
   sp: Params;
@@ -280,6 +315,7 @@ function Results({
   onShortlists: Map<string, { id: string; name: string }[]>;
   topic: { def: TopicDef; before: number } | null;
   topicGroups: { label: string; topics: TopicDef[] }[];
+  holders: Map<string, { holderId: string; names: string[] }>;
 }) {
   const sites = sortSites(r.sites, sort);
   const view = sp.view === "sponsors" || sp.view === "studies" ? sp.view : "institutions";
@@ -594,6 +630,15 @@ function Results({
                           {s.alias && (
                             <span className="si-place" data-testid="si-alias" title="Registry spellings of this institution combined by content/sites/aliases.yaml">
                               Alias list: {s.variants.length + 1} spellings combined
+                            </span>
+                          )}
+                          {s.ror && holders.get(s.ror.id) && (
+                            <span className="si-place" data-testid="si-rwd-xref">
+                              RWD:{" "}
+                              <Link href={`/sites?${withParams({ mode: "rwd", go: "1", holder: holders.get(s.ror.id)!.holderId }, {})}`}>
+                                holds {holders.get(s.ror.id)!.names.length} {holders.get(s.ror.id)!.names.length === 1 ? "data source" : "data sources"} in the EMA catalogue
+                              </Link>{" "}
+                              ({holders.get(s.ror.id)!.names.slice(0, 3).join("; ")})
                             </span>
                           )}
                           {s.ror && (

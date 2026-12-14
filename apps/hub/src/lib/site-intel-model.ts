@@ -802,7 +802,7 @@ export function sortSites(sites: Site[], sort: SiteSort): Site[] {
   );
 }
 
-const csvCell = (v: string | number) => {
+export const csvCell = (v: string | number) => {
   const s = String(v);
   // Guard against spreadsheet formula injection from registry text.
   const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
@@ -862,6 +862,7 @@ export interface RorCandidate {
     names: { value: string; types: string[] }[];
     locations?: { geonames_details?: { name?: string; country_name?: string; lat?: number; lng?: number } }[];
     relationships?: { type: string; label: string; id: string }[];
+    links?: { type: string; value: string }[];
   };
 }
 

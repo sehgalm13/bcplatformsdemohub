@@ -1,5 +1,5 @@
 {
- "_note": "Crafted test fixture: fictional study and trial records shaped like ClinicalTrials.gov API v2, CTIS public search and ISRCTN API responses and DRKS export records, and fictional ROR, OpenAlex and Wikidata answers. Not real data.",
+ "_note": "Crafted test fixture: fictional study and trial records shaped like ClinicalTrials.gov API v2, CTIS public search and ISRCTN API responses DRKS export records and HMA-EMA catalogue records, and fictional ROR, OpenAlex and Wikidata answers. Not real data.",
  "version": {
   "apiVersion": "2.0.5",
   "dataTimestamp": "2026-01-01T00:00:00"
@@ -1089,5 +1089,155 @@
    },
    "ethicsCommittee": {}
   }
- ]
+ ],
+ "emaRwd": {
+  "sources": [
+   {
+    "node": "",
+    "acronym": "BLCC",
+    "settings": [
+     "Hospital inpatient care"
+    ],
+    "website": "",
+    "firstCollection": "2015-09-15",
+    "diseaseFocus": true,
+    "diseases": [
+     "Non-small cell lung cancer",
+     "Small cell lung cancer"
+    ],
+    "diseaseOther": "",
+    "rare": null,
+    "genetic": true,
+    "biomarker": true,
+    "cdm": "OMOP",
+    "cdmVersion": "5.4",
+    "cdmStatus": "Completed",
+    "linkage": null,
+    "refresh": "",
+    "population": 12345,
+    "activePopulation": 2500,
+    "outdated": false,
+    "updated": "2026-10-01",
+    "lastmod": "2026-10-01",
+    "id": "1000009001",
+    "name": "Beispielstadt Lung Cancer Cohort (fictional)",
+    "holder": "Beispielstadt University Hospital (fictional)",
+    "holderId": "3339001",
+    "types": [
+     "Disease registry",
+     "Hospital inpatient records"
+    ],
+    "countries": [
+     "Germany"
+    ]
+   },
+   {
+    "node": "",
+    "acronym": "",
+    "settings": [],
+    "website": "",
+    "firstCollection": "",
+    "diseaseFocus": false,
+    "diseases": [],
+    "diseaseOther": "",
+    "rare": null,
+    "genetic": null,
+    "biomarker": null,
+    "cdm": "",
+    "cdmVersion": "",
+    "cdmStatus": "",
+    "linkage": null,
+    "refresh": "",
+    "population": 500000,
+    "activePopulation": null,
+    "outdated": true,
+    "updated": "2026-10-01",
+    "lastmod": "2026-10-01",
+    "id": "1000009002",
+    "name": "Musterland Hospital EHR Database (fictional)",
+    "holder": "Musterland Health Network (fictional)",
+    "holderId": "3339002",
+    "types": [
+     "Hospital inpatient records",
+     "Hospital outpatient visit records"
+    ],
+    "countries": [
+     "Germany",
+     "France"
+    ]
+   },
+   {
+    "node": "",
+    "acronym": "",
+    "settings": [],
+    "website": "",
+    "firstCollection": "",
+    "diseaseFocus": true,
+    "diseases": [
+     "Type 2 diabetes mellitus"
+    ],
+    "diseaseOther": "",
+    "rare": null,
+    "genetic": null,
+    "biomarker": null,
+    "cdm": null,
+    "cdmVersion": "",
+    "cdmStatus": "",
+    "linkage": null,
+    "refresh": "",
+    "population": 8000,
+    "activePopulation": null,
+    "outdated": false,
+    "updated": "2026-10-01",
+    "lastmod": "2026-10-01",
+    "id": "1000009003",
+    "name": "Fictional Diabetes Registry",
+    "holder": "Example Diabetes Society (fictional)",
+    "holderId": "3339003",
+    "types": [
+     "Disease registry"
+    ],
+    "countries": [
+     "Germany"
+    ]
+   }
+  ],
+  "institutions": {
+   "3339001": {
+    "id": "3339001",
+    "name": "Beispielstadt University Hospital (fictional)",
+    "countries": [
+     "Germany"
+    ],
+    "type": "Hospital/Clinic/Other health care facility",
+    "website": "https://uk-beispielstadt.example",
+    "ror": {
+     "id": "https://ror.org/0example01",
+     "name": "University Hospital Beispielstadt (fictional)",
+     "city": "Beispielstadt",
+     "score": 1
+    }
+   },
+   "3339002": {
+    "id": "3339002",
+    "name": "Musterland Health Network (fictional)",
+    "countries": [
+     "Germany"
+    ],
+    "type": "Network",
+    "website": "",
+    "ror": null
+   },
+   "3339003": {
+    "id": "3339003",
+    "name": "Example Diabetes Society (fictional)",
+    "countries": [
+     "Germany"
+    ],
+    "type": "Learned society",
+    "website": "",
+    "ror": null
+   }
+  }
+ }
 }
