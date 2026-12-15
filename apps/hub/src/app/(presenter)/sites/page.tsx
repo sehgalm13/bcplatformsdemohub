@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { PageBand } from "@/components/brand/PageBand";
 import { STUDY_CAP } from "@/lib/ctgov";
 import { CTIS_CAP } from "@/lib/ctis";
 import { ISRCTN_CAP } from "@/lib/isrctn";
@@ -10,6 +9,7 @@ import { RealSitesMap } from "@/components/sites/RealSitesMap";
 import { db } from "@/lib/db";
 import { addToShortlist } from "./shortlists/actions";
 import { RwdMode } from "./RwdMode";
+import { rwdCat, SiShell } from "./SiShell";
 import { rwdHoldersByRor } from "@/lib/ema-rwd";
 import { hdrHoldersByRor } from "@/lib/hdruk";
 import { ehdenPartnersByRor } from "@/lib/ehden";
@@ -77,41 +77,18 @@ function withParams(base: Params, change: Params): string {
   return p.toString();
 }
 
-/** The two modes, kept apart: clinical trial registries (institutions by study experience) or real-world data sources. */
-function ModeTabs({ sp, mode }: { sp: Params; mode: "registries" | "rwd" }) {
-  const keep: Params = { condition: sp.condition, countries: sp.countries };
-  return (
-    <nav className="si-views si-modes" aria-label="What to search" data-testid="si-modes">
-      <Link href={`/sites?${withParams(keep, {})}`} className={mode === "registries" ? "active" : ""} aria-current={mode === "registries" ? "page" : undefined}>
-        Clinical trial registries
-      </Link>
-      <Link href={`/sites?${withParams(keep, { mode: "rwd", cat: "all" })}`} className={mode === "rwd" ? "active" : ""} aria-current={mode === "rwd" ? "page" : undefined}>
-        Real-world data sources
-      </Link>
-    </nav>
-  );
-}
-
-function Band() {
-  return (
-    <PageBand
-      eyebrow="Prepare"
-      icon="sites"
-      title="Site Intelligence"
-      testid="si-band"
-      actions={
-        <Link className="btn" href="/sites/shortlists" data-testid="si-shortlists-link">
-          Shortlists
-        </Link>
-      }
-    >
-      <p>
-        Candidate sites and data holders for an RWE study, from public trial registries and real-world data catalogues. Real public data: not synthetic, not
-        the BC Platforms partner network. Internal use only: keep it off slides and account pages.
-      </p>
-    </PageBand>
-  );
-}
+/** The title bar's text and its action, the same on every Site Intelligence search page. */
+const INTRO = (
+  <p>
+    Candidate sites and data holders for an RWE study, from public trial registries and real-world data catalogues. Real public data: not synthetic, not
+    the BC Platforms partner network. Internal use only: keep it off slides and account pages.
+  </p>
+);
+const SHORTLISTS = (
+  <Link className="btn" href="/sites/shortlists" data-testid="si-shortlists-link">
+    Shortlists
+  </Link>
+);
 
 export default async function SiteIntelligencePage({ searchParams }: { searchParams: Promise<Params> }) {
   await requirePresenter();
@@ -119,11 +96,9 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   const conditions = getContent().synthetic.indications.map((i) => i.name);
   if (sp.mode === "rwd")
     return (
-      <>
-        <Band />
-        <ModeTabs sp={sp} mode="rwd" />
+      <SiShell sp={sp} mode="rwd" cat={rwdCat(sp)} title="Site Intelligence" intro={INTRO} actions={SHORTLISTS} testid="si-band">
         <RwdMode sp={sp} conditions={conditions} isAdmin={!!(await currentPresenter())?.isAdmin} />
-      </>
+      </SiShell>
     );
   const sort = (typeof sp.sort === "string" && sp.sort in SORTS ? sp.sort : "studies") as SiteSort;
   const recentFrom = new Date().getUTCFullYear() - 4;
@@ -167,9 +142,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   const cond = q?.condition ?? (typeof sp.condition === "string" ? sp.condition : "");
 
   return (
-    <>
-      <Band />
-      <ModeTabs sp={sp} mode="registries" />
+    <SiShell sp={sp} mode="registries" title="Site Intelligence" intro={INTRO} actions={SHORTLISTS} testid="si-band">
 
       <SearchBox open={!q || !!error} summary={searchSummary(cond, [...chosen], [regs.size < 4 ? [...regs].map((r) => REGISTRIES[r as keyof typeof REGISTRIES]?.short ?? r).join(", ") : ""])}>
       <form className="si-form" method="get" action="/sites" data-testid="si-form">
@@ -309,7 +282,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           <Limits />
         </section>
       )}
-    </>
+    </SiShell>
   );
 }
 

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PageBand } from "@/components/brand/PageBand";
+import { SiShell } from "../SiShell";
 import { db } from "@/lib/db";
 import { requirePresenter } from "@/lib/session";
 import { SHORTLIST_STATUS, type ShortlistStatus } from "@/lib/site-intel-model";
@@ -29,18 +29,22 @@ export default async function ShortlistsPage({
 
   return (
     <>
-      <PageBand
-        eyebrow="Prepare"
-        icon="sites"
+      <SiShell
+        mode={null}
         title="Site shortlists"
-        crumb={<Link href="/sites">Site Intelligence</Link>}
+        crumb={
+          <>
+            Prepare · <Link href="/sites">Site Intelligence</Link>
+          </>
+        }
         testid="sl-band"
+        intro={
+          <p>
+            Candidate sites the team picked for a study or an account, with a status and internal notes for each. Internal records built from public
+            registry data: never shown on account pages or slides. Add sites from a Site Intelligence search.
+          </p>
+        }
       >
-        <p>
-          Candidate sites the team picked for a study or an account, with a status and internal notes for each. Internal records built from public
-          registry data: never shown on account pages or slides. Add sites from a Site Intelligence search.
-        </p>
-      </PageBand>
       {sp.error && <p className="card issue-error">{sp.error}</p>}
       {sp.deleted && <p className="card ok">Shortlist deleted.</p>}
       {sp.checked && (
@@ -144,6 +148,7 @@ export default async function ShortlistsPage({
           </button>
         </form>
       </section>
+      </SiShell>
     </>
   );
 }

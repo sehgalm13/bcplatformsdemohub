@@ -42,122 +42,58 @@ function withParams(base: Params, change: Params): string {
  */
 const EXPORT_URL = "https://catalogues.ema.europa.eu/search?f%5B0%5D=content_type%3Adarwin_data_source&f%5B1%5D=data_source_domain%3Ahuman&clean_compare=1";
 
-type Cat = "all" | "ema" | "hdruk" | "ehden" | "hdhfr" | "bbmri" | "erdri" | "ern" | "hri" | "claims";
-/** The sources in groups: the overview, data catalogues, biobanks and registries, networks and partners. */
-const CAT_GROUPS: { label: string; tabs: { cat: Cat; name: string; hint: string; keepCondition: boolean }[] }[] = [
-  { label: "Overview", tabs: [{ cat: "all", name: "All sources", hint: "one search", keepCondition: true }] },
-  {
-    label: "Data catalogues",
-    tabs: [
-      { cat: "ema", name: "HMA-EMA catalogue", hint: "Europe", keepCondition: true },
-      { cat: "hdruk", name: "HDR UK Gateway", hint: "UK", keepCondition: true },
-      { cat: "hdhfr", name: "French national catalogue", hint: "Health Data Hub", keepCondition: true },
-      { cat: "hri", name: "Health-RI catalogue", hint: "Netherlands", keepCondition: true },
-      { cat: "claims", name: "Claims and administrative data", hint: "by country", keepCondition: true },
-    ],
-  },
-  {
-    label: "Biobanks and registries",
-    tabs: [
-      { cat: "bbmri", name: "BBMRI-ERIC Directory", hint: "biobanks", keepCondition: true },
-      { cat: "erdri", name: "ERDRI", hint: "rare disease registries", keepCondition: true },
-    ],
-  },
-  {
-    label: "Networks and partners",
-    tabs: [
-      { cat: "ern", name: "European Reference Networks", hint: "hospitals", keepCondition: false },
-      { cat: "ehden", name: "EHDEN data partners", hint: "OMOP", keepCondition: false },
-    ],
-  },
-];
-
-/** The sources, searched one at a time on their own tabs (their fields differ), or all at once on the overview. */
-function CatalogueTabs({ sp, cat }: { sp: Params; cat: Cat }) {
-  return (
-    <nav className="si-cat-groups" aria-label="Which source" data-testid="rwd-catalogues">
-      {CAT_GROUPS.map((g) => (
-        <div key={g.label} className="si-cat-group" role="group" aria-label={g.label}>
-          <span className="si-cat-label">{g.label}</span>
-          <div className="si-views si-wrap">
-            {g.tabs.map((t) => (
-              <Link
-                key={t.cat}
-                href={`/sites?${withParams(t.keepCondition ? { mode: "rwd", condition: sp.condition, countries: sp.countries } : { mode: "rwd", countries: sp.countries }, t.cat === "ema" ? {} : { cat: t.cat })}`}
-                className={cat === t.cat ? "active" : ""}
-                aria-current={cat === t.cat ? "page" : undefined}
-              >
-                {t.name} <span className="muted small">({t.hint})</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      ))}
-    </nav>
-  );
-}
-
 export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditions: string[]; isAdmin: boolean }) {
   if (sp.cat === "all")
     return (
       <>
-        <CatalogueTabs sp={sp} cat="all" />
         <OverviewMode sp={sp} conditions={conditions} />
       </>
     );
   if (sp.cat === "claims")
     return (
       <>
-        <CatalogueTabs sp={sp} cat="claims" />
         <ClaimsMode sp={sp} />
       </>
     );
   if (sp.cat === "hri")
     return (
       <>
-        <CatalogueTabs sp={sp} cat="hri" />
         <HriMode sp={sp} conditions={conditions} />
       </>
     );
   if (sp.cat === "ern")
     return (
       <>
-        <CatalogueTabs sp={sp} cat="ern" />
         <ErnMode sp={sp} />
       </>
     );
   if (sp.cat === "erdri")
     return (
       <>
-        <CatalogueTabs sp={sp} cat="erdri" />
         <ErdriMode sp={sp} conditions={conditions} />
       </>
     );
   if (sp.cat === "bbmri")
     return (
       <>
-        <CatalogueTabs sp={sp} cat="bbmri" />
         <BbmriMode sp={sp} conditions={conditions} />
       </>
     );
   if (sp.cat === "hdhfr")
     return (
       <>
-        <CatalogueTabs sp={sp} cat="hdhfr" />
         <HdhMode sp={sp} conditions={conditions} />
       </>
     );
   if (sp.cat === "ehden")
     return (
       <>
-        <CatalogueTabs sp={sp} cat="ehden" />
         <EhdenMode sp={sp} />
       </>
     );
   if (sp.cat === "hdruk")
     return (
       <>
-        <CatalogueTabs sp={sp} cat="hdruk" />
         <HdrukMode sp={sp} conditions={conditions} />
       </>
     );
@@ -166,7 +102,6 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
     const ds = await searchRwd(parseRwdQuery({}));
     return (
       <>
-        <CatalogueTabs sp={sp} cat="ema" />
         <EmaViewTabs sp={sp} view="studies" />
         <UploadMessage sp={sp} />
         <EmaStudiesMode sp={sp} conditions={conditions} />
@@ -189,7 +124,6 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
 
   return (
     <>
-      <CatalogueTabs sp={sp} cat="ema" />
       <EmaViewTabs sp={sp} view="sources" />
       <SearchBox open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [])}>
       <form className="si-form" method="get" action="/sites" data-testid="rwd-form">

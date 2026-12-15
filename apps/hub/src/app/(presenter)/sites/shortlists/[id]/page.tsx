@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PageBand } from "@/components/brand/PageBand";
+import { SiShell } from "../../SiShell";
 import { db } from "@/lib/db";
 import { requirePresenter, requireSignedIn } from "@/lib/session";
 import { runSiteSearch } from "@/lib/site-intel";
@@ -62,13 +62,12 @@ export default async function ShortlistPage({
 
   return (
     <>
-      <PageBand
-        eyebrow="Prepare"
-        icon="sites"
+      <SiShell
+        mode={null}
         title={list.name}
         crumb={
           <>
-            <Link href="/sites">Site Intelligence</Link> / <Link href="/sites/shortlists">Shortlists</Link>
+            Prepare · <Link href="/sites">Site Intelligence</Link> / <Link href="/sites/shortlists">Shortlists</Link>
           </>
         }
         testid="sl-detail-band"
@@ -89,12 +88,13 @@ export default async function ShortlistPage({
             </a>
           </span>
         }
+        intro={
+          <p>
+            {list.purpose || "No purpose given."}
+            {list.account && <> · Account: {list.account.name}</>} · By {list.createdBy} · Internal record: not shown on account pages or slides.
+          </p>
+        }
       >
-        <p>
-          {list.purpose || "No purpose given."}
-          {list.account && <> · Account: {list.account.name}</>} · By {list.createdBy} · Internal record: not shown on account pages or slides.
-        </p>
-      </PageBand>
       {sp.added !== undefined && (
         <p className="card ok" data-testid="sl-added">
           {sp.added === "0" ? "Those institutions were already on the shortlist." : `${sp.added} institution${sp.added === "1" ? "" : "s"} added.`}
@@ -421,6 +421,7 @@ export default async function ShortlistPage({
           </form>
         )}
       </section>
+      </SiShell>
     </>
   );
 }

@@ -2169,3 +2169,104 @@ html[data-navigating], html[data-navigating] * { cursor: progress; }
 /* Account page: preview of the leave-behind email (rendered as the mail app will show it). */
 .email-preview { display: block; width: 100%; max-width: 720px; height: 640px; margin-top: var(--bc-space-2); border: 1px solid var(--bc-color-border-soft); border-radius: var(--bc-radius-md); background: var(--bc-color-surface); }
 .ok-text { color: var(--bc-color-brand-700); }
+
+/* ==========================================================================
+   Site Intelligence app frame (sites/SiShell.tsx): the full window width, a compact title bar, a sidebar
+   with the modes and sources, and the content beside it. Scoped to .si-app; other pages are unchanged.
+   ========================================================================== */
+main:has(> .si-app) { max-width: none; padding: 0; }
+.si-app { --si-side-w: 272px; --si-gutter: 32px; }
+
+/* Title bar */
+.si-top {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--bc-space-6);
+  padding: 18px var(--si-gutter) 20px;
+  background: linear-gradient(100deg, var(--bc-color-brand-900) 0%, var(--bc-color-brand) 60%, var(--bc-color-brand-700) 100%);
+  color: var(--bc-color-brand-ink);
+  border-bottom: 3px solid var(--bc-color-brand-highlight);
+}
+.si-top-text { min-width: 0; }
+.si-top-eyebrow { display: flex; align-items: center; gap: 6px; margin: 0 0 2px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--bc-color-brand-highlight); }
+.si-top-eyebrow a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.si-top h1 { margin: 0 0 4px; font-size: 1.65rem; line-height: 1.2; color: inherit; letter-spacing: -0.01em; }
+.si-top-intro p { margin: 0; max-width: 120ch; font-size: 0.92em; line-height: 1.5; opacity: 0.9; }
+.si-top-actions { display: flex; flex-wrap: wrap; gap: var(--bc-space-2); align-items: center; flex: none; }
+.si-top-actions .si-actions { display: flex; flex-wrap: wrap; gap: var(--bc-space-2); }
+.si-top a.btn { background: var(--bc-color-brand-highlight); color: var(--bc-color-brand-900); border-color: var(--bc-color-brand-highlight); }
+.si-top a.btn:hover { filter: brightness(1.05); color: var(--bc-color-brand-900); }
+.si-top a.btn.secondary { background: transparent; color: var(--bc-color-brand-ink); border-color: color-mix(in srgb, var(--bc-color-brand-ink) 55%, transparent); box-shadow: none; }
+.si-top a.btn.secondary:hover { background: color-mix(in srgb, var(--bc-color-brand-ink) 12%, transparent); color: var(--bc-color-brand-ink); }
+
+/* Sidebar and content */
+.si-body { display: grid; grid-template-columns: var(--si-side-w) minmax(0, 1fr); align-items: start; }
+.si-side {
+  position: sticky; top: 0; height: 100vh; overflow-y: auto; align-self: start;
+  padding: 18px 14px 32px 18px; background: var(--bc-color-paper); border-right: 1px solid var(--bc-color-border-soft);
+}
+.si-side-label { margin: 14px 10px 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--bc-color-muted); }
+.si-side-label:first-child { margin-top: 0; }
+.si-side .si-views { display: flex; flex-direction: column; gap: 2px; margin: 0; }
+.si-side .si-views a {
+  display: flex; align-items: center; gap: 9px; padding: 7px 10px; border: 0; border-radius: var(--bc-radius-md);
+  background: none; color: var(--bc-color-ink); font-weight: 500; font-size: 0.92em; line-height: 1.3; text-decoration: none;
+}
+.si-side .si-views a svg { flex: none; color: var(--bc-color-brand); }
+.si-side .si-views a:hover { background: var(--bc-color-brand-50); color: var(--bc-color-brand-700); }
+.si-side .si-views a[aria-current="page"] { background: var(--bc-color-brand-50); color: var(--bc-color-brand-700); font-weight: 650; box-shadow: inset 3px 0 0 var(--bc-color-brand); }
+.si-side .si-views a .muted { display: block; color: var(--bc-color-muted); font-weight: 400; font-size: 0.82em; }
+.si-side .si-views a[aria-current="page"] .muted { color: var(--bc-color-brand-700); opacity: 0.8; }
+.si-side .si-cat-groups { display: grid; gap: 12px; margin: 8px 0 4px 17px; padding-left: 10px; border-left: 1px solid var(--bc-color-border-soft); }
+.si-side .si-cat-group { gap: 2px; }
+.si-side .si-cat-label { padding: 0 10px; font-size: 10.5px; }
+.si-side .si-cat-group .si-views a { display: block; padding: 5px 10px; font-size: 0.88em; }
+.si-main { min-width: 0; padding: 24px var(--si-gutter) 56px; }
+
+@media (max-width: 1100px) {
+  .si-body { grid-template-columns: minmax(0, 1fr); }
+  .si-side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--bc-color-border-soft); padding: 12px var(--si-gutter); }
+  .si-side .si-views { flex-direction: row; flex-wrap: wrap; }
+  .si-side .si-cat-groups { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-left: 0; border-left: 0; padding-left: 0; }
+  .si-top { flex-wrap: wrap; }
+}
+@media print { .si-side { display: none; } .si-body { grid-template-columns: 1fr; } }
+
+/* Site Intelligence components, inside the app frame */
+.si-app .card { border-radius: var(--bc-radius-lg); padding: 22px 24px; margin-bottom: 20px; }
+.si-app .chart-head { margin-bottom: 4px; }
+.si-app .chart-head h2 { font-size: 1.3rem; letter-spacing: -0.01em; }
+.si-app h2.ov-section-h { font-size: 1.15rem; margin: 8px 0 12px; }
+/* Statistic tiles: as many per row as fit */
+.si-app .si-kpis { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 14px 0 16px; }
+.si-app .si-kpis div { background: var(--bc-color-paper); border: 1px solid var(--bc-color-border-soft); border-top: 3px solid var(--bc-color-brand); border-radius: var(--bc-radius-md); padding: 12px 16px 14px; }
+.si-app .si-kpis dt { font-size: 26px; letter-spacing: -0.01em; }
+.si-app .si-kpis dd { margin-top: 2px; color: var(--bc-color-muted); font-size: 0.84em; line-height: 1.4; }
+/* Notes from the sources (cut lists, failed registries) as callouts */
+.si-app .card p.issue-warning, .si-app .card p.issue-error {
+  padding: 8px 12px; border-radius: var(--bc-radius-md); border-left: 3px solid currentColor;
+  background: color-mix(in srgb, currentColor 7%, var(--bc-color-paper));
+}
+.si-app p.card.issue-error { border-left: 4px solid var(--bc-color-danger); }
+/* Tables: a little denser, numbers easy to scan */
+.si-app table { font-size: 0.93em; }
+.si-app th, .si-app td { padding: 9px 12px; }
+.si-app thead th { font-size: 0.86em; white-space: nowrap; }
+.si-app .si-table th { white-space: normal; }
+.si-app .table-scroll { border: 1px solid var(--bc-color-border-soft); border-radius: var(--bc-radius-md); }
+.si-app .table-scroll table { margin: 0; }
+/* Source cards on the overview */
+.si-app .ov-cards { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.si-app .ov-card { padding: 16px; box-shadow: var(--bc-shadow-sm); }
+/* The folded search line reads as a toolbar */
+.si-app .si-searchbox:not([open]) { padding-block: 10px; }
+/* Long lines of explanation stay readable on wide screens */
+.si-app .card > p:not(.issue-warning):not(.issue-error), .si-app .card > ul, .si-app .card > ol { max-width: 140ch; }
+
+/* The hub header: the full username only where it fits (it pushed "Sign out" out of view at 1600 px) */
+@media (max-width: 1720px) {
+  header.top .who-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+/* Form labels on one line with their hint ("Other terms (optional)"), fields aligned along the row */
+.si-app .si-form .si-row > label, .si-app .si-form label.si-topic-pick { display: flex; flex-wrap: wrap; align-items: baseline; align-content: flex-end; column-gap: 6px; row-gap: var(--bc-space-1); }
+.si-app .si-form .si-row > label > :is(input, select), .si-app .si-form label.si-topic-pick > select { flex: 1 1 100%; }
+.si-app .si-form label.si-topic-pick { max-width: 560px; }
+.si-app .ov-card-foot a { white-space: nowrap; }
