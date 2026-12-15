@@ -3,6 +3,9 @@ import { HDH_SOURCE_LINE, searchHdh } from "@/lib/hdhfr";
 import { frenchTerms, hdhAges, hdhPeriod, HdhQueryError, parseHdhQuery, type HdhQuery, type HdhRow } from "@/lib/hdhfr-model";
 import { EhdenBadge } from "./EhdenBadge";
 import { ehdenPartnersByRor } from "@/lib/ehden";
+import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
+import { CountryPresets } from "@/components/sites/CountryPresets";
+import { SubmitButton } from "@/components/sites/SubmitButton";
 
 type Params = Record<string, string | string[] | undefined>;
 const nf = (n: number) => n.toLocaleString("en-GB");
@@ -38,7 +41,8 @@ export async function HdhMode({ sp, conditions }: { sp: Params; conditions: stri
 
   return (
     <>
-      <form className="card si-form" method="get" action="/sites" data-testid="hdh-form">
+      <SearchBox open={!searched || !!error} summary={searchSummary(q?.condition ?? "", ["France"])}>
+      <form className="si-form" method="get" action="/sites" data-testid="hdh-form">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="hdhfr" />
         <input type="hidden" name="go" value="1" />
@@ -72,10 +76,11 @@ export async function HdhMode({ sp, conditions }: { sp: Params; conditions: stri
           </label>
         </fieldset>
         <div className="si-actions">
-          <button type="submit">Find datasets</button>
+          <SubmitButton label="Find datasets" hint={"The first search of a source can take a few seconds."} />
           <span className="muted small">Searches the hub&apos;s copy of the Health Data Hub&apos;s national metadata catalogue.</span>
         </div>
       </form>
+      </SearchBox>
 
       {error && (
         <p className="card issue-error" role="alert" data-testid="si-error">

@@ -16,6 +16,9 @@ import { nameKey, parseStudyQuery } from "@/lib/ema-studies-model";
 import { EhdenBadge } from "./EhdenBadge";
 import { ehdenPartnersByRor } from "@/lib/ehden";
 import { cdmLabel, emaSourceUrl, parseRwdQuery, RwdQueryError, type RwdQuery, type RwdRow } from "@/lib/rwd-model";
+import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
+import { CountryPresets } from "@/components/sites/CountryPresets";
+import { SubmitButton } from "@/components/sites/SubmitButton";
 
 type Params = Record<string, string | string[] | undefined>;
 /** Rows shown on the page; the CSV has all. */
@@ -38,38 +41,56 @@ function withParams(base: Params, change: Params): string {
  */
 const EXPORT_URL = "https://catalogues.ema.europa.eu/search?f%5B0%5D=content_type%3Adarwin_data_source&f%5B1%5D=data_source_domain%3Ahuman&clean_compare=1";
 
-/** The catalogues of real-world data sources, searched one at a time (their fields differ). */
-function CatalogueTabs({ sp, cat }: { sp: Params; cat: "all" | "ema" | "hdruk" | "ehden" | "hdhfr" | "bbmri" | "erdri" | "ern" | "hri" }) {
-  const keep: Params = { mode: "rwd", condition: sp.condition, countries: sp.countries };
+type Cat = "all" | "ema" | "hdruk" | "ehden" | "hdhfr" | "bbmri" | "erdri" | "ern" | "hri";
+/** The sources in groups: the overview, data catalogues, biobanks and registries, networks and partners. */
+const CAT_GROUPS: { label: string; tabs: { cat: Cat; name: string; hint: string; keepCondition: boolean }[] }[] = [
+  { label: "Overview", tabs: [{ cat: "all", name: "All sources", hint: "one search", keepCondition: true }] },
+  {
+    label: "Data catalogues",
+    tabs: [
+      { cat: "ema", name: "HMA-EMA catalogue", hint: "Europe", keepCondition: true },
+      { cat: "hdruk", name: "HDR UK Gateway", hint: "UK", keepCondition: true },
+      { cat: "hdhfr", name: "French national catalogue", hint: "Health Data Hub", keepCondition: true },
+      { cat: "hri", name: "Health-RI catalogue", hint: "Netherlands", keepCondition: true },
+    ],
+  },
+  {
+    label: "Biobanks and registries",
+    tabs: [
+      { cat: "bbmri", name: "BBMRI-ERIC Directory", hint: "biobanks", keepCondition: true },
+      { cat: "erdri", name: "ERDRI", hint: "rare disease registries", keepCondition: true },
+    ],
+  },
+  {
+    label: "Networks and partners",
+    tabs: [
+      { cat: "ern", name: "European Reference Networks", hint: "hospitals", keepCondition: false },
+      { cat: "ehden", name: "EHDEN data partners", hint: "OMOP", keepCondition: false },
+    ],
+  },
+];
+
+/** The sources, searched one at a time on their own tabs (their fields differ), or all at once on the overview. */
+function CatalogueTabs({ sp, cat }: { sp: Params; cat: Cat }) {
   return (
-    <nav className="si-views si-wrap" aria-label="Which catalogue" data-testid="rwd-catalogues">
-      <Link href={`/sites?${withParams({ mode: "rwd", condition: sp.condition, countries: sp.countries }, { cat: "all" })}`} className={cat === "all" ? "active" : ""} aria-current={cat === "all" ? "page" : undefined}>
-        All sources <span className="muted small">(overview)</span>
-      </Link>
-      <Link href={`/sites?${withParams(keep, {})}`} className={cat === "ema" ? "active" : ""} aria-current={cat === "ema" ? "page" : undefined}>
-        HMA-EMA catalogue <span className="muted small">(Europe)</span>
-      </Link>
-      <Link href={`/sites?${withParams(keep, { cat: "hdruk" })}`} className={cat === "hdruk" ? "active" : ""} aria-current={cat === "hdruk" ? "page" : undefined}>
-        HDR UK Gateway <span className="muted small">(UK)</span>
-      </Link>
-      <Link href={`/sites?${withParams(keep, { cat: "hdhfr" })}`} className={cat === "hdhfr" ? "active" : ""} aria-current={cat === "hdhfr" ? "page" : undefined}>
-        French national catalogue <span className="muted small">(Health Data Hub)</span>
-      </Link>
-      <Link href={`/sites?${withParams(keep, { cat: "hri" })}`} className={cat === "hri" ? "active" : ""} aria-current={cat === "hri" ? "page" : undefined}>
-        Health-RI catalogue <span className="muted small">(Netherlands)</span>
-      </Link>
-      <Link href={`/sites?${withParams(keep, { cat: "bbmri" })}`} className={cat === "bbmri" ? "active" : ""} aria-current={cat === "bbmri" ? "page" : undefined}>
-        BBMRI-ERIC Directory <span className="muted small">(biobanks)</span>
-      </Link>
-      <Link href={`/sites?${withParams(keep, { cat: "erdri" })}`} className={cat === "erdri" ? "active" : ""} aria-current={cat === "erdri" ? "page" : undefined}>
-        ERDRI <span className="muted small">(rare disease registries)</span>
-      </Link>
-      <Link href={`/sites?${withParams({ mode: "rwd" }, { cat: "ern" })}`} className={cat === "ern" ? "active" : ""} aria-current={cat === "ern" ? "page" : undefined}>
-        European Reference Networks <span className="muted small">(hospitals)</span>
-      </Link>
-      <Link href={`/sites?${withParams({ mode: "rwd" }, { cat: "ehden" })}`} className={cat === "ehden" ? "active" : ""} aria-current={cat === "ehden" ? "page" : undefined}>
-        EHDEN data partners <span className="muted small">(OMOP)</span>
-      </Link>
+    <nav className="si-cat-groups" aria-label="Which source" data-testid="rwd-catalogues">
+      {CAT_GROUPS.map((g) => (
+        <div key={g.label} className="si-cat-group" role="group" aria-label={g.label}>
+          <span className="si-cat-label">{g.label}</span>
+          <div className="si-views si-wrap">
+            {g.tabs.map((t) => (
+              <Link
+                key={t.cat}
+                href={`/sites?${withParams(t.keepCondition ? { mode: "rwd", condition: sp.condition, countries: sp.countries } : { mode: "rwd", countries: sp.countries }, t.cat === "ema" ? {} : { cat: t.cat })}`}
+                className={cat === t.cat ? "active" : ""}
+                aria-current={cat === t.cat ? "page" : undefined}
+              >
+                {t.name} <span className="muted small">({t.hint})</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      ))}
     </nav>
   );
 }
@@ -161,7 +182,8 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
     <>
       <CatalogueTabs sp={sp} cat="ema" />
       <EmaViewTabs sp={sp} view="sources" />
-      <form className="card si-form" method="get" action="/sites" data-testid="rwd-form">
+      <SearchBox open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [])}>
+      <form className="si-form" method="get" action="/sites" data-testid="rwd-form">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="go" value="1" />
         {q?.holder && <input type="hidden" name="holder" value={q.holder} />}
@@ -226,6 +248,7 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
           <legend>
             Countries covered <span className="muted small">({chosen.size ? `${chosen.size} selected` : "none ticked: any"})</span>
           </legend>
+        <CountryPresets />
           {COUNTRY_GROUPS.map((g) => (
             <div key={g.label} className="si-country-group">
               <p className="small strong">{g.label}</p>
@@ -240,10 +263,11 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
           ))}
         </fieldset>
         <div className="si-actions">
-          <button type="submit">Find data sources</button>
+          <SubmitButton label="Find data sources" hint={"The first search of a source can take a few seconds."} />
           <span className="muted small">Searches the last uploaded export of the HMA-EMA catalogue.</span>
         </div>
       </form>
+      </SearchBox>
 
       {error && (
         <p className="card issue-error" role="alert" data-testid="si-error">

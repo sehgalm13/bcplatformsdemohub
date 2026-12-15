@@ -4,7 +4,11 @@ import {
   inText,
   OVERVIEW_SOURCES,
   OverviewQueryError,
+  EVIDENCE_SOURCES,
+  filterInstitutions,
   overviewSummary,
+  parseTableFilter,
+  type TableFilter,
   parseOverviewQuery,
   sourceDef,
   type OverviewInstitution,
@@ -14,6 +18,9 @@ import {
 import { COUNTRY_GROUPS } from "@/lib/site-intel-model";
 import { ErnBadge } from "./ErnBadge";
 import { EhdenBadge } from "./EhdenBadge";
+import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
+import { CountryPresets } from "@/components/sites/CountryPresets";
+import { SubmitButton } from "@/components/sites/SubmitButton";
 
 type Params = Record<string, string | string[] | undefined>;
 /** Institutions shown on the page; the CSV has all. */
@@ -37,9 +44,11 @@ function withParams(base: Params, change: Params): string {
  */
 export async function OverviewMode({ sp, conditions }: { sp: Params; conditions: string[] }) {
   let q: OverviewQuery | null = null;
+  let filter: TableFilter = { sources: [], find: "", sort: "sources", focus: "" };
   let error: string | null = null;
   try {
     q = parseOverviewQuery(sp);
+    filter = parseTableFilter(sp);
   } catch (e) {
     if (e instanceof OverviewQueryError) error = e.message;
     else throw e;
@@ -49,7 +58,8 @@ export async function OverviewMode({ sp, conditions }: { sp: Params; conditions:
 
   return (
     <>
-      <form className="card si-form" method="get" action="/sites" data-testid="ov-form">
+      <SearchBox open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [], [q?.weak ? "weaker matches counted" : "", q?.holdersOnly ? "data holders only" : ""])}>
+      <form className="si-form" method="get" action="/sites" data-testid="ov-form">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="all" />
         <input type="hidden" name="go" value="1" />
@@ -82,6 +92,7 @@ export async function OverviewMode({ sp, conditions }: { sp: Params; conditions:
           <legend>
             Countries <span className="muted small">({chosen.size ? `${chosen.size} selected` : "none ticked: all"})</span>
           </legend>
+        <CountryPresets />
           {COUNTRY_GROUPS.map((g) => (
             <div key={g.label} className="si-country-group">
               <p className="small muted">{g.label}</p>
@@ -96,17 +107,18 @@ export async function OverviewMode({ sp, conditions }: { sp: Params; conditions:
           ))}
         </fieldset>
         <div className="si-actions">
-          <button type="submit">Search all sources</button>
+          <SubmitButton label="Search all sources" hint={"The first search of a source can take a few seconds."} />
           <span className="muted small">Searches the hub&apos;s copies of every real-world data source at once. Each source keeps its own tab for its own filters.</span>
         </div>
       </form>
+      </SearchBox>
 
       {error && (
         <p className="card issue-error" role="alert" data-testid="si-error">
           {error}
         </p>
       )}
-      {q && searched && <Results q={q} />}
+      {q && searched && <Results q={q} filter={filter} />}
       {!searched && !error && <Intro />}
     </>
   );
@@ -141,10 +153,13 @@ function Intro() {
   );
 }
 
-async function Results({ q }: { q: OverviewQuery }) {
+async function Results({ q, filter }: { q: OverviewQuery; filter: TableFilter }) {
   const o = await runOverview(q);
+  const shown = filterInstitutions(o.institutions, filter, q);
+  const filtered = !!(filter.sources.length || filter.find || filter.focus);
+  const base = { mode: "rwd", cat: "all", go: "1", condition: q.condition, countries: q.countries, weak: q.weak ? "1" : undefined, holders: q.holdersOnly ? "1" : undefined };
   const s = overviewSummary(q, o.cards, o.institutions);
-  const exportQ = withParams({ mode: "rwd", cat: "all", condition: q.condition, countries: q.countries, weak: q.weak ? "1" : undefined, holders: q.holdersOnly ? "1" : undefined }, {});
+  const exportQ = withParams({ ...base, go: undefined }, { src: filter.sources, find: filter.find || undefined, sort: filter.sort === "sources" ? undefined : filter.sort, focus: filter.focus || undefined });
   const registriesQ = withParams({ condition: q.condition, countries: q.countries }, {});
   return (
     <>
@@ -163,7 +178,7 @@ async function Results({ q }: { q: OverviewQuery }) {
         </ul>
         <p className="small">
           <a href={`/sites/export?${exportQ}`} data-testid="ov-csv">
-            Download the institution table (CSV, all {nf(o.institutions.length)})
+            Download the institution table (CSV, {filtered ? `the ${nf(shown.length)} shown` : `all ${nf(o.institutions.length)}`})
           </a>
           {q.condition && (
             <>
@@ -194,9 +209,51 @@ async function Results({ q }: { q: OverviewQuery }) {
           A row brings together one institution&apos;s records from every source, where the sources&apos; holders were matched to the same ROR organisation;
           holders not matched stay one row per source (they may be the same institution as another row). Ranked by the number of sources with{" "}
           {q.weak ? "matches (weaker ones counted)" : "strong matches"}, then by records. A study counts for every institution listed as conducting it.
-          {o.institutions.length > SHOWN ? ` First ${SHOWN} of ${nf(o.institutions.length)} shown; the CSV has all.` : ""}
+          {shown.length > SHOWN ? ` First ${SHOWN} of ${nf(shown.length)} shown; the CSV has all.` : ""}
         </p>
-        {o.institutions.length ? (
+        {filter.focus && (
+          <p className="small card-note" data-testid="ov-focus-note">
+            Showing one institution, from a registry row (weaker matches counted).{" "}
+            <Link href={`/sites?${withParams(base, {})}`}>Show all institutions</Link>
+          </p>
+        )}
+        {!filter.focus && o.institutions.length > 0 && (
+          <form className="ov-filter" method="get" action="/sites" data-testid="ov-filter">
+            {Object.entries(base).map(([k, v]) =>
+              (Array.isArray(v) ? v : v ? [v] : []).map((x) => <input key={`${k}:${x}`} type="hidden" name={k} value={x} />),
+            )}
+            <fieldset className="si-types">
+              <legend className="small">With evidence in</legend>
+              {EVIDENCE_SOURCES.filter((src) => o.institutions.some((i) => i.sources.some((x) => x.source === src))).map((src) => (
+                <label key={src} className="chip">
+                  <input type="checkbox" name="src" value={src} defaultChecked={filter.sources.includes(src)} /> {sourceDef(src).short}
+                </label>
+              ))}
+            </fieldset>
+            <label>
+              Name or country contains
+              <input name="find" maxLength={80} defaultValue={filter.find} placeholder="e.g. university, Germany" />
+            </label>
+            <label>
+              Sort by
+              <select name="sort" defaultValue={filter.sort}>
+                <option value="sources">Sources with evidence</option>
+                <option value="records">Records</option>
+                <option value="name">Name</option>
+              </select>
+            </label>
+            <span className="si-actions">
+              <button type="submit" className="secondary">
+                Apply
+              </button>
+              {(filtered || filter.sort !== "sources") && <Link href={`/sites?${withParams(base, {})}`}>Clear</Link>}
+              <span className="small muted" data-testid="ov-shown">
+                {nf(shown.length)} of {nf(o.institutions.length)} institutions
+              </span>
+            </span>
+          </form>
+        )}
+        {shown.length ? (
           <div className="table-scroll">
             <table className="si-table" data-testid="ov-table">
               <thead>
@@ -208,7 +265,7 @@ async function Results({ q }: { q: OverviewQuery }) {
                 </tr>
               </thead>
               <tbody>
-                {o.institutions.slice(0, SHOWN).map((i, n) => (
+                {shown.slice(0, SHOWN).map((i, n) => (
                   <Row key={i.key} i={i} n={n + 1} q={q} />
                 ))}
               </tbody>
@@ -216,8 +273,11 @@ async function Results({ q }: { q: OverviewQuery }) {
           </div>
         ) : (
           <p className="small" data-testid="ov-no-institutions">
-            No institution holds {q.weak ? "a matching record" : "a record that names the condition"} in the sources searched.
-            {!q.weak && q.condition ? " Try counting weaker matches too." : ""}
+            {filter.focus
+              ? "This institution has no records for this search in the real-world data sources (it may be listed under another spelling, or not matched to ROR)."
+              : filtered
+                ? "No institution matches the table's filters."
+                : `No institution holds ${q.weak ? "a matching record" : "a record that names the condition"} in the sources searched.${!q.weak && q.condition ? " Try counting weaker matches too." : ""}`}
           </p>
         )}
       </section>
@@ -335,8 +395,12 @@ function Row({ i, n, q }: { i: OverviewInstitution; n: number; q: OverviewQuery 
             Conducted studies only: no data source, dataset, collection or registry listed (often a company or research organisation)
           </span>
         )}
-        <ErnBadge info={i.ern} />
-        <EhdenBadge names={i.ehden} />
+        {(i.ern || i.ehden?.length) && (
+          <span className="si-place si-rwd">
+            <ErnBadge info={i.ern} compact />
+            <EhdenBadge names={i.ehden} compact />
+          </span>
+        )}
       </td>
       <td className="small" data-testid="ov-source-count">
         {i.sourceCount}

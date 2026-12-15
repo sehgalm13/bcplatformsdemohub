@@ -535,3 +535,53 @@ export function overviewCsv(q: OverviewQuery, cards: SourceCard[], institutions:
   ];
   return lines.map((row) => (row.length === 1 ? String(row[0]) : row.map(csvCell).join(","))).join("\n") + "\n";
 }
+
+// ---------- filtering the institution table ----------
+
+export type TableSort = "sources" | "records" | "name";
+export interface TableFilter {
+  /** Only institutions with counted evidence in every one of these sources. */
+  sources: EvidenceSource[];
+  /** Words in the institution's name, the names the sources use, or its countries. */
+  find: string;
+  sort: TableSort;
+  /** One institution (its key), from a registry row's "All sources" link. */
+  focus: string;
+}
+
+export function parseTableFilter(q: Record<string, string | string[] | undefined>): TableFilter {
+  const one = (k: string) => (Array.isArray(q[k]) ? (q[k] as string[])[0] : (q[k] as string | undefined)) ?? "";
+  const many = (k: string) => (Array.isArray(q[k]) ? (q[k] as string[]) : q[k] ? String(q[k]).split(",") : []).map((s) => s.trim()).filter(Boolean);
+  const sources = [...new Set(many("src"))].filter((s): s is EvidenceSource => (EVIDENCE_SOURCES as string[]).includes(s));
+  const find = one("find").trim().slice(0, 80);
+  if (find && !TEXT_RE.test(find)) throw new OverviewQueryError("Name filter can use letters, digits, spaces and . , ' ( ) - / + only.");
+  const sort = (["sources", "records", "name"] as const).find((s) => s === one("sort")) ?? "sources";
+  const focus = one("focus").trim();
+  if (focus && (focus.length > 160 || !/^(ror:https:\/\/ror\.org\/0[a-z0-9]{6,12}|[a-zA-Z]+\|[^\s<>"]{1,140})$/.test(focus))) throw new OverviewQueryError("Unknown institution.");
+  return { sources, find, sort, focus };
+}
+
+const fold = (s: string) =>
+  s
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
+
+/** The institution table after the table's own filters and sort (the search itself is unchanged). */
+export function filterInstitutions(rows: OverviewInstitution[], f: TableFilter, q: Pick<OverviewQuery, "weak">): OverviewInstitution[] {
+  const words = fold(f.find).split(/[^a-z0-9]+/).filter(Boolean);
+  const counted = (i: OverviewInstitution, s: EvidenceSource) => i.sources.some((x) => x.source === s && (x.strong > 0 || (q.weak && x.weak > 0)));
+  const out = rows.filter((i) => {
+    if (f.focus && i.key !== f.focus) return false;
+    if (f.sources.length && !f.sources.every((s) => counted(i, s))) return false;
+    if (words.length) {
+      const hay = fold([i.name, ...i.listedAs, i.ror?.name ?? "", ...i.countries].join(" "));
+      if (!words.every((w) => hay.includes(w))) return false;
+    }
+    return true;
+  });
+  const records = (i: OverviewInstitution) => i.strong + (q.weak ? i.weak : 0);
+  if (f.sort === "records") return [...out].sort((a, b) => records(b) - records(a) || b.sourceCount - a.sourceCount || a.name.localeCompare(b.name));
+  if (f.sort === "name") return [...out].sort((a, b) => a.name.localeCompare(b.name));
+  return out;
+}

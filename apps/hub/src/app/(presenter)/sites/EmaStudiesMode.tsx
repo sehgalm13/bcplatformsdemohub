@@ -2,6 +2,9 @@ import Link from "next/link";
 import { EMA_STUDIES_SOURCE_LINE, searchEmaStudies } from "@/lib/ema-studies";
 import { emaSourceIdsByName, uploadDate } from "@/lib/ema-rwd";
 import { emaStudyUrl, nameKey, parseStudyQuery, StudyQueryError, studyLeaders, type StudyQuery, type StudyRow } from "@/lib/ema-studies-model";
+import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
+import { CountryPresets } from "@/components/sites/CountryPresets";
+import { SubmitButton } from "@/components/sites/SubmitButton";
 
 type Params = Record<string, string | string[] | undefined>;
 /** Rows shown on the page; the CSV has all. */
@@ -40,7 +43,8 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
 
   return (
     <>
-      <form className="card si-form" method="get" action="/sites" data-testid="study-form">
+      <SearchBox open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [])}>
+      <form className="si-form" method="get" action="/sites" data-testid="study-form">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="view" value="studies" />
         <input type="hidden" name="go" value="1" />
@@ -90,6 +94,7 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
           <legend>
             Study countries <span className="muted small">({chosen.size ? `${chosen.size} selected` : "none ticked: any"})</span>
           </legend>
+        <CountryPresets />
           <div className="chips">
             {f.countries.slice(0, 30).map((c) => (
               <label key={c.v} className="chip">
@@ -99,10 +104,11 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
           </div>
         </fieldset>
         <div className="si-actions">
-          <button type="submit">Find studies</button>
+          <SubmitButton label="Find studies" hint={"The first search of a source can take a few seconds."} />
           <span className="muted small">Searches the last uploaded study export of the HMA-EMA catalogue.</span>
         </div>
       </form>
+      </SearchBox>
 
       {error && (
         <p className="card issue-error" role="alert" data-testid="si-error">

@@ -14,7 +14,7 @@ import { hdhCsv, HdhQueryError, parseHdhQuery, frenchTerms } from "@/lib/hdhfr-m
 import { ehdenCsv, EhdenQueryError, parseEhdenQuery } from "@/lib/ehden-model";
 import { ERN_SOURCE_LINE, searchErn } from "@/lib/ern";
 import { runOverview } from "@/lib/rwd-overview";
-import { overviewCsv, OverviewQueryError, parseOverviewQuery } from "@/lib/rwd-overview-model";
+import { filterInstitutions, overviewCsv, OverviewQueryError, parseOverviewQuery, parseTableFilter } from "@/lib/rwd-overview-model";
 import { HRI_SOURCE_LINE, searchHri } from "@/lib/hri";
 import { dutchTerms, hriCsv, HriQueryError, parseHriQuery } from "@/lib/hri-model";
 import { ernCsv, ErnQueryError, parseErnQuery } from "@/lib/ern-model";
@@ -378,7 +378,9 @@ async function hriExport(sp: Record<string, string[]>): Promise<Response> {
 async function overviewExport(sp: Record<string, string[]>): Promise<Response> {
   try {
     const q = parseOverviewQuery(sp);
+    const filter = parseTableFilter(sp);
     const o = await runOverview(q);
+    o.institutions = filterInstitutions(o.institutions, filter, q);
     const slug = q.condition.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     return new Response("\ufeff" + overviewCsv(q, o.cards, o.institutions, { sourceLines: o.sourceLines }), {
       headers: {

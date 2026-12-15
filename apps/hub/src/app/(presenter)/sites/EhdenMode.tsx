@@ -1,5 +1,8 @@
 import { EHDEN_SOURCE_LINE, searchEhden } from "@/lib/ehden";
 import { EhdenQueryError, parseEhdenQuery, type EhdenQuery } from "@/lib/ehden-model";
+import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
+import { CountryPresets } from "@/components/sites/CountryPresets";
+import { SubmitButton } from "@/components/sites/SubmitButton";
 
 type Params = Record<string, string | string[] | undefined>;
 const nf = (n: number) => n.toLocaleString("en-GB");
@@ -34,7 +37,8 @@ export async function EhdenMode({ sp }: { sp: Params }) {
 
   return (
     <>
-      <form className="card si-form" method="get" action="/sites" data-testid="ehden-form">
+      <SearchBox open={!(q.text || q.countries.length) || !!error} summary={searchSummary("All data partners", q.countries, [q.text ? `name or region: ${q.text}` : ""])}>
+      <form className="si-form" method="get" action="/sites" data-testid="ehden-form">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="ehden" />
         <div className="si-row">
@@ -47,6 +51,7 @@ export async function EhdenMode({ sp }: { sp: Params }) {
           <legend>
             Countries <span className="muted small">({chosen.size ? `${chosen.size} selected` : "none ticked: all"})</span>
           </legend>
+        <CountryPresets />
           <div className="chips">
             {f.countries.map((c) => (
               <label key={c.v} className="chip">
@@ -56,10 +61,11 @@ export async function EhdenMode({ sp }: { sp: Params }) {
           </div>
         </fieldset>
         <div className="si-actions">
-          <button type="submit">Show partners</button>
+          <SubmitButton label="Show partners" />
           <span className="muted small">The EHDEN list has names, countries and regions only: no conditions or population sizes.</span>
         </div>
       </form>
+      </SearchBox>
 
       {(error || f.error) && (
         <p className="card issue-error" role="alert" data-testid="si-error">

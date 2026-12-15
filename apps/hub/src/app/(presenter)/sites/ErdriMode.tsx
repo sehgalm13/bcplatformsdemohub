@@ -4,6 +4,9 @@ import { ernMembersByRor } from "@/lib/ern";
 import { BROAD_DISEASES, erdriMatchLabel, erdriRegistryUrl, ErdriQueryError, parseErdriQuery, type ErdriQuery, type ErdriRow } from "@/lib/erdri-model";
 import type { ErnBadgeInfo } from "@/lib/ern-model";
 import { ErnBadge } from "./ErnBadge";
+import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
+import { CountryPresets } from "@/components/sites/CountryPresets";
+import { SubmitButton } from "@/components/sites/SubmitButton";
 
 type Params = Record<string, string | string[] | undefined>;
 type Fetch = Awaited<ReturnType<typeof searchErdri>>;
@@ -41,7 +44,8 @@ export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: st
 
   return (
     <>
-      <form className="card si-form" method="get" action="/sites" data-testid="erdri-form">
+      <SearchBox open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [])}>
+      <form className="si-form" method="get" action="/sites" data-testid="erdri-form">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="erdri" />
         <input type="hidden" name="go" value="1" />
@@ -97,6 +101,7 @@ export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: st
           <legend>
             Countries <span className="muted small">({chosen.size ? `${chosen.size} selected` : "none ticked: any"})</span>
           </legend>
+        <CountryPresets />
           <div className="chips">
             {f.countries.map((c) => (
               <label key={c.v} className="chip">
@@ -106,10 +111,11 @@ export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: st
           </div>
         </fieldset>
         <div className="si-actions">
-          <button type="submit">Find registries</button>
+          <SubmitButton label="Find registries" hint={"The first search of a source can take a few seconds."} />
           <span className="muted small">Searches the hub&apos;s copy of ERDRI.dor. Rare diseases are matched by their Orphanet names (or Orphacode).</span>
         </div>
       </form>
+      </SearchBox>
 
       {error && (
         <p className="card issue-error" role="alert" data-testid="si-error">

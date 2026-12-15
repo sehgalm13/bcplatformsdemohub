@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { ERN_SOURCE_LINE, searchErn } from "@/lib/ern";
 import { ERN_TOOL_URL, ErnQueryError, memberLabel, parseErnQuery, type ErnQuery } from "@/lib/ern-model";
+import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
+import { CountryPresets } from "@/components/sites/CountryPresets";
+import { SubmitButton } from "@/components/sites/SubmitButton";
 
 type Params = Record<string, string | string[] | undefined>;
 const nf = (n: number) => n.toLocaleString("en-GB");
@@ -38,7 +41,8 @@ export async function ErnMode({ sp }: { sp: Params }) {
 
   return (
     <>
-      <form className="card si-form" method="get" action="/sites" data-testid="ern-form">
+      <SearchBox open={!(q.text || q.countries.length || q.networks.length || q.fullOnly || q.hospital) || !!error} summary={searchSummary(q.networks.length ? q.networks.join(", ") : "all networks", q.countries, [q.fullOnly ? "full members only" : "", q.text ? `name: ${q.text}` : ""])}>
+      <form className="si-form" method="get" action="/sites" data-testid="ern-form">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="ern" />
         <fieldset className="si-types" data-testid="ern-networks">
@@ -67,6 +71,7 @@ export async function ErnMode({ sp }: { sp: Params }) {
           <legend>
             Countries <span className="muted small">({chosen.size ? `${chosen.size} selected` : "none ticked: all"})</span>
           </legend>
+        <CountryPresets />
           <div className="chips">
             {f.countries.map((c) => (
               <label key={c.v} className="chip">
@@ -76,10 +81,11 @@ export async function ErnMode({ sp }: { sp: Params }) {
           </div>
         </fieldset>
         <div className="si-actions">
-          <button type="submit">Show hospitals</button>
+          <SubmitButton label="Show hospitals" />
           <span className="muted small">ERNs are organised by disease area, not by condition: choose the network(s) that cover the study&apos;s condition.</span>
         </div>
       </form>
+      </SearchBox>
 
       {(error || f.error) && (
         <p className="card issue-error" role="alert" data-testid="si-error">

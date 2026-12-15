@@ -4,6 +4,9 @@ import { BROAD_DIAGNOSES, bbmriAges, bbmriBiobankUrl, bbmriCollectionUrl, bbmriM
 import { conditionIcd } from "@/lib/site-intel-model";
 import { EhdenBadge } from "./EhdenBadge";
 import { ehdenPartnersByRor } from "@/lib/ehden";
+import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
+import { CountryPresets } from "@/components/sites/CountryPresets";
+import { SubmitButton } from "@/components/sites/SubmitButton";
 
 type Params = Record<string, string | string[] | undefined>;
 /** Rows shown on the page; the CSV has all. */
@@ -44,7 +47,8 @@ export async function BbmriMode({ sp, conditions }: { sp: Params; conditions: st
 
   return (
     <>
-      <form className="card si-form" method="get" action="/sites" data-testid="bbmri-form">
+      <SearchBox open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [])}>
+      <form className="si-form" method="get" action="/sites" data-testid="bbmri-form">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="bbmri" />
         <input type="hidden" name="go" value="1" />
@@ -105,6 +109,7 @@ export async function BbmriMode({ sp, conditions }: { sp: Params; conditions: st
           <legend>
             Countries <span className="muted small">({chosen.size ? `${chosen.size} selected` : "none ticked: any"})</span>
           </legend>
+        <CountryPresets />
           <div className="chips">
             {f.choices.countries.slice(0, 30).map((c) => (
               <label key={c.v} className="chip">
@@ -114,10 +119,11 @@ export async function BbmriMode({ sp, conditions }: { sp: Params; conditions: st
           </div>
         </fieldset>
         <div className="si-actions">
-          <button type="submit">Find collections</button>
+          <SubmitButton label="Find collections" hint={"The first search of a source can take a few seconds."} />
           <span className="muted small">Searches the hub&apos;s copy of the BBMRI-ERIC Directory.</span>
         </div>
       </form>
+      </SearchBox>
 
       {error && (
         <p className="card issue-error" role="alert" data-testid="si-error">

@@ -166,3 +166,19 @@ test("the CSV: one row per institution with strong and weaker counts per source,
   assert.match(csv, /EURACAN \(Full Member\)/);
   assert.match(csv, /,'=Example partner\n/, "formula-like text is neutralised");
 });
+
+test("the table's own filters: sources (all of them), name words, sort, one institution", async () => {
+  const { filterInstitutions, parseTableFilter } = await import("../src/lib/rwd-overview-model");
+  const links = [...fromEmaRows(EMA).links, ...fromStudyRows(STUDIES, { "i:uniklinik-example": UH }).links, ...fromBbmriRows(BBMRI).links, ...fromHriRows(HRI).links];
+  const rows = overviewInstitutions(links, q());
+  const names = (f: Record<string, string | string[]>) => filterInstitutions(rows, parseTableFilter(f), q()).map((r) => r.name);
+  assert.deepEqual(names({}), ["University Hospital Example (fictional)", "Example CRO (fictional)", "Example UMC (fictional)"]);
+  assert.deepEqual(names({ src: ["bbmri", "emaStudies"] }), ["University Hospital Example (fictional)"]);
+  assert.deepEqual(names({ src: "emaStudies" }), ["University Hospital Example (fictional)", "Example CRO (fictional)"]);
+  assert.deepEqual(names({ find: "uniklinik" }), ["University Hospital Example (fictional)"], "the names the sources use count");
+  assert.deepEqual(names({ find: "netherlands" }), ["Example UMC (fictional)"]);
+  assert.deepEqual(names({ sort: "name" }), ["Example CRO (fictional)", "Example UMC (fictional)", "University Hospital Example (fictional)"]);
+  assert.deepEqual(names({ focus: `ror:${UH.id}` }), ["University Hospital Example (fictional)"]);
+  assert.deepEqual(parseTableFilter({ src: ["bbmri", "nonsense"], sort: "bogus" }), { sources: ["bbmri"], find: "", sort: "sources", focus: "" });
+  assert.throws(() => parseTableFilter({ focus: "<script>" }), OverviewQueryError);
+});

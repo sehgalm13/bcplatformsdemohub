@@ -1,0 +1,48 @@
+"use client";
+
+import { useRef } from "react";
+
+/** Country shortcuts: each ticks exactly its countries among the form's country boxes (others untick). */
+export const COUNTRY_PRESETS: { label: string; countries: string[] }[] = [
+  {
+    label: "EU 27",
+    countries: [
+      "Austria", "Belgium", "Bulgaria", "Croatia", "Cyprus", "Czechia", "Denmark", "Estonia", "Finland", "France", "Germany", "Greece", "Hungary",
+      "Ireland", "Italy", "Latvia", "Lithuania", "Luxembourg", "Malta", "Netherlands", "Poland", "Portugal", "Romania", "Slovakia", "Slovenia", "Spain", "Sweden",
+    ],
+  },
+  { label: "Nordics", countries: ["Denmark", "Finland", "Iceland", "Norway", "Sweden"] },
+  { label: "DACH", countries: ["Germany", "Austria", "Switzerland"] },
+  { label: "Benelux", countries: ["Belgium", "Netherlands", "Luxembourg"] },
+  { label: "Big five (EU and UK)", countries: ["Germany", "France", "Italy", "Spain", "United Kingdom"] },
+];
+
+/**
+ * Quick picks that tick boxes in the surrounding form without running the search, so nothing typed is
+ * lost. Countries a form does not offer are simply skipped.
+ */
+export function CountryPresets() {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const pick = (countries: string[] | null) => {
+    const form = ref.current?.closest("form");
+    if (!form) return;
+    for (const box of form.querySelectorAll<HTMLInputElement>('input[type=checkbox][name="countries"]')) box.checked = countries ? countries.includes(box.value) : false;
+  };
+  return (
+    <p className="small si-presets" ref={ref} data-testid="si-presets">
+      Quick pick:{" "}
+      {COUNTRY_PRESETS.map((p) => (
+        <span key={p.label}>
+          <button type="button" className="linklike" onClick={() => pick(p.countries)}>
+            {p.label}
+          </button>
+          {" · "}
+        </span>
+      ))}
+      <button type="button" className="linklike" onClick={() => pick(null)}>
+        Clear
+      </button>
+      <span className="muted"> (ticks the boxes; nothing runs until you search)</span>
+    </p>
+  );
+}

@@ -16,8 +16,7 @@ import { ehdenPartnersByRor } from "@/lib/ehden";
 import { hdhHoldersByRor } from "@/lib/hdhfr";
 import { bbmriBiobanksByRor } from "@/lib/bbmri";
 import { emaStudiesByRor } from "@/lib/ema-studies";
-import { EhdenBadge } from "./EhdenBadge";
-import { ErnBadge } from "./ErnBadge";
+import { RwdChips } from "./RwdChips";
 import { ernMembersByRor } from "@/lib/ern";
 import { erdriHoldersByRor } from "@/lib/erdri";
 import { hriHoldersByRor } from "@/lib/hri";
@@ -52,6 +51,9 @@ import {
   type SiteResult,
   type SiteSort,
 } from "@/lib/site-intel-model";
+import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
+import { CountryPresets } from "@/components/sites/CountryPresets";
+import { SubmitButton } from "@/components/sites/SubmitButton";
 
 export const dynamic = "force-dynamic";
 
@@ -102,9 +104,8 @@ function Band() {
       }
     >
       <p>
-        Candidate sites for an RWE study: institutions that have run studies on a condition (ClinicalTrials.gov, the EU Clinical Trials Information System
-        (CTIS), ISRCTN and DRKS), or real-world data sources and their holders (the HMA-EMA catalogue, the HDR UK Innovation Gateway, the French national health data catalogue, the Dutch Health-RI catalogue, the BBMRI-ERIC biobank Directory, ERDRI's rare disease registries, the European Reference Networks' member hospitals and EHDEN's data partners). Real public data: not synthetic, not the BC
-        Platforms partner network. Internal use only: keep it off slides and account pages.
+        Candidate sites and data holders for an RWE study, from public trial registries and real-world data catalogues. Real public data: not synthetic, not
+        the BC Platforms partner network. Internal use only: keep it off slides and account pages.
       </p>
     </PageBand>
   );
@@ -162,14 +163,14 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   const types = new Set(q?.types ?? []);
   const regs = new Set<string>(q?.registries ?? REGISTRY_ORDER);
   const cond = q?.condition ?? (typeof sp.condition === "string" ? sp.condition : "");
-  const presetBase: Params = { ...sp, countries: undefined };
 
   return (
     <>
       <Band />
       <ModeTabs sp={sp} mode="registries" />
 
-      <form className="card si-form" method="get" action="/sites" data-testid="si-form">
+      <SearchBox open={!q || !!error} summary={searchSummary(cond, [...chosen], [regs.size < 4 ? [...regs].map((r) => REGISTRIES[r as keyof typeof REGISTRIES]?.short ?? r).join(", ") : ""])}>
+      <form className="si-form" method="get" action="/sites" data-testid="si-form">
         <div className="si-row">
           <label>
             Condition
@@ -241,13 +242,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           <legend>
             Countries <span className="muted small">({chosen.size} selected)</span>
           </legend>
-          <p className="small si-presets">
-            Quick pick:{" "}
-            <Link href={`/sites?${withParams(presetBase, { countries: EU27, refresh: undefined })}`}>EU 27</Link> ·{" "}
-            <Link href={`/sites?${withParams(presetBase, { countries: COUNTRY_GROUPS.slice(0, 2).flatMap((g) => g.countries) })}`}>Europe</Link> ·{" "}
-            <Link href={`/sites?${withParams(presetBase, { countries: [] })}`}>Clear</Link>
-            <span className="muted"> (quick picks run the search again)</span>
-          </p>
+        <CountryPresets />
           {COUNTRY_GROUPS.map((g) => (
             <div key={g.label} className="si-country-group">
               <p className="small strong">{g.label}</p>
@@ -263,10 +258,11 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
         </fieldset>
         <div className="si-actions">
           <input type="hidden" name="sort" value={sort} />
-          <button type="submit">Find sites</button>
+          <SubmitButton label="Find sites" hint={"Reading the registries; large searches can take up to a minute."} />
           <span className="muted small">Reads the registries live (results are kept for 12 hours). Large searches can take up to a minute.</span>
         </div>
       </form>
+      </SearchBox>
 
       {error && (
         <p className="card issue-error" role="alert" data-testid="si-error">
@@ -675,66 +671,21 @@ function Results({
                               Alias list: {s.variants.length + 1} spellings combined
                             </span>
                           )}
-                          {s.ror && holders.get(s.ror.id) && (
-                            <span className="si-place" data-testid="si-rwd-xref">
-                              RWD:{" "}
-                              <Link href={`/sites?${withParams({ mode: "rwd", go: "1", holder: holders.get(s.ror.id)!.holderId }, {})}`}>
-                                holds {holders.get(s.ror.id)!.names.length} {holders.get(s.ror.id)!.names.length === 1 ? "data source" : "data sources"} in the EMA catalogue
-                              </Link>{" "}
-                              ({holders.get(s.ror.id)!.names.slice(0, 3).join("; ")})
-                            </span>
-                          )}
-                          {s.ror && <EhdenBadge names={ehden.get(s.ror.id)} />}
-                          {s.ror && <ErnBadge info={ern.get(s.ror.id)} />}
-                          {s.ror && erdri.get(s.ror.id) && (
-                            <span className="si-place" data-testid="si-erdri-xref">
-                              RWD:{" "}
-                              <Link href={`/sites?${withParams({ mode: "rwd", cat: "erdri", go: "1", holder: erdri.get(s.ror.id)!.holderId }, {})}`}>
-                                holds {erdri.get(s.ror.id)!.names.length} rare disease {erdri.get(s.ror.id)!.names.length === 1 ? "registry" : "registries"} in ERDRI
-                              </Link>{" "}
-                              ({erdri.get(s.ror.id)!.names.slice(0, 3).join("; ")})
-                            </span>
-                          )}
-                          {s.ror && emaStudies.get(s.ror.id) && (
-                            <span className="si-place" data-testid="si-emastudy-xref">
-                              RWD:{" "}
-                              <Link href={`/sites?${withParams({ mode: "rwd", view: "studies", go: "1", inst: emaStudies.get(s.ror.id)!.key }, {})}`}>
-                                conducted {emaStudies.get(s.ror.id)!.n} real-world {emaStudies.get(s.ror.id)!.n === 1 ? "study" : "studies"} in the EMA catalogue
-                              </Link>
-                            </span>
-                          )}
-                          {s.ror && bbmri.get(s.ror.id) && (
-                            <span className="si-place" data-testid="si-bbmri-xref">
-                              RWD:{" "}
-                              <Link href={`/sites?${withParams({ mode: "rwd", cat: "bbmri", go: "1", condition: q.condition, biobank: bbmri.get(s.ror.id)!.biobankId }, {})}`}>
-                                {bbmri.get(s.ror.id)!.names.length} sample {bbmri.get(s.ror.id)!.names.length === 1 ? "collection" : "collections"} in the BBMRI-ERIC Directory
-                              </Link>
-                            </span>
-                          )}
-                          {s.ror && hdhHolders.get(s.ror.id) && (
-                            <span className="si-place" data-testid="si-hdh-xref">
-                              RWD:{" "}
-                              <Link href={`/sites?${withParams({ mode: "rwd", cat: "hdhfr", go: "1", holder: hdhHolders.get(s.ror.id)!.holderId }, {})}`}>
-                                holds {hdhHolders.get(s.ror.id)!.names.length} {hdhHolders.get(s.ror.id)!.names.length === 1 ? "dataset" : "datasets"} in the French national catalogue
-                              </Link>{" "}
-                              ({hdhHolders.get(s.ror.id)!.names.slice(0, 3).join("; ")})
-                            </span>
-                          )}
-                          {s.ror && hri.get(s.ror.id) && (
-                            <span className="si-place" data-testid="si-hri-xref">
-                              RWD:{" "}
-                              <Link href={`/sites?${withParams({ mode: "rwd", cat: "hri", go: "1", holder: hri.get(s.ror.id)!.holderId }, {})}`}>
-                                holds {hri.get(s.ror.id)!.names.length} {hri.get(s.ror.id)!.names.length === 1 ? "dataset" : "datasets"} in the Health-RI catalogue
-                              </Link>
-                            </span>
-                          )}
-                          {s.ror && hdrHolders.get(s.ror.id) && (
-                            <span className="si-place" data-testid="si-hdr-xref">
-                              RWD:{" "}
-                              <Link href={`/sites?${withParams({ mode: "rwd", cat: "hdruk", go: "1", holder: hdrHolders.get(s.ror.id)!.holderId }, {})}`}>
-                                publishes {hdrHolders.get(s.ror.id)!.names.length} {hdrHolders.get(s.ror.id)!.names.length === 1 ? "dataset" : "datasets"} on the HDR UK Gateway
-                              </Link>
-                            </span>
+                          {s.ror && (
+                            <RwdChips
+                              rorId={s.ror.id}
+                              condition={q.condition}
+                              countries={q.countries}
+                              ema={holders.get(s.ror.id)}
+                              studies={emaStudies.get(s.ror.id)}
+                              hdr={hdrHolders.get(s.ror.id)}
+                              hdh={hdhHolders.get(s.ror.id)}
+                              hri={hri.get(s.ror.id)}
+                              bbmri={bbmri.get(s.ror.id)}
+                              erdri={erdri.get(s.ror.id)}
+                              ern={ern.get(s.ror.id)}
+                              ehden={ehden.get(s.ror.id)}
+                            />
                           )}
                           {s.ror && (
                             <span className="si-place" data-testid="si-ror">
