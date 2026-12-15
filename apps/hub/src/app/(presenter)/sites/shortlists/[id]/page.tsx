@@ -6,6 +6,9 @@ import { requirePresenter, requireSignedIn } from "@/lib/session";
 import { runSiteSearch } from "@/lib/site-intel";
 import { parseSiteQuery, SHORTLIST_STATUS, shortlistChanges, SiteQueryError, type EntryChange, type ShortlistStatus, type SiteSnapshot } from "@/lib/site-intel-model";
 import { acceptChanges, deleteShortlist, removeEntry, updateEntry, updateShortlist } from "../actions";
+import { rwdChangesFor } from "@/lib/rwd-shortlist";
+import { type RwdChange, type RwdEvidence } from "@/lib/rwd-shortlist-model";
+import { OverviewQueryError, sourceDef } from "@/lib/rwd-overview-model";
 import { STATUS_CLASS } from "../status";
 
 export const dynamic = "force-dynamic";
@@ -31,19 +34,27 @@ export default async function ShortlistPage({
   const accounts = await db.account.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } });
 
   // "Check for changes": re-run the search and compare with what was recorded.
+  const regEntries = list.entries.filter((e) => e.kind !== "rwd");
+  const rwdEntries = list.entries.filter((e) => e.kind === "rwd");
+  const canCheck = (!!list.search && regEntries.length > 0) || (!!list.rwdSearch && rwdEntries.length > 0);
   let changes: EntryChange[] | null = null;
+  let rwdChanges: RwdChange[] | null = null;
   let checkError: string | null = null;
-  if (sp.check === "1" && list.search) {
+  if (sp.check === "1" && canCheck) {
     try {
-      const p = new URLSearchParams(list.search);
-      const q = parseSiteQuery(Object.fromEntries([...new Set(p.keys())].map((k) => [k, p.getAll(k)])));
-      if (!q) throw new SiteQueryError("The search behind this shortlist has no condition.");
-      const { result } = await runSiteSearch(q);
-      changes = shortlistChanges(list.entries as SiteSnapshot[], result.sites);
+      changes = [];
+      if (list.search && regEntries.length) {
+        const p = new URLSearchParams(list.search);
+        const q = parseSiteQuery(Object.fromEntries([...new Set(p.keys())].map((k) => [k, p.getAll(k)])));
+        if (!q) throw new SiteQueryError("The search behind this shortlist has no condition.");
+        const { result } = await runSiteSearch(q);
+        changes = shortlistChanges(regEntries as SiteSnapshot[], result.sites);
+      }
+      rwdChanges = await rwdChangesFor(list);
       // Remember the outcome for the shortlists page.
-      await db.siteShortlist.update({ where: { id: list.id }, data: { changeCount: changes.length, changesCheckedAt: new Date() } });
+      await db.siteShortlist.update({ where: { id: list.id }, data: { changeCount: changes.length + rwdChanges.length, changesCheckedAt: new Date() } });
     } catch (e) {
-      if (e instanceof SiteQueryError) checkError = e.message;
+      if (e instanceof SiteQueryError || e instanceof OverviewQueryError) checkError = e.message;
       else throw e;
     }
   }
@@ -65,7 +76,12 @@ export default async function ShortlistPage({
           <span className="si-actions">
             {list.search && (
               <Link className="btn secondary" href={`/sites?${list.search}`}>
-                Open the search
+                Open the registry search
+              </Link>
+            )}
+            {list.rwdSearch && (
+              <Link className="btn secondary" href={`/sites?${list.rwdSearch}`} data-testid="sl-rwd-search">
+                Open the real-world data search
               </Link>
             )}
             <a className="btn secondary" href={`/sites/shortlists/${list.id}/export`} data-testid="sl-csv">
@@ -91,7 +107,7 @@ export default async function ShortlistPage({
       <section className="card" aria-labelledby="sl-changes-h" data-testid="sl-changes">
         <div className="chart-head">
           <h2 id="sl-changes-h">What changed</h2>
-          {list.search ? (
+          {canCheck ? (
             <Link className="btn secondary" href={`/sites/shortlists/${list.id}?check=1`} prefetch={false} data-testid="sl-check">
               Check for changes
             </Link>
@@ -102,10 +118,52 @@ export default async function ShortlistPage({
         <p className="chart-sub">
           Compares each institution with what was recorded when it was added
           {list.checkedAt ? ` or at the last accepted check (${day(list.checkedAt)})` : ""}: new studies, studies no longer listed, recruiting now and real-world
-          papers. Re-runs the search, which can take up to a minute.
+          papers for registry institutions; records new or no longer listed per source for real-world data institutions. Re-runs the searches, which can take up
+          to a minute.
         </p>
         {checkError && <p className="issue-error">{checkError}</p>}
-        {changes && changes.length === 0 && <p data-testid="sl-no-changes">Nothing changed for the institutions on this shortlist.</p>}
+        {changes && changes.length === 0 && (!rwdChanges || rwdChanges.length === 0) && <p data-testid="sl-no-changes">Nothing changed for the institutions on this shortlist.</p>}
+        {rwdChanges && rwdChanges.length > 0 && (
+          <ul className="sl-change-list" data-testid="sl-rwd-changes">
+            {rwdChanges.map((c) => (
+              <li key={c.siteKey} data-testid="sl-rwd-change">
+                <strong>{c.name}</strong> <span className="muted small">(real-world data)</span>:{" "}
+                {!c.found ? (
+                  <span className="issue-warning">not in the current result of the real-world data search (its records no longer match, or its holder is matched differently).</span>
+                ) : (
+                  <>
+                    {[c.added.length ? `${c.added.length} new ${c.added.length === 1 ? "record" : "records"}` : "", c.removed.length ? `${c.removed.length} no longer listed` : ""].filter(Boolean).join("; ")}
+                    {c.added.length > 0 && (
+                      <ul className="si-studies">
+                        {c.added.map((r) => (
+                          <li key={r.key}>
+                            <span className="muted">{r.source}:</span>{" "}
+                            {r.url ? (
+                              <a href={r.url} target="_blank" rel="noreferrer">
+                                {r.title}
+                              </a>
+                            ) : (
+                              r.title
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {c.removed.length > 0 && <p className="small muted">No longer listed: {c.removed.map((r) => `${r.title} (${r.source})`).join("; ")}</p>}
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {((changes && changes.length > 0) || (rwdChanges && rwdChanges.length > 0)) && (
+          <form action={acceptChanges}>
+            <input type="hidden" name="id" value={list.id} />
+            <button type="submit" data-testid="sl-accept">
+              Record these as the current figures
+            </button>
+          </form>
+        )}
         {changes && changes.length > 0 && (
           <>
             <ul className="sl-change-list">
@@ -147,12 +205,6 @@ export default async function ShortlistPage({
                 </li>
               ))}
             </ul>
-            <form action={acceptChanges}>
-              <input type="hidden" name="id" value={list.id} />
-              <button type="submit" data-testid="sl-accept">
-                Record these as the current figures
-              </button>
-            </form>
           </>
         )}
       </section>
@@ -171,9 +223,9 @@ export default async function ShortlistPage({
           </span>
         </div>
         <p className="chart-sub">Figures as recorded when added or last checked. Status and notes are internal.</p>
-        {list.entries.length === 0 ? (
-          <p>No sites yet.</p>
-        ) : (
+        {list.entries.length === 0 && <p>No sites yet.</p>}
+        {regEntries.length > 0 && <h3 className="sl-kind-h">From the clinical trial registries ({regEntries.length})</h3>}
+        {regEntries.length === 0 ? null : (
           <div className="table-scroll">
             <table className="si-table" data-testid="sl-entries">
               <thead>
@@ -190,7 +242,7 @@ export default async function ShortlistPage({
                 </tr>
               </thead>
               <tbody>
-                {list.entries.map((e) => (
+                {regEntries.map((e) => (
                   <tr key={`${e.id}:${e.updatedAt.getTime()}`} data-testid="sl-entry">
                     <td className="si-name">
                       <span className="si-inst">{e.name}</span>
@@ -244,6 +296,92 @@ export default async function ShortlistPage({
               </tbody>
             </table>
           </div>
+        )}
+        {rwdEntries.length > 0 && (
+          <>
+            <h3 className="sl-kind-h">From the real-world data sources ({rwdEntries.length})</h3>
+            <div className="table-scroll">
+              <table className="si-table" data-testid="sl-rwd-entries">
+                <thead>
+                  <tr>
+                    <th scope="col">Institution</th>
+                    <th scope="col">Status and notes</th>
+                    <th scope="col">Records</th>
+                    <th scope="col">By source</th>
+                    <th scope="col">Added</th>
+                    <th scope="col">
+                      <span className="sr-only">Remove</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rwdEntries.map((e) => {
+                    const ev = e.evidence as RwdEvidence | null;
+                    return (
+                      <tr key={`${e.id}:${e.updatedAt.getTime()}`} data-testid="sl-rwd-entry">
+                        <td className="si-name">
+                          <span className="si-inst">{e.name}</span>
+                          <span className="si-place">{[e.city, e.country].filter(Boolean).join(", ") || "Place not given"}</span>
+                          {e.rorId && (
+                            <span className="si-place">
+                              ROR:{" "}
+                              <a href={e.rorId} target="_blank" rel="noreferrer">
+                                {e.rorId.replace("https://ror.org/", "")}
+                              </a>
+                            </span>
+                          )}
+                          {(ev?.ern?.length || ev?.ehden) && (
+                            <span className="si-place small muted">
+                              {[ev?.ern?.length ? `ERN: ${ev.ern.join(", ")}` : "", ev?.ehden ? "EHDEN data partner" : ""].filter(Boolean).join(" · ")}
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          <form action={updateEntry} className="sl-entry-form">
+                            <input type="hidden" name="id" value={e.id} />
+                            <select name="status" defaultValue={e.status} aria-label={`Status of ${e.name}`}>
+                              {(Object.keys(SHORTLIST_STATUS) as ShortlistStatus[]).map((k) => (
+                                <option key={k} value={k}>
+                                  {SHORTLIST_STATUS[k]}
+                                </option>
+                              ))}
+                            </select>
+                            <textarea name="notes" defaultValue={e.notes} rows={2} maxLength={2000} placeholder="Internal notes" aria-label={`Notes on ${e.name}`} />
+                            <button type="submit" className="secondary">
+                              Save
+                            </button>
+                          </form>
+                        </td>
+                        <td data-testid="sl-rwd-records">{e.studies}</td>
+                        <td className="small sl-by-source">
+                          <ul className="ov-ev">
+                            {(ev?.sources ?? []).map((x) => (
+                              <li key={x.source}>
+                                {sourceDef(x.source).short}: {x.n}
+                              </li>
+                            ))}
+                          </ul>
+                        </td>
+                        <td className="small si-nowrap">
+                          {day(e.addedAt)}
+                          <br />
+                          {e.addedBy}
+                        </td>
+                        <td>
+                          <form action={removeEntry}>
+                            <input type="hidden" name="id" value={e.id} />
+                            <button type="submit" className="secondary sl-remove" aria-label={`Remove ${e.name}`}>
+                              Remove
+                            </button>
+                          </form>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 

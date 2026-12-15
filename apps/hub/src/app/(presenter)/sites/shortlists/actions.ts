@@ -6,6 +6,8 @@ import { db } from "@/lib/db";
 import { requirePresenter, requireSignedIn } from "@/lib/session";
 import { runSiteSearch } from "@/lib/site-intel";
 import { findSite, parseSiteQuery, SHORTLIST_STATUS, shortlistChanges, shortlistKey, siteSnapshot, SiteQueryError, type SiteSnapshot } from "@/lib/site-intel-model";
+import { rwdChangesFor, rwdResultFor } from "@/lib/rwd-shortlist";
+import { rwdSiteKey, rwdSnapshot } from "@/lib/rwd-shortlist-model";
 
 const text = (v: FormDataEntryValue | null, max: number) => String(v ?? "").trim().slice(0, max);
 
@@ -15,6 +17,17 @@ async function resultFor(search: string) {
   const q = parseSiteQuery(Object.fromEntries([...new Set(p.keys())].map((k) => [k, p.getAll(k)])));
   if (!q) throw new SiteQueryError("The search behind this shortlist has no condition.");
   return runSiteSearch(q);
+}
+
+/** The overview search to keep with a shortlist: the search itself, not the table's filters. */
+function cleanRwdSearch(search: string) {
+  const p = new URLSearchParams(search);
+  const out = new URLSearchParams();
+  out.set("mode", "rwd");
+  out.set("cat", "all");
+  out.set("go", "1");
+  for (const k of ["condition", "countries", "weak", "holders"]) for (const v of p.getAll(k)) if (v) out.append(k, v);
+  return out.toString();
 }
 
 /** The query string of a search, without page-only parameters. */
@@ -50,6 +63,38 @@ export async function addToShortlist(formData: FormData) {
     added++;
   }
   await db.siteShortlist.update({ where: { id: shortlistId }, data: { search: search || undefined } });
+  revalidatePath("/sites/shortlists");
+  redirect(`/sites/shortlists/${shortlistId}?added=${added}`);
+}
+
+/** Adds the ticked institutions of an "All sources" overview to an existing or new shortlist. */
+export async function addRwdToShortlist(formData: FormData) {
+  const username = await requirePresenter();
+  const page = text(formData.get("page"), 2000);
+  const rwdSearch = cleanRwdSearch(page);
+  const back = (msg: string) => redirect(`/sites?${page}&shortlistError=${encodeURIComponent(msg)}#ov-institutions`);
+  const keys = formData.getAll("inst").map((k) => String(k)).slice(0, 300);
+  if (!keys.length) back("Tick at least one institution.");
+  let shortlistId = text(formData.get("shortlist"), 40);
+  if (!shortlistId || shortlistId === "new") {
+    const name = text(formData.get("newName"), 120);
+    if (!name) back("Give the new shortlist a name.");
+    const list = await db.siteShortlist.create({ data: { name, purpose: text(formData.get("purpose"), 300), rwdSearch, createdBy: username } });
+    shortlistId = list.id;
+  } else if (!(await db.siteShortlist.findUnique({ where: { id: shortlistId } }))) {
+    back("That shortlist no longer exists.");
+  }
+  const { q, o, records } = await rwdResultFor(rwdSearch);
+  let added = 0;
+  for (const i of o.institutions.filter((x) => keys.includes(x.key))) {
+    const snap = rwdSnapshot(i, q, records);
+    const exists = await db.siteShortlistEntry.findUnique({ where: { shortlistId_siteKey: { shortlistId, siteKey: snap.siteKey } } });
+    if (exists) continue;
+    const { evidence, ...rest } = snap;
+    await db.siteShortlistEntry.create({ data: { ...rest, evidence: JSON.parse(JSON.stringify(evidence)), shortlistId, addedBy: username } });
+    added++;
+  }
+  await db.siteShortlist.update({ where: { id: shortlistId }, data: { rwdSearch } });
   revalidatePath("/sites/shortlists");
   redirect(`/sites/shortlists/${shortlistId}?added=${added}`);
 }
@@ -97,9 +142,20 @@ export async function acceptChanges(formData: FormData) {
   await requirePresenter();
   const id = text(formData.get("id"), 40);
   const list = await db.siteShortlist.findUnique({ where: { id }, include: { entries: true } });
-  if (!list?.search) redirect(`/sites/shortlists/${id}`);
-  const { result } = await resultFor(list.search);
-  for (const e of list.entries) {
+  if (!list || (!list.search && !list.rwdSearch)) redirect(`/sites/shortlists/${id}`);
+  const rwdEntries = list.entries.filter((e) => e.kind === "rwd");
+  if (list.rwdSearch && rwdEntries.length) {
+    const { q, o, records } = await rwdResultFor(list.rwdSearch);
+    const byKey = new Map(o.institutions.map((i) => [rwdSiteKey(i.key), i]));
+    for (const e of rwdEntries) {
+      const i = byKey.get(e.siteKey);
+      if (!i) continue;
+      const snap = rwdSnapshot(i, q, records);
+      await db.siteShortlistEntry.update({ where: { id: e.id }, data: { studyKeys: snap.studyKeys, studies: snap.studies, evidence: JSON.parse(JSON.stringify(snap.evidence)) } });
+    }
+  }
+  const { result } = list.search ? await resultFor(list.search) : { result: { sites: [] } };
+  for (const e of list.entries.filter((x) => x.kind !== "rwd" && list.search)) {
     const s = findSite(e as SiteSnapshot, result.sites);
     if (!s) continue;
     const snap = siteSnapshot(s);
@@ -133,13 +189,14 @@ export async function deleteShortlist(formData: FormData) {
  */
 export async function checkAllShortlists() {
   await requirePresenter();
-  const lists = await db.siteShortlist.findMany({ where: { search: { not: "" } }, include: { entries: true } });
+  const lists = await db.siteShortlist.findMany({ where: { OR: [{ search: { not: "" } }, { rwdSearch: { not: "" } }] }, include: { entries: true } });
   let failed = 0;
   for (const l of lists) {
     try {
-      const { result } = await resultFor(l.search);
-      const changes = shortlistChanges(l.entries as SiteSnapshot[], result.sites);
-      await db.siteShortlist.update({ where: { id: l.id }, data: { changeCount: changes.length, changesCheckedAt: new Date() } });
+      const reg = l.entries.filter((e) => e.kind !== "rwd");
+      const changes = l.search && reg.length ? shortlistChanges(reg as SiteSnapshot[], (await resultFor(l.search)).result.sites) : [];
+      const rwd = await rwdChangesFor(l);
+      await db.siteShortlist.update({ where: { id: l.id }, data: { changeCount: changes.length + rwd.length, changesCheckedAt: new Date() } });
     } catch {
       failed++;
     }

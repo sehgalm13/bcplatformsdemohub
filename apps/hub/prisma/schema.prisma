@@ -276,6 +276,8 @@ model SiteShortlist {
   account   Account?             @relation(fields: [accountId], references: [id], onDelete: SetNull)
   /// The Site Intelligence search (query string) it was built from, re-run to see what changed
   search    String               @default("")
+  /// The real-world data overview search (query string) its real-world data entries came from
+  rwdSearch String               @default("")
   createdBy String
   createdAt DateTime             @default(now())
   updatedAt DateTime             @updatedAt
@@ -292,6 +294,8 @@ model SiteShortlistEntry {
   id          String        @id @default(cuid())
   shortlistId String
   shortlist   SiteShortlist @relation(fields: [shortlistId], references: [id], onDelete: Cascade)
+  /// "registry" (trial registries) or "rwd" (real-world data overview)
+  kind        String        @default("registry")
   /// ROR id when matched, else the Site Intelligence grouping key
   siteKey     String
   name        String
@@ -306,6 +310,8 @@ model SiteShortlistEntry {
   studies     Int
   recruiting  Int
   papers      Int?
+  /// For "rwd" entries: records per source and their titles at adding or at the last accepted check
+  evidence    Json?
   addedBy     String
   addedAt     DateTime      @default(now())
   updatedAt   DateTime      @updatedAt

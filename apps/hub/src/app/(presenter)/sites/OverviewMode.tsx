@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { runOverview } from "@/lib/rwd-overview";
+import { db } from "@/lib/db";
+import { rwdSiteKey } from "@/lib/rwd-shortlist-model";
+import { addRwdToShortlist } from "./shortlists/actions";
 import {
   inText,
   OVERVIEW_SOURCES,
@@ -118,7 +121,7 @@ export async function OverviewMode({ sp, conditions }: { sp: Params; conditions:
           {error}
         </p>
       )}
-      {q && searched && <Results q={q} filter={filter} />}
+      {q && searched && <Results q={q} filter={filter} sp={sp} />}
       {!searched && !error && <Intro />}
     </>
   );
@@ -153,10 +156,15 @@ function Intro() {
   );
 }
 
-async function Results({ q, filter }: { q: OverviewQuery; filter: TableFilter }) {
+async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilter; sp: Params }) {
   const o = await runOverview(q);
   const shown = filterInstitutions(o.institutions, filter, q);
   const filtered = !!(filter.sources.length || filter.find || filter.focus);
+  const shortlists = await db.siteShortlist.findMany({ orderBy: { updatedAt: "desc" }, select: { id: true, name: true }, take: 50 });
+  const onLists = new Map<string, { id: string; name: string }[]>();
+  for (const e of await db.siteShortlistEntry.findMany({ where: { siteKey: { in: shown.slice(0, SHOWN).map((i) => rwdSiteKey(i.key)) } }, select: { siteKey: true, shortlist: { select: { id: true, name: true } } } }))
+    onLists.set(e.siteKey, [...(onLists.get(e.siteKey) ?? []), e.shortlist]);
+  const pageQ = withParams(sp, { shortlistError: undefined });
   const base = { mode: "rwd", cat: "all", go: "1", condition: q.condition, countries: q.countries, weak: q.weak ? "1" : undefined, holders: q.holdersOnly ? "1" : undefined };
   const s = overviewSummary(q, o.cards, o.institutions);
   const exportQ = withParams({ ...base, go: undefined }, { src: filter.sources, find: filter.find || undefined, sort: filter.sort === "sources" ? undefined : filter.sort, focus: filter.focus || undefined });
@@ -203,7 +211,7 @@ async function Results({ q, filter }: { q: OverviewQuery; filter: TableFilter })
         </div>
       </section>
 
-      <section className="card" aria-labelledby="ov-inst-h" data-testid="ov-institutions">
+      <section className="card" id="ov-institutions" aria-labelledby="ov-inst-h" data-testid="ov-institutions">
         <h2 id="ov-inst-h">Institutions across sources</h2>
         <p className="small muted">
           A row brings together one institution&apos;s records from every source, where the sources&apos; holders were matched to the same ROR organisation;
@@ -254,10 +262,31 @@ async function Results({ q, filter }: { q: OverviewQuery; filter: TableFilter })
           </form>
         )}
         {shown.length ? (
+          <form action={addRwdToShortlist} data-testid="ov-shortlist-form">
+            <input type="hidden" name="page" value={pageQ} />
+            <div className="si-add-bar">
+              <span className="small strong">Add ticked institutions to</span>
+              <select name="shortlist" defaultValue={shortlists[0]?.id ?? "new"} aria-label="Shortlist">
+                <option value="new">a new shortlist named…</option>
+                {shortlists.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+              <input name="newName" maxLength={120} placeholder="Name of a new shortlist" aria-label="Name of a new shortlist" />
+              <button type="submit" className="secondary">
+                Add to shortlist
+              </button>
+              {typeof sp.shortlistError === "string" && <span className="issue-error small">{sp.shortlistError}</span>}
+            </div>
           <div className="table-scroll">
             <table className="si-table" data-testid="ov-table">
               <thead>
                 <tr>
+                  <th>
+                    <span className="sr-only">Pick</span>
+                  </th>
                   <th>#</th>
                   <th>Institution</th>
                   <th>Sources</th>
@@ -266,11 +295,12 @@ async function Results({ q, filter }: { q: OverviewQuery; filter: TableFilter })
               </thead>
               <tbody>
                 {shown.slice(0, SHOWN).map((i, n) => (
-                  <Row key={i.key} i={i} n={n + 1} q={q} />
+                  <Row key={i.key} i={i} n={n + 1} q={q} lists={onLists.get(rwdSiteKey(i.key))} />
                 ))}
               </tbody>
             </table>
           </div>
+          </form>
         ) : (
           <p className="small" data-testid="ov-no-institutions">
             {filter.focus
@@ -367,9 +397,12 @@ function Card({ c, q }: { c: SourceCard; q: OverviewQuery }) {
   );
 }
 
-function Row({ i, n, q }: { i: OverviewInstitution; n: number; q: OverviewQuery }) {
+function Row({ i, n, q, lists }: { i: OverviewInstitution; n: number; q: OverviewQuery; lists?: { id: string; name: string }[] }) {
   return (
     <tr data-testid="ov-row">
+      <td>
+        <input type="checkbox" name="inst" value={i.key} aria-label={`Pick ${i.name}`} />
+      </td>
       <td className="small">{n}</td>
       <td className="si-name">
         <span className="si-inst">{i.name}</span>
@@ -390,6 +423,11 @@ function Row({ i, n, q }: { i: OverviewInstitution; n: number; q: OverviewQuery 
           </span>
         )}
         {i.listedAs.length > 0 && <span className="si-place small muted">Listed as: {i.listedAs.join("; ")}</span>}
+        {lists?.map((l) => (
+          <span key={l.id} className="si-place small" data-testid="ov-on-shortlist">
+            On shortlist: <Link href={`/sites/shortlists/${l.id}`}>{l.name}</Link>
+          </span>
+        ))}
         {i.studiesOnly && (
           <span className="si-place small" data-testid="ov-studies-only">
             Conducted studies only: no data source, dataset, collection or registry listed (often a company or research organisation)

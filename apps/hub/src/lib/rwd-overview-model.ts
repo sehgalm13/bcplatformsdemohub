@@ -349,6 +349,8 @@ export interface InstitutionSource {
   weak: number;
   /** The holder spellings in that source, each with its record count and a link to the tab filtered to it. */
   holders: { name: string; n: number; href: string }[];
+  /** The records' IDs in the source (strong and weaker apart), for shortlist snapshots. */
+  ids: { strong: string[]; weak: string[] };
 }
 
 export interface OverviewInstitution {
@@ -408,6 +410,7 @@ export function overviewInstitutions(
         source,
         strong: p.strong.size,
         weak: p.weak.size,
+        ids: { strong: [...p.strong].sort(), weak: [...p.weak].sort() },
         holders: [...p.holders.entries()]
           .map(([hk, h]) => ({ name: h.name, n: h.recs.size, href: `/sites?${tabParams(source, q, { [HOLDER_PARAM[source]]: hk })}` }))
           .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)),

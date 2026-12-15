@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { presenterOrNull } from "@/lib/session";
 import { shortlistCsv } from "@/lib/site-intel-model";
+import { rwdShortlistCsv, type RwdSnapshot } from "@/lib/rwd-shortlist-model";
 
 export const dynamic = "force-dynamic";
 
@@ -10,10 +11,19 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   const list = await db.siteShortlist.findUnique({ where: { id }, include: { entries: { orderBy: [{ studies: "desc" }, { addedAt: "asc" }] } } });
   if (!list) return new Response("Not found", { status: 404 });
-  const csv = shortlistCsv(
+  const reg = list.entries.filter((e) => e.kind !== "rwd");
+  const rwd = list.entries.filter((e) => e.kind === "rwd");
+  let csv = shortlistCsv(
     list,
-    list.entries.map((e) => ({ ...e, addedAt: e.addedAt.toISOString() })),
+    reg.map((e) => ({ ...e, addedAt: e.addedAt.toISOString() })),
   );
+  if (rwd.length)
+    csv +=
+      "\n" +
+      rwdShortlistCsv(
+        rwd.map((e) => ({ ...(e as unknown as RwdSnapshot), status: e.status, notes: e.notes, addedBy: e.addedBy, addedAt: e.addedAt.toISOString() })),
+        list.rwdSearch,
+      );
   const slug = list.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "shortlist";
   return new Response("﻿" + csv, {
     headers: {

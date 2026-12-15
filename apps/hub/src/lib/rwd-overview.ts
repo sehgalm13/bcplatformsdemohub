@@ -50,6 +50,8 @@ import {
 
 export interface Overview {
   cards: SourceCard[];
+  /** Every matching record of every source searched (for shortlist changes). */
+  records: OverviewRecord[];
   institutions: OverviewInstitution[];
   sourceLines: string[];
 }
@@ -143,6 +145,7 @@ export async function runOverview(q: OverviewQuery): Promise<Overview> {
   const links = runs.flatMap(([, r]) => r.links ?? []);
   return {
     cards,
+    records: runs.flatMap(([, r]) => r.records ?? []),
     institutions: overviewInstitutions(links, q, { ern, ehden }),
     sourceLines: runs.map(([, r]) => r.line).filter((l): l is string => !!l),
   };

@@ -690,6 +690,55 @@ test("searching is quicker to read: the search folds into one line, quick picks 
   await expect(page.getByTestId("ov-row")).toContainText("University Hospital Beispielstadt (fictional)");
 });
 
+test("real-world data institutions go on shortlists from the overview, with their records per source and a check for changes", async ({ page }) => {
+  await signIn(page);
+  const overview = "/sites?mode=rwd&cat=all&go=1&condition=lung+cancer&countries=Germany&countries=France&countries=United+Kingdom&countries=Netherlands";
+  await page.goto(overview);
+  const form = page.getByTestId("ov-shortlist-form");
+  await form.getByRole("checkbox", { name: "Pick University Hospital Beispielstadt (fictional)" }).check();
+  await form.getByRole("checkbox", { name: "Pick Example Cardiovascular Alliance (ECA)" }).check();
+  await form.getByLabel("Shortlist", { exact: true }).selectOption("new");
+  await form.getByLabel("Name of a new shortlist").fill("E2E RWD lung cancer");
+  await form.getByRole("button", { name: "Add to shortlist" }).click();
+  await page.waitForURL(/\/sites\/shortlists\/[^/?]+\?added=2/);
+  await expect(page.getByTestId("sl-added")).toContainText("2 institutions added.");
+  const rows = page.getByTestId("sl-rwd-entry");
+  await expect(rows).toHaveCount(2);
+  const uni = rows.filter({ hasText: "University Hospital Beispielstadt (fictional)" });
+  await expect(uni.getByTestId("sl-rwd-records")).toHaveText("7");
+  for (const line of ["EMA data sources: 1", "EMA studies: 1", "HDR UK: 1", "French catalogue: 1", "Health-RI: 1", "BBMRI-ERIC: 2"]) await expect(uni).toContainText(line);
+  await expect(uni).toContainText("ERN: ERN-LUNG, EURACAN · EHDEN data partner");
+  await expect(page.getByTestId("sl-entries")).toHaveCount(0);
+  await expect(page.getByTestId("sl-rwd-search")).toHaveAttribute("href", /mode=rwd&cat=all&go=1&condition=lung\+cancer/);
+  // Status and notes work as for registry institutions.
+  await uni.getByLabel("Status of University Hospital Beispielstadt (fictional)").selectOption("contacted");
+  await uni.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByTestId("sl-rwd-entry").filter({ hasText: "University Hospital Beispielstadt" }).getByLabel(/^Status of/)).toHaveValue("contacted");
+  // Nothing changed since adding.
+  await page.getByTestId("sl-check").click();
+  await expect(page.getByTestId("sl-no-changes")).toBeVisible();
+  // The CSV has a section for real-world data institutions.
+  const href = await page.getByTestId("sl-csv").getAttribute("href");
+  const csv = await (await page.request.get(href!)).text();
+  expect(csv).toContain("# Real-world data institutions (from the All sources overview)");
+  expect(csv).toMatch(/University Hospital Beispielstadt \(fictional\),Beispielstadt,Germany,https:\/\/ror\.org\/0example01,Contacted,,7,/);
+  // Back on the overview, both rows say they are on the shortlist; adding again adds nothing.
+  await page.goto(overview);
+  await expect(page.getByTestId("ov-row").filter({ hasText: "Example Cardiovascular Alliance" }).getByTestId("ov-on-shortlist")).toContainText("E2E RWD lung cancer");
+  const again = page.getByTestId("ov-shortlist-form");
+  await again.getByRole("checkbox", { name: "Pick Example Cardiovascular Alliance (ECA)" }).check();
+  await again.getByLabel("Shortlist", { exact: true }).selectOption({ label: "E2E RWD lung cancer" });
+  await again.getByRole("button", { name: "Add to shortlist" }).click();
+  await expect(page.getByTestId("sl-added")).toContainText("already on the shortlist");
+  // Ticking nothing says so and keeps the search.
+  await page.goto(overview);
+  await page.getByTestId("ov-shortlist-form").getByLabel("Shortlist", { exact: true }).selectOption("new");
+  await page.getByTestId("ov-shortlist-form").getByLabel("Name of a new shortlist").fill("E2E empty");
+  await page.getByTestId("ov-shortlist-form").getByRole("button", { name: "Add to shortlist" }).click();
+  await expect(page.getByTestId("ov-shortlist-form")).toContainText("Tick at least one institution.");
+  await expect(page.getByTestId("ov-headline")).toBeVisible();
+});
+
 test("admins load the EMA catalogue's own export; presenters do not see the upload", async ({ page }) => {
   await signIn(page);
   await page.goto("/sites?mode=rwd");

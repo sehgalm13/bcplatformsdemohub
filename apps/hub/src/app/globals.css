@@ -2132,3 +2132,5 @@ a.si-rwd-chip:hover { border-color: var(--bc-color-brand); }
 .ov-filter fieldset { border: 0; padding: 0; margin: 0; }
 .ov-filter legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 .ov-filter input[name="find"] { min-width: 220px; }
+.sl-by-source { min-width: 140px; }
+.sl-by-source li { white-space: nowrap; }
