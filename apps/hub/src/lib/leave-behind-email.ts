@@ -7,8 +7,10 @@
  * Built only from what the prospect page may show (`PublicAccountPage`, and `PublicReadiness` when
  * results are published): never meeting notes, internal fields or other prospects. The text was checked
  * with the account-page rules when the page was saved. Colours and the font stack come from the brand
- * tokens (an email cannot read the hub's CSS variables). No images and nothing that loads from a server,
- * so nothing tracks whether the email was opened.
+ * tokens (an email cannot read the hub's CSS variables). The logo travels inside the email (`logoSrc`: a
+ * data URI in the copied email, an inline attachment `cid:` in the Outlook draft), never loaded from a
+ * server: the free hub sleeps, and nothing may track whether the email was opened. Without it, the band
+ * says "BC Platforms" in text, which is also the image's alt text where a mail app hides pictures.
  */
 import tokens from "../../../../packages/tokens/tokens.json";
 import type { PublicAccountPage } from "./account-page";
@@ -51,7 +53,18 @@ export function emailSubject(page: Pick<PublicAccountPage, "prospect">): string 
   return `${page.prospect}: follow-up and next steps from BC Platforms`;
 }
 
-export function leaveBehindEmail(page: PublicAccountPage, readiness: PublicReadiness | null, link: EmailLink | null): LeaveBehindEmail {
+/** The white logo for the teal band: 1216 x 184 px, shown 26 px high. */
+export const LOGO_FILE = "bc-platforms-logo-white.png";
+export const LOGO_CID = "bc-platforms-logo";
+const LOGO_H = 26;
+const LOGO_W = Math.round((LOGO_H * 1216) / 184);
+
+export function leaveBehindEmail(
+  page: PublicAccountPage,
+  readiness: PublicReadiness | null,
+  link: EmailLink | null,
+  opts: { logoSrc?: string } = {},
+): LeaveBehindEmail {
   const subject = emailSubject(page);
   const p = (style: string, inner: string) => `<p style="margin:0 0 12px 0;${style}">${inner}</p>`;
   const h2 = (t: string) =>
@@ -122,7 +135,11 @@ export function leaveBehindEmail(page: PublicAccountPage, readiness: PublicReadi
 <body style="margin:0;padding:0;background:${C.surface};">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.surface}" style="background:${C.surface};"><tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:640px;border-collapse:separate;">
-<tr><td bgcolor="${C.brand}" style="background:${C.brand};padding:18px 28px;border-radius:8px 8px 0 0;border-bottom:3px solid ${C["brand-highlight"]};font-family:${FONT};font-size:18px;line-height:24px;font-weight:700;color:${C["brand-ink"]};">BC Platforms</td></tr>
+<tr><td bgcolor="${C.brand}" style="background:${C.brand};padding:18px 28px;border-radius:8px 8px 0 0;border-bottom:3px solid ${C["brand-highlight"]};font-family:${FONT};font-size:18px;line-height:24px;font-weight:700;color:${C["brand-ink"]};">${
+    opts.logoSrc
+      ? `<img src="${esc(opts.logoSrc)}" width="${LOGO_W}" height="${LOGO_H}" alt="BC Platforms" style="display:block;border:0;outline:none;width:${LOGO_W}px;height:${LOGO_H}px;font-family:${FONT};font-size:18px;line-height:${LOGO_H}px;font-weight:700;color:${C["brand-ink"]};">`
+      : "BC Platforms"
+  }</td></tr>
 <tr><td bgcolor="${C.paper}" style="background:${C.paper};padding:28px 28px 24px 28px;border:1px solid ${C["border-soft"]};border-top:0;">
 ${parts.join("\n")}
 </td></tr>
@@ -156,8 +173,30 @@ const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64").replace(/.{
  * An unsent draft (.eml): Outlook opens it as a new message with the formatted body, ready for the
  * recipients and Send. Both versions are included (multipart/alternative).
  */
-export function emlDraft(email: LeaveBehindEmail): string {
+export function emlDraft(email: LeaveBehindEmail, logo?: { png: Uint8Array }): string {
   const boundary = "bc-leave-behind-alternative";
+  const related = "bc-leave-behind-related";
+  // With the logo: the HTML part and the image travel together (multipart/related), the image as an
+  // inline attachment the HTML names by its Content-ID.
+  const htmlPart = logo
+    ? [
+        `Content-Type: multipart/related; boundary="${related}"`,
+        "",
+        `--${related}`,
+        "Content-Type: text/html; charset=utf-8",
+        "Content-Transfer-Encoding: base64",
+        "",
+        b64(email.html),
+        `--${related}`,
+        `Content-Type: image/png; name="${LOGO_FILE}"`,
+        "Content-Transfer-Encoding: base64",
+        `Content-ID: <${LOGO_CID}>`,
+        `Content-Disposition: inline; filename="${LOGO_FILE}"`,
+        "",
+        Buffer.from(logo.png).toString("base64").replace(/.{76}/g, "$&\r\n"),
+        `--${related}--`,
+      ]
+    : ["Content-Type: text/html; charset=utf-8", "Content-Transfer-Encoding: base64", "", b64(email.html)];
   return [
     `Subject: =?UTF-8?B?${Buffer.from(email.subject, "utf8").toString("base64")}?=`,
     "X-Unsent: 1",
@@ -170,10 +209,7 @@ export function emlDraft(email: LeaveBehindEmail): string {
     "",
     b64(email.text),
     `--${boundary}`,
-    "Content-Type: text/html; charset=utf-8",
-    "Content-Transfer-Encoding: base64",
-    "",
-    b64(email.html),
+    ...htmlPart,
     `--${boundary}--`,
     "",
   ].join("\r\n");

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PublicAccountPage } from "../src/lib/account-page";
-import { emlDraft, leaveBehindEmail, longDate } from "../src/lib/leave-behind-email";
+import { emlDraft, leaveBehindEmail, LOGO_CID, LOGO_FILE, longDate } from "../src/lib/leave-behind-email";
 import type { PublicReadiness } from "../src/lib/readiness";
 
 // Fictional content only.
@@ -73,4 +73,18 @@ test("the plain-text version and the Outlook draft hold the same content", () =>
   assert.ok(decoded.some((x) => x.includes("<h1") && x.includes("Open your private page")));
   assert.equal(longDate("2027-01-05"), "5 January 2027");
   assert.equal(longDate("end of January"), "end of January");
+});
+
+test("the logo travels inside the email: a data URI when copied, an inline attachment in the Outlook draft", () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+  const copied = leaveBehindEmail(page, null, link, { logoSrc: `data:image/png;base64,${Buffer.from(png).toString("base64")}` });
+  assert.match(copied.html, /<img src="data:image\/png;base64,iVBORwECAw==" width="172" height="26" alt="BC Platforms"/);
+  assert.doesNotMatch(copied.html, /<img[^>]+src="https?:/); // nothing loaded from a server
+  const draft = emlDraft(leaveBehindEmail(page, null, link, { logoSrc: `cid:${LOGO_CID}` }), { png });
+  assert.match(draft, /Content-Type: multipart\/related; boundary="bc-leave-behind-related"/);
+  assert.match(draft, new RegExp(`Content-ID: <${LOGO_CID}>\\r\\nContent-Disposition: inline; filename="${LOGO_FILE}"\\r\\n\\r\\niVBORwECAw==`));
+  const html = Buffer.from(draft.split("--bc-leave-behind-related\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n")[1].split("\r\n--")[0].replace(/\r\n/g, ""), "base64").toString("utf8");
+  assert.match(html, new RegExp(`<img src="cid:${LOGO_CID}"`));
+  // Without a logo the band names BC Platforms in text.
+  assert.match(leaveBehindEmail(page, null, link).html, /color:#ffffff;">BC Platforms<\/td>/);
 });

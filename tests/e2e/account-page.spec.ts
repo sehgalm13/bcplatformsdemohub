@@ -96,6 +96,7 @@ test.describe("account page editor", () => {
     await expect(preview.getByText("E2E next step")).toBeVisible();
     const previewHtml = await page.locator("iframe.email-preview").getAttribute("srcdoc");
     expect(previewHtml).not.toContain(f.sentinel);
+    expect(previewHtml).toContain('<img src="data:image/png;base64,'); // the logo travels inside the email
     expect(previewHtml).not.toContain("E2E Other Prospect");
 
     await page.getByRole("button", { name: "Create private link" }).click();
@@ -109,6 +110,7 @@ test.describe("account page editor", () => {
     expect(copied.html).toContain("E2E headline");
     expect(copied.html).toContain(`href="${url}"`);
     expect(copied.html).not.toContain(f.sentinel);
+    expect(copied.html).toContain('alt="BC Platforms"');
     expect(copied.text).toContain(`Your private page: ${url}`);
 
     const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("eml-link").click()]);
@@ -116,5 +118,6 @@ test.describe("account page editor", () => {
     const eml = (await (await download.createReadStream()).toArray()).join("");
     expect(eml).toContain("X-Unsent: 1");
     expect(eml).toContain("multipart/alternative");
+    expect(eml).toContain("Content-ID: <bc-platforms-logo>");
   });
 });
