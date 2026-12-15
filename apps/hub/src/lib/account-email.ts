@@ -4,15 +4,20 @@ import path from "node:path";
 import { findRepoRoot } from "@demo-hub/content";
 import { toPublicAccountPage } from "./account-page";
 import { db } from "./db";
-import { emlDraft, leaveBehindEmail, LOGO_CID, LOGO_FILE, type EmailLink, type LeaveBehindEmail } from "./leave-behind-email";
+import { BAND_COLOR, emlDraft, leaveBehindEmail, LOGO_CID, LOGO_FILE, type EmailLink, type LeaveBehindEmail } from "./leave-behind-email";
+import { flattenPng, hexRgb } from "./png-flatten";
 import { publicReadiness } from "./readiness";
 
 let logo: Buffer | null | undefined;
-/** The white logo from the brand folder (13 KB), read once; null if the file is missing (the band then says "BC Platforms"). */
+/**
+ * The white logo from the brand folder, drawn on the band's teal so nothing in it is transparent (Outlook
+ * fills transparent pixels of a pasted picture with white, which made the white logo a white box). Read
+ * once; null if the file is missing (the band then says "BC Platforms").
+ */
 function logoPng(): Buffer | null {
   if (logo === undefined) {
     try {
-      logo = readFileSync(path.join(/*turbopackIgnore: true*/ findRepoRoot(), "packages", "tokens", "brand", LOGO_FILE));
+      logo = flattenPng(readFileSync(path.join(/*turbopackIgnore: true*/ findRepoRoot(), "packages", "tokens", "brand", LOGO_FILE)), hexRgb(BAND_COLOR));
     } catch {
       logo = null;
     }

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PublicAccountPage } from "../src/lib/account-page";
+import { deflateSync, inflateSync } from "node:zlib";
 import { emlDraft, leaveBehindEmail, LOGO_CID, LOGO_FILE, longDate } from "../src/lib/leave-behind-email";
+import { flattenPng, hexRgb } from "../src/lib/png-flatten";
 import type { PublicReadiness } from "../src/lib/readiness";
 
 // Fictional content only.
@@ -33,12 +35,12 @@ test("the email carries the leave-behind's fields, escaped, in an email-safe lay
   const e = leaveBehindEmail(page, null, link);
   assert.equal(e.subject, "Example Pharma <Oncology> (fictional): follow-up and next steps from BC Platforms");
   assert.match(e.html, /Prepared for Example Pharma &lt;Oncology&gt; \(fictional\)/);
-  assert.match(e.html, /A scoped feasibility study for first-line NSCLC<\/h1>/);
+  assert.match(e.html, /A scoped feasibility study for first-line NSCLC<\/span><\/h1>/);
   // Paragraphs from blank lines, line breaks kept, "&" escaped.
-  assert.match(e.html, /Thank you for the discussion\.<br>We agreed on three points\.<\/p>/);
-  assert.match(e.html, /a scoped study &amp; a review in January\.<\/p>/);
-  assert.match(e.html, /What we covered<\/h2>/);
-  assert.match(e.html, /Share the protocol synopsis<\/td>.*Example Pharma<\/td>.*2027-01-15<\/td>/s);
+  assert.match(e.html, /Thank you for the discussion\.<br>We agreed on three points\.<\/span><\/p>/);
+  assert.match(e.html, /a scoped study &amp; a review in January\.<\/span><\/p>/);
+  assert.match(e.html, /What we covered<\/span><\/h2>/);
+  assert.match(e.html, /Share the protocol synopsis<\/span><\/td>.*Example Pharma<\/span><\/td>.*2027-01-15<\/span><\/td>/s);
   assert.match(e.html, /href="https:\/\/hub\.example\/a\/abc_DEF-123"/);
   assert.match(e.html, /expires on 15 March 2027/);
   // Email-safe: tables and inline styles, the brand teal from the tokens, no stylesheet, script or image.
@@ -50,10 +52,10 @@ test("without a link there is no button; with published readiness results the sc
   const e = leaveBehindEmail(page, readiness, null);
   assert.doesNotMatch(e.html, /Open your private page/);
   assert.doesNotMatch(e.html, /What we covered/);
-  assert.match(e.html, /EHDS Readiness Assessment results<\/h2>/);
+  assert.match(e.html, /EHDS Readiness Assessment results<\/span><\/h2>/);
   assert.match(e.html, /EHDS readiness: <strong>2\.4<\/strong> of 5/);
   assert.match(e.html, /AI readiness \(complimentary\): <strong>not scored<\/strong>/);
-  assert.match(e.html, /Data governance<\/td>/);
+  assert.match(e.html, /Data governance<\/span><\/td>/);
   assert.doesNotMatch(e.html, /AI literacy|Long summary kept off/); // EHDS domains only; summaries stay on the page
   assert.match(e.html, /Not legal advice and not a certification\./);
 });
@@ -87,4 +89,31 @@ test("the logo travels inside the email: a data URI when copied, an inline attac
   assert.match(html, new RegExp(`<img src="cid:${LOGO_CID}"`));
   // Without a logo the band names BC Platforms in text.
   assert.match(leaveBehindEmail(page, null, link).html, /color:#ffffff;">BC Platforms<\/td>/);
+});
+
+test("text styles are repeated on an inner span, so a mail editor that resets headings keeps them", () => {
+  const html = leaveBehindEmail(page, null, link).html;
+  assert.match(html, /<h1 style="[^"]*font-size:24px[^"]*"><span style="[^"]*font-size:24px;line-height:31px;font-weight:700;color:#15233b;">A scoped/);
+  assert.match(html, /<p style="margin:0 0 6px 0;[^"]*"><span style="[^"]*font-size:13px[^"]*">Prepared for Example Pharma/);
+  assert.doesNotMatch(html, /text-transform|letter-spacing/);
+});
+
+test("the logo is drawn on the band's teal, so no pixel is transparent", () => {
+  // A 2 x 1 RGBA image: one opaque white pixel, one fully transparent pixel.
+  const raw = Buffer.from([0, 255, 255, 255, 255, 0, 0, 0, 0]);
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    return Buffer.concat([len, Buffer.from(type, "ascii"), data, Buffer.alloc(4)]); // CRC not checked by the reader
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(2, 0);
+  ihdr.writeUInt32BE(1, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+  const out = flattenPng(png, hexRgb("#005770"));
+  const idat = out.subarray(33 + 8, out.length - 12 - 4);
+  assert.equal(out[33 - 4 - 13 + 9], 2); // colour type RGB: no alpha channel
+  assert.deepEqual([...inflateSync(idat)], [0, 255, 255, 255, 0, 87, 112]);
 });

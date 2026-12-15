@@ -17,6 +17,8 @@ import type { PublicAccountPage } from "./account-page";
 import type { PublicReadiness } from "./readiness";
 
 const C = tokens.color;
+/** The teal of the email's top band: the logo is drawn on it (Outlook fills transparent pixels with white). */
+export const BAND_COLOR = tokens.color.brand;
 const FONT = tokens.font.sans.replace(/"/g, "'");
 
 export interface LeaveBehindEmail {
@@ -66,28 +68,40 @@ export function leaveBehindEmail(
   opts: { logoSrc?: string } = {},
 ): LeaveBehindEmail {
   const subject = emailSubject(page);
-  const p = (style: string, inner: string) => `<p style="margin:0 0 12px 0;${style}">${inner}</p>`;
-  const h2 = (t: string) =>
-    `<h2 style="margin:28px 0 12px 0;font-family:${FONT};font-size:17px;line-height:24px;font-weight:700;color:${C.brand};">${esc(t)}</h2>`;
-  const th = (t: string, w = "") =>
-    `<th align="left" style="${w}padding:8px 10px;background:${C["brand-50"]};border-bottom:1px solid ${C["brand-100"]};font-family:${FONT};font-size:13px;line-height:18px;font-weight:700;color:${C["brand-700"]};">${esc(t)}</th>`;
-  const td = (t: string, extra = "") =>
-    `<td valign="top" style="padding:9px 10px;border-bottom:1px solid ${C["border-soft"]};font-family:${FONT};font-size:14px;line-height:20px;color:${C.ink};${extra}">${t}</td>`;
+  // Every text style is given twice: on the block (paragraph, heading, cell) and again on a span inside it.
+  // Mail editors reset some block styles when an email is pasted (Outlook dropped the headline's size and
+  // colour); the span keeps them. No text-transform or letter-spacing, which editors drop.
+  const font = (size: number, line: number, color: string, weight = 400) => `font-family:${FONT};font-size:${size}px;line-height:${line}px;font-weight:${weight};color:${color};`;
+  const sp = (style: string, inner: string) => `<span style="${style}">${inner}</span>`;
+  const BODY = font(15, 23, C.ink);
+  const p = (style: string, inner: string, margin = "margin:0 0 12px 0;") => `<p style="${margin}${style}">${sp(style, inner)}</p>`;
+  const h2 = (t: string) => {
+    const f = font(17, 24, C.brand, 700);
+    return `<h2 style="margin:28px 0 12px 0;${f}">${sp(f, esc(t))}</h2>`;
+  };
+  const th = (t: string, w = "") => {
+    const f = font(13, 18, C["brand-700"], 700);
+    return `<th align="left" style="${w}padding:8px 10px;background:${C["brand-50"]};border-bottom:1px solid ${C["brand-100"]};${f}">${sp(f, esc(t))}</th>`;
+  };
+  const td = (t: string, extra = "") => {
+    const f = font(14, 20, C.ink);
+    return `<td valign="top" style="padding:9px 10px;border-bottom:1px solid ${C["border-soft"]};${f}${extra}">${sp(f, t)}</td>`;
+  };
   const table = (head: string, rows: string) =>
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;border:1px solid ${C["border-soft"]};"><tr>${head}</tr>${rows}</table>`;
 
   const parts: string[] = [];
   parts.push(
-    `<p style="margin:0 0 6px 0;font-family:${FONT};font-size:12px;line-height:16px;letter-spacing:0.06em;text-transform:uppercase;font-weight:700;color:${C.muted};">Prepared for ${esc(page.prospect)}</p>`,
-    `<h1 style="margin:0 0 18px 0;font-family:${FONT};font-size:24px;line-height:31px;font-weight:700;color:${C.ink};">${esc(page.headline)}</h1>`,
-    ...paragraphs(page.summary).map((x) => p(`font-family:${FONT};font-size:15px;line-height:23px;color:${C.ink};`, esc(x).replace(/\r?\n/g, "<br>"))),
+    p(font(13, 18, C.muted, 600), `Prepared for ${esc(page.prospect)}`, "margin:0 0 6px 0;"),
+    `<h1 style="margin:0 0 18px 0;${font(24, 31, C.ink, 700)}">${sp(font(24, 31, C.ink, 700), esc(page.headline))}</h1>`,
+    ...paragraphs(page.summary).map((x) => p(BODY, esc(x).replace(/\r?\n/g, "<br>"))),
   );
 
   if (readiness) {
     parts.push(h2(readiness.title));
     parts.push(
       p(
-        `font-family:${FONT};font-size:14px;line-height:21px;color:${C.ink};`,
+        font(14, 21, C.ink),
         `EHDS readiness: <strong>${score(readiness.ehdsScore)}</strong> of 5 &nbsp;·&nbsp; AI readiness (complimentary): <strong>${score(readiness.aiScore)}</strong> of 5 <span style="color:${C.muted};">(averages; 1 to 5 maturity scale)</span>`,
       ),
     );
@@ -98,7 +112,7 @@ export function leaveBehindEmail(
     if (rows) parts.push(table(th("Domain") + th("Score", "width:80px;") + th("Target", "width:70px;"), rows));
     parts.push(
       p(
-        `margin-top:10px;font-family:${FONT};font-size:13px;line-height:19px;color:${C.muted};`,
+        font(13, 19, C.muted),
         `${link ? "The summaries for each domain and the roadmap are on your private page." : "The summaries for each domain and the roadmap are in the full results."} Not legal advice and not a certification.`,
       ),
     );
@@ -106,7 +120,7 @@ export function leaveBehindEmail(
     parts.push(h2("What we covered"));
     parts.push(
       `<ul style="margin:0 0 4px 0;padding:0 0 0 20px;">${page.covered
-        .map((c) => `<li style="margin:0 0 6px 0;font-family:${FONT};font-size:15px;line-height:22px;color:${C.ink};">${esc(c)}</li>`)
+        .map((c) => `<li style="margin:0 0 6px 0;${font(15, 22, C.ink)}">${sp(font(15, 22, C.ink), esc(c))}</li>`)
         .join("")}</ul>`,
     );
   }
@@ -123,9 +137,9 @@ export function leaveBehindEmail(
 
   if (link) {
     parts.push(
-      `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 8px 0;"><tr><td bgcolor="${C.brand}" style="border-radius:6px;background:${C.brand};"><a href="${esc(link.url)}" target="_blank" style="display:inline-block;padding:12px 22px;font-family:${FONT};font-size:15px;line-height:20px;font-weight:700;color:${C["brand-ink"]};text-decoration:none;border-radius:6px;">Open your private page</a></td></tr></table>`,
+      `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 8px 0;"><tr><td bgcolor="${C.brand}" style="border-radius:6px;background:${C.brand};"><a href="${esc(link.url)}" target="_blank" style="display:inline-block;padding:12px 22px;${font(15, 20, C["brand-ink"], 700)}text-decoration:none;border-radius:6px;">${sp(`${font(15, 20, C["brand-ink"], 700)}text-decoration:none;`, "Open your private page")}</a></td></tr></table>`,
       p(
-        `font-family:${FONT};font-size:13px;line-height:19px;color:${C.muted};`,
+        font(13, 19, C.muted),
         `The page stays up to date with the latest version of this summary. The link is personal to your team and expires on ${esc(longDate(link.expiresAt))}.`,
       ),
     );
@@ -143,7 +157,7 @@ export function leaveBehindEmail(
 <tr><td bgcolor="${C.paper}" style="background:${C.paper};padding:28px 28px 24px 28px;border:1px solid ${C["border-soft"]};border-top:0;">
 ${parts.join("\n")}
 </td></tr>
-<tr><td style="padding:16px 28px;font-family:${FONT};font-size:12px;line-height:18px;color:${C.muted};">Prepared by BC Platforms for ${esc(page.prospect)}. This summary is meant for your team; please do not forward it outside your organisation.</td></tr>
+<tr><td style="padding:16px 28px;${font(12, 18, C.muted)}">${sp(font(12, 18, C.muted), `Prepared by BC Platforms for ${esc(page.prospect)}. This summary is meant for your team; please do not forward it outside your organisation.`)}</td></tr>
 </table>
 </td></tr></table>
 </body></html>`;
