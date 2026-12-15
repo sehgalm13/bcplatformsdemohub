@@ -13,6 +13,8 @@ import { conditionIcd } from "@/lib/site-intel-model";
 import { hdhCsv, HdhQueryError, parseHdhQuery, frenchTerms } from "@/lib/hdhfr-model";
 import { ehdenCsv, EhdenQueryError, parseEhdenQuery } from "@/lib/ehden-model";
 import { ERN_SOURCE_LINE, searchErn } from "@/lib/ern";
+import { HRI_SOURCE_LINE, searchHri } from "@/lib/hri";
+import { dutchTerms, hriCsv, HriQueryError, parseHriQuery } from "@/lib/hri-model";
 import { ernCsv, ErnQueryError, parseErnQuery } from "@/lib/ern-model";
 import { ERDRI_SOURCE_LINE, searchErdri } from "@/lib/erdri";
 import { erdriCsv, ErdriQueryError, parseErdriQuery } from "@/lib/erdri-model";
@@ -27,7 +29,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const sp: Record<string, string[]> = {};
   for (const [k, v] of url.searchParams) (sp[k] ??= []).push(v);
-  if (sp.mode?.[0] === "rwd") return sp.cat?.[0] === "ern" ? ernExport(sp) : sp.cat?.[0] === "erdri" ? erdriExport(sp) : sp.cat?.[0] === "hdruk" ? hdrExport(sp) : sp.cat?.[0] === "ehden" ? ehdenExport(sp) : sp.cat?.[0] === "hdhfr" ? hdhExport(sp) : sp.cat?.[0] === "bbmri" ? bbmriExport(sp) : sp.view?.[0] === "studies" ? studiesExport(sp) : rwdExport(sp);
+  if (sp.mode?.[0] === "rwd") return sp.cat?.[0] === "hri" ? hriExport(sp) : sp.cat?.[0] === "ern" ? ernExport(sp) : sp.cat?.[0] === "erdri" ? erdriExport(sp) : sp.cat?.[0] === "hdruk" ? hdrExport(sp) : sp.cat?.[0] === "ehden" ? ehdenExport(sp) : sp.cat?.[0] === "hdhfr" ? hdhExport(sp) : sp.cat?.[0] === "bbmri" ? bbmriExport(sp) : sp.view?.[0] === "studies" ? studiesExport(sp) : rwdExport(sp);
   try {
     const q = parseSiteQuery(sp);
     if (!q) return new Response("A condition is required", { status: 400 });
@@ -335,6 +337,37 @@ async function erdriExport(sp: Record<string, string[]>): Promise<Response> {
     });
   } catch (e) {
     if (e instanceof ErdriQueryError) return new Response(e.message, { status: 400 });
+    throw e;
+  }
+}
+
+/** The Health-RI catalogue's datasets as CSV (people named as publishers are never included). */
+async function hriExport(sp: Record<string, string[]>): Promise<Response> {
+  try {
+    const q = parseHriQuery(sp);
+    const f = await searchHri(q);
+    if (!f.readAt) return new Response(f.error ?? "The Health-RI catalogue has not been read yet", { status: 503 });
+    const nl = q.condition ? dutchTerms(q.condition) : [];
+    const query = [
+      q.condition ? `condition: ${q.condition}` : "any condition",
+      nl.length ? `also in Dutch: ${nl.map((t) => t.join(" ")).join(", ")}` : "",
+      q.description ? "" : "description matches left out",
+      q.minIndividuals !== null ? `at least ${q.minIndividuals} individuals` : "",
+      q.access.length ? `access: ${q.access.join(", ")}` : "",
+      q.holder ? `holder: ${q.holder}` : "",
+    ]
+      .filter(Boolean)
+      .join("; ");
+    const slug = q.condition.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    return new Response("\ufeff" + hriCsv(f.rows, { query, source: HRI_SOURCE_LINE(f.readAt, f.fixture) }), {
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="health-ri-datasets-${slug || "all"}.csv"`,
+        "cache-control": "private, no-store",
+      },
+    });
+  } catch (e) {
+    if (e instanceof HriQueryError) return new Response(e.message, { status: 400 });
     throw e;
   }
 }

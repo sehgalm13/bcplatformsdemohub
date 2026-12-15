@@ -542,6 +542,49 @@ test("ERDRI: rare disease registries by Orphanet disease, holders and people nev
   await expect(page.getByTestId("erdri-count")).toHaveText("1");
 });
 
+test("Health-RI catalogue: Dutch spellings, organisations only, people named as publishers never shown", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites?mode=rwd&condition=lung+cancer");
+  await page.getByTestId("rwd-catalogues").getByRole("link", { name: /Health-RI catalogue/ }).click();
+  await page.waitForURL(/cat=hri/);
+  await expect(page.getByTestId("hri-data-note")).toContainText("read on 15 December 2026 (4 datasets)");
+  await page.getByRole("button", { name: "Find datasets" }).click();
+  await expect(page.getByTestId("hri-dutch")).toContainText('"longkanker"');
+  // Named in the title, named by the Dutch spelling, then the description-only match.
+  await expect(page.getByTestId("hri-count")).toHaveText("3");
+  await expect(page.getByTestId("hri-named-count")).toHaveText("2");
+  const rows = page.getByTestId("hri-row");
+  await expect(rows.first()).toContainText("Beispielstadt lung cancer cohort (fictional)");
+  await expect(rows.first().getByTestId("hri-ror")).toContainText("University Hospital Beispielstadt (fictional)");
+  await expect(rows.first().getByTestId("hri-pop-cell")).toHaveText("4,200");
+  await expect(rows.nth(1)).toContainText("Voorbeeldcohort longkanker (fictief)");
+  await expect(rows.nth(1)).toContainText("Example Cardiovascular Alliance (ECA)");
+  await expect(rows.nth(2).getByTestId("hri-match")).toHaveText("In description");
+  await expect(rows.nth(2).getByTestId("hri-no-holder")).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/Jan Voorbeeld|Anna de Vries|example\.org|personen/);
+  await expect(page.getByTestId("hri-attribution")).toContainText("Health-RI, national health data catalogue of the Netherlands");
+  await expect(rows.first().getByRole("link", { name: /Beispielstadt lung cancer cohort/ })).toHaveAttribute("href", "https://catalogus.healthdata.nl/datasets/22222222-aaaa-4bbb-8ccc-000000000001");
+  // Filters: description matches left out; access rights.
+  await page.goto("/sites?mode=rwd&cat=hri&go=1&condition=lung+cancer&desc=0");
+  await expect(page.getByTestId("hri-count")).toHaveText("2");
+  await page.goto("/sites?mode=rwd&cat=hri&go=1&access=Public");
+  await expect(page.getByTestId("hri-count")).toHaveText("1");
+  await expect(page.locator("main")).not.toContainText("Anna de Vries");
+  const csv = await (await page.request.get("/sites/export?mode=rwd&cat=hri&condition=lung+cancer")).text();
+  expect(csv).toContain("Source: Health-RI, national health data catalogue of the Netherlands");
+  expect(csv).toContain("also in Dutch: longkanker");
+  expect(csv).toContain("Not named (a person is listed)");
+  expect(csv).not.toMatch(/Jan Voorbeeld|Anna de Vries|example\.org|personen/);
+  // Registry mode links an institution to its datasets in the catalogue.
+  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&status=any");
+  const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
+  await expect(uni.getByTestId("si-hri-xref")).toContainText("holds 1 dataset in the Health-RI catalogue");
+  await uni.getByTestId("si-hri-xref").getByRole("link").click();
+  await page.waitForURL(/cat=hri.*holder=n%3Auniversitaetsklinikum-beispielstadt-fictional/);
+  await expect(page.getByTestId("hri-holder-note")).toBeVisible();
+  await expect(page.getByTestId("hri-count")).toHaveText("1");
+});
+
 test("admins load the EMA catalogue's own export; presenters do not see the upload", async ({ page }) => {
   await signIn(page);
   await page.goto("/sites?mode=rwd");

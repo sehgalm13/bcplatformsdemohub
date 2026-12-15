@@ -20,6 +20,7 @@ import { EhdenBadge } from "./EhdenBadge";
 import { ErnBadge } from "./ErnBadge";
 import { ernMembersByRor } from "@/lib/ern";
 import { erdriHoldersByRor } from "@/lib/erdri";
+import { hriHoldersByRor } from "@/lib/hri";
 import type { ErnBadgeInfo } from "@/lib/ern-model";
 import { getContent } from "@/lib/content";
 import { currentPresenter, requirePresenter } from "@/lib/session";
@@ -102,7 +103,7 @@ function Band() {
     >
       <p>
         Candidate sites for an RWE study: institutions that have run studies on a condition (ClinicalTrials.gov, the EU Clinical Trials Information System
-        (CTIS), ISRCTN and DRKS), or real-world data sources and their holders (the HMA-EMA catalogue, the HDR UK Innovation Gateway, the French national health data catalogue, the BBMRI-ERIC biobank Directory, ERDRI's rare disease registries, the European Reference Networks' member hospitals and EHDEN's data partners). Real public data: not synthetic, not the BC
+        (CTIS), ISRCTN and DRKS), or real-world data sources and their holders (the HMA-EMA catalogue, the HDR UK Innovation Gateway, the French national health data catalogue, the Dutch Health-RI catalogue, the BBMRI-ERIC biobank Directory, ERDRI's rare disease registries, the European Reference Networks' member hospitals and EHDEN's data partners). Real public data: not synthetic, not the BC
         Platforms partner network. Internal use only: keep it off slides and account pages.
       </p>
     </PageBand>
@@ -149,6 +150,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   const emaStudies = result ? await emaStudiesByRor() : new Map<string, { key: string; n: number }>();
   const ern = result ? await ernMembersByRor() : new Map<string, ErnBadgeInfo>();
   const erdri = result ? await erdriHoldersByRor() : new Map<string, { holderId: string; names: string[] }>();
+  const hri = result ? await hriHoldersByRor() : new Map<string, { holderId: string; names: string[] }>();
   const shortlists = q ? await db.siteShortlist.findMany({ orderBy: { updatedAt: "desc" }, select: { id: true, name: true }, take: 50 }) : [];
   const onShortlists = new Map<string, { id: string; name: string }[]>();
   if (result) {
@@ -293,6 +295,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           bbmri={bbmri}
           ern={ern}
           erdri={erdri}
+          hri={hri}
           emaStudies={emaStudies}
         />
       )}
@@ -332,6 +335,7 @@ function Results({
   bbmri,
   ern,
   erdri,
+  hri,
   emaStudies,
 }: {
   q: SiteQuery;
@@ -353,6 +357,7 @@ function Results({
   bbmri: Map<string, { biobankId: string; names: string[] }>;
   ern: Map<string, ErnBadgeInfo>;
   erdri: Map<string, { holderId: string; names: string[] }>;
+  hri: Map<string, { holderId: string; names: string[] }>;
   emaStudies: Map<string, { key: string; n: number }>;
 }) {
   const sites = sortSites(r.sites, sort);
@@ -713,6 +718,14 @@ function Results({
                                 holds {hdhHolders.get(s.ror.id)!.names.length} {hdhHolders.get(s.ror.id)!.names.length === 1 ? "dataset" : "datasets"} in the French national catalogue
                               </Link>{" "}
                               ({hdhHolders.get(s.ror.id)!.names.slice(0, 3).join("; ")})
+                            </span>
+                          )}
+                          {s.ror && hri.get(s.ror.id) && (
+                            <span className="si-place" data-testid="si-hri-xref">
+                              RWD:{" "}
+                              <Link href={`/sites?${withParams({ mode: "rwd", cat: "hri", go: "1", holder: hri.get(s.ror.id)!.holderId }, {})}`}>
+                                holds {hri.get(s.ror.id)!.names.length} {hri.get(s.ror.id)!.names.length === 1 ? "dataset" : "datasets"} in the Health-RI catalogue
+                              </Link>
                             </span>
                           )}
                           {s.ror && hdrHolders.get(s.ror.id) && (

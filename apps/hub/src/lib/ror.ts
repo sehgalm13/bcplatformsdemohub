@@ -71,6 +71,13 @@ async function byId(id: string): Promise<RorMatch | null> {
 }
 const idCache = new Map<string, { at: number; match: RorMatch }>();
 
+/** One ROR organisation by its ID ("https://ror.org/0abc12345" or "0abc12345"), within the rate guard; null when the guard says wait. */
+export async function rorById(id: string): Promise<RorMatch | null> {
+  const bare = id.replace(/^https?:\/\/ror\.org\//, "");
+  if (!/^0[a-z0-9]{8}$/i.test(bare)) return null;
+  return byId(bare);
+}
+
 export async function withRor(r: SiteResult, recentFrom: number): Promise<{ result: SiteResult; ror: RorInfo }> {
   // Rows from the alias list are never matched by name: they take the list's ROR id, or none.
   const listed = r.sites.filter((s) => s.alias?.ror);

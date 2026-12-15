@@ -2476,5 +2476,94 @@
     "score": 1
    }
   }
+ },
+ "hri": {
+  "_note": "Fictional rows in the shape of the Health-RI discovery API's search results. People named as publishers (Jan Voorbeeld, Anna de Vries) and emails must never appear.",
+  "readAt": "2026-12-15T09:00:00.000Z",
+  "results": [
+   {
+    "id": "22222222-aaaa-4bbb-8ccc-000000000001",
+    "title": "Beispielstadt lung cancer cohort (fictional)",
+    "description": "Patients with lung cancer. Contact jan.voorbeeld@example.org",
+    "keywords": [
+     "Lung cancer",
+     "Cohort"
+    ],
+    "publishers": [
+     {
+      "name": "Universitätsklinikum Beispielstadt (fictional)",
+      "url": "https://www.uk-beispielstadt.example/",
+      "identifier": [
+       "https://ror.org/0example1"
+      ],
+      "email": "research@example.org"
+     }
+    ],
+    "accessRights": {
+     "label": "Restricted"
+    },
+    "numberOfUniqueIndividuals": 4200,
+    "temporalCoverageStart": "2012-01-01T00:00:00Z",
+    "modifiedAt": "2026-11-01T00:00:00Z"
+   },
+   {
+    "id": "22222222-aaaa-4bbb-8ccc-000000000002",
+    "title": "Voorbeeldcohort longkanker (fictief)",
+    "description": "Alleen in het Nederlands.",
+    "keywords": [],
+    "publishers": [
+     {
+      "name": "Example Cardiovascular Alliance (ECA)",
+      "url": "https://eca.example/",
+      "identifier": [
+       "https://metadatacenter.org/use"
+      ]
+     }
+    ],
+    "numberOfUniqueIndividuals": 800
+   },
+   {
+    "id": "22222222-aaaa-4bbb-8ccc-000000000003",
+    "title": "COVID-19 project registered by a researcher (fictional)",
+    "description": "Mentions lung cancer in passing.",
+    "publishers": [
+     {
+      "name": "Jan Voorbeeld",
+      "url": "https://www.uk-beispielstadt.example/personen/jan-voorbeeld",
+      "identifier": [
+       "https://metadatacenter.org/use"
+      ],
+      "email": "jan.voorbeeld@example.org"
+     }
+    ],
+    "accessRights": {
+     "label": "Non-Public"
+    }
+   },
+   {
+    "id": "22222222-aaaa-4bbb-8ccc-000000000004",
+    "title": "Diabetes follow-up study (fictional)",
+    "publishers": [
+     {
+      "name": "Anna de Vries",
+      "identifier": [
+       "https://orcid.org/0000-0000-0000-0000"
+      ]
+     }
+    ],
+    "accessRights": {
+     "label": "Public"
+    },
+    "numberOfUniqueIndividuals": 150
+   }
+  ],
+  "ror": {
+   "n:universitaetsklinikum-beispielstadt-fictional": {
+    "id": "https://ror.org/0example01",
+    "name": "University Hospital Beispielstadt (fictional)",
+    "city": "Beispielstadt",
+    "score": 1
+   }
+  }
  }
 }

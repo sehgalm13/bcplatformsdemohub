@@ -8,6 +8,7 @@ import { HdhMode } from "./HdhMode";
 import { BbmriMode } from "./BbmriMode";
 import { ErnMode } from "./ErnMode";
 import { ErdriMode } from "./ErdriMode";
+import { HriMode } from "./HriMode";
 import { EmaStudiesMode, STUDIES_EXPORT_URL } from "./EmaStudiesMode";
 import { emaStudiesByDataSource, searchEmaStudies } from "@/lib/ema-studies";
 import { nameKey, parseStudyQuery } from "@/lib/ema-studies-model";
@@ -37,7 +38,7 @@ function withParams(base: Params, change: Params): string {
 const EXPORT_URL = "https://catalogues.ema.europa.eu/search?f%5B0%5D=content_type%3Adarwin_data_source&f%5B1%5D=data_source_domain%3Ahuman&clean_compare=1";
 
 /** The catalogues of real-world data sources, searched one at a time (their fields differ). */
-function CatalogueTabs({ sp, cat }: { sp: Params; cat: "ema" | "hdruk" | "ehden" | "hdhfr" | "bbmri" | "erdri" | "ern" }) {
+function CatalogueTabs({ sp, cat }: { sp: Params; cat: "ema" | "hdruk" | "ehden" | "hdhfr" | "bbmri" | "erdri" | "ern" | "hri" }) {
   const keep: Params = { mode: "rwd", condition: sp.condition };
   return (
     <nav className="si-views" aria-label="Which catalogue" data-testid="rwd-catalogues">
@@ -49,6 +50,9 @@ function CatalogueTabs({ sp, cat }: { sp: Params; cat: "ema" | "hdruk" | "ehden"
       </Link>
       <Link href={`/sites?${withParams(keep, { cat: "hdhfr" })}`} className={cat === "hdhfr" ? "active" : ""} aria-current={cat === "hdhfr" ? "page" : undefined}>
         French national catalogue <span className="muted small">(Health Data Hub)</span>
+      </Link>
+      <Link href={`/sites?${withParams(keep, { cat: "hri" })}`} className={cat === "hri" ? "active" : ""} aria-current={cat === "hri" ? "page" : undefined}>
+        Health-RI catalogue <span className="muted small">(Netherlands)</span>
       </Link>
       <Link href={`/sites?${withParams(keep, { cat: "bbmri" })}`} className={cat === "bbmri" ? "active" : ""} aria-current={cat === "bbmri" ? "page" : undefined}>
         BBMRI-ERIC Directory <span className="muted small">(biobanks)</span>
@@ -67,6 +71,13 @@ function CatalogueTabs({ sp, cat }: { sp: Params; cat: "ema" | "hdruk" | "ehden"
 }
 
 export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditions: string[]; isAdmin: boolean }) {
+  if (sp.cat === "hri")
+    return (
+      <>
+        <CatalogueTabs sp={sp} cat="hri" />
+        <HriMode sp={sp} conditions={conditions} />
+      </>
+    );
   if (sp.cat === "ern")
     return (
       <>
