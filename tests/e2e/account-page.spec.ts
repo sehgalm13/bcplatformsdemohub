@@ -83,4 +83,38 @@ test.describe("account page editor", () => {
     await expect(prospect.getByTestId("link-unavailable")).toBeVisible();
     await prospect.close();
   });
+
+  test("sends the leave-behind as a formatted email from the presenter's own mail app", async ({ page, context }) => {
+    const f = fixtures();
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await signIn(page);
+    await page.goto(`/accounts/${f.accountId}`);
+    // The preview shows the saved leave-behind as the client will receive it, and nothing internal.
+    await expect(page.getByTestId("email-subject")).toHaveText("E2E Fictional Pharma: follow-up and next steps from BC Platforms");
+    const preview = page.frameLocator("iframe.email-preview");
+    await expect(preview.locator("h1")).toHaveText("E2E headline");
+    await expect(preview.getByText("E2E next step")).toBeVisible();
+    const previewHtml = await page.locator("iframe.email-preview").getAttribute("srcdoc");
+    expect(previewHtml).not.toContain(f.sentinel);
+    expect(previewHtml).not.toContain("E2E Other Prospect");
+
+    await page.getByRole("button", { name: "Create private link" }).click();
+    const url = (await page.getByTestId("new-link").locator(".link-box").innerText()).trim();
+    await page.getByTestId("email-link").click();
+    await expect(page.getByTestId("email-copied")).toBeVisible();
+    const copied = await page.evaluate(async () => {
+      const [item] = await navigator.clipboard.read();
+      return { html: await (await item.getType("text/html")).text(), text: await (await item.getType("text/plain")).text() };
+    });
+    expect(copied.html).toContain("E2E headline");
+    expect(copied.html).toContain(`href="${url}"`);
+    expect(copied.html).not.toContain(f.sentinel);
+    expect(copied.text).toContain(`Your private page: ${url}`);
+
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("eml-link").click()]);
+    expect(download.suggestedFilename()).toBe("follow-up-email.eml");
+    const eml = (await (await download.createReadStream()).toArray()).join("");
+    expect(eml).toContain("X-Unsent: 1");
+    expect(eml).toContain("multipart/alternative");
+  });
 });

@@ -2165,3 +2165,7 @@ html[data-navigating], html[data-navigating] * { cursor: progress; }
 .si-form fieldset { min-inline-size: 0; }
 .si-row select, .si-row input:not([type="checkbox"]):not([type="radio"]) { width: 100%; max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 .si-types, .si-form .chips { align-content: flex-start; }
+
+/* Account page: preview of the leave-behind email (rendered as the mail app will show it). */
+.email-preview { display: block; width: 100%; max-width: 720px; height: 640px; margin-top: var(--bc-space-2); border: 1px solid var(--bc-color-border-soft); border-radius: var(--bc-radius-md); background: var(--bc-color-surface); }
+.ok-text { color: var(--bc-color-brand-700); }

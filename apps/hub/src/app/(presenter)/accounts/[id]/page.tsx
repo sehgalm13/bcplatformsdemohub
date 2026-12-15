@@ -7,6 +7,8 @@ import { requirePresenter } from "@/lib/session";
 import { z } from "zod";
 import { addMeetingNote, revokeAccessLink } from "../actions";
 import { LinkCreator } from "./LinkCreator";
+import { accountPageEmail } from "@/lib/account-email";
+import { linkTtlDays } from "@/lib/tokens";
 import { PageEditor } from "./PageEditor";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +43,9 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
   const { storylines } = content;
   const page = account.pages[0] ?? null;
   const steps = page ? z.array(NextStepSchema).safeParse(page.nextSteps) : null;
+  // What the client receives with "Send by email": the button stands for the private link created below.
+  const previewExpiry = new Date(Date.now() + linkTtlDays() * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const preview = page ? await accountPageEmail(page.id, { url: "#private-link", expiresAt: previewExpiry }) : null;
 
   return (
     <>
@@ -77,6 +82,21 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
           }
         />
       </div>
+
+      {preview && (
+        <div className="card" data-testid="email-preview">
+          <h2>Email to the client</h2>
+          <p className="muted small">
+            This is the email &quot;Send by email&quot; prepares when you create a private link below: the saved leave-behind, formatted for mail apps, with a
+            button to the private page. Subject: <strong data-testid="email-subject">{preview.subject}</strong>. You send it from your own mailbox; the hub
+            sends nothing. Save the page first to see changes here.
+          </p>
+          <details open>
+            <summary className="small">Preview</summary>
+            <iframe className="email-preview" title="Email preview" sandbox="" srcDoc={preview.html} />
+          </details>
+        </div>
+      )}
 
       {page?.engagementId && (
         <div className="card" data-testid="published-readiness">

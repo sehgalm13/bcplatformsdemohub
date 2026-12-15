@@ -9,6 +9,7 @@ import { getContent } from "@/lib/content";
 import { db } from "@/lib/db";
 import { requirePresenter } from "@/lib/session";
 import { linkTtlDays, newLinkToken } from "@/lib/tokens";
+import { accountPageEmail } from "@/lib/account-email";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
@@ -80,6 +81,8 @@ export interface LinkState {
   url?: string;
   expiresAt?: string;
   error?: string;
+  /** The leave-behind as an email with this link: subject, formatted and plain text, and an Outlook draft (.eml). */
+  email?: { subject: string; html: string; text: string; eml: string };
 }
 
 async function origin(): Promise<string> {
@@ -101,7 +104,12 @@ export async function createAccessLink(_prev: LinkState, formData: FormData): Pr
   const expiresAt = new Date(Date.now() + linkTtlDays() * 24 * 60 * 60 * 1000);
   await db.accessToken.create({ data: { pageId, tokenHash: hash, expiresAt, createdBy: email } });
   revalidatePath(`/accounts/${page.accountId}`);
-  return { url: `${await origin()}/a/${raw}`, expiresAt: expiresAt.toISOString().slice(0, 10) };
+  const url = `${await origin()}/a/${raw}`;
+  const expires = expiresAt.toISOString().slice(0, 10);
+  // The email to send with it (formatted and plain text, and an Outlook draft): built here because the
+  // link is known only now (only its hash is stored).
+  const mail = await accountPageEmail(pageId, { url, expiresAt: expires });
+  return { url, expiresAt: expires, ...(mail ? { email: mail } : {}) };
 }
 
 export async function revokeAccessLink(formData: FormData) {
