@@ -597,6 +597,45 @@ test("Health-RI catalogue: Dutch spellings, organisations only, people named as 
   await expect(page.getByTestId("hri-count")).toHaveText("1");
 });
 
+test("Claims and administrative data: EMA claims-type sources and the curated list by country, quoted with their pages", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites?mode=rwd&cat=claims&condition=lung+cancer&countries=Germany");
+  await expect(page.getByTestId("claims-count")).toHaveText("2");
+  await expect(page.getByTestId("claims-data-note")).toContainText("lung cancer is not checked here");
+  const rows = page.getByTestId("claims-row");
+  // A curated entry that names its catalogue record is one row with both.
+  await expect(rows.first()).toContainText("Musterland Hospital EHR Database (fictional)");
+  await expect(rows.first().getByTestId("claims-ema")).toHaveText("EMA catalogue (outdated)");
+  await expect(rows.first().getByTestId("claims-curated")).toHaveText("Curated list · Health insurance funds");
+  const de = rows.filter({ hasText: "Beispiel-Abrechnungsdatenzentrum" });
+  await expect(de.getByTestId("claims-ema")).toHaveCount(0);
+  await expect(de.getByTestId("claims-access")).toHaveText("Access Researchers submit an application to the example office. (our translation)");
+  await de.getByTestId("claims-statements").locator("summary").click();
+  await expect(de.getByTestId("claims-statements")).toContainText("Die Daten umfassen die Abrechnungsdaten aller Versicherten im Beispielland.");
+  await expect(de.getByTestId("claims-statements")).toContainText("Our translation: The data comprise the claims data of everyone insured in the example country.");
+  await page.goto("/sites?mode=rwd&cat=claims&countries=France");
+  await expect(page.getByTestId("claims-count")).toHaveText("1");
+  await page.goto("/sites?mode=rwd&cat=claims&countries=Germany&src=ema");
+  await expect(page.getByTestId("claims-count")).toHaveText("1");
+  // The EMA tab's type filter keeps the catalogue's type name whole, comma included.
+  await page.goto("/sites?mode=rwd&go=1&rtypes=Administrative+healthcare+records+%28e.g.%2C+claims%29");
+  await expect(page.getByTestId("rwd-count")).toHaveText("1");
+  const csv = await (await page.request.get("/sites/export?mode=rwd&cat=claims&countries=Germany")).text();
+  expect(csv).toContain("Search: countries Germany, the curated list and the EMA catalogue, EMA catalogue export uploaded on");
+  expect(csv).toContain("[our translation: Researchers submit an application to the example office.] (https://claims-de.example/antrag)");
+  // The overview lists them on their own card, never as evidence for the condition.
+  await page.goto("/sites?mode=rwd&cat=all&go=1&condition=lung+cancer&countries=Germany");
+  const card = page.locator("[data-testid=ov-card][data-source=claims]");
+  await expect(card.getByTestId("ov-card-count")).toHaveText("2");
+  await expect(card.getByTestId("ov-refs")).toContainText("Musterland Hospital EHR Database (fictional)");
+  await expect(page.getByTestId("ov-points")).toContainText(
+    "2 claims or administrative databases cover Germany (the EMA catalogue's claims-type sources and the team's curated list): not described by condition, so not checked for lung cancer.",
+  );
+  await card.getByTestId("ov-card-link").click();
+  await page.waitForURL(/cat=claims&condition=lung\+cancer&countries=Germany/);
+  await expect(page.getByTestId("claims-count")).toHaveText("2");
+});
+
 test("All sources overview: one search, each source's own count and link, institutions combined through ROR", async ({ page }) => {
   await signIn(page);
   await page.goto("/sites?mode=rwd&cat=all");

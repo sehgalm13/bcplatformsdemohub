@@ -335,6 +335,29 @@ function Card({ c, q }: { c: SourceCard; q: OverviewQuery }) {
         <p className="small" data-testid="ov-card-note">
           {c.note}
         </p>
+      ) : d.reference ? (
+        <>
+          <p>
+            <span className="ov-num" data-testid="ov-card-count">
+              {nf(c.total)}
+            </span>{" "}
+            {c.total === 1 ? d.unit[0] : d.unit[1]}
+            {q.countries.length ? " in the chosen countries" : ""}
+          </p>
+          {c.refs.length > 0 && (
+            <ul className="ov-top small" data-testid="ov-refs">
+              {c.refs.map((r) => (
+                <li key={r.key}>
+                  <a href={r.url} target="_blank" rel="noreferrer">
+                    {r.title.length > 90 ? `${r.title.slice(0, 90)}…` : r.title}
+                  </a>
+                  <span className="muted">{r.note ? ` · ${r.note}` : ""}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="small muted">Not described by condition{q.condition ? `: ${q.condition} is not checked` : ""}. Not counted as evidence below.</p>
+        </>
       ) : d.attribute ? (
         <>
           <p>

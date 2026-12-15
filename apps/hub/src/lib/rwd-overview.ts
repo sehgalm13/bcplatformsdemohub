@@ -1,5 +1,7 @@
 import "server-only";
 import { BBMRI_SOURCE_LINE, searchBbmri } from "./bbmri";
+import { CLAIMS_SOURCE_LINE, searchClaims } from "./claims";
+import { emaPopulation, KIND_LABEL, parseClaimsQuery } from "./claims-model";
 import { parseBbmriQuery } from "./bbmri-model";
 import { EHDEN_SOURCE_LINE, ehdenPartnersByRor, searchEhden } from "./ehden";
 import { parseEhdenQuery } from "./ehden-model";
@@ -73,6 +75,7 @@ interface Run {
   records?: OverviewRecord[];
   links?: HolderLink[];
   total?: number;
+  refs?: SourceCard["refs"];
   line?: string;
 }
 
@@ -120,6 +123,17 @@ async function run(id: OverviewSourceId, q: OverviewQuery): Promise<Run> {
       const f = await searchErn(parseErnQuery(p));
       if (!f.readAt) return { status: "error", note: f.error ?? "Not read yet." };
       return { status: "ok", asOf: f.readAt, total: f.rows.length, line: ERN_SOURCE_LINE(f.readAt, f.fixture) };
+    }
+    case "claims": {
+      const f = await searchClaims(parseClaimsQuery(p));
+      const refs = f.rows.slice(0, 3).map((r) => ({
+        key: r.key,
+        title: r.name,
+        url: r.url,
+        holder: r.holder,
+        note: [r.countries.join(", "), r.kind ? KIND_LABEL[r.kind] : "EMA catalogue", r.ema ? emaPopulation(r.ema) : ""].filter(Boolean).join(" · "),
+      }));
+      return { status: "ok", total: f.rows.length, refs, line: CLAIMS_SOURCE_LINE(f.curatedRead) };
     }
     case "ehden": {
       const f = await searchEhden(parseEhdenQuery(p));

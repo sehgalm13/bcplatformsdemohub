@@ -322,7 +322,8 @@ export function parseRwdQuery(q: Record<string, string | string[] | undefined>):
   if (condition.length > 120 || !TEXT_RE.test(condition)) throw new RwdQueryError("Condition can use letters, digits, spaces and . , ' ( ) - / + only (120 characters at most).");
   const countries = [...new Set(many("countries"))];
   for (const c of countries) if (!ALL_COUNTRIES.includes(c)) throw new RwdQueryError(`Unknown country: ${c}`);
-  const types = [...new Set(many("rtypes"))];
+  // Not split on commas: the catalogue's own type names contain them ("Administrative healthcare records (e.g., claims)").
+  const types = [...new Set((Array.isArray(q.rtypes) ? q.rtypes : q.rtypes ? [q.rtypes] : []).map((s) => s.trim()).filter(Boolean))];
   for (const t of types) if (t.length > 80 || !TEXT_RE.test(t)) throw new RwdQueryError("Unknown data source type.");
   const cdm = (one("cdm") || "any") as CdmChoice;
   if (!["any", "omop", "cdm"].includes(cdm)) throw new RwdQueryError("Unknown data model choice.");

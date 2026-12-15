@@ -22,6 +22,7 @@ import {
   loadHome,
   loadSiteTopics,
   loadSiteAliases,
+  loadSiteClaims,
   loadPatterns,
   loadPersonas,
   leaveBehindProse,
@@ -144,6 +145,23 @@ attempt("content/sites/aliases.yaml", () => {
     if (!ALL_COUNTRIES.includes(a.country))
       issues.push({ level: "error", rule: "site-aliases", message: `${a.name}: unknown country "${a.country}" (use the name as Site Intelligence lists it)`, file: "content/sites/aliases.yaml" });
   aliasIndex(f.institutions);
+  return f;
+});
+// Site Intelligence curated claims list: known countries, no email address or phone number in a quote
+// (people's contact details are never kept), and a date read that is not in the future.
+attempt("content/sites/claims.yaml", () => {
+  const f = loadSiteClaims(root);
+  const file = "content/sites/claims.yaml";
+  const today = new Date().toISOString().slice(0, 10);
+  for (const d of f.databases) {
+    for (const c of d.countries)
+      if (!ALL_COUNTRIES.includes(c)) issues.push({ level: "error", rule: "site-claims", message: `${d.id}: unknown country "${c}" (use the name as Site Intelligence lists it)`, file });
+    if (d.retrieved > today) issues.push({ level: "error", rule: "site-claims", message: `${d.id}: retrieved ${d.retrieved} is in the future`, file });
+    for (const st of d.statements)
+      for (const t of [st.text, st.en ?? ""])
+        if (/@|\[email|\+?\d[\d ()-]{8,}\d/.test(t) && !/\d{1,3}([,.]\d{3})+/.test(t.match(/\+?\d[\d ()-]{8,}\d/)?.[0] ?? ""))
+          issues.push({ level: "error", rule: "site-claims", message: `${d.id}: a statement looks like it holds an email address or phone number; cut it with "[…]"`, file });
+  }
   return f;
 });
 if (home && banned) {

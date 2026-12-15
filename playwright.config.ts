@@ -21,6 +21,7 @@ export default defineConfig({
     env: {
       CTGOV_FIXTURE: `${process.cwd()}/tests/e2e/fixtures/ctgov-studies.json`,
       SITE_ALIASES_FILE: `${process.cwd()}/tests/e2e/fixtures/site-aliases.yaml`,
+      SITE_CLAIMS_FILE: `${process.cwd()}/tests/e2e/fixtures/site-claims.yaml`,
     },
   },
 });

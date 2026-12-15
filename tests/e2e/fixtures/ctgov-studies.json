@@ -1157,7 +1157,8 @@
     "holderId": "h:musterland-health-network-fictional",
     "types": [
      "Hospital inpatient records",
-     "Hospital outpatient visit records"
+     "Hospital outpatient visit records",
+     "Administrative healthcare records (e.g., claims)"
     ],
     "countries": [
      "Germany",

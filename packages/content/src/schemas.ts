@@ -406,3 +406,48 @@ export const SiteAliasSchema = z
 export const SiteAliasesFileSchema = z.object({ institutions: z.array(SiteAliasSchema) }).strict();
 export type SiteAliasesFile = z.infer<typeof SiteAliasesFileSchema>;
 
+/**
+ * Site Intelligence curated claims list (content/sites/claims.yaml): national, regional, insurers' and
+ * commercial claims and administrative databases that public catalogues do not describe. Every fact is a
+ * statement quoted verbatim from the holder's own public page (`text`, in the page's language, with `en`
+ * our translation when it is not English), with the page's address and the date it was read.
+ */
+export const ClaimsStatementSchema = z
+  .object({
+    about: z.enum(["data", "holder", "coverage", "period", "access", "use"]),
+    text: z.string().min(10),
+    lang: z.string().regex(/^[a-z]{2}$/).default("en"),
+    en: z.string().min(10).optional(),
+    url: z.string().url().startsWith("https://"),
+  })
+  .strict()
+  .refine((s) => s.lang === "en" || !!s.en, { message: "a statement not in English needs `en` (a translation)" });
+export const ClaimsDatabaseSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9-]+$/),
+    name: z.string().min(2),
+    name_en: z.string().min(2).optional(),
+    countries: z.array(z.string().min(2)).min(1),
+    holder: z.string().min(2),
+    kind: z.enum(["national", "regional", "insurers", "commercial", "other"]),
+    website: z.string().url().startsWith("https://"),
+    /** The same database's record in the HMA-EMA catalogue (its data source ID), so it is listed once. */
+    ema_id: z.string().regex(/^\d{1,15}$/).optional(),
+    retrieved: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    statements: z.array(ClaimsStatementSchema).min(1),
+  })
+  .strict()
+  .refine((d) => d.statements.some((s) => s.about === "access"), { message: "every database needs an `access` statement" });
+export const SiteClaimsFileSchema = z
+  .object({ databases: z.array(ClaimsDatabaseSchema) })
+  .strict()
+  .superRefine((f, ctx) => {
+    const seen = (xs: string[], what: string) => {
+      for (const x of new Set(xs)) if (xs.filter((y) => y === x).length > 1) ctx.addIssue({ code: "custom", message: `${what} "${x}" is used twice` });
+    };
+    seen(f.databases.map((d) => d.id), "Database id");
+    seen(f.databases.flatMap((d) => (d.ema_id ? [d.ema_id] : [])), "ema_id");
+  });
+export type SiteClaimsFile = z.infer<typeof SiteClaimsFileSchema>;
+export type ClaimsDatabase = z.infer<typeof ClaimsDatabaseSchema>;
+

@@ -9,6 +9,8 @@ import {
   type SiteTopicsFile,
   SiteAliasesFileSchema,
   type SiteAliasesFile,
+  SiteClaimsFileSchema,
+  type SiteClaimsFile,
   PatternsFileSchema,
   UnifyFileSchema,
   PersonaFrontmatterSchema,
@@ -103,6 +105,11 @@ export function loadSiteTopics(root = findRepoRoot()): SiteTopicsFile {
 /** The alias list; `file` replaces content/sites/aliases.yaml (the e2e tests use a fictional one). */
 export function loadSiteAliases(root = findRepoRoot(), file?: string): SiteAliasesFile {
   return SiteAliasesFileSchema.parse(readYaml(file ?? contentPath(root, "sites", "aliases.yaml")));
+}
+
+/** The curated claims list; `file` replaces content/sites/claims.yaml (the e2e tests use a fictional one). */
+export function loadSiteClaims(root = findRepoRoot(), file?: string): SiteClaimsFile {
+  return SiteClaimsFileSchema.parse(readYaml(file ?? contentPath(root, "sites", "claims.yaml")));
 }
 
 export function loadCatalyst(root = findRepoRoot()): CatalystFile {

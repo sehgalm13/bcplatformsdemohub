@@ -2134,3 +2134,12 @@ a.si-rwd-chip:hover { border-color: var(--bc-color-brand); }
 .ov-filter input[name="find"] { min-width: 220px; }
 .sl-by-source { min-width: 140px; }
 .sl-by-source li { white-space: nowrap; }
+
+/* Site Intelligence: claims and administrative databases */
+.cl-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.cl-says { min-width: 320px; max-width: 560px; }
+.cl-says details ul { margin: var(--bc-space-1) 0 0; padding-left: 1.1em; }
+.cl-quote { margin-bottom: var(--bc-space-1); }
+.cl-about { display: inline-block; font-size: 0.78em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; color: var(--bc-color-muted); margin-right: 2px; }
+.cl-access { margin: 0 0 var(--bc-space-1); }
+.ov-card .ov-refs { margin: var(--bc-space-1) 0 0; padding-left: 1.1em; }

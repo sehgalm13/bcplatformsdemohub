@@ -1,0 +1,34 @@
+# Fictional curated claims list for the e2e tests (SITE_CLAIMS_FILE). Not real databases.
+databases:
+  - id: de-beispiel-claims
+    name: "Beispiel-Abrechnungsdatenzentrum (fictional)"
+    name_en: "Example claims data centre"
+    countries: ["Germany"]
+    holder: "Beispielamt für Gesundheitsdaten (fictional)"
+    kind: national
+    website: "https://claims-de.example/"
+    retrieved: "2026-12-15"
+    statements:
+      - about: data
+        lang: de
+        text: "Die Daten umfassen die Abrechnungsdaten aller Versicherten im Beispielland."
+        en: "The data comprise the claims data of everyone insured in the example country."
+        url: "https://claims-de.example/daten"
+      - about: access
+        lang: de
+        text: "Forschende stellen einen Antrag beim Beispielamt."
+        en: "Researchers submit an application to the example office."
+        url: "https://claims-de.example/antrag"
+  - id: musterland-ehr-claims
+    name: "Musterland Hospital EHR Database (fictional)"
+    countries: ["Germany", "France"]
+    holder: "Musterland Health Network (fictional)"
+    kind: insurers
+    website: "https://musterland.example/"
+    ema_id: "1000009002"
+    retrieved: "2026-12-15"
+    statements:
+      - about: access
+        lang: en
+        text: "Researchers request access through the Musterland data desk."
+        url: "https://musterland.example/access"

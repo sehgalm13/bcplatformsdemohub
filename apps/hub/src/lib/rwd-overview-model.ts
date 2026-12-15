@@ -29,7 +29,7 @@ import { ALL_COUNTRIES, csvCell, type RorMatch } from "./site-intel-model";
 // ---------- the sources ----------
 
 export type EvidenceSource = "ema" | "emaStudies" | "hdruk" | "hdhfr" | "hri" | "bbmri" | "erdri";
-export type OverviewSourceId = EvidenceSource | "ern" | "ehden";
+export type OverviewSourceId = EvidenceSource | "ern" | "ehden" | "claims";
 
 export interface OverviewSourceDef {
   id: OverviewSourceId;
@@ -44,6 +44,8 @@ export interface OverviewSourceDef {
   country?: string;
   /** No condition: ERN and EHDEN are badges on institutions, never evidence. */
   attribute?: boolean;
+  /** No condition and no institutions: a reference list by country (claims databases), shown on its card only. */
+  reference?: boolean;
 }
 
 export const OVERVIEW_SOURCES: OverviewSourceDef[] = [
@@ -56,6 +58,15 @@ export const OVERVIEW_SOURCES: OverviewSourceDef[] = [
   { id: "erdri", label: "ERDRI (rare disease registries)", short: "ERDRI", unit: ["rare disease registry", "rare disease registries"], what: "Rare disease registries in Europe (EU directory)." },
   { id: "ern", label: "European Reference Networks (hospitals)", short: "ERN", unit: ["member hospital", "member hospitals"], what: "Hospitals with expert teams for rare and complex diseases. No condition: shown as a badge.", attribute: true },
   { id: "ehden", label: "EHDEN data partners (OMOP)", short: "EHDEN", unit: ["data partner", "data partners"], what: "Institutions EHDEN lists as mapping their data to OMOP. No condition: shown as a badge.", attribute: true },
+  {
+    id: "claims",
+    label: "Claims and administrative data",
+    short: "Claims",
+    unit: ["claims or administrative database", "claims or administrative databases"],
+    what: "By country: the EMA catalogue's claims-type sources and the team's curated list. Not described by condition.",
+    attribute: true,
+    reference: true,
+  },
 ];
 export const sourceDef = (id: OverviewSourceId) => OVERVIEW_SOURCES.find((s) => s.id === id)!;
 export const EVIDENCE_SOURCES = OVERVIEW_SOURCES.filter((s) => !s.attribute).map((s) => s.id as EvidenceSource);
@@ -91,13 +102,15 @@ export const inScope = (def: OverviewSourceDef, q: Pick<OverviewQuery, "countrie
 export function tabParams(id: OverviewSourceId, q: Pick<OverviewQuery, "condition" | "countries">, extra: Record<string, string> = {}): string {
   const p = new URLSearchParams();
   p.set("mode", "rwd");
-  const cat: Partial<Record<OverviewSourceId, string>> = { hdruk: "hdruk", hdhfr: "hdhfr", hri: "hri", bbmri: "bbmri", erdri: "erdri", ern: "ern", ehden: "ehden" };
+  const cat: Partial<Record<OverviewSourceId, string>> = { hdruk: "hdruk", hdhfr: "hdhfr", hri: "hri", bbmri: "bbmri", erdri: "erdri", ern: "ern", ehden: "ehden", claims: "claims" };
   if (cat[id]) p.set("cat", cat[id]!);
   if (id === "emaStudies") p.set("view", "studies");
-  if (id !== "ern" && id !== "ehden") {
+  if (id !== "ern" && id !== "ehden" && id !== "claims") {
     p.set("go", "1");
     if (q.condition) p.set("condition", q.condition);
   }
+  // The claims tab has no condition search; it keeps the condition only to carry it back to the other tabs.
+  if (id === "claims" && q.condition) p.set("condition", q.condition);
   // The national catalogues have no country filter: they cover one country.
   if (id !== "hdhfr" && id !== "hri") for (const c of q.countries) p.append("countries", c);
   for (const [k, v] of Object.entries(extra)) if (v) p.set(k, v);
@@ -317,10 +330,16 @@ export interface SourceCard {
   total: number;
   /** The first strong records (else the first records), as the tab orders them. */
   top: OverviewRecord[];
+  /** For a reference list (claims): its first entries, as its tab orders them. */
+  refs: { key: string; title: string; url: string; holder: string; note: string }[];
   href: string;
 }
 
-export function sourceCard(def: OverviewSourceDef, q: OverviewQuery, r: { status: SourceStatus; note?: string; asOf?: string; records?: OverviewRecord[]; total?: number }): SourceCard {
+export function sourceCard(
+  def: OverviewSourceDef,
+  q: OverviewQuery,
+  r: { status: SourceStatus; note?: string; asOf?: string; records?: OverviewRecord[]; total?: number; refs?: SourceCard["refs"] },
+): SourceCard {
   const records = r.records ?? [];
   const order = def.attribute ? [] : [...Object.values(KINDS[def.id as EvidenceSource]), ANY];
   const kinds = order.map((kind) => ({ kind, n: records.filter((x) => x.kind.key === kind.key).length })).filter((k) => k.n > 0);
@@ -337,6 +356,7 @@ export function sourceCard(def: OverviewSourceDef, q: OverviewQuery, r: { status
     weak: records.length - strong,
     total: def.attribute ? (r.total ?? 0) : records.length,
     top,
+    refs: r.refs ?? [],
     href: `/sites?${tabParams(def.id, q)}`,
   };
 }
@@ -484,8 +504,12 @@ export function overviewSummary(q: OverviewQuery, cards: SourceCard[], instituti
   const weak = ok.reduce((a, c) => a + c.weak, 0);
   if (q.condition && weak)
     points.push(`${plural(weak, ["weaker match", "weaker matches"])} (general sources, description only, broad or a related ICD-10 block) ${weak === 1 ? "is" : "are"} not counted above${q.weak ? ", but counted in the institution table" : ""}.`);
-  const attr = cards.filter((c) => c.status === "ok" && c.def.attribute);
+  const attr = cards.filter((c) => c.status === "ok" && c.def.attribute && !c.def.reference);
   if (attr.length) points.push(`${list(attr.map((c) => `${plural(c.total, c.def.unit)} (${c.def.short})`))}${where ? ` in ${where}` : ""}: shown as badges on institutions, as they say nothing about ${q.condition || "a condition"}.`);
+  for (const c of cards.filter((x) => x.status === "ok" && x.def.reference))
+    points.push(
+      `${plural(c.total, c.def.unit)} ${where ? `${c.total === 1 ? "covers" : "cover"} ${where}` : c.total === 1 ? "is listed" : "are listed"} (the EMA catalogue's claims-type sources and the team's curated list): not described by condition${q.condition ? `, so not checked for ${q.condition}` : ""}.`,
+    );
   const off = cards.filter((c) => c.status === "out-of-scope").map((c) => c.def.short);
   if (off.length) points.push(`Not searched because their country is not chosen: ${list(off)}.`);
   const missing = cards.filter((c) => c.status === "no-upload" || c.status === "loading" || c.status === "error").map((c) => c.def.short);

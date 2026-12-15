@@ -1,0 +1,274 @@
+# Site Intelligence: curated claims and administrative databases (internal tool).
+# Claims databases that public catalogues do not describe (the HMA-EMA catalogue's claims-type sources
+# are listed in the hub from the uploaded export). Every statement is quoted VERBATIM from the holder's
+# own public page (`text`, in the page's language; `en` is our translation, shown as such), with the page
+# address and the date it was read. Never add a fact without a quoted source; "[…]" marks a cut.
+# Read December 2026. Not covered yet (pages not readable from the hub's environment): Korea (HIRA, NHIS),
+# Taiwan's NHIRD access route (NHIRD itself is in the EMA catalogue), US commercial databases.
+databases:
+  - id: de-fdz-gesundheit
+    name: "Forschungsdatenzentrum Gesundheit (FDZ Gesundheit)"
+    name_en: "Health Data Lab"
+    countries: ["Germany"]
+    holder: "Bundesinstitut für Arzneimittel und Medizinprodukte (BfArM)"
+    kind: national
+    website: "https://www.forschungsdatenzentrum-gesundheit.de/"
+    retrieved: "2026-12-15"
+    statements:
+      - about: holder
+        lang: en
+        text: "The Health Data Lab is dedicated to improving healthcare in Germany for everyone."
+        url: "https://www.forschungsdatenzentrum-gesundheit.de/en/"
+      - about: data
+        lang: de
+        text: "Die Gesundheitsdaten am FDZ Gesundheit umfassen die Abrechnungsdaten aller gesetzlich Versicherten in Deutschland. Das sind z.B. Diagnosen, verschriebene Medikamente und Informationen über einen stationären Aufenthalt im Krankenhaus."
+        en: "The health data at the FDZ Gesundheit comprise the claims data of everyone with statutory health insurance in Germany. These are, for example, diagnoses, prescribed medicines and information about an inpatient stay in hospital."
+        url: "https://www.forschungsdatenzentrum-gesundheit.de/informationen-fuer/buergerinnen-und-buerger"
+      - about: period
+        lang: de
+        text: "Zum Start stellt das FDZ Gesundheit Abrechnungsdaten ab dem Berichtsjahr 2009 bis einschließlich 2023 bereit."
+        en: "At the start, the FDZ Gesundheit provides claims data from reporting year 2009 up to and including 2023."
+        url: "https://www.forschungsdatenzentrum-gesundheit.de/infoportal/datensatzbeschreibung"
+      - about: period
+        lang: de
+        text: "Das Berichtsjahr 2024 wird ab Oktober 2026 in Datenmodell 3 zur Verfügung stehen."
+        en: "Reporting year 2024 will be available from October 2026 in data model 3."
+        url: "https://www.forschungsdatenzentrum-gesundheit.de/infoportal/datensatzbeschreibung"
+      - about: access
+        lang: de
+        text: "Forschende, die diese Daten nutzen möchten, müssen einen Antrag stellen und genau darlegen, für welche Zwecke sie die Daten benötigen. Das FDZ Gesundheit prüft jeden Antrag sorgfältig. So wird sichergestellt, dass die Nutzung der Daten den gesetzlichen Vorgaben entspricht. Nach Genehmigung des Antrags bekommen die Forschenden Zugriff zu einem virtuellen Analyseraum. Dort liegt eine speziell zugeschnittene Datenmenge, die genau auf ihre Forschungsfrage abgestimmt ist. Hierbei werden keine Daten direkt an Forschende versandt."
+        en: "Researchers who want to use these data must submit an application and set out exactly what they need the data for. The FDZ Gesundheit checks every application carefully. This ensures that the use of the data complies with the law. Once the application is approved, the researchers get access to a virtual analysis room. It holds a dataset tailored to their research question. No data are sent directly to researchers."
+        url: "https://www.forschungsdatenzentrum-gesundheit.de/informationen-fuer/buergerinnen-und-buerger"
+      - about: use
+        lang: de
+        text: "Nur Projekte mit gesetzlich erlaubtem Nutzungszweck (§ 303e Abs. 2 SGB V) , wie etwa Gesundheitsversorgung oder epidemiologische Forschung, können genehmigt werden. Nutzungen zu Werbe- oder Marketingzwecken sind ausdrücklich ausgeschlossen."
+        en: "Only projects with a purpose of use permitted by law (Section 303e(2) SGB V), such as healthcare or epidemiological research, can be approved. Use for advertising or marketing purposes is expressly excluded."
+        url: "https://www.forschungsdatenzentrum-gesundheit.de/informationen-fuer/antragstellende"
+  - id: fr-snds
+    name: "Système National des Données de Santé (SNDS)"
+    name_en: "French national health data system"
+    countries: ["France"]
+    holder: "Caisse Nationale de l'Assurance Maladie (Cnam) and Health Data Hub (joint controllers)"
+    kind: national
+    website: "https://www.health-data-hub.fr/snds"
+    ema_id: "1111166"
+    retrieved: "2026-12-15"
+    statements:
+      - about: data
+        lang: fr
+        text: "Géré par la Caisse Nationale de l’Assurance Maladie (Cnam), le « SNDS historique » visait de permettre de chaîner : les données de l’Assurance Maladie (base SNIIRAM) ; les données des hôpitaux (base PMSI) ; les causes médicales de décès (base du CépiDC de l’Inserm) ; […]"
+        en: "Managed by the national health insurance fund (Cnam), the \"historical SNDS\" was meant to link: the health insurance data (SNIIRAM database); hospital data (PMSI database); medical causes of death (CépiDC database of Inserm); […]"
+        url: "https://www.health-data-hub.fr/snds"
+      - about: holder
+        lang: fr
+        text: "Le décret qui organise les modalités de gouvernance et de fonctionnement du SNDS a été mis à jour en juin 2021. Ce texte désigne la Cnam et le HDH comme responsables conjoints de traitement du SNDS, définit leur rôle et leurs missions."
+        en: "The decree organising the SNDS's governance and operation was updated in June 2021. It names the Cnam and the HDH as joint controllers of the SNDS and defines their role and tasks."
+        url: "https://www.health-data-hub.fr/snds"
+      - about: access
+        lang: fr
+        text: "Toute personne ou structure, publique ou privée, à but lucratif ou non lucratif, peut accéder aux données du SNDS sur autorisation de la CNIL, en vue de réaliser une étude, une recherche ou une évaluation présentant un intérêt public."
+        en: "Any person or organisation, public or private, for profit or not, can access SNDS data with the authorisation of the CNIL, to carry out a study, research or evaluation in the public interest."
+        url: "https://www.health-data-hub.fr/snds"
+      - about: access
+        lang: fr
+        text: "Guichet unique des données de santé en France, nous réceptionnons l’ensemble des dossiers de demande d’accès dans le cadre d’une procédure classique. Ces dossiers sont ensuite transmis au CESREES dont nous assurons également le secrétariat pour avis avant d’être confiés à la CNIL pour autorisation."
+        en: "As the single entry point for health data in France, we receive all applications for access under the standard procedure. They are then sent to the CESREES, for which we also act as secretariat, for its opinion, before being passed to the CNIL for authorisation."
+        url: "https://www.health-data-hub.fr/utilisation-des-donnees"
+      - about: access
+        lang: fr
+        text: "Attention : avoir suivi une formation est obligatoire avant d’y accéder !"
+        en: "Note: completing a training course is required before access!"
+        url: "https://www.health-data-hub.fr/snds"
+  - id: us-cms-resdac
+    name: "Medicare and Medicaid data (CMS), requested through ResDAC"
+    countries: ["United States"]
+    holder: "Centers for Medicare & Medicaid Services (CMS)"
+    kind: national
+    website: "https://resdac.org/"
+    retrieved: "2026-12-15"
+    statements:
+      - about: data
+        lang: en
+        text: "ResDAC assists researchers with requesting data for two large insurance programs administered by the Centers for Medicare and Medicaid Services (CMS)."
+        url: "https://resdac.org/getting-started-cms-data"
+      - about: coverage
+        lang: en
+        text: "Medicare is a federal health insurance program for those aged 65 and older, certain people under 65 with disabilities, and people of any age with End Stage Renal Disease. Medicare covers about 96% of all US citizens aged 65 and older."
+        url: "https://resdac.org/getting-started-cms-data"
+      - about: coverage
+        lang: en
+        text: "Medicaid is a joint federal/state health insurance program, providing coverage to low-income children, pregnant women, people with disabilities, some elderly and non-elderly adults."
+        url: "https://resdac.org/getting-started-cms-data"
+      - about: data
+        lang: en
+        text: "The data contain information needed to run the Medicare and Medicaid programs."
+        url: "https://resdac.org/getting-started-cms-data"
+      - about: access
+        lang: en
+        text: "Established in 1996, the Research Data Assistance Center (ResDAC) is a Centers for Medicare and Medicaid Services (CMS) contractor that provides assistance to researchers interested in CMS data. As a CMS contractor, we provide assistance to academic, non-profit, for-profit and government researchers."
+        url: "https://resdac.org/about-resdac"
+      - about: access
+        lang: en
+        text: "CMS offers different types of data from summarized reports to individual-level data."
+        url: "https://resdac.org/getting-started-cms-data"
+  - id: ca-ices
+    name: "ICES Data Repository"
+    countries: ["Canada"]
+    holder: "ICES (Ontario)"
+    kind: regional
+    website: "https://www.ices.on.ca/"
+    retrieved: "2026-12-15"
+    statements:
+      - about: data
+        lang: en
+        text: "The ICES Data Repository consists of record-level, coded and linkable health data sets. It encompasses much of the publicly funded administrative health services records for the Ontario population eligible for universal health coverage since 1986 and is capable of integrating research-specific data, registries and surveys. Currently, the repository includes health service records for as many as 13 million people."
+        url: "https://www.ices.on.ca/about-ices-data/"
+      - about: access
+        lang: en
+        text: "Public sector researchers may request access to data or analytic services by submitting an ICES DAS Public Sector Request Form […]"
+        url: "https://www.ices.on.ca/services-for-researchers/submit-a-request/"
+      - about: access
+        lang: en
+        text: "Interested private sector organizations or researchers with funding from the private sector are invited to submit the ICES DAS Private Sector Request Form […]"
+        url: "https://www.ices.on.ca/services-for-researchers/submit-a-request/"
+      - about: access
+        lang: en
+        text: "Access to ICES data for analytics and research typically includes coded data only."
+        url: "https://www.ices.on.ca/use-ices-data/working-with-ices-data/"
+  - id: jp-ndb
+    name: "匿名医療保険等関連情報データベース（NDB）"
+    name_en: "NDB, anonymised health insurance claims database (our translation of its name)"
+    countries: ["Japan"]
+    holder: "厚生労働省 (Ministry of Health, Labour and Welfare)"
+    kind: national
+    website: "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iryouhoken/reseputo/index.html"
+    retrieved: "2026-12-15"
+    statements:
+      - about: data
+        lang: ja
+        text: "匿名医療保険等関連情報データベース（NDB）は、平成20年4月から施行されている「高齢者の医療の確保に関する法律」に基づき、医療費適正化計画の作成、実施及び評価のための調査や分析などに用いるデータベースとして、レセプト情報や特定健診・特定保健指導情報などを格納・構築しているものです。"
+        en: "The NDB is a database that stores and builds up claims (receipt) information and specific health check-up and health guidance information, for surveys and analyses used to draw up, carry out and evaluate plans for appropriate medical expenditure, under the Act on Assurance of Medical Care for Elderly People in force since April 2008."
+        url: "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iryouhoken/reseputo/index.html"
+      - about: access
+        lang: ja
+        text: "令和2年10月に改正「高齢者の医療の確保に関する法律」が施行され、民間企業を含む幅広い者への第三者提供が法制化されました。"
+        en: "With the amended Act on Assurance of Medical Care for Elderly People in force from October 2020, provision to third parties, a wide range of parties including private companies, was put into law."
+        url: "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iryouhoken/reseputo/index.html"
+      - about: access
+        lang: ja
+        text: "2026年３月現在、非常に多くの方からお申出をいただいておりますため、新規の提供申出から特別抽出データや集計表をご提供するまで長期間（300日以上）を要することがございます。"
+        en: "As of March 2026, because very many requests are being received, it can take a long time (300 days or more) from a new request to the provision of special extraction data or aggregate tables."
+        url: "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iryouhoken/reseputo/index.html"
+  - id: jp-jmdc
+    name: "JMDC Claims Database"
+    countries: ["Japan"]
+    holder: "JMDC Inc."
+    kind: commercial
+    website: "https://www.jmdc.co.jp/en/jmdc-claims-database/"
+    retrieved: "2026-12-15"
+    statements:
+      - about: data
+        lang: en
+        text: "The JMDC Claims Database is an epidemiological receipt database that has accumulated receipts (inpatient, outpatient, dispensing) and medical examination data received from multiple health insurance unions since 2005."
+        url: "https://www.jmdc.co.jp/en/jmdc-claims-database/"
+      - about: coverage
+        lang: en
+        text: "The cumulative dataset has exceeded 20 million subjects, and it is possible to follow the prevalence rate and incidence under a general population, including healthy individuals."
+        url: "https://www.jmdc.co.jp/en/jmdc-claims-database/"
+      - about: coverage
+        lang: en
+        text: "The data source is all members of multiple contracted health insurance unions, and complete count surveys are possible, including healthy people who have not received a receipt."
+        url: "https://www.jmdc.co.jp/en/jmdc-claims-database/"
+      - about: access
+        lang: en
+        text: "We have obtained consent for secondary use of the anonymized receipt and examination data we received from health insurance unions, etc., as part of our Support for Payers, and we used it to create a healthcare big data set with a scale of more than 20 million people, which we provide to pharmaceutical companies, research institutions, and life and non-life insurance companies, etc."
+        url: "https://www.jmdc.co.jp/en/"
+  - id: jp-mdv
+    name: "MDV database (Medical Data Vision)"
+    countries: ["Japan"]
+    holder: "メディカル・データ・ビジョン株式会社 (Medical Data Vision Co., Ltd.)"
+    kind: commercial
+    website: "https://www.mdv.co.jp/"
+    retrieved: "2026-12-15"
+    statements:
+      - about: coverage
+        lang: ja
+        text: "病院データ　実患者数 6,726万人(2026年11月末更新)"
+        en: "Hospital data: 67.26 million actual patients (updated end of November 2026)."
+        url: "https://www.mdv.co.jp/about/mdv_data.html"
+      - about: coverage
+        lang: ja
+        text: "保険者データ　実患者数2,102万人(2023年12月末更新)"
+        en: "Insurer data: 21.02 million actual patients (updated end of December 2023)."
+        url: "https://www.mdv.co.jp/about/mdv_data.html"
+      - about: access
+        lang: ja
+        text: "分析対象となる患者のデータを集積・加工してご提供"
+        en: "We collect and process the data of the patients to be analysed and provide it."
+        url: "https://www.mdv.co.jp/ebm/"
+  - id: be-ima
+    name: "Agence InterMutualiste (AIM-IMA)"
+    name_en: "InterMutualistic Agency"
+    countries: ["Belgium"]
+    holder: "Agence InterMutualiste (AIM-IMA)"
+    kind: insurers
+    website: "https://ima-aim.be/"
+    retrieved: "2026-12-15"
+    statements:
+      - about: data
+        lang: fr
+        text: "L’AIM vous permet d’accéder à des données détaillées sur les soins de santé en Belgique. Notre bibliothèque de données contient des informations sur les soins et les médicaments remboursés des 11 millions de citoyens assurés dans notre pays. Les données sont collectées par les sept mutualités belges."
+        en: "The IMA gives you access to detailed data on health care in Belgium. Our data library contains information on the reimbursed care and medicines of the 11 million insured citizens of our country. The data are collected by the seven Belgian health insurance funds."
+        url: "https://ima-aim.be/Donnees-de-sante-265"
+      - about: access
+        lang: fr
+        text: "Les institutions autorisées peuvent réaliser l’étude elles-mêmes à l’aide des fichiers de données individuelles de l’AIM. Il s’agit de données pseudonymisées au niveau de la personne. Ces données AIM peuvent également être couplées à d’autres banques de données."
+        en: "Authorised institutions can carry out the study themselves with the IMA's individual data files. These are pseudonymised data at person level. These IMA data can also be linked with other databases."
+        url: "https://ima-aim.be/Donnees-de-sante-265"
+      - about: access
+        lang: fr
+        text: "Vous avez besoin de chiffres à des fins stratégiques ou pour une étude ? Vous pouvez introduire une demande sur mesure à l’AIM. L’AIM livre des statistiques ou tableaux, mais peut également réaliser une étude complète."
+        en: "Do you need figures for policy purposes or for a study? You can submit a custom request to the IMA. The IMA delivers statistics or tables, but can also carry out a complete study."
+        url: "https://ima-aim.be/Donnees-de-sante-265"
+  - id: nl-vektis
+    name: "Vektis"
+    countries: ["Netherlands"]
+    holder: "Vektis"
+    kind: other
+    website: "https://www.vektis.nl/"
+    retrieved: "2026-12-15"
+    statements:
+      - about: data
+        lang: nl
+        text: "Alle gedeclareerde zorgdata komt bij ons samen in een state-of-the-art database. Het samenbrengen van gegevens en informatie levert partijen in de zorg een gemeenschappelijke informatiebron die krachtiger is dan een veelheid aan eigen informatiebronnen. Op basis van onze database leveren wij informatieproducten en bouwstenen aan zorgaanbieders, zorgverzekeraars en overheden. Dit ondersteunt hen in zowel strategische beleidsprocessen als in administratieve uitvoerende processen."
+        en: "All declared (claimed) care data comes together with us in a state-of-the-art database. Bringing data and information together gives parties in health care a shared source of information that is more powerful than many separate ones. Based on our database we supply information products and building blocks to care providers, health insurers and governments. This supports them in strategic policy processes and in administrative processes."
+        url: "https://www.vektis.nl/over-vektis/het-verhaal-van-vektis"
+      - about: access
+        lang: nl
+        text: "Vektis levert makkelijk vindbare, bruikbare, generieke en gestandaardiseerde data aan partijen die daartoe gerechtigd zijn. Dit doen zowel intern bij Vektis als daarbuiten bij externe partijen, zoals bijvoorbeeld ZBO's, het Zorginstituut en CBS."
+        en: "Vektis supplies easy-to-find, usable, generic and standardised data to parties entitled to it. We do this both internally at Vektis and outside it at external parties, such as independent administrative bodies, the National Health Care Institute and Statistics Netherlands (CBS)."
+        url: "https://www.vektis.nl/datamanagement/data-uitleveren"
+  - id: fi-kela-findata
+    name: "Kela registers on medicine reimbursements (through Findata)"
+    countries: ["Finland"]
+    holder: "Social Insurance Institution of Finland (Kela)"
+    kind: national
+    website: "https://findata.fi/en/data/"
+    retrieved: "2026-12-15"
+    statements:
+      - about: data
+        lang: en
+        text: "All prescriptions are electronic and stored in the national Kanta Prescription Centre. The Social Insurance Institution (Kela) maintains registers related to medicine reimbursements."
+        url: "https://findata.fi/en/data/"
+      - about: data
+        lang: en
+        text: "Dispensed medicines reimbursable under the National Health Insurance scheme"
+        url: "https://findata.fi/en/data/"
+      - about: access
+        lang: en
+        text: "Below you can find the data controllers whose data is available through Findata."
+        url: "https://findata.fi/en/data/"
+      - about: access
+        lang: en
+        text: "We grant permits for the secondary use of social and health care data and improve data protection for individuals. After granting the permit we compile, combine and pre-process it and offer tools for analysing."
+        url: "https://findata.fi/en/"

@@ -10,6 +10,7 @@ import { ErnMode } from "./ErnMode";
 import { ErdriMode } from "./ErdriMode";
 import { HriMode } from "./HriMode";
 import { OverviewMode } from "./OverviewMode";
+import { ClaimsMode } from "./ClaimsMode";
 import { EmaStudiesMode, STUDIES_EXPORT_URL } from "./EmaStudiesMode";
 import { emaStudiesByDataSource, searchEmaStudies } from "@/lib/ema-studies";
 import { nameKey, parseStudyQuery } from "@/lib/ema-studies-model";
@@ -41,7 +42,7 @@ function withParams(base: Params, change: Params): string {
  */
 const EXPORT_URL = "https://catalogues.ema.europa.eu/search?f%5B0%5D=content_type%3Adarwin_data_source&f%5B1%5D=data_source_domain%3Ahuman&clean_compare=1";
 
-type Cat = "all" | "ema" | "hdruk" | "ehden" | "hdhfr" | "bbmri" | "erdri" | "ern" | "hri";
+type Cat = "all" | "ema" | "hdruk" | "ehden" | "hdhfr" | "bbmri" | "erdri" | "ern" | "hri" | "claims";
 /** The sources in groups: the overview, data catalogues, biobanks and registries, networks and partners. */
 const CAT_GROUPS: { label: string; tabs: { cat: Cat; name: string; hint: string; keepCondition: boolean }[] }[] = [
   { label: "Overview", tabs: [{ cat: "all", name: "All sources", hint: "one search", keepCondition: true }] },
@@ -52,6 +53,7 @@ const CAT_GROUPS: { label: string; tabs: { cat: Cat; name: string; hint: string;
       { cat: "hdruk", name: "HDR UK Gateway", hint: "UK", keepCondition: true },
       { cat: "hdhfr", name: "French national catalogue", hint: "Health Data Hub", keepCondition: true },
       { cat: "hri", name: "Health-RI catalogue", hint: "Netherlands", keepCondition: true },
+      { cat: "claims", name: "Claims and administrative data", hint: "by country", keepCondition: true },
     ],
   },
   {
@@ -101,6 +103,13 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
       <>
         <CatalogueTabs sp={sp} cat="all" />
         <OverviewMode sp={sp} conditions={conditions} />
+      </>
+    );
+  if (sp.cat === "claims")
+    return (
+      <>
+        <CatalogueTabs sp={sp} cat="claims" />
+        <ClaimsMode sp={sp} />
       </>
     );
   if (sp.cat === "hri")

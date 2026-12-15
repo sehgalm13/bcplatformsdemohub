@@ -13,6 +13,8 @@ import { conditionIcd } from "@/lib/site-intel-model";
 import { hdhCsv, HdhQueryError, parseHdhQuery, frenchTerms } from "@/lib/hdhfr-model";
 import { ehdenCsv, EhdenQueryError, parseEhdenQuery } from "@/lib/ehden-model";
 import { ERN_SOURCE_LINE, searchErn } from "@/lib/ern";
+import { claimsSourceLines, searchClaims } from "@/lib/claims";
+import { claimsCsv, ClaimsQueryError, parseClaimsQuery } from "@/lib/claims-model";
 import { runOverview } from "@/lib/rwd-overview";
 import { filterInstitutions, overviewCsv, OverviewQueryError, parseOverviewQuery, parseTableFilter } from "@/lib/rwd-overview-model";
 import { HRI_SOURCE_LINE, searchHri } from "@/lib/hri";
@@ -31,7 +33,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const sp: Record<string, string[]> = {};
   for (const [k, v] of url.searchParams) (sp[k] ??= []).push(v);
-  if (sp.mode?.[0] === "rwd") return sp.cat?.[0] === "all" ? overviewExport(sp) : sp.cat?.[0] === "hri" ? hriExport(sp) : sp.cat?.[0] === "ern" ? ernExport(sp) : sp.cat?.[0] === "erdri" ? erdriExport(sp) : sp.cat?.[0] === "hdruk" ? hdrExport(sp) : sp.cat?.[0] === "ehden" ? ehdenExport(sp) : sp.cat?.[0] === "hdhfr" ? hdhExport(sp) : sp.cat?.[0] === "bbmri" ? bbmriExport(sp) : sp.view?.[0] === "studies" ? studiesExport(sp) : rwdExport(sp);
+  if (sp.mode?.[0] === "rwd") return sp.cat?.[0] === "all" ? overviewExport(sp) : sp.cat?.[0] === "claims" ? claimsExport(sp) : sp.cat?.[0] === "hri" ? hriExport(sp) : sp.cat?.[0] === "ern" ? ernExport(sp) : sp.cat?.[0] === "erdri" ? erdriExport(sp) : sp.cat?.[0] === "hdruk" ? hdrExport(sp) : sp.cat?.[0] === "ehden" ? ehdenExport(sp) : sp.cat?.[0] === "hdhfr" ? hdhExport(sp) : sp.cat?.[0] === "bbmri" ? bbmriExport(sp) : sp.view?.[0] === "studies" ? studiesExport(sp) : rwdExport(sp);
   try {
     const q = parseSiteQuery(sp);
     if (!q) return new Response("A condition is required", { status: 400 });
@@ -158,6 +160,29 @@ async function hdrExport(sp: Record<string, string[]>): Promise<Response> {
     });
   } catch (e) {
     if (e instanceof HdrQueryError) return new Response(e.message, { status: 400 });
+    throw e;
+  }
+}
+
+/** Claims and administrative databases as CSV (EMA catalogue claims-type sources and the curated list, with its quoted statements). */
+async function claimsExport(sp: Record<string, string[]>): Promise<Response> {
+  try {
+    const q = parseClaimsQuery(sp);
+    const f = await searchClaims(q);
+    const query = [
+      `countries ${q.countries.length ? q.countries.join("; ") : "all"}`,
+      q.src === "all" ? "the curated list and the EMA catalogue" : q.src === "curated" ? "the curated list only" : "the EMA catalogue only",
+      f.emaImportedAt ? `EMA catalogue export uploaded on ${f.emaImportedAt.slice(0, 10)}` : "no EMA catalogue export uploaded yet",
+    ].join(", ");
+    return new Response("\ufeff" + claimsCsv(f.rows, { query, sourceLines: claimsSourceLines(f) }), {
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="claims-databases.csv"`,
+        "cache-control": "private, no-store",
+      },
+    });
+  } catch (e) {
+    if (e instanceof ClaimsQueryError) return new Response(e.message, { status: 400 });
     throw e;
   }
 }
