@@ -14,10 +14,11 @@ const topo = world as unknown as Topology<{ countries: GeometryCollection }>;
 const countries = feature(topo, topo.objects.countries) as FeatureCollection<Geometry>;
 
 /** Where the patients are: one circle per synthetic site, area proportional to count. */
-export function SiteMap({ result, ratio = 0.5 }: { result: SimulatorResult; ratio?: number }) {
+export function SiteMap({ result, ratio = 0.5, maxHeight }: { result: SimulatorResult; ratio?: number; maxHeight?: number }) {
   const tip = useTooltip();
   const W = useWidth(tip.ref);
-  const height = Math.round(W * ratio);
+  // On wide pages the map widens rather than growing taller than maxHeight (the fit below uses any shape).
+  const height = Math.round(maxHeight ? Math.min(W * ratio, maxHeight) : W * ratio);
   const sites = result.bySite;
 
   const { path, project } = useMemo(() => {

@@ -2270,3 +2270,48 @@ main:has(> .si-app) { max-width: none; padding: 0; }
 .si-app .si-form .si-row > label > :is(input, select), .si-app .si-form label.si-topic-pick > select { flex: 1 1 100%; }
 .si-app .si-form label.si-topic-pick { max-width: 560px; }
 .si-app .ov-card-foot a { white-space: nowrap; }
+
+/* ==========================================================================
+   Full-width hub (December 2026): every presenter page uses the window's width, like Site Intelligence.
+   One gutter for the page, a compact title band aligned with it, no centred column. Client-facing pages
+   (prospect page, pre-assessment, sign-in) keep their reading width: their own rules are more specific.
+   ========================================================================== */
+:root { --hub-gutter: clamp(20px, 2.2vw, 44px); }
+main { max-width: none; padding: 28px var(--hub-gutter) 56px; }
+/* Sections that had their own wider column */
+main:has(> .wb), body:has(.uf:not(.uf-embed)) > main, body:has(.ct) > main, body:has(.eh) > main { max-width: none; }
+main:has(> .wb) { padding-inline: var(--hub-gutter); }
+
+/* Title band: compact, full width, text aligned with the page's content */
+.band { margin: -28px calc(50% - 50vw) 28px; padding: 24px calc(50vw - 50%) 22px; }
+.band-mark { right: calc(var(--hub-gutter) + 8px); width: 150px; opacity: 0.14; }
+.band-text { max-width: 120ch; }
+.band h1 { font-size: clamp(1.6rem, 1.9vw, 2rem); letter-spacing: -0.01em; }
+.band-eyebrow { margin-bottom: 4px; }
+.band-intro { margin-top: var(--bc-space-2); font-size: 1rem; line-height: 1.5; }
+.band-inner { align-items: center; }
+.band-crumb { margin-bottom: var(--bc-space-2); }
+.rs-head.band { margin-bottom: 28px; }
+
+/* Home page: the hero and sections stretch; content follows the same gutter */
+.home-inner { max-width: none; padding: 0 var(--hub-gutter); }
+.home-hero { padding: 56px 0 44px; }
+.home-hero-mark { right: calc(var(--hub-gutter) + 40px); width: 320px; }
+.home-section { padding: 52px 0; }
+
+/* Long lines of text stay readable on wide screens */
+main :where(p, li, dd, blockquote, figcaption) { max-width: 140ch; }
+/* Simulator: the two half-width charts side by side whatever the width (auto-fit left empty tracks
+   beside them because the full-width charts span every track). */
+.sim-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1000px) { .sim-grid { grid-template-columns: minmax(0, 1fr); } }
+/* Account page: the leave-behind and its email beside the private links and meeting notes */
+.acct-grid { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--bc-space-6); align-items: start; }
+@media (min-width: 1280px) { .acct-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } }
+.acct-col { min-width: 0; }
+/* Patterns: at the narrowest widths the walkthrough's head may take a second line rather than cut its label */
+@media (max-width: 1100px) { .wb-walk-head { flex-wrap: wrap; row-gap: 4px; } }
+/* Account page fields fit their column */
+.acct-grid form.stack { grid-template-columns: minmax(0, 1fr); max-width: none; }
+.acct-grid :is(input, select, textarea) { max-width: 100%; min-width: 0; }
+.acct-grid select { width: 100%; }

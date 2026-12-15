@@ -225,7 +225,7 @@ export function SimulatorView({ indications, countries, dataTypes, initial, init
                 <SyntheticLabel />
               </div>
               <p className="chart-sub">Patients meeting all criteria, by synthetic site. Sites and countries are synthetic, not the partner network.</p>
-              <SiteMap result={result} />
+              <SiteMap result={result} maxHeight={520} />
             </div>
           </div>
           <div className="sim-grid">
