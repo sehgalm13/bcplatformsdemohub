@@ -464,6 +464,84 @@ test("BBMRI-ERIC Directory: collections by diagnosis code, commercial collaborat
   await expect(page.getByTestId("bbmri-count")).toHaveText("2");
 });
 
+test("European Reference Networks: member hospitals by network, and a badge on registry rows", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites?mode=rwd");
+  await page.getByTestId("rwd-catalogues").getByRole("link", { name: /European Reference Networks/ }).click();
+  await page.waitForURL(/cat=ern/);
+  await expect(page.getByTestId("ern-data-note")).toContainText("read on 14 December 2026 (3 hospitals in 3 networks)");
+  // The ended membership is left out; the hospital in two networks comes first.
+  await expect(page.getByTestId("ern-count")).toHaveText("3");
+  const rows = page.getByTestId("ern-row");
+  await expect(rows.first()).toContainText("Universitätsklinikum Beispielstadt (fictional)");
+  await expect(rows.first()).toContainText("Beispielstadt, Germany");
+  await expect(rows.first().getByTestId("ern-networks-cell")).toContainText("EURACAN Adult Cancers · Full member · coordinates the network");
+  await expect(rows.first().getByTestId("ern-ror")).toContainText("University Hospital Beispielstadt (fictional)");
+  await expect(page.locator("main")).not.toContainText(/Mustermann|example\.org|Ended Member/);
+  await expect(page.getByTestId("ern-attribution")).toContainText("European Commission, European Reference Networks search tool");
+  // Filters: network, full members only, country.
+  await page.goto("/sites?mode=rwd&cat=ern&networks=PaedCAN");
+  await expect(page.getByTestId("ern-count")).toHaveText("1");
+  await page.goto("/sites?mode=rwd&cat=ern&networks=PaedCAN&full=1");
+  await expect(page.getByTestId("ern-count")).toHaveText("0");
+  await page.goto("/sites?mode=rwd&cat=ern&networks=ERN-LUNG&countries=Germany");
+  await expect(page.getByTestId("ern-count")).toHaveText("2");
+  await expect(page.getByTestId("ern-row").filter({ hasText: "Beispielstadt" }).getByTestId("ern-networks-cell")).toContainText("Also in 1 other network");
+  const csv = await (await page.request.get("/sites/export?mode=rwd&cat=ern&networks=EURACAN")).text();
+  expect(csv).toContain("Source: European Commission, European Reference Networks search tool");
+  expect(csv).toContain("Universitätsklinikum Beispielstadt (fictional),Germany,Beispielstadt,https://www.uk-beispielstadt.example/,EURACAN (Adult Cancers),EURACAN: Full member,EURACAN,,https://ror.org/0example01");
+  expect(csv).not.toMatch(/Mustermann|example\.org/);
+  // The badge on registry rows opens the hospital in the ERN tab.
+  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&status=any");
+  const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
+  await expect(uni.getByTestId("si-ern")).toContainText("ERN member ERN-LUNG, EURACAN (full member); coordinates EURACAN");
+  await uni.getByTestId("si-ern").getByRole("link").click();
+  await page.waitForURL(/cat=ern&hospital=n%3A901/);
+  await expect(page.getByTestId("ern-hospital-note")).toBeVisible();
+  await expect(page.getByTestId("ern-count")).toHaveText("1");
+});
+
+test("ERDRI: rare disease registries by Orphanet disease, holders and people never shown", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites?mode=rwd&condition=cystic+fibrosis");
+  await page.getByTestId("rwd-catalogues").getByRole("link", { name: /ERDRI/ }).click();
+  await page.waitForURL(/cat=erdri/);
+  await expect(page.getByTestId("erdri-data-note")).toContainText("read on 14 December 2026 (3 registries)");
+  await page.getByRole("button", { name: "Find registries" }).click();
+  // The withdrawn registry is left out; the dedicated registry comes before the broad one.
+  await expect(page.getByTestId("erdri-count")).toHaveText("2");
+  const rows = page.getByTestId("erdri-row");
+  await expect(rows.first()).toContainText("Beispielstadt Cystic Fibrosis Registry (fictional)");
+  await expect(rows.first().getByTestId("erdri-match")).toHaveText("Rare disease listed (1 of 1 Orphanet disease)");
+  await expect(rows.first()).toContainText("Cystic fibrosis (ORPHA:586)");
+  await expect(rows.first().getByTestId("erdri-cases-cell")).toContainText("1,200");
+  await expect(rows.first().getByTestId("erdri-ern-cell")).toContainText("ERN-LUNG");
+  await expect(rows.first().getByTestId("erdri-ror")).toContainText("University Hospital Beispielstadt (fictional)");
+  await expect(rows.first().getByTestId("si-ern")).toBeVisible();
+  await expect(rows.nth(1).getByTestId("erdri-match")).toHaveText("Broad registry: lists it (1 of 60 Orphanet diseases)");
+  await expect(page.locator("main")).not.toContainText(/Mustermann|example\.org|\+49|Beispielweg|Withdrawn/);
+  await expect(page.getByTestId("erdri-attribution")).toContainText("ERDRI.dor, European Directory of Registries on rare diseases");
+  // Broad registries left out; by Orphacode; ERN members only.
+  await page.goto("/sites?mode=rwd&cat=erdri&go=1&condition=cystic+fibrosis&broad=0");
+  await expect(page.getByTestId("erdri-count")).toHaveText("1");
+  await page.goto("/sites?mode=rwd&cat=erdri&go=1&condition=ORPHA:3394");
+  await expect(page.getByTestId("erdri-count")).toHaveText("1");
+  await page.goto("/sites?mode=rwd&cat=erdri&go=1&ern=1");
+  await expect(page.getByTestId("erdri-count")).toHaveText("2");
+  const csv = await (await page.request.get("/sites/export?mode=rwd&cat=erdri&condition=cystic+fibrosis")).text();
+  expect(csv).toContain("Source: ERDRI.dor");
+  expect(csv).toContain("ORPHA:586 Cystic fibrosis");
+  expect(csv).not.toMatch(/Mustermann|example\.org|\+49|Beispielweg/);
+  // Registry mode links an institution to its registries.
+  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&status=any");
+  const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
+  await expect(uni.getByTestId("si-erdri-xref")).toContainText("holds 1 rare disease registry in ERDRI");
+  await uni.getByTestId("si-erdri-xref").getByRole("link").click();
+  await page.waitForURL(/cat=erdri.*holder=r%3Auniversitaetsklinikum-beispielstadt-fictional-germany/);
+  await expect(page.getByTestId("erdri-holder-note")).toBeVisible();
+  await expect(page.getByTestId("erdri-count")).toHaveText("1");
+});
+
 test("admins load the EMA catalogue's own export; presenters do not see the upload", async ({ page }) => {
   await signIn(page);
   await page.goto("/sites?mode=rwd");

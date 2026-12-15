@@ -17,6 +17,10 @@ import { hdhHoldersByRor } from "@/lib/hdhfr";
 import { bbmriBiobanksByRor } from "@/lib/bbmri";
 import { emaStudiesByRor } from "@/lib/ema-studies";
 import { EhdenBadge } from "./EhdenBadge";
+import { ErnBadge } from "./ErnBadge";
+import { ernMembersByRor } from "@/lib/ern";
+import { erdriHoldersByRor } from "@/lib/erdri";
+import type { ErnBadgeInfo } from "@/lib/ern-model";
 import { getContent } from "@/lib/content";
 import { currentPresenter, requirePresenter } from "@/lib/session";
 import {
@@ -98,7 +102,7 @@ function Band() {
     >
       <p>
         Candidate sites for an RWE study: institutions that have run studies on a condition (ClinicalTrials.gov, the EU Clinical Trials Information System
-        (CTIS), ISRCTN and DRKS), or real-world data sources and their holders (the HMA-EMA catalogue, the HDR UK Innovation Gateway, the French national health data catalogue, the BBMRI-ERIC biobank Directory and EHDEN's data partners). Real public data: not synthetic, not the BC
+        (CTIS), ISRCTN and DRKS), or real-world data sources and their holders (the HMA-EMA catalogue, the HDR UK Innovation Gateway, the French national health data catalogue, the BBMRI-ERIC biobank Directory, ERDRI's rare disease registries, the European Reference Networks' member hospitals and EHDEN's data partners). Real public data: not synthetic, not the BC
         Platforms partner network. Internal use only: keep it off slides and account pages.
       </p>
     </PageBand>
@@ -143,6 +147,8 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   const hdhHolders = result ? await hdhHoldersByRor() : new Map<string, { holderId: string; names: string[] }>();
   const bbmri = result ? await bbmriBiobanksByRor() : new Map<string, { biobankId: string; names: string[] }>();
   const emaStudies = result ? await emaStudiesByRor() : new Map<string, { key: string; n: number }>();
+  const ern = result ? await ernMembersByRor() : new Map<string, ErnBadgeInfo>();
+  const erdri = result ? await erdriHoldersByRor() : new Map<string, { holderId: string; names: string[] }>();
   const shortlists = q ? await db.siteShortlist.findMany({ orderBy: { updatedAt: "desc" }, select: { id: true, name: true }, take: 50 }) : [];
   const onShortlists = new Map<string, { id: string; name: string }[]>();
   if (result) {
@@ -285,6 +291,8 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           ehden={ehden}
           hdhHolders={hdhHolders}
           bbmri={bbmri}
+          ern={ern}
+          erdri={erdri}
           emaStudies={emaStudies}
         />
       )}
@@ -322,6 +330,8 @@ function Results({
   ehden,
   hdhHolders,
   bbmri,
+  ern,
+  erdri,
   emaStudies,
 }: {
   q: SiteQuery;
@@ -341,6 +351,8 @@ function Results({
   ehden: Map<string, string[]>;
   hdhHolders: Map<string, { holderId: string; names: string[] }>;
   bbmri: Map<string, { biobankId: string; names: string[] }>;
+  ern: Map<string, ErnBadgeInfo>;
+  erdri: Map<string, { holderId: string; names: string[] }>;
   emaStudies: Map<string, { key: string; n: number }>;
 }) {
   const sites = sortSites(r.sites, sort);
@@ -668,6 +680,16 @@ function Results({
                             </span>
                           )}
                           {s.ror && <EhdenBadge names={ehden.get(s.ror.id)} />}
+                          {s.ror && <ErnBadge info={ern.get(s.ror.id)} />}
+                          {s.ror && erdri.get(s.ror.id) && (
+                            <span className="si-place" data-testid="si-erdri-xref">
+                              RWD:{" "}
+                              <Link href={`/sites?${withParams({ mode: "rwd", cat: "erdri", go: "1", holder: erdri.get(s.ror.id)!.holderId }, {})}`}>
+                                holds {erdri.get(s.ror.id)!.names.length} rare disease {erdri.get(s.ror.id)!.names.length === 1 ? "registry" : "registries"} in ERDRI
+                              </Link>{" "}
+                              ({erdri.get(s.ror.id)!.names.slice(0, 3).join("; ")})
+                            </span>
+                          )}
                           {s.ror && emaStudies.get(s.ror.id) && (
                             <span className="si-place" data-testid="si-emastudy-xref">
                               RWD:{" "}

@@ -12,6 +12,10 @@ import { bbmriCsv, BbmriQueryError, parseBbmriQuery } from "@/lib/bbmri-model";
 import { conditionIcd } from "@/lib/site-intel-model";
 import { hdhCsv, HdhQueryError, parseHdhQuery, frenchTerms } from "@/lib/hdhfr-model";
 import { ehdenCsv, EhdenQueryError, parseEhdenQuery } from "@/lib/ehden-model";
+import { ERN_SOURCE_LINE, searchErn } from "@/lib/ern";
+import { ernCsv, ErnQueryError, parseErnQuery } from "@/lib/ern-model";
+import { ERDRI_SOURCE_LINE, searchErdri } from "@/lib/erdri";
+import { erdriCsv, ErdriQueryError, parseErdriQuery } from "@/lib/erdri-model";
 import { runSiteSearch, siteTopicGroups, siteTopicList, sourceLines } from "@/lib/site-intel";
 import { siteTopicsByGroup, sponsorRows, studyRows, topicMatcher, viewCsv, RWE_TERMS, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "@/lib/site-intel-model";
 
@@ -23,7 +27,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const sp: Record<string, string[]> = {};
   for (const [k, v] of url.searchParams) (sp[k] ??= []).push(v);
-  if (sp.mode?.[0] === "rwd") return sp.cat?.[0] === "hdruk" ? hdrExport(sp) : sp.cat?.[0] === "ehden" ? ehdenExport(sp) : sp.cat?.[0] === "hdhfr" ? hdhExport(sp) : sp.cat?.[0] === "bbmri" ? bbmriExport(sp) : sp.view?.[0] === "studies" ? studiesExport(sp) : rwdExport(sp);
+  if (sp.mode?.[0] === "rwd") return sp.cat?.[0] === "ern" ? ernExport(sp) : sp.cat?.[0] === "erdri" ? erdriExport(sp) : sp.cat?.[0] === "hdruk" ? hdrExport(sp) : sp.cat?.[0] === "ehden" ? ehdenExport(sp) : sp.cat?.[0] === "hdhfr" ? hdhExport(sp) : sp.cat?.[0] === "bbmri" ? bbmriExport(sp) : sp.view?.[0] === "studies" ? studiesExport(sp) : rwdExport(sp);
   try {
     const q = parseSiteQuery(sp);
     if (!q) return new Response("A condition is required", { status: 400 });
@@ -270,6 +274,67 @@ async function studiesExport(sp: Record<string, string[]>): Promise<Response> {
     });
   } catch (e) {
     if (e instanceof StudyQueryError) return new Response(e.message, { status: 400 });
+    throw e;
+  }
+}
+
+/** The ERN member hospitals as CSV (hospital, networks and membership, ROR). */
+async function ernExport(sp: Record<string, string[]>): Promise<Response> {
+  try {
+    const q = parseErnQuery(sp);
+    const f = await searchErn(q);
+    if (!f.readAt) return new Response(f.error ?? "The ERN member list has not been read yet", { status: 503 });
+    const query = [
+      q.networks.length ? `networks: ${q.networks.join(", ")}` : "all networks",
+      q.countries.length ? `countries: ${q.countries.join(", ")}` : "all countries",
+      q.fullOnly ? "full members only" : "",
+      q.text ? `name: ${q.text}` : "",
+      q.hospital ? `hospital: ${q.hospital}` : "",
+    ]
+      .filter(Boolean)
+      .join("; ");
+    return new Response("\ufeff" + ernCsv(f.rows, f.networks, { query, source: ERN_SOURCE_LINE(f.readAt, f.fixture) }), {
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="ern-member-hospitals.csv"`,
+        "cache-control": "private, no-store",
+      },
+    });
+  } catch (e) {
+    if (e instanceof ErnQueryError) return new Response(e.message, { status: 400 });
+    throw e;
+  }
+}
+
+/** ERDRI's rare disease registries as CSV (registry, holder, cases, ERN, Orphacodes, ROR). */
+async function erdriExport(sp: Record<string, string[]>): Promise<Response> {
+  try {
+    const q = parseErdriQuery(sp);
+    const f = await searchErdri(q);
+    if (!f.readAt) return new Response(f.loading ?? "ERDRI has not been read yet", { status: 503 });
+    const query = [
+      q.condition ? `condition: ${q.condition}` : "any condition",
+      q.countries.length ? `countries: ${q.countries.join(", ")}` : "all countries",
+      q.types.length ? `types: ${q.types.join(", ")}` : "",
+      q.description ? "" : "description matches left out",
+      q.broad ? "" : "broad registries left out",
+      q.ernOnly ? "ERN members only" : "",
+      q.biobank ? "with a biobank only" : "",
+      q.minCases ? `at least ${q.minCases} cases` : "",
+      q.holder ? `holder: ${q.holder}` : "",
+    ]
+      .filter(Boolean)
+      .join("; ");
+    const slug = q.condition.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    return new Response("\ufeff" + erdriCsv(f.rows, { query, source: ERDRI_SOURCE_LINE(f.readAt, f.fixture) }), {
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="erdri-registries-${slug || "all"}.csv"`,
+        "cache-control": "private, no-store",
+      },
+    });
+  } catch (e) {
+    if (e instanceof ErdriQueryError) return new Response(e.message, { status: 400 });
     throw e;
   }
 }

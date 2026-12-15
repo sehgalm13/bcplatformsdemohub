@@ -6,6 +6,8 @@ import { HdrukMode } from "./HdrukMode";
 import { EhdenMode } from "./EhdenMode";
 import { HdhMode } from "./HdhMode";
 import { BbmriMode } from "./BbmriMode";
+import { ErnMode } from "./ErnMode";
+import { ErdriMode } from "./ErdriMode";
 import { EmaStudiesMode, STUDIES_EXPORT_URL } from "./EmaStudiesMode";
 import { emaStudiesByDataSource, searchEmaStudies } from "@/lib/ema-studies";
 import { nameKey, parseStudyQuery } from "@/lib/ema-studies-model";
@@ -35,7 +37,7 @@ function withParams(base: Params, change: Params): string {
 const EXPORT_URL = "https://catalogues.ema.europa.eu/search?f%5B0%5D=content_type%3Adarwin_data_source&f%5B1%5D=data_source_domain%3Ahuman&clean_compare=1";
 
 /** The catalogues of real-world data sources, searched one at a time (their fields differ). */
-function CatalogueTabs({ sp, cat }: { sp: Params; cat: "ema" | "hdruk" | "ehden" | "hdhfr" | "bbmri" }) {
+function CatalogueTabs({ sp, cat }: { sp: Params; cat: "ema" | "hdruk" | "ehden" | "hdhfr" | "bbmri" | "erdri" | "ern" }) {
   const keep: Params = { mode: "rwd", condition: sp.condition };
   return (
     <nav className="si-views" aria-label="Which catalogue" data-testid="rwd-catalogues">
@@ -51,6 +53,12 @@ function CatalogueTabs({ sp, cat }: { sp: Params; cat: "ema" | "hdruk" | "ehden"
       <Link href={`/sites?${withParams(keep, { cat: "bbmri" })}`} className={cat === "bbmri" ? "active" : ""} aria-current={cat === "bbmri" ? "page" : undefined}>
         BBMRI-ERIC Directory <span className="muted small">(biobanks)</span>
       </Link>
+      <Link href={`/sites?${withParams(keep, { cat: "erdri" })}`} className={cat === "erdri" ? "active" : ""} aria-current={cat === "erdri" ? "page" : undefined}>
+        ERDRI <span className="muted small">(rare disease registries)</span>
+      </Link>
+      <Link href={`/sites?${withParams({ mode: "rwd" }, { cat: "ern" })}`} className={cat === "ern" ? "active" : ""} aria-current={cat === "ern" ? "page" : undefined}>
+        European Reference Networks <span className="muted small">(hospitals)</span>
+      </Link>
       <Link href={`/sites?${withParams({ mode: "rwd" }, { cat: "ehden" })}`} className={cat === "ehden" ? "active" : ""} aria-current={cat === "ehden" ? "page" : undefined}>
         EHDEN data partners <span className="muted small">(OMOP)</span>
       </Link>
@@ -59,6 +67,20 @@ function CatalogueTabs({ sp, cat }: { sp: Params; cat: "ema" | "hdruk" | "ehden"
 }
 
 export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditions: string[]; isAdmin: boolean }) {
+  if (sp.cat === "ern")
+    return (
+      <>
+        <CatalogueTabs sp={sp} cat="ern" />
+        <ErnMode sp={sp} />
+      </>
+    );
+  if (sp.cat === "erdri")
+    return (
+      <>
+        <CatalogueTabs sp={sp} cat="erdri" />
+        <ErdriMode sp={sp} conditions={conditions} />
+      </>
+    );
   if (sp.cat === "bbmri")
     return (
       <>

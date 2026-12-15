@@ -1980,5 +1980,501 @@
     "score": 1
    }
   }
+ },
+ "ern": {
+  "_note": "Fictional records in the shape of the European Commission's ERN search tool (get_networks, get_clinicalcentres). The coordinator and emails must never appear.",
+  "readAt": "2026-12-14T09:00:00.000Z",
+  "networks": [
+   {
+    "networkCode": "EURACAN",
+    "networkShortName": "Adult Cancers ",
+    "networkUrl": "http://euracan.example/",
+    "networkCoordinator": "Dr. Erika Mustermann",
+    "networkEmail": "info@example.org",
+    "active": 1
+   },
+   {
+    "networkCode": "ERN-LUNG",
+    "networkShortName": "Respiratory Diseases ",
+    "networkUrl": "http://lung.example/",
+    "networkCoordinator": "Prof. Max Mustermann",
+    "active": 1
+   },
+   {
+    "networkCode": "PaedCAN",
+    "networkShortName": "Paediatric Cancer",
+    "networkUrl": "",
+    "active": 1
+   }
+  ],
+  "centres": [
+   {
+    "active": 1,
+    "centreDateTo": null,
+    "isCoordinator": 1,
+    "centreType": "Full Member",
+    "centreDateFrom": "20-11-17",
+    "email": "unit@example.org",
+    "dcpFunctionalEmail": "dcp@example.org",
+    "hospId": 901,
+    "mainHospitalEn": "Universitätsklinikum Beispielstadt (fictional)",
+    "countryName": "Germany",
+    "networkCode": "EURACAN",
+    "address1": "Beispielweg 1",
+    "address2": "12345 Beispielstadt",
+    "latitude": "50.1",
+    "longitude": "8.6",
+    "hcpUrl": "www.uk-beispielstadt.example"
+   },
+   {
+    "active": 1,
+    "centreDateTo": null,
+    "isCoordinator": 0,
+    "centreType": "Full Member",
+    "centreDateFrom": "20-11-17",
+    "email": "unit@example.org",
+    "dcpFunctionalEmail": "dcp@example.org",
+    "hospId": 901,
+    "mainHospitalEn": "Universitätsklinikum Beispielstadt (fictional)",
+    "countryName": "Germany",
+    "networkCode": "ERN-LUNG",
+    "address1": "Beispielweg 1",
+    "address2": "12345 Beispielstadt"
+   },
+   {
+    "active": 1,
+    "centreDateTo": null,
+    "isCoordinator": 0,
+    "centreType": "Associated National Centre",
+    "centreDateFrom": "20-11-17",
+    "email": "unit@example.org",
+    "dcpFunctionalEmail": "dcp@example.org",
+    "hospId": 902,
+    "mainHospitalEn": "Hôpital Exemple (fictif)",
+    "countryName": "France",
+    "networkCode": "PaedCAN",
+    "address1": "1 rue Exemple",
+    "address2": "75000 Paris"
+   },
+   {
+    "active": 1,
+    "centreDateTo": null,
+    "isCoordinator": 0,
+    "centreType": "Full Member",
+    "centreDateFrom": "20-11-17",
+    "email": "unit@example.org",
+    "dcpFunctionalEmail": "dcp@example.org",
+    "hospId": 903,
+    "mainHospitalEn": "Musterstadt Clinic (fictional)",
+    "countryName": "Germany",
+    "networkCode": "ERN-LUNG",
+    "address1": "Musterstr. 2",
+    "address2": "54321 Musterstadt"
+   },
+   {
+    "active": 1,
+    "centreDateTo": "01-01-24",
+    "isCoordinator": 0,
+    "centreType": "Full Member",
+    "centreDateFrom": "20-11-17",
+    "email": "unit@example.org",
+    "dcpFunctionalEmail": "dcp@example.org",
+    "hospId": 904,
+    "mainHospitalEn": "Ended Member Hospital (fictional)",
+    "countryName": "Germany",
+    "networkCode": "EURACAN"
+   }
+  ],
+  "ror": {
+   "n:901": {
+    "id": "https://ror.org/0example01",
+    "name": "University Hospital Beispielstadt (fictional)",
+    "city": "Beispielstadt",
+    "score": 1
+   },
+   "n:902": null
+  }
+ },
+ "erdri": {
+  "_note": "Fictional records in the shape of ERDRI.dor's registry/search rows and registry/data details. The responsible person, owner, phone, emails and street must never appear.",
+  "readAt": "2026-12-14T10:00:00.000Z",
+  "search": [
+   {
+    "oid": 5001,
+    "name": "Beispielstadt Cystic Fibrosis Registry (fictional)",
+    "acronym": "BCFR",
+    "medicalArea": "Pulmonology",
+    "registryTypes": [
+     "Clinical",
+     "Epidemiology"
+    ],
+    "description": "Patients with cystic fibrosis. Contact erika.mustermann@example.org",
+    "homepage": "www.bcfr.example",
+    "country": {
+     "name": "Germany"
+    },
+    "rareDisease": {
+     "orphaCodes": [
+      {
+       "code": "586",
+       "name": "Cystic fibrosis"
+      }
+     ]
+    },
+    "enabled": true
+   },
+   {
+    "oid": 5002,
+    "name": "National Rare Disease Registry (fictional)",
+    "acronym": "NRDR",
+    "medicalArea": "Rare diseases",
+    "registryTypes": [
+     "Epidemiology"
+    ],
+    "description": "All rare diseases.",
+    "country": {
+     "name": "France"
+    },
+    "rareDisease": {
+     "orphaCodes": [
+      {
+       "code": "1000",
+       "name": "Cystic fibrosis"
+      },
+      {
+       "code": "1001",
+       "name": "Fictional rare disease 1"
+      },
+      {
+       "code": "1002",
+       "name": "Fictional rare disease 2"
+      },
+      {
+       "code": "1003",
+       "name": "Fictional rare disease 3"
+      },
+      {
+       "code": "1004",
+       "name": "Fictional rare disease 4"
+      },
+      {
+       "code": "1005",
+       "name": "Fictional rare disease 5"
+      },
+      {
+       "code": "1006",
+       "name": "Fictional rare disease 6"
+      },
+      {
+       "code": "1007",
+       "name": "Fictional rare disease 7"
+      },
+      {
+       "code": "1008",
+       "name": "Fictional rare disease 8"
+      },
+      {
+       "code": "1009",
+       "name": "Fictional rare disease 9"
+      },
+      {
+       "code": "1010",
+       "name": "Fictional rare disease 10"
+      },
+      {
+       "code": "1011",
+       "name": "Fictional rare disease 11"
+      },
+      {
+       "code": "1012",
+       "name": "Fictional rare disease 12"
+      },
+      {
+       "code": "1013",
+       "name": "Fictional rare disease 13"
+      },
+      {
+       "code": "1014",
+       "name": "Fictional rare disease 14"
+      },
+      {
+       "code": "1015",
+       "name": "Fictional rare disease 15"
+      },
+      {
+       "code": "1016",
+       "name": "Fictional rare disease 16"
+      },
+      {
+       "code": "1017",
+       "name": "Fictional rare disease 17"
+      },
+      {
+       "code": "1018",
+       "name": "Fictional rare disease 18"
+      },
+      {
+       "code": "1019",
+       "name": "Fictional rare disease 19"
+      },
+      {
+       "code": "1020",
+       "name": "Fictional rare disease 20"
+      },
+      {
+       "code": "1021",
+       "name": "Fictional rare disease 21"
+      },
+      {
+       "code": "1022",
+       "name": "Fictional rare disease 22"
+      },
+      {
+       "code": "1023",
+       "name": "Fictional rare disease 23"
+      },
+      {
+       "code": "1024",
+       "name": "Fictional rare disease 24"
+      },
+      {
+       "code": "1025",
+       "name": "Fictional rare disease 25"
+      },
+      {
+       "code": "1026",
+       "name": "Fictional rare disease 26"
+      },
+      {
+       "code": "1027",
+       "name": "Fictional rare disease 27"
+      },
+      {
+       "code": "1028",
+       "name": "Fictional rare disease 28"
+      },
+      {
+       "code": "1029",
+       "name": "Fictional rare disease 29"
+      },
+      {
+       "code": "1030",
+       "name": "Fictional rare disease 30"
+      },
+      {
+       "code": "1031",
+       "name": "Fictional rare disease 31"
+      },
+      {
+       "code": "1032",
+       "name": "Fictional rare disease 32"
+      },
+      {
+       "code": "1033",
+       "name": "Fictional rare disease 33"
+      },
+      {
+       "code": "1034",
+       "name": "Fictional rare disease 34"
+      },
+      {
+       "code": "1035",
+       "name": "Fictional rare disease 35"
+      },
+      {
+       "code": "1036",
+       "name": "Fictional rare disease 36"
+      },
+      {
+       "code": "1037",
+       "name": "Fictional rare disease 37"
+      },
+      {
+       "code": "1038",
+       "name": "Fictional rare disease 38"
+      },
+      {
+       "code": "1039",
+       "name": "Fictional rare disease 39"
+      },
+      {
+       "code": "1040",
+       "name": "Fictional rare disease 40"
+      },
+      {
+       "code": "1041",
+       "name": "Fictional rare disease 41"
+      },
+      {
+       "code": "1042",
+       "name": "Fictional rare disease 42"
+      },
+      {
+       "code": "1043",
+       "name": "Fictional rare disease 43"
+      },
+      {
+       "code": "1044",
+       "name": "Fictional rare disease 44"
+      },
+      {
+       "code": "1045",
+       "name": "Fictional rare disease 45"
+      },
+      {
+       "code": "1046",
+       "name": "Fictional rare disease 46"
+      },
+      {
+       "code": "1047",
+       "name": "Fictional rare disease 47"
+      },
+      {
+       "code": "1048",
+       "name": "Fictional rare disease 48"
+      },
+      {
+       "code": "1049",
+       "name": "Fictional rare disease 49"
+      },
+      {
+       "code": "1050",
+       "name": "Fictional rare disease 50"
+      },
+      {
+       "code": "1051",
+       "name": "Fictional rare disease 51"
+      },
+      {
+       "code": "1052",
+       "name": "Fictional rare disease 52"
+      },
+      {
+       "code": "1053",
+       "name": "Fictional rare disease 53"
+      },
+      {
+       "code": "1054",
+       "name": "Fictional rare disease 54"
+      },
+      {
+       "code": "1055",
+       "name": "Fictional rare disease 55"
+      },
+      {
+       "code": "1056",
+       "name": "Fictional rare disease 56"
+      },
+      {
+       "code": "1057",
+       "name": "Fictional rare disease 57"
+      },
+      {
+       "code": "1058",
+       "name": "Fictional rare disease 58"
+      },
+      {
+       "code": "1059",
+       "name": "Fictional rare disease 59"
+      }
+     ]
+    },
+    "enabled": true
+   },
+   {
+    "oid": 5003,
+    "name": "Musterstadt Sarcoma Registry (fictional)",
+    "acronym": "MSR",
+    "medicalArea": "Oncology",
+    "registryTypes": [
+     "Clinical"
+    ],
+    "description": "Soft tissue sarcoma.",
+    "country": {
+     "name": "Germany"
+    },
+    "rareDisease": {
+     "orphaCodes": [
+      {
+       "code": "3394",
+       "name": "Soft tissue sarcoma"
+      }
+     ]
+    },
+    "enabled": true
+   },
+   {
+    "oid": 5004,
+    "name": "Withdrawn Registry (fictional)",
+    "enabled": false,
+    "country": {
+     "name": "Germany"
+    }
+   }
+  ],
+  "details": {
+   "5001": {
+    "oid": 5001,
+    "institution": "Universitätsklinikum Beispielstadt (fictional)",
+    "facility": "Prof. Mustermann's outpatient clinic",
+    "department": "Pulmonology",
+    "city": "Beispielstadt",
+    "streetNr": "Beispielweg 1",
+    "postcode": "12345",
+    "sponsors": "Beispiel Foundation (fictional); Dr. Erika Mustermann",
+    "respTitle": "Dr",
+    "respFirstName": "Erika",
+    "respLastName": "Mustermann",
+    "respEmail": "erika.mustermann@example.org",
+    "respPhone": "+49 30 1234 5678",
+    "owner": "emuster",
+    "ownerFullName": "MUSTERMANN, Max",
+    "ownerEmail": "max@example.org",
+    "numberOfCases": 1200,
+    "numberOfCasesAt": "2026-06-30T00:00:00Z",
+    "recruitmentStart": "2012-01-01T00:00:00Z",
+    "recruitmentEnd": null,
+    "recruitmentArea": "national",
+    "erns": [
+     {
+      "code": "ERN LUNG"
+     }
+    ],
+    "bioBanks": [
+     {
+      "id": 1,
+      "name": "Example biobank"
+     }
+    ],
+    "dealsWithCancers": false
+   },
+   "5002": {
+    "oid": 5002,
+    "institution": "Ministère Exemple de la Santé (fictif)",
+    "city": "Paris",
+    "numberOfCases": 60000,
+    "erns": []
+   },
+   "5003": {
+    "oid": 5003,
+    "institution": "Musterstadt Clinic (fictional)",
+    "city": "Musterstadt",
+    "numberOfCases": 300,
+    "erns": [
+     {
+      "code": "EURACAN"
+     }
+    ],
+    "dealsWithCancers": true
+   }
+  },
+  "ror": {
+   "r:universitaetsklinikum-beispielstadt-fictional-germany": {
+    "id": "https://ror.org/0example01",
+    "name": "University Hospital Beispielstadt (fictional)",
+    "city": "Beispielstadt",
+    "score": 1
+   }
+  }
  }
 }
