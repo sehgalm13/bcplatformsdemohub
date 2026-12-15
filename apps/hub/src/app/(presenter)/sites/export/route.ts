@@ -13,6 +13,8 @@ import { conditionIcd } from "@/lib/site-intel-model";
 import { hdhCsv, HdhQueryError, parseHdhQuery, frenchTerms } from "@/lib/hdhfr-model";
 import { ehdenCsv, EhdenQueryError, parseEhdenQuery } from "@/lib/ehden-model";
 import { ERN_SOURCE_LINE, searchErn } from "@/lib/ern";
+import { runOverview } from "@/lib/rwd-overview";
+import { overviewCsv, OverviewQueryError, parseOverviewQuery } from "@/lib/rwd-overview-model";
 import { HRI_SOURCE_LINE, searchHri } from "@/lib/hri";
 import { dutchTerms, hriCsv, HriQueryError, parseHriQuery } from "@/lib/hri-model";
 import { ernCsv, ErnQueryError, parseErnQuery } from "@/lib/ern-model";
@@ -29,7 +31,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const sp: Record<string, string[]> = {};
   for (const [k, v] of url.searchParams) (sp[k] ??= []).push(v);
-  if (sp.mode?.[0] === "rwd") return sp.cat?.[0] === "hri" ? hriExport(sp) : sp.cat?.[0] === "ern" ? ernExport(sp) : sp.cat?.[0] === "erdri" ? erdriExport(sp) : sp.cat?.[0] === "hdruk" ? hdrExport(sp) : sp.cat?.[0] === "ehden" ? ehdenExport(sp) : sp.cat?.[0] === "hdhfr" ? hdhExport(sp) : sp.cat?.[0] === "bbmri" ? bbmriExport(sp) : sp.view?.[0] === "studies" ? studiesExport(sp) : rwdExport(sp);
+  if (sp.mode?.[0] === "rwd") return sp.cat?.[0] === "all" ? overviewExport(sp) : sp.cat?.[0] === "hri" ? hriExport(sp) : sp.cat?.[0] === "ern" ? ernExport(sp) : sp.cat?.[0] === "erdri" ? erdriExport(sp) : sp.cat?.[0] === "hdruk" ? hdrExport(sp) : sp.cat?.[0] === "ehden" ? ehdenExport(sp) : sp.cat?.[0] === "hdhfr" ? hdhExport(sp) : sp.cat?.[0] === "bbmri" ? bbmriExport(sp) : sp.view?.[0] === "studies" ? studiesExport(sp) : rwdExport(sp);
   try {
     const q = parseSiteQuery(sp);
     if (!q) return new Response("A condition is required", { status: 400 });
@@ -368,6 +370,25 @@ async function hriExport(sp: Record<string, string[]>): Promise<Response> {
     });
   } catch (e) {
     if (e instanceof HriQueryError) return new Response(e.message, { status: 400 });
+    throw e;
+  }
+}
+
+/** The "All sources" overview's institution table as CSV, with every source's status and source line. */
+async function overviewExport(sp: Record<string, string[]>): Promise<Response> {
+  try {
+    const q = parseOverviewQuery(sp);
+    const o = await runOverview(q);
+    const slug = q.condition.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    return new Response("\ufeff" + overviewCsv(q, o.cards, o.institutions, { sourceLines: o.sourceLines }), {
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="rwd-overview-${slug || "all"}.csv"`,
+        "cache-control": "private, no-store",
+      },
+    });
+  } catch (e) {
+    if (e instanceof OverviewQueryError) return new Response(e.message, { status: 400 });
     throw e;
   }
 }

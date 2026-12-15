@@ -9,6 +9,7 @@ import { BbmriMode } from "./BbmriMode";
 import { ErnMode } from "./ErnMode";
 import { ErdriMode } from "./ErdriMode";
 import { HriMode } from "./HriMode";
+import { OverviewMode } from "./OverviewMode";
 import { EmaStudiesMode, STUDIES_EXPORT_URL } from "./EmaStudiesMode";
 import { emaStudiesByDataSource, searchEmaStudies } from "@/lib/ema-studies";
 import { nameKey, parseStudyQuery } from "@/lib/ema-studies-model";
@@ -38,10 +39,13 @@ function withParams(base: Params, change: Params): string {
 const EXPORT_URL = "https://catalogues.ema.europa.eu/search?f%5B0%5D=content_type%3Adarwin_data_source&f%5B1%5D=data_source_domain%3Ahuman&clean_compare=1";
 
 /** The catalogues of real-world data sources, searched one at a time (their fields differ). */
-function CatalogueTabs({ sp, cat }: { sp: Params; cat: "ema" | "hdruk" | "ehden" | "hdhfr" | "bbmri" | "erdri" | "ern" | "hri" }) {
-  const keep: Params = { mode: "rwd", condition: sp.condition };
+function CatalogueTabs({ sp, cat }: { sp: Params; cat: "all" | "ema" | "hdruk" | "ehden" | "hdhfr" | "bbmri" | "erdri" | "ern" | "hri" }) {
+  const keep: Params = { mode: "rwd", condition: sp.condition, countries: sp.countries };
   return (
-    <nav className="si-views" aria-label="Which catalogue" data-testid="rwd-catalogues">
+    <nav className="si-views si-wrap" aria-label="Which catalogue" data-testid="rwd-catalogues">
+      <Link href={`/sites?${withParams({ mode: "rwd", condition: sp.condition, countries: sp.countries }, { cat: "all" })}`} className={cat === "all" ? "active" : ""} aria-current={cat === "all" ? "page" : undefined}>
+        All sources <span className="muted small">(overview)</span>
+      </Link>
       <Link href={`/sites?${withParams(keep, {})}`} className={cat === "ema" ? "active" : ""} aria-current={cat === "ema" ? "page" : undefined}>
         HMA-EMA catalogue <span className="muted small">(Europe)</span>
       </Link>
@@ -71,6 +75,13 @@ function CatalogueTabs({ sp, cat }: { sp: Params; cat: "ema" | "hdruk" | "ehden"
 }
 
 export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditions: string[]; isAdmin: boolean }) {
+  if (sp.cat === "all")
+    return (
+      <>
+        <CatalogueTabs sp={sp} cat="all" />
+        <OverviewMode sp={sp} conditions={conditions} />
+      </>
+    );
   if (sp.cat === "hri")
     return (
       <>

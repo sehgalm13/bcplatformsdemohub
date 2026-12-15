@@ -2083,3 +2083,22 @@ html[data-su-notes="on"] .su-notes { display: block; }
 .si-views a[aria-current="page"] .muted { color: inherit; }
 .si-modes { margin: var(--bc-space-3) 0; }
 .si-modes a { font-size: 1em; padding: 8px 18px; }
+
+/* Site Intelligence: the "All sources" overview of the real-world data mode. */
+.si-views.si-wrap { flex-wrap: wrap; row-gap: var(--bc-space-2); }
+.ov-row { grid-template-columns: 2fr 1fr 1fr; }
+.ov-headline { font-size: 1.05em; font-weight: 600; margin: var(--bc-space-2) 0; }
+.ov-section-h { margin: var(--bc-space-4) 0 var(--bc-space-2); }
+.ov-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--bc-space-3); margin-bottom: var(--bc-space-4); }
+.ov-card { display: flex; flex-direction: column; gap: var(--bc-space-1); background: var(--bc-color-paper); border: 1px solid var(--bc-color-border-soft); border-top: 3px solid var(--bc-color-brand); border-radius: var(--bc-radius-lg); padding: var(--bc-space-3); }
+.ov-card h3 { margin: 0; font-size: 1em; }
+.ov-card p { margin: 0; }
+.ov-card[data-status="out-of-scope"], .ov-card[data-status="no-upload"], .ov-card[data-status="loading"], .ov-card[data-status="error"] { border-top-style: dashed; border-top-color: var(--bc-color-border); background: var(--bc-color-surface); }
+.ov-card-foot { margin-top: auto !important; padding-top: var(--bc-space-1); }
+.ov-num { font-size: 26px; font-weight: 700; color: var(--bc-color-brand); line-height: 1.1; }
+.ov-kinds, .ov-ev { list-style: none; padding: 0; margin: 0; }
+.ov-kinds li, .ov-ev li { margin: 2px 0; }
+.ov-top { padding-left: 1.1em; margin: var(--bc-space-1) 0 0; }
+.ov-top li { margin: 2px 0; }
+@media (max-width: 1100px) { .ov-row { grid-template-columns: 1fr 1fr; } .ov-row label:first-child { grid-column: 1 / -1; } }
+@media (max-width: 700px) { .ov-row { grid-template-columns: 1fr; } }

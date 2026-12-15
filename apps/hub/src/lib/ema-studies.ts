@@ -131,6 +131,12 @@ export async function emaStudiesByRor(): Promise<Map<string, { key: string; n: n
   return studiesByRor(s.studies, s.ror);
 }
 
+/** ROR matches of the institutions conducting studies, by `nameKey` (for the overview). */
+export async function emaStudiesRor(): Promise<Record<string, RorMatch | null>> {
+  const { s } = await current();
+  return s.ror;
+}
+
 /** Data-source rows: studies per data source name. */
 export async function emaStudiesByDataSource(): Promise<Map<string, number>> {
   const { s } = await current();

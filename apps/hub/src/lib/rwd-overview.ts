@@ -1,0 +1,149 @@
+import "server-only";
+import { BBMRI_SOURCE_LINE, searchBbmri } from "./bbmri";
+import { parseBbmriQuery } from "./bbmri-model";
+import { EHDEN_SOURCE_LINE, ehdenPartnersByRor, searchEhden } from "./ehden";
+import { parseEhdenQuery } from "./ehden-model";
+import { EMA_SOURCE_LINE, searchRwd } from "./ema-rwd";
+import { EMA_STUDIES_SOURCE_LINE, emaStudiesRor, searchEmaStudies } from "./ema-studies";
+import { parseStudyQuery } from "./ema-studies-model";
+import { ERDRI_SOURCE_LINE, searchErdri } from "./erdri";
+import { parseErdriQuery } from "./erdri-model";
+import { ERN_SOURCE_LINE, ernMembersByRor, searchErn } from "./ern";
+import { parseErnQuery } from "./ern-model";
+import { HDH_SOURCE_LINE, searchHdh } from "./hdhfr";
+import { parseHdhQuery } from "./hdhfr-model";
+import { HDR_SOURCE_LINE, searchHdr } from "./hdruk";
+import { parseHdrQuery } from "./hdruk-model";
+import { HRI_SOURCE_LINE, searchHri } from "./hri";
+import { parseHriQuery } from "./hri-model";
+import { parseRwdQuery } from "./rwd-model";
+import {
+  inText,
+  fromBbmriRows,
+  fromEmaRows,
+  fromErdriRows,
+  fromHdhRows,
+  fromHdrRows,
+  fromHriRows,
+  fromStudyRows,
+  inScope,
+  overviewInstitutions,
+  OVERVIEW_SOURCES,
+  sourceCard,
+  sourceDef,
+  tabParams,
+  type HolderLink,
+  type OverviewInstitution,
+  type OverviewQuery,
+  type OverviewRecord,
+  type OverviewSourceId,
+  type SourceCard,
+  type SourceStatus,
+} from "./rwd-overview-model";
+
+/**
+ * The "All sources" overview of Site Intelligence's real-world data mode: runs every source's own search
+ * with exactly the parameters its tab link carries (so the counts and the links agree), in parallel; a
+ * source that fails, is being read or has no upload says so on its card and the others still show. The
+ * national catalogues are skipped when their country is not chosen. Reads start as they do on the tabs.
+ */
+
+export interface Overview {
+  cards: SourceCard[];
+  institutions: OverviewInstitution[];
+  sourceLines: string[];
+}
+
+/** The tab's query string as the record its parser takes, so the overview parses exactly what the link carries. */
+function params(id: OverviewSourceId, q: OverviewQuery): Record<string, string | string[]> {
+  const out: Record<string, string | string[]> = {};
+  for (const [k, v] of new URLSearchParams(tabParams(id, q))) {
+    const prev = out[k];
+    out[k] = prev === undefined ? v : Array.isArray(prev) ? [...prev, v] : [prev, v];
+  }
+  return out;
+}
+
+interface Run {
+  status: SourceStatus;
+  note?: string;
+  asOf?: string;
+  records?: OverviewRecord[];
+  links?: HolderLink[];
+  total?: number;
+  line?: string;
+}
+
+const fail = (e: unknown): Run => ({ status: "error", note: `This source could not be searched (${e instanceof Error ? e.message : String(e)}).` });
+
+async function run(id: OverviewSourceId, q: OverviewQuery): Promise<Run> {
+  const p = params(id, q);
+  switch (id) {
+    case "ema": {
+      const f = await searchRwd(parseRwdQuery(p));
+      if (!f.read) return { status: "no-upload", note: "No HMA-EMA data-source export has been uploaded yet (an admin uploads it in this tab)." };
+      return { status: "ok", asOf: f.importedAt, ...fromEmaRows(f.rows), line: EMA_SOURCE_LINE(f.importedAt, f.fixture) };
+    }
+    case "emaStudies": {
+      const [f, ror] = await Promise.all([searchEmaStudies(parseStudyQuery(p)), emaStudiesRor()]);
+      if (!f.read) return { status: "no-upload", note: "No HMA-EMA study export has been uploaded yet (an admin uploads it in the EMA tab)." };
+      return { status: "ok", asOf: f.importedAt, ...fromStudyRows(f.rows, ror), line: EMA_STUDIES_SOURCE_LINE(f.importedAt, f.fixture) };
+    }
+    case "hdruk": {
+      const f = await searchHdr(parseHdrQuery(p));
+      if (!f.readAt) return { status: "loading", note: f.loading ?? "Not read yet." };
+      return { status: "ok", asOf: f.readAt, ...fromHdrRows(f.rows), line: HDR_SOURCE_LINE(f.readAt, f.fixture) };
+    }
+    case "hdhfr": {
+      const f = await searchHdh(parseHdhQuery(p));
+      if (!f.readAt) return { status: "loading", note: f.loading ?? "Not read yet." };
+      return { status: "ok", asOf: f.readAt, ...fromHdhRows(f.rows), line: HDH_SOURCE_LINE(f.readAt, f.fixture) };
+    }
+    case "hri": {
+      const f = await searchHri(parseHriQuery(p));
+      if (!f.readAt) return { status: "error", note: f.error ?? "Not read yet." };
+      return { status: "ok", asOf: f.readAt, ...fromHriRows(f.rows), line: HRI_SOURCE_LINE(f.readAt, f.fixture) };
+    }
+    case "bbmri": {
+      const f = await searchBbmri(parseBbmriQuery(p));
+      if (!f.readAt) return { status: "loading", note: f.loading ?? "Not read yet." };
+      return { status: "ok", asOf: f.readAt, ...fromBbmriRows(f.rows), line: BBMRI_SOURCE_LINE(f.readAt, f.fixture) };
+    }
+    case "erdri": {
+      const f = await searchErdri(parseErdriQuery(p));
+      if (!f.readAt) return { status: "loading", note: f.loading ?? "Not read yet." };
+      return { status: "ok", asOf: f.readAt, ...fromErdriRows(f.rows), line: ERDRI_SOURCE_LINE(f.readAt, f.fixture) };
+    }
+    case "ern": {
+      const f = await searchErn(parseErnQuery(p));
+      if (!f.readAt) return { status: "error", note: f.error ?? "Not read yet." };
+      return { status: "ok", asOf: f.readAt, total: f.rows.length, line: ERN_SOURCE_LINE(f.readAt, f.fixture) };
+    }
+    case "ehden": {
+      const f = await searchEhden(parseEhdenQuery(p));
+      if (!f.readAt) return { status: "error", note: f.error ?? "Not read yet." };
+      return { status: "ok", asOf: f.readAt, total: f.rows.length, line: EHDEN_SOURCE_LINE(f.readAt, f.fixture) };
+    }
+  }
+}
+
+export async function runOverview(q: OverviewQuery): Promise<Overview> {
+  const runs = await Promise.all(
+    OVERVIEW_SOURCES.map(async (def): Promise<[OverviewSourceId, Run]> => {
+      if (!inScope(def, q)) return [def.id, { status: "out-of-scope", note: `Covers ${inText(def.country!)} only, which is not among the chosen countries.` }];
+      try {
+        return [def.id, await run(def.id, q)];
+      } catch (e) {
+        return [def.id, fail(e)];
+      }
+    }),
+  );
+  const [ern, ehden] = await Promise.all([ernMembersByRor().catch(() => new Map()), ehdenPartnersByRor().catch(() => new Map())]);
+  const cards = runs.map(([id, r]) => sourceCard(sourceDef(id), q, r));
+  const links = runs.flatMap(([, r]) => r.links ?? []);
+  return {
+    cards,
+    institutions: overviewInstitutions(links, q, { ern, ehden }),
+    sourceLines: runs.map(([, r]) => r.line).filter((l): l is string => !!l),
+  };
+}

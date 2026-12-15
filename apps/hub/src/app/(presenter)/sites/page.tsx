@@ -81,7 +81,7 @@ function ModeTabs({ sp, mode }: { sp: Params; mode: "registries" | "rwd" }) {
       <Link href={`/sites?${withParams(keep, {})}`} className={mode === "registries" ? "active" : ""} aria-current={mode === "registries" ? "page" : undefined}>
         Clinical trial registries
       </Link>
-      <Link href={`/sites?${withParams(keep, { mode: "rwd" })}`} className={mode === "rwd" ? "active" : ""} aria-current={mode === "rwd" ? "page" : undefined}>
+      <Link href={`/sites?${withParams(keep, { mode: "rwd", cat: "all" })}`} className={mode === "rwd" ? "active" : ""} aria-current={mode === "rwd" ? "page" : undefined}>
         Real-world data sources
       </Link>
     </nav>

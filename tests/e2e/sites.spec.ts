@@ -257,7 +257,11 @@ test("real-world data mode lists HMA-EMA catalogue sources with their own filter
   await signIn(page);
   await page.goto("/sites?condition=lung+cancer&countries=Germany");
   await page.getByTestId("si-modes").getByRole("link", { name: "Real-world data sources" }).click();
-  await page.waitForURL(/mode=rwd/);
+  // The mode opens on the overview of all sources, keeping the condition and countries.
+  await page.waitForURL(/mode=rwd&cat=all/);
+  await expect(page.getByTestId("ov-condition")).toHaveValue("lung cancer");
+  await page.getByTestId("rwd-catalogues").getByRole("link", { name: /HMA-EMA catalogue/ }).click();
+  await page.waitForURL(/mode=rwd&condition=lung\+cancer&countries=Germany$/);
   await expect(page.getByTestId("rwd-form")).toBeVisible();
   await expect(page.getByTestId("si-form")).toHaveCount(0);
   // The condition carries over; the catalogue's fictional records are matched by the tool.
@@ -583,6 +587,57 @@ test("Health-RI catalogue: Dutch spellings, organisations only, people named as 
   await page.waitForURL(/cat=hri.*holder=n%3Auniversitaetsklinikum-beispielstadt-fictional/);
   await expect(page.getByTestId("hri-holder-note")).toBeVisible();
   await expect(page.getByTestId("hri-count")).toHaveText("1");
+});
+
+test("All sources overview: one search, each source's own count and link, institutions combined through ROR", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites?mode=rwd&cat=all");
+  await expect(page.getByTestId("ov-intro")).toContainText("Sources searched");
+  await page.getByTestId("ov-condition").fill("lung cancer");
+  for (const c of ["Germany", "France", "United Kingdom", "Netherlands"]) await page.getByTestId("ov-countries").getByLabel(c, { exact: true }).check();
+  await page.getByRole("button", { name: "Search all sources" }).click();
+  await page.waitForURL(/cat=all.*go=1/);
+  await expect(page.getByTestId("ov-headline")).toHaveText(
+    "For lung cancer in France, Germany, the Netherlands and the United Kingdom: 5 data sources and datasets (EMA data sources 1, HDR UK 1, French catalogue 1, Health-RI 2), 2 real-world studies, 2 sample collections and 0 rare disease registries name or list it.",
+  );
+  // Each card's count equals its tab with the same search, which its link opens.
+  const card = (id: string) => page.locator(`[data-testid=ov-card][data-source=${id}]`);
+  await expect(card("bbmri").getByTestId("ov-card-count")).toHaveText("2");
+  await expect(card("ern").getByTestId("ov-card-count")).toHaveText("3");
+  await expect(card("hri").getByTestId("ov-kinds")).toContainText("1 · In description only");
+  await card("bbmri").getByTestId("ov-card-link").click();
+  await page.waitForURL(/cat=bbmri&go=1&condition=lung\+cancer&countries=France&countries=Germany/);
+  await expect(page.getByTestId("bbmri-count")).toHaveText("2");
+  await page.goBack();
+  // A national catalogue whose country is not chosen is not searched, and says so.
+  await page.goto("/sites?mode=rwd&cat=all&go=1&condition=lung+cancer&countries=Germany");
+  await expect(page.locator("[data-testid=ov-card][data-source=hri]")).toHaveAttribute("data-status", "out-of-scope");
+  await expect(page.locator("[data-testid=ov-card][data-source=hri]").getByTestId("ov-card-note")).toHaveText("Covers the Netherlands only, which is not among the chosen countries.");
+  await expect(page.getByTestId("ov-points")).toContainText("Not searched because their country is not chosen: HDR UK, French catalogue and Health-RI.");
+  // Institutions: the fictional university hospital's records from several sources in one row, with its badges.
+  await page.goto("/sites?mode=rwd&cat=all&go=1&condition=lung+cancer&countries=Germany&countries=France&countries=United+Kingdom&countries=Netherlands");
+  const top = page.getByTestId("ov-row").first();
+  await expect(top).toContainText("University Hospital Beispielstadt (fictional)");
+  await expect(top.getByTestId("ov-source-count")).toHaveText("6");
+  await expect(top.getByTestId("si-ern")).toBeVisible();
+  await expect(top.getByTestId("si-ehden")).toBeVisible();
+  await top.locator("[data-testid=ov-ev][data-source=bbmri]").getByRole("link").click();
+  await page.waitForURL(/cat=bbmri.*biobank=bbmri-eric%3AID%3ADE_BSX/);
+  await expect(page.getByTestId("bbmri-count")).toHaveText("2");
+  await page.goBack();
+  // A CRO that only conducted a study is marked, and can be left out.
+  await expect(page.getByTestId("ov-row").filter({ hasText: "Example CRO (fictional)" }).getByTestId("ov-studies-only")).toBeVisible();
+  await page.goto("/sites?mode=rwd&cat=all&go=1&condition=lung+cancer&countries=Germany&countries=France&countries=United+Kingdom&countries=Netherlands&holders=1");
+  await expect(page.getByTestId("ov-row").filter({ hasText: "Example CRO (fictional)" })).toHaveCount(0);
+  // People never appear; the CSV has the institution table and every source line.
+  await expect(page.locator("main")).not.toContainText(/Jan Voorbeeld|Anna de Vries|Mustermann|example\.org/);
+  const csv = await (await page.request.get("/sites/export?mode=rwd&cat=all&condition=lung+cancer&countries=Germany&countries=France&countries=United+Kingdom&countries=Netherlands")).text();
+  expect(csv).toContain("Search: condition: lung cancer; countries: Germany, France, United Kingdom, Netherlands; strong matches counted");
+  expect(csv).toContain("Source: Health-RI, national health data catalogue of the Netherlands");
+  expect(csv).toMatch(/University Hospital Beispielstadt \(fictional\),https:\/\/ror\.org\/0example01,Beispielstadt,/);
+  expect(csv).not.toMatch(/Jan Voorbeeld|Anna de Vries|Mustermann|example\.org/);
+  // The same question in the trial registries.
+  await expect(page.getByTestId("ov-registries")).toHaveAttribute("href", "/sites?condition=lung+cancer&countries=Germany&countries=France&countries=United+Kingdom&countries=Netherlands");
 });
 
 test("admins load the EMA catalogue's own export; presenters do not see the upload", async ({ page }) => {
