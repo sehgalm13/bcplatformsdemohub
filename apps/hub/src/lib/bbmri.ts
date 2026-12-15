@@ -1,8 +1,8 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { gunzipSync, gzipSync } from "node:zlib";
 import { loadSiteAliases } from "@demo-hub/content";
 import { db } from "./db";
+import { readJsonGz, writeJsonGz, RETRY_AFTER_FAILURE_MS } from "./snapshot-io";
 import { rorCandidates } from "./ror";
 import { aliasRorForHolder } from "./rwd-model";
 import { acceptRorForBiobank, bbmriBiobanks, bbmriByRor, bbmriChoices, bbmriRows, compactBbmri, type BbmriCollection, type BbmriQuery, type BbmriRaw, type BbmriRow } from "./bbmri-model";
@@ -51,14 +51,15 @@ export interface BbmriFetch {
 let state: BbmriState | null = null;
 let refreshing: Promise<void> | null = null;
 let lastError: string | null = null;
+let failedAt = 0;
 
 async function fromDatabase(): Promise<BbmriState | null> {
   const row = await db.registrySnapshot.findUnique({ where: { source: SOURCE } });
-  return row ? (JSON.parse(gunzipSync(Buffer.from(row.data)).toString("utf8")) as BbmriState) : null;
+  return row ? (await readJsonGz<BbmriState>(row.data)) : null;
 }
 
 async function save(s: BbmriState) {
-  const data = gzipSync(Buffer.from(JSON.stringify(s), "utf8"));
+  const data = await writeJsonGz(s);
   const at = new Date(s.readAt);
   await db.registrySnapshot.upsert({
     where: { source: SOURCE },
@@ -132,9 +133,12 @@ async function refresh() {
   await matchBiobanks(next);
 }
 
+/** In the background, never twice at once; after a failure, not again for a while (said on the page). */
 function startRefresh() {
+  if (failedAt && Date.now() - failedAt < RETRY_AFTER_FAILURE_MS) return;
   refreshing ??= refresh()
     .catch((e) => {
+      failedAt = Date.now();
       lastError = e instanceof Error ? e.message : String(e);
       console.error("BBMRI-ERIC Directory read failed:", lastError);
     })

@@ -1,8 +1,8 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { gunzipSync, gzipSync } from "node:zlib";
 import { loadSiteAliases } from "@demo-hub/content";
 import { db } from "./db";
+import { readJsonGz, writeJsonGz, RETRY_AFTER_FAILURE_MS } from "./snapshot-io";
 import { rorCandidates } from "./ror";
 import { aliasRorForHolder } from "./rwd-model";
 import { acceptRorForCustodian, compactHdr, hdrByRor, hdrChoices, hdrHolders, hdrRows, type HdrDataset, type HdrInstitution, type HdrQuery, type HdrRaw, type HdrRow } from "./hdruk-model";
@@ -47,15 +47,16 @@ export interface HdrFetch {
 let state: HdrState | null = null;
 let refreshing: Promise<void> | null = null;
 let lastError: string | null = null;
+let failedAt = 0;
 
 async function fromDatabase(): Promise<HdrState | null> {
   const row = await db.registrySnapshot.findUnique({ where: { source: SOURCE } });
   if (!row) return null;
-  return JSON.parse(gunzipSync(Buffer.from(row.data)).toString("utf8")) as HdrState;
+  return (await readJsonGz<HdrState>(row.data));
 }
 
 async function save(s: HdrState) {
-  const data = gzipSync(Buffer.from(JSON.stringify(s), "utf8"));
+  const data = await writeJsonGz(s);
   const at = new Date(s.readAt);
   await db.registrySnapshot.upsert({
     where: { source: SOURCE },
@@ -125,9 +126,12 @@ async function refresh() {
   await matchHolders(next);
 }
 
+/** In the background, never twice at once; after a failure, not again for a while (said on the page). */
 function startRefresh() {
+  if (failedAt && Date.now() - failedAt < RETRY_AFTER_FAILURE_MS) return;
   refreshing ??= refresh()
     .catch((e) => {
+      failedAt = Date.now();
       lastError = e instanceof Error ? e.message : String(e);
       console.error("HDR UK Gateway read failed:", lastError);
     })

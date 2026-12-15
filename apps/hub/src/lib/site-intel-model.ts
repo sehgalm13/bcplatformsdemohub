@@ -206,7 +206,21 @@ export const isPlaceholder = (facility: string | undefined) => {
 
 const LEGAL = /\b(aoer|koer|kdoer|ggmbh|gmbh|ag|e\s?v|inc|llc|ltd|plc|sa|sas|srl|spa|bv|nv|ab|oy|as|aps|kg|ug|s\.?l\.?|s\.?r\.?o\.?)\b/g;
 /** A grouping key for a facility name: transliterated, lower case, no punctuation or legal suffixes. */
+/**
+ * Results of `normaliseName` kept per input (it is pure and called for the same names thousands of times
+ * per search: about 1.6 s of CPU for a two-country lung cancer search, many times that on a small server).
+ * Cleared when it grows past a bound, so memory stays small.
+ */
+const NAME_CACHE = new Map<string, string>();
 export function normaliseName(name: string): string {
+  const hit = NAME_CACHE.get(name);
+  if (hit !== undefined) return hit;
+  if (NAME_CACHE.size >= 50_000) NAME_CACHE.clear();
+  const out = normaliseNameUncached(name);
+  NAME_CACHE.set(name, out);
+  return out;
+}
+function normaliseNameUncached(name: string): string {
   return name
     .replace(/[äÄ]/g, "ae")
     .replace(/[öÖ]/g, "oe")

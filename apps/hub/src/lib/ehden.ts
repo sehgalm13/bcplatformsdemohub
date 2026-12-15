@@ -1,8 +1,8 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { gunzipSync, gzipSync } from "node:zlib";
 import { loadSiteAliases } from "@demo-hub/content";
 import { db } from "./db";
+import { readJsonGz, writeJsonGz, RETRY_SMALL_MS } from "./snapshot-io";
 import { rorCandidates } from "./ror";
 import { aliasRorForHolder } from "./rwd-model";
 import { acceptRorForPartner, ehdenByRor, ehdenCountries, ehdenRows, parseEhdenPartners, type EhdenPartner, type EhdenQuery, type EhdenRow } from "./ehden-model";
@@ -42,14 +42,15 @@ export interface EhdenFetch {
 let state: EhdenState | null = null;
 let refreshing: Promise<void> | null = null;
 let lastError: string | null = null;
+let failedAt = 0;
 
 async function fromDatabase(): Promise<EhdenState | null> {
   const row = await db.registrySnapshot.findUnique({ where: { source: SOURCE } });
-  return row ? (JSON.parse(gunzipSync(Buffer.from(row.data)).toString("utf8")) as EhdenState) : null;
+  return row ? (await readJsonGz<EhdenState>(row.data)) : null;
 }
 
 async function save(s: EhdenState) {
-  const data = gzipSync(Buffer.from(JSON.stringify(s), "utf8"));
+  const data = await writeJsonGz(s);
   const at = new Date(s.readAt);
   await db.registrySnapshot.upsert({
     where: { source: SOURCE },
@@ -94,9 +95,12 @@ async function refresh() {
   void matchPartners(next).catch((e) => console.error("EHDEN: ROR matching stopped:", e));
 }
 
+/** In the background, never twice at once; after a failure, not again for a while (said on the page). */
 function startRefresh(): Promise<void> {
+  if (failedAt && Date.now() - failedAt < RETRY_SMALL_MS) return refreshing ?? Promise.resolve();
   refreshing ??= refresh()
     .catch((e) => {
+      failedAt = Date.now();
       lastError = e instanceof Error ? e.message : String(e);
       console.error("EHDEN read failed:", lastError);
     })

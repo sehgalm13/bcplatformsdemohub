@@ -6,8 +6,9 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
-import { createInflateRaw, gunzipSync, gzipSync } from "node:zlib";
+import { createInflateRaw } from "node:zlib";
 import { db } from "./db";
+import { pause, readJsonArrayGz, RETRY_AFTER_FAILURE_MS, RETRY_SMALL_MS, writeJsonArrayGz } from "./snapshot-io";
 import { compactDrks, drksMatches, fromDrks, JsonArraySplitter, placeDrksSites, unplacedSites, type DrksRaw, type DrksRecord, type RegStudy, type SiteQuery } from "./site-intel-model";
 
 /**
@@ -45,11 +46,17 @@ export class DrksLoading extends DrksError {}
 let snapshot: { at: Date; records: DrksRecord[] } | null = null;
 let refreshing: Promise<void> | null = null;
 let lastError: string | null = null;
+let failedAt = 0;
+/** One load from the database at a time (two searches arriving together share it). */
+let loading: Promise<{ at: Date; records: DrksRecord[] } | null> | null = null;
 
+/** The stored copy (about 63 MB of JSON), parsed in slices so the server keeps answering meanwhile. */
 async function fromDatabase(): Promise<{ at: Date; records: DrksRecord[] } | null> {
   const row = await db.registrySnapshot.findUnique({ where: { source: SOURCE } });
   if (!row) return null;
-  return { at: row.fetchedAt, records: placeDrksSites(JSON.parse(gunzipSync(Buffer.from(row.data)).toString("utf8")) as DrksRecord[]) };
+  const records = await readJsonArrayGz<DrksRecord>(row.data);
+  await pause();
+  return { at: row.fetchedAt, records: placeDrksSites(records) };
 }
 
 /** Finds the first .json entry of a zip file: where its data starts, its size and compression. */
@@ -108,25 +115,31 @@ async function refresh(): Promise<void> {
         const r = compactDrks(JSON.parse(text) as DrksRaw);
         if (r) records.push(r);
       }
+      await pause();
     }
     if (records.length < 1000) throw new DrksError(`The DRKS export held only ${records.length} studies; the previous copy is kept.`);
     const at = new Date();
-    const data = gzipSync(Buffer.from(JSON.stringify(records), "utf8"));
+    const data = await writeJsonArrayGz(records);
     await db.registrySnapshot.upsert({
       where: { source: SOURCE },
       create: { source: SOURCE, fetchedAt: at, records: records.length, data },
       update: { fetchedAt: at, records: records.length, data },
     });
+    await pause();
     snapshot = { at, records: placeDrksSites(records) };
     lastError = null;
+    failedAt = 0;
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 }
 
+/** Refreshes in the background, never twice at once, and not again for six hours after a failure (each try downloads 90 MB). */
 function startRefresh() {
+  if (failedAt && Date.now() - failedAt < (snapshot ? RETRY_AFTER_FAILURE_MS : RETRY_SMALL_MS)) return;
   refreshing ??= refresh()
     .catch((e) => {
+      failedAt = Date.now();
       lastError = e instanceof Error ? e.message : String(e);
       console.error("DRKS download failed:", lastError);
     })
@@ -152,12 +165,17 @@ export async function searchDrks(q: SiteQuery, opts: { refresh?: boolean } = {})
     const records = placeDrksSites((data.drks ?? []).map(compactDrks).filter((r): r is DrksRecord => !!r));
     return finish(records, q, new Date(data.version?.dataTimestamp ?? "2026-01-01T00:00:00Z"), true);
   }
-  snapshot ??= await fromDatabase();
+  if (!snapshot) {
+    loading ??= fromDatabase().finally(() => {
+      loading = null;
+    });
+    snapshot = (await loading) ?? snapshot;
+  }
   if (!snapshot) {
     startRefresh();
     throw new DrksLoading(
       lastError
-        ? `DRKS could not be read (${lastError}). It is tried again on the next search.`
+        ? `DRKS could not be read (${lastError}). It is tried again ${failedAt ? "in about half an hour" : "on the next search"}.`
         : "DRKS is being read for the first time (its full export, about 90 MB); search again in a few minutes to include it.",
     );
   }

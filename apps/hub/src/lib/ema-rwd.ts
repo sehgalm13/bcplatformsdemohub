@@ -1,8 +1,8 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { gunzipSync, gzipSync } from "node:zlib";
 import { loadSiteAliases } from "@demo-hub/content";
 import { db } from "./db";
+import { readJsonGz, writeJsonGz } from "./snapshot-io";
 import { rorCandidates } from "./ror";
 import { readXlsx } from "./xlsx-lite";
 import { nameKey } from "./ema-studies-model";
@@ -57,7 +57,7 @@ let matching: Promise<void> | null = null;
 async function loadState(): Promise<EmaState> {
   if (state) return state;
   const row = await db.registrySnapshot.findUnique({ where: { source: SOURCE } });
-  const raw = row ? (JSON.parse(gunzipSync(Buffer.from(row.data)).toString("utf8")) as Partial<EmaState>) : {};
+  const raw = row ? (await readJsonGz<Partial<EmaState>>(row.data)) : {};
   // A copy from before uploads only (read page by page) does not count: results come from an uploaded export.
   // Entries without a name are leftovers of the page-by-page reading once tried; they are not sources.
   const sources = Object.fromEntries(Object.entries(raw.sources ?? {}).filter(([, v]) => typeof (v as Partial<EmaSource>).name === "string" && (v as EmaSource).name));
@@ -68,7 +68,7 @@ async function loadState(): Promise<EmaState> {
 }
 
 async function saveState(s: EmaState) {
-  const data = gzipSync(Buffer.from(JSON.stringify(s), "utf8"));
+  const data = await writeJsonGz(s);
   const at = new Date();
   const records = Object.keys(s.sources).length;
   await db.registrySnapshot.upsert({ where: { source: SOURCE }, create: { source: SOURCE, fetchedAt: at, records, data }, update: { fetchedAt: at, records, data } });

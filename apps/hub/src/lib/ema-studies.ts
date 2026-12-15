@@ -1,8 +1,8 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { gunzipSync, gzipSync } from "node:zlib";
 import { loadSiteAliases } from "@demo-hub/content";
 import { db } from "./db";
+import { readJsonGz, writeJsonGz } from "./snapshot-io";
 import { rorCandidates } from "./ror";
 import {
   acceptRorForStudyInstitution,
@@ -53,12 +53,12 @@ let matching: Promise<void> | null = null;
 async function loadState(): Promise<StudyState> {
   if (state) return state;
   const row = await db.registrySnapshot.findUnique({ where: { source: SOURCE } });
-  state = row ? (JSON.parse(gunzipSync(Buffer.from(row.data)).toString("utf8")) as StudyState) : { studies: [], ror: {} };
+  state = row ? (await readJsonGz<StudyState>(row.data)) : { studies: [], ror: {} };
   return state;
 }
 
 async function save(s: StudyState) {
-  const data = gzipSync(Buffer.from(JSON.stringify(s), "utf8"));
+  const data = await writeJsonGz(s);
   const at = new Date();
   await db.registrySnapshot.upsert({ where: { source: SOURCE }, create: { source: SOURCE, fetchedAt: at, records: s.studies.length, data }, update: { fetchedAt: at, records: s.studies.length, data } });
 }
