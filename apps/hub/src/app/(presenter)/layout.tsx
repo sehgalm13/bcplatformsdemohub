@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { NavProgress } from "@/components/NavProgress";
 import { signOut } from "@/auth";
 import { Logo } from "@/components/brand/Logo";
 import { NavLinks } from "@/components/brand/NavLinks";
@@ -15,6 +17,9 @@ export default async function PresenterLayout({ children }: { children: React.Re
   const me = await requireSignedIn();
   return (
     <>
+      <Suspense fallback={null}>
+        <NavProgress />
+      </Suspense>
       <header className="top">
         <Link href="/" className="brand" aria-label="BC Platforms Demo Hub, home">
           <Logo />

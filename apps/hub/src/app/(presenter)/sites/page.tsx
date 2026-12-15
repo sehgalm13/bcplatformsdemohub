@@ -61,6 +61,8 @@ export const dynamic = "force-dynamic";
 const MAP_TOP = 300;
 /** Rows shown on the page; the CSV has every site. */
 const SHOWN = 150;
+/** Studies listed under a row (the latest first); the CSV has every registry number. Listing all made big searches send 12 MB. */
+const STUDIES_LISTED = 15;
 const nf = (n: number) => n.toLocaleString("en-GB");
 const ctStudy = (id: string) => (id.startsWith("NCT") ? `https://clinicaltrials.gov/study/${id}` : `https://euclinicaltrials.eu/ctis-public/view/${id}`);
 
@@ -731,7 +733,7 @@ function Results({
                         </summary>
                         {s.variants.length > 0 && <p className="small muted">Also registered as: {s.variants.join("; ")}</p>}
                         <ul className="si-studies">
-                          {s.studies.map((st) => (
+                          {s.studies.slice(0, STUDIES_LISTED).map((st) => (
                             <li key={st.key}>
                               {studyLinks(st).map((l, k) => (
                                 <span key={l.label}>
@@ -750,6 +752,12 @@ function Results({
                             </li>
                           ))}
                         </ul>
+                        {s.studies.length > STUDIES_LISTED && (
+                          <p className="small muted" data-testid="si-more-studies">
+                            The {STUDIES_LISTED} latest of {nf(s.studies.length)} studies.{" "}
+                            <a href={`/sites/export?${query}`}>The CSV lists every study&apos;s registry number</a>.
+                          </p>
+                        )}
                       </details>
                     </td>
                     <td className="strong">{s.studies.length}</td>
