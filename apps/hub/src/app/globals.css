@@ -58,7 +58,7 @@ header.top nav a[aria-current="page"] {
   background: color-mix(in srgb, var(--bc-color-brand-ink) 14%, transparent);
   box-shadow: inset 0 -2px 0 var(--bc-color-brand-highlight);
 }
-@media (min-width: 1100px) { header.top nav, header.top .nav-group { flex-wrap: nowrap; } }
+@media (min-width: 1140px) { header.top nav, header.top .nav-group { flex-wrap: nowrap; } }
 @media (max-width: 1440px) {
   header.top { padding-inline: var(--bc-space-6); column-gap: var(--bc-space-4); }
   header.top nav { gap: 4px var(--bc-space-2); }
@@ -2062,7 +2062,7 @@ html[data-su-notes="on"] .su-notes { display: block; }
 .si-inline-h { display: inline; font-size: 1.1em; }
 .si-attribution { border-top: 1px solid var(--bc-color-border-soft); padding-top: var(--bc-space-2); }
 @media (max-width: 1100px) { .si-row { grid-template-columns: 1fr 1fr; } .si-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.si-pair { display: grid; grid-template-columns: 1.3fr 1fr; gap: var(--bc-space-3); }
+.si-pair { display: grid; grid-template-columns: 1.3fr 1fr; gap: var(--bc-space-3); align-items: start; }
 .si-reg { display: inline-block; margin-left: var(--bc-space-2); padding: 0 6px; border-radius: var(--bc-radius-pill); font-size: 0.8em; font-weight: 600; border: 1px solid var(--bc-color-border); color: var(--bc-color-muted); }
 .si-reg-ctis { border-color: var(--bc-color-brand); color: var(--bc-color-brand); }
 .si-attribution p { margin: var(--bc-space-1) 0; }
@@ -2157,3 +2157,11 @@ a.si-rwd-chip:hover { border-color: var(--bc-color-brand); }
 @keyframes nav-progress { from { left: -40%; } to { left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .nav-progress::before { animation: none; left: 0; width: 100%; opacity: 0.7; } }
 html[data-navigating], html[data-navigating] * { cursor: progress; }
+
+/* Site Intelligence forms fit their card at any width: grid columns and fieldsets may shrink below their
+   content (by default they cannot, so long selects and chip lists spilled past the card), inputs and selects
+   take their column's width, and chips stay packed at the top of a fieldset instead of spreading out. */
+.si-row > *, .si-pair > * { min-width: 0; }
+.si-form fieldset { min-inline-size: 0; }
+.si-row select, .si-row input:not([type="checkbox"]):not([type="radio"]) { width: 100%; max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+.si-types, .si-form .chips { align-content: flex-start; }

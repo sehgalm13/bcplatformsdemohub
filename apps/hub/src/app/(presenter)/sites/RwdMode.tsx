@@ -208,9 +208,11 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
             </datalist>
           </label>
           <label>
-            Sources without a disease focus
+            <span>
+              Sources without a disease focus <span className="muted small">(EHR, claims, primary care)</span>
+            </span>
             <select name="general" defaultValue={q?.general === false ? "0" : "1"} data-testid="rwd-general">
-              <option value="1">Include (EHR, claims, primary care: may hold any condition)</option>
+              <option value="1">Include (may hold any condition)</option>
               <option value="0">Leave out</option>
             </select>
           </label>
