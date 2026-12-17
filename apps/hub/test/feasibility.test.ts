@@ -5,6 +5,7 @@ import {
   checkCodes,
   checkValues,
   codeProblem,
+  datesIn,
   findQuote,
   foldWithMap,
   loincCheckDigit,
@@ -58,6 +59,25 @@ test("quotes are found despite line-break hyphenation, whitespace, case and typo
   const span = findQuote(PROTOCOL, "Any other malignancy within 5 years")!;
   assert.equal(PROTOCOL.slice(span[0], span[1]), "Any other malignancy within 5 years");
   assert.equal(foldWithMap("A–B “x”").folded, 'a-b "x"');
+});
+
+test("found in the first real readings: a quoted line-break hyphen, PDF control characters, dates in words", () => {
+  const text = "\u2022 Started first-line therapy with-\nin 90 days of the metastatic diagnosis.\nFrom PDF: therapy with\u0002in 30 days of surgery.";
+  assert.ok(findQuote(text, "Started first-line therapy within 90 days of the metastatic diagnosis."), "joined");
+  assert.ok(findQuote(text, "Started first-line therapy with-in 90 days of the metastatic diagnosis."), "hyphen kept");
+  assert.ok(findQuote(text, "therapy within 30 days of surgery"), "control character from PDF extraction");
+  assert.equal(findQuote(text, "therapy with-in 30 days of radiotherapy"), null);
+  assert.deepEqual([...datesIn("from 1 January 2015 to 31 December 2024")].filter((d) => d.length === 10), ["2015-01-01", "2024-12-31"]);
+  assert.ok(datesIn("data are extracted up to 30 June 2025").has("2025-06-30"));
+  assert.ok(datesIn("between January 1, 2016 and 31.12.2023").has("2016-01-01"));
+  assert.ok(datesIn("between January 1, 2016 and 31.12.2023").has("2023-12-31"));
+  assert.ok(datesIn("diagnosed in March 2019").has("2019-03"));
+  assert.equal(datesIn("31 February 2020").size, 1, "an impossible day is not a date (the month and year stay)");
+  assert.equal(datesIn("on 03/04/2020").size, 0, "slashed dates are ambiguous");
+  const v = checkValues({ from: "2015-01-01", to: "2024-12-31", minAge: 18 }, "The study period runs from 1 January 2015 to 31 December 2024.");
+  assert.deepEqual(v.values, { from: "2015-01-01", to: "2024-12-31" });
+  assert.deepEqual(v.removed, ["minimum age 18 (not in the quote)"]);
+  assert.deepEqual(checkValues({ to: "2024-12-30" }, "to 31 December 2024").removed, ["to 2024-12-30 (not in the quote)"], "a different date is still removed");
 });
 
 test("an invented quote drops the item; numbers not in the quote are removed, the item stays", () => {

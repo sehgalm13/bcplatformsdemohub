@@ -87,7 +87,8 @@ export async function citeSections(pdf: Buffer): Promise<{ text: string; pages: 
       if (block.type !== "text" || !block.citations) continue;
       for (const c of block.citations) {
         if (c.type !== "page_location") continue;
-        const t = c.cited_text.trim();
+        // control characters from PDF text extraction (a hyphen at a line break can arrive as \u0002) are left out
+        const t = c.cited_text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200D\u2060\uFEFF]/g, "").trim();
         if (!t || seen.has(t)) continue;
         seen.add(t);
         pages.push({ page: c.start_page_number, text: t });

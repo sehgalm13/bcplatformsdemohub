@@ -77,22 +77,28 @@ const FOLD: Record<string, string> = {
  * original. Folding: lower case, typographic quotes/dashes/ligatures to plain, every run of whitespace
  * to one space, and a hyphen at a line break joined ("eli-\ngible" -> "eligible").
  */
-export function foldWithMap(text: string): { folded: string; map: number[] } {
+export function foldWithMap(text: string, breakHyphen: "join" | "keep" = "join"): { folded: string; map: number[] } {
   let folded = "";
   const map: number[] = [];
   let i = 0;
   let lastSpace = true;
   while (i < text.length) {
     const ch = text[i];
-    // hyphen + line break (+ indentation) between letters: drop both
+    // hyphen + line break (+ indentation) between letters: joined ("with-\nin" -> "within"), or with
+    // "keep" the hyphen stays ("with-in"), as a reader may quote it either way
     if ((ch === "-" || ch === "\u00AD") && /[\p{L}]/u.test(text[i - 1] ?? "")) {
       const m = text.slice(i + 1).match(/^[ \t]*\r?\n[ \t]*/);
       if (m && /[\p{L}]/u.test(text[i + 1 + m[0].length] ?? "")) {
+        if (breakHyphen === "keep" && ch === "-") {
+          folded += "-";
+          map.push(i);
+        }
         i += 1 + m[0].length;
         continue;
       }
     }
-    if (ch === "\u00AD") {
+    // soft hyphens, zero-width characters and control characters PDF text extraction leaves behind
+    if (ch === "\u00AD" || /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200D\u2060\uFEFF]/.test(ch)) {
       i++;
       continue;
     }
@@ -120,11 +126,42 @@ export function foldWithMap(text: string): { folded: string; map: number[] } {
 export function findQuote(text: string, quote: string, folded = foldWithMap(text)): [number, number] | null {
   const q = foldWithMap(quote).folded.trim();
   if (q.length < 8) return null; // too short to be a criterion
-  const at = folded.folded.indexOf(q);
-  if (at < 0) return null;
-  const start = folded.map[at];
-  const end = folded.map[at + q.length - 1] + 1;
-  return [start, end];
+  for (const f of [folded, () => foldWithMap(text, "keep")]) {
+    const ff = typeof f === "function" ? f() : f;
+    const at = ff.folded.indexOf(q);
+    if (at < 0) continue;
+    return [ff.map[at], ff.map[at + q.length - 1] + 1];
+  }
+  return null;
+}
+
+// ---------- dates ----------
+
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const MON = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?";
+const pad = (n: number) => String(n).padStart(2, "0");
+const monthOf = (w: string) => MONTHS.findIndex((m) => m.startsWith(w.toLowerCase().replace(".", "").slice(0, 3))) + 1;
+const validDay = (y: number, m: number, d: number) => m >= 1 && m <= 12 && d >= 1 && d <= new Date(Date.UTC(y, m, 0)).getUTCDate();
+
+/**
+ * The dates a quote states, as ISO strings (YYYY-MM-DD, and YYYY-MM for a month and year): "1 January 2015",
+ * "January 1, 2015", "2015-01-01", "01.01.2015" (day first) and "June 2025". The same date in another notation,
+ * never a conversion (slashed dates are left out: day and month order is ambiguous).
+ */
+export function datesIn(quote: string): Set<string> {
+  const out = new Set<string>();
+  const q = quote.replace(/\s+/g, " ");
+  const add = (y: number, m: number, d?: number) => {
+    if (d === undefined) {
+      if (m >= 1 && m <= 12) out.add(`${y}-${pad(m)}`);
+    } else if (validDay(y, m, d)) out.add(`${y}-${pad(m)}-${pad(d)}`);
+  };
+  for (const m of q.matchAll(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)? (?:of )?${MON},? (\\d{4})\\b`, "gi"))) add(+m[3], monthOf(m[2]), +m[1]);
+  for (const m of q.matchAll(new RegExp(`\\b${MON} (\\d{1,2})(?:st|nd|rd|th)?,? (\\d{4})\\b`, "gi"))) add(+m[3], monthOf(m[1]), +m[2]);
+  for (const m of q.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g)) add(+m[1], +m[2], +m[3]);
+  for (const m of q.matchAll(/\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b/g)) add(+m[3], +m[2], +m[1]);
+  for (const m of q.matchAll(new RegExp(`\\b${MON} (\\d{4})\\b`, "gi"))) add(+m[2], monthOf(m[1]));
+  return out;
 }
 
 // ---------- numbers ----------
@@ -147,11 +184,12 @@ const VALUE_LABEL: Record<keyof ItemValues, string> = { minAge: "minimum age", m
 export function checkValues(values: ItemValues, quote: string): { values: ItemValues; removed: string[] } {
   const have = numbersIn(quote);
   const folded = foldWithMap(quote).folded;
+  const dates = datesIn(quote);
   const out: ItemValues = {};
   const removed: string[] = [];
   for (const [k, v] of Object.entries(values) as [keyof ItemValues, number | string | undefined][]) {
     if (v === undefined || v === null || v === "") continue;
-    const ok = typeof v === "number" ? have.has(v) : folded.includes(String(v).toLowerCase());
+    const ok = typeof v === "number" ? have.has(v) : folded.includes(String(v).toLowerCase()) || dates.has(String(v).trim());
     if (ok) (out as Record<string, unknown>)[k] = v;
     else removed.push(`${VALUE_LABEL[k]} ${v} (not in the quote)`);
   }
