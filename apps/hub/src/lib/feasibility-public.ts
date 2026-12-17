@@ -1,0 +1,99 @@
+import "server-only";
+import { searchClaims } from "./claims";
+import { parseClaimsQuery } from "./claims-model";
+import { SNAP_INSTITUTIONS, type PublicSnapshot, type SnapCard, type SnapRecord } from "./feasibility-public-model";
+import { runOverview } from "./rwd-overview";
+import { overviewSummary, sourceDef, type OverviewRecord } from "./rwd-overview-model";
+import { runSiteSearch, sourceLines } from "./site-intel";
+import { REGISTRIES, REGISTRY_ORDER, type SiteQuery } from "./site-intel-model";
+
+/**
+ * Version 1's public search: the trial registries (as Site Intelligence's registry mode) and every
+ * real-world data source (as its All sources overview), with the study's condition and countries and,
+ * for the registries, studies starting from the study period's first year. Returns a compact, dated
+ * snapshot: what the report and the candidates refer to, whatever the sources say later.
+ */
+
+const toRecord = (r: OverviewRecord): SnapRecord | null =>
+  r.meta
+    ? {
+        key: `${r.source}:${r.id}`,
+        source: r.source,
+        sourceLabel: sourceDef(r.source).short,
+        id: r.id,
+        title: r.title,
+        holder: r.holder,
+        url: r.url,
+        size: r.size,
+        strong: r.kind.strong,
+        matchLabel: r.kind.label,
+        meta: r.meta,
+      }
+    : null;
+
+export async function runPublicSearch(p: { condition: string; countries: string[]; since: number | null; sinceFrom: string }): Promise<PublicSnapshot> {
+  const condition = p.condition.trim();
+  const regQuery: SiteQuery = { condition, terms: "", countries: p.countries, types: [], status: "any", since: p.since, registries: [...REGISTRY_ORDER], topic: null };
+  const [reg, rwd, claims] = await Promise.all([
+    condition.length >= 3 ? runSiteSearch(regQuery).catch((e: unknown) => ({ error: e instanceof Error ? e.message : "The registries could not be searched." })) : Promise.resolve({ error: "No condition: the trial registries need one (3 characters or more)." }),
+    runOverview({ condition, countries: p.countries, weak: true, holdersOnly: false }).catch((e: unknown) => ({ error: e instanceof Error ? e.message : "The real-world data sources could not be searched." })),
+    searchClaims(parseClaimsQuery({ countries: p.countries })).catch(() => null),
+  ]);
+
+  const registries: PublicSnapshot["registries"] =
+    "error" in reg
+      ? { studies: 0, institutions: [], shown: 0, notes: [], sourceLines: [], error: reg.error }
+      : {
+          studies: reg.result.studies,
+          shown: Math.min(reg.result.sites.length, SNAP_INSTITUTIONS),
+          institutions: reg.result.sites.slice(0, SNAP_INSTITUTIONS).map((s) => ({
+            key: s.ror ? `ror:${s.ror.id}` : s.key,
+            name: s.ror?.name ?? s.name,
+            city: s.city,
+            country: s.country,
+            ror: s.ror?.id ?? null,
+            studies: s.studies.length,
+            observational: s.observational,
+            recruiting: s.recruitingHere,
+            recent: s.recentStarts,
+            latestStart: s.latestStart,
+            papers: s.papers ?? null,
+            registries: s.registries.map((r) => REGISTRIES[r].short),
+            sponsors: s.sponsors.slice(0, 5).map((x) => x.name),
+          })),
+          notes: reg.fetched.notes.map((n) => `${REGISTRIES[n.registry].label}: ${n.message}`),
+          sourceLines: sourceLines(reg.fetched),
+        };
+
+  const rwdPart: PublicSnapshot["rwd"] =
+    "error" in rwd
+      ? { cards: [], records: [], institutions: [], summary: { headline: "", points: [] }, sourceLines: [], error: rwd.error }
+      : {
+          cards: rwd.cards.map(
+            (c): SnapCard => ({ source: c.def.id, label: c.def.label, status: c.status, note: c.note, strong: c.strong, weak: c.weak, total: c.total, asOf: c.asOf ?? "" }),
+          ),
+          records: rwd.records.map(toRecord).filter((r): r is SnapRecord => !!r),
+          institutions: rwd.institutions.slice(0, SNAP_INSTITUTIONS).map((i) => ({
+            key: i.key,
+            name: i.name,
+            countries: i.countries,
+            sources: i.sources.filter((s) => s.strong > 0).map((s) => sourceDef(s.source).short),
+            sourceCount: i.sourceCount,
+            strong: i.strong,
+            ern: i.ern ? i.ern.members.map((m) => m.network).join(", ") : "",
+            ehden: !!i.ehden?.length,
+          })),
+          summary: overviewSummary({ condition, countries: p.countries, weak: true, holdersOnly: false }, rwd.cards, rwd.institutions),
+          sourceLines: rwd.sourceLines,
+        };
+
+  return {
+    ranAt: new Date().toISOString(),
+    params: p,
+    registries,
+    rwd: rwdPart,
+    claims: claims
+      ? claims.rows.flatMap((r) => (p.countries.length ? r.countries.filter((c) => p.countries.includes(c)) : r.countries).map((country) => ({ title: r.name, country, holder: r.holder, url: r.url })))
+      : [],
+  } satisfies PublicSnapshot;
+}

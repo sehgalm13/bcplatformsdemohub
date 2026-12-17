@@ -6,6 +6,9 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { logStudy, teamCodeList, type Proposal, type StoredReading } from "@/lib/feasibility";
 import { STUDY_TYPES, parseCodeLines } from "@/lib/feasibility-model";
+import { FIT_ITEMS, FIT_RATINGS, candidateFromInstitution, candidateFromRecord, type PublicSnapshot } from "@/lib/feasibility-public-model";
+import { runPublicSearch } from "@/lib/feasibility-public";
+import { lintPublicAssessment, parseNextSteps } from "@/lib/feasibility-text";
 import { ProtocolAiError, citeSections, readProtocol } from "@/lib/protocol-ai";
 import { CODE_SYSTEMS, ITEM_DOMAINS, ITEM_KINDS, checkCodes, findQuote, verifyItems, type ItemValues } from "@/lib/protocol-check";
 import { ALL_COUNTRIES } from "@/lib/site-intel-model";
@@ -297,4 +300,95 @@ export async function saveSearchScope(f: FormData) {
   await db.feasibilityStudy.update({ where: { id }, data: { condition: str(f, "condition").slice(0, 120), countries } });
   await logStudy(id, by, "search scope saved", `${str(f, "condition")}; ${countries.join(", ")}`);
   redirect(back(id, str(f, "tab") || "criteria", msg("Saved.")));
+}
+
+// ---------- Version 1: public search, candidates, assessment ----------
+
+
+export async function runPublic(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const s = await db.feasibilityStudy.findUniqueOrThrow({ where: { id }, select: { condition: true, countries: true, items: { where: { kind: "period" }, select: { values: true, wording: true } } } });
+  if (s.condition.trim().length < 3) redirect(back(id, "public", err("Set the condition first (3 characters or more).")));
+  const period = s.items.find((i) => (i.values as { from?: string }).from);
+  const fromYear = period ? Number(String((period.values as { from?: string }).from).slice(0, 4)) : NaN;
+  const since = Number.isInteger(fromYear) && fromYear >= 1990 && fromYear <= 2100 ? fromYear : null;
+  const snapshot = await runPublicSearch({ condition: s.condition, countries: s.countries, since, sinceFrom: since && period ? period.wording : "" });
+  const run = await db.feasibilityPublicRun.create({ data: { studyId: id, params: snapshot.params as object, snapshot: snapshot as unknown as object, ranBy: by } });
+  await logStudy(id, by, "public search run", `${snapshot.rwd.records.filter((r) => r.strong).length} records naming the condition, ${snapshot.registries.institutions.length} trial institutions`);
+  redirect(back(id, "public", `run=${run.id}&${msg("Public search done.")}`));
+}
+
+export async function keepCandidates(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const run = await db.feasibilityPublicRun.findFirst({ where: { id: str(f, "runId"), studyId: id } });
+  if (!run) redirect(back(id, "public", err("That search is no longer there: run it again.")));
+  const snap = run.snapshot as unknown as PublicSnapshot;
+  const keys = f.getAll("pick").map(String);
+  if (!keys.length) redirect(back(id, "public", err("Tick at least one source or institution.")));
+  let n = 0;
+  for (const k of keys) {
+    const rec = k.startsWith("rec:") ? snap.rwd.records.find((r) => r.key === k.slice(4)) : null;
+    const inst = k.startsWith("inst:") ? snap.registries.institutions.find((i) => i.key === k.slice(5)) : null;
+    if (!rec && !inst) continue;
+    const data = rec ? candidateFromRecord(rec, snap.rwd.sourceLines) : candidateFromInstitution(inst!, snap.registries.sourceLines);
+    const key = rec ? rec.key : `inst:${inst!.key}`;
+    await db.feasibilityCandidate.upsert({
+      where: { studyId_key: { studyId: id, key } },
+      update: { data: data as object, runId: run.id },
+      create: { studyId: id, runId: run.id, key, name: data.title.slice(0, 300), source: rec ? rec.sourceLabel : "Trial registries", country: rec ? rec.meta.countries.join(", ") : inst!.country, data: data as object, addedBy: by },
+    });
+    n++;
+  }
+  await logStudy(id, by, "candidates kept", String(n));
+  redirect(back(id, "candidates", msg(`${n} candidate${n === 1 ? "" : "s"} kept.`)));
+}
+
+export async function removeCandidate(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const c = await db.feasibilityCandidate.findFirst({ where: { id: str(f, "candidateId"), studyId: id } });
+  if (c) {
+    await db.feasibilityCandidate.delete({ where: { id: c.id } });
+    await logStudy(id, by, "candidate removed", c.name);
+  }
+  redirect(back(id, "candidates", msg("Candidate removed.")));
+}
+
+export async function rateCandidate(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const c = await db.feasibilityCandidate.findFirst({ where: { id: str(f, "candidateId"), studyId: id } });
+  if (!c) redirect(back(id, "candidates"));
+  const fit: Record<string, string> = {};
+  for (const item of FIT_ITEMS) {
+    const v = str(f, `fit_${item.id}`);
+    if ((FIT_RATINGS as readonly string[]).includes(v)) fit[item.id] = v;
+  }
+  await db.feasibilityCandidate.update({ where: { id: c.id }, data: { fit, notes: str(f, "notes").slice(0, 2000) } });
+  await logStudy(id, by, "candidate rated", c.name);
+  redirect(`${back(id, "candidates", msg("Ratings saved."))}#cand-${c.id}`);
+}
+
+export async function savePublicAssessment(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const verdict = str(f, "verdict");
+  if (!["enough", "partners", "not-feasible"].includes(verdict)) redirect(back(id, "assessment", err("Choose the verdict.")));
+  const a = { verdict, rationale: str(f, "rationale").slice(0, 4000), approach: str(f, "approach").slice(0, 2000), limits: str(f, "limits").slice(0, 4000), nextSteps: parseNextSteps(str(f, "nextSteps")) };
+  if (!a.rationale) redirect(back(id, "assessment", err("Write the rationale: why this verdict.")));
+  const bad = a.nextSteps.findIndex((s) => !s.action || !s.owner || !s.date);
+  if (bad >= 0) redirect(back(id, "assessment", err(`Next step ${bad + 1} needs action | owner | date.`)));
+  const study = await db.feasibilityStudy.findUniqueOrThrow({ where: { id }, select: { accountId: true } });
+  const issues = await lintPublicAssessment(a, study.accountId);
+  if (issues.length) redirect(back(id, "assessment", err(`Not saved: ${issues.slice(0, 3).join(" · ")}`)));
+  await db.feasibilityStudy.update({ where: { id }, data: { publicAssessment: { ...a, by, at: new Date().toISOString() } } });
+  await logStudy(id, by, "public assessment saved", verdict);
+  redirect(back(id, "assessment", msg("Assessment saved.")));
 }

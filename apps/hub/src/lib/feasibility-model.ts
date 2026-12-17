@@ -4,6 +4,7 @@
  * counts, and the precision a cohort gives. Nothing here estimates a count, a duration or a cost.
  */
 import type { CodeOrigin, CodeSystem, ItemDomain, ItemKind, ItemValues } from "./protocol-check";
+import type { PublicMeta } from "./rwd-overview-model";
 import { SMALL_CELL } from "./simulator-query";
 
 export const STUDY_TYPES = ["descriptive", "comparative", "burden", "biomarker"] as const;
@@ -145,21 +146,8 @@ export function itemFacet(it: Pick<StudyItem, "kind" | "domain" | "values" | "wo
   return null;
 }
 
-/** What one public record states, normalised across the sources (null: the source does not say). */
-export interface RecordMeta {
-  countries: string[];
-  /** strong: names the condition; weak: only a weaker match (description, general source, broad). */
-  conditionMatch: "strong" | "weak";
-  dataModel: string | null;
-  /** true / false as declared; null: not stated. */
-  genomic: boolean | null;
-  linkage: boolean | null;
-  periodFrom: string | null;
-  periodTo: string | null;
-  ageMin: number | null;
-  ageMax: number | null;
-  size: string;
-}
+/** What one public record states (defined with the overview's records, where it is built). */
+export type RecordMeta = PublicMeta;
 
 export type CellState = "declared" | "declared-no" | "not-stated" | "not-checkable";
 export interface Cell {
@@ -183,8 +171,11 @@ export function coverageCell(facet: Facet | null, meta: RecordMeta, ctx: { count
     case "period": {
       if (!meta.periodFrom && !meta.periodTo) return { state: "not-stated", text: "Period not stated" };
       const span = `${meta.periodFrom ? meta.periodFrom.slice(0, 4) : "?"}–${meta.periodTo ? meta.periodTo.slice(0, 4) : "ongoing"}`;
-      const want = ctx.item?.values.from ? year(ctx.item.values.from) : NaN;
-      if (Number.isFinite(want) && Number.isFinite(year(meta.periodFrom)) && year(meta.periodFrom) > want) return { state: "declared-no", text: `${span} (starts after ${want})` };
+      const from = ctx.item?.values.from ? year(ctx.item.values.from) : NaN;
+      const to = ctx.item?.values.to ? year(ctx.item.values.to) : NaN;
+      // Ends before the study period starts, or starts after it ends: no overlap.
+      if ((Number.isFinite(from) && year(meta.periodTo) < from) || (Number.isFinite(to) && year(meta.periodFrom) > to)) return { state: "declared-no", text: `${span} (outside the study period)` };
+      if (Number.isFinite(from) && year(meta.periodFrom) > from) return { state: "declared", text: `${span} (covers part of the period)` };
       return { state: "declared", text: span };
     }
     case "age": {

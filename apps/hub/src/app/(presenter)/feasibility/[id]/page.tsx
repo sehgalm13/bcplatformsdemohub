@@ -5,16 +5,20 @@ import { feasibilityTerms, loadStudy, studyTypeDefs } from "@/lib/feasibility";
 import type { Tab } from "@/lib/feasibility-model";
 import { aiConfigured } from "@/lib/protocol-ai";
 import { requirePresenter } from "@/lib/session";
+import { coverageMatrix, type CandidateData, type PublicSnapshot } from "@/lib/feasibility-public-model";
+import { AssessmentTab, type PublicAssessment } from "./AssessmentTab";
+import { CandidatesTab } from "./CandidatesTab";
 import { CriteriaTab } from "./CriteriaTab";
+import { PublicTab } from "./PublicTab";
 import { FzShell, type StepLink } from "./FzShell";
 import { ProtocolTab } from "./ProtocolTab";
 
 export const dynamic = "force-dynamic";
 
 /** The steps built so far (the workflow grows slice by slice). */
-const BUILT: Tab[] = ["overview", "protocol", "criteria"];
+const BUILT: Tab[] = ["overview", "protocol", "criteria", "public", "candidates", "assessment"];
 
-export default async function StudyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; msg?: string; error?: string; new?: string }> }) {
+export default async function StudyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; msg?: string; error?: string; new?: string; run?: string }> }) {
   await requirePresenter();
   const { id } = await params;
   const q = await searchParams;
@@ -37,6 +41,26 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
   ).filter((x) => BUILT.includes(x.tab));
   const tab: Tab = BUILT.includes(q.tab as Tab) ? (q.tab as Tab) : "overview";
   const logs = tab === "overview" ? await db.feasibilityLog.findMany({ where: { studyId: id }, orderBy: { at: "desc" }, take: 12 }) : [];
+  const needsRuns = tab === "public" || tab === "assessment";
+  const runs = needsRuns
+    ? (await db.feasibilityPublicRun.findMany({ where: { studyId: id }, orderBy: { ranAt: "desc" }, take: 10 })).map((r) => ({ id: r.id, ranAt: r.ranAt, ranBy: r.ranBy, snapshot: r.snapshot as unknown as PublicSnapshot }))
+    : [];
+  const currentRun = runs.find((r) => r.id === q.run) ?? runs[0] ?? null;
+  const candidates =
+    tab === "public" || tab === "candidates" || tab === "assessment"
+      ? (await db.feasibilityCandidate.findMany({ where: { studyId: id }, orderBy: { addedAt: "asc" } })).map((c) => ({
+          id: c.id,
+          key: c.key,
+          name: c.name,
+          source: c.source,
+          country: c.country,
+          data: c.data as unknown as CandidateData,
+          fit: (c.fit ?? {}) as Record<string, string>,
+          notes: c.notes,
+        }))
+      : [];
+  const terms = feasibilityTerms();
+  const notCheckable = coverageMatrix(l.items, [], s.countries, terms.biomarker_words).notCheckable;
 
   return (
     <FzShell
@@ -130,7 +154,14 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
         </>
       )}
       {tab === "protocol" && <ProtocolTab l={l} types={studyTypeDefs()} aiOn={aiConfigured()} readonly={readonly} />}
-      {tab === "criteria" && <CriteriaTab l={l} biomarkerWords={feasibilityTerms().biomarker_words} readonly={readonly} prefill={q.new?.slice(0, 500)} />}
+      {tab === "criteria" && <CriteriaTab l={l} biomarkerWords={terms.biomarker_words} readonly={readonly} prefill={q.new?.slice(0, 500)} />}
+      {tab === "public" && (
+        <PublicTab study={{ id: s.id, condition: s.condition, countries: s.countries }} runs={runs} current={currentRun} candidateKeys={new Set(candidates.map((c) => c.key))} readonly={readonly} />
+      )}
+      {tab === "candidates" && <CandidatesTab studyId={s.id} items={l.items} countries={s.countries} biomarkerWords={terms.biomarker_words} candidates={candidates} readonly={readonly} />}
+      {tab === "assessment" && (
+        <AssessmentTab studyId={s.id} snap={currentRun?.snapshot ?? null} notCheckable={notCheckable} candidates={candidates} saved={(s.publicAssessment ?? null) as unknown as PublicAssessment | null} readonly={readonly} />
+      )}
     </FzShell>
   );
 }

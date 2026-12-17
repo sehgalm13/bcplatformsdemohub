@@ -166,7 +166,28 @@ export interface OverviewRecord {
   url: string;
   /** A size as declared, for the top of the card ("12,000 individuals"), else "". */
   size: string;
+  /** What the record's metadata states, normalised across sources (for the feasibility coverage matrix). */
+  meta?: PublicMeta;
 }
+
+/** What one public record states (null: the source does not say). Silence is never read as yes or no. */
+export interface PublicMeta {
+  countries: string[];
+  /** strong: names the condition; weak: only a weaker match (description, general source, broad). */
+  conditionMatch: "strong" | "weak";
+  dataModel: string | null;
+  genomic: boolean | null;
+  linkage: boolean | null;
+  periodFrom: string | null;
+  periodTo: string | null;
+  ageMin: number | null;
+  ageMax: number | null;
+  size: string;
+}
+const blank = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
+const meta = (m: Partial<PublicMeta> & Pick<PublicMeta, "countries" | "conditionMatch" | "size">): PublicMeta => ({
+  dataModel: null, genomic: null, linkage: null, periodFrom: null, periodTo: null, ageMin: null, ageMax: null, ...m,
+});
 
 /** One record held (or, for studies, conducted) by one holder: the unit the institution table counts. */
 export interface HolderLink {
@@ -193,6 +214,7 @@ export function fromEmaRows(rows: RwdRow[]): { records: OverviewRecord[]; links:
       kind: matchKind("ema", r.match),
       url: emaSourceUrl(r.id),
       size: r.population !== null ? `${r.populationIsMin ? "≥ " : ""}${nf(r.population)} people` : "",
+      meta: meta({ countries: r.countries ?? [], conditionMatch: matchKind("ema", r.match).strong ? "strong" : "weak", size: r.population !== null ? `${r.populationIsMin ? "≥ " : ""}${nf(r.population)} people` : "", dataModel: r.cdm ? [r.cdm, r.cdmVersion, r.cdmStatus ? `(${r.cdmStatus.toLowerCase()})` : ""].filter(Boolean).join(" ") : null, genomic: r.genetic === true || r.biomarker === true ? true : r.genetic === false && r.biomarker === false ? false : null, linkage: r.linkage, periodFrom: blank(r.firstCollection) }),
     })),
     links: rows
       .filter((r) => r.holder && r.holderId)
@@ -218,6 +240,7 @@ export function fromStudyRows(rows: StudyRow[], ror: Record<string, RorMatch | n
       kind: matchKind("emaStudies", s.match),
       url: emaStudyUrl(s.id),
       size: s.subjects !== null ? `${nf(s.subjects)} subjects (estimated)` : "",
+      meta: meta({ countries: s.countries ?? [], conditionMatch: matchKind("emaStudies", s.match).strong ? "strong" : "weak", size: s.subjects !== null ? `${nf(s.subjects)} subjects (estimated)` : "", dataModel: blank(s.cdm) }),
     })),
     links,
   };
@@ -233,6 +256,7 @@ export function fromHdrRows(rows: HdrRow[]): { records: OverviewRecord[]; links:
       kind: matchKind("hdruk", r.match),
       url: hdrDatasetUrl(r.id),
       size: r.population !== null && r.population > 0 ? `${nf(r.population)} people` : "",
+      meta: meta({ countries: r.countries ?? [], conditionMatch: matchKind("hdruk", r.match).strong ? "strong" : "weak", size: r.population !== null && r.population > 0 ? `${nf(r.population)} people` : "", dataModel: r.standards?.length ? r.standards.join(", ") : null, periodFrom: blank(r.start), periodTo: blank(r.end) }),
     })),
     links: rows
       .filter((r) => r.publisher && r.holderId)
@@ -251,6 +275,7 @@ export function fromHdhRows(rows: HdhRow[]): { records: OverviewRecord[]; links:
       kind: matchKind("hdhfr", r.match),
       url: r.url,
       size: r.individuals !== null ? `${nf(r.individuals)} individuals` : "",
+      meta: meta({ countries: ["France"], conditionMatch: matchKind("hdhfr", r.match).strong ? "strong" : "weak", size: r.individuals !== null ? `${nf(r.individuals)} individuals` : "", periodFrom: blank(r.start), periodTo: blank(r.end), ageMin: r.minAge ?? null, ageMax: r.maxAge ?? null }),
     })),
     links: rows
       .filter((r) => named(r) && r.holderId)
@@ -268,6 +293,7 @@ export function fromHriRows(rows: HriRow[]): { records: OverviewRecord[]; links:
       kind: matchKind("hri", r.match),
       url: hriDatasetUrl(r.id),
       size: r.individuals !== null ? `${nf(r.individuals)} individuals` : "",
+      meta: meta({ countries: ["Netherlands"], conditionMatch: matchKind("hri", r.match).strong ? "strong" : "weak", size: r.individuals !== null ? `${nf(r.individuals)} individuals` : "", periodFrom: blank(r.start), periodTo: blank(r.end) }),
     })),
     // A website alone (no organisation name or ROR) is not a holder to rank.
     links: rows
@@ -286,6 +312,7 @@ export function fromBbmriRows(rows: BbmriRow[]): { records: OverviewRecord[]; li
       kind: matchKind("bbmri", r.match),
       url: bbmriCollectionUrl(r.id),
       size: r.samples !== null ? `${nf(r.samples)} samples` : r.donors !== null ? `${nf(r.donors)} donors` : "",
+      meta: meta({ countries: r.country ? [r.country] : [], conditionMatch: matchKind("bbmri", r.match).strong ? "strong" : "weak", size: r.samples !== null ? `${nf(r.samples)} samples` : r.donors !== null ? `${nf(r.donors)} donors` : "", genomic: /\b(DNA|RNA)\b|genom|genetic/i.test([...(r.materials ?? []), ...(r.dataCategories ?? [])].join(" ")) ? true : null, ageMin: (r.ageUnit ?? "").toUpperCase().startsWith("YEAR") ? r.ageLow : null, ageMax: (r.ageUnit ?? "").toUpperCase().startsWith("YEAR") ? r.ageHigh : null }),
     })),
     links: rows
       .filter((r) => r.biobank && r.biobankId)
@@ -303,6 +330,7 @@ export function fromErdriRows(rows: ErdriRow[]): { records: OverviewRecord[]; li
       kind: matchKind("erdri", r.match),
       url: erdriRegistryUrl(r.acronym, r.id),
       size: r.cases !== null ? `${nf(r.cases)} cases (registry total)` : "",
+      meta: meta({ countries: r.country ? [r.country] : [], conditionMatch: matchKind("erdri", r.match).strong ? "strong" : "weak", size: r.cases !== null ? `${nf(r.cases)} cases (registry total)` : "", periodFrom: blank(r.recruitStart), periodTo: blank(r.recruitEnd) }),
     })),
     links: rows
       .filter((r) => r.holderId && (r.institution || r.facility))

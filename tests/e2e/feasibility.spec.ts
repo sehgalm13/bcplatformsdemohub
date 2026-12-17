@@ -16,6 +16,22 @@ async function newStudy(page: Page, title: string) {
   await expect(page).toHaveURL(/\/feasibility\/[^/?]+\?tab=protocol/);
 }
 
+/** A study with the fixture's criteria accepted and its suggested study types saved. */
+async function studyWithCriteria(page: Page, title: string): Promise<string> {
+  await newStudy(page, title);
+  await page.getByTestId("fz-protocol-text").fill(FX.protocol);
+  await page.getByLabel("Yes, the customer allows it").check();
+  await page.getByTestId("fz-save-protocol").click();
+  await expect(page.getByTestId("fz-msg")).toHaveText("Saved.");
+  await page.getByTestId("fz-read").click();
+  await expect(page.getByTestId("fz-msg")).toContainText("items proposed");
+  await page.getByTestId("fz-save-protocol").click();
+  await expect(page.getByTestId("fz-msg")).toHaveText("Saved.");
+  await page.getByTestId("fz-accept-all").click();
+  await expect(page.getByTestId("fz-msg")).toContainText("items accepted");
+  return page.url().split("?")[0];
+}
+
 test.describe("feasibility workflow", () => {
   test("protocol: Claude's reading is checked, confirmed item by item, and becomes the criteria", async ({ page }) => {
     await signIn(page);
@@ -96,5 +112,63 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-status")).toHaveText("Criteria ready");
     await expect(page.getByTestId("fz-next")).toContainText("Search the public registries");
     await expect(page.getByTestId("fz-log")).toContainText("read by AI");
+  });
+
+  test("Version 1: the public search, candidates with a coverage matrix, and the public assessment", async ({ page }) => {
+    test.setTimeout(120_000);
+    await signIn(page);
+    const base = await studyWithCriteria(page, `E2E public ${Date.now()}`);
+    await page.goto(`${base}?tab=public`);
+    // The reading set the condition and countries; the period item gives the registries' start year
+    await expect(page.getByTestId("fz-condition")).toHaveValue("lung cancer");
+    await page.getByTestId("fz-run").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("Public search done.");
+    await expect(page.getByTestId("fz-searched-with")).toContainText("studies starting 2016 or later");
+    await expect(page.getByTestId("fz-run-result")).toContainText("not eligible-patient counts");
+    await expect(page.getByTestId("fz-record")).not.toHaveCount(0);
+    // Lead sponsors are shown here, internally
+    await expect(page.getByTestId("fz-institutions")).toContainText("Lead sponsors (internal)");
+
+    // Keep two data sources and one institution
+    const recs = page.getByTestId("fz-records").locator('input[type="checkbox"]');
+    await recs.nth(0).check();
+    await recs.nth(1).check();
+    await page.getByTestId("fz-institutions").locator('input[type="checkbox"]').first().check();
+    await page.getByTestId("fz-keep").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("3 candidates kept.");
+    await expect(page.getByTestId("fz-candidate")).toHaveCount(3);
+    await expect(page.getByTestId("fz-matrix-row")).toHaveCount(2);
+    await expect(page.getByTestId("fz-matrix")).toContainText("Not stated");
+    await expect(page.getByTestId("fz-not-checkable")).toContainText("Third-generation EGFR inhibitor");
+    // Each candidate carries its own source line only
+    await expect(page.getByTestId("fz-candidate").first()).not.toContainText("ERDRI.dor");
+
+    // Rate one; the ratings fold into one line
+    const first = page.getByTestId("fz-candidate").first();
+    await first.getByLabel(/Large enough for the question/).selectOption("partly");
+    await first.getByTestId("fz-rate").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("Ratings saved.");
+    await expect(page.getByTestId("fz-candidate").first().getByTestId("fz-fit-summary")).toContainText("Large enough for the question partly");
+
+    // Kept items are marked on the search page
+    await page.getByTestId("fz-step-public").click();
+    await expect(page.getByTestId("fz-records").getByText("Candidate")).toHaveCount(2);
+
+    // Assessment: the landscape, the limits, and customer text checked for pricing
+    await page.getByTestId("fz-step-assessment").click();
+    await expect(page.getByTestId("fz-land-row")).not.toHaveCount(0);
+    await expect(page.getByTestId("fz-limits")).toContainText("nothing here counts patients");
+    await page.getByLabel(/Feasible to pursue/).check();
+    await page.getByLabel(/^Rationale/).fill("Two sources name the condition in Germany; a quote follows.");
+    await page.getByLabel(/^Next steps/).fill("Ask the holders for counts | BC Platforms | January 2027");
+    await page.getByTestId("fz-save-assessment").click();
+    await expect(page.getByTestId("fz-error")).toContainText("Pricing");
+    await page.getByLabel(/Feasible to pursue/).check();
+    await page.getByLabel(/^Rationale/).fill("Two sources name the condition in Germany; counts need the partners.");
+    await page.getByLabel(/^Next steps/).fill("Ask the holders for counts | BC Platforms | January 2027");
+    await page.getByTestId("fz-save-assessment").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("Assessment saved.");
+    await page.getByTestId("fz-step-overview").click();
+    await expect(page.getByTestId("fz-step-assessment")).toHaveAttribute("data-done", "1");
   });
 });

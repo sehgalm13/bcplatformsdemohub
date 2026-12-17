@@ -146,7 +146,9 @@ test("coverage cells never count a catalogue's silence as yes", () => {
   assert.equal(coverageCell("genomic", meta, { countries: [] }).state, "not-stated");
   assert.equal(coverageCell("dataModel", meta, { countries: [] }).state, "not-stated");
   assert.equal(coverageCell("linkage", meta, { countries: [] }).state, "declared");
-  assert.equal(coverageCell("period", meta, { countries: [], item: { values: { from: "2015" } } }).state, "declared-no");
+  assert.deepEqual(coverageCell("period", meta, { countries: [], item: { values: { from: "2015" } } }), { state: "declared", text: "2016–ongoing (covers part of the period)" });
+  assert.equal(coverageCell("period", { ...meta, periodTo: "2014" }, { countries: [], item: { values: { from: "2015" } } }).state, "declared-no");
+  assert.equal(coverageCell("period", meta, { countries: [], item: { values: { to: "2015" } } }).state, "declared-no");
   assert.equal(coverageCell("country", meta, { countries: ["Germany"] }).state, "declared-no");
   assert.equal(coverageCell("country", meta, { countries: ["Finland", "Germany"] }).text, "Finland");
   assert.equal(coverageCell(null, meta, { countries: [] }).state, "not-checkable");
@@ -222,4 +224,52 @@ test("code lines as typed: one system per line, unknown lines explained", async 
   assert.equal(r.errors.length, 1);
   assert.equal(codeLines(r.codes), "ICD-10: C34, C34.1\nATC: L01EB");
   assert.deepEqual(parseCodeLines("SNOMED CT: 254637007").codes, [{ system: "SNOMED CT", code: "254637007" }]);
+});
+
+test("public snapshot: changes, landscape (sizes never summed), limits, coverage matrix and fit hints", async () => {
+  const pm = await import("../src/lib/feasibility-public-model");
+  const meta = (over: Partial<RecordMeta> = {}): RecordMeta => ({ countries: ["Finland"], conditionMatch: "strong", dataModel: null, genomic: null, linkage: null, periodFrom: null, periodTo: null, ageMin: null, ageMax: null, size: "", ...over });
+  const rec = (id: string, over: Partial<RecordMeta> = {}, source = "ema", strong = true) => ({ key: `${source}:${id}`, source, sourceLabel: source === "emaStudies" ? "EMA studies" : "EMA data sources", id, title: `Source ${id}`, holder: "Example holder (fictional)", url: "", size: over.size ?? "", strong, matchLabel: strong ? "Names it" : "In description", meta: meta(over) });
+  const inst = (key: string, studies: number, recruiting = 0) => ({ key, name: key, city: "Helsinki", country: "Finland", ror: null, studies, observational: 1, recruiting, recent: 0, latestStart: "", papers: null, registries: ["CT.gov"], sponsors: ["Other Pharma (fictional)"] });
+  const snap = (records: ReturnType<typeof rec>[], institutions: ReturnType<typeof inst>[]): import("../src/lib/feasibility-public-model").PublicSnapshot => ({
+    ranAt: "2026-12-17T10:00:00Z",
+    params: { condition: "lung cancer", countries: ["Finland", "Germany"], since: 2016, sinceFrom: "" },
+    registries: { studies: 3, institutions, shown: institutions.length, notes: [], sourceLines: [] },
+    rwd: { cards: [{ source: "hdruk", label: "HDR UK", status: "out-of-scope", note: "", strong: 0, weak: 0, total: 0, asOf: "" }, { source: "bbmri", label: "BBMRI-ERIC", status: "error", note: "Not read yet.", strong: 0, weak: 0, total: 0, asOf: "" }], records, institutions: [], summary: { headline: "", points: [] }, sourceLines: [] },
+    claims: [{ title: "Claims DB", country: "Finland", holder: "x", url: "" }],
+  });
+  const a = snap([rec("1", { size: "500,000 people", dataModel: "OMOP 5.4 (completed)" }), rec("2", { size: "40,000 people", genomic: true }), rec("3", {}, "emaStudies"), rec("4", { countries: [] }), rec("5", {}, "ema", false)], [inst("A", 3, 1), inst("B", 2)]);
+  const b = snap([rec("1", { size: "500,000 people" }), rec("6")], [inst("A", 4, 1), inst("C", 1)]);
+  const ch = pm.runChanges(a, b);
+  assert.deepEqual([ch.newRecords.map((r) => r.id), ch.goneRecords.map((r) => r.id).sort(), ch.newInstitutions.map((i) => i.key), ch.goneInstitutions.map((i) => i.key)], [["6"], ["2", "3", "4"], ["C"], ["B"]]);
+  assert.deepEqual(ch.changedInstitutions, [{ name: "A", studies: [3, 4], recruiting: [1, 1] }]);
+  const land = pm.landscape(a);
+  const fi = land.find((c) => c.country === "Finland")!;
+  assert.deepEqual([fi.dataSources, fi.omop, fi.genomic, fi.studies, fi.institutions, fi.recruitingInstitutions, fi.claims], [2, 1, 1, 1, 2, 1, 1]);
+  assert.deepEqual(fi.sizes.map((s) => s.size), ["500,000 people", "40,000 people"], "each size shown, none added up");
+  assert.equal(land.find((c) => c.country === "Germany")!.dataSources, 0);
+  assert.equal(land.at(-1)!.country, "Country not stated");
+  const limits = pm.publicLimits(a, ["Stage IIIB or IV"]).join(" ");
+  assert.match(limits, /nothing here counts patients/);
+  assert.match(limits, /cannot check: Stage IIIB or IV/);
+  assert.match(limits, /No data source naming the condition was found for Germany/);
+  assert.match(limits, /BBMRI-ERIC \(Not read yet\.\)/);
+  assert.doesNotMatch(limits, /HDR UK/, "out of scope is not a failure");
+
+  const items = [st({ domain: "condition", wording: "NSCLC" }), st({ domain: "drug", wording: "Osimertinib" }), st({ domain: "measurement", wording: "EGFR mutation" }), st({ kind: "covariate", domain: "observation", wording: "ECOG" })];
+  const cands = [{ id: "c1", title: "Source 1", data: pm.candidateFromRecord(a.rwd.records[0], ["HMA-EMA Catalogue of real-world data sources line", "BBMRI-ERIC Directory line"]) }, { id: "c2", title: "Inst A", data: pm.candidateFromInstitution(a.registries.institutions[0], []) }];
+  const mx = pm.coverageMatrix(items, cands, ["Finland"], terms.biomarker_words);
+  assert.deepEqual(mx.columns.map((c) => c.label), ["Covers the countries", "NSCLC", "EGFR mutation", "Common data model", "Declared size"]);
+  assert.deepEqual(mx.notCheckable, ["Osimertinib"]);
+  assert.equal(mx.rows.length, 1, "institutions are not in the matrix");
+  assert.deepEqual(mx.rows[0].cells.map((c) => c.state), ["declared", "declared", "not-stated", "declared", "declared"]);
+  const h = pm.fitHints(cands[0].data, mx, ["Finland"]);
+  assert.equal(h.condition.rating, "yes");
+  assert.equal(h.variables.rating, "partly");
+  assert.equal(h.dataModel.rating, "yes");
+  assert.equal(h.size.rating, "unknown", "a declared size never rates itself");
+  assert.equal(pm.fitHints(cands[1].data, mx, ["Finland"]).condition.rating, "unknown");
+  assert.ok(!JSON.stringify(cands[1].data).includes("Other Pharma"), "sponsors never reach a candidate");
+  assert.equal(cands[0].data.sourceLine, "HMA-EMA Catalogue of real-world data sources line", "only the candidate's own source line");
+  assert.deepEqual(fi.sources, [{ label: "EMA data sources", n: 2 }], "studies counted apart");
 });

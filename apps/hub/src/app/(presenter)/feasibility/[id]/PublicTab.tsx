@@ -1,0 +1,230 @@
+import { BusyButton } from "@/components/feasibility/BusyButton";
+import { changeCount, runChanges, type PublicSnapshot } from "@/lib/feasibility-public-model";
+import { COUNTRY_GROUPS } from "@/lib/site-intel-model";
+import { keepCandidates, runPublic, saveSearchScope } from "../actions";
+
+const nf = (n: number) => n.toLocaleString("en-GB");
+
+export function PublicTab({
+  study,
+  runs,
+  current,
+  candidateKeys,
+  readonly,
+}: {
+  study: { id: string; condition: string; countries: string[] };
+  runs: { id: string; ranAt: Date; ranBy: string; snapshot: PublicSnapshot }[];
+  current: { id: string; ranAt: Date; ranBy: string; snapshot: PublicSnapshot } | null;
+  candidateKeys: Set<string>;
+  readonly: boolean;
+}) {
+  const snap = current?.snapshot ?? null;
+  const prev = current ? runs[runs.findIndex((r) => r.id === current.id) + 1] : undefined;
+  const changes = snap && prev ? runChanges(prev.snapshot, snap) : null;
+  const strong = snap?.rwd.records.filter((r) => r.strong) ?? [];
+  const weak = snap?.rwd.records.filter((r) => !r.strong) ?? [];
+  return (
+    <>
+      <section className="card" data-testid="fz-scope">
+        <h2>What to search</h2>
+        <form action={saveSearchScope} className="fz-form">
+          <input type="hidden" name="id" value={study.id} />
+          <input type="hidden" name="tab" value="public" />
+          <label>
+            Condition <span className="muted small">as a public catalogue names it, e.g. &quot;lung cancer&quot;</span>
+            <input name="condition" defaultValue={study.condition} maxLength={120} disabled={readonly} data-testid="fz-condition" />
+          </label>
+          <details>
+            <summary>
+              Countries: {study.countries.length ? study.countries.join(", ") : "all"} <span className="small muted">(change)</span>
+            </summary>
+            {COUNTRY_GROUPS.map((g) => (
+              <fieldset key={g.label}>
+                <legend className="small">{g.label}</legend>
+                <div className="chips">
+                  {g.countries.map((c) => (
+                    <label key={c} className="chip">
+                      <input type="checkbox" name="countries" value={c} defaultChecked={study.countries.includes(c)} disabled={readonly} /> {c}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ))}
+          </details>
+          {!readonly && (
+            <div>
+              <button type="submit" className="secondary">
+                Save
+              </button>
+            </div>
+          )}
+        </form>
+        {!readonly && (
+          <form action={runPublic} className="fz-inline fz-run">
+            <input type="hidden" name="id" value={study.id} />
+            <BusyButton label={runs.length ? "Run the public search again" : "Run the public search"} busyLabel="Searching every registry and catalogue…" hint="This can take a minute or more." testid="fz-run" />
+            <span className="small muted">Trial registries (ClinicalTrials.gov, EU CTIS, ISRCTN, DRKS) and every real-world data source in Site Intelligence. Each run is kept as a dated copy.</span>
+          </form>
+        )}
+      </section>
+
+      {snap && current && (
+        <>
+          <section className="card" data-testid="fz-run-result">
+            <h2>Found on {current.ranAt.toISOString().slice(0, 16).replace("T", " ")} UTC</h2>
+            <p className="small muted" data-testid="fz-searched-with">
+              Searched with: condition &quot;{snap.params.condition}&quot; · countries {snap.params.countries.length ? snap.params.countries.join(", ") : "all"}
+              {snap.params.since ? ` · trial registries: studies starting ${snap.params.since} or later (from the study period "${snap.params.sinceFrom}")` : ""} · run by {current.ranBy}
+              {runs.length > 1 && ` · ${runs.length} runs kept`}
+            </p>
+            {changes && (
+              <p className={changeCount(changes) ? "issue-warning" : "small muted"} data-testid="fz-run-changes">
+                {changeCount(changes)
+                  ? `Since the run before (${prev!.ranAt.toISOString().slice(0, 10)}): ${changes.newRecords.length} new and ${changes.goneRecords.length} no longer listed data sources naming the condition; ${changes.newInstitutions.length} new and ${changes.goneInstitutions.length} no longer listed trial institutions; ${changes.changedInstitutions.length} with changed study or recruiting counts.`
+                  : `No changes since the run before (${prev!.ranAt.toISOString().slice(0, 10)}).`}
+              </p>
+            )}
+            <p className="fz-label-real small">Real public data · declared by holders and registries · not the partner network · not eligible-patient counts</p>
+            {snap.rwd.summary.headline && <p>{snap.rwd.summary.headline}</p>}
+            {snap.rwd.summary.points.length > 0 && (
+              <ul className="small">
+                {snap.rwd.summary.points.map((p, i) => (
+                  <li key={i}>{p}</li>
+                ))}
+              </ul>
+            )}
+            {snap.rwd.error && <p className="issue-error">Real-world data sources: {snap.rwd.error}</p>}
+            {snap.registries.error && <p className="issue-error">Trial registries: {snap.registries.error}</p>}
+            {snap.registries.notes.map((n, i) => (
+              <p key={i} className="issue-warning small">
+                {n}
+              </p>
+            ))}
+          </section>
+
+          <form action={keepCandidates} data-testid="fz-pick">
+            <input type="hidden" name="id" value={study.id} />
+            <input type="hidden" name="runId" value={current.id} />
+            <section className="card">
+              <div className="fz-head">
+                <h2>
+                  Data sources naming the condition <span className="muted small">{strong.length}</span>
+                </h2>
+                {!readonly && (
+                  <button type="submit" data-testid="fz-keep">
+                    Keep the ticked ones as candidates
+                  </button>
+                )}
+              </div>
+              {strong.length ? (
+                <div className="table-scroll">
+                  <table data-testid="fz-records">
+                    <thead>
+                      <tr>
+                        <th scope="col">Keep</th>
+                        <th scope="col">Source</th>
+                        <th scope="col">Data source</th>
+                        <th scope="col">Holder</th>
+                        <th scope="col">Countries</th>
+                        <th scope="col">Declared size</th>
+                        <th scope="col">Data model</th>
+                        <th scope="col">Genetic or biomarker data</th>
+                        <th scope="col">Period</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {strong.map((r) => (
+                        <tr key={r.key} data-testid="fz-record">
+                          <td>{candidateKeys.has(r.key) ? <span className="fz-kept">Candidate</span> : <input type="checkbox" name="pick" value={`rec:${r.key}`} aria-label={`Keep ${r.title}`} disabled={readonly} />}</td>
+                          <td className="small">{r.sourceLabel}</td>
+                          <td>{r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.title}</a> : r.title}</td>
+                          <td className="small">{r.holder || "–"}</td>
+                          <td className="small">{r.meta.countries.join(", ") || "not stated"}</td>
+                          <td className="small">{r.size || "not stated"}</td>
+                          <td className="small">{r.meta.dataModel ?? "not stated"}</td>
+                          <td className="small">{r.meta.genomic === null ? "not stated" : r.meta.genomic ? "captured" : "not captured"}</td>
+                          <td className="small">{r.meta.periodFrom || r.meta.periodTo ? `${r.meta.periodFrom?.slice(0, 4) ?? "?"}–${r.meta.periodTo?.slice(0, 4) ?? ""}` : "not stated"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="muted">No data source names the condition in the chosen countries.</p>
+              )}
+              {weak.length > 0 && (
+                <details className="fz-weak">
+                  <summary className="small">{weak.length} weaker matches (description only, general sources, broad registries or collections)</summary>
+                  <ul className="small">
+                    {weak.slice(0, 200).map((r) => (
+                      <li key={r.key}>
+                        {!candidateKeys.has(r.key) && <input type="checkbox" name="pick" value={`rec:${r.key}`} aria-label={`Keep ${r.title}`} disabled={readonly} />} {r.sourceLabel}:{" "}
+                        {r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.title}</a> : r.title} <span className="muted">({r.matchLabel}{r.size ? `, ${r.size}` : ""})</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </section>
+
+            <section className="card">
+              <h2>
+                Institutions with trial experience in the condition <span className="muted small">{snap.registries.institutions.length} shown of {nf(snap.registries.studies)} studies</span>
+              </h2>
+              {snap.registries.institutions.length ? (
+                <div className="table-scroll">
+                  <table data-testid="fz-institutions">
+                    <thead>
+                      <tr>
+                        <th scope="col">Keep</th>
+                        <th scope="col">Institution</th>
+                        <th scope="col">Place</th>
+                        <th scope="col">Studies</th>
+                        <th scope="col">Observational</th>
+                        <th scope="col">Recruiting now</th>
+                        <th scope="col">Recent starts</th>
+                        <th scope="col">Real-world papers</th>
+                        <th scope="col">Lead sponsors (internal)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {snap.registries.institutions.map((i) => (
+                        <tr key={i.key}>
+                          <td>{candidateKeys.has(`inst:${i.key}`) ? <span className="fz-kept">Candidate</span> : <input type="checkbox" name="pick" value={`inst:${i.key}`} aria-label={`Keep ${i.name}`} disabled={readonly} />}</td>
+                          <td>{i.ror ? <a href={`https://ror.org/${i.ror}`} target="_blank" rel="noreferrer">{i.name}</a> : i.name}</td>
+                          <td className="small">{[i.city, i.country].filter(Boolean).join(", ")}</td>
+                          <td>{i.studies}</td>
+                          <td>{i.observational}</td>
+                          <td>{i.recruiting}</td>
+                          <td>{i.recent}</td>
+                          <td>{i.papers ?? "–"}</td>
+                          <td className="small muted">{i.sponsors.join("; ")}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="muted">No institutions found in the trial registries.</p>
+              )}
+              {!readonly && (
+                <p>
+                  <button type="submit">Keep the ticked ones as candidates</button>
+                </p>
+              )}
+            </section>
+          </form>
+
+          <section className="card small" data-testid="fz-source-lines">
+            <h2>Sources</h2>
+            <ul>
+              {[...snap.registries.sourceLines, ...snap.rwd.sourceLines].map((l, i) => (
+                <li key={i}>{l}</li>
+              ))}
+            </ul>
+          </section>
+        </>
+      )}
+    </>
+  );
+}
