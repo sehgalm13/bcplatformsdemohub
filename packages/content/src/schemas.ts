@@ -451,3 +451,46 @@ export const SiteClaimsFileSchema = z
 export type SiteClaimsFile = z.infer<typeof SiteClaimsFileSchema>;
 export type ClaimsDatabase = z.infer<typeof ClaimsDatabaseSchema>;
 
+
+/**
+ * Feasibility workflow (content/feasibility/terms.yaml): the study types with what each needs, the
+ * team's code list (our own labels) and the words that mark a biomarker criterion.
+ */
+export const FEASIBILITY_NEEDS = ["condition", "index", "two_arms", "outcome", "period", "biomarker"] as const;
+export const FeasibilityCodeSchema = z
+  .object({ system: z.enum(["ICD-10", "ICD-10-CM", "ATC", "LOINC", "SNOMED CT", "OMOP"]), code: z.string().min(1) })
+  .strict();
+export const FeasibilityTermsFileSchema = z
+  .object({
+    study_types: z
+      .array(
+        z
+          .object({
+            id: z.enum(["descriptive", "comparative", "burden", "biomarker"]),
+            label: z.string().min(3),
+            what: z.string().min(10),
+            needs: z.array(z.enum(FEASIBILITY_NEEDS)).min(1),
+          })
+          .strict(),
+      )
+      .length(4),
+    conditions: z.array(
+      z
+        .object({
+          id: z.string().regex(/^[a-z0-9-]+$/),
+          label: z.string().min(2),
+          words: z.array(z.string().min(2)).min(1),
+          codes: z.array(FeasibilityCodeSchema).min(1),
+        })
+        .strict(),
+    ),
+    biomarker_words: z.array(z.string().min(2)).min(1),
+  })
+  .strict()
+  .superRefine((f, ctx) => {
+    const ids = f.conditions.map((c) => c.id);
+    for (const id of new Set(ids)) if (ids.filter((x) => x === id).length > 1) ctx.addIssue({ code: "custom", message: `Condition id "${id}" is used twice` });
+    const types = f.study_types.map((t) => t.id);
+    if (new Set(types).size !== types.length) ctx.addIssue({ code: "custom", message: "Each study type once" });
+  });
+export type FeasibilityTermsFile = z.infer<typeof FeasibilityTermsFileSchema>;

@@ -1,0 +1,361 @@
+/**
+ * The feasibility workflow's logic (pure, unit-tested): what a study still needs, its status and next
+ * step, what public metadata can check for each criterion, the count checks and pooling for partner
+ * counts, and the precision a cohort gives. Nothing here estimates a count, a duration or a cost.
+ */
+import type { CodeOrigin, CodeSystem, ItemDomain, ItemKind, ItemValues } from "./protocol-check";
+import { SMALL_CELL } from "./simulator-query";
+
+export const STUDY_TYPES = ["descriptive", "comparative", "burden", "biomarker"] as const;
+export type StudyType = (typeof STUDY_TYPES)[number];
+export type Need = "condition" | "index" | "two_arms" | "outcome" | "period" | "biomarker";
+
+export const KIND_LABEL: Record<ItemKind, string> = {
+  inclusion: "Inclusion",
+  exclusion: "Exclusion",
+  index: "Index event",
+  arm: "Arm or cohort",
+  outcome: "Outcome",
+  covariate: "Covariate",
+  period: "Study period",
+};
+export const KIND_ORDER: ItemKind[] = ["period", "inclusion", "exclusion", "index", "arm", "outcome", "covariate"];
+export const DOMAIN_LABEL: Record<ItemDomain, string> = {
+  condition: "Condition",
+  drug: "Medicine",
+  measurement: "Measurement or test",
+  procedure: "Procedure",
+  demographic: "Demographic",
+  observation: "Observation",
+  death: "Death",
+  other: "Other",
+};
+
+/** An item as stored and shown (FeasibilityItem). */
+export interface StudyItem {
+  id: string;
+  order: number;
+  kind: ItemKind;
+  arm: string;
+  wording: string;
+  domain: ItemDomain;
+  codes: { system: CodeSystem; code: string; origin: CodeOrigin; problem?: string }[];
+  values: ItemValues;
+  window: string;
+  notes: string;
+  quote: string;
+  origin: "ai" | "manual";
+  decision: string;
+}
+
+// ---------- what a study still needs ----------
+
+export interface Issue {
+  /** "blocker": must be fixed before the criteria are ready; "check": worth a look, does not block. */
+  level: "blocker" | "check";
+  text: string;
+  itemId?: string;
+}
+
+const isBiomarker = (it: Pick<StudyItem, "domain" | "wording" | "quote">, words: string[]) =>
+  it.domain === "measurement" && words.some((w) => new RegExp(`(^|[^A-Za-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^A-Za-z0-9]|$)`, /[A-Z]/.test(w) ? "" : "i").test(`${it.wording} ${it.quote}`));
+
+export function needMet(need: Need, items: StudyItem[], biomarkerWords: string[]): { ok: boolean; text: string } {
+  switch (need) {
+    case "condition":
+      return { ok: items.some((i) => i.kind === "inclusion" && i.domain === "condition"), text: "A condition criterion (an inclusion item with domain Condition)" };
+    case "index":
+      return { ok: items.some((i) => i.kind === "index"), text: "An index event (the date follow-up starts)" };
+    case "two_arms": {
+      const arms = new Set(items.filter((i) => i.kind === "arm").map((i) => i.arm || i.wording));
+      return { ok: arms.size >= 2, text: `At least two arms or cohorts (${arms.size} so far)` };
+    }
+    case "outcome":
+      return { ok: items.some((i) => i.kind === "outcome"), text: "An outcome" };
+    case "period":
+      return { ok: items.some((i) => i.kind === "period"), text: "A study period" };
+    case "biomarker":
+      return { ok: items.some((i) => (i.kind === "inclusion" || i.kind === "arm") && isBiomarker(i, biomarkerWords)), text: "A biomarker criterion (a Measurement item naming the biomarker)" };
+  }
+}
+
+export interface StudyTypeDef {
+  id: StudyType;
+  label: string;
+  what: string;
+  needs: Need[];
+}
+
+/**
+ * The "ready" check for the criteria, in plain words: blockers stop the criteria being used (the public
+ * search and, in Version 2, the query pack); checks are shown and do not block.
+ */
+export function readyIssues(input: {
+  studyTypes: StudyType[];
+  items: StudyItem[];
+  types: StudyTypeDef[];
+  biomarkerWords: string[];
+  pendingProposals: number;
+  uncovered: number;
+}): Issue[] {
+  const { items } = input;
+  const out: Issue[] = [];
+  if (!input.studyTypes.length) out.push({ level: "blocker", text: "Choose the study type (on the Protocol tab)." });
+  if (input.pendingProposals) out.push({ level: "blocker", text: `${input.pendingProposals} item${input.pendingProposals === 1 ? "" : "s"} from the protocol reading still need accepting or dropping (Protocol tab).` });
+  if (!items.length) out.push({ level: "blocker", text: "No criteria yet: read the protocol, or add items by hand." });
+  const needs = new Set(input.studyTypes.flatMap((t) => input.types.find((d) => d.id === t)?.needs ?? []));
+  for (const need of needs) {
+    const r = needMet(need, items, input.biomarkerWords);
+    if (!r.ok) out.push({ level: "blocker", text: `Missing for this study type: ${r.text.charAt(0).toLowerCase()}${r.text.slice(1)}.` });
+  }
+  for (const it of items) {
+    if (it.decision) out.push({ level: "blocker", itemId: it.id, text: `"${it.wording}" has an open decision: ${it.decision}` });
+    for (const c of it.codes) if (c.problem) out.push({ level: "blocker", itemId: it.id, text: `"${it.wording}": code ${c.system} ${c.code} is ${c.problem}.` });
+    if (it.kind === "outcome" && it.values.months === undefined && it.values.years === undefined && it.values.days === undefined && !it.window.trim())
+      out.push({ level: "check", itemId: it.id, text: `Outcome "${it.wording}" has no follow-up time.` });
+    if (["condition", "drug", "measurement", "procedure"].includes(it.domain) && !it.codes.length && it.kind !== "covariate")
+      out.push({ level: "check", itemId: it.id, text: `"${it.wording}" has no codes yet (partners need them in Version 2).` });
+    if (it.codes.some((c) => c.origin === "ai")) out.push({ level: "check", itemId: it.id, text: `"${it.wording}" has AI-suggested codes: check them.` });
+  }
+  if (input.uncovered) out.push({ level: "check", text: `${input.uncovered} sentence${input.uncovered === 1 ? "" : "s"} of the protocol ${input.uncovered === 1 ? "is" : "are"} not covered by any item (Protocol tab).` });
+  return out;
+}
+
+// ---------- what public metadata can check ----------
+
+export type Facet = "condition" | "country" | "period" | "age" | "dataModel" | "genomic" | "linkage" | "size";
+export const FACET_LABEL: Record<Facet, string> = {
+  condition: "Names the condition",
+  country: "Covers the countries",
+  period: "Data period",
+  age: "Ages covered",
+  dataModel: "Common data model",
+  genomic: "Genetic or biomarker data",
+  linkage: "Linked to other data (e.g. deaths)",
+  size: "Declared size",
+};
+
+/** The facet of public metadata that can check an item, or null when public metadata cannot. */
+export function itemFacet(it: Pick<StudyItem, "kind" | "domain" | "values" | "wording" | "quote">, biomarkerWords: string[]): Facet | null {
+  if (it.kind === "period") return "period";
+  if (it.domain === "condition" && (it.kind === "inclusion" || it.kind === "arm")) return "condition";
+  if (it.domain === "demographic" && (it.values.minAge !== undefined || it.values.maxAge !== undefined)) return "age";
+  if (it.domain === "measurement" && isBiomarker(it, biomarkerWords)) return "genomic";
+  if (it.domain === "death" || (it.kind === "outcome" && /\b(death|mortality|survival|died)\b/i.test(`${it.wording} ${it.quote}`))) return "linkage";
+  return null;
+}
+
+/** What one public record states, normalised across the sources (null: the source does not say). */
+export interface RecordMeta {
+  countries: string[];
+  /** strong: names the condition; weak: only a weaker match (description, general source, broad). */
+  conditionMatch: "strong" | "weak";
+  dataModel: string | null;
+  /** true / false as declared; null: not stated. */
+  genomic: boolean | null;
+  linkage: boolean | null;
+  periodFrom: string | null;
+  periodTo: string | null;
+  ageMin: number | null;
+  ageMax: number | null;
+  size: string;
+}
+
+export type CellState = "declared" | "declared-no" | "not-stated" | "not-checkable";
+export interface Cell {
+  state: CellState;
+  text: string;
+}
+
+const year = (s: string | null) => (s ? Number(s.slice(0, 4)) : NaN);
+
+/** One coverage-matrix cell: what the record's metadata says about one facet, for one item (if any). */
+export function coverageCell(facet: Facet | null, meta: RecordMeta, ctx: { countries: string[]; item?: Pick<StudyItem, "values"> }): Cell {
+  if (!facet) return { state: "not-checkable", text: "Not checkable from catalogue metadata" };
+  switch (facet) {
+    case "condition":
+      return meta.conditionMatch === "strong" ? { state: "declared", text: "Names it" } : { state: "not-stated", text: "Weaker match only (description or a general source)" };
+    case "country": {
+      if (!meta.countries.length) return { state: "not-stated", text: "Countries not stated" };
+      const hit = ctx.countries.length ? meta.countries.filter((c) => ctx.countries.includes(c)) : meta.countries;
+      return hit.length ? { state: "declared", text: hit.join(", ") } : { state: "declared-no", text: `Covers ${meta.countries.join(", ")}` };
+    }
+    case "period": {
+      if (!meta.periodFrom && !meta.periodTo) return { state: "not-stated", text: "Period not stated" };
+      const span = `${meta.periodFrom ? meta.periodFrom.slice(0, 4) : "?"}–${meta.periodTo ? meta.periodTo.slice(0, 4) : "ongoing"}`;
+      const want = ctx.item?.values.from ? year(ctx.item.values.from) : NaN;
+      if (Number.isFinite(want) && Number.isFinite(year(meta.periodFrom)) && year(meta.periodFrom) > want) return { state: "declared-no", text: `${span} (starts after ${want})` };
+      return { state: "declared", text: span };
+    }
+    case "age": {
+      if (meta.ageMin === null && meta.ageMax === null) return { state: "not-stated", text: "Ages not stated" };
+      const span = `${meta.ageMin ?? 0}–${meta.ageMax ?? "any"}`;
+      const v = ctx.item?.values;
+      if (v?.minAge !== undefined && meta.ageMax !== null && meta.ageMax < v.minAge) return { state: "declared-no", text: `Ages ${span}` };
+      if (v?.maxAge !== undefined && meta.ageMin !== null && meta.ageMin > v.maxAge) return { state: "declared-no", text: `Ages ${span}` };
+      return { state: "declared", text: `Ages ${span}` };
+    }
+    case "dataModel":
+      return meta.dataModel ? { state: "declared", text: meta.dataModel } : { state: "not-stated", text: "Data model not stated" };
+    case "genomic":
+      return meta.genomic === null ? { state: "not-stated", text: "Not stated" } : meta.genomic ? { state: "declared", text: "Captured, as declared" } : { state: "declared-no", text: "Declared as not captured" };
+    case "linkage":
+      return meta.linkage === null ? { state: "not-stated", text: "Not stated" } : meta.linkage ? { state: "declared", text: "Linkage declared" } : { state: "declared-no", text: "Declared as not linked" };
+    case "size":
+      return meta.size ? { state: "declared", text: meta.size } : { state: "not-stated", text: "Size not stated" };
+  }
+}
+
+// ---------- status and next step ----------
+
+export interface StudyProgress {
+  hasProtocol: boolean;
+  studyTypes: number;
+  pendingProposals: number;
+  items: number;
+  blockers: number;
+  publicRuns: number;
+  candidates: number;
+  publicAssessed: boolean;
+  reportsIssued: number;
+  withPartners: boolean;
+  partners: { status: string; countsComplete: boolean }[];
+  packs: number;
+  partnerAssessed: boolean;
+  partnerReportIssued: boolean;
+}
+
+export type Tab = "overview" | "protocol" | "criteria" | "public" | "candidates" | "assessment" | "partners" | "counts" | "partner-assessment" | "report";
+export interface NextStep {
+  status: string;
+  text: string;
+  tab: Tab;
+  button: string;
+}
+
+/** The study's status (never set by hand) and the one thing to do next. */
+export function nextStep(p: StudyProgress): NextStep {
+  if (!p.hasProtocol) return { status: "Draft", text: "Start with the protocol: paste it or upload the PDF.", tab: "protocol", button: "Add the protocol" };
+  if (p.pendingProposals) return { status: "Draft", text: `${p.pendingProposals} item${p.pendingProposals === 1 ? "" : "s"} read from the protocol wait for you to accept or drop.`, tab: "protocol", button: "Review the items" };
+  if (!p.items) return { status: "Draft", text: "Read the protocol with Claude, or add the criteria by hand.", tab: "protocol", button: "Read the protocol" };
+  if (!p.studyTypes) return { status: "Draft", text: "Choose the study type, so the hub knows what the criteria must include.", tab: "protocol", button: "Choose the study type" };
+  if (p.blockers) return { status: "Criteria in progress", text: `${p.blockers} thing${p.blockers === 1 ? "" : "s"} still to settle in the criteria.`, tab: "criteria", button: "Open Criteria" };
+  if (!p.publicRuns) return { status: "Criteria ready", text: "Search the public registries and catalogues for this study.", tab: "public", button: "Run the public search" };
+  if (!p.candidates) return { status: "Public search done", text: "Keep the data sources and institutions worth approaching as candidates.", tab: "public", button: "Choose candidates" };
+  if (!p.publicAssessed) return { status: "Public search done", text: "Write the public-data assessment: the verdict, the limits and the next steps.", tab: "assessment", button: "Open the assessment" };
+  if (!p.withPartners && !p.reportsIssued) return { status: "Assessed (public data)", text: "Issue the Version 1 report, or add data partners for eligible-patient counts.", tab: "report", button: "Open the report" };
+  if (!p.withPartners) return { status: "Report issued (public data)", text: "Add data partners when the customer needs eligible-patient counts.", tab: "partners", button: "Add data partners" };
+  if (!p.partners.length) return { status: "Partners to choose", text: "Choose the data partners to ask.", tab: "partners", button: "Choose partners" };
+  if (!p.packs) return { status: "Partners to ask", text: "Create the query pack the partners will answer.", tab: "partners", button: "Create the query pack" };
+  const notSent = p.partners.filter((x) => x.status === "not_sent").length;
+  if (notSent) return { status: "Partners to ask", text: `Send the query pack to ${notSent} partner${notSent === 1 ? "" : "s"} and mark it sent.`, tab: "partners", button: "Open Partners" };
+  const waiting = p.partners.filter((x) => x.status === "sent").length;
+  const toEnter = p.partners.filter((x) => x.status === "sent" && !x.countsComplete).length;
+  if (waiting) return { status: "Waiting for counts", text: `${p.partners.length - waiting} of ${p.partners.length} partners answered. Enter counts as they arrive.`, tab: "counts", button: toEnter ? "Enter counts" : "Open Counts" };
+  if (!p.partnerAssessed) return { status: "Counts in", text: "Write the partner assessment: verdict, limits and next steps.", tab: "partner-assessment", button: "Open the assessment" };
+  if (!p.partnerReportIssued) return { status: "Assessed (with partners)", text: "Issue the Version 2 report.", tab: "report", button: "Open the report" };
+  return { status: "Report issued (with partners)", text: "Done. Re-issue the report if the protocol or the counts change.", tab: "report", button: "Open the report" };
+}
+
+// ---------- partner counts ----------
+
+export interface CountValue {
+  value: number | null;
+  small: boolean;
+}
+
+/** A count as shown: exact from 10, "<10" for 1 to 9 (or reported as such), "0", or "–" when missing. */
+export function showCount(c: CountValue | undefined): string {
+  if (!c) return "–";
+  if (c.small) return "<10";
+  if (c.value === null) return "–";
+  if (c.value > 0 && c.value < SMALL_CELL) return "<10";
+  return c.value.toLocaleString("en-GB");
+}
+
+/** A count entered as an exact value from 1 to 9 is stored as "<10": the hub never keeps a small cell. */
+export function normaliseCount(c: CountValue): CountValue {
+  if (!c.small && c.value !== null && c.value > 0 && c.value < SMALL_CELL) return { value: null, small: true };
+  return c;
+}
+
+/**
+ * Attrition steps never rise: each step must be at most the one before it. A "<10" step followed by a
+ * value of 10 or more is a rise; two "<10" steps cannot be compared.
+ */
+export function attritionProblems(steps: { label: string; count: CountValue | undefined }[]): string[] {
+  const out: string[] = [];
+  let prev: { label: string; c: CountValue } | null = null;
+  for (const s of steps) {
+    if (!s.count || (s.count.value === null && !s.count.small)) continue;
+    if (prev) {
+      const pv = prev.c.small ? SMALL_CELL - 1 : prev.c.value!;
+      const cv = s.count.small ? 1 : s.count.value!;
+      if (cv > pv) out.push(`"${s.label}" (${showCount(s.count)}) is more than the step before it, "${prev.label}" (${showCount(prev.c)}). Each step must be at most the one before.`);
+    }
+    prev = { label: s.label, c: s.count };
+  }
+  return out;
+}
+
+/** Parts never exceed their total (only exact counts are added; "<10" parts are left out of the sum). */
+export function partsProblem(label: string, total: CountValue | undefined, parts: CountValue[]): string | null {
+  if (!total || total.value === null) return null;
+  const sum = parts.reduce((n, p) => n + (p.small || p.value === null ? 0 : p.value), 0);
+  return sum > total.value ? `${label}: the parts add up to ${sum.toLocaleString("en-GB")}, more than the total of ${total.value.toLocaleString("en-GB")}.` : null;
+}
+
+export function percentProblem(label: string, v: CountValue | undefined): string | null {
+  if (!v || v.value === null) return null;
+  return v.value < 0 || v.value > 100 ? `${label}: ${v.value} is not a percentage between 0 and 100.` : null;
+}
+
+/**
+ * Pooled across partners: exact counts of 10 or more are added; a partner reporting "<10" adds
+ * nothing and is counted, and the total then reads "at least".
+ */
+export function pool(counts: (CountValue | undefined)[]): { total: number; small: number; missing: number; text: string } {
+  let total = 0;
+  let small = 0;
+  let missing = 0;
+  for (const c of counts) {
+    if (!c || (c.value === null && !c.small)) missing++;
+    else if (c.small || (c.value! > 0 && c.value! < SMALL_CELL)) small++;
+    else total += c.value!;
+  }
+  const n = total.toLocaleString("en-GB");
+  const text = small ? `at least ${n} (${small} partner${small === 1 ? "" : "s"} reported <10)` : n;
+  return { total, small, missing, text };
+}
+
+// ---------- precision (formulas shown on the page) ----------
+
+const Z = { "0.975": 1.959964, "0.95": 1.644854, "0.8": 0.841621, "0.9": 1.281552 } as const;
+
+/** 95% CI half-width of a proportion at cohort size n (Wald; widest at p = 0.5). */
+export function proportionHalfWidth(n: number, p = 0.5): number {
+  if (n <= 0) return NaN;
+  return Z["0.975"] * Math.sqrt((p * (1 - p)) / n);
+}
+
+/** A rate and its 95% CI from events and person-time (Byar's approximation to the exact Poisson limits). */
+export function rateCi(events: number, personTime: number, per = 1000): { rate: number; low: number; high: number } {
+  const z = Z["0.975"];
+  const d = events;
+  const low = d === 0 ? 0 : d * Math.pow(1 - 1 / (9 * d) - z / (3 * Math.sqrt(d)), 3);
+  const high = (d + 1) * Math.pow(1 - 1 / (9 * (d + 1)) + z / (3 * Math.sqrt(d + 1)), 3);
+  return { rate: (d / personTime) * per, low: (low / personTime) * per, high: (high / personTime) * per };
+}
+
+/** Events needed to detect a hazard ratio (Schoenfeld), two-sided alpha 0.05; `share` is one arm's share of patients. */
+export function eventsNeeded(hr: number, power: 0.8 | 0.9 = 0.8, share = 0.5): number {
+  const zs = Z["0.975"] + Z[String(power) as "0.8" | "0.9"];
+  return Math.ceil((zs * zs) / (share * (1 - share) * Math.log(hr) ** 2));
+}
+
+/** The smallest hazard ratio below 1 detectable with `events` (and its reciprocal above 1), two-sided alpha 0.05. */
+export function detectableHr(events: number, power: 0.8 | 0.9 = 0.8, share = 0.5): { below: number; above: number } {
+  const zs = Z["0.975"] + Z[String(power) as "0.8" | "0.9"];
+  const lnHr = zs / Math.sqrt(events * share * (1 - share));
+  return { below: Math.exp(-lnHr), above: Math.exp(lnHr) };
+}

@@ -10,6 +10,8 @@ import {
   SiteAliasesFileSchema,
   type SiteAliasesFile,
   SiteClaimsFileSchema,
+  FeasibilityTermsFileSchema,
+  type FeasibilityTermsFile,
   type SiteClaimsFile,
   PatternsFileSchema,
   UnifyFileSchema,
@@ -110,6 +112,19 @@ export function loadSiteAliases(root = findRepoRoot(), file?: string): SiteAlias
 /** The curated claims list; `file` replaces content/sites/claims.yaml (the e2e tests use a fictional one). */
 export function loadSiteClaims(root = findRepoRoot(), file?: string): SiteClaimsFile {
   return SiteClaimsFileSchema.parse(readYaml(file ?? contentPath(root, "sites", "claims.yaml")));
+}
+
+/** The feasibility workflow's code list and study types. */
+export function loadFeasibilityTerms(root = findRepoRoot()): FeasibilityTermsFile {
+  return FeasibilityTermsFileSchema.parse(readYaml(contentPath(root, "feasibility", "terms.yaml")));
+}
+
+/** The instructions Claude reads a protocol with, and their version (the first line: "version: N"). */
+export function loadReadingPrompt(root = findRepoRoot()): { version: string; text: string } {
+  const raw = readFileSync(contentPath(root, "feasibility", "reading-prompt.md"), "utf8");
+  const m = raw.match(/^<!--\s*version:\s*([\w.-]+)\s*-->\n/);
+  if (!m) throw new Error("content/feasibility/reading-prompt.md must start with <!-- version: N -->");
+  return { version: m[1], text: raw.slice(m[0].length).trim() };
 }
 
 export function loadCatalyst(root = findRepoRoot()): CatalystFile {

@@ -20,6 +20,7 @@ model Account {
   engagements ReadinessEngagement[]
   roadmaps    IntegrationRoadmap[]
   shortlists  SiteShortlist[]
+  feasibilityStudies FeasibilityStudy[]
 }
 
 /// The leave-behind. Only headline, summary and nextSteps are shown to the prospect.
@@ -39,6 +40,9 @@ model AccountPage {
   /// Optional: an EHDS readiness engagement whose published results appear on this page (allowlisted fields only).
   engagementId String?
   engagement   ReadinessEngagement? @relation(fields: [engagementId], references: [id], onDelete: SetNull)
+  /// Optional: an issued feasibility report shown on this page (its customer version, allowlisted fields only).
+  feasibilityReportId String?
+  feasibilityReport   FeasibilityReport? @relation(fields: [feasibilityReportId], references: [id], onDelete: SetNull)
 }
 
 /// Internal only. Never rendered on the prospect page.
@@ -327,4 +331,218 @@ model RegistrySnapshot {
   fetchedAt DateTime
   records   Int
   data      Bytes
+}
+
+
+// ---------------------------------------------------------------------------------------------------
+// Feasibility workflow (/feasibility): real customer protocols and, in Version 2, real aggregate counts
+// entered by BC staff. Never patient-level records. Internal; the customer report renders an allowlist.
+// ---------------------------------------------------------------------------------------------------
+
+model FeasibilityStudy {
+  id           String   @id @default(cuid())
+  accountId    String
+  account      Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  title        String
+  /// The protocol's reference and version as the customer gives it
+  protocolRef  String   @default("")
+  lead         String   @default("")
+  /// descriptive | comparative | burden | biomarker
+  studyTypes   String[]
+  /// The protocol text the items quote (pasted, or the sections cited from an uploaded PDF)
+  protocolText String   @default("")
+  /// "paste" or "pdf:<file name>"; for a PDF, the cited sections with their pages in `protocolPages`
+  protocolSource String @default("")
+  protocolPages  Json?
+  /// Did the customer allow sending the protocol to an AI service? null: not answered
+  aiAllowed    Boolean?
+  /// The last AI reading: model, prompt version, tokens, who and when, proposals awaiting a decision, drops
+  reading      Json?
+  /// For the public search
+  condition    String   @default("")
+  countries    String[]
+  /// Version 2: data partners added
+  withPartners Boolean  @default(false)
+  /// The consultant's assessment per version: { verdict, rationale, limits, nextSteps[] }
+  publicAssessment  Json?
+  partnerAssessment Json?
+  /// Internal notes (never in the customer report)
+  notes        String   @default("")
+  /// The fictional sample study for training and demos (view-only)
+  sample       Boolean  @default(false)
+  createdBy    String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  items        FeasibilityItem[]
+  runs         FeasibilityPublicRun[]
+  candidates   FeasibilityCandidate[]
+  packs        FeasibilityPack[]
+  partners     FeasibilityStudyPartner[]
+  reports      FeasibilityReport[]
+  logs         FeasibilityLog[]
+}
+
+/// A criterion or study element (inclusion, exclusion, index, arm, outcome, covariate, period).
+model FeasibilityItem {
+  id        String   @id @default(cuid())
+  studyId   String
+  study     FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  order     Int
+  kind      String
+  /// The arm this item belongs to (comparative studies), "" for all
+  arm       String   @default("")
+  wording   String
+  domain    String   @default("other")
+  /// [{ system, code, origin: team | ai | user }]
+  codes     Json     @default("[]")
+  /// Numbers stated in the quote: { minAge, maxAge, days, months, years, from, to }
+  values    Json     @default("{}")
+  window    String   @default("")
+  notes     String   @default("")
+  /// The protocol's words this item states ("" for items added by hand)
+  quote     String   @default("")
+  /// ai | manual
+  origin    String   @default("manual")
+  /// A decision the protocol leaves open (from the AI reading), until the consultant clears it
+  decision  String   @default("")
+  confirmedBy String
+  confirmedAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// One run of the public search (Version 1): the search and a compact, dated copy of what was found.
+model FeasibilityPublicRun {
+  id       String   @id @default(cuid())
+  studyId  String
+  study    FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  params   Json
+  snapshot Json
+  ranBy    String
+  ranAt    DateTime @default(now())
+  candidates FeasibilityCandidate[]
+}
+
+/// A data source or institution kept from the public search, with its evidence and the consultant's ratings.
+model FeasibilityCandidate {
+  id       String   @id @default(cuid())
+  studyId  String
+  study    FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  runId    String?
+  run      FeasibilityPublicRun? @relation(fields: [runId], references: [id], onDelete: SetNull)
+  /// "<source>:<record id>" for a data source, "inst:<key>" for an institution
+  key      String
+  name     String
+  source   String
+  country  String   @default("")
+  /// The record as found (metadata used by the coverage matrix, source line)
+  data     Json
+  /// Fit-for-purpose ratings: { <item>: yes | partly | no | unknown }
+  fit      Json     @default("{}")
+  notes    String   @default("")
+  addedBy  String
+  addedAt  DateTime @default(now())
+
+  @@unique([studyId, key])
+}
+
+/// Version 2: a frozen version of the criteria sent to partners, with the counts requested.
+model FeasibilityPack {
+  id        String   @id @default(cuid())
+  studyId   String
+  study     FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  version   Int
+  items     Json
+  metrics   Json
+  createdBy String
+  createdAt DateTime @default(now())
+
+  @@unique([studyId, version])
+}
+
+/// The data partners BC Platforms works with (shared across studies).
+model DataPartner {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  country     String
+  setting     String   @default("")
+  dataModel   String   @default("")
+  dataPeriod  String   @default("")
+  refresh     String   @default("")
+  accessRoute String   @default("")
+  notes       String   @default("")
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  studies     FeasibilityStudyPartner[]
+}
+
+/// A partner asked in one study: the request, governance as stated, ratings and the counts entered.
+model FeasibilityStudyPartner {
+  id          String   @id @default(cuid())
+  studyId     String
+  study       FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  partnerId   String
+  partner     DataPartner @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  /// not_sent | sent | received | declined | excluded
+  status      String   @default("not_sent")
+  packVersion Int?
+  sentAt      DateTime?
+  dueAt       DateTime?
+  receivedAt  DateTime?
+  reason      String   @default("")
+  /// [{ step, duration }] as the partner states them
+  governance  Json     @default("[]")
+  fit         Json     @default("{}")
+  countSource String   @default("")
+  dataAsOf    String   @default("")
+  notes       String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  counts      FeasibilityCount[]
+
+  @@unique([studyId, partnerId])
+}
+
+/// One aggregate count from one partner. `small`: the partner reported 1 to 9 ("<10"); `value` is then null.
+model FeasibilityCount {
+  id          String   @id @default(cuid())
+  studyPartnerId String
+  studyPartner   FeasibilityStudyPartner @relation(fields: [studyPartnerId], references: [id], onDelete: Cascade)
+  metric      String
+  value       Float?
+  small       Boolean  @default(false)
+  packVersion Int
+  enteredBy   String
+  enteredAt   DateTime @default(now())
+
+  @@unique([studyPartnerId, metric])
+}
+
+/// An issued report: frozen customer and internal versions, numbered per study.
+model FeasibilityReport {
+  id        String   @id @default(cuid())
+  studyId   String
+  study     FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  version   Int
+  /// "public" (Version 1) or "partners" (Version 2)
+  kind      String
+  customer  Json
+  internal  Json
+  issuedBy  String
+  issuedAt  DateTime @default(now())
+  pages     AccountPage[]
+
+  @@unique([studyId, version])
+}
+
+model FeasibilityLog {
+  id      String   @id @default(cuid())
+  studyId String
+  study   FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  at      DateTime @default(now())
+  by      String
+  action  String
+  detail  String   @default("")
+
+  @@index([studyId, at])
 }

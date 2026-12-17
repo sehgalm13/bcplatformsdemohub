@@ -23,6 +23,8 @@ import {
   loadSiteTopics,
   loadSiteAliases,
   loadSiteClaims,
+  loadFeasibilityTerms,
+  loadReadingPrompt,
   loadPatterns,
   loadPersonas,
   leaveBehindProse,
@@ -147,6 +149,9 @@ attempt("content/sites/aliases.yaml", () => {
   aliasIndex(f.institutions);
   return f;
 });
+// Feasibility workflow: the team's code list and the instructions Claude reads protocols with.
+attempt("content/feasibility/terms.yaml", () => loadFeasibilityTerms(root));
+attempt("content/feasibility/reading-prompt.md", () => loadReadingPrompt(root));
 // Site Intelligence curated claims list: known countries, no email address or phone number in a quote
 // (people's contact details are never kept), and a date read that is not in the future.
 attempt("content/sites/claims.yaml", () => {

@@ -1,0 +1,70 @@
+# Feasibility workflow (/feasibility): the team's code list and the study types.
+#
+# - Codes are kept with our own labels (no WHO label text copied). A code Claude suggests that is on
+#   this list shows "matches team list"; any other code shows "AI-suggested, check".
+# - Add a condition only with codes the team has checked. `words` are spellings that name it in a protocol.
+# - Edit freely; `pnpm content:validate` checks the file.
+
+study_types:
+  - id: descriptive
+    label: Descriptive / treatment patterns
+    what: Patient characteristics, treatments and outcomes in one cohort.
+    needs: [condition, index]
+  - id: comparative
+    label: Comparative / external comparator
+    what: Two or more cohorts compared on an outcome, for example a trial arm against real-world patients.
+    needs: [condition, index, two_arms, outcome]
+  - id: burden
+    label: Burden of disease / epidemiology
+    what: How many people have the condition, how often it starts, and outcomes by subgroup and country.
+    needs: [condition, period]
+  - id: biomarker
+    label: Biomarker-defined subgroups
+    what: Testing rates, biomarker-positive cohorts and outcomes by result.
+    needs: [condition, biomarker]
+
+conditions:
+  - id: lung-cancer
+    label: Lung cancer
+    words: [lung cancer, non-small cell lung cancer, NSCLC, small cell lung cancer, SCLC, bronchial carcinoma, lung carcinoma]
+    codes: [{ system: ICD-10, code: C34 }]
+  - id: breast-cancer
+    label: Breast cancer
+    words: [breast cancer, breast carcinoma]
+    codes: [{ system: ICD-10, code: C50 }]
+  - id: colorectal-cancer
+    label: Colorectal cancer
+    words: [colorectal cancer, colon cancer, rectal cancer, CRC]
+    codes: [{ system: ICD-10, code: C18 }, { system: ICD-10, code: C19 }, { system: ICD-10, code: C20 }]
+  - id: prostate-cancer
+    label: Prostate cancer
+    words: [prostate cancer, prostate carcinoma]
+    codes: [{ system: ICD-10, code: C61 }]
+  - id: melanoma
+    label: Melanoma of the skin
+    words: [melanoma]
+    codes: [{ system: ICD-10, code: C43 }]
+  - id: ovarian-cancer
+    label: Ovarian cancer
+    words: [ovarian cancer, ovarian carcinoma]
+    codes: [{ system: ICD-10, code: C56 }]
+  - id: gastric-cancer
+    label: Gastric cancer
+    words: [gastric cancer, stomach cancer]
+    codes: [{ system: ICD-10, code: C16 }]
+  - id: pancreatic-cancer
+    label: Pancreatic cancer
+    words: [pancreatic cancer, pancreatic carcinoma]
+    codes: [{ system: ICD-10, code: C25 }]
+  - id: type-2-diabetes
+    label: Type 2 diabetes
+    words: [type 2 diabetes, T2D, T2DM, diabetes mellitus type 2]
+    codes: [{ system: ICD-10, code: E11 }]
+  - id: rheumatoid-arthritis
+    label: Rheumatoid arthritis
+    words: [rheumatoid arthritis, RA]
+    codes: [{ system: ICD-10, code: M05 }, { system: ICD-10, code: M06 }]
+
+# Words that make a measurement criterion a biomarker (for the "biomarker" study type and the public
+# check "genetic or biomarker data captured").
+biomarker_words: [mutation, mutated, fusion, rearrangement, amplification, expression, biomarker, genomic, genetic, EGFR, ALK, ROS1, KRAS, BRAF, HER2, ERBB2, PD-L1, BRCA, BRCA1, BRCA2, MSI, TMB, NTRK, MET, RET]
