@@ -137,7 +137,7 @@ export function PartnersTab({ studyId, pd, criteriaReady, candidates, readonly }
               <select name="partnerId" defaultValue="" data-testid="fz-partner-pick">
                 <option value="">Choose…</option>
                 {pd.shared
-                  .filter((p) => !attached.has(p.id))
+                  .filter((p) => !attached.has(p.id) && !p.name.endsWith("(fictional, sample)"))
                   .map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name} ({p.country})

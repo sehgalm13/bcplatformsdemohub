@@ -1,5 +1,5 @@
 import type { StudyType } from "@/lib/feasibility-model";
-import { precisionLines } from "@/lib/feasibility-partner-model";
+import { precisionLines, shownRows } from "@/lib/feasibility-partner-model";
 import { partnerLimits, type PartnerData } from "@/lib/feasibility-partners";
 import { FIT_ITEMS, FIT_RATINGS } from "@/lib/feasibility-public-model";
 import { ratePartner, savePartnerAssessment } from "../actions";
@@ -40,7 +40,7 @@ export function PartnerAssessmentTab({ studyId, studyTypes, pd, saved, readonly 
                 </tr>
               </thead>
               <tbody>
-                {pd.pooled.map((p) => (
+                {shownRows(pd.pooled).map((p) => (
                   <tr key={p.metric.key} data-testid="fz-pooled-row">
                     <th scope="row" className="small">
                       {p.metric.label}

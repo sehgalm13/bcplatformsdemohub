@@ -167,7 +167,7 @@ export function buildPublicReport(input: ReportInput, meta: { version: number; i
             evidence: c.data.evidence,
             fit: FIT_ITEMS.filter((f) => c.fit[f.id]).map((f) => ({ label: f.label, rating: RATING[c.fit[f.id]] ?? "Unknown" })),
           })),
-          limits: [...publicLimits(snap, mx.notCheckable), ...(a?.limits ? a.limits.split(/\n+/).map((l) => l.trim()).filter(Boolean) : [])],
+          limits: [...publicLimits(snap, mx.notCheckable), ...(input.assessment?.limits ? input.assessment.limits.split(/\n+/).map((l) => l.trim()).filter(Boolean) : [])],
           sources: [...new Set([...snap.registries.sourceLines, ...snap.rwd.sourceLines])],
         }
       : null,

@@ -12,6 +12,8 @@ import {
   SiteClaimsFileSchema,
   FeasibilityTermsFileSchema,
   type FeasibilityTermsFile,
+  FeasibilitySampleFileSchema,
+  type FeasibilitySampleFile,
   type SiteClaimsFile,
   PatternsFileSchema,
   UnifyFileSchema,
@@ -117,6 +119,11 @@ export function loadSiteClaims(root = findRepoRoot(), file?: string): SiteClaims
 /** The feasibility workflow's code list and study types. */
 export function loadFeasibilityTerms(root = findRepoRoot()): FeasibilityTermsFile {
   return FeasibilityTermsFileSchema.parse(readYaml(contentPath(root, "feasibility", "terms.yaml")));
+}
+
+/** The fictional sample feasibility study. */
+export function loadFeasibilitySample(root = findRepoRoot()): FeasibilitySampleFile {
+  return FeasibilitySampleFileSchema.parse(readYaml(contentPath(root, "feasibility", "sample-study.yaml")));
 }
 
 /** The instructions Claude reads a protocol with, and their version (the first line: "version: N"). */

@@ -395,3 +395,15 @@ test("partners: pack metrics, stale counts, entry, checks, pooling and precision
   assert.match(csv, /^metric_key,what to count,value,note$/m);
   assert.match(csv, /^attr:c,Meeting: NSCLC,,$/m);
 });
+
+test("pooling says when a partner did not give a count; rows nobody gave are hidden unless required", async () => {
+  const pm = await import("../src/lib/feasibility-partner-model");
+  const m = [
+    { key: "sex:female", label: "Women", group: "Sex" as const, kind: "count" as const, required: false, items: [] },
+    { key: "age:18-44", label: "Aged 18 to 44", group: "Age at index" as const, kind: "count" as const, required: false, items: [] },
+    { key: "cohort", label: "Final cohort", group: "Cohort" as const, kind: "count" as const, required: true, items: [] },
+  ];
+  const rows = pm.pooledTable(m, [new Map([["sex:female", { value: 205, small: false }]]), new Map()]);
+  assert.equal(rows[0].pooled, "205 (1 partner did not give it)");
+  assert.deepEqual(pm.shownRows(rows).map((r) => r.metric.key), ["sex:female", "cohort"]);
+});

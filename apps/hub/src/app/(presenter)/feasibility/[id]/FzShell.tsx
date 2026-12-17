@@ -43,6 +43,11 @@ export function FzShell({
         <div className="si-top-text">
           <p className="si-top-eyebrow">{crumb}</p>
           <h1>{title}</h1>
+          {sample && (
+            <p className="fz-sample-note" data-testid="fz-sample-note">
+              Sample study for training and demos: fictional customer, records, partners and counts. View-only.
+            </p>
+          )}
           <div className="si-top-intro">{intro}</div>
         </div>
         <div className="si-top-actions">

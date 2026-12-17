@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageBand } from "@/components/brand/PageBand";
 import { db } from "@/lib/db";
 import { loadStudy } from "@/lib/feasibility";
+import { ensureSampleStudy } from "@/lib/feasibility-sample";
 import { requirePresenter } from "@/lib/session";
 import { createStudy } from "./actions";
 
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function FeasibilityPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   await requirePresenter();
   const { error } = await searchParams;
+  await ensureSampleStudy();
   const [studies, accounts] = await Promise.all([
     db.feasibilityStudy.findMany({ orderBy: [{ sample: "desc" }, { updatedAt: "desc" }], select: { id: true } }),
     db.account.findMany({ orderBy: { name: "asc" }, select: { name: true } }),

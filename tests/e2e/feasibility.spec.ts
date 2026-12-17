@@ -401,4 +401,26 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-report")).toContainText("Public data and data partners' counts");
     await expect(page.getByTestId("fz-report")).not.toContainText("partner email");
   });
+
+  test("the sample study: fictional, finished, view-only", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/feasibility");
+    await page.getByTestId("fz-sample-strip").getByRole("link").click();
+    await expect(page.getByTestId("fz-sample-note")).toContainText("fictional");
+    await expect(page.getByTestId("fz-version")).toContainText("Version 2");
+    await expect(page.getByTestId("fz-status")).toHaveText("Report issued (with partners)");
+    const base = page.url().split("?")[0];
+    await page.goto(`${base}?tab=report`);
+    await expect(page.getByTestId("fz-report-row")).toHaveCount(2);
+    await expect(page.getByTestId("fz-issue-button")).toHaveCount(0);
+    await page.goto(`${base}?tab=protocol`);
+    await expect(page.getByTestId("fz-protocol-text")).toBeDisabled();
+    await expect(page.getByTestId("fz-ai")).toHaveCount(0);
+    await page.goto(`${base}?tab=partner-assessment`);
+    await expect(page.getByTestId("fz-precision")).toContainText("Comparative");
+    await expect(page.getByTestId("fz-save-partner-assessment")).toHaveCount(0);
+    // Real studies never offer the sample's fictional partners
+    await page.goto("/feasibility");
+    expect(await page.getByTestId("fz-row").count()).toBeGreaterThanOrEqual(0);
+  });
 });

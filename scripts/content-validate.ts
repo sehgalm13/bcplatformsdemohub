@@ -24,6 +24,7 @@ import {
   loadSiteAliases,
   loadSiteClaims,
   loadFeasibilityTerms,
+  loadFeasibilitySample,
   loadReadingPrompt,
   loadPatterns,
   loadPersonas,
@@ -152,6 +153,7 @@ attempt("content/sites/aliases.yaml", () => {
 // Feasibility workflow: the team's code list and the instructions Claude reads protocols with.
 attempt("content/feasibility/terms.yaml", () => loadFeasibilityTerms(root));
 attempt("content/feasibility/reading-prompt.md", () => loadReadingPrompt(root));
+attempt("content/feasibility/sample-study.yaml", () => loadFeasibilitySample(root));
 // Site Intelligence curated claims list: known countries, no email address or phone number in a quote
 // (people's contact details are never kept), and a date read that is not in the future.
 attempt("content/sites/claims.yaml", () => {

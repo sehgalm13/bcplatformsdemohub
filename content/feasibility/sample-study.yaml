@@ -1,0 +1,89 @@
+# The fictional sample feasibility study (training and demos). Everything here is invented: the customer,
+# the protocol, the public records, the partners and their counts. It is created on first use in every
+# database, is view-only, and is said to be a sample once on its page.
+study:
+  title: EGFR-mutated advanced NSCLC, external comparator (sample)
+  customer: Sample Customer (fictional)
+  protocol_ref: SAMPLE-001, synopsis v1.0
+  lead: BC Platforms feasibility lead
+  study_types: [comparative, biomarker]
+  condition: lung cancer
+  countries: [Finland, Germany, Netherlands]
+  protocol: |
+    Study design: a retrospective cohort study comparing two first-line treatment groups (fictional sample protocol).
+    Inclusion criteria:
+    1. Adults aged 18 years or older at diagnosis of non-small cell lung cancer, stage IIIB or IV.
+    2. EGFR mutation detected in tumour tissue or plasma.
+    3. At least 6 months of follow-up after the index date, unless the patient died earlier.
+    Exclusion criteria:
+    1. Any other primary malignancy within 5 years before the index date.
+    Index date: the start of first-line systemic treatment.
+    Arms: patients starting a third-generation EGFR inhibitor, and patients starting a first- or second-generation EGFR inhibitor.
+    Outcome: overall survival, from the index date to death from any cause.
+    Covariates: ECOG performance status at baseline.
+    Study period: patients diagnosed between 2016 and 2023.
+
+items:
+  - { key: cond, kind: inclusion, domain: condition, wording: "Advanced non-small cell lung cancer (stage IIIB or IV)", quote: "non-small cell lung cancer, stage IIIB or IV", codes: [{ system: ICD-10, code: C34 }] }
+  - { key: age, kind: inclusion, domain: demographic, wording: Age 18 years or older at diagnosis, quote: Adults aged 18 years or older at diagnosis, values: { minAge: 18 } }
+  - { key: egfr, kind: inclusion, domain: measurement, wording: EGFR mutation detected, quote: EGFR mutation detected in tumour tissue or plasma. }
+  - { key: fu, kind: inclusion, domain: observation, wording: At least 6 months of follow-up, quote: "At least 6 months of follow-up after the index date, unless the patient died earlier.", values: { months: 6 } }
+  - { key: other, kind: exclusion, domain: condition, wording: Other primary malignancy in the 5 years before index, quote: Any other primary malignancy within 5 years before the index date., values: { years: 5 } }
+  - { key: index, kind: index, domain: drug, wording: Start of first-line systemic treatment, quote: "Index date: the start of first-line systemic treatment." }
+  - { key: arm3, kind: arm, domain: drug, arm: Third-generation EGFR TKI, wording: Third-generation EGFR inhibitor, quote: patients starting a third-generation EGFR inhibitor }
+  - { key: arm12, kind: arm, domain: drug, arm: Earlier-generation EGFR TKI, wording: First- or second-generation EGFR inhibitor, quote: patients starting a first- or second-generation EGFR inhibitor }
+  - { key: os, kind: outcome, domain: death, wording: Overall survival, quote: "Outcome: overall survival, from the index date to death from any cause." }
+  - { key: ecog, kind: covariate, domain: observation, wording: ECOG performance status at baseline, quote: ECOG performance status at baseline }
+  - { key: period, kind: period, domain: other, wording: Diagnosed 2016 to 2023, quote: patients diagnosed between 2016 and 2023, values: { from: "2016", to: "2023" } }
+
+public:
+  records:
+    - { id: s1, source: ema, label: EMA data sources, title: Example Lung Cancer Registry (fictional), holder: Example University Hospital (fictional), size: "21,000 people", countries: [Finland], dataModel: "OMOP 5.4 (completed)", genomic: true, linkage: true, from: "2010" }
+    - { id: s2, source: ema, label: EMA data sources, title: Example Regional Oncology Database (fictional), holder: Example Regional Health Authority (fictional), size: "≥ 150,000 people", countries: [Germany], dataModel: null, genomic: null, linkage: true, from: "2014" }
+    - { id: s3, source: hri, label: Health-RI, title: Example Thoracic Oncology Cohort (fictional), holder: Example Medical Centre (fictional), size: "4,800 individuals", countries: [Netherlands], dataModel: null, genomic: null, linkage: null, from: "2017" }
+    - { id: s4, source: bbmri, label: BBMRI-ERIC, title: Example Lung Tumour Collection (fictional), holder: Example Biobank (fictional), size: "3,100 samples", countries: [Germany], dataModel: null, genomic: true, linkage: null, from: null }
+  institutions:
+    - { key: i1, name: Example University Hospital (fictional), city: Example City, country: Finland, studies: 6, observational: 3, recruiting: 2, recent: 4, papers: 9 }
+    - { key: i2, name: Example Cancer Centre (fictional), city: Example Town, country: Germany, studies: 4, observational: 1, recruiting: 1, recent: 2, papers: 5 }
+  candidates: [s1, s2, s3, i1]
+  fit:
+    s1: { condition: yes, countries: yes, variables: yes, size: yes, dataModel: yes, currency: yes, provenance: yes }
+    s2: { condition: yes, countries: yes, variables: partly, size: yes, dataModel: unknown, currency: unknown, provenance: yes }
+  assessment:
+    verdict: partners
+    rationale: "Two registries and one cohort name the condition in the three countries, one of them mapped to OMOP and declaring genetic data. Public metadata cannot check the EGFR result or the first-line treatment arms, so eligible numbers need the partners."
+    approach: Example Lung Cancer Registry (Finland); Example Regional Oncology Database (Germany)
+    nextSteps: [{ action: Send the query pack to the two data partners, owner: BC Platforms feasibility lead, date: Week 1 }]
+
+partners:
+  - name: Example University Hospital (fictional, sample)
+    country: Finland
+    setting: University hospital
+    dataModel: OMOP CDM 5.4
+    dataPeriod: 2010 to now
+    status: received
+    dataAsOf: "2026-11-30"
+    governance: [{ step: Data permit review, duration: "6 to 8 weeks" }]
+    fit: { condition: yes, countries: yes, variables: yes, size: partly, dataModel: yes, currency: yes, provenance: yes }
+    counts: { "attr:cond": 1840, "attr:age": 1810, "attr:egfr": 420, "attr:fu": 365, "attr:other": 330, cohort: 330, "arm:Third-generation EGFR TKI": 190, "arm:Earlier-generation EGFR TKI": 140, "ev:os:Third-generation EGFR TKI": 88, "ev:os:Earlier-generation EGFR TKI": 97, "sex:female": 205, "sex:male": 125, "cmp:ecog": 71, "bm:egfr:tested": 1290, "bm:egfr:positive": 420 }
+  - name: Example Regional Registry (fictional, sample)
+    country: Germany
+    setting: Regional cancer registry
+    dataModel: Local model
+    dataPeriod: 2014 to 2024
+    status: received
+    dataAsOf: "2026-10-31"
+    governance: [{ step: Registry board approval, duration: "next quarterly meeting" }]
+    fit: { condition: yes, countries: yes, variables: partly, size: yes, dataModel: no, currency: partly, provenance: yes }
+    counts: { "attr:cond": 2600, "attr:age": 2590, "attr:egfr": 310, "attr:fu": 270, "attr:other": 240, cohort: 240, "arm:Third-generation EGFR TKI": 120, "arm:Earlier-generation EGFR TKI": 120, "ev:os:Third-generation EGFR TKI": 70, "ev:os:Earlier-generation EGFR TKI": 84, "cmp:ecog": 38, "bm:egfr:tested": 980, "bm:egfr:positive": 310 }
+  - name: Example Data Network Node (fictional, sample)
+    country: Netherlands
+    setting: Hospital data network
+    status: declined
+    reason: No route to approve a commercial question this quarter.
+assessment:
+  verdict: conditions
+  rationale: "Two partners hold 570 patients who meet every criterion, with 339 deaths across the arms: enough to detect a hazard ratio of about 0.74 with 80% power. ECOG is often missing at the regional registry, so the comparison needs a plan for missing covariates."
+  approach: Start with the two partners that answered; ask the declined node again next quarter.
+  limits: ECOG completeness differs between partners (71% and 38%).
+  nextSteps: [{ action: Scope the full study and the missing-data plan, owner: BC Platforms feasibility lead, date: Week 3 }]

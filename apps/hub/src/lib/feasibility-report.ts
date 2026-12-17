@@ -4,7 +4,7 @@ import { feasibilityTerms, loadStudy, studyTypeDefs, type StoredReading } from "
 import type { CandidateData, PublicSnapshot } from "./feasibility-public-model";
 import { buildInternalReport, buildPublicReport, issueBlockers, type Assessment, type PartnerPart, type ReportInput } from "./feasibility-report-model";
 import { loadPartners, partnerLimits } from "./feasibility-partners";
-import { precisionLines } from "./feasibility-partner-model";
+import { precisionLines, shownRows } from "./feasibility-partner-model";
 import { FIT_ITEMS } from "./feasibility-public-model";
 import type { StudyType } from "./feasibility-model";
 
@@ -49,7 +49,7 @@ export async function reportInput(studyId: string) {
           governance: (r.sp.governance ?? []) as { step: string; duration: string }[],
           fit: FIT_ITEMS.filter((f) => ((r.sp.fit ?? {}) as Record<string, string>)[f.id]).map((f) => ({ label: f.label, rating: RATING[((r.sp.fit ?? {}) as Record<string, string>)[f.id]] ?? "Unknown" })),
         })),
-      pooled: { names: pd.answered.map((r) => r.sp.partner.name), rows: pd.pooled.map((p) => ({ label: p.metric.label, perPartner: p.perPartner, pooled: p.pooled })) },
+      pooled: { names: pd.answered.map((r) => r.sp.partner.name), rows: shownRows(pd.pooled).map((p) => ({ label: p.metric.label, perPartner: p.perPartner, pooled: p.pooled })) },
       precision: precisionLines(s.studyTypes as StudyType[], pd.metrics, pd.pooled),
       limits: partnerLimits(pd),
     };

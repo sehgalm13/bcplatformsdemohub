@@ -494,3 +494,104 @@ export const FeasibilityTermsFileSchema = z
     if (new Set(types).size !== types.length) ctx.addIssue({ code: "custom", message: "Each study type once" });
   });
 export type FeasibilityTermsFile = z.infer<typeof FeasibilityTermsFileSchema>;
+
+/** The fictional sample feasibility study (content/feasibility/sample-study.yaml). */
+const SampleCode = z.object({ system: z.enum(["ICD-10", "ICD-10-CM", "ATC", "LOINC", "SNOMED CT", "OMOP"]), code: z.string() }).strict();
+const SampleAssessment = z
+  .object({
+    verdict: z.string(),
+    rationale: z.string().min(10),
+    approach: z.string().default(""),
+    limits: z.string().default(""),
+    nextSteps: z.array(z.object({ action: z.string(), owner: z.string(), date: z.string() }).strict()).min(1),
+  })
+  .strict();
+const fictional = (s: string) => /\(fictional/.test(s);
+export const FeasibilitySampleFileSchema = z
+  .object({
+    study: z
+      .object({
+        title: z.string().min(3),
+        customer: z.string().refine(fictional, "the sample's customer must be marked (fictional)"),
+        protocol_ref: z.string(),
+        lead: z.string(),
+        study_types: z.array(z.enum(["descriptive", "comparative", "burden", "biomarker"])).min(1),
+        condition: z.string(),
+        countries: z.array(z.string()),
+        protocol: z.string().min(40),
+      })
+      .strict(),
+    items: z.array(
+      z
+        .object({
+          key: z.string().regex(/^[a-z0-9]+$/),
+          kind: z.enum(["inclusion", "exclusion", "index", "arm", "outcome", "covariate", "period"]),
+          domain: z.enum(["condition", "drug", "measurement", "procedure", "demographic", "observation", "death", "other"]),
+          arm: z.string().optional(),
+          wording: z.string().min(3),
+          quote: z.string(),
+          values: z.record(z.string(), z.union([z.number(), z.string()])).optional(),
+          codes: z.array(SampleCode).optional(),
+        })
+        .strict(),
+    ),
+    public: z
+      .object({
+        records: z.array(
+          z
+            .object({
+              id: z.string(),
+              source: z.string(),
+              label: z.string(),
+              title: z.string().refine(fictional, "every sample record is marked (fictional)"),
+              holder: z.string().refine(fictional, "every sample holder is marked (fictional)"),
+              size: z.string(),
+              countries: z.array(z.string()),
+              dataModel: z.string().nullable(),
+              genomic: z.boolean().nullable(),
+              linkage: z.boolean().nullable(),
+              from: z.string().nullable(),
+            })
+            .strict(),
+        ),
+        institutions: z.array(
+          z
+            .object({
+              key: z.string(),
+              name: z.string().refine(fictional, "every sample institution is marked (fictional)"),
+              city: z.string(),
+              country: z.string(),
+              studies: z.number().int(),
+              observational: z.number().int(),
+              recruiting: z.number().int(),
+              recent: z.number().int(),
+              papers: z.number().int().nullable(),
+            })
+            .strict(),
+        ),
+        candidates: z.array(z.string()),
+        fit: z.record(z.string(), z.record(z.string(), z.enum(["yes", "partly", "no", "unknown"]))),
+        assessment: SampleAssessment,
+      })
+      .strict(),
+    partners: z.array(
+      z
+        .object({
+          name: z.string().refine((s) => /\(fictional, sample\)$/.test(s), 'sample partners end with "(fictional, sample)"'),
+          country: z.string(),
+          setting: z.string().optional(),
+          dataModel: z.string().optional(),
+          dataPeriod: z.string().optional(),
+          status: z.enum(["received", "declined", "excluded"]),
+          reason: z.string().optional(),
+          dataAsOf: z.string().optional(),
+          governance: z.array(z.object({ step: z.string(), duration: z.string() }).strict()).optional(),
+          fit: z.record(z.string(), z.enum(["yes", "partly", "no", "unknown"])).optional(),
+          counts: z.record(z.string(), z.union([z.number().nonnegative(), z.literal("small")])).optional(),
+        })
+        .strict(),
+    ),
+    assessment: SampleAssessment,
+  })
+  .strict();
+export type FeasibilitySampleFile = z.infer<typeof FeasibilitySampleFileSchema>;

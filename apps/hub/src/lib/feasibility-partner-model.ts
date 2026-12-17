@@ -197,6 +197,9 @@ export const missingRequired = (metrics: Metric[], counts: Map<string, CountValu
 
 // ---------- pooled results and precision ----------
 
+/** Rows worth showing: required counts, and optional ones at least one partner gave. */
+export const shownRows = (rows: PooledRow[]) => rows.filter((r) => r.metric.required || r.perPartner.some((v) => v !== "–"));
+
 export interface PooledRow {
   metric: Metric;
   perPartner: string[];
@@ -211,7 +214,8 @@ export function pooledTable(metrics: Metric[], partners: Map<string, CountValue>
     const cells = partners.map((p) => p.get(m.key));
     if (m.kind !== "count") return { metric: m, perPartner: cells.map((c) => (c?.value === null || !c ? "–" : m.kind === "percent" ? `${c.value}%` : c.value.toLocaleString("en-GB"))), pooled: m.kind === "number" ? pool(cells).text : "not pooled", total: pool(cells).total, small: 0 };
     const p = pool(cells);
-    return { metric: m, perPartner: cells.map((c) => showCount(c)), pooled: p.missing === cells.length ? "–" : p.text, total: p.total, small: p.small };
+    const gaps = p.missing && p.missing < cells.length ? ` (${p.missing} partner${p.missing === 1 ? "" : "s"} did not give it)` : "";
+    return { metric: m, perPartner: cells.map((c) => showCount(c)), pooled: p.missing === cells.length ? "–" : `${p.text}${gaps}`, total: p.total, small: p.small };
   });
 }
 
