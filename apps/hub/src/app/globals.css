@@ -2421,3 +2421,12 @@ main :where(p, li, dd, blockquote, figcaption) { max-width: 140ch; }
 .fz-fit select { min-width: 110px; }
 .fz-form label.chip, .fz-radios label.chip { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
 .fz-fitbox > summary { cursor: pointer; font-size: 0.9em; margin: 6px 0; }
+/* Feasibility report (hub, print and the customer's private page) */
+.fz-rp { max-width: 1200px; }
+.fzr-section { margin: 0 0 24px; padding-bottom: 8px; break-inside: avoid-page; }
+.fzr-section h2 { font-size: 1.25rem; margin: 18px 0 10px; }
+.fzr-verdict { display: inline-block; font-size: 1.1em; font-weight: 700; padding: 6px 14px; border-radius: var(--bc-radius-md); background: var(--bc-color-brand-50); color: var(--bc-color-brand-700); border-left: 4px solid var(--bc-color-brand); }
+.fzr-cand { padding: 8px 0; border-bottom: 1px solid var(--bc-color-border-soft); }
+.fzr-cand p { margin: 2px 0; }
+.fz-mono { font-family: var(--bc-font-mono); }
+.prospect .fzr .table-scroll { overflow-x: auto; }

@@ -33,6 +33,7 @@ export default async function AccountPage({
       pages: {
         orderBy: { createdAt: "asc" },
         include: {
+          feasibilityReport: { select: { version: true, studyId: true, study: { select: { title: true } } } },
           tokens: {
             orderBy: { createdAt: "desc" },
             include: {
@@ -133,7 +134,17 @@ export default async function AccountPage({
         </div>
 
         <div className="acct-col">
-          {page?.engagementId && (
+          {page?.feasibilityReport && (
+        <div className="card" data-testid="published-feasibility">
+          <h2>Feasibility report</h2>
+          <p className="small">
+            Version {page.feasibilityReport.version} of the feasibility report for &quot;{page.feasibilityReport.study.title}&quot; is on this page (its customer version only).{" "}
+            <Link href={`/feasibility/${page.feasibilityReport.studyId}?tab=report`}>Open the study</Link> to change or remove it.
+          </p>
+        </div>
+      )}
+
+      {page?.engagementId && (
             <div className="card" data-testid="published-readiness">
               <h2>EHDS readiness results</h2>
               <p className="small">

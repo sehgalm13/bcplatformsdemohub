@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Logo } from "@/components/brand/Logo";
 import { toPublicAccountPage, type PublicAccountPage } from "@/lib/account-page";
 import { PublicReadinessView } from "@/components/ehds/PublicReadinessView";
+import { FeasibilityReportView } from "@/components/feasibility/FeasibilityReportView";
+import type { PublicFeasibility } from "@/lib/feasibility-report-model";
 import { db } from "@/lib/db";
 import { publicReadiness, type PublicReadiness } from "@/lib/readiness";
 import { hashToken, isWellFormedToken } from "@/lib/tokens";
@@ -18,11 +20,11 @@ export const metadata: Metadata = {
  * Prospect leave-behind. Public route: the link token is the only credential.
  * Renders a PublicAccountPage (allowlisted fields) and nothing else.
  */
-async function resolve(raw: string): Promise<(PublicAccountPage & { readiness: PublicReadiness | null }) | null> {
+async function resolve(raw: string): Promise<(PublicAccountPage & { readiness: PublicReadiness | null; feasibility: PublicFeasibility | null }) | null> {
   if (!isWellFormedToken(raw)) return null;
   const token = await db.accessToken.findUnique({
     where: { tokenHash: hashToken(raw) },
-    include: { page: { include: { account: { select: { name: true } } } } },
+    include: { page: { include: { account: { select: { name: true } }, feasibilityReport: { select: { customer: true } } } } },
   });
   if (!token) return null;
 
@@ -39,7 +41,9 @@ async function resolve(raw: string): Promise<(PublicAccountPage & { readiness: P
   });
   // Published EHDS readiness results (allowlisted; null unless publishable).
   const readiness = token.page.engagementId ? await publicReadiness(token.page.engagementId) : null;
-  return { ...page, readiness };
+  // A published feasibility report: its frozen customer version (allowlisted fields only).
+  const feasibility = (token.page.feasibilityReport?.customer ?? null) as unknown as PublicFeasibility | null;
+  return { ...page, readiness, feasibility };
 }
 
 export default async function ProspectPage({ params }: { params: Promise<{ token: string }> }) {
@@ -75,7 +79,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ token
           <p style={{ whiteSpace: "pre-wrap" }}>{page.summary}</p>
         </div>
         {/* Published readiness results replace the meeting summary. */}
-        {page.covered.length > 0 && !page.readiness && (
+        {page.covered.length > 0 && !page.readiness && !page.feasibility && (
           <div className="card">
             <h2>What we covered</h2>
             <ul>
@@ -86,6 +90,12 @@ export default async function ProspectPage({ params }: { params: Promise<{ token
           </div>
         )}
         {page.readiness && <PublicReadinessView r={page.readiness} />}
+        {page.feasibility && (
+          <div className="card" data-testid="prospect-feasibility">
+            <h2>Feasibility report: {page.feasibility.title}</h2>
+            <FeasibilityReportView r={page.feasibility} />
+          </div>
+        )}
         <div className="card">
           <h2>Next steps</h2>
           <table>

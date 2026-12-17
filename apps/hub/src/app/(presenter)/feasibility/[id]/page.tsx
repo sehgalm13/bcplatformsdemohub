@@ -10,13 +10,15 @@ import { AssessmentTab, type PublicAssessment } from "./AssessmentTab";
 import { CandidatesTab } from "./CandidatesTab";
 import { CriteriaTab } from "./CriteriaTab";
 import { PublicTab } from "./PublicTab";
+import { ReportTab } from "./ReportTab";
+import { reportInput } from "@/lib/feasibility-report";
 import { FzShell, type StepLink } from "./FzShell";
 import { ProtocolTab } from "./ProtocolTab";
 
 export const dynamic = "force-dynamic";
 
 /** The steps built so far (the workflow grows slice by slice). */
-const BUILT: Tab[] = ["overview", "protocol", "criteria", "public", "candidates", "assessment"];
+const BUILT: Tab[] = ["overview", "protocol", "criteria", "public", "candidates", "assessment", "report"];
 
 export default async function StudyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; msg?: string; error?: string; new?: string; run?: string }> }) {
   await requirePresenter();
@@ -60,6 +62,14 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
         }))
       : [];
   const terms = feasibilityTerms();
+  const reportData =
+    tab === "report"
+      ? {
+          blockers: (await reportInput(id))?.blockers ?? [],
+          reports: await db.feasibilityReport.findMany({ where: { studyId: id }, orderBy: { version: "desc" }, select: { id: true, version: true, kind: true, issuedAt: true, issuedBy: true } }),
+          published: await db.accountPage.findFirst({ where: { feasibilityReport: { studyId: id } }, select: { feasibilityReportId: true } }),
+        }
+      : null;
   const notCheckable = coverageMatrix(l.items, [], s.countries, terms.biomarker_words).notCheckable;
 
   return (
@@ -159,6 +169,9 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
         <PublicTab study={{ id: s.id, condition: s.condition, countries: s.countries }} runs={runs} current={currentRun} candidateKeys={new Set(candidates.map((c) => c.key))} readonly={readonly} />
       )}
       {tab === "candidates" && <CandidatesTab studyId={s.id} items={l.items} countries={s.countries} biomarkerWords={terms.biomarker_words} candidates={candidates} readonly={readonly} />}
+      {tab === "report" && reportData && (
+        <ReportTab studyId={s.id} accountId={s.account.id} blockers={reportData.blockers} reports={reportData.reports} publishedId={reportData.published?.feasibilityReportId ?? null} readonly={readonly} />
+      )}
       {tab === "assessment" && (
         <AssessmentTab studyId={s.id} snap={currentRun?.snapshot ?? null} notCheckable={notCheckable} candidates={candidates} saved={(s.publicAssessment ?? null) as unknown as PublicAssessment | null} readonly={readonly} />
       )}

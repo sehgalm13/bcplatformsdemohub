@@ -30,7 +30,7 @@ function logoPng(): Buffer | null {
  * email and the preview carry the logo as a data URI; the Outlook draft as an inline attachment.
  */
 export async function accountPageEmail(pageId: string, link: EmailLink | null): Promise<(LeaveBehindEmail & { eml: string }) | null> {
-  const page = await db.accountPage.findUnique({ where: { id: pageId }, include: { account: { select: { name: true } } } });
+  const page = await db.accountPage.findUnique({ where: { id: pageId }, include: { account: { select: { name: true } }, feasibilityReport: { select: { customer: true } } } });
   if (!page) return null;
   const pub = toPublicAccountPage({
     accountName: page.account.name,
@@ -40,8 +40,10 @@ export async function accountPageEmail(pageId: string, link: EmailLink | null): 
     nextSteps: page.nextSteps,
   });
   const readiness = page.engagementId ? await publicReadiness(page.engagementId) : null;
+  const fr = page.feasibilityReport?.customer as { title: string; verdict: string; rationale: string; version: number; issuedAt: string } | undefined;
+  const feasibility = fr ? { title: fr.title, verdict: fr.verdict, rationale: fr.rationale, version: fr.version, issuedAt: fr.issuedAt } : null;
   const png = logoPng();
-  const email = leaveBehindEmail(pub, readiness, link, png ? { logoSrc: `data:image/png;base64,${png.toString("base64")}` } : {});
-  const draft = png ? emlDraft(leaveBehindEmail(pub, readiness, link, { logoSrc: `cid:${LOGO_CID}` }), { png }) : emlDraft(email);
+  const email = leaveBehindEmail(pub, readiness, link, { feasibility, ...(png ? { logoSrc: `data:image/png;base64,${png.toString("base64")}` } : {}) });
+  const draft = png ? emlDraft(leaveBehindEmail(pub, readiness, link, { feasibility, logoSrc: `cid:${LOGO_CID}` }), { png }) : emlDraft(email);
   return { ...email, eml: draft };
 }

@@ -65,7 +65,7 @@ export function leaveBehindEmail(
   page: PublicAccountPage,
   readiness: PublicReadiness | null,
   link: EmailLink | null,
-  opts: { logoSrc?: string } = {},
+  opts: { logoSrc?: string; feasibility?: FeasibilityEmailPart | null } = {},
 ): LeaveBehindEmail {
   const subject = emailSubject(page);
   // Every text style is given twice: on the block (paragraph, heading, cell) and again on a span inside it.
@@ -116,6 +116,12 @@ export function leaveBehindEmail(
         `${link ? "The summaries for each domain and the roadmap are on your private page." : "The summaries for each domain and the roadmap are in the full results."} Not legal advice and not a certification.`,
       ),
     );
+  } else if (opts.feasibility) {
+    const f = opts.feasibility;
+    parts.push(h2(`Feasibility report: ${f.title}`));
+    parts.push(p(font(15, 22, C.ink, 700), esc(f.verdict)));
+    parts.push(...paragraphs(f.rationale).map((x) => p(BODY, esc(x))));
+    parts.push(p(font(13, 19, C.muted), `${link ? "The full report (criteria, sources, coverage and limits) is on your private page." : "The full report has the criteria, sources, coverage and limits."} Version ${f.version}, issued ${esc(longDate(f.issuedAt.slice(0, 10)))}.`));
   } else if (page.covered.length) {
     parts.push(h2("What we covered"));
     parts.push(
@@ -162,16 +168,27 @@ ${parts.join("\n")}
 </td></tr></table>
 </body></html>`;
 
-  return { subject, html, text: leaveBehindText(page, readiness, link) };
+  return { subject, html, text: leaveBehindText(page, readiness, link, opts.feasibility ?? null) };
 }
 
 /** The same content as plain text, for mail apps that show text only. */
-export function leaveBehindText(page: PublicAccountPage, readiness: PublicReadiness | null, link: EmailLink | null): string {
+/** A published feasibility report, as the email summarises it (the full report is on the private page). */
+export interface FeasibilityEmailPart {
+  title: string;
+  verdict: string;
+  rationale: string;
+  version: number;
+  issuedAt: string;
+}
+
+export function leaveBehindText(page: PublicAccountPage, readiness: PublicReadiness | null, link: EmailLink | null, feasibility: FeasibilityEmailPart | null = null): string {
   const out: string[] = [`Prepared for ${page.prospect}`, "", page.headline, "=".repeat(Math.min(page.headline.length, 72)), "", ...paragraphs(page.summary).flatMap((x) => [x, ""])];
   if (readiness) {
     out.push(readiness.title.toUpperCase(), `EHDS readiness: ${score(readiness.ehdsScore)} of 5. AI readiness (complimentary): ${score(readiness.aiScore)} of 5.`);
     for (const d of readiness.domains.filter((x) => x.group === "ehds")) out.push(`- ${d.name}: ${score(d.score)} (target ${d.target})`);
     out.push("Not legal advice and not a certification.", "");
+  } else if (feasibility) {
+    out.push(`FEASIBILITY REPORT: ${feasibility.title}`, feasibility.verdict, "", ...paragraphs(feasibility.rationale).flatMap((x) => [x, ""]), `Version ${feasibility.version}, issued ${longDate(feasibility.issuedAt.slice(0, 10))}. The full report is on your private page.`, "");
   } else if (page.covered.length) {
     out.push("WHAT WE COVERED", ...page.covered.map((c) => `- ${c}`), "");
   }

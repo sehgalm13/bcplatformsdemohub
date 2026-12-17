@@ -8,7 +8,9 @@ import { logStudy, teamCodeList, type Proposal, type StoredReading } from "@/lib
 import { STUDY_TYPES, parseCodeLines } from "@/lib/feasibility-model";
 import { FIT_ITEMS, FIT_RATINGS, candidateFromInstitution, candidateFromRecord, type PublicSnapshot } from "@/lib/feasibility-public-model";
 import { runPublicSearch } from "@/lib/feasibility-public";
-import { lintPublicAssessment, parseNextSteps } from "@/lib/feasibility-text";
+import { draftReports } from "@/lib/feasibility-report";
+import { customerStrings } from "@/lib/feasibility-report-model";
+import { lintCustomerText, lintPublicAssessment, parseNextSteps } from "@/lib/feasibility-text";
 import { ProtocolAiError, citeSections, readProtocol } from "@/lib/protocol-ai";
 import { CODE_SYSTEMS, ITEM_DOMAINS, ITEM_KINDS, checkCodes, findQuote, verifyItems, type ItemValues } from "@/lib/protocol-check";
 import { ALL_COUNTRIES } from "@/lib/site-intel-model";
@@ -98,6 +100,7 @@ export async function uploadProtocolPdf(f: FormData) {
     data: { protocolText: out.text, protocolSource: `pdf:${file.name.slice(0, 160)}`, protocolPages: out.pages, reading: (rescope(s.reading as unknown as StoredReading | null, out.text) ?? undefined) as object | undefined },
   });
   await logStudy(id, by, "PDF read (cited sections)", `${file.name}; ${out.pages.length} passages; ${out.usage.model}; ${out.usage.inputTokens} in / ${out.usage.outputTokens} out`);
+  revalidatePath(`/feasibility/${id}`);
   redirect(back(id, "protocol", msg(`${out.pages.length} passages cited from the PDF. Check the text, then read it.`)));
 }
 
@@ -140,6 +143,7 @@ export async function readWithAi(f: FormData) {
   });
   await logStudy(id, by, "read by AI", `${stored.model}, prompt v${stored.promptVersion}: ${stored.proposals.length} items proposed, ${stored.dropped.length} dropped; ${stored.inputTokens} in / ${stored.outputTokens} out`);
   const dropped = stored.dropped.length ? ` ${stored.dropped.length} suggestion${stored.dropped.length === 1 ? "" : "s"} dropped: quote not found.` : "";
+  revalidatePath(`/feasibility/${id}`);
   redirect(back(id, "protocol", msg(`${stored.proposals.length} items proposed. Accept, edit or drop each.${dropped}`)));
 }
 
@@ -268,6 +272,7 @@ export async function deleteItem(f: FormData) {
     await db.feasibilityItem.delete({ where: { id: it.id } });
     await logStudy(id, by, "item removed", it.wording);
   }
+  revalidatePath(`/feasibility/${id}`);
   redirect(back(id, "criteria", msg("Item removed.")));
 }
 
@@ -289,6 +294,7 @@ export async function moveItem(f: FormData) {
     ]);
     await logStudy(id, by, "item moved", dir < 0 ? "up" : "down");
   }
+  revalidatePath(`/feasibility/${id}`);
   redirect(`${back(id, "criteria")}#item-${str(f, "itemId")}`);
 }
 
@@ -299,6 +305,7 @@ export async function saveSearchScope(f: FormData) {
   const countries = f.getAll("countries").map(String).filter((c) => ALL_COUNTRIES.includes(c));
   await db.feasibilityStudy.update({ where: { id }, data: { condition: str(f, "condition").slice(0, 120), countries } });
   await logStudy(id, by, "search scope saved", `${str(f, "condition")}; ${countries.join(", ")}`);
+  revalidatePath(`/feasibility/${id}`);
   redirect(back(id, str(f, "tab") || "criteria", msg("Saved.")));
 }
 
@@ -317,6 +324,7 @@ export async function runPublic(f: FormData) {
   const snapshot = await runPublicSearch({ condition: s.condition, countries: s.countries, since, sinceFrom: since && period ? period.wording : "" });
   const run = await db.feasibilityPublicRun.create({ data: { studyId: id, params: snapshot.params as object, snapshot: snapshot as unknown as object, ranBy: by } });
   await logStudy(id, by, "public search run", `${snapshot.rwd.records.filter((r) => r.strong).length} records naming the condition, ${snapshot.registries.institutions.length} trial institutions`);
+  revalidatePath(`/feasibility/${id}`);
   redirect(back(id, "public", `run=${run.id}&${msg("Public search done.")}`));
 }
 
@@ -344,6 +352,7 @@ export async function keepCandidates(f: FormData) {
     n++;
   }
   await logStudy(id, by, "candidates kept", String(n));
+  revalidatePath(`/feasibility/${id}`);
   redirect(back(id, "candidates", msg(`${n} candidate${n === 1 ? "" : "s"} kept.`)));
 }
 
@@ -356,6 +365,7 @@ export async function removeCandidate(f: FormData) {
     await db.feasibilityCandidate.delete({ where: { id: c.id } });
     await logStudy(id, by, "candidate removed", c.name);
   }
+  revalidatePath(`/feasibility/${id}`);
   redirect(back(id, "candidates", msg("Candidate removed.")));
 }
 
@@ -372,6 +382,7 @@ export async function rateCandidate(f: FormData) {
   }
   await db.feasibilityCandidate.update({ where: { id: c.id }, data: { fit, notes: str(f, "notes").slice(0, 2000) } });
   await logStudy(id, by, "candidate rated", c.name);
+  revalidatePath(`/feasibility/${id}`);
   redirect(`${back(id, "candidates", msg("Ratings saved."))}#cand-${c.id}`);
 }
 
@@ -390,5 +401,75 @@ export async function savePublicAssessment(f: FormData) {
   if (issues.length) redirect(back(id, "assessment", err(`Not saved: ${issues.slice(0, 3).join(" · ")}`)));
   await db.feasibilityStudy.update({ where: { id }, data: { publicAssessment: { ...a, by, at: new Date().toISOString() } } });
   await logStudy(id, by, "public assessment saved", verdict);
+  revalidatePath(`/feasibility/${id}`);
   redirect(back(id, "assessment", msg("Assessment saved.")));
+}
+
+// ---------- reports ----------
+
+export async function confirmCodes(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const it = await db.feasibilityItem.findFirst({ where: { id: str(f, "itemId"), studyId: id } });
+  if (it) {
+    const codes = ((it.codes ?? []) as { system: string; code: string; origin: string }[]).map((c) => (c.origin === "ai" ? { ...c, origin: "user" } : c));
+    await db.feasibilityItem.update({ where: { id: it.id }, data: { codes, confirmedBy: by, confirmedAt: new Date() } });
+    await logStudy(id, by, "codes checked", it.wording);
+  }
+  revalidatePath(`/feasibility/${id}`);
+  redirect(`${back(id, "criteria", msg("Codes marked as checked."))}#item-${str(f, "itemId")}`);
+}
+
+export async function issueReport(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const last = await db.feasibilityReport.findFirst({ where: { studyId: id }, orderBy: { version: "desc" }, select: { version: true } });
+  const version = (last?.version ?? 0) + 1;
+  const d = await draftReports(id, version, new Date().toISOString());
+  if (!d) redirect("/feasibility");
+  if (d.blockers.length) redirect(back(id, "report", err(`Not issued: ${d.blockers[0]}`)));
+  const issues = await lintCustomerText(customerStrings(d.customer), d.l.study.accountId);
+  if (issues.length) redirect(back(id, "report", err(`Not issued: ${issues.slice(0, 3).join(" · ")}`)));
+  await db.feasibilityReport.create({ data: { studyId: id, version, kind: d.customer.kind, customer: d.customer as object, internal: d.internal as object, issuedBy: by } });
+  await logStudy(id, by, "report issued", `v${version} (${d.customer.kind})`);
+  revalidatePath(`/feasibility/${id}`);
+  redirect(back(id, "report", msg(`Report v${version} issued. It stays as it is; later changes need a new version.`)));
+}
+
+export async function publishReport(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const rep = await db.feasibilityReport.findFirst({ where: { id: str(f, "reportId"), studyId: id }, include: { study: { select: { accountId: true, title: true, account: { select: { name: true } } } } } });
+  if (!rep) redirect(back(id, "report"));
+  const page = await db.accountPage.findFirst({ where: { accountId: rep.study.accountId }, orderBy: { createdAt: "asc" } });
+  if (page) await db.accountPage.update({ where: { id: page.id }, data: { feasibilityReportId: rep.id } });
+  else
+    await db.accountPage.create({
+      data: {
+        accountId: rep.study.accountId,
+        storylineId: "feasibility",
+        feasibilityReportId: rep.id,
+        createdBy: by,
+        headline: `Feasibility: ${rep.study.title}`,
+        summary: `The feasibility report BC Platforms prepared for ${rep.study.account.name}.`,
+        nextSteps: (rep.customer as { nextSteps?: unknown[] }).nextSteps?.length ? ((rep.customer as { nextSteps: object[] }).nextSteps as object[]) : [{ action: "Discuss the report", owner: "BC Platforms", date: "To be agreed" }],
+      },
+    });
+  await logStudy(id, by, "report published to the account page", `v${rep.version}`);
+  revalidatePath(`/feasibility/${id}`);
+  redirect(back(id, "report", msg(`Report v${rep.version} is on the account page. Create or reuse its private link there.`)));
+}
+
+export async function unpublishReport(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const reports = await db.feasibilityReport.findMany({ where: { studyId: id }, select: { id: true } });
+  await db.accountPage.updateMany({ where: { feasibilityReportId: { in: reports.map((r) => r.id) } }, data: { feasibilityReportId: null } });
+  await logStudy(id, by, "report taken off the account page");
+  revalidatePath(`/feasibility/${id}`);
+  redirect(back(id, "report", msg("The report is no longer on the account page.")));
 }

@@ -1,0 +1,169 @@
+/**
+ * The feasibility report (pure, unit-tested): what may be issued, and the two versions. The customer
+ * version is an allowlist (`PublicFeasibility`): no internal notes, sources of counts, audit log, trial
+ * sponsors or AI reading details. Issued reports are frozen copies; the workspace keeps changing.
+ */
+import { KIND_LABEL, KIND_ORDER, codeLines, valuesText, type Issue, type StudyItem } from "./feasibility-model";
+import {
+  FIT_ITEMS,
+  coverageMatrix,
+  landscape,
+  publicLimits,
+  type CandidateData,
+  type CountryLandscape,
+  type PublicSnapshot,
+} from "./feasibility-public-model";
+import type { CellState } from "./feasibility-model";
+
+export const VERDICT_TEXT: Record<string, string> = {
+  enough: "Public data answers this question",
+  partners: "Feasible to pursue: partner counts needed",
+  "not-feasible": "Not feasible with the sources found",
+};
+
+export interface Assessment {
+  verdict: string;
+  rationale: string;
+  approach: string;
+  limits: string;
+  nextSteps: { action: string; owner: string; date: string }[];
+}
+
+export interface PublicFeasibility {
+  kind: "public" | "partners";
+  version: number;
+  issuedAt: string;
+  customer: string;
+  title: string;
+  protocolRef: string;
+  studyTypes: string[];
+  method: string[];
+  criteria: { group: string; wording: string; detail: string; codes: string }[];
+  public: {
+    searchedAt: string;
+    condition: string;
+    countries: string[];
+    landscape: CountryLandscape[];
+    matrix: { columns: string[]; rows: { title: string; cells: { state: CellState; text: string }[] }[]; notCheckable: string[] };
+    candidates: { title: string; type: string; holder: string; size: string; url: string; evidence: string[]; fit: { label: string; rating: string }[] }[];
+    limits: string[];
+    sources: string[];
+  } | null;
+  verdict: string;
+  rationale: string;
+  approach: string;
+  nextSteps: { action: string; owner: string; date: string }[];
+}
+
+export interface InternalFeasibility {
+  reading: string;
+  notes: string;
+  candidateNotes: { title: string; notes: string }[];
+  sponsors: { institution: string; sponsors: string[] }[];
+  log: { at: string; by: string; action: string; detail: string }[];
+}
+
+export interface ReportInput {
+  customer: string;
+  title: string;
+  protocolRef: string;
+  studyTypeLabels: string[];
+  items: StudyItem[];
+  countries: string[];
+  biomarkerWords: string[];
+  snapshot: PublicSnapshot | null;
+  candidates: { title: string; data: CandidateData; fit: Record<string, string>; notes: string }[];
+  assessment: Assessment | null;
+  aiRead: boolean;
+}
+
+const RATING: Record<string, string> = { yes: "Yes", partly: "Partly", no: "No", unknown: "Unknown" };
+
+/** What stops a report being issued, in plain words. */
+export function issueBlockers(input: { criteriaIssues: Issue[]; items: StudyItem[]; snapshot: PublicSnapshot | null; assessment: Assessment | null; candidates: number }): string[] {
+  const out: string[] = [];
+  const blockers = input.criteriaIssues.filter((i) => i.level === "blocker");
+  if (blockers.length) out.push(`The criteria are not ready: ${blockers.length} thing${blockers.length === 1 ? "" : "s"} to settle (Criteria tab).`);
+  const aiCodes = input.items.filter((i) => i.codes.some((c) => c.origin === "ai"));
+  if (aiCodes.length) out.push(`${aiCodes.length} item${aiCodes.length === 1 ? " has" : "s have"} AI-suggested codes not yet checked (Criteria tab: "Codes checked").`);
+  if (!input.snapshot) out.push("Run the public search (Public search tab).");
+  if (!input.candidates) out.push("Keep at least one candidate source or institution (Public search tab).");
+  if (!input.assessment) out.push("Save the public assessment (Public assessment tab).");
+  return out;
+}
+
+export function buildPublicReport(input: ReportInput, meta: { version: number; issuedAt: string }): PublicFeasibility {
+  const snap = input.snapshot;
+  const mx = coverageMatrix(input.items, input.candidates.map((c, i) => ({ id: String(i), title: c.title, data: c.data })), input.countries, input.biomarkerWords);
+  const a = input.assessment;
+  return {
+    kind: "public",
+    version: meta.version,
+    issuedAt: meta.issuedAt,
+    customer: input.customer,
+    title: input.title,
+    protocolRef: input.protocolRef,
+    studyTypes: input.studyTypeLabels,
+    method: [
+      input.aiRead
+        ? "The protocol's criteria were read with the help of an AI tool; every item quotes the protocol and was checked and confirmed by BC Platforms."
+        : "The protocol's criteria were operationalised by BC Platforms.",
+      "Public sources: the trial registries ClinicalTrials.gov, EU CTIS, ISRCTN and DRKS, and the public catalogues of real-world data sources, studies, biobanks and registries listed under Sources, as their holders and registrants declare them.",
+      "This report uses public data only: it shows where relevant data and experience are and what sources declare, not how many patients meet the criteria.",
+    ],
+    criteria: KIND_ORDER.flatMap((k) =>
+      input.items
+        .filter((i) => i.kind === k)
+        .map((i) => ({
+          group: KIND_LABEL[k],
+          wording: i.wording,
+          detail: [valuesText(i.values), i.window ? `window: ${i.window}` : "", i.arm ? `arm: ${i.arm}` : ""].filter(Boolean).join(" · "),
+          codes: codeLines(i.codes.filter((c) => c.origin !== "ai")).replace(/\n/g, "; "),
+        })),
+    ),
+    public: snap
+      ? {
+          searchedAt: snap.ranAt,
+          condition: snap.params.condition,
+          countries: snap.params.countries,
+          landscape: landscape(snap),
+          matrix: { columns: mx.columns.map((c) => c.label), rows: mx.rows.map((r) => ({ title: r.title, cells: r.cells })), notCheckable: mx.notCheckable },
+          candidates: input.candidates.map((c) => ({
+            title: c.title,
+            type: c.data.kind === "source" ? c.data.sourceLabel : "Institution with trial experience",
+            holder: c.data.holder,
+            size: c.data.size,
+            url: c.data.url,
+            evidence: c.data.evidence,
+            fit: FIT_ITEMS.filter((f) => c.fit[f.id]).map((f) => ({ label: f.label, rating: RATING[c.fit[f.id]] ?? "Unknown" })),
+          })),
+          limits: [...publicLimits(snap, mx.notCheckable), ...(a?.limits ? a.limits.split(/\n+/).map((l) => l.trim()).filter(Boolean) : [])],
+          sources: [...new Set([...snap.registries.sourceLines, ...snap.rwd.sourceLines])],
+        }
+      : null,
+    verdict: a ? (VERDICT_TEXT[a.verdict] ?? a.verdict) : "",
+    rationale: a?.rationale ?? "",
+    approach: a?.approach ?? "",
+    nextSteps: a?.nextSteps ?? [],
+  };
+}
+
+export function buildInternalReport(input: ReportInput, extra: { reading: string; notes: string; log: InternalFeasibility["log"] }): InternalFeasibility {
+  return {
+    reading: extra.reading,
+    notes: extra.notes,
+    candidateNotes: input.candidates.filter((c) => c.notes).map((c) => ({ title: c.title, notes: c.notes })),
+    sponsors: (input.snapshot?.registries.institutions ?? []).filter((i) => i.sponsors.length).slice(0, 40).map((i) => ({ institution: i.name, sponsors: i.sponsors })),
+    log: extra.log,
+  };
+}
+
+/** Every string the customer report shows, for the pricing / competitor / other-customer check. */
+export function customerStrings(r: PublicFeasibility): Record<string, string> {
+  return {
+    Rationale: r.rationale,
+    "Sources to approach": r.approach,
+    ...Object.fromEntries(r.nextSteps.map((s, i) => [`Next step ${i + 1}`, s.action])),
+    ...Object.fromEntries((r.public?.limits ?? []).map((l, i) => [`Limit ${i + 1}`, l])),
+  };
+}

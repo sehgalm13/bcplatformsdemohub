@@ -273,3 +273,50 @@ test("public snapshot: changes, landscape (sizes never summed), limits, coverage
   assert.equal(cands[0].data.sourceLine, "HMA-EMA Catalogue of real-world data sources line", "only the candidate's own source line");
   assert.deepEqual(fi.sources, [{ label: "EMA data sources", n: 2 }], "studies counted apart");
 });
+
+test("report: issue blockers, the customer allowlist (no AI-unchecked codes, sponsors or notes), consultant limits", async () => {
+  const rm = await import("../src/lib/feasibility-report-model");
+  const pm = await import("../src/lib/feasibility-public-model");
+  const items = [
+    st({ domain: "condition", wording: "NSCLC", codes: [{ system: "ICD-10", code: "C34", origin: "team" }] }),
+    st({ kind: "arm", domain: "drug", wording: "Third-generation EGFR TKI", codes: [{ system: "ATC", code: "L01EB", origin: "ai" }] }),
+  ];
+  const meta: RecordMeta = { countries: ["Finland"], conditionMatch: "strong", dataModel: "OMOP 5.4", genomic: null, linkage: null, periodFrom: null, periodTo: null, ageMin: null, ageMax: null, size: "1,000 people" };
+  const snapshot = {
+    ranAt: "2026-12-17T10:00:00Z",
+    params: { condition: "lung cancer", countries: ["Finland"], since: null, sinceFrom: "" },
+    registries: { studies: 1, shown: 1, notes: [], sourceLines: ["ClinicalTrials.gov line"], institutions: [{ key: "A", name: "Inst A", city: "", country: "Finland", ror: null, studies: 1, observational: 1, recruiting: 0, recent: 0, latestStart: "", papers: null, registries: ["CT.gov"], sponsors: ["Rival Pharma (fictional)"] }] },
+    rwd: { cards: [], records: [], institutions: [], summary: { headline: "", points: [] }, sourceLines: ["Catalogue of real-world data sources line"] },
+    claims: [],
+  };
+  const rec = { key: "ema:1", source: "ema", sourceLabel: "EMA data sources", id: "1", title: "Registry X (fictional)", holder: "Holder (fictional)", url: "", size: "1,000 people", strong: true, matchLabel: "Names it", meta };
+  const input = {
+    customer: "Customer (fictional)",
+    title: "Study",
+    protocolRef: "",
+    studyTypeLabels: ["Comparative / external comparator"],
+    items,
+    countries: ["Finland"],
+    biomarkerWords: terms.biomarker_words,
+    snapshot,
+    candidates: [{ title: "Registry X (fictional)", data: pm.candidateFromRecord(rec, snapshot.rwd.sourceLines), fit: { condition: "yes" }, notes: "Internal: call them first" }],
+    assessment: { verdict: "partners", rationale: "One source names it.", approach: "Registry X", limits: "Our own limit.", nextSteps: [{ action: "Ask", owner: "BC", date: "Jan" }] },
+    aiRead: true,
+  };
+  const blockers = rm.issueBlockers({ criteriaIssues: [], items, snapshot, assessment: input.assessment, candidates: 1 });
+  assert.deepEqual(blockers, ['1 item has AI-suggested codes not yet checked (Criteria tab: "Codes checked").']);
+  assert.equal(rm.issueBlockers({ criteriaIssues: [{ level: "blocker", text: "x" }], items: [], snapshot: null, assessment: null, candidates: 0 }).length, 4);
+  const c = rm.buildPublicReport(input, { version: 2, issuedAt: "2026-12-17T11:00:00Z" });
+  const json = JSON.stringify(c);
+  assert.ok(!json.includes("Rival Pharma"), "no trial sponsors");
+  assert.ok(!json.includes("call them first"), "no internal notes");
+  assert.ok(!json.includes("L01EB"), "no unchecked AI codes");
+  assert.ok(json.includes("ICD-10: C34"));
+  assert.equal(c.verdict, "Feasible to pursue: partner counts needed");
+  assert.equal(c.public!.limits.at(-1), "Our own limit.");
+  assert.deepEqual(c.public!.candidates[0].fit, [{ label: "Holds the condition", rating: "Yes" }]);
+  assert.match(c.method[0], /AI tool/);
+  const internal = rm.buildInternalReport(input, { reading: "r", notes: "", log: [] });
+  assert.deepEqual(internal.sponsors, [{ institution: "Inst A", sponsors: ["Rival Pharma (fictional)"] }]);
+  assert.ok(Object.keys(rm.customerStrings(c)).includes("Next step 1"));
+});

@@ -6,10 +6,10 @@ import { signIn } from "./helpers";
 // The fictional protocol and the canned AI reading (PROTOCOL_AI_FIXTURE): no request leaves the server.
 const FX = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures/protocol-ai.json"), "utf8")) as { protocol: string };
 
-async function newStudy(page: Page, title: string) {
+async function newStudy(page: Page, title: string, customer = "E2E Fictional Pharma") {
   await page.goto("/feasibility");
   await expect(page.getByTestId("fz-band")).toBeVisible();
-  await page.getByLabel("Customer").fill("E2E Fictional Pharma");
+  await page.getByLabel("Customer").fill(customer);
   await page.getByLabel("Study title").fill(title);
   await page.getByLabel("Lead").fill("E2E lead");
   await page.getByTestId("fz-create").click();
@@ -17,8 +17,8 @@ async function newStudy(page: Page, title: string) {
 }
 
 /** A study with the fixture's criteria accepted and its suggested study types saved. */
-async function studyWithCriteria(page: Page, title: string): Promise<string> {
-  await newStudy(page, title);
+async function studyWithCriteria(page: Page, title: string, customer?: string): Promise<string> {
+  await newStudy(page, title, customer);
   await page.getByTestId("fz-protocol-text").fill(FX.protocol);
   await page.getByLabel("Yes, the customer allows it").check();
   await page.getByTestId("fz-save-protocol").click();
@@ -170,5 +170,80 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-msg")).toHaveText("Assessment saved.");
     await page.getByTestId("fz-step-overview").click();
     await expect(page.getByTestId("fz-step-assessment")).toHaveAttribute("data-done", "1");
+  });
+
+  test("report: issued versions are frozen, the customer version is an allowlist, and it goes on the private page", async ({ page, context }) => {
+    test.setTimeout(150_000);
+    await signIn(page);
+    const base = await studyWithCriteria(page, `E2E report ${Date.now()}`, "E2E Feasibility Customer");
+    // Settle the open decision and check the AI-suggested codes
+    await page.goto(`${base}?tab=criteria`);
+    const trial = page.getByTestId("fz-item").filter({ hasText: "In an interventional trial" });
+    await trial.locator("summary", { hasText: "Edit" }).click();
+    await trial.getByLabel(/Open decision/).fill("");
+    await trial.getByTestId("fz-item-save").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("Item saved.");
+    // Report tab lists what is missing
+    await page.getByTestId("fz-step-report").click();
+    await expect(page.getByTestId("fz-issue-blockers")).toContainText("AI-suggested codes not yet checked");
+    await expect(page.getByTestId("fz-issue-blockers")).toContainText("Run the public search");
+    await expect(page.getByTestId("fz-issue-button")).toBeDisabled();
+    await page.goto(`${base}?tab=criteria`);
+    // Three items carry AI-suggested codes (the EGFR test and the two arms)
+    await expect(page.getByTestId("fz-codes-checked")).toHaveCount(3);
+    for (let left = 3; left > 0; left--) {
+      await page.getByTestId("fz-codes-checked").first().click();
+      await expect(page.getByTestId("fz-codes-checked")).toHaveCount(left - 1);
+    }
+    await page.goto(`${base}?tab=public`);
+    await page.getByTestId("fz-run").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("Public search done.");
+    await page.getByTestId("fz-records").locator('input[type="checkbox"]').first().check();
+    await page.getByTestId("fz-institutions").locator('input[type="checkbox"]').first().check();
+    await page.getByTestId("fz-keep").click();
+    await page.getByTestId("fz-candidate").first().getByTestId("fz-rate").click();
+    await page.getByTestId("fz-step-assessment").click();
+    await page.getByLabel(/Feasible to pursue/).check();
+    await page.getByLabel(/^Rationale/).fill("Sources name the condition in Germany and France; counts need the partners.");
+    await page.getByLabel(/^Next steps/).fill("Ask the holders for counts | BC Platforms | January 2027");
+    await page.getByTestId("fz-save-assessment").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("Assessment saved.");
+
+    // Issue v1; the customer version has no sponsors; the internal one does
+    await page.getByTestId("fz-step-report").click();
+    await expect(page.getByTestId("fz-issue")).toContainText("Ready to issue");
+    await page.getByTestId("fz-issue-button").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("Report v1 issued");
+    await page.getByRole("link", { name: "Customer version" }).click();
+    await expect(page.getByTestId("fz-report-verdict")).toHaveText("Feasible to pursue: partner counts needed");
+    await expect(page.getByTestId("fz-report")).toContainText("Public data only: no eligible-patient counts");
+    await expect(page.getByTestId("fz-report")).not.toContainText("Other Example Pharma");
+    await expect(page.getByTestId("fz-report")).not.toContainText("Lead sponsors");
+    await page.getByTestId("fz-report-switch").click();
+    await expect(page.getByTestId("fz-report-internal")).toContainText("Other Example Pharma");
+
+    // A later change does not alter v1
+    await page.goto(`${base}?tab=assessment`);
+    await page.getByLabel(/^Rationale/).fill("Changed after issuing.");
+    await page.getByLabel(/Feasible to pursue/).check();
+    await page.getByTestId("fz-save-assessment").click();
+    await page.goto(`${base}/report?v=1`);
+    await expect(page.getByTestId("fz-report")).toContainText("counts need the partners");
+    await expect(page.getByTestId("fz-report")).not.toContainText("Changed after issuing");
+
+    // Publish to the account page, create the private link, open it as the customer
+    await page.goto(`${base}?tab=report`);
+    await page.getByTestId("fz-publish").click();
+    await expect(page.getByTestId("fz-published")).toBeVisible();
+    await page.getByTestId("fz-account-link").click();
+    await expect(page.getByTestId("published-feasibility")).toContainText("Version 1");
+    await page.getByRole("button", { name: "Create private link" }).click();
+    const url = (await page.getByTestId("new-link").locator(".link-box").innerText()).trim();
+    const prospect = await context.browser()!.newPage();
+    await prospect.goto(url);
+    await expect(prospect.getByTestId("prospect-feasibility")).toContainText("Feasible to pursue: partner counts needed");
+    await expect(prospect.getByTestId("prospect-feasibility")).not.toContainText("Other Example Pharma");
+    await expect(page.getByTestId("email-preview")).toBeVisible();
+    await prospect.close();
   });
 });

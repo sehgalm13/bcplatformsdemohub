@@ -117,3 +117,14 @@ test("the logo is drawn on the band's teal, so no pixel is transparent", () => {
   assert.equal(out[33 - 4 - 13 + 9], 2); // colour type RGB: no alpha channel
   assert.deepEqual([...inflateSync(idat)], [0, 255, 255, 255, 0, 87, 112]);
 });
+
+test("a published feasibility report is summarised in the email (verdict, rationale, version), the rest stays on the private page", async () => {
+  const { leaveBehindEmail } = await import("../src/lib/leave-behind-email");
+  const page = { prospect: "Example Customer (fictional)", headline: "Feasibility", summary: "The report.", covered: ["Something covered"], nextSteps: [] };
+  const e = leaveBehindEmail(page, null, { url: "https://hub.example/a/x", expiresAt: "2027-03-01" }, { feasibility: { title: "Study T", verdict: "Feasible to pursue: partner counts needed", rationale: "Two sources name it.", version: 1, issuedAt: "2026-12-17T10:00:00Z" } });
+  assert.match(e.html, /Feasibility report: Study T/);
+  assert.match(e.html, /Feasible to pursue/);
+  assert.doesNotMatch(e.html, /What we covered/);
+  assert.match(e.text, /FEASIBILITY REPORT: Study T/);
+  assert.match(e.text, /Version 1, issued 17 December 2026/);
+});

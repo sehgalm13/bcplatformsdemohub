@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { LoadedStudy } from "@/lib/feasibility";
 import { DOMAIN_LABEL, FACET_LABEL, KIND_LABEL, KIND_ORDER, codeLines, itemFacet, valuesText, type StudyItem } from "@/lib/feasibility-model";
 import { ITEM_DOMAINS, ITEM_KINDS } from "@/lib/protocol-check";
-import { deleteItem, moveItem, saveItem } from "../actions";
+import { confirmCodes, deleteItem, moveItem, saveItem } from "../actions";
 
 function ItemForm({ studyId, item, readonly, prefill }: { studyId: string; item?: StudyItem; readonly: boolean; prefill?: string }) {
   const v = item?.values ?? {};
@@ -167,6 +167,16 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill }: { l: Loade
                             </span>
                           ))}
                         </p>
+                      )}
+                      {!readonly && it.codes.some((c) => c.origin === "ai") && (
+                        <form action={confirmCodes} className="fz-inline">
+                          <input type="hidden" name="id" value={s.id} />
+                          <input type="hidden" name="itemId" value={it.id} />
+                          <button type="submit" className="secondary" data-testid="fz-codes-checked">
+                            Codes checked
+                          </button>
+                          <span className="small muted">after checking the AI-suggested codes against the code system</span>
+                        </form>
                       )}
                       {it.quote && <blockquote className="fz-quote small">“{it.quote}”</blockquote>}
                       {it.decision && <p className="small issue-warning">To decide: {it.decision}</p>}
