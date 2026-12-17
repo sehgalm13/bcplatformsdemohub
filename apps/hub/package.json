@@ -12,6 +12,7 @@
     "user:bootstrap": "tsx scripts/bootstrap-admin.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "@demo-hub/content": "workspace:*",
     "@duckdb/node-api": "2.0.1-r.1",
     "@fontsource-variable/inter": "^5.3.1",

@@ -359,3 +359,51 @@ export function detectableHr(events: number, power: 0.8 | 0.9 = 0.8, share = 0.5
   const lnHr = zs / Math.sqrt(events * share * (1 - share));
   return { below: Math.exp(-lnHr), above: Math.exp(lnHr) };
 }
+
+// ---------- code lists as typed ----------
+
+const SYSTEM_ALIASES: Record<string, CodeSystem> = {
+  "icd-10": "ICD-10", icd10: "ICD-10", icd: "ICD-10", "icd-10-cm": "ICD-10-CM", icd10cm: "ICD-10-CM",
+  atc: "ATC", loinc: "LOINC", snomed: "SNOMED CT", "snomed ct": "SNOMED CT", sct: "SNOMED CT", omop: "OMOP",
+};
+
+/**
+ * Codes as a consultant types them, one system per line: "ICD-10: C34, C34.1" or "ATC L01EB". Returns
+ * the codes and, in words, any line that could not be read.
+ */
+export function parseCodeLines(text: string): { codes: { system: CodeSystem; code: string }[]; errors: string[] } {
+  const codes: { system: CodeSystem; code: string }[] = [];
+  const errors: string[] = [];
+  for (const raw of text.split(/\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = line.match(/^(icd-?10-?cm|icd-?10|icd|atc|loinc|snomed(?: ct)?|sct|omop)\s*[:\s]\s*(.+)$/i);
+    if (!m) {
+      errors.push(`"${line}": start the line with the code system (ICD-10, ICD-10-CM, ATC, LOINC, SNOMED CT or OMOP), e.g. "ICD-10: C34".`);
+      continue;
+    }
+    const system = SYSTEM_ALIASES[m[1].toLowerCase().replace(/\s+/g, " ")] ?? SYSTEM_ALIASES[m[1].toLowerCase().replace(/[\s-]/g, "")];
+    for (const c of m[2].split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean)) codes.push({ system, code: c.toUpperCase() });
+  }
+  return { codes, errors };
+}
+
+/** Codes back to the typed form, one system per line. */
+export function codeLines(codes: { system: string; code: string }[]): string {
+  const by = new Map<string, string[]>();
+  for (const c of codes) by.set(c.system, [...(by.get(c.system) ?? []), c.code]);
+  return [...by].map(([s, cs]) => `${s}: ${cs.join(", ")}`).join("\n");
+}
+
+/** An item's values in a fixed, readable order ("age from 18 · from 2016 · to 2023 · months 6"). */
+export function valuesText(v: ItemValues): string {
+  const parts: string[] = [];
+  if (v.minAge !== undefined) parts.push(`age from ${v.minAge}`);
+  if (v.maxAge !== undefined) parts.push(`age to ${v.maxAge}`);
+  if (v.from) parts.push(`from ${v.from}`);
+  if (v.to) parts.push(`to ${v.to}`);
+  if (v.days !== undefined) parts.push(`${v.days} days`);
+  if (v.months !== undefined) parts.push(`${v.months} months`);
+  if (v.years !== undefined) parts.push(`${v.years} years`);
+  return parts.join(" · ");
+}

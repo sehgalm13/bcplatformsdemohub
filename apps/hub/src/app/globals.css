@@ -59,7 +59,7 @@ header.top nav a[aria-current="page"] {
   box-shadow: inset 0 -2px 0 var(--bc-color-brand-highlight);
 }
 @media (min-width: 1140px) { header.top nav, header.top .nav-group { flex-wrap: nowrap; } }
-@media (max-width: 1440px) {
+@media (max-width: 1540px) {
   header.top { padding-inline: var(--bc-space-6); column-gap: var(--bc-space-4); }
   header.top nav { gap: 4px var(--bc-space-2); }
   header.top nav a { font-size: 0.86em; padding: 5px 7px; }
@@ -2315,3 +2315,89 @@ main :where(p, li, dd, blockquote, figcaption) { max-width: 140ch; }
 .acct-grid form.stack { grid-template-columns: minmax(0, 1fr); max-width: none; }
 .acct-grid :is(input, select, textarea) { max-width: 100%; min-width: 0; }
 .acct-grid select { width: 100%; }
+
+/* ==========================================================================
+   Feasibility workflow (/feasibility): the study frame reuses Site Intelligence's (.si-app); these are
+   the workflow's own pieces: version chips, steps, the next-step card, the protocol with quotes marked,
+   proposals, items and the ready check.
+   ========================================================================== */
+.fz-ver { display: inline-block; padding: 2px 10px; border-radius: var(--bc-radius-pill); font-size: 0.82em; font-weight: 650; white-space: nowrap; background: var(--bc-color-brand-50); color: var(--bc-color-brand-700); border: 1px solid var(--bc-color-brand-100); }
+.fz-ver-2 { background: var(--bc-color-brand); color: var(--bc-color-brand-ink); border-color: var(--bc-color-brand); }
+.fz-ver-band { background: color-mix(in srgb, var(--bc-color-brand-ink) 14%, transparent); color: var(--bc-color-brand-ink); border-color: color-mix(in srgb, var(--bc-color-brand-ink) 35%, transparent); padding: 4px 14px; }
+.fz-start { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--bc-space-3); align-items: end; }
+.fz-start label, .fz-form label { display: grid; gap: 4px; font-weight: 600; min-width: 0; }
+.fz-start :is(input, select), .fz-form :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { width: 100%; box-sizing: border-box; font-weight: 400; }
+.fz-steps a { display: flex; align-items: flex-start; gap: 10px; }
+.fz-step-mark { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 12px; font-weight: 700; background: var(--bc-color-surface); color: var(--bc-color-muted); border: 1px solid var(--bc-color-border); }
+.fz-steps a[data-done="1"] .fz-step-mark { background: var(--bc-color-brand); color: var(--bc-color-brand-ink); border-color: var(--bc-color-brand); }
+.fz-steps a.fz-step-next .fz-step-mark { border: 2px solid var(--bc-color-brand); color: var(--bc-color-brand-700); background: var(--bc-color-paper); }
+.fz-steps a .muted { display: block; font-size: 0.8em; }
+.fz-flash { margin: 0 0 16px; padding: 8px 12px; border-radius: var(--bc-radius-md); background: var(--bc-color-paper); border: 1px solid var(--bc-color-border-soft); }
+.fz-next { border-left: 4px solid var(--bc-color-brand); }
+.fz-next-label { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--bc-color-brand-700); }
+.fz-next-text { font-size: 1.15em; margin: 6px 0 14px; max-width: 90ch; }
+.fz-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 24px; margin: 0; }
+.fz-facts dt { font-size: 0.82em; color: var(--bc-color-muted); font-weight: 600; }
+.fz-facts dd { margin: 2px 0 0; }
+.fz-log { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.fz-form { display: grid; gap: var(--bc-space-3); }
+.fz-form fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.fz-form legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+.fz-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--bc-space-3); align-items: start; }
+.fz-row-values { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.fz-radios { display: flex; flex-wrap: wrap; gap: 6px; }
+.fz-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+.fz-type { display: flex !important; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--bc-color-border-soft); border-radius: var(--bc-radius-md); background: var(--bc-color-paper); font-weight: 400 !important; }
+.fz-type span { display: grid; gap: 2px; }
+.fz-type:has(input:checked) { border-color: var(--bc-color-brand); background: var(--bc-color-brand-50); }
+.fz-ai-actions { display: grid; gap: 14px; }
+.fz-inline { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.fz-inline label { display: grid; gap: 4px; font-weight: 600; }
+.fz-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fz-ai-label { color: var(--bc-color-brand-700); font-weight: 600; }
+.fz-two { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 1200px) { .fz-two { grid-template-columns: minmax(0, 1fr); } }
+.fz-text { white-space: pre-wrap; font-size: 0.92em; line-height: 1.6; padding: 14px 16px; background: var(--bc-color-surface); border: 1px solid var(--bc-color-border-soft); border-radius: var(--bc-radius-md); max-height: 72vh; overflow: auto; position: sticky; top: 12px; }
+.fz-text mark { border-radius: 3px; padding: 0 1px; scroll-margin-top: 80px; }
+.fz-mark-pending { background: color-mix(in srgb, var(--bc-color-roadmap) 22%, transparent); outline: 1px solid color-mix(in srgb, var(--bc-color-roadmap) 45%, transparent); }
+.fz-mark-item { background: color-mix(in srgb, var(--bc-color-brand) 14%, transparent); }
+.fz-text mark:target { outline: 2px solid var(--bc-color-brand); }
+.fz-props { display: grid; gap: 10px; }
+.fz-prop { border: 1px solid var(--bc-color-border-soft); border-radius: var(--bc-radius-md); padding: 12px 14px; background: var(--bc-color-paper); box-shadow: var(--bc-shadow-sm); }
+.fz-prop-head { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 6px; }
+.fz-num { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 50%; background: color-mix(in srgb, var(--bc-color-roadmap) 25%, var(--bc-color-paper)); font-size: 12px; font-weight: 700; text-decoration: none; color: var(--bc-color-ink); }
+.fz-kind, .fz-domain, .fz-origin, .fz-facet { display: inline-block; padding: 1px 8px; border-radius: var(--bc-radius-pill); font-size: 0.8em; background: var(--bc-color-surface); border: 1px solid var(--bc-color-border-soft); }
+.fz-kind { font-weight: 700; color: var(--bc-color-brand-700); background: var(--bc-color-brand-50); border-color: var(--bc-color-brand-100); }
+.fz-facet { color: var(--bc-color-brand-700); }
+.fz-facet-none { color: var(--bc-color-muted); }
+.fz-prop-wording { margin: 0 0 6px; font-weight: 600; }
+.fz-quote { margin: 6px 0; padding: 4px 10px; border-left: 3px solid var(--bc-color-border); color: var(--bc-color-muted); font-style: italic; }
+.fz-codes { display: flex; flex-wrap: wrap; gap: 6px; }
+.fz-code { font-family: var(--bc-font-mono); font-size: 0.85em; padding: 1px 8px; border-radius: var(--bc-radius-sm); border: 1px solid var(--bc-color-border-soft); background: var(--bc-color-surface); }
+.fz-code-team { border-color: var(--bc-color-brand-100); background: var(--bc-color-brand-50); }
+.fz-code-ai { border-style: dashed; }
+.fz-code-bad { border-color: var(--bc-color-danger); color: var(--bc-color-danger); }
+.fz-prop-actions { display: flex; gap: 8px; margin-top: 8px; }
+.fz-uncovered { margin-top: 14px; }
+.fz-uncovered li { margin: 4px 0; }
+.fz-ready { border-left: 4px solid var(--bc-color-roadmap); }
+.fz-ready-ok { border-left-color: var(--bc-color-brand); }
+.fz-issues li { margin: 3px 0; }
+.fz-items { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.fz-item { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--bc-color-border-soft); border-radius: var(--bc-radius-md); background: var(--bc-color-paper); scroll-margin-top: 80px; }
+.fz-item:target { outline: 2px solid var(--bc-color-brand); }
+.fz-item-main { flex: 1; min-width: 0; }
+.fz-item-wording { margin: 0 0 4px; }
+.fz-item-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 4px; }
+.fz-move { display: flex; flex-direction: column; gap: 4px; }
+.fz-move button { padding: 2px 10px; }
+.fz-edit { margin-top: 8px; }
+.fz-edit[open] { padding: 10px; border: 1px dashed var(--bc-color-border); border-radius: var(--bc-radius-md); }
+.fz-delete { margin-top: 10px; }
+/* The header with "Feasibility" added: group labels only where they fit, the product name and link padding
+   give way earlier, so the header stays on one row from 1280 px without scrolling sideways. */
+@media (max-width: 1699px) { header.top .nav-group-label { display: none; } }
+@media (max-width: 1420px) { header.top nav a { padding: 5px 5px; } header.top nav { column-gap: 6px; } }
+@media (max-width: 1340px) { header.top nav a { padding: 5px 4px; } }
+@media (max-width: 1300px) { header.top .brand-product { display: none; } }
+@media (max-width: 1219px) { header.top nav, header.top .nav-group { flex-wrap: wrap; } }

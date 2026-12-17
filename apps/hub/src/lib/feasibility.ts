@@ -1,0 +1,118 @@
+import "server-only";
+import { loadFeasibilityTerms, type FeasibilityTermsFile } from "@demo-hub/content";
+import { db } from "./db";
+import {
+  nextStep,
+  readyIssues,
+  type Issue,
+  type NextStep,
+  type StudyItem,
+  type StudyType,
+  type StudyTypeDef,
+} from "./feasibility-model";
+import { findQuote, foldWithMap, teamCodes, uncoveredSentences, type CheckedItem, type TeamCodes } from "./protocol-check";
+
+/** Server side of the feasibility workflow: loading a study with what the pages need, and the audit log. */
+
+let terms: FeasibilityTermsFile | null = null;
+export function feasibilityTerms(): FeasibilityTermsFile {
+  return (terms ??= loadFeasibilityTerms());
+}
+export function studyTypeDefs(): StudyTypeDef[] {
+  return feasibilityTerms().study_types as StudyTypeDef[];
+}
+export function teamCodeList(): TeamCodes {
+  return teamCodes(feasibilityTerms().conditions.flatMap((c) => c.codes));
+}
+
+/** An item Claude proposed, after the checks, waiting for (or past) the consultant's decision. */
+export interface Proposal extends CheckedItem {
+  key: string;
+  status: "pending" | "accepted" | "dropped";
+}
+
+/** The last AI reading, as stored on the study. */
+export interface StoredReading {
+  at: string;
+  by: string;
+  model: string;
+  promptVersion: string;
+  inputTokens: number;
+  outputTokens: number;
+  note: string;
+  proposals: Proposal[];
+  dropped: { wording: string; quote: string; why: string }[];
+  studyTypes: StudyType[];
+  condition: string;
+  countries: string[];
+}
+
+export async function logStudy(studyId: string, by: string, action: string, detail = "") {
+  await db.feasibilityLog.create({ data: { studyId, by, action, detail: detail.slice(0, 2000) } });
+}
+
+export function toStudyItem(i: {
+  id: string;
+  order: number;
+  kind: string;
+  arm: string;
+  wording: string;
+  domain: string;
+  codes: unknown;
+  values: unknown;
+  window: string;
+  notes: string;
+  quote: string;
+  origin: string;
+  decision: string;
+}): StudyItem {
+  return { ...i, kind: i.kind as StudyItem["kind"], domain: i.domain as StudyItem["domain"], codes: (i.codes ?? []) as StudyItem["codes"], values: (i.values ?? {}) as StudyItem["values"], origin: i.origin as StudyItem["origin"] };
+}
+
+export async function loadStudy(id: string) {
+  const s = await db.feasibilityStudy.findUnique({
+    where: { id },
+    include: {
+      account: { select: { id: true, name: true } },
+      items: { orderBy: { order: "asc" } },
+      _count: { select: { runs: true, candidates: true, reports: true, packs: true } },
+      partners: { select: { status: true } },
+    },
+  });
+  if (!s) return null;
+  const items = s.items.map(toStudyItem);
+  const reading = (s.reading ?? null) as StoredReading | null;
+  const pending = reading?.proposals.filter((p) => p.status === "pending") ?? [];
+  // Sentences no item (confirmed or proposed) quotes
+  const folded = foldWithMap(s.protocolText);
+  const spans = [...items.filter((i) => i.quote).map((i) => findQuote(s.protocolText, i.quote, folded)), ...pending.map((p) => p.span)].filter((x): x is [number, number] => !!x);
+  const uncovered = s.protocolText ? uncoveredSentences(s.protocolText, spans) : [];
+  const t = feasibilityTerms();
+  const issues: Issue[] = readyIssues({
+    studyTypes: s.studyTypes as StudyType[],
+    items,
+    types: studyTypeDefs(),
+    biomarkerWords: t.biomarker_words,
+    pendingProposals: pending.length,
+    uncovered: uncovered.length,
+  });
+  const blockers = issues.filter((i) => i.level === "blocker" && !i.text.startsWith("Choose the study type") && !i.text.includes("from the protocol reading") && !i.text.startsWith("No criteria yet")).length;
+  const next: NextStep = nextStep({
+    hasProtocol: !!s.protocolText.trim() || items.length > 0,
+    studyTypes: s.studyTypes.length,
+    pendingProposals: pending.length,
+    items: items.length,
+    blockers,
+    publicRuns: s._count.runs,
+    candidates: s._count.candidates,
+    publicAssessed: !!s.publicAssessment,
+    reportsIssued: s._count.reports,
+    withPartners: s.withPartners,
+    partners: s.partners.map((p) => ({ status: p.status, countsComplete: p.status === "received" })),
+    packs: s._count.packs,
+    partnerAssessed: !!s.partnerAssessment,
+    partnerReportIssued: false,
+  });
+  return { study: s, items, reading, pending, uncovered, issues, next };
+}
+export type LoadedStudy = NonNullable<Awaited<ReturnType<typeof loadStudy>>>;

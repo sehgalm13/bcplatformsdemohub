@@ -1,0 +1,136 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { feasibilityTerms, loadStudy, studyTypeDefs } from "@/lib/feasibility";
+import type { Tab } from "@/lib/feasibility-model";
+import { aiConfigured } from "@/lib/protocol-ai";
+import { requirePresenter } from "@/lib/session";
+import { CriteriaTab } from "./CriteriaTab";
+import { FzShell, type StepLink } from "./FzShell";
+import { ProtocolTab } from "./ProtocolTab";
+
+export const dynamic = "force-dynamic";
+
+/** The steps built so far (the workflow grows slice by slice). */
+const BUILT: Tab[] = ["overview", "protocol", "criteria"];
+
+export default async function StudyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; msg?: string; error?: string; new?: string }> }) {
+  await requirePresenter();
+  const { id } = await params;
+  const q = await searchParams;
+  const l = await loadStudy(id);
+  if (!l) notFound();
+  const s = l.study;
+  const readonly = s.sample;
+  const blockers = l.issues.filter((i) => i.level === "blocker").length;
+
+  const steps: StepLink[] = (
+    [
+      { tab: "overview", label: "Overview", done: false },
+      { tab: "protocol", label: "Protocol", done: !!s.protocolText.trim() && !l.pending.length && s.studyTypes.length > 0 },
+      { tab: "criteria", label: "Criteria", done: l.items.length > 0 && blockers === 0 },
+      { tab: "public", label: "Public search", done: s._count.runs > 0 },
+      { tab: "candidates", label: "Candidate sources", done: s._count.candidates > 0 },
+      { tab: "assessment", label: "Public assessment", done: !!s.publicAssessment },
+      { tab: "report", label: "Report", done: s._count.reports > 0 },
+    ] as StepLink[]
+  ).filter((x) => BUILT.includes(x.tab));
+  const tab: Tab = BUILT.includes(q.tab as Tab) ? (q.tab as Tab) : "overview";
+  const logs = tab === "overview" ? await db.feasibilityLog.findMany({ where: { studyId: id }, orderBy: { at: "desc" }, take: 12 }) : [];
+
+  return (
+    <FzShell
+      id={s.id}
+      title={s.title}
+      crumb={
+        <>
+          <Link href="/feasibility">Feasibility</Link> · {s.account.name}
+        </>
+      }
+      intro={
+        <p>
+          {s.protocolRef ? `${s.protocolRef} · ` : ""}
+          {s.lead ? `Lead: ${s.lead} · ` : ""}
+          <span data-testid="fz-status">{l.next.status}</span>
+        </p>
+      }
+      version={s.withPartners ? 2 : 1}
+      steps={steps}
+      current={tab}
+      nextTab={l.next.tab}
+      sample={s.sample}
+    >
+      {q.msg && (
+        <p className="ok-text fz-flash" role="status" data-testid="fz-msg">
+          {q.msg}
+        </p>
+      )}
+      {q.error && (
+        <p className="issue-error fz-flash" role="alert" data-testid="fz-error">
+          {q.error}
+        </p>
+      )}
+
+      {tab === "overview" && (
+        <>
+          <section className="card fz-next" data-testid="fz-next">
+            <p className="fz-next-label">Next step</p>
+            <p className="fz-next-text">{l.next.text}</p>
+            {BUILT.includes(l.next.tab) ? (
+              <Link className="btn" href={`/feasibility/${s.id}?tab=${l.next.tab}`} data-testid="fz-next-button">
+                {l.next.button}
+              </Link>
+            ) : (
+              <p className="small muted">This step arrives in the next release of the workflow.</p>
+            )}
+          </section>
+          <section className="card">
+            <h2>The study</h2>
+            <dl className="fz-facts">
+              <div>
+                <dt>Customer</dt>
+                <dd>
+                  <Link href={`/accounts/${s.account.id}`}>{s.account.name}</Link>
+                </dd>
+              </div>
+              <div>
+                <dt>Study types</dt>
+                <dd>{s.studyTypes.length ? s.studyTypes.map((t) => studyTypeDefs().find((d) => d.id === t)?.label ?? t).join("; ") : "Not chosen yet"}</dd>
+              </div>
+              <div>
+                <dt>Criteria</dt>
+                <dd>
+                  {l.items.length} item{l.items.length === 1 ? "" : "s"}
+                  {blockers ? `, ${blockers} thing${blockers === 1 ? "" : "s"} to settle` : l.items.length ? ", ready" : ""}
+                </dd>
+              </div>
+              <div>
+                <dt>Condition and countries (for the public search)</dt>
+                <dd>{s.condition || s.countries.length ? `${s.condition || "No condition"} · ${s.countries.join(", ") || "all countries"}` : "Not set yet"}</dd>
+              </div>
+              <div>
+                <dt>AI reading</dt>
+                <dd>{s.aiAllowed === true ? "Allowed by the customer" : s.aiAllowed === false ? "Not allowed by the customer" : "Not checked yet"}</dd>
+              </div>
+            </dl>
+          </section>
+          {logs.length > 0 && (
+            <section className="card" data-testid="fz-log">
+              <h2>Recent activity</h2>
+              <ul className="fz-log">
+                {logs.map((g) => (
+                  <li key={g.id}>
+                    <span className="muted small">{g.at.toISOString().slice(0, 16).replace("T", " ")}</span> {g.by}: {g.action}
+                    {g.detail && <span className="muted small"> ({g.detail.slice(0, 140)})</span>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      )}
+      {tab === "protocol" && <ProtocolTab l={l} types={studyTypeDefs()} aiOn={aiConfigured()} readonly={readonly} />}
+      {tab === "criteria" && <CriteriaTab l={l} biomarkerWords={feasibilityTerms().biomarker_words} readonly={readonly} prefill={q.new?.slice(0, 500)} />}
+    </FzShell>
+  );
+}

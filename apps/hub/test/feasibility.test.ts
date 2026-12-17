@@ -214,3 +214,12 @@ test("content: the terms file and the reading prompt load", () => {
   assert.match(prompt.version, /^\d+$/);
   assert.match(prompt.text, /quote/);
 });
+
+test("code lines as typed: one system per line, unknown lines explained", async () => {
+  const { parseCodeLines, codeLines } = await import("../src/lib/feasibility-model");
+  const r = parseCodeLines("ICD-10: C34, c34.1\natc L01EB\nsomething else");
+  assert.deepEqual(r.codes, [{ system: "ICD-10", code: "C34" }, { system: "ICD-10", code: "C34.1" }, { system: "ATC", code: "L01EB" }]);
+  assert.equal(r.errors.length, 1);
+  assert.equal(codeLines(r.codes), "ICD-10: C34, C34.1\nATC: L01EB");
+  assert.deepEqual(parseCodeLines("SNOMED CT: 254637007").codes, [{ system: "SNOMED CT", code: "254637007" }]);
+});

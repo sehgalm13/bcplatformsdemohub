@@ -1,0 +1,300 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { logStudy, teamCodeList, type Proposal, type StoredReading } from "@/lib/feasibility";
+import { STUDY_TYPES, parseCodeLines } from "@/lib/feasibility-model";
+import { ProtocolAiError, citeSections, readProtocol } from "@/lib/protocol-ai";
+import { CODE_SYSTEMS, ITEM_DOMAINS, ITEM_KINDS, checkCodes, findQuote, verifyItems, type ItemValues } from "@/lib/protocol-check";
+import { ALL_COUNTRIES } from "@/lib/site-intel-model";
+import { requirePresenter } from "@/lib/session";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const back = (id: string, tab: string, q = "") => `/feasibility/${id}?tab=${tab}${q ? `&${q}` : ""}`;
+const msg = (m: string) => `msg=${encodeURIComponent(m)}`;
+const err = (m: string) => `error=${encodeURIComponent(m)}`;
+
+/** Studies other than the fictional sample can be changed. */
+async function editable(id: string) {
+  const s = await db.feasibilityStudy.findUnique({ where: { id }, select: { id: true, sample: true, protocolText: true, aiAllowed: true, reading: true } });
+  if (!s) redirect("/feasibility?error=missing");
+  if (s.sample) redirect(back(id, "overview", err("The sample study is view-only.")));
+  return s;
+}
+
+export async function createStudy(f: FormData) {
+  const by = await requirePresenter();
+  const input = z
+    .object({ customer: z.string().min(1).max(120), title: z.string().min(3).max(200), lead: z.string().min(1).max(120) })
+    .safeParse({ customer: str(f, "customer"), title: str(f, "title"), lead: str(f, "lead") });
+  if (!input.success) redirect(`/feasibility?${err("Every field is needed: the customer, a study title of 3 characters or more, and the lead.")}#new`);
+  const account = await db.account.upsert({ where: { name: input.data.customer }, update: {}, create: { name: input.data.customer, createdBy: by } });
+  const s = await db.feasibilityStudy.create({ data: { accountId: account.id, title: input.data.title, lead: input.data.lead, studyTypes: [], countries: [], createdBy: by } });
+  await logStudy(s.id, by, "created", input.data.title);
+  redirect(back(s.id, "protocol"));
+}
+
+/** Keep pending proposals in step with the text: those whose quote is no longer in it are dropped, spans move. */
+function rescope(reading: StoredReading | null, text: string): StoredReading | null {
+  if (!reading) return null;
+  const proposals: Proposal[] = [];
+  for (const p of reading.proposals) {
+    if (p.status !== "pending") {
+      proposals.push(p);
+      continue;
+    }
+    const span = findQuote(text, p.quote);
+    if (span) proposals.push({ ...p, span });
+    else reading.dropped.push({ wording: p.wording, quote: p.quote, why: "quote no longer in the protocol text after an edit" });
+  }
+  return { ...reading, proposals };
+}
+
+export async function saveProtocol(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  const s = await editable(id);
+  const text = String(f.get("protocolText") ?? "").replace(/\r\n/g, "\n").slice(0, 400_000);
+  const types = f.getAll("studyTypes").map(String).filter((t): t is (typeof STUDY_TYPES)[number] => (STUDY_TYPES as readonly string[]).includes(t));
+  const ai = str(f, "aiAllowed");
+  const reading = text !== s.protocolText ? rescope(s.reading as unknown as StoredReading | null, text) : (s.reading as unknown as StoredReading | null);
+  await db.feasibilityStudy.update({
+    where: { id },
+    data: {
+      protocolRef: str(f, "protocolRef").slice(0, 200),
+      protocolText: text,
+      ...(text !== s.protocolText && !s.protocolText ? { protocolSource: "paste" } : {}),
+      studyTypes: types,
+      aiAllowed: ai === "yes" ? true : ai === "no" ? false : null,
+      reading: (reading ?? undefined) as object | undefined,
+    },
+  });
+  await logStudy(id, by, "protocol saved", `${text.length} characters; types ${types.join(", ") || "none"}; AI ${ai || "not answered"}`);
+  revalidatePath(`/feasibility/${id}`);
+  redirect(back(id, "protocol", msg("Saved.")));
+}
+
+export async function uploadProtocolPdf(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  const s = await editable(id);
+  if (s.aiAllowed !== true) redirect(back(id, "protocol", err("Reading a PDF sends it to the AI service: first record that the customer allows it.")));
+  const file = f.get("pdf");
+  if (!(file instanceof File) || !file.size) redirect(back(id, "protocol", err("Choose a PDF file.")));
+  if (file.size > 20 * 1024 * 1024 || !/pdf$/i.test(file.type || file.name)) redirect(back(id, "protocol", err("The file must be a PDF of 20 MB or less.")));
+  let out: Awaited<ReturnType<typeof citeSections>>;
+  try {
+    out = await citeSections(Buffer.from(await file.arrayBuffer()));
+  } catch (e) {
+    redirect(back(id, "protocol", err(e instanceof ProtocolAiError ? e.message : "Reading the PDF failed.")));
+  }
+  await db.feasibilityStudy.update({
+    where: { id },
+    data: { protocolText: out.text, protocolSource: `pdf:${file.name.slice(0, 160)}`, protocolPages: out.pages, reading: (rescope(s.reading as unknown as StoredReading | null, out.text) ?? undefined) as object | undefined },
+  });
+  await logStudy(id, by, "PDF read (cited sections)", `${file.name}; ${out.pages.length} passages; ${out.usage.model}; ${out.usage.inputTokens} in / ${out.usage.outputTokens} out`);
+  redirect(back(id, "protocol", msg(`${out.pages.length} passages cited from the PDF. Check the text, then read it.`)));
+}
+
+export async function readWithAi(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  const s = await editable(id);
+  if (s.aiAllowed !== true) redirect(back(id, "protocol", err("Record first that the customer allows sending the protocol to an AI service.")));
+  if (s.protocolText.trim().length < 40) redirect(back(id, "protocol", err("Paste the protocol text (or upload the PDF) first.")));
+  let reading: Awaited<ReturnType<typeof readProtocol>>;
+  try {
+    reading = await readProtocol(s.protocolText);
+  } catch (e) {
+    redirect(back(id, "protocol", err(e instanceof ProtocolAiError ? e.message : "Reading the protocol failed. Add the items by hand.")));
+  }
+  const checked = verifyItems(s.protocolText, reading.items, teamCodeList());
+  const stamp = Date.now().toString(36);
+  const stored: StoredReading = {
+    at: new Date().toISOString(),
+    by,
+    model: reading.usage.model,
+    promptVersion: reading.promptVersion,
+    inputTokens: reading.usage.inputTokens,
+    outputTokens: reading.usage.outputTokens,
+    note: reading.note,
+    proposals: checked.items.map((it, i) => ({ ...it, key: `${stamp}-${i}`, status: "pending" as const })),
+    dropped: checked.dropped,
+    studyTypes: reading.studyTypes,
+    condition: reading.condition,
+    countries: reading.countries.filter((c) => ALL_COUNTRIES.includes(c)),
+  };
+  const study = await db.feasibilityStudy.findUniqueOrThrow({ where: { id }, select: { condition: true, countries: true } });
+  await db.feasibilityStudy.update({
+    where: { id },
+    data: {
+      reading: stored as object,
+      ...(!study.condition && stored.condition ? { condition: stored.condition } : {}),
+      ...(!study.countries.length && stored.countries.length ? { countries: stored.countries } : {}),
+    },
+  });
+  await logStudy(id, by, "read by AI", `${stored.model}, prompt v${stored.promptVersion}: ${stored.proposals.length} items proposed, ${stored.dropped.length} dropped; ${stored.inputTokens} in / ${stored.outputTokens} out`);
+  const dropped = stored.dropped.length ? ` ${stored.dropped.length} suggestion${stored.dropped.length === 1 ? "" : "s"} dropped: quote not found.` : "";
+  redirect(back(id, "protocol", msg(`${stored.proposals.length} items proposed. Accept, edit or drop each.${dropped}`)));
+}
+
+async function nextOrder(studyId: string) {
+  const last = await db.feasibilityItem.findFirst({ where: { studyId }, orderBy: { order: "desc" }, select: { order: true } });
+  return (last?.order ?? 0) + 1;
+}
+
+async function acceptProposals(id: string, by: string, keys: string[] | "all") {
+  const s = await db.feasibilityStudy.findUniqueOrThrow({ where: { id }, select: { reading: true } });
+  const reading = s.reading as unknown as StoredReading | null;
+  if (!reading) return 0;
+  let order = await nextOrder(id);
+  let n = 0;
+  for (const p of reading.proposals) {
+    if (p.status !== "pending" || (keys !== "all" && !keys.includes(p.key))) continue;
+    await db.feasibilityItem.create({
+      data: {
+        studyId: id,
+        order: order++,
+        kind: p.kind,
+        arm: p.arm,
+        wording: p.wording.slice(0, 500),
+        domain: p.domain,
+        codes: p.codes as object,
+        values: p.values as object,
+        quote: p.quote,
+        origin: "ai",
+        decision: p.decision,
+        notes: p.removed.length ? `Removed from the AI reading: ${p.removed.join("; ")}.` : "",
+        confirmedBy: by,
+      },
+    });
+    p.status = "accepted";
+    n++;
+  }
+  await db.feasibilityStudy.update({ where: { id }, data: { reading: reading as object } });
+  return n;
+}
+
+export async function decideProposal(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const key = str(f, "key");
+  const decision = str(f, "decision");
+  if (decision === "accept-all") {
+    const n = await acceptProposals(id, by, "all");
+    await logStudy(id, by, "accepted all proposed items", String(n));
+    redirect(back(id, "protocol", msg(`${n} items accepted. Check them on the Criteria tab.`)));
+  }
+  if (decision === "accept") {
+    await acceptProposals(id, by, [key]);
+    await logStudy(id, by, "accepted a proposed item", key);
+  } else if (decision === "drop") {
+    const s = await db.feasibilityStudy.findUniqueOrThrow({ where: { id }, select: { reading: true } });
+    const reading = s.reading as unknown as StoredReading;
+    const p = reading.proposals.find((x) => x.key === key);
+    if (p && p.status === "pending") p.status = "dropped";
+    await db.feasibilityStudy.update({ where: { id }, data: { reading: reading as object } });
+    await logStudy(id, by, "dropped a proposed item", p?.wording ?? key);
+  }
+  revalidatePath(`/feasibility/${id}`);
+  redirect(`${back(id, "protocol")}#proposals`);
+}
+
+const ItemInput = z.object({
+  kind: z.enum(ITEM_KINDS),
+  domain: z.enum(ITEM_DOMAINS),
+  arm: z.string().max(120),
+  wording: z.string().min(3).max(500),
+  window: z.string().max(300),
+  notes: z.string().max(2000),
+  decision: z.string().max(500),
+});
+const num = (v: string) => (v === "" ? undefined : Number.isFinite(Number(v)) ? Number(v) : undefined);
+
+function itemFields(f: FormData) {
+  const values: ItemValues = {};
+  for (const k of ["minAge", "maxAge", "days", "months", "years"] as const) {
+    const v = num(str(f, k));
+    if (v !== undefined) values[k] = v;
+  }
+  for (const k of ["from", "to"] as const) if (str(f, k)) values[k] = str(f, k).slice(0, 20);
+  return values;
+}
+
+export async function saveItem(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  const st = await editable(id);
+  const itemId = str(f, "itemId");
+  const input = ItemInput.safeParse({ kind: str(f, "kind"), domain: str(f, "domain"), arm: str(f, "arm"), wording: str(f, "wording"), window: str(f, "window"), notes: str(f, "notes"), decision: str(f, "decision") });
+  if (!input.success) redirect(back(id, "criteria", err("The wording needs 3 characters or more, and the kind and domain must be chosen.")));
+  const parsed = parseCodeLines(str(f, "codes"));
+  if (parsed.errors.length) redirect(back(id, "criteria", err(parsed.errors[0])));
+  const prior = itemId ? await db.feasibilityItem.findFirst({ where: { id: itemId, studyId: id } }) : null;
+  const priorCodes = (prior?.codes ?? []) as { system: string; code: string; origin: string }[];
+  const team = teamCodeList();
+  // A code kept from before keeps its origin (AI-suggested stays "check" until edited); new codes are the user's.
+  const codes = checkCodes(parsed.codes.filter((c) => (CODE_SYSTEMS as readonly string[]).includes(c.system)), team, "user").map((c) => {
+    const was = priorCodes.find((p) => p.system === c.system && p.code === c.code);
+    return was && was.origin === "ai" && c.origin !== "team" ? { ...c, origin: "ai" as const } : c;
+  });
+  // A quote is kept only when it is the protocol's own words.
+  const quoteIn = str(f, "quote");
+  const quote = quoteIn && findQuote(st.protocolText, quoteIn) ? quoteIn : (prior?.quote ?? "");
+  const data = { ...input.data, values: itemFields(f) as object, codes: codes as object, quote };
+  if (prior) {
+    await db.feasibilityItem.update({ where: { id: prior.id }, data: { ...data, confirmedBy: by, confirmedAt: new Date() } });
+    await logStudy(id, by, "item edited", input.data.wording);
+  } else {
+    await db.feasibilityItem.create({ data: { ...data, studyId: id, order: await nextOrder(id), origin: "manual", confirmedBy: by } });
+    await logStudy(id, by, "item added", input.data.wording);
+  }
+  revalidatePath(`/feasibility/${id}`);
+  redirect(back(id, "criteria", msg(prior ? "Item saved." : "Item added.")));
+}
+
+export async function deleteItem(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const it = await db.feasibilityItem.findFirst({ where: { id: str(f, "itemId"), studyId: id } });
+  if (it) {
+    await db.feasibilityItem.delete({ where: { id: it.id } });
+    await logStudy(id, by, "item removed", it.wording);
+  }
+  redirect(back(id, "criteria", msg("Item removed.")));
+}
+
+/** Move an item one place up or down (the order is also the attrition order). */
+export async function moveItem(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const items = await db.feasibilityItem.findMany({ where: { studyId: id }, orderBy: { order: "asc" }, select: { id: true, order: true, kind: true } });
+  const i = items.findIndex((x) => x.id === str(f, "itemId"));
+  const dir = str(f, "dir") === "up" ? -1 : 1;
+  // Swap with the nearest item of the same kind
+  let j = i + dir;
+  while (j >= 0 && j < items.length && items[j].kind !== items[i]?.kind) j += dir;
+  if (i >= 0 && j >= 0 && j < items.length) {
+    await db.$transaction([
+      db.feasibilityItem.update({ where: { id: items[i].id }, data: { order: items[j].order } }),
+      db.feasibilityItem.update({ where: { id: items[j].id }, data: { order: items[i].order } }),
+    ]);
+    await logStudy(id, by, "item moved", dir < 0 ? "up" : "down");
+  }
+  redirect(`${back(id, "criteria")}#item-${str(f, "itemId")}`);
+}
+
+export async function saveSearchScope(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const countries = f.getAll("countries").map(String).filter((c) => ALL_COUNTRIES.includes(c));
+  await db.feasibilityStudy.update({ where: { id }, data: { condition: str(f, "condition").slice(0, 120), countries } });
+  await logStudy(id, by, "search scope saved", `${str(f, "condition")}; ${countries.join(", ")}`);
+  redirect(back(id, str(f, "tab") || "criteria", msg("Saved.")));
+}
