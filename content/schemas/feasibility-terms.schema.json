@@ -118,12 +118,55 @@
         "type": "string",
         "minLength": 2
       }
+    },
+    "glossary": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "term": {
+            "type": "string",
+            "minLength": 2
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "Protocol and criteria",
+              "Public data",
+              "Data partners and counts",
+              "Statistics"
+            ]
+          },
+          "match": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 2
+            }
+          },
+          "text": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 400
+          }
+        },
+        "required": [
+          "term",
+          "group",
+          "match",
+          "text"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "required": [
     "study_types",
     "conditions",
-    "biomarker_words"
+    "biomarker_words",
+    "glossary"
   ],
   "additionalProperties": false
 }
