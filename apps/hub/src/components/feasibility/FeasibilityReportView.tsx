@@ -112,6 +112,7 @@ export function FeasibilityReportView({ r }: { r: PublicFeasibility }) {
                 {v2.precision.map((x, i) => (
                   <li key={i}>
                     <strong>{x.title}:</strong> {x.text} <span className="small muted">({x.formula})</span>
+                    {x.plain && <span className="fzr-plain">In plain words: {x.plain}</span>}
                   </li>
                 ))}
               </ul>

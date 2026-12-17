@@ -409,6 +409,10 @@ test("partners: pack metrics, stale counts, entry, checks, pooling and precision
   assert.match(comp.text, /247 events .* 0\.70 or below/);
   assert.match(comp.text, /needs 247 events/);
   assert.match(lines.find((l) => l.title.startsWith("Biomarker"))!.text, /450 of 900 tested meet it \(50%\)/);
+  // The same in plain words: 247 events detect HR 0.70 (a 30% lower risk), and 247 are exactly enough
+  assert.match(comp.plain, /lowers the risk of the outcome by about 30% or more/);
+  assert.match(comp.plain, /Showing a 30% lower risk needs 247 events: the pooled counts have enough/);
+  assert.match(lines.find((l) => l.title.startsWith("Biomarker"))!.plain, /About 50% of tested patients meet the biomarker criterion, which gives 450 patients/);
 
   const csv = pm.packCsv({ study: "S", partner: "Partner (fictional)", version: 2, created: "2026-12-17" }, v2, m);
   assert.match(csv, /Return aggregate counts only/);
@@ -426,4 +430,28 @@ test("pooling says when a partner did not give a count; rows nobody gave are hid
   const rows = pm.pooledTable(m, [new Map([["sex:female", { value: 205, small: false }]]), new Map()]);
   assert.equal(rows[0].pooled, "205 (1 partner did not give it)");
   assert.deepEqual(pm.shownRows(rows).map((r) => r.metric.key), ["sex:female", "cohort"]);
+});
+
+test("plain-words helpers: code look-up links, next steps as rows, the glossary", async () => {
+  const fm = await import("../src/lib/feasibility-model");
+  assert.equal(fm.codeLookupUrl("ICD-10", "C34"), "https://icd.who.int/browse10/2019/en#/C34");
+  assert.equal(fm.codeLookupUrl("ICD-10", "C34.1"), "https://icd.who.int/browse10/2019/en#/C34.1");
+  assert.equal(fm.codeLookupUrl("ATC", "L01EB"), "https://atcddd.fhi.no/atc_ddd_index/?code=L01EB");
+  assert.equal(fm.codeLookupUrl("LOINC", "4548-4"), "https://loinc.org/4548-4/");
+  assert.equal(fm.codeLookupUrl("OMOP", "4115276"), "https://athena.ohdsi.org/search-terms/terms/4115276");
+  // Malformed codes and systems without a stable public page get no link
+  assert.equal(fm.codeLookupUrl("ICD-10", "C34<script>"), null);
+  assert.equal(fm.codeLookupUrl("ICD-10-CM", "N18.6"), null);
+  assert.equal(fm.codeLookupUrl("SNOMED CT", "254637007"), null);
+
+  assert.deepEqual(fm.nextStepsFromRows(["Ask for counts", "", "Agree scope"], ["BC Platforms", "", ""], ["January 2027", "", ""]), [
+    { action: "Ask for counts", owner: "BC Platforms", date: "January 2027" },
+    { action: "Agree scope", owner: "", date: "" },
+  ]);
+  assert.deepEqual(fm.nextStepsFromRows(["", ""], ["", ""], ["", ""]), []);
+
+  // Every kind has its plain-words line; the glossary explains the words the pages use
+  for (const k of fm.KIND_ORDER) assert.ok(fm.KIND_HELP[k].length > 20);
+  const words = new Set(terms.glossary.flatMap((g) => g.match.map((m) => m.toLowerCase())));
+  for (const w of ["attrition", "index event", "covariate", "query pack", "pooled", "<10", "hazard ratio", "fit for purpose", "not stated", "omop", "person-years"]) assert.ok(words.has(w), `glossary explains "${w}"`);
 });

@@ -1,8 +1,11 @@
 import type { StudyType } from "@/lib/feasibility-model";
 import { precisionLines, shownRows } from "@/lib/feasibility-partner-model";
 import { partnerLimits, type PartnerData } from "@/lib/feasibility-partners";
-import { FIT_ITEMS, FIT_RATINGS } from "@/lib/feasibility-public-model";
+import { FIT_HELP, FIT_ITEMS, FIT_RATINGS } from "@/lib/feasibility-public-model";
+import { KeepDraft } from "@/components/feasibility/KeepDraft";
+import { T } from "@/components/feasibility/Term";
 import { ratePartner, savePartnerAssessment } from "../actions";
+import { NextStepRows } from "./NextStepRows";
 import type { PublicAssessment } from "./AssessmentTab";
 
 export const PARTNER_VERDICT_TEXT = {
@@ -18,6 +21,9 @@ export function PartnerAssessmentTab({ studyId, studyTypes, pd, saved, readonly 
   const open = pd.rows.filter((r) => r.sp.status === "not_sent" || r.sp.status === "sent");
   return (
     <>
+      <p className="fz-intro small muted">
+        <T>{"The partners' aggregate counts, pooled, with the precision they allow for the study type. Rate each partner, then give the verdict that goes into the report with partners."}</T>
+      </p>
       {open.length > 0 && (
         <p className="card issue-warning" data-testid="fz-open-partners">
           Still waiting for {open.map((r) => r.sp.partner.name).join(", ")}. The assessment can be saved once every partner is received, declined or excluded.
@@ -25,6 +31,9 @@ export function PartnerAssessmentTab({ studyId, studyTypes, pd, saved, readonly 
       )}
       <section className="card" data-testid="fz-pooled">
         <h2>Counts by partner and pooled</h2>
+        <p className="small muted">
+          <T>{"Counts of 1 to 9 show as <10 and are left out of pooled totals, which then read \"at least\". A dash means the partner did not give the count."}</T>
+        </p>
         {names.length ? (
           <div className="table-scroll">
             <table>
@@ -64,14 +73,23 @@ export function PartnerAssessmentTab({ studyId, studyTypes, pd, saved, readonly 
       {precision.length > 0 && (
         <section className="card" data-testid="fz-precision">
           <h2>What the pooled counts allow</h2>
-          <ul>
+          <ul className="fz-precision">
             {precision.map((p, i) => (
               <li key={i}>
-                <strong>{p.title}:</strong> {p.text} <span className="small muted">({p.formula})</span>
+                <strong>{p.title}:</strong> <span data-testid="fz-plain">{p.plain}</span>
+                <details className="small">
+                  <summary>The figures and how they are computed</summary>
+                  <p>
+                    <T>{p.text}</T>
+                  </p>
+                  <p className="muted">{p.formula}</p>
+                </details>
               </li>
             ))}
           </ul>
-          <p className="small muted">Precision is computed from the counts above with the formula shown; it is not a study result.</p>
+          <p className="small muted">
+            <T>{"Precision is computed from the counts above with the formula shown; it is not a study result."}</T>
+          </p>
         </section>
       )}
 
@@ -86,10 +104,14 @@ export function PartnerAssessmentTab({ studyId, studyTypes, pd, saved, readonly 
           <form action={ratePartner} className="fz-form">
             <input type="hidden" name="id" value={studyId} />
             <input type="hidden" name="spId" value={sp.id} />
+            <p className="small muted">
+              <T>{"Fit for purpose, from what the partner told you: relevance (right patients and variables) and reliability (data model, period, provenance)."}</T>
+            </p>
             <div className="fz-row">
               {FIT_ITEMS.map((f) => (
                 <label key={f.id}>
                   {f.label}
+                  <span className="fz-fit-help small muted">{f.id === "size" ? "Is the partner's final cohort (in the counts above) large enough for the question?" : FIT_HELP[f.id]}</span>
                   <select name={`fit_${f.id}`} defaultValue={((sp.fit ?? {}) as Record<string, string>)[f.id] ?? "unknown"} disabled={readonly}>
                     {FIT_RATINGS.map((r) => (
                       <option key={r} value={r}>
@@ -122,7 +144,8 @@ export function PartnerAssessmentTab({ studyId, studyTypes, pd, saved, readonly 
 
       <section className="card" data-testid="fz-partner-assess-form">
         <h2>Your assessment</h2>
-        <form action={savePartnerAssessment} className="fz-form">
+        <form action={savePartnerAssessment} className="fz-form" id="fz-partner-assess">
+          <KeepDraft formId="fz-partner-assess" />
           <input type="hidden" name="id" value={studyId} />
           <fieldset>
             <legend>Verdict</legend>
@@ -146,10 +169,7 @@ export function PartnerAssessmentTab({ studyId, studyTypes, pd, saved, readonly 
             Limits to add <span className="muted small">(the list above is included in the report)</span>
             <textarea name="limits" rows={3} defaultValue={saved?.limits ?? ""} disabled={readonly} />
           </label>
-          <label>
-            Next steps, one per line: action | owner | date
-            <textarea name="nextSteps" rows={3} defaultValue={(saved?.nextSteps ?? []).map((s) => `${s.action} | ${s.owner} | ${s.date}`).join("\n")} disabled={readonly} />
-          </label>
+          <NextStepRows saved={saved?.nextSteps ?? []} readonly={readonly} />
           {!readonly && (
             <div>
               <button type="submit" disabled={open.length > 0} data-testid="fz-save-partner-assessment">

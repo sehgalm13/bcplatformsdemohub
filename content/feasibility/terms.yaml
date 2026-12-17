@@ -68,3 +68,192 @@ conditions:
 # Words that make a measurement criterion a biomarker (for the "biomarker" study type and the public
 # check "genetic or biomarker data captured").
 biomarker_words: [mutation, mutated, fusion, rearrangement, amplification, expression, biomarker, genomic, genetic, EGFR, ALK, ROS1, KRAS, BRAF, HER2, ERBB2, PD-L1, BRCA, BRCA1, BRCA2, MSI, TMB, NTRK, MET, RET]
+
+# Terms explained in place on the feasibility pages (dotted underline; hover or focus shows the text)
+# and listed on the "Terms explained" page. Plain words, our own; general meanings, no figures.
+# `match` lists the spellings that get the explanation (each spelling belongs to one term only).
+glossary:
+  # Protocol and criteria
+  - term: Protocol
+    group: Protocol and criteria
+    match: [synopsis]
+    text: The customer's plan for the study. A synopsis is its short version. The hub needs the parts that say who is in the study, what is compared, what is measured and when.
+  - term: Criteria
+    group: Protocol and criteria
+    match: [criteria]
+    text: The rules from the protocol that decide who is in the study (inclusion and exclusion), plus the other items a data holder must find in its data (index event, arms, outcomes, covariates, study period).
+  - term: Inclusion criterion
+    group: Protocol and criteria
+    match: [inclusion, inclusion criterion, inclusion criteria]
+    text: A condition every patient must meet to be in the study, for example "aged 18 or older at diagnosis".
+  - term: Exclusion criterion
+    group: Protocol and criteria
+    match: [exclusion, exclusion criterion, exclusion criteria]
+    text: A condition that removes a patient from the study even if they meet every inclusion criterion, for example "another cancer in the 5 years before".
+  - term: Index event
+    group: Protocol and criteria
+    match: [index event, index date]
+    text: The moment each patient's follow-up starts, such as the diagnosis or the start of a treatment. Windows like "5 years before index" are counted from it.
+  - term: Arm or cohort
+    group: Protocol and criteria
+    match: [arm or cohort, arms, cohort]
+    text: A group of patients the study describes or compares, for example "patients starting treatment A" and "patients starting treatment B". The final cohort is everyone who meets all criteria.
+  - term: Outcome
+    group: Protocol and criteria
+    match: [outcome, outcomes]
+    text: What the study measures in each patient after the index event, for example death (overall survival) or disease progression.
+  - term: Covariate
+    group: Protocol and criteria
+    match: [covariate, covariates]
+    text: A patient characteristic the analysis takes into account (age, sex, disease stage, performance status). It does not decide who is in the study, but the data must hold it.
+  - term: Study period
+    group: Protocol and criteria
+    match: [study period]
+    text: The calendar dates the study covers, for example patients diagnosed from 2016 to 2023. A data source must hold data for those years.
+  - term: Attrition
+    group: Protocol and criteria
+    match: [attrition, attrition order]
+    text: How the number of patients falls as each criterion is applied in turn. The order of the criteria on the Criteria page is the order the counts are asked for.
+  - term: Window
+    group: Protocol and criteria
+    match: [window]
+    text: The time around the index event in which something must (or must not) happen, for example "within 90 days before index".
+  - term: Domain
+    group: Protocol and criteria
+    match: [domain]
+    text: The kind of data an item needs (a condition, a medicine, a measurement or test, a procedure, a demographic, a death). It tells the data holder where to look.
+  - term: Open decision
+    group: Protocol and criteria
+    match: [open decision, open decisions, to decide]
+    text: A point the protocol leaves unclear, which the team must settle (with the customer if needed) before the counts are asked for.
+  - term: Code list
+    group: Protocol and criteria
+    match: [code list, team list, team's code list]
+    text: The codes that find an item in coded data. The team's list holds codes the team has checked. Any other code (for example one Claude suggested) must be checked before the report.
+  - term: ICD-10
+    group: Protocol and criteria
+    match: [ICD-10]
+    text: The WHO's International Classification of Diseases, 10th revision, used to code diagnoses (C34 is lung cancer). ICD-10-CM is the longer United States version.
+  - term: ATC
+    group: Protocol and criteria
+    match: [ATC]
+    text: The Anatomical Therapeutic Chemical classification of medicines, kept by the WHO Collaborating Centre in Oslo (L01EB is a group of cancer medicines).
+  - term: LOINC
+    group: Protocol and criteria
+    match: [LOINC]
+    text: A code system for laboratory tests and clinical measurements. Each code ends in a check digit, which the hub checks.
+  - term: OMOP
+    group: Public data
+    match: [OMOP, common data model, data model]
+    text: A common data model puts every data holder's records into the same tables and codes. OMOP (from the OHDSI community) is the most widely used one; a source mapped to it can run the same query as others.
+  # Study types
+  - term: External comparator
+    group: Protocol and criteria
+    match: [external comparator, external control]
+    text: Real-world patients used as the comparison group for patients treated in a trial, when the trial has no control arm of its own.
+  - term: Biomarker
+    group: Protocol and criteria
+    match: [biomarker, biomarkers]
+    text: A measurable sign in the body, such as a gene mutation (EGFR) or protein expression (PD-L1), that defines a subgroup of patients.
+  # Public data
+  - term: Public data (Version 1)
+    group: Public data
+    match: [public search]
+    text: What public trial registries and data catalogues say about themselves. It shows where data and study experience are, never how many patients meet the criteria.
+  - term: Declared size
+    group: Public data
+    match: [declared size, declared sizes, declared population]
+    text: The number of people a data source says it holds in total. It is not the number of eligible patients, and sizes are never added up because sources overlap.
+  - term: Candidate source
+    group: Public data
+    match: [candidate source, candidate sources]
+    text: A data source or institution the team keeps from the public search as worth approaching. Keeping it records its evidence and source line.
+  - term: Coverage matrix
+    group: Public data
+    match: [coverage matrix, coverage]
+    text: A table of the criteria against the candidate sources, saying what each source's own catalogue entry states about each criterion.
+  - term: Declared / not stated / not checkable
+    group: Public data
+    match: [not stated, declared as not, not checkable]
+    text: "Declared: the catalogue entry says the source has it. Declared as not: it says it does not. Not stated: the entry is silent, which is never read as a yes. Not checkable: catalogues do not describe this (for example disease stage)."
+  - term: Weaker match
+    group: Public data
+    match: [weaker match, weaker matches]
+    text: A record that mentions the condition only in its description, or lists it among many diseases. It may hold the condition; it is counted apart from records that name it.
+  - term: Fit for purpose
+    group: Public data
+    match: [fit for purpose, fit-for-purpose]
+    text: The team's judgement of whether a source can answer the study question. Relevance asks whether it holds the right patients and variables; reliability asks whether its data can be trusted for this use.
+  - term: Relevance
+    group: Public data
+    match: [relevance]
+    text: Does the source hold the condition, the countries, the key variables and enough patients for this question?
+  - term: Reliability
+    group: Public data
+    match: [reliability]
+    text: Is the data well organised (a common data model), recent and long enough for the study period, and is its holder and origin known?
+  - term: Trial registry
+    group: Public data
+    match: [trial registries, clinical trial registries]
+    text: Public lists of clinical studies (ClinicalTrials.gov, EU CTIS, ISRCTN, DRKS). They show which institutions have run studies in the condition, a sign of experience, not of patient numbers.
+  - term: Source line
+    group: Public data
+    match: [source line, source lines]
+    text: The credit and date each public source requires when its information is reused. Every candidate and the customer report carry them.
+  # Version 2
+  - term: Data partner
+    group: Data partners and counts
+    match: [data partner, data partners]
+    text: A BC Platforms partner that holds patient data and runs the study's criteria on its own data, returning aggregate counts only. The data never leaves the partner.
+  - term: Query pack
+    group: Data partners and counts
+    match: [query pack]
+    text: The frozen criteria and the list of counts the partners are asked for, printable and as a CSV template. If the criteria change, a new pack version is made.
+  - term: Aggregate counts
+    group: Data partners and counts
+    match: [aggregate counts]
+    text: Numbers of patients (for example 330 meet all criteria), never records about any one patient.
+  - term: "<10"
+    group: Data partners and counts
+    match: ["<10", small cell, small cells]
+    text: Any count from 1 to 9 is written "<10" so that small groups of patients cannot be singled out. Pooled totals then read "at least N".
+  - term: Pooled
+    group: Data partners and counts
+    match: [pooled, pooling]
+    text: The partners' counts added together for the same criterion. Percentages are not pooled.
+  - term: Stale count
+    group: Data partners and counts
+    match: [stale, earlier pack]
+    text: A count that answered an earlier version of the criteria. It is left out until the partner answers the current pack.
+  - term: Governance steps
+    group: Data partners and counts
+    match: [governance, governance steps]
+    text: The approvals a partner needs before it runs a query (for example a data permit or a board review), as the partner states them. The hub never estimates how long they take.
+  - term: Person-years
+    group: Statistics
+    match: [person-years, person-time]
+    text: The total time all patients were followed, added up. 100 patients followed for 2 years give 200 person-years. Rates are given per 1,000 person-years.
+  - term: Events
+    group: Statistics
+    match: [events]
+    text: The number of patients in whom the outcome happened during follow-up (for example deaths). In comparisons, the number of events, not of patients, decides what can be shown.
+  - term: Hazard ratio
+    group: Statistics
+    match: [hazard ratio, HR]
+    text: How much faster the outcome happens in one group than in the other. 1 means no difference; 0.70 means the risk at any moment is 30% lower in the first group.
+  - term: Power
+    group: Statistics
+    match: [power, 80% power]
+    text: The chance that a study shows a difference that is really there. 80% is the usual target.
+  - term: Confidence interval
+    group: Statistics
+    match: [confidence interval, 95% CI, CI]
+    text: The range the true value most likely lies in. Narrower is more precise; more patients make it narrower.
+  - term: Schoenfeld
+    group: Statistics
+    match: [Schoenfeld]
+    text: A standard formula (Schoenfeld, 1983) for how many events a survival comparison needs to detect a given hazard ratio.
+  - term: Precision
+    group: Statistics
+    match: [precision]
+    text: How exactly the study could estimate its answers with the pooled numbers. It is computed from the counts with the formula shown; it is not a study result.

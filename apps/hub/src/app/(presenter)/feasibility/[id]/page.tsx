@@ -20,11 +20,13 @@ import type { StudyType } from "@/lib/feasibility-model";
 import { reportInput } from "@/lib/feasibility-report";
 import { FzShell, type StepLink } from "./FzShell";
 import { ProtocolTab } from "./ProtocolTab";
+import { HowItWorks } from "./HowItWorks";
+import { TermsTab } from "./TermsTab";
 
 export const dynamic = "force-dynamic";
 
 /** The steps built so far (the workflow grows slice by slice). */
-const BUILT: Tab[] = ["overview", "protocol", "criteria", "public", "candidates", "assessment", "partners", "counts", "partner-assessment", "report"];
+const BUILT: Tab[] = ["overview", "terms", "protocol", "criteria", "public", "candidates", "assessment", "partners", "counts", "partner-assessment", "report"];
 
 export default async function StudyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; msg?: string; error?: string; new?: string; run?: string; p?: string }> }) {
   await requirePresenter();
@@ -132,6 +134,21 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
               <p className="small muted">This step arrives in the next release of the workflow.</p>
             )}
           </section>
+          {l.issues.length > 0 && l.items.length + l.pending.length > 0 && (
+            <section className="card" data-testid="fz-open">
+              <h2>Still open</h2>
+              <ul className="fz-open">
+                {[...l.issues].sort((a, b) => (a.level === b.level ? 0 : a.level === "blocker" ? -1 : 1)).map((i, n) => (
+                  <li key={n} className={i.level === "blocker" ? "fz-open-block" : "fz-open-check"}>
+                    <span className="fz-open-tag">{i.level === "blocker" ? "To settle" : "Worth a look"}</span> {i.text}{" "}
+                    <Link className="small" href={`/feasibility/${s.id}?tab=${/Protocol tab/.test(i.text) ? "protocol" : "criteria"}${i.itemId ? `#item-${i.itemId}` : ""}`}>
+                      Open
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="card">
             <h2>The study</h2>
             <dl className="fz-facts">
@@ -162,6 +179,7 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
               </div>
             </dl>
           </section>
+          <HowItWorks studyId={s.id} steps={steps} version={s.withPartners ? 2 : 1} open={!l.items.length && !l.pending.length} />
           {logs.length > 0 && (
             <section className="card" data-testid="fz-log">
               <h2>Recent activity</h2>
@@ -177,6 +195,7 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
           )}
         </>
       )}
+      {tab === "terms" && <TermsTab />}
       {tab === "protocol" && <ProtocolTab l={l} types={studyTypeDefs()} aiOn={aiConfigured()} readonly={readonly} />}
       {tab === "criteria" && <CriteriaTab l={l} biomarkerWords={terms.biomarker_words} readonly={readonly} prefill={q.new?.slice(0, 500)} />}
       {tab === "public" && (

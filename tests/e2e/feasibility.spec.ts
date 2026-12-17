@@ -19,16 +19,16 @@ async function newStudy(page: Page, title: string, customer = "E2E Fictional Pha
 /** A study with the fixture's criteria accepted and its suggested study types saved. */
 async function studyWithCriteria(page: Page, title: string, customer?: string): Promise<string> {
   await newStudy(page, title, customer);
+  await page.getByTestId("fz-ai-yes").click();
+  await expect(page.getByTestId("fz-msg")).toContainText("allows AI reading");
   await page.getByTestId("fz-protocol-text").fill(FX.protocol);
-  await page.getByLabel("Yes, the customer allows it").check();
   await page.getByTestId("fz-save-protocol").click();
-  await expect(page.getByTestId("fz-msg")).toHaveText("Saved.");
+  await expect(page.getByTestId("fz-msg")).toContainText("Saved.");
   await page.getByTestId("fz-read").click();
   await expect(page.getByTestId("fz-msg")).toContainText("items proposed");
-  await page.getByTestId("fz-save-protocol").click();
-  await expect(page.getByTestId("fz-msg")).toHaveText("Saved.");
+  // Accepting all also confirms the study types the reading suggested
   await page.getByTestId("fz-accept-all").click();
-  await expect(page.getByTestId("fz-msg")).toContainText("items accepted");
+  await expect(page.getByTestId("fz-msg")).toContainText("Study type set as the reading suggested");
   return page.url().split("?")[0];
 }
 
@@ -36,11 +36,8 @@ async function studyWithCriteria(page: Page, title: string, customer?: string): 
 async function v1Ready(page: Page, title: string, customer?: string): Promise<string> {
   const base = await studyWithCriteria(page, title, customer);
   await page.goto(`${base}?tab=criteria`);
-  const trial = page.getByTestId("fz-item").filter({ hasText: "In an interventional trial" });
-  await trial.locator("summary", { hasText: "Edit" }).click();
-  await trial.getByLabel(/Open decision/).fill("");
-  await trial.getByTestId("fz-item-save").click();
-  await expect(page.getByTestId("fz-msg")).toHaveText("Item saved.");
+  await page.getByTestId("fz-item").filter({ hasText: "In an interventional trial" }).getByTestId("fz-settle").click();
+  await expect(page.getByTestId("fz-msg")).toHaveText("Decision settled.");
   for (let left = 3; left > 0; left--) {
     await page.getByTestId("fz-codes-checked").first().click();
     await expect(page.getByTestId("fz-codes-checked")).toHaveCount(left - 1);
@@ -66,15 +63,17 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-version")).toHaveText(/Version 1/);
     await expect(page.getByTestId("fz-status")).toHaveText("Draft");
 
-    // Without the customer's permission, nothing is sent to the AI service
+    // Without the customer's permission, nothing is sent to the AI service (and no PDF upload)
     await page.getByTestId("fz-protocol-text").fill(FX.protocol);
     await page.getByTestId("fz-save-protocol").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("answer whether the customer allows AI reading");
     await expect(page.getByTestId("fz-ai-not-allowed")).toBeVisible();
     await expect(page.getByTestId("fz-read")).toHaveCount(0);
+    await expect(page.getByTestId("fz-upload")).toHaveCount(0);
 
-    await page.getByLabel("Yes, the customer allows it").check();
-    await page.getByTestId("fz-save-protocol").click();
-    await expect(page.getByTestId("fz-msg")).toHaveText("Saved.");
+    await page.getByTestId("fz-ai-yes").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("Recorded: the customer allows AI reading.");
+    await expect(page.getByTestId("fz-ai-yes")).toHaveAttribute("aria-pressed", "true");
     await page.getByTestId("fz-read").click();
 
     // 13 suggestions: the one whose quote is not in the protocol is dropped by the hub's check
@@ -101,25 +100,33 @@ test.describe("feasibility workflow", () => {
     // The dropped covariate's sentence is now listed as not covered by any item
     await expect(page.getByTestId("fz-uncovered")).toContainText("ECOG performance status");
 
-    // Criteria: the open decision and the study type block; saving the suggested types settles one
+    // Accepting all set the suggested study types; the open decision still blocks
+    await expect(page.getByTestId("fz-msg")).toContainText("Study type set as the reading suggested");
     await page.getByTestId("fz-step-criteria").click();
     await expect(page.getByTestId("fz-item")).toHaveCount(11);
-    await expect(page.getByTestId("fz-blockers")).toContainText("Choose the study type");
+    await expect(page.getByTestId("fz-blockers")).not.toContainText("Choose the study type");
     await expect(page.getByTestId("fz-blockers")).toContainText("has an open decision");
     await expect(page.getByTestId("fz-group-inclusion")).toContainText("Public data can check: names the condition");
     await expect(page.getByTestId("fz-group-arm")).toContainText("Public data cannot check this");
 
+    // Overview lists what is still open, the blocker first
+    await page.getByTestId("fz-step-overview").click();
+    await expect(page.getByTestId("fz-open").locator("li").first()).toContainText("To settle");
     await page.getByTestId("fz-step-protocol").click();
-    await page.getByTestId("fz-save-protocol").click();
+    await page.getByTestId("fz-save-types").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("Study type saved.");
     await page.getByTestId("fz-step-criteria").click();
-    await expect(page.getByTestId("fz-blockers")).not.toContainText("Choose the study type");
+    // Each group says what it means; codes can be looked up at their source
+    await expect(page.getByTestId("fz-group-exclusion").getByTestId("fz-kind-help")).toContainText("removed");
+    await expect(page.getByTestId("fz-code-look").first()).toHaveAttribute("href", "https://icd.who.int/browse10/2019/en#/C34");
 
-    // Settle the decision by editing the item
+    // Settle the decision in one step; how it was settled goes to the notes
     const trial = page.getByTestId("fz-item").filter({ hasText: "In an interventional trial" });
-    await trial.locator("summary", { hasText: "Edit" }).click();
-    await trial.getByLabel(/Open decision/).fill("");
-    await trial.getByTestId("fz-item-save").click();
+    await trial.getByLabel("How it was settled").fill("Customer: use the trial registry flag");
+    await trial.getByTestId("fz-settle").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("Decision settled.");
     await expect(page.getByTestId("fz-ready")).toContainText("The criteria are ready");
+    await expect(page.getByTestId("fz-item").filter({ hasText: "In an interventional trial" })).toContainText("Customer: use the trial registry flag");
 
     // A code with a wrong format is refused in words
     const add = page.getByTestId("fz-add");
@@ -187,12 +194,16 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-limits")).toContainText("nothing here counts patients");
     await page.getByLabel(/Feasible to pursue/).check();
     await page.getByLabel(/^Rationale/).fill("Two sources name the condition in Germany; a quote follows.");
-    await page.getByLabel(/^Next steps/).fill("Ask the holders for counts | BC Platforms | January 2027");
+    await page.getByLabel("Next step 1: action").fill("Ask the holders for counts");
+    await page.getByLabel("Next step 1: owner").fill("BC Platforms");
+    await page.getByLabel("Next step 1: date").fill("January 2027");
     await page.getByTestId("fz-save-assessment").click();
     await expect(page.getByTestId("fz-error")).toContainText("Pricing");
-    await page.getByLabel(/Feasible to pursue/).check();
+    // The refused text is kept in the form: fix the one sentence and save again
+    await expect(page.getByLabel(/^Rationale/)).toHaveValue(/a quote follows/);
+    await expect(page.getByLabel("Next step 1: owner")).toHaveValue("BC Platforms");
+    await expect(page.getByLabel(/Feasible to pursue/)).toBeChecked();
     await page.getByLabel(/^Rationale/).fill("Two sources name the condition in Germany; counts need the partners.");
-    await page.getByLabel(/^Next steps/).fill("Ask the holders for counts | BC Platforms | January 2027");
     await page.getByTestId("fz-save-assessment").click();
     await expect(page.getByTestId("fz-msg")).toHaveText("Assessment saved.");
     await page.getByTestId("fz-step-overview").click();
@@ -232,7 +243,9 @@ test.describe("feasibility workflow", () => {
     await page.getByTestId("fz-step-assessment").click();
     await page.getByLabel(/Feasible to pursue/).check();
     await page.getByLabel(/^Rationale/).fill("Sources name the condition in Germany and France; counts need the partners.");
-    await page.getByLabel(/^Next steps/).fill("Ask the holders for counts | BC Platforms | January 2027");
+    await page.getByLabel("Next step 1: action").fill("Ask the holders for counts");
+    await page.getByLabel("Next step 1: owner").fill("BC Platforms");
+    await page.getByLabel("Next step 1: date").fill("January 2027");
     await page.getByTestId("fz-save-assessment").click();
     await expect(page.getByTestId("fz-msg")).toHaveText("Assessment saved.");
 
@@ -384,10 +397,13 @@ test.describe("feasibility workflow", () => {
     await page.goto(`${base}?tab=partner-assessment`);
     await expect(page.getByTestId("fz-pooled")).toContainText("Final cohort");
     await expect(page.getByTestId("fz-precision")).toContainText("135 events");
+    await expect(page.getByTestId("fz-plain").first()).toContainText("lowers the risk of the outcome");
     await expect(page.getByTestId("fz-partner-limits")).toContainText("No ethics approval route");
     await page.getByLabel("Feasible with conditions").check();
     await page.getByLabel(/^Rationale/).fill("One partner holds 240 patients after all criteria; the comparison is underpowered for small effects.");
-    await page.getByLabel(/^Next steps/).fill("Scope a full study with Partner A | BC Platforms | February 2027");
+    await page.getByLabel("Next step 1: action").fill("Scope a full study with Partner A");
+    await page.getByLabel("Next step 1: owner").fill("BC Platforms");
+    await page.getByLabel("Next step 1: date").fill("February 2027");
     await page.getByTestId("fz-save-partner-assessment").click();
     await expect(page.getByTestId("fz-msg")).toHaveText("Assessment saved.");
 

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { feasibilityTerms, loadStudy, logStudy, teamCodeList, type Proposal, type StoredReading } from "@/lib/feasibility";
-import { STUDY_TYPES, parseCodeLines, type StudyType } from "@/lib/feasibility-model";
+import { STUDY_TYPES, nextStepsFromRows, parseCodeLines, type StudyType } from "@/lib/feasibility-model";
 import { freezeItems, packMetrics, parseCountCell, parsePasted, type Metric } from "@/lib/feasibility-partner-model";
 import { FIT_ITEMS, FIT_RATINGS, candidateFromInstitution, candidateFromRecord, type PublicSnapshot } from "@/lib/feasibility-public-model";
 import { runPublicSearch } from "@/lib/feasibility-public";
@@ -21,6 +21,11 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const back = (id: string, tab: string, q = "") => `/feasibility/${id}?tab=${tab}${q ? `&${q}` : ""}`;
 const msg = (m: string) => `msg=${encodeURIComponent(m)}`;
 const err = (m: string) => `error=${encodeURIComponent(m)}`;
+/** Next steps from the row inputs (or, from older forms, "action | owner | date" lines). */
+const nextStepsOf = (f: FormData) =>
+  f.getAll("ns_action").length
+    ? nextStepsFromRows(f.getAll("ns_action").map(String), f.getAll("ns_owner").map(String), f.getAll("ns_date").map(String))
+    : parseNextSteps(str(f, "nextSteps"));
 
 /** Studies other than the fictional sample can be changed. */
 async function editable(id: string) {
@@ -63,8 +68,6 @@ export async function saveProtocol(f: FormData) {
   const id = str(f, "id");
   const s = await editable(id);
   const text = String(f.get("protocolText") ?? "").replace(/\r\n/g, "\n").slice(0, 400_000);
-  const types = f.getAll("studyTypes").map(String).filter((t): t is (typeof STUDY_TYPES)[number] => (STUDY_TYPES as readonly string[]).includes(t));
-  const ai = str(f, "aiAllowed");
   const reading = text !== s.protocolText ? rescope(s.reading as unknown as StoredReading | null, text) : (s.reading as unknown as StoredReading | null);
   await db.feasibilityStudy.update({
     where: { id },
@@ -72,14 +75,36 @@ export async function saveProtocol(f: FormData) {
       protocolRef: str(f, "protocolRef").slice(0, 200),
       protocolText: text,
       ...(text !== s.protocolText && !s.protocolText ? { protocolSource: "paste" } : {}),
-      studyTypes: types,
-      aiAllowed: ai === "yes" ? true : ai === "no" ? false : null,
       reading: (reading ?? undefined) as object | undefined,
     },
   });
-  await logStudy(id, by, "protocol saved", `${text.length} characters; types ${types.join(", ") || "none"}; AI ${ai || "not answered"}`);
+  await logStudy(id, by, "protocol saved", `${text.length} characters`);
   revalidatePath(`/feasibility/${id}`);
-  redirect(back(id, "protocol", msg("Saved.")));
+  const next = s.aiAllowed === true ? " Next: read it with Claude (step 3)." : s.aiAllowed === null ? " Next: answer whether the customer allows AI reading (step 1)." : " Next: add the items by hand on the Criteria step.";
+  redirect(back(id, "protocol", msg(`Saved.${text.trim().length >= 40 ? next : ""}`)));
+}
+
+/** The customer's answer on sending the protocol to the AI service, recorded on its own. */
+export async function saveAiPermission(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const ai = str(f, "aiAllowed");
+  await db.feasibilityStudy.update({ where: { id }, data: { aiAllowed: ai === "yes" ? true : ai === "no" ? false : null } });
+  await logStudy(id, by, "AI reading permission recorded", ai || "not checked yet");
+  revalidatePath(`/feasibility/${id}`);
+  redirect(back(id, "protocol", msg(ai === "yes" ? "Recorded: the customer allows AI reading." : ai === "no" ? "Recorded: no AI reading. Add the items by hand on the Criteria step." : "Recorded: not checked yet.")));
+}
+
+export async function saveStudyTypes(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const types = f.getAll("studyTypes").map(String).filter((t): t is (typeof STUDY_TYPES)[number] => (STUDY_TYPES as readonly string[]).includes(t));
+  await db.feasibilityStudy.update({ where: { id }, data: { studyTypes: types } });
+  await logStudy(id, by, "study type saved", types.join(", ") || "none");
+  revalidatePath(`/feasibility/${id}`);
+  redirect(`${back(id, "protocol", msg(types.length ? "Study type saved." : "No study type chosen: the criteria cannot be ready without one."))}#fz-types`);
 }
 
 export async function uploadProtocolPdf(f: FormData) {
@@ -194,7 +219,18 @@ export async function decideProposal(f: FormData) {
   if (decision === "accept-all") {
     const n = await acceptProposals(id, by, "all");
     await logStudy(id, by, "accepted all proposed items", String(n));
-    redirect(back(id, "protocol", msg(`${n} items accepted. Check them on the Criteria tab.`)));
+    // With no study type chosen yet, the reading's suggestion is applied (and said so); it can be changed below.
+    const st = await db.feasibilityStudy.findUniqueOrThrow({ where: { id }, select: { studyTypes: true, reading: true } });
+    const suggested = ((st.reading as unknown as StoredReading | null)?.studyTypes ?? []).filter((t): t is StudyType => (STUDY_TYPES as readonly string[]).includes(t));
+    let typed = "";
+    if (!st.studyTypes.length && suggested.length) {
+      await db.feasibilityStudy.update({ where: { id }, data: { studyTypes: suggested } });
+      await logStudy(id, by, "study type saved", `${suggested.join(", ")} (as the reading suggested)`);
+      const labels = feasibilityTerms().study_types.filter((t) => suggested.includes(t.id)).map((t) => t.label);
+      typed = ` Study type set as the reading suggested: ${labels.join("; ")} (change it below if needed).`;
+    }
+    revalidatePath(`/feasibility/${id}`);
+    redirect(back(id, "protocol", msg(`${n} items accepted.${typed} Next: check them on the Criteria step.`)));
   }
   if (decision === "accept") {
     await acceptProposals(id, by, [key]);
@@ -393,13 +429,13 @@ export async function savePublicAssessment(f: FormData) {
   await editable(id);
   const verdict = str(f, "verdict");
   if (!["enough", "partners", "not-feasible"].includes(verdict)) redirect(back(id, "assessment", err("Choose the verdict.")));
-  const a = { verdict, rationale: str(f, "rationale").slice(0, 4000), approach: str(f, "approach").slice(0, 2000), limits: str(f, "limits").slice(0, 4000), nextSteps: parseNextSteps(str(f, "nextSteps")) };
+  const a = { verdict, rationale: str(f, "rationale").slice(0, 4000), approach: str(f, "approach").slice(0, 2000), limits: str(f, "limits").slice(0, 4000), nextSteps: nextStepsOf(f) };
   if (!a.rationale) redirect(back(id, "assessment", err("Write the rationale: why this verdict.")));
   const bad = a.nextSteps.findIndex((s) => !s.action || !s.owner || !s.date);
-  if (bad >= 0) redirect(back(id, "assessment", err(`Next step ${bad + 1} needs action | owner | date.`)));
+  if (bad >= 0) redirect(back(id, "assessment", err(`Next step ${bad + 1}: fill in the action, the owner and the date (or clear the row). Your text is kept below.`)));
   const study = await db.feasibilityStudy.findUniqueOrThrow({ where: { id }, select: { accountId: true } });
   const issues = await lintPublicAssessment(a, study.accountId);
-  if (issues.length) redirect(back(id, "assessment", err(`Not saved: ${issues.slice(0, 3).join(" · ")}`)));
+  if (issues.length) redirect(back(id, "assessment", err(`Not saved: ${issues.slice(0, 3).join(" · ")}. Your text is kept below: change it and save again.`)));
   await db.feasibilityStudy.update({ where: { id }, data: { publicAssessment: { ...a, by, at: new Date().toISOString() } } });
   await logStudy(id, by, "public assessment saved", verdict);
   revalidatePath(`/feasibility/${id}`);
@@ -420,6 +456,22 @@ export async function confirmCodes(f: FormData) {
   }
   revalidatePath(`/feasibility/${id}`);
   redirect(`${back(id, "criteria", msg("Codes marked as checked."))}#item-${str(f, "itemId")}`);
+}
+
+/** Settle an item's open decision in one step; how it was settled is kept in the internal notes. */
+export async function settleDecision(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const it = await db.feasibilityItem.findFirst({ where: { id: str(f, "itemId"), studyId: id } });
+  if (it && it.decision) {
+    const how = str(f, "how").slice(0, 500);
+    const line = `Settled by ${by} on ${new Date().toISOString().slice(0, 10)}: ${it.decision}${how ? ` → ${how}` : ""}`;
+    await db.feasibilityItem.update({ where: { id: it.id }, data: { decision: "", notes: (it.notes ? `${it.notes}\n${line}` : line).slice(0, 2000), confirmedBy: by, confirmedAt: new Date() } });
+    await logStudy(id, by, "decision settled", `${it.wording}${how ? `: ${how}` : ""}`);
+  }
+  revalidatePath(`/feasibility/${id}`);
+  redirect(`${back(id, "criteria", msg("Decision settled."))}#item-${str(f, "itemId")}`);
 }
 
 export async function issueReport(f: FormData) {
@@ -644,13 +696,13 @@ export async function savePartnerAssessment(f: FormData) {
   if (open) redirect(back(id, "partner-assessment", err(`${open} partner${open === 1 ? " is" : "s are"} still not answered: mark each received, declined or excluded (with a reason) first.`)));
   const verdict = str(f, "verdict");
   if (!["feasible", "conditions", "not-feasible"].includes(verdict)) redirect(back(id, "partner-assessment", err("Choose the verdict.")));
-  const a = { verdict, rationale: str(f, "rationale").slice(0, 4000), approach: str(f, "approach").slice(0, 2000), limits: str(f, "limits").slice(0, 4000), nextSteps: parseNextSteps(str(f, "nextSteps")) };
+  const a = { verdict, rationale: str(f, "rationale").slice(0, 4000), approach: str(f, "approach").slice(0, 2000), limits: str(f, "limits").slice(0, 4000), nextSteps: nextStepsOf(f) };
   if (!a.rationale) redirect(back(id, "partner-assessment", err("Write the rationale: why this verdict.")));
   const badStep = a.nextSteps.findIndex((s) => !s.action || !s.owner || !s.date);
-  if (badStep >= 0) redirect(back(id, "partner-assessment", err(`Next step ${badStep + 1} needs action | owner | date.`)));
+  if (badStep >= 0) redirect(back(id, "partner-assessment", err(`Next step ${badStep + 1}: fill in the action, the owner and the date (or clear the row). Your text is kept below.`)));
   const study = await db.feasibilityStudy.findUniqueOrThrow({ where: { id }, select: { accountId: true } });
   const issues = await lintPublicAssessment(a, study.accountId);
-  if (issues.length) redirect(back(id, "partner-assessment", err(`Not saved: ${issues.slice(0, 3).join(" · ")}`)));
+  if (issues.length) redirect(back(id, "partner-assessment", err(`Not saved: ${issues.slice(0, 3).join(" · ")}. Your text is kept below: change it and save again.`)));
   await db.feasibilityStudy.update({ where: { id }, data: { partnerAssessment: { ...a, by, at: new Date().toISOString() } } });
   await logStudy(id, by, "partner assessment saved", verdict);
   revalidatePath(`/feasibility/${id}`);

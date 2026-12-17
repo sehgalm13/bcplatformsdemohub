@@ -1,4 +1,5 @@
 import { BusyButton } from "@/components/feasibility/BusyButton";
+import { T } from "@/components/feasibility/Term";
 import { changeCount, runChanges, type PublicSnapshot } from "@/lib/feasibility-public-model";
 import { COUNTRY_GROUPS } from "@/lib/site-intel-model";
 import { keepCandidates, runPublic, saveSearchScope } from "../actions";
@@ -25,6 +26,9 @@ export function PublicTab({
   const weak = snap?.rwd.records.filter((r) => !r.strong) ?? [];
   return (
     <>
+      <p className="fz-intro small muted">
+        <T>{"One run searches the four clinical trial registries and every public data catalogue for the study's condition in its countries. Each run is kept as a dated snapshot. Tick the data sources and institutions worth approaching to keep them as candidates."}</T>
+      </p>
       <section className="card" data-testid="fz-scope">
         <h2>What to search</h2>
         <form action={saveSearchScope} className="fz-form">

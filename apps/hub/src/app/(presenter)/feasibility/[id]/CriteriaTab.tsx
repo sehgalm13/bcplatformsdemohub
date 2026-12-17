@@ -1,13 +1,16 @@
 import Link from "next/link";
 import type { LoadedStudy } from "@/lib/feasibility";
-import { DOMAIN_LABEL, FACET_LABEL, KIND_LABEL, KIND_ORDER, codeLines, itemFacet, valuesText, type StudyItem } from "@/lib/feasibility-model";
+import { KeepDraft } from "@/components/feasibility/KeepDraft";
+import { T } from "@/components/feasibility/Term";
+import { DOMAIN_LABEL, FACET_LABEL, KIND_HELP, KIND_LABEL, KIND_ORDER, codeLines, codeLookupUrl, itemFacet, valuesText, type StudyItem } from "@/lib/feasibility-model";
 import { ITEM_DOMAINS, ITEM_KINDS } from "@/lib/protocol-check";
-import { confirmCodes, deleteItem, moveItem, saveItem } from "../actions";
+import { confirmCodes, deleteItem, moveItem, saveItem, settleDecision } from "../actions";
 
-function ItemForm({ studyId, item, readonly, prefill }: { studyId: string; item?: StudyItem; readonly: boolean; prefill?: string }) {
+function ItemForm({ studyId, item, readonly, prefill, formId }: { studyId: string; item?: StudyItem; readonly: boolean; prefill?: string; formId?: string }) {
   const v = item?.values ?? {};
   return (
-    <form action={saveItem} className="fz-form fz-item-form">
+    <form action={saveItem} className="fz-form fz-item-form" id={formId}>
+      {formId && <KeepDraft formId={formId} />}
       <input type="hidden" name="id" value={studyId} />
       {item && <input type="hidden" name="itemId" value={item.id} />}
       {!item && prefill && <input type="hidden" name="quote" value={prefill} />}
@@ -67,17 +70,17 @@ function ItemForm({ studyId, item, readonly, prefill }: { studyId: string; item?
       </div>
       <div className="fz-row">
         <label>
-          Codes <span className="muted small">one system per line, e.g. &quot;ICD-10: C34&quot;</span>
+          Codes <span className="muted small">one system per line, e.g. &quot;ICD-10: C34&quot; or &quot;ATC: L01EB02, L01EB04&quot;</span>
           <textarea name="codes" rows={2} defaultValue={codeLines(item?.codes ?? [])} disabled={readonly} />
         </label>
         <label>
-          Window <span className="muted small">relative to the index date</span>
+          Window <span className="muted small">time around the index date, e.g. within 90 days before</span>
           <input name="window" defaultValue={item?.window ?? ""} maxLength={300} placeholder="e.g. within 90 days before index" disabled={readonly} />
         </label>
       </div>
       <div className="fz-row">
         <label>
-          Open decision <span className="muted small">(clear it once settled)</span>
+          Open decision <span className="muted small">(a point the protocol leaves unclear; clear it once settled)</span>
           <input name="decision" defaultValue={item?.decision ?? ""} maxLength={500} disabled={readonly} />
         </label>
         <label>
@@ -124,7 +127,7 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill }: { l: Loade
           </details>
         )}
         <p className="small muted">
-          The order of inclusion and exclusion items is the attrition order partners count in (Version 2). Each item says whether public catalogue metadata can check it (Version 1).
+          <T>{"The order of inclusion and exclusion items is the attrition order partners count in (Version 2). Each item says whether public catalogue metadata can check it (Version 1)."}</T>
         </p>
       </section>
 
@@ -136,6 +139,10 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill }: { l: Loade
             <h2>
               {KIND_LABEL[kind]} <span className="muted small">{items.length}</span>
             </h2>
+            <p className="small muted fz-kind-help" data-testid="fz-kind-help">
+              <T>{KIND_HELP[kind]}</T>
+              {!readonly && items.length > 1 && (kind === "inclusion" || kind === "exclusion") && " Use ↑ and ↓ to change the order."}
+            </p>
             <ol className="fz-items">
               {items.map((it, n) => {
                 const facet = itemFacet(it, biomarkerWords);
@@ -146,7 +153,9 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill }: { l: Loade
                         <strong>{it.wording}</strong>
                       </p>
                       <p className="fz-item-tags small">
-                        <span className="fz-domain">{DOMAIN_LABEL[it.domain]}</span>
+                        <span className="fz-domain" title="Domain: the kind of data this item needs">
+                          {DOMAIN_LABEL[it.domain]}
+                        </span>
                         {it.arm && <span className="fz-domain">Arm: {it.arm}</span>}
                         <span className={`fz-origin fz-origin-${it.origin}`}>{it.origin === "ai" ? "From the AI reading, confirmed" : "Added by hand"}</span>
                         <span className={`fz-facet ${facet ? "" : "fz-facet-none"}`} title="What public catalogue metadata can check (Version 1)">
@@ -164,6 +173,14 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill }: { l: Loade
                           {it.codes.map((c) => (
                             <span key={c.system + c.code} className={`fz-code fz-code-${c.problem ? "bad" : c.origin}`}>
                               {c.system} {c.code} {c.problem ? `· ${c.problem}` : c.origin === "team" ? "· team list" : c.origin === "ai" ? "· AI-suggested, check" : ""}
+                              {codeLookupUrl(c.system, c.code) && (
+                                <>
+                                  {" "}
+                                  <a href={codeLookupUrl(c.system, c.code)!} target="_blank" rel="noreferrer noopener" className="fz-code-look" data-testid="fz-code-look" aria-label={`Look up ${c.system} ${c.code} (opens a new tab)`}>
+                                    look up ↗
+                                  </a>
+                                </>
+                              )}
                             </span>
                           ))}
                         </p>
@@ -175,11 +192,25 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill }: { l: Loade
                           <button type="submit" className="secondary" data-testid="fz-codes-checked">
                             Codes checked
                           </button>
-                          <span className="small muted">after checking the AI-suggested codes against the code system</span>
+                          <span className="small muted">once you have looked each AI-suggested code up (&ldquo;look up&rdquo; opens the code system&apos;s own page)</span>
                         </form>
                       )}
                       {it.quote && <blockquote className="fz-quote small">“{it.quote}”</blockquote>}
-                      {it.decision && <p className="small issue-warning">To decide: {it.decision}</p>}
+                      {it.decision && (
+                        <div className="fz-decision" data-testid="fz-decision">
+                          <p className="small issue-warning">To decide: {it.decision}</p>
+                          {!readonly && (
+                            <form action={settleDecision} className="fz-inline">
+                              <input type="hidden" name="id" value={s.id} />
+                              <input type="hidden" name="itemId" value={it.id} />
+                              <input name="how" maxLength={500} placeholder="How it was settled (optional, kept in the notes)" aria-label="How it was settled" />
+                              <button type="submit" className="secondary" data-testid="fz-settle">
+                                Mark as settled
+                              </button>
+                            </form>
+                          )}
+                        </div>
+                      )}
                       {it.notes && <p className="small muted">Note: {it.notes}</p>}
                       {!readonly && (
                         <details className="fz-edit">
@@ -225,7 +256,7 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill }: { l: Loade
         <section className="card" id="add" data-testid="fz-add">
           <h2>Add an item</h2>
           {prefill && <p className="small muted">From the protocol: “{prefill}”. Shorten the wording; the protocol&apos;s words are kept as its quote.</p>}
-          <ItemForm studyId={s.id} readonly={readonly} prefill={prefill} />
+          <ItemForm studyId={s.id} readonly={readonly} prefill={prefill} formId="fz-add-form" />
         </section>
       )}
     </>

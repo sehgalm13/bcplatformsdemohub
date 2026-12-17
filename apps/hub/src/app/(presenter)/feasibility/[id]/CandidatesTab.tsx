@@ -1,9 +1,16 @@
 import Link from "next/link";
 import type { StudyItem } from "@/lib/feasibility-model";
-import { FIT_ITEMS, FIT_RATINGS, coverageMatrix, fitHints, type CandidateData } from "@/lib/feasibility-public-model";
+import { T } from "@/components/feasibility/Term";
+import { FIT_HELP, FIT_ITEMS, FIT_RATINGS, coverageMatrix, fitHints, type CandidateData } from "@/lib/feasibility-public-model";
 import { rateCandidate, removeCandidate } from "../actions";
 
 const STATE_TEXT = { declared: "Declared", "declared-no": "Declared as not", "not-stated": "Not stated", "not-checkable": "Not checkable" } as const;
+const STATE_HELP = {
+  declared: "the catalogue entry says the source has it",
+  "declared-no": "the entry says it does not",
+  "not-stated": "the entry is silent (never read as a yes)",
+  "not-checkable": "catalogues do not describe this; only partner counts can tell",
+} as const;
 const RATING_TEXT = { yes: "Yes", partly: "Partly", no: "No", unknown: "Unknown" } as const;
 
 export function CandidatesTab({
@@ -30,12 +37,19 @@ export function CandidatesTab({
     );
   return (
     <>
+      <p className="fz-intro small muted">
+        <T>{"Check what each candidate source declares about the criteria, then rate how fit for purpose it looks. Ratings start from the catalogue and are yours to change."}</T>
+      </p>
       <section className="card" data-testid="fz-matrix">
         <h2>Coverage of the criteria, as the catalogues declare it</h2>
-        <p className="small muted">
-          Each cell says what the source&apos;s own catalogue entry states. &quot;Not stated&quot; means the catalogue is silent: it is never read as a yes. Sizes are whole sources, not
-          eligible patients.
-        </p>
+        <p className="small muted">Each cell says what the source&apos;s own catalogue entry states. Sizes are whole sources, not eligible patients.</p>
+        <ul className="fz-legend" data-testid="fz-legend">
+          {(Object.keys(STATE_TEXT) as (keyof typeof STATE_TEXT)[]).map((k) => (
+            <li key={k}>
+              <span className={`fz-cell-chip fz-cell-${k}`}>{STATE_TEXT[k]}</span> {STATE_HELP[k]}
+            </li>
+          ))}
+        </ul>
         {mx.rows.length ? (
           <div className="table-scroll">
             <table className="fz-matrix">
@@ -78,6 +92,7 @@ export function CandidatesTab({
 
       {candidates.map((c) => {
         const hints = fitHints(c.data, mx, countries);
+        const meta = !!c.data.meta;
         return (
           <section key={c.id} id={`cand-${c.id}`} className="card fz-cand" data-testid="fz-candidate">
             <div className="fz-head">
@@ -98,21 +113,24 @@ export function CandidatesTab({
             </p>
             <details className="fz-fitbox" open={!Object.keys(c.fit).length}>
               <summary data-testid="fz-fit-summary">
-                Fit for purpose:{" "}
+                <T>Fit for purpose</T>:{" "}
                 {Object.keys(c.fit).length
                   ? FIT_ITEMS.map((f) => `${f.label} ${RATING_TEXT[(c.fit[f.id] ?? "unknown") as keyof typeof RATING_TEXT].toLowerCase()}`).join(" · ")
-                  : "not rated yet (suggestions from the catalogue below)"}
+                  : meta
+                    ? "not rated yet (suggestions from the catalogue below)"
+                    : "not rated yet"}
               </summary>
             <form action={rateCandidate} className="fz-form">
               <input type="hidden" name="id" value={studyId} />
               <input type="hidden" name="candidateId" value={c.id} />
+              {!meta && <p className="small muted" data-testid="fz-no-meta">An institution from the trial registries, not a described data source: no catalogue entry to suggest ratings from. Rate from what the team knows, or leave Unknown.</p>}
               <div className="table-scroll">
                 <table className="fz-fit">
                   <thead>
                     <tr>
                       <th scope="col">Fit for purpose</th>
                       <th scope="col">Rating</th>
-                      <th scope="col">From the catalogue</th>
+                      {meta && <th scope="col">From the catalogue</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -122,7 +140,11 @@ export function CandidatesTab({
                       return (
                         <tr key={f.id}>
                           <td>
-                            <span className="small muted">{f.group}:</span> {f.label}
+                            <span className="small muted">
+                              <T>{f.group}</T>:
+                            </span>{" "}
+                            {f.label}
+                            <span className="fz-fit-help small muted">{FIT_HELP[f.id]}</span>
                           </td>
                           <td>
                             <select name={`fit_${f.id}`} defaultValue={saved ?? h.rating} disabled={readonly} aria-label={`${f.label} for ${c.name}`}>
@@ -132,9 +154,9 @@ export function CandidatesTab({
                                 </option>
                               ))}
                             </select>
-                            {!saved && <span className="small muted"> suggested</span>}
+                            {!saved && meta && <span className="small muted"> suggested</span>}
                           </td>
-                          <td className="small">{h.why}</td>
+                          {meta && <td className="small">{h.why}</td>}
                         </tr>
                       );
                     })}

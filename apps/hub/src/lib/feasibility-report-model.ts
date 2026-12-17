@@ -27,7 +27,8 @@ export interface PartnerPart {
   packVersion: number;
   partners: { name: string; country: string; setting: string; dataModel: string; dataAsOf: string; status: string; reason: string; governance: { step: string; duration: string }[]; fit: { label: string; rating: string }[] }[];
   pooled: { names: string[]; rows: { label: string; perPartner: string[]; pooled: string }[] };
-  precision: { title: string; text: string; formula: string }[];
+  /** `plain` (the same in plain words) is absent from reports issued before it existed. */
+  precision: { title: string; text: string; formula: string; plain?: string }[];
   limits: string[];
 }
 

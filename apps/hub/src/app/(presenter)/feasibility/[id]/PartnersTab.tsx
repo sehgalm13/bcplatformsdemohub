@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { T } from "@/components/feasibility/Term";
 import type { PartnerData } from "@/lib/feasibility-partners";
 import { attachPartner, createPack, detachPartner, updateRequest } from "../actions";
 
@@ -11,6 +12,9 @@ export function PartnersTab({ studyId, pd, criteriaReady, candidates, readonly }
   const suggest = candidates.filter((c) => !pd.shared.some((p) => p.name === c.name));
   return (
     <>
+      <p className="fz-intro small muted">
+        <T>{"Choose the data partners, freeze the criteria in a query pack and send it to each partner. Partners run it on their own data and return aggregate counts; track each request and its governance steps here."}</T>
+      </p>
       <section className="card" data-testid="fz-pack">
         <h2>Query pack</h2>
         {pd.current ? (

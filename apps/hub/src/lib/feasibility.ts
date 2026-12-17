@@ -1,5 +1,6 @@
 import "server-only";
 import { loadFeasibilityTerms, type FeasibilityTermsFile } from "@demo-hub/content";
+import type { GlossEntry } from "@/components/primary-use/Gloss";
 import { db } from "./db";
 import {
   nextStep,
@@ -20,6 +21,11 @@ export function feasibilityTerms(): FeasibilityTermsFile {
 }
 export function studyTypeDefs(): StudyTypeDef[] {
   return feasibilityTerms().study_types as StudyTypeDef[];
+}
+/** The feasibility glossary as Gloss entries (terms explained in place). */
+let gloss: (GlossEntry & { group: string })[] | null = null;
+export function fzGlossary(): (GlossEntry & { group: string })[] {
+  return (gloss ??= feasibilityTerms().glossary.map((g) => ({ term: g.term, match: g.match, tip: g.text, group: g.group })));
 }
 export function teamCodeList(): TeamCodes {
   return teamCodes(feasibilityTerms().conditions.flatMap((c) => c.codes));

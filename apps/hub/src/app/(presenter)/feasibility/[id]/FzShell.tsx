@@ -81,6 +81,9 @@ export function FzShell({
           </nav>
           <p className="si-side-label">Study</p>
           <nav className="si-views">
+            <Link href={`/feasibility/${id}?tab=terms`} aria-current={current === "terms" ? "page" : undefined} data-testid="fz-step-terms">
+              Terms explained
+            </Link>
             <Link href="/feasibility">All studies</Link>
           </nav>
         </aside>

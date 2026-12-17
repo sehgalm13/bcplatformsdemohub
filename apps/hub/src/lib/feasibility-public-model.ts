@@ -267,13 +267,24 @@ export const FIT_ITEMS = [
   { id: "provenance", group: "Reliability", label: "Holder and provenance named" },
 ] as const;
 export type FitItemId = (typeof FIT_ITEMS)[number]["id"];
+/** The question each fit item asks, in plain words (shown next to the rating). */
+export const FIT_HELP: Record<FitItemId, string> = {
+  condition: "Does it hold patients with the study's condition?",
+  countries: "Does it cover the countries the study needs?",
+  variables: "Does it declare the data the criteria need (biomarkers, linkage, data model)?",
+  size: "Is it large enough? A declared size is the whole source, not the eligible patients.",
+  dataModel: "Is its data in a common data model such as OMOP, so a standard query can run?",
+  currency: "Does its data cover the study period, and is it still updated?",
+  provenance: "Are the holder and the origin of the data named?",
+};
+export const NO_META_HINT = "An institution, not a described data source: rate from what the team knows.";
 
 /** A hint per fit item from the source's metadata: a suggested rating and why. Unknown when the metadata is silent. */
 export function fitHints(data: CandidateData, matrix: { columns: MatrixColumn[] }, countries: string[]): Record<FitItemId, { rating: FitRating; why: string }> {
   const m = data.meta;
   const unknown = (why: string) => ({ rating: "unknown" as const, why });
   if (!m) {
-    const all = Object.fromEntries(FIT_ITEMS.map((f) => [f.id, unknown("An institution, not a described data source: rate from what the team knows.")]));
+    const all = Object.fromEntries(FIT_ITEMS.map((f) => [f.id, unknown(NO_META_HINT)]));
     return all as Record<FitItemId, { rating: FitRating; why: string }>;
   }
   const cells = matrix.columns.map((c) => ({ col: c, cell: coverageCell(c.facet, m, { countries, item: c.item }) }));

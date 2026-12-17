@@ -1,6 +1,21 @@
 import Link from "next/link";
 import type { PartnerData } from "@/lib/feasibility-partners";
 import { saveCounts } from "../actions";
+import { T } from "@/components/feasibility/Term";
+
+/** What each group of counts is for, in plain words. */
+const GROUP_HELP: Record<string, string> = {
+  Attrition: "Patients left after each criterion, in the attrition order of the query pack. Each number should be the same as or smaller than the one before.",
+  Cohort: "Patients who meet every criterion: the final cohort.",
+  Arms: "The final cohort split into the arms the study compares.",
+  "Index year": "The final cohort by the calendar year of the index date.",
+  "Age at index": "The final cohort by age band at the index date.",
+  "Follow-up": "How long patients are followed after the index date.",
+  "Outcome events": "Patients in whom each outcome happened during follow-up. Comparisons depend on the number of events.",
+  Completeness: "The share of the cohort with a value for each covariate, as a percentage.",
+  Biomarker: "Patients tested for the biomarker, and those meeting the criterion.",
+  "Person-time": "Total follow-up time in person-years, for rates.",
+};
 
 export function CountsTab({ studyId, pd, active, readonly }: { studyId: string; pd: PartnerData; active?: string; readonly: boolean }) {
   if (!pd.current)
@@ -27,7 +42,9 @@ export function CountsTab({ studyId, pd, active, readonly }: { studyId: string; 
         <h2>
           {row.sp.partner.name} <span className="muted small">pack v{pd.current.version}</span>
         </h2>
-        <p className="small muted">Aggregate counts only. Write &lt;10 for any count from 1 to 9 (an exact 1 to 9 is stored as &lt;10). Leave a box empty when the partner did not give it.</p>
+        <p className="small muted">
+          <T>{"Aggregate counts only. Write <10 for any count from 1 to 9 (an exact 1 to 9 is stored as <10). Leave a box empty when the partner did not give it; boxes marked optional are nice to have."}</T>
+        </p>
         {row.problems.length > 0 && (
           <ul className="issue-error fz-issues" data-testid="fz-count-problems">
             {row.problems.map((p, i) => (
@@ -62,6 +79,11 @@ export function CountsTab({ studyId, pd, active, readonly }: { studyId: string; 
           {groups.map((g) => (
             <fieldset key={g} className="fz-count-group">
               <legend>{g}</legend>
+              {GROUP_HELP[g] && (
+                <p className="small muted fz-group-help">
+                  <T>{GROUP_HELP[g]}</T>
+                </p>
+              )}
               <div className="fz-count-grid">
                 {pd.metrics
                   .filter((m) => m.group === g)
@@ -72,7 +94,7 @@ export function CountsTab({ studyId, pd, active, readonly }: { studyId: string; 
                       <label key={m.key} className={row.stale.has(m.key) ? "fz-stale-cell" : ""}>
                         <span>
                           {m.label}
-                          {m.required ? "" : <span className="muted small"> (if available)</span>}
+                          {m.required ? "" : <span className="muted small"> (optional)</span>}
                           {row.stale.has(m.key) && <span className="small issue-warning"> earlier criteria</span>}
                         </span>
                         <input name={`m_${m.key}`} defaultValue={v} inputMode="numeric" placeholder={m.kind === "percent" ? "%" : m.kind === "number" ? "number" : "count or <10"} disabled={readonly} aria-label={m.label} />

@@ -220,14 +220,14 @@ export function pooledTable(metrics: Metric[], partners: Map<string, CountValue>
 }
 
 /** Precision of the pooled cohort for the study's types, each line with its formula. */
-export function precisionLines(studyTypes: StudyType[], metrics: Metric[], pooled: PooledRow[]): { title: string; text: string; formula: string }[] {
+export function precisionLines(studyTypes: StudyType[], metrics: Metric[], pooled: PooledRow[]): { title: string; text: string; formula: string; plain: string }[] {
   const get = (key: string) => pooled.find((p) => p.metric.key === key);
   const cohort = get("cohort");
-  const out: { title: string; text: string; formula: string }[] = [];
+  const out: { title: string; text: string; formula: string; plain: string }[] = [];
   const atLeast = (r?: PooledRow) => (r && r.small ? "at least " : "");
   if (cohort && cohort.total > 0 && (studyTypes.includes("descriptive") || !studyTypes.length)) {
     const hw = proportionHalfWidth(cohort.total);
-    out.push({ title: "Descriptive", text: `With ${atLeast(cohort)}${cohort.total.toLocaleString("en-GB")} patients, a proportion is estimated to within ±${(hw * 100).toFixed(1)} percentage points (95% CI, widest case).`, formula: "Half-width = 1.96 × √(p(1−p)/n), p = 0.5" });
+    out.push({ title: "Descriptive", text: `With ${atLeast(cohort)}${cohort.total.toLocaleString("en-GB")} patients, a proportion is estimated to within ±${(hw * 100).toFixed(1)} percentage points (95% CI, widest case).`, formula: "Half-width = 1.96 × √(p(1−p)/n), p = 0.5", plain: `Any percentage reported for this cohort (for example the share of patients on a treatment) would be accurate to about ±${(hw * 100).toFixed(1)} percentage points.` });
   }
   if (studyTypes.includes("comparative")) {
     const evRows = pooled.filter((p) => p.metric.group === "Outcome events" && p.metric.key.split(":").length === 3);
@@ -245,6 +245,11 @@ export function precisionLines(studyTypes: StudyType[], metrics: Metric[], poole
           title: `Comparative: ${name}`,
           text: `${events.toLocaleString("en-GB")} events in the two arms detect a hazard ratio of ${d.below.toFixed(2)} or below (or ${d.above.toFixed(2)} or above) with 80% power at two-sided 5%. A hazard ratio of 0.70 needs ${eventsNeeded(0.7, 0.8, share).toLocaleString("en-GB")} events.`,
           formula: `Schoenfeld: D = (1.96 + 0.84)² / (q(1−q) × ln(HR)²), q = ${share.toFixed(2)} (the smaller arm's share)`,
+          plain: (() => {
+            const pct = Math.round((1 - d.below) * 100);
+            const need = eventsNeeded(0.7, 0.8, share);
+            return `If one arm lowers the risk of the outcome by about ${pct}% or more compared with the other, the study would have a good chance (80%) of showing it; smaller differences could be missed. Showing a 30% lower risk needs ${need.toLocaleString("en-GB")} events: ${events >= need ? "the pooled counts have enough" : `${(need - events).toLocaleString("en-GB")} more than the pooled counts give`}.`;
+          })(),
         });
       }
     }
@@ -254,7 +259,7 @@ export function precisionLines(studyTypes: StudyType[], metrics: Metric[], poole
     for (const r of pooled.filter((p) => p.metric.group === "Outcome events" && p.metric.key.split(":").length === 2)) {
       if (pt && pt.total > 0 && r.total > 0) {
         const ci = rateCi(r.total, pt.total, 1000);
-        out.push({ title: `Burden: ${r.metric.label.replace(": events", "")}`, text: `${ci.rate.toFixed(1)} per 1,000 person-years (95% CI ${ci.low.toFixed(1)} to ${ci.high.toFixed(1)}).`, formula: "Rate = events / person-years; CI by Byar's approximation to the exact Poisson limits" });
+        out.push({ title: `Burden: ${r.metric.label.replace(": events", "")}`, text: `${ci.rate.toFixed(1)} per 1,000 person-years (95% CI ${ci.low.toFixed(1)} to ${ci.high.toFixed(1)}).`, formula: "Rate = events / person-years; CI by Byar's approximation to the exact Poisson limits", plain: `About ${ci.rate.toFixed(1)} events for every 1,000 patients followed for one year; the true rate most likely lies between ${ci.low.toFixed(1)} and ${ci.high.toFixed(1)}.` });
       }
     }
   }
@@ -262,7 +267,7 @@ export function precisionLines(studyTypes: StudyType[], metrics: Metric[], poole
     for (const r of pooled.filter((p) => p.metric.key.endsWith(":positive"))) {
       const tested = get(r.metric.key.replace(":positive", ":tested"));
       if (tested && tested.total > 0)
-        out.push({ title: `Biomarker: ${r.metric.label.replace(": meeting it", "")}`, text: `${atLeast(r)}${r.total.toLocaleString("en-GB")} of ${atLeast(tested)}${tested.total.toLocaleString("en-GB")} tested meet it (${((r.total / tested.total) * 100).toFixed(0)}%).`, formula: "Share = meeting it / tested (pooled released counts)" });
+        out.push({ title: `Biomarker: ${r.metric.label.replace(": meeting it", "")}`, text: `${atLeast(r)}${r.total.toLocaleString("en-GB")} of ${atLeast(tested)}${tested.total.toLocaleString("en-GB")} tested meet it (${((r.total / tested.total) * 100).toFixed(0)}%).`, formula: "Share = meeting it / tested (pooled released counts)", plain: `About ${((r.total / tested.total) * 100).toFixed(0)}% of tested patients meet the biomarker criterion, which gives ${atLeast(r)}${r.total.toLocaleString("en-GB")} patients for the subgroup.` });
     }
   }
   void metrics;

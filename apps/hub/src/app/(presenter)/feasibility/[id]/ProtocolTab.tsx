@@ -3,7 +3,8 @@ import { BusyButton } from "@/components/feasibility/BusyButton";
 import type { LoadedStudy } from "@/lib/feasibility";
 import { DOMAIN_LABEL, KIND_LABEL, valuesText, type StudyTypeDef } from "@/lib/feasibility-model";
 import { findQuote, foldWithMap } from "@/lib/protocol-check";
-import { decideProposal, readWithAi, saveProtocol, uploadProtocolPdf } from "../actions";
+import { T } from "@/components/feasibility/Term";
+import { decideProposal, readWithAi, saveAiPermission, saveProtocol, saveStudyTypes, uploadProtocolPdf } from "../actions";
 
 /** The protocol text with each quote marked: proposals waiting (numbered) and confirmed items. */
 function highlighted(text: string, marks: { span: [number, number]; id: string; label: string; cls: string }[]): ReactNode[] {
@@ -39,56 +40,53 @@ export function ProtocolTab({ l, types, aiOn, readonly }: { l: LoadedStudy; type
   const suggestedTypes = !s.studyTypes.length && l.reading?.studyTypes.length ? l.reading.studyTypes : [];
   const ticked = new Set(s.studyTypes.length ? s.studyTypes : suggestedTypes);
   const pdf = s.protocolSource.startsWith("pdf:") ? s.protocolSource.slice(4) : "";
+  const aiAnswer = s.aiAllowed === true ? "yes" : s.aiAllowed === false ? "no" : "";
+  const canRead = aiOn && s.aiAllowed === true;
   return (
     <>
+      <p className="fz-intro small muted" data-testid="fz-protocol-intro">
+        <T>{"Bring the protocol in, let Claude propose the criteria (each quoting the protocol), accept or drop each one, then confirm the study type. Without AI, add the items by hand on the Criteria step."}</T>
+      </p>
+      {!readonly && (
+        <section className="card fz-perm" data-testid="fz-ai-permission">
+          <h2>
+            <span className="fz-stepno">1</span> May the protocol be read by AI?
+          </h2>
+          <p className="small muted">
+            Reading sends the protocol to Anthropic&apos;s AI service. Check that the customer&apos;s confidentiality terms allow it; the answer is recorded with the study.
+          </p>
+          <form action={saveAiPermission} className="fz-radios">
+            <input type="hidden" name="id" value={s.id} />
+            {[
+              ["yes", "Yes, the customer allows it"],
+              ["no", "No"],
+              ["", "Not checked yet"],
+            ].map(([v, t]) => (
+              <button key={v} type="submit" name="aiAllowed" value={v} className={aiAnswer === v ? "fz-choice fz-choice-on" : "fz-choice secondary"} aria-pressed={aiAnswer === v} data-testid={`fz-ai-${v || "unknown"}`}>
+                {t}
+              </button>
+            ))}
+          </form>
+        </section>
+      )}
+
       <section className="card" data-testid="fz-protocol-form">
-        <h2>The protocol</h2>
+        <h2>
+          {!readonly && <span className="fz-stepno">2</span>} The protocol
+        </h2>
+        {!readonly && canRead && (
+          <form action={uploadProtocolPdf} className="fz-inline fz-upload">
+            <input type="hidden" name="id" value={s.id} />
+            <label>
+              Upload the PDF <span className="muted small">(up to 20 MB; Claude cites the study sections word for word, with pages, and they become the text below)</span>
+              <input type="file" name="pdf" accept="application/pdf,.pdf" required />
+            </label>
+            <BusyButton label="Cite the sections" busyLabel="Reading the PDF…" hint="This can take a minute or two." testid="fz-upload" className="secondary" />
+          </form>
+        )}
+        {!readonly && !canRead && aiOn && s.aiAllowed !== false && <p className="small muted">To upload a PDF instead of pasting, answer &ldquo;Yes&rdquo; above first (reading a PDF also uses the AI service).</p>}
         <form action={saveProtocol} className="fz-form">
           <input type="hidden" name="id" value={s.id} />
-          <div className="fz-row">
-            <label>
-              Protocol reference and version <span className="muted small">(optional)</span>
-              <input name="protocolRef" defaultValue={s.protocolRef} maxLength={200} disabled={readonly} placeholder="e.g. EXP-123, synopsis v0.3" />
-            </label>
-            <fieldset>
-              <legend>
-                May this protocol be sent to an AI service (Anthropic) to be read?{" "}
-                <span className="muted small">Check the customer&apos;s confidentiality terms.</span>
-              </legend>
-              <div className="fz-radios">
-                {[
-                  ["yes", "Yes, the customer allows it"],
-                  ["no", "No"],
-                  ["", "Not checked yet"],
-                ].map(([v, t]) => (
-                  <label key={v} className="chip">
-                    <input type="radio" name="aiAllowed" value={v} disabled={readonly} defaultChecked={(s.aiAllowed === true ? "yes" : s.aiAllowed === false ? "no" : "") === v} /> {t}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          </div>
-          <fieldset>
-            <legend>
-              Study type{" "}
-              {suggestedTypes.length > 0 && (
-                <span className="small muted" data-testid="fz-types-suggested">
-                  (ticked as the reading suggests: save to confirm)
-                </span>
-              )}
-            </legend>
-            <div className="fz-types">
-              {types.map((t) => (
-                <label key={t.id} className="fz-type">
-                  <input type="checkbox" name="studyTypes" value={t.id} defaultChecked={ticked.has(t.id)} disabled={readonly} data-testid={`fz-type-${t.id}`} />
-                  <span>
-                    <strong>{t.label}</strong>
-                    <span className="small muted">{t.what}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
           <label>
             Protocol text{" "}
             <span className="muted small">
@@ -96,10 +94,14 @@ export function ProtocolTab({ l, types, aiOn, readonly }: { l: LoadedStudy; type
             </span>
             <textarea name="protocolText" rows={12} defaultValue={s.protocolText} disabled={readonly} data-testid="fz-protocol-text" />
           </label>
+          <label className="fz-ref">
+            Protocol reference and version <span className="muted small">(optional)</span>
+            <input name="protocolRef" defaultValue={s.protocolRef} maxLength={200} disabled={readonly} placeholder="e.g. EXP-123, synopsis v0.3" />
+          </label>
           {!readonly && (
             <div>
               <button type="submit" data-testid="fz-save-protocol">
-                Save
+                Save the text
               </button>
             </div>
           )}
@@ -108,31 +110,25 @@ export function ProtocolTab({ l, types, aiOn, readonly }: { l: LoadedStudy; type
 
       {!readonly && (
         <section className="card fz-ai" data-testid="fz-ai">
-          <h2>Read the protocol with Claude</h2>
+          <h2>
+            <span className="fz-stepno">3</span> Read the protocol with Claude
+          </h2>
           {!aiOn ? (
-            <p className="issue-warning">Reading by AI is off: the hub has no Anthropic API key. Add the items by hand on the Criteria tab.</p>
+            <p className="issue-warning">Reading by AI is off: the hub has no Anthropic API key. Add the items by hand on the Criteria step.</p>
           ) : s.aiAllowed !== true ? (
             <p className="issue-warning" data-testid="fz-ai-not-allowed">
               {s.aiAllowed === false
-                ? "The customer does not allow sending the protocol to an AI service: add the items by hand on the Criteria tab."
-                : "First record above that the customer allows sending the protocol to an AI service (and save)."}
+                ? "The customer does not allow sending the protocol to an AI service: add the items by hand on the Criteria step."
+                : "Answer question 1 first: may the protocol be sent to the AI service?"}
             </p>
           ) : (
-            <div className="fz-ai-actions">
-              <form action={uploadProtocolPdf} className="fz-inline">
-                <input type="hidden" name="id" value={s.id} />
-                <label>
-                  Upload the PDF <span className="muted small">(up to 20 MB; the study sections are cited word for word and become the text above)</span>
-                  <input type="file" name="pdf" accept="application/pdf,.pdf" required />
-                </label>
-                <BusyButton label="Cite the sections" busyLabel="Reading the PDF…" hint="This can take a minute or two." testid="fz-upload" className="secondary" />
-              </form>
-              <form action={readWithAi} className="fz-inline">
-                <input type="hidden" name="id" value={s.id} />
-                <BusyButton label="Read protocol" busyLabel="Claude is reading…" hint="This can take a minute or two." testid="fz-read" disabled={s.protocolText.trim().length < 40} />
-                <span className="small muted">Claude proposes the items, each quoting the protocol; the hub checks every quote; you confirm each item.</span>
-              </form>
-            </div>
+            <form action={readWithAi} className="fz-inline">
+              <input type="hidden" name="id" value={s.id} />
+              <BusyButton label={l.reading ? "Read again" : "Read protocol"} busyLabel="Claude is reading…" hint="This takes 30 to 60 seconds." testid="fz-read" disabled={s.protocolText.trim().length < 40} />
+              <span className="small muted">
+                {s.protocolText.trim().length < 40 ? "Paste and save the protocol text first (step 2)." : "Claude proposes the items, each quoting the protocol; the hub checks every quote and number; you confirm each item."}
+              </span>
+            </form>
           )}
           {l.reading && (
             <p className="small muted" data-testid="fz-reading-meta">
@@ -161,7 +157,9 @@ export function ProtocolTab({ l, types, aiOn, readonly }: { l: LoadedStudy; type
       {s.protocolText && (
         <section className="card" id="proposals" data-testid="fz-proposals">
           <div className="fz-head">
-            <h2>{l.pending.length ? `${l.pending.length} item${l.pending.length === 1 ? "" : "s"} to confirm` : "Protocol and items"}</h2>
+            <h2>
+              {!readonly && <span className="fz-stepno">4</span>} {l.pending.length ? `${l.pending.length} item${l.pending.length === 1 ? "" : "s"} to confirm` : "Protocol and items"}
+            </h2>
             {l.pending.length > 1 && !readonly && (
               <form action={decideProposal}>
                 <input type="hidden" name="id" value={s.id} />
@@ -185,7 +183,7 @@ export function ProtocolTab({ l, types, aiOn, readonly }: { l: LoadedStudy; type
                     <a href={`#q-${p.key}`} className="fz-num">
                       {pendingNo.get(p.key)}
                     </a>
-                    <span className="fz-kind">{KIND_LABEL[p.kind]}</span>
+                    <span className="fz-kind"><T>{KIND_LABEL[p.kind]}</T></span>
                     <span className="fz-domain">{DOMAIN_LABEL[p.domain]}</span>
                     {p.arm && <span className="fz-domain">Arm: {p.arm}</span>}
                   </p>
@@ -240,6 +238,40 @@ export function ProtocolTab({ l, types, aiOn, readonly }: { l: LoadedStudy; type
           )}
         </section>
       )}
+      <section className="card" id="fz-types" data-testid="fz-types-card">
+        <h2>
+          {!readonly && <span className="fz-stepno">{s.protocolText ? 5 : 4}</span>} Study type
+        </h2>
+        <p className="small muted">The study type decides what the criteria must include (for example two arms and an outcome for a comparison) and which precision the partner counts give. Tick every type that applies.</p>
+        {suggestedTypes.length > 0 && (
+          <p className="small fz-ai-label" data-testid="fz-types-suggested">
+            Ticked as the reading suggests: save to confirm. (Accepting all items also confirms them.)
+          </p>
+        )}
+        <form action={saveStudyTypes} className="fz-form">
+          <input type="hidden" name="id" value={s.id} />
+          <div className="fz-types">
+            {types.map((t) => (
+              <label key={t.id} className="fz-type">
+                <input type="checkbox" name="studyTypes" value={t.id} defaultChecked={ticked.has(t.id)} disabled={readonly} data-testid={`fz-type-${t.id}`} />
+                <span>
+                  <strong>
+                    <T>{t.label}</T>
+                  </strong>
+                  <span className="small muted">{t.what}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          {!readonly && (
+            <div>
+              <button type="submit" data-testid="fz-save-types">
+                {suggestedTypes.length ? "Confirm the study type" : "Save the study type"}
+              </button>
+            </div>
+          )}
+        </form>
+      </section>
     </>
   );
 }

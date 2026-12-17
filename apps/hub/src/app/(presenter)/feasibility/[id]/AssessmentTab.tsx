@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { landscape, publicLimits, type PublicSnapshot } from "@/lib/feasibility-public-model";
+import { KeepDraft } from "@/components/feasibility/KeepDraft";
+import { T } from "@/components/feasibility/Term";
 import { savePublicAssessment } from "../actions";
+import { NextStepRows } from "./NextStepRows";
 
 export interface PublicAssessment {
   verdict: "enough" | "partners" | "not-feasible";
@@ -43,9 +46,14 @@ export function AssessmentTab({
   const approach = saved?.approach ?? candidates.map((c) => `${c.name}${c.country ? ` (${c.country})` : ""}`).join("; ");
   return (
     <>
+      <p className="fz-intro small muted">
+        <T>{"Read what public data shows country by country and what it cannot tell, then give your verdict. The verdict, rationale, sources to approach, limits and next steps go into the customer report."}</T>
+      </p>
       <section className="card" data-testid="fz-landscape">
         <h2>Landscape by country</h2>
-        <p className="small muted">From the public search of {snap.ranAt.slice(0, 10)}. Declared sizes are shown per source and never added up: sources overlap.</p>
+        <p className="small muted">
+          From the public search of {snap.ranAt.slice(0, 10)}. <T>{"Declared sizes are shown per source and never added up: sources overlap."}</T>
+        </p>
         <div className="table-scroll">
           <table>
             <thead>
@@ -100,20 +108,21 @@ export function AssessmentTab({
             competitors or other customers&apos; names.
           </p>
         )}
-        <form action={savePublicAssessment} className="fz-form">
+        <form action={savePublicAssessment} className="fz-form" id="fz-assess">
+          <KeepDraft formId="fz-assess" />
           <input type="hidden" name="id" value={studyId} />
           <fieldset>
             <legend>Verdict</legend>
             <div className="fz-radios">
               {(Object.keys(VERDICT_TEXT) as (keyof typeof VERDICT_TEXT)[]).map((v) => (
                 <label key={v} className="chip">
-                  <input type="radio" name="verdict" value={v} defaultChecked={saved?.verdict === v} required disabled={readonly} /> {VERDICT_TEXT[v]}
+                  <input type="radio" name="verdict" value={v} defaultChecked={saved?.verdict === v} required disabled={readonly} /> <T>{VERDICT_TEXT[v]}</T>
                 </label>
               ))}
             </div>
           </fieldset>
           <label>
-            Rationale <span className="muted small">(why this verdict, in two to five sentences)</span>
+            Rationale <span className="muted small">(why this verdict, in two to five sentences: what public data shows, and what it leaves open)</span>
             <textarea name="rationale" rows={4} defaultValue={saved?.rationale ?? ""} disabled={readonly} required />
           </label>
           <label>
@@ -124,10 +133,7 @@ export function AssessmentTab({
             Limits to add <span className="muted small">(the list above is included in the report)</span>
             <textarea name="limits" rows={3} defaultValue={saved?.limits ?? ""} disabled={readonly} />
           </label>
-          <label>
-            Next steps, one per line: action | owner | date
-            <textarea name="nextSteps" rows={3} defaultValue={(saved?.nextSteps ?? []).map((s) => `${s.action} | ${s.owner} | ${s.date}`).join("\n")} disabled={readonly} />
-          </label>
+          <NextStepRows saved={saved?.nextSteps ?? []} readonly={readonly} />
           {!readonly && (
             <div>
               <button type="submit" data-testid="fz-save-assessment">

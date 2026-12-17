@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { T } from "@/components/feasibility/Term";
 import { issueReport, publishReport, unpublishReport } from "../actions";
 
 export function ReportTab({
@@ -18,6 +19,9 @@ export function ReportTab({
 }) {
   return (
     <>
+      <p className="fz-intro small muted">
+        <T>{"Issue a numbered report once nothing blocks it. The customer version shows only what the customer may see (no internal notes, sponsors or count sources); the internal version keeps everything. Issued versions never change."}</T>
+      </p>
       <section className={`card fz-ready ${blockers.length ? "" : "fz-ready-ok"}`} data-testid="fz-issue">
         <h2>{blockers.length ? "Before the report can be issued" : "Ready to issue"}</h2>
         {blockers.length > 0 ? (

@@ -20,6 +20,30 @@ export const KIND_LABEL: Record<ItemKind, string> = {
   covariate: "Covariate",
   period: "Study period",
 };
+/** One line per kind, in plain words, shown under each group on the Criteria step. */
+export const KIND_HELP: Record<ItemKind, string> = {
+  period: "The calendar dates the study covers: data sources must hold data for these years.",
+  inclusion: "Every patient must meet each of these. Partners count them in this order (the attrition), so put the broadest first.",
+  exclusion: "Patients who meet any of these are removed, after the inclusion criteria, in this order.",
+  index: "When each patient's follow-up starts. Windows such as \"90 days before index\" count from it.",
+  arm: "The groups the study describes or compares.",
+  outcome: "What is measured after the index event, with its follow-up time.",
+  covariate: "Characteristics the analysis takes into account. They do not decide who is in, but the data must hold them.",
+};
+
+/**
+ * Where a presenter can look a code up (opened in their own browser; the hub never calls these sites).
+ * Null for systems without a stable public page per code.
+ */
+export function codeLookupUrl(system: string, code: string): string | null {
+  const c = code.trim();
+  if (system === "ICD-10" && /^[A-Z]\d{2}(\.\d{1,2})?$/.test(c)) return `https://icd.who.int/browse10/2019/en#/${c}`;
+  if (system === "ATC" && /^[A-Z](\d{2}([A-Z]([A-Z](\d{2})?)?)?)?$/.test(c)) return `https://atcddd.fhi.no/atc_ddd_index/?code=${c}`;
+  if (system === "LOINC" && /^\d{1,7}-\d$/.test(c)) return `https://loinc.org/${c}/`;
+  if (system === "OMOP" && /^\d+$/.test(c)) return `https://athena.ohdsi.org/search-terms/terms/${c}`;
+  return null;
+}
+
 export const KIND_ORDER: ItemKind[] = ["period", "inclusion", "exclusion", "index", "arm", "outcome", "covariate"];
 export const DOMAIN_LABEL: Record<ItemDomain, string> = {
   condition: "Condition",
@@ -216,7 +240,7 @@ export interface StudyProgress {
   partnerReportIssued: boolean;
 }
 
-export type Tab = "overview" | "protocol" | "criteria" | "public" | "candidates" | "assessment" | "partners" | "counts" | "partner-assessment" | "report";
+export type Tab = "overview" | "terms" | "protocol" | "criteria" | "public" | "candidates" | "assessment" | "partners" | "counts" | "partner-assessment" | "report";
 export interface NextStep {
   status: string;
   text: string;
@@ -397,4 +421,14 @@ export function valuesText(v: ItemValues): string {
   if (v.months !== undefined) parts.push(`${v.months} months`);
   if (v.years !== undefined) parts.push(`${v.years} years`);
   return parts.join(" · ");
+}
+
+/** Next steps typed as rows (action, owner, date): fully empty rows are skipped; a partly filled row is kept so the check can name it. */
+export function nextStepsFromRows(actions: string[], owners: string[], dates: string[]): { action: string; owner: string; date: string }[] {
+  const out: { action: string; owner: string; date: string }[] = [];
+  for (let i = 0; i < actions.length; i++) {
+    const row = { action: (actions[i] ?? "").trim().slice(0, 500), owner: (owners[i] ?? "").trim().slice(0, 200), date: (dates[i] ?? "").trim().slice(0, 100) };
+    if (row.action || row.owner || row.date) out.push(row);
+  }
+  return out;
 }

@@ -2447,3 +2447,50 @@ main :where(p, li, dd, blockquote, figcaption) { max-width: 140ch; }
 .fz-app[data-sample="1"] .si-top { border-top: 4px dashed var(--bc-color-roadmap); }
 .fz-sample-note { margin: 2px 0 4px; font-size: 0.88em; font-weight: 600; color: var(--bc-color-brand-highlight); }
 .fz .eh-mode-strip { max-width: none; }
+
+/* Feasibility: guidance for users new to the terms (December 2026) */
+.fz-intro { margin: 0 0 var(--bc-space-3); max-width: 140ch; font-size: 0.95em; }
+.fz-stepno { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; margin-right: 6px; border-radius: 50%; background: var(--bc-color-brand); color: var(--bc-color-brand-ink); font-size: 0.7em; vertical-align: 0.15em; }
+.fz-choice { border-radius: var(--bc-radius-pill); }
+.fz-choice-on { background: var(--bc-color-brand); color: var(--bc-color-brand-ink); border-color: var(--bc-color-brand); }
+.fz-upload { margin-bottom: var(--bc-space-3); padding-bottom: var(--bc-space-3); border-bottom: 1px solid var(--bc-color-border-soft); }
+.fz-ref { max-width: 520px; }
+.fz-how summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.fz-how summary::-webkit-details-marker { display: none; }
+.fz-how summary h2 { margin: 0; }
+.fz-how summary::after { content: "Show"; margin-left: auto; font-size: 0.85em; color: var(--bc-color-brand-700); text-decoration: underline; }
+.fz-how details[open] summary::after { content: "Hide"; }
+.fz-how-versions { line-height: 1.9; margin: var(--bc-space-3) 0; }
+.fz-how-steps { list-style: none; counter-reset: fzhow; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; padding: 0; margin: 0 0 var(--bc-space-3); }
+.fz-how-steps li { counter-increment: fzhow; border: 1px solid var(--bc-color-border-soft); border-radius: var(--bc-radius-md); padding: 10px 12px; background: var(--bc-color-paper); }
+.fz-how-steps li[data-done="1"] { border-color: var(--bc-color-brand-100); background: var(--bc-color-brand-50); }
+.fz-how-steps li.fz-how-v2 { border-style: dashed; }
+.fz-how-steps p { margin: 2px 0; }
+.fz-how-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-weight: 700; }
+.fz-how-head::before { content: counter(fzhow); display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 50%; border: 1px solid var(--bc-color-brand); color: var(--bc-color-brand-700); font-size: 0.8em; }
+.fz-how-done { font-size: 0.78em; font-weight: 650; color: var(--bc-color-brand-700); }
+.fz-terms { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: var(--bc-space-4); }
+.fz-terms h3 { margin: 0 0 6px; }
+.fz-terms dl { margin: 0; display: grid; gap: 8px; }
+.fz-terms dt { font-weight: 700; }
+.fz-terms dd { margin: 0; color: var(--bc-color-ink); max-width: 90ch; }
+.fz-open { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.fz-open-tag { display: inline-block; font-size: 0.78em; font-weight: 700; padding: 1px 8px; border-radius: var(--bc-radius-pill); margin-right: 4px; }
+.fz-open-block .fz-open-tag { background: color-mix(in srgb, var(--bc-color-danger) 12%, var(--bc-color-paper)); color: var(--bc-color-danger); }
+.fz-open-check .fz-open-tag { background: var(--bc-color-surface); color: var(--bc-color-muted); border: 1px solid var(--bc-color-border-soft); }
+.fz-kind-help { margin: -4px 0 10px; max-width: 120ch; }
+.fz-code-look { font-family: var(--bc-font-sans, inherit); font-size: 0.9em; }
+.fz-decision .fz-inline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 8px; }
+.fz-decision input { min-width: 0; flex: 1 1 280px; max-width: 520px; }
+.fz-legend { list-style: none; padding: 0; margin: 6px 0 10px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.85em; color: var(--bc-color-muted); }
+.fz-cell-chip { display: inline-block; padding: 1px 8px; border-radius: var(--bc-radius-sm); border: 1px solid var(--bc-color-border-soft); font-weight: 700; color: var(--bc-color-ink); }
+.fz-fit-help { display: block; font-weight: 400; }
+.fz-precision li { margin-bottom: 8px; }
+.fz-precision details { margin-top: 2px; }
+.fz-ns { border: 0; padding: 0; margin: 0; min-width: 0; }
+.fz-ns legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+.fz-ns-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 6px 8px; }
+.fz-ns-row { display: contents; }
+.fz-ns-grid input { width: 100%; min-width: 0; }
+.fz-group-help { margin: 0 0 6px; }
+.fzr-plain { display: block; color: var(--bc-color-muted); font-size: 0.92em; margin-top: 2px; }
