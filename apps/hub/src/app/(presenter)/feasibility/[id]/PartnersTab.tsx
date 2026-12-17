@@ -1,0 +1,193 @@
+import Link from "next/link";
+import type { PartnerData } from "@/lib/feasibility-partners";
+import { attachPartner, createPack, detachPartner, updateRequest } from "../actions";
+
+const STATUS_TEXT: Record<string, string> = { not_sent: "Not sent", sent: "Sent", received: "Received", declined: "Declined", excluded: "Excluded" };
+const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
+
+export function PartnersTab({ studyId, pd, criteriaReady, candidates, readonly }: { studyId: string; pd: PartnerData; criteriaReady: boolean; candidates: { name: string; country: string }[]; readonly: boolean }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const attached = new Set(pd.rows.map((r) => r.sp.partnerId));
+  const suggest = candidates.filter((c) => !pd.shared.some((p) => p.name === c.name));
+  return (
+    <>
+      <section className="card" data-testid="fz-pack">
+        <h2>Query pack</h2>
+        {pd.current ? (
+          <p>
+            Current: <strong>v{pd.current.version}</strong>, created {day(pd.current.createdAt)} by {pd.current.createdBy}: {pd.metrics.length} counts asked ({pd.metrics.filter((m) => m.required).length} required).
+            {pd.packs.length > 1 && ` Earlier versions: ${pd.packs.slice(1).map((p) => `v${p.version}`).join(", ")}.`}
+          </p>
+        ) : (
+          <p className="muted">No pack yet. The pack freezes the criteria and lists exactly the counts each partner returns.</p>
+        )}
+        {!criteriaReady && <p className="issue-warning">The criteria are not ready yet: settle them on the Criteria tab before creating the pack.</p>}
+        {!readonly && (
+          <form action={createPack} className="fz-inline">
+            <input type="hidden" name="id" value={studyId} />
+            <button type="submit" disabled={!criteriaReady} data-testid="fz-create-pack">
+              {pd.current ? "Create a new pack version (after changing the criteria)" : "Create the query pack"}
+            </button>
+          </form>
+        )}
+      </section>
+
+      <section className="card" data-testid="fz-partners">
+        <h2>Partners asked</h2>
+        {pd.rows.length === 0 && <p className="muted">No partners yet. Add them below.</p>}
+        {pd.rows.map(({ sp, counts }) => {
+          const overdue = sp.status === "sent" && sp.dueAt && day(sp.dueAt) < today;
+          return (
+            <article key={sp.id} id={`sp-${sp.id}`} className="fz-partner" data-testid="fz-partner">
+              <div className="fz-head">
+                <h3>
+                  {sp.partner.name} <span className="muted small">{sp.partner.country}</span>
+                </h3>
+                <span className={`fz-status fz-status-${sp.status}${overdue ? " fz-status-overdue" : ""}`} data-testid="fz-partner-status">
+                  {STATUS_TEXT[sp.status]}
+                  {overdue ? ": overdue" : ""}
+                  {sp.packVersion ? ` · pack v${sp.packVersion}` : ""}
+                </span>
+              </div>
+              <p className="small muted">
+                {[sp.partner.setting, sp.partner.dataModel && `Data model: ${sp.partner.dataModel}`, sp.partner.dataPeriod && `Data: ${sp.partner.dataPeriod}`, sp.partner.accessRoute && `Access: ${sp.partner.accessRoute}`]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              {pd.current && (
+                <p className="small">
+                  Pack for this partner:{" "}
+                  <Link href={`/feasibility/${studyId}/pack?sp=${sp.id}`} target="_blank">
+                    printable
+                  </Link>{" "}
+                  ·{" "}
+                  <a href={`/feasibility/${studyId}/pack-csv?sp=${sp.id}`} data-testid="fz-pack-csv">
+                    CSV template
+                  </a>{" "}
+                  · {counts.size} value{counts.size === 1 ? "" : "s"} entered (<Link href={`/feasibility/${studyId}?tab=counts&p=${sp.id}`}>Counts</Link>)
+                </p>
+              )}
+              <details className="fz-edit" open={sp.status === "not_sent" && !!pd.current}>
+                <summary className="small">Request: status, dates and governance</summary>
+                <form action={updateRequest} className="fz-form">
+                  <input type="hidden" name="id" value={studyId} />
+                  <input type="hidden" name="spId" value={sp.id} />
+                  <div className="fz-row">
+                    <label>
+                      Status
+                      <select name="status" defaultValue={sp.status} disabled={readonly} data-testid="fz-request-status">
+                        {Object.entries(STATUS_TEXT).map(([v, t]) => (
+                          <option key={v} value={v}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Sent on
+                      <input type="date" name="sentAt" defaultValue={day(sp.sentAt)} disabled={readonly} />
+                    </label>
+                    <label>
+                      Due by
+                      <input type="date" name="dueAt" defaultValue={day(sp.dueAt)} disabled={readonly} data-testid="fz-request-due" />
+                    </label>
+                  </div>
+                  <label>
+                    Reason <span className="muted small">(needed when declined or excluded)</span>
+                    <input name="reason" defaultValue={sp.reason} maxLength={500} disabled={readonly} />
+                  </label>
+                  <label>
+                    Governance steps, as the partner states them: step | duration <span className="muted small">(one per line; never estimated by the hub)</span>
+                    <textarea name="governance" rows={2} defaultValue={((sp.governance ?? []) as { step: string; duration: string }[]).map((g) => `${g.step} | ${g.duration}`).join("\n")} disabled={readonly} />
+                  </label>
+                  <label>
+                    Notes <span className="muted small">(internal)</span>
+                    <input name="notes" defaultValue={sp.notes} maxLength={2000} disabled={readonly} />
+                  </label>
+                  {!readonly && (
+                    <div className="fz-inline">
+                      <button type="submit" data-testid="fz-request-save">
+                        Save
+                      </button>
+                    </div>
+                  )}
+                </form>
+                {!readonly && (
+                  <form action={detachPartner} className="fz-delete">
+                    <input type="hidden" name="id" value={studyId} />
+                    <input type="hidden" name="spId" value={sp.id} />
+                    <button type="submit" className="secondary">
+                      Remove from this study
+                    </button>
+                  </form>
+                )}
+              </details>
+            </article>
+          );
+        })}
+      </section>
+
+      {!readonly && (
+        <section className="card" data-testid="fz-add-partner">
+          <h2>Add a partner</h2>
+          <form action={attachPartner} className="fz-form">
+            <input type="hidden" name="id" value={studyId} />
+            <label>
+              From BC Platforms&apos; partner list
+              <select name="partnerId" defaultValue="" data-testid="fz-partner-pick">
+                <option value="">Choose…</option>
+                {pd.shared
+                  .filter((p) => !attached.has(p.id))
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.country})
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <details>
+              <summary>Or a partner not on the list yet</summary>
+              <div className="fz-row">
+                <label>
+                  Name
+                  <input name="name" maxLength={160} list="fz-cand-names" data-testid="fz-partner-name" />
+                  <datalist id="fz-cand-names">
+                    {suggest.map((c) => (
+                      <option key={c.name} value={c.name} />
+                    ))}
+                  </datalist>
+                </label>
+                <label>
+                  Country
+                  <input name="country" maxLength={80} data-testid="fz-partner-country" />
+                </label>
+                <label>
+                  Setting <span className="muted small">e.g. university hospital, registry</span>
+                  <input name="setting" maxLength={120} />
+                </label>
+                <label>
+                  Data model
+                  <input name="dataModel" maxLength={120} placeholder="e.g. OMOP CDM 5.4" />
+                </label>
+                <label>
+                  Data period
+                  <input name="dataPeriod" maxLength={120} placeholder="e.g. 2012 to now" />
+                </label>
+                <label>
+                  Access route
+                  <input name="accessRoute" maxLength={300} placeholder="e.g. federated through BC Mosaic" />
+                </label>
+              </div>
+              <p className="small muted">Candidate sources from Version 1 are suggested as names.</p>
+            </details>
+            <div>
+              <button type="submit" data-testid="fz-add-partner-button">
+                Add partner
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
+    </>
+  );
+}

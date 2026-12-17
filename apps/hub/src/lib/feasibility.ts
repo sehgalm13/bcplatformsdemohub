@@ -77,6 +77,7 @@ export async function loadStudy(id: string) {
       items: { orderBy: { order: "asc" } },
       _count: { select: { runs: true, candidates: true, reports: true, packs: true } },
       partners: { select: { status: true } },
+      reports: { select: { kind: true } },
     },
   });
   if (!s) return null;
@@ -111,7 +112,7 @@ export async function loadStudy(id: string) {
     partners: s.partners.map((p) => ({ status: p.status, countsComplete: p.status === "received" })),
     packs: s._count.packs,
     partnerAssessed: !!s.partnerAssessment,
-    partnerReportIssued: false,
+    partnerReportIssued: s.reports.some((r) => r.kind === "partners"),
   });
   return { study: s, items, reading, pending, uncovered, issues, next };
 }

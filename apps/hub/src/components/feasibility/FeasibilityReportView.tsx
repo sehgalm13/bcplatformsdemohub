@@ -9,6 +9,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "n
  */
 export function FeasibilityReportView({ r }: { r: PublicFeasibility }) {
   const p = r.public;
+  const v2 = r.partners ?? null;
   return (
     <div className="fzr" data-testid="fz-report-customer">
       <section className="fzr-section">
@@ -67,6 +68,80 @@ export function FeasibilityReportView({ r }: { r: PublicFeasibility }) {
           </tbody>
         </table>
       </section>
+
+      {v2 && (
+        <>
+          <section className="fzr-section" data-testid="fz-report-partners">
+            <h2>Counts from our data partners</h2>
+            <p className="small muted">Aggregate counts each partner ran on its own data with the criteria above (query pack v{v2.packVersion}). Counts of 1 to 9 show as &lt;10 and are left out of the pooled totals, which then read &quot;at least&quot;.</p>
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Count</th>
+                    {v2.pooled.names.map((n) => (
+                      <th key={n} scope="col">
+                        {n}
+                      </th>
+                    ))}
+                    <th scope="col">Pooled</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {v2.pooled.rows.map((row, i) => (
+                    <tr key={i}>
+                      <th scope="row" className="small">
+                        {row.label}
+                      </th>
+                      {row.perPartner.map((v, j) => (
+                        <td key={j}>{v}</td>
+                      ))}
+                      <td>
+                        <strong>{row.pooled}</strong>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+          {v2.precision.length > 0 && (
+            <section className="fzr-section">
+              <h2>What the pooled counts allow</h2>
+              <ul>
+                {v2.precision.map((x, i) => (
+                  <li key={i}>
+                    <strong>{x.title}:</strong> {x.text} <span className="small muted">({x.formula})</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <section className="fzr-section">
+            <h2>The data partners</h2>
+            {v2.partners.map((x, i) => (
+              <div key={i} className="fzr-cand">
+                <p>
+                  <strong>{x.name}</strong> <span className="small muted">· {[x.country, x.setting, x.dataModel].filter(Boolean).join(" · ")}</span>
+                </p>
+                <p className="small">
+                  {x.status === "received" ? `Counts received${x.dataAsOf ? `, data as of ${x.dataAsOf}` : ""}.` : `${x.status === "declined" ? "Declined" : "Not included"}: ${x.reason}`}
+                  {x.governance.length > 0 && ` Access steps as the partner states them: ${x.governance.map((g) => `${g.step}${g.duration ? ` (${g.duration})` : ""}`).join("; ")}.`}
+                </p>
+                {x.fit.length > 0 && <p className="small">Fit for purpose: {x.fit.map((f) => `${f.label}: ${f.rating}`).join(" · ")}</p>}
+              </div>
+            ))}
+          </section>
+          <section className="fzr-section">
+            <h2>What the partner counts cannot tell</h2>
+            <ul>
+              {v2.limits.map((l, i) => (
+                <li key={i}>{l}</li>
+              ))}
+            </ul>
+          </section>
+        </>
+      )}
 
       {p && (
         <>

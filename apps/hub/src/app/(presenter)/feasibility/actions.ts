@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { logStudy, teamCodeList, type Proposal, type StoredReading } from "@/lib/feasibility";
-import { STUDY_TYPES, parseCodeLines } from "@/lib/feasibility-model";
+import { feasibilityTerms, loadStudy, logStudy, teamCodeList, type Proposal, type StoredReading } from "@/lib/feasibility";
+import { STUDY_TYPES, parseCodeLines, type StudyType } from "@/lib/feasibility-model";
+import { freezeItems, packMetrics, parseCountCell, parsePasted, type Metric } from "@/lib/feasibility-partner-model";
 import { FIT_ITEMS, FIT_RATINGS, candidateFromInstitution, candidateFromRecord, type PublicSnapshot } from "@/lib/feasibility-public-model";
 import { runPublicSearch } from "@/lib/feasibility-public";
 import { draftReports } from "@/lib/feasibility-report";
@@ -472,4 +473,186 @@ export async function unpublishReport(f: FormData) {
   await logStudy(id, by, "report taken off the account page");
   revalidatePath(`/feasibility/${id}`);
   redirect(back(id, "report", msg("The report is no longer on the account page.")));
+}
+
+// ---------- Version 2: data partners ----------
+
+export async function upgradeToPartners(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  await db.feasibilityStudy.update({ where: { id }, data: { withPartners: true } });
+  await logStudy(id, by, "upgraded to Version 2 (data partners)");
+  revalidatePath(`/feasibility/${id}`);
+  redirect(back(id, "partners", msg("Version 2: choose the data partners to ask.")));
+}
+
+export async function attachPartner(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  let partnerId = str(f, "partnerId");
+  const name = str(f, "name");
+  if (!partnerId && name) {
+    const input = z.object({ name: z.string().min(2).max(160), country: z.string().min(2).max(80) }).safeParse({ name, country: str(f, "country") });
+    if (!input.success) redirect(back(id, "partners", err("A new partner needs a name and a country.")));
+    const p = await db.dataPartner.upsert({
+      where: { name: input.data.name },
+      update: {},
+      create: { name: input.data.name, country: input.data.country, setting: str(f, "setting").slice(0, 120), dataModel: str(f, "dataModel").slice(0, 120), dataPeriod: str(f, "dataPeriod").slice(0, 120), refresh: str(f, "refresh").slice(0, 120), accessRoute: str(f, "accessRoute").slice(0, 300), createdBy: by },
+    });
+    partnerId = p.id;
+  }
+  if (!partnerId) redirect(back(id, "partners", err("Choose a partner from the list, or add a new one.")));
+  await db.feasibilityStudyPartner.upsert({ where: { studyId_partnerId: { studyId: id, partnerId } }, update: {}, create: { studyId: id, partnerId } });
+  await logStudy(id, by, "partner added", partnerId);
+  revalidatePath(`/feasibility/${id}`);
+  redirect(back(id, "partners", msg("Partner added.")));
+}
+
+export async function detachPartner(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const sp = await db.feasibilityStudyPartner.findFirst({ where: { id: str(f, "spId"), studyId: id }, include: { partner: true, _count: { select: { counts: true } } } });
+  if (sp && sp._count.counts) redirect(back(id, "partners", err(`${sp.partner.name} has counts entered: mark it as excluded (with a reason) instead of removing it.`)));
+  if (sp) {
+    await db.feasibilityStudyPartner.delete({ where: { id: sp.id } });
+    await logStudy(id, by, "partner removed", sp.partner.name);
+  }
+  revalidatePath(`/feasibility/${id}`);
+  redirect(back(id, "partners", msg("Partner removed.")));
+}
+
+export async function createPack(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const l = await loadStudy(id);
+  if (!l) redirect("/feasibility");
+  if (l.issues.some((i) => i.level === "blocker")) redirect(back(id, "partners", err("The criteria are not ready yet (Criteria tab): settle them before the partners are asked.")));
+  const items = freezeItems(l.items);
+  const metrics = packMetrics(l.items, l.study.studyTypes as StudyType[], feasibilityTerms().biomarker_words);
+  const last = await db.feasibilityPack.findFirst({ where: { studyId: id }, orderBy: { version: "desc" } });
+  if (last && JSON.stringify(last.items) === JSON.stringify(items) && JSON.stringify(last.metrics) === JSON.stringify(metrics)) redirect(back(id, "partners", msg(`The criteria have not changed: pack v${last.version} still applies.`)));
+  const version = (last?.version ?? 0) + 1;
+  await db.feasibilityPack.create({ data: { studyId: id, version, items: items as object, metrics: metrics as object, createdBy: by } });
+  await logStudy(id, by, "query pack created", `v${version}: ${metrics.length} counts`);
+  revalidatePath(`/feasibility/${id}`);
+  redirect(back(id, "partners", msg(`Query pack v${version} created: ${metrics.length} counts. Download it for each partner and mark it sent.`)));
+}
+
+const STATUSES = ["not_sent", "sent", "received", "declined", "excluded"] as const;
+const date = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T00:00:00Z`) : null);
+
+export async function updateRequest(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const sp = await db.feasibilityStudyPartner.findFirst({ where: { id: str(f, "spId"), studyId: id }, include: { partner: true } });
+  if (!sp) redirect(back(id, "partners"));
+  const status = str(f, "status") as (typeof STATUSES)[number];
+  if (!STATUSES.includes(status)) redirect(back(id, "partners", err("Choose a status.")));
+  if ((status === "declined" || status === "excluded") && !str(f, "reason")) redirect(back(id, "partners", err(`Say why ${sp.partner.name} is ${status}.`)));
+  const pack = await db.feasibilityPack.findFirst({ where: { studyId: id }, orderBy: { version: "desc" }, select: { version: true } });
+  if (status !== "not_sent" && !pack) redirect(back(id, "partners", err("Create the query pack first.")));
+  const governance = str(f, "governance")
+    .split(/\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const [step, duration = ""] = l.split("|").map((x) => x.trim());
+      return { step, duration };
+    });
+  await db.feasibilityStudyPartner.update({
+    where: { id: sp.id },
+    data: {
+      status,
+      sentAt: date(str(f, "sentAt")) ?? (status === "sent" && !sp.sentAt ? new Date() : sp.sentAt),
+      dueAt: date(str(f, "dueAt")),
+      receivedAt: status === "received" ? (sp.receivedAt ?? new Date()) : sp.receivedAt,
+      packVersion: status === "sent" && !sp.packVersion ? pack!.version : sp.packVersion,
+      reason: str(f, "reason").slice(0, 500),
+      governance,
+      notes: str(f, "notes").slice(0, 2000),
+    },
+  });
+  await logStudy(id, by, "partner request updated", `${sp.partner.name}: ${status}`);
+  revalidatePath(`/feasibility/${id}`);
+  redirect(`${back(id, "partners", msg(`${sp.partner.name}: saved.`))}#sp-${sp.id}`);
+}
+
+export async function saveCounts(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const sp = await db.feasibilityStudyPartner.findFirst({ where: { id: str(f, "spId"), studyId: id }, include: { partner: true } });
+  const pack = await db.feasibilityPack.findFirst({ where: { studyId: id }, orderBy: { version: "desc" } });
+  if (!sp || !pack) redirect(back(id, "counts", err("Create the query pack first.")));
+  const metrics = pack.metrics as unknown as Metric[];
+  const pasted = str(f, "paste") ? parsePasted(str(f, "paste"), metrics) : null;
+  if (pasted?.problems.length) redirect(back(id, "counts", err(pasted.problems[0])));
+  const bad: string[] = [];
+  let n = 0;
+  for (const m of metrics) {
+    const raw = pasted ? (pasted.values.get(m.key) ?? null) : f.get(`m_${m.key}`) === null ? null : String(f.get(`m_${m.key}`));
+    if (raw === null) continue;
+    const v = parseCountCell(String(raw), m.kind);
+    if (v === "bad") {
+      bad.push(`"${m.label}": "${raw}" is not ${m.kind === "count" ? "a whole number or <10" : "a number"}`);
+      continue;
+    }
+    if (v === null) {
+      await db.feasibilityCount.deleteMany({ where: { studyPartnerId: sp.id, metric: m.key } });
+      continue;
+    }
+    await db.feasibilityCount.upsert({
+      where: { studyPartnerId_metric: { studyPartnerId: sp.id, metric: m.key } },
+      update: { value: v.value, small: v.small, packVersion: pack.version, enteredBy: by, enteredAt: new Date() },
+      create: { studyPartnerId: sp.id, metric: m.key, value: v.value, small: v.small, packVersion: pack.version, enteredBy: by },
+    });
+    n++;
+  }
+  await db.feasibilityStudyPartner.update({ where: { id: sp.id }, data: { countSource: str(f, "countSource").slice(0, 300) || sp.countSource, dataAsOf: str(f, "dataAsOf").slice(0, 40) || sp.dataAsOf } });
+  await logStudy(id, by, "counts entered", `${sp.partner.name}: ${n} values${bad.length ? `, ${bad.length} refused` : ""}`);
+  revalidatePath(`/feasibility/${id}`);
+  redirect(`${back(id, "counts", bad.length ? err(`Saved ${n}; not saved: ${bad.slice(0, 3).join("; ")}`) : msg(`${sp.partner.name}: ${n} values saved.`))}&p=${sp.id}`);
+}
+
+export async function ratePartner(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const sp = await db.feasibilityStudyPartner.findFirst({ where: { id: str(f, "spId"), studyId: id }, include: { partner: true } });
+  if (!sp) redirect(back(id, "partner-assessment"));
+  const fit: Record<string, string> = {};
+  for (const item of FIT_ITEMS) {
+    const v = str(f, `fit_${item.id}`);
+    if ((FIT_RATINGS as readonly string[]).includes(v)) fit[item.id] = v;
+  }
+  await db.feasibilityStudyPartner.update({ where: { id: sp.id }, data: { fit } });
+  await logStudy(id, by, "partner rated", sp.partner.name);
+  revalidatePath(`/feasibility/${id}`);
+  redirect(`${back(id, "partner-assessment", msg("Ratings saved."))}#sp-${sp.id}`);
+}
+
+export async function savePartnerAssessment(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const open = await db.feasibilityStudyPartner.count({ where: { studyId: id, status: { in: ["not_sent", "sent"] } } });
+  if (open) redirect(back(id, "partner-assessment", err(`${open} partner${open === 1 ? " is" : "s are"} still not answered: mark each received, declined or excluded (with a reason) first.`)));
+  const verdict = str(f, "verdict");
+  if (!["feasible", "conditions", "not-feasible"].includes(verdict)) redirect(back(id, "partner-assessment", err("Choose the verdict.")));
+  const a = { verdict, rationale: str(f, "rationale").slice(0, 4000), approach: str(f, "approach").slice(0, 2000), limits: str(f, "limits").slice(0, 4000), nextSteps: parseNextSteps(str(f, "nextSteps")) };
+  if (!a.rationale) redirect(back(id, "partner-assessment", err("Write the rationale: why this verdict.")));
+  const badStep = a.nextSteps.findIndex((s) => !s.action || !s.owner || !s.date);
+  if (badStep >= 0) redirect(back(id, "partner-assessment", err(`Next step ${badStep + 1} needs action | owner | date.`)));
+  const study = await db.feasibilityStudy.findUniqueOrThrow({ where: { id }, select: { accountId: true } });
+  const issues = await lintPublicAssessment(a, study.accountId);
+  if (issues.length) redirect(back(id, "partner-assessment", err(`Not saved: ${issues.slice(0, 3).join(" · ")}`)));
+  await db.feasibilityStudy.update({ where: { id }, data: { partnerAssessment: { ...a, by, at: new Date().toISOString() } } });
+  await logStudy(id, by, "partner assessment saved", verdict);
+  revalidatePath(`/feasibility/${id}`);
+  redirect(back(id, "partner-assessment", msg("Assessment saved.")));
 }

@@ -320,3 +320,78 @@ test("report: issue blockers, the customer allowlist (no AI-unchecked codes, spo
   assert.deepEqual(internal.sponsors, [{ institution: "Inst A", sponsors: ["Rival Pharma (fictional)"] }]);
   assert.ok(Object.keys(rm.customerStrings(c)).includes("Next step 1"));
 });
+
+test("partners: pack metrics, stale counts, entry, checks, pooling and precision", async () => {
+  const pm = await import("../src/lib/feasibility-partner-model");
+  const items = [
+    st({ id: "c", kind: "inclusion", domain: "condition", wording: "NSCLC" }),
+    st({ id: "b", kind: "inclusion", domain: "measurement", wording: "EGFR mutation detected" }),
+    st({ id: "x", kind: "exclusion", domain: "condition", wording: "Other cancer" }),
+    st({ id: "a1", kind: "arm", domain: "drug", wording: "Osimertinib", arm: "3G" }),
+    st({ id: "a2", kind: "arm", domain: "drug", wording: "Gefitinib", arm: "1G" }),
+    st({ id: "o", kind: "outcome", domain: "death", wording: "Overall survival", values: { months: 6 } }),
+    st({ id: "v", kind: "covariate", domain: "observation", wording: "ECOG" }),
+    st({ id: "p", kind: "period", wording: "2016-2018", values: { from: "2016", to: "2018" } }),
+  ];
+  const m = pm.packMetrics(items, ["comparative", "biomarker"], terms.biomarker_words);
+  const keys = m.map((x) => x.key);
+  assert.deepEqual(keys.slice(0, 4), ["attr:c", "attr:b", "attr:x", "cohort"]);
+  assert.ok(keys.includes("arm:3G") && keys.includes("ev:o:3G") && keys.includes("ev:o:1G") && keys.includes("fu:o"));
+  assert.ok(keys.includes("year:2016") && keys.includes("year:2018") && !keys.includes("year:2019"));
+  assert.ok(keys.includes("cmp:v") && keys.includes("bm:b:tested") && !keys.includes("pt"));
+  assert.ok(m.find((x) => x.key === "ev:o:3G")!.required);
+
+  // Stale: counts that answered v1 for items changed in v2
+  const v1 = pm.freezeItems(items);
+  const v2 = pm.freezeItems(items.map((i) => (i.id === "b" ? { ...i, wording: "EGFR exon 19 deletion" } : i)));
+  assert.deepEqual([...pm.changedItems(v1, v2)], ["b"]);
+  const stale = pm.staleKeys(m, new Map([["attr:c", 1], ["attr:b", 1], ["cohort", 1], ["arm:3G", 2]]), new Map([[1, v1], [2, v2]]), 2);
+  assert.deepEqual([...stale].sort(), ["attr:b", "cohort"]);
+
+  // Entry: "<10", exact 1-9 stored as "<10", percentages, bad values
+  assert.deepEqual(pm.parseCountCell("<10", "count"), { value: null, small: true });
+  assert.deepEqual(pm.parseCountCell("7", "count"), { value: null, small: true });
+  assert.deepEqual(pm.parseCountCell("1,234", "count"), { value: 1234, small: false });
+  assert.equal(pm.parseCountCell("12.5", "count"), "bad");
+  assert.deepEqual(pm.parseCountCell("87.5%", "percent"), { value: 87.5, small: false });
+  assert.equal(pm.parseCountCell("", "count"), null);
+  const pasted = pm.parsePasted('metric_key,what to count,value,note\nattr:c,"Meeting: NSCLC",500,\nattr:b,x,<10,', m);
+  assert.deepEqual([...pasted.values], [["attr:c", "500"], ["attr:b", "<10"]]);
+  assert.deepEqual([...pm.parsePasted("500\n480", m).values], [["attr:c", "500"], ["attr:b", "480"]]);
+
+  // Checks
+  const counts = new Map<string, { value: number | null; small: boolean }>([
+    ["attr:c", { value: 500, small: false }],
+    ["attr:b", { value: 120, small: false }],
+    ["attr:x", { value: 130, small: false }],
+    ["cohort", { value: 110, small: false }],
+    ["arm:3G", { value: 70, small: false }],
+    ["arm:1G", { value: 50, small: false }],
+    ["ev:o:3G", { value: 80, small: false }],
+    ["cmp:v", { value: 140, small: false }],
+  ]);
+  const probs = pm.countProblems(m, counts).join(" | ");
+  assert.match(probs, /After excluding: Other cancer.*more than the step before/);
+  assert.match(probs, /Arms: the parts add up to 120, more than the total of 110/);
+  assert.match(probs, /80 events is more than the arm \(70\)/);
+  assert.match(probs, /not a percentage/);
+  assert.ok(pm.missingRequired(m, counts).some((x) => x.key === "ev:o:1G"));
+
+  // Pooling and precision
+  const p1 = new Map([["cohort", { value: 400, small: false }], ["arm:3G", { value: 200, small: false }], ["arm:1G", { value: 200, small: false }], ["ev:o:3G", { value: 120, small: false }], ["ev:o:1G", { value: 127, small: false }], ["bm:b:tested", { value: 900, small: false }], ["bm:b:positive", { value: 450, small: false }]]);
+  const p2 = new Map([["cohort", { value: null, small: true }]]);
+  const pooled = pm.pooledTable(m, [p1, p2]);
+  const cohortRow = pooled.find((r) => r.metric.key === "cohort")!;
+  assert.deepEqual(cohortRow.perPartner, ["400", "<10"]);
+  assert.equal(cohortRow.pooled, "at least 400 (1 partner reported <10)");
+  const lines = pm.precisionLines(["comparative", "biomarker"], m, pooled);
+  const comp = lines.find((l) => l.title.startsWith("Comparative"))!;
+  assert.match(comp.text, /247 events .* 0\.70 or below/);
+  assert.match(comp.text, /needs 247 events/);
+  assert.match(lines.find((l) => l.title.startsWith("Biomarker"))!.text, /450 of 900 tested meet it \(50%\)/);
+
+  const csv = pm.packCsv({ study: "S", partner: "Partner (fictional)", version: 2, created: "2026-12-17" }, v2, m);
+  assert.match(csv, /Return aggregate counts only/);
+  assert.match(csv, /^metric_key,what to count,value,note$/m);
+  assert.match(csv, /^attr:c,Meeting: NSCLC,,$/m);
+});

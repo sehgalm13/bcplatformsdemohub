@@ -32,6 +32,33 @@ async function studyWithCriteria(page: Page, title: string, customer?: string): 
   return page.url().split("?")[0];
 }
 
+/** A Version 1 study ready to issue: decision settled, codes checked, public search run, one candidate, assessment saved. */
+async function v1Ready(page: Page, title: string, customer?: string): Promise<string> {
+  const base = await studyWithCriteria(page, title, customer);
+  await page.goto(`${base}?tab=criteria`);
+  const trial = page.getByTestId("fz-item").filter({ hasText: "In an interventional trial" });
+  await trial.locator("summary", { hasText: "Edit" }).click();
+  await trial.getByLabel(/Open decision/).fill("");
+  await trial.getByTestId("fz-item-save").click();
+  await expect(page.getByTestId("fz-msg")).toHaveText("Item saved.");
+  for (let left = 3; left > 0; left--) {
+    await page.getByTestId("fz-codes-checked").first().click();
+    await expect(page.getByTestId("fz-codes-checked")).toHaveCount(left - 1);
+  }
+  await page.goto(`${base}?tab=public`);
+  await page.getByTestId("fz-run").click();
+  await expect(page.getByTestId("fz-msg")).toHaveText("Public search done.");
+  await page.getByTestId("fz-records").locator('input[type="checkbox"]').first().check();
+  await page.getByTestId("fz-keep").click();
+  await expect(page.getByTestId("fz-msg")).toContainText("candidate");
+  await page.goto(`${base}?tab=assessment`);
+  await page.getByLabel(/Feasible to pursue/).check();
+  await page.getByLabel(/^Rationale/).fill("Sources name the condition; counts need the partners.");
+  await page.getByTestId("fz-save-assessment").click();
+  await expect(page.getByTestId("fz-msg")).toHaveText("Assessment saved.");
+  return base;
+}
+
 test.describe("feasibility workflow", () => {
   test("protocol: Claude's reading is checked, confirmed item by item, and becomes the criteria", async ({ page }) => {
     await signIn(page);
@@ -245,5 +272,133 @@ test.describe("feasibility workflow", () => {
     await expect(prospect.getByTestId("prospect-feasibility")).not.toContainText("Other Example Pharma");
     await expect(page.getByTestId("email-preview")).toBeVisible();
     await prospect.close();
+  });
+
+  test("Version 2: partners, a versioned query pack, counts with checks, stale marks, pooling and the report", async ({ page }) => {
+    test.setTimeout(180_000);
+    await signIn(page);
+    const base = await v1Ready(page, `E2E partners ${Date.now()}`);
+    const tag = Date.now().toString(36);
+    const A = `E2E Partner A ${tag} (fictional)`;
+    const B = `E2E Partner B ${tag} (fictional)`;
+
+    // Upgrade keeps everything; the sidebar gains the partner steps
+    await page.goto(`${base}?tab=partners`);
+    await page.getByTestId("fz-upgrade-button").click();
+    await expect(page.getByTestId("fz-version")).toContainText("Version 2");
+    await expect(page.getByTestId("fz-step-counts")).toBeVisible();
+    for (const [name, country] of [[A, "Finland"], [B, "Germany"]]) {
+      await page.getByTestId("fz-add-partner").locator("summary").click();
+      await page.getByTestId("fz-partner-name").fill(name);
+      await page.getByTestId("fz-partner-country").fill(country);
+      await page.getByTestId("fz-add-partner-button").click();
+      await expect(page.getByTestId("fz-msg")).toHaveText("Partner added.");
+    }
+    await page.getByTestId("fz-create-pack").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("Query pack v1 created");
+    // The CSV template lists the counts, with the small-cell rule
+    const csvUrl = await page.getByTestId("fz-pack-csv").first().getAttribute("href");
+    const csv = await (await page.request.get(csvUrl!)).text();
+    expect(csv).toContain("Write <10 for any count from 1 to 9");
+    expect(csv).toContain("metric_key,what to count,value,note");
+
+    // Mark both sent; A is overdue
+    const pa = page.getByTestId("fz-partner").filter({ hasText: A });
+    await pa.getByTestId("fz-request-status").selectOption("sent");
+    await pa.getByTestId("fz-request-due").fill("2026-01-01");
+    await pa.getByTestId("fz-request-save").click();
+    await expect(page.getByTestId("fz-partner").filter({ hasText: A }).getByTestId("fz-partner-status")).toContainText("overdue");
+    const pb = page.getByTestId("fz-partner").filter({ hasText: B });
+    await pb.getByTestId("fz-request-status").selectOption("sent");
+    await pb.getByTestId("fz-request-save").click();
+    await expect(page.getByTestId("fz-partner").filter({ hasText: B }).getByTestId("fz-partner-status")).toContainText("Sent");
+
+    // Counts for A: a rising attrition step is shown in words
+    await page.getByTestId("fz-step-counts").click();
+    await page.getByRole("link", { name: new RegExp(A.replace(/[()]/g, ".")) }).click();
+    const grid = page.getByTestId("fz-counts");
+    const val = (label: RegExp, v: string) => grid.getByLabel(label).fill(v);
+    await val(/^Meeting: Advanced non-small cell/, "900");
+    await val(/^Meeting: Age 18/, "880");
+    await val(/^Meeting: EGFR mutation/, "300");
+    await val(/^Meeting: At least 6 months/, "320");
+    await val(/^After excluding: Other primary/, "250");
+    await val(/^After excluding: In an interventional/, "240");
+    await val(/^Final cohort/, "240");
+    await val(/^In arm: Third-generation/, "130");
+    await val(/^In arm: Earlier-generation/, "110");
+    await val(/^Overall survival: events in arm Third/, "60");
+    await val(/^Overall survival: events in arm Earlier/, "75");
+    await grid.getByTestId("fz-save-counts").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("values saved");
+    await expect(page.getByTestId("fz-count-problems")).toContainText("more than the step before it");
+    await page.getByTestId("fz-counts").getByLabel(/^Meeting: At least 6 months/).fill("290");
+    await page.getByTestId("fz-counts").getByTestId("fz-save-counts").click();
+    await expect(page.getByTestId("fz-count-problems")).toHaveCount(0);
+
+    // B pastes its returned template: an exact 4 is stored as <10
+    await page.getByRole("link", { name: new RegExp(B.replace(/[()]/g, ".")) }).click();
+    await page.getByTestId("fz-counts").locator("summary", { hasText: "Paste" }).click();
+    const lines = csv.split(/\r?\n/).filter((l) => /^(attr:|cohort)/.test(l));
+    await page.getByTestId("fz-paste").fill(lines.map((l) => `${l.split(",")[0]},x,4,`).join("\n"));
+    await page.getByTestId("fz-paste-save").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("values saved");
+    await expect(page.getByTestId("fz-counts").getByLabel(/^Final cohort/)).toHaveValue("<10");
+
+    // A criterion changes: a new pack; A's counts for it are marked, not mixed in
+    await page.goto(`${base}?tab=criteria`);
+    const egfr = page.getByTestId("fz-item").filter({ hasText: "EGFR mutation detected" });
+    await egfr.locator("summary", { hasText: "Edit" }).click();
+    await egfr.getByLabel("Wording").fill("EGFR exon 19 deletion or L858R detected");
+    await egfr.getByTestId("fz-item-save").click();
+    await page.goto(`${base}?tab=partners`);
+    await page.getByTestId("fz-create-pack").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("Query pack v2 created");
+    await page.goto(`${base}?tab=counts`);
+    await page.getByRole("link", { name: new RegExp(A.replace(/[()]/g, ".")) }).click();
+    await expect(page.getByTestId("fz-stale")).toBeVisible();
+    // The partner confirms its counts for v2: saving the grid again records them against v2
+    await page.getByTestId("fz-counts").getByTestId("fz-save-counts").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("values saved");
+    await expect(page.getByTestId("fz-stale")).toHaveCount(0);
+
+    // The assessment waits for every partner; then pooling reads "at least" and precision is shown
+    await page.goto(`${base}?tab=partner-assessment`);
+    await expect(page.getByTestId("fz-open-partners")).toBeVisible();
+    await expect(page.getByTestId("fz-save-partner-assessment")).toBeDisabled();
+    await page.goto(`${base}?tab=partners`);
+    const pa2 = page.getByTestId("fz-partner").filter({ hasText: A });
+    await pa2.locator("summary").click();
+    await pa2.getByTestId("fz-request-status").selectOption("received");
+    await pa2.getByTestId("fz-request-save").click();
+    const pb2 = page.getByTestId("fz-partner").filter({ hasText: B });
+    await pb2.locator("summary").click();
+    await pb2.getByTestId("fz-request-status").selectOption("declined");
+    await pb2.getByTestId("fz-request-save").click();
+    await expect(page.getByTestId("fz-error")).toContainText("Say why");
+    const pb3 = page.getByTestId("fz-partner").filter({ hasText: B });
+    await pb3.locator("summary").click();
+    await pb3.getByTestId("fz-request-status").selectOption("declined");
+    await pb3.getByLabel(/^Reason/).fill("No ethics approval route for this question.");
+    await pb3.getByTestId("fz-request-save").click();
+    await page.goto(`${base}?tab=partner-assessment`);
+    await expect(page.getByTestId("fz-pooled")).toContainText("Final cohort");
+    await expect(page.getByTestId("fz-precision")).toContainText("135 events");
+    await expect(page.getByTestId("fz-partner-limits")).toContainText("No ethics approval route");
+    await page.getByLabel("Feasible with conditions").check();
+    await page.getByLabel(/^Rationale/).fill("One partner holds 240 patients after all criteria; the comparison is underpowered for small effects.");
+    await page.getByLabel(/^Next steps/).fill("Scope a full study with Partner A | BC Platforms | February 2027");
+    await page.getByTestId("fz-save-partner-assessment").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("Assessment saved.");
+
+    // Issue: a Version 2 report with partners named and counts pooled
+    await page.getByTestId("fz-step-report").click();
+    await page.getByTestId("fz-issue-button").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("issued");
+    await page.getByRole("link", { name: "Customer version" }).first().click();
+    await expect(page.getByTestId("fz-report-verdict")).toHaveText("Feasible with conditions");
+    await expect(page.getByTestId("fz-report-partners")).toContainText(A);
+    await expect(page.getByTestId("fz-report")).toContainText("Public data and data partners' counts");
+    await expect(page.getByTestId("fz-report")).not.toContainText("partner email");
   });
 });

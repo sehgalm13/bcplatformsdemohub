@@ -20,6 +20,16 @@ export const VERDICT_TEXT: Record<string, string> = {
   partners: "Feasible to pursue: partner counts needed",
   "not-feasible": "Not feasible with the sources found",
 };
+export const PARTNER_VERDICT: Record<string, string> = { feasible: "Feasible", conditions: "Feasible with conditions", "not-feasible": "Not feasible" };
+
+/** Version 2's part of the report: partners named, counts by partner and pooled, precision, fit, timelines. */
+export interface PartnerPart {
+  packVersion: number;
+  partners: { name: string; country: string; setting: string; dataModel: string; dataAsOf: string; status: string; reason: string; governance: { step: string; duration: string }[]; fit: { label: string; rating: string }[] }[];
+  pooled: { names: string[]; rows: { label: string; perPartner: string[]; pooled: string }[] };
+  precision: { title: string; text: string; formula: string }[];
+  limits: string[];
+}
 
 export interface Assessment {
   verdict: string;
@@ -49,6 +59,7 @@ export interface PublicFeasibility {
     limits: string[];
     sources: string[];
   } | null;
+  partners: PartnerPart | null;
   verdict: string;
   rationale: string;
   approach: string;
@@ -56,6 +67,7 @@ export interface PublicFeasibility {
 }
 
 export interface InternalFeasibility {
+  countSources?: { name: string; source: string; enteredBy: string[] }[];
   reading: string;
   notes: string;
   candidateNotes: { title: string; notes: string }[];
@@ -75,12 +87,21 @@ export interface ReportInput {
   candidates: { title: string; data: CandidateData; fit: Record<string, string>; notes: string }[];
   assessment: Assessment | null;
   aiRead: boolean;
+  /** Version 2: the partner part as built, and the partner assessment. */
+  partners?: { part: PartnerPart; assessment: Assessment | null; open: number; packs: number; countSources: { name: string; source: string; enteredBy: string[] }[] } | null;
 }
 
 const RATING: Record<string, string> = { yes: "Yes", partly: "Partly", no: "No", unknown: "Unknown" };
 
 /** What stops a report being issued, in plain words. */
-export function issueBlockers(input: { criteriaIssues: Issue[]; items: StudyItem[]; snapshot: PublicSnapshot | null; assessment: Assessment | null; candidates: number }): string[] {
+export function issueBlockers(input: {
+  criteriaIssues: Issue[];
+  items: StudyItem[];
+  snapshot: PublicSnapshot | null;
+  assessment: Assessment | null;
+  candidates: number;
+  partners?: { open: number; packs: number; assessment: Assessment | null; count: number } | null;
+}): string[] {
   const out: string[] = [];
   const blockers = input.criteriaIssues.filter((i) => i.level === "blocker");
   if (blockers.length) out.push(`The criteria are not ready: ${blockers.length} thing${blockers.length === 1 ? "" : "s"} to settle (Criteria tab).`);
@@ -89,15 +110,22 @@ export function issueBlockers(input: { criteriaIssues: Issue[]; items: StudyItem
   if (!input.snapshot) out.push("Run the public search (Public search tab).");
   if (!input.candidates) out.push("Keep at least one candidate source or institution (Public search tab).");
   if (!input.assessment) out.push("Save the public assessment (Public assessment tab).");
+  if (input.partners) {
+    if (!input.partners.count) out.push("Add the data partners asked (Partners tab).");
+    if (!input.partners.packs) out.push("Create the query pack (Partners tab).");
+    if (input.partners.open) out.push(`${input.partners.open} partner${input.partners.open === 1 ? " has" : "s have"} not answered: mark each received, declined or excluded (Partners tab).`);
+    if (!input.partners.assessment) out.push("Save the partner assessment (Partner assessment tab).");
+  }
   return out;
 }
 
 export function buildPublicReport(input: ReportInput, meta: { version: number; issuedAt: string }): PublicFeasibility {
   const snap = input.snapshot;
   const mx = coverageMatrix(input.items, input.candidates.map((c, i) => ({ id: String(i), title: c.title, data: c.data })), input.countries, input.biomarkerWords);
-  const a = input.assessment;
+  const v2 = input.partners ?? null;
+  const a = v2 ? (v2.assessment ?? input.assessment) : input.assessment;
   return {
-    kind: "public",
+    kind: v2 ? "partners" : "public",
     version: meta.version,
     issuedAt: meta.issuedAt,
     customer: input.customer,
@@ -109,7 +137,9 @@ export function buildPublicReport(input: ReportInput, meta: { version: number; i
         ? "The protocol's criteria were read with the help of an AI tool; every item quotes the protocol and was checked and confirmed by BC Platforms."
         : "The protocol's criteria were operationalised by BC Platforms.",
       "Public sources: the trial registries ClinicalTrials.gov, EU CTIS, ISRCTN and DRKS, and the public catalogues of real-world data sources, studies, biobanks and registries listed under Sources, as their holders and registrants declare them.",
-      "This report uses public data only: it shows where relevant data and experience are and what sources declare, not how many patients meet the criteria.",
+      v2
+        ? "Data partners ran the frozen criteria (query pack) on their own data and returned aggregate counts only; counts of 1 to 9 are shown as <10 and left out of pooled totals."
+        : "This report uses public data only: it shows where relevant data and experience are and what sources declare, not how many patients meet the criteria.",
     ],
     criteria: KIND_ORDER.flatMap((k) =>
       input.items
@@ -141,7 +171,8 @@ export function buildPublicReport(input: ReportInput, meta: { version: number; i
           sources: [...new Set([...snap.registries.sourceLines, ...snap.rwd.sourceLines])],
         }
       : null,
-    verdict: a ? (VERDICT_TEXT[a.verdict] ?? a.verdict) : "",
+    partners: v2 ? { ...v2.part, limits: [...v2.part.limits, ...(v2.assessment?.limits ? v2.assessment.limits.split(/\n+/).map((l) => l.trim()).filter(Boolean) : [])] } : null,
+    verdict: a ? ((v2 ? PARTNER_VERDICT[a.verdict] : VERDICT_TEXT[a.verdict]) ?? a.verdict) : "",
     rationale: a?.rationale ?? "",
     approach: a?.approach ?? "",
     nextSteps: a?.nextSteps ?? [],
@@ -151,6 +182,7 @@ export function buildPublicReport(input: ReportInput, meta: { version: number; i
 export function buildInternalReport(input: ReportInput, extra: { reading: string; notes: string; log: InternalFeasibility["log"] }): InternalFeasibility {
   return {
     reading: extra.reading,
+    countSources: input.partners?.countSources ?? [],
     notes: extra.notes,
     candidateNotes: input.candidates.filter((c) => c.notes).map((c) => ({ title: c.title, notes: c.notes })),
     sponsors: (input.snapshot?.registries.institutions ?? []).filter((i) => i.sponsors.length).slice(0, 40).map((i) => ({ institution: i.name, sponsors: i.sponsors })),
@@ -165,5 +197,6 @@ export function customerStrings(r: PublicFeasibility): Record<string, string> {
     "Sources to approach": r.approach,
     ...Object.fromEntries(r.nextSteps.map((s, i) => [`Next step ${i + 1}`, s.action])),
     ...Object.fromEntries((r.public?.limits ?? []).map((l, i) => [`Limit ${i + 1}`, l])),
+    ...Object.fromEntries((r.partners?.limits ?? []).map((l, i) => [`Partner limit ${i + 1}`, l])),
   };
 }

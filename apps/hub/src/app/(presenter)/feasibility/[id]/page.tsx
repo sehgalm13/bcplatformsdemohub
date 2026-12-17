@@ -11,6 +11,12 @@ import { CandidatesTab } from "./CandidatesTab";
 import { CriteriaTab } from "./CriteriaTab";
 import { PublicTab } from "./PublicTab";
 import { ReportTab } from "./ReportTab";
+import { CountsTab } from "./CountsTab";
+import { PartnerAssessmentTab } from "./PartnerAssessmentTab";
+import { PartnersTab } from "./PartnersTab";
+import { loadPartners } from "@/lib/feasibility-partners";
+import { upgradeToPartners } from "../actions";
+import type { StudyType } from "@/lib/feasibility-model";
 import { reportInput } from "@/lib/feasibility-report";
 import { FzShell, type StepLink } from "./FzShell";
 import { ProtocolTab } from "./ProtocolTab";
@@ -18,9 +24,9 @@ import { ProtocolTab } from "./ProtocolTab";
 export const dynamic = "force-dynamic";
 
 /** The steps built so far (the workflow grows slice by slice). */
-const BUILT: Tab[] = ["overview", "protocol", "criteria", "public", "candidates", "assessment", "report"];
+const BUILT: Tab[] = ["overview", "protocol", "criteria", "public", "candidates", "assessment", "partners", "counts", "partner-assessment", "report"];
 
-export default async function StudyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; msg?: string; error?: string; new?: string; run?: string }> }) {
+export default async function StudyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; msg?: string; error?: string; new?: string; run?: string; p?: string }> }) {
   await requirePresenter();
   const { id } = await params;
   const q = await searchParams;
@@ -38,7 +44,14 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
       { tab: "public", label: "Public search", done: s._count.runs > 0 },
       { tab: "candidates", label: "Candidate sources", done: s._count.candidates > 0 },
       { tab: "assessment", label: "Public assessment", done: !!s.publicAssessment },
-      { tab: "report", label: "Report", done: s._count.reports > 0 },
+      ...(s.withPartners
+        ? [
+            { tab: "partners", label: "Partners and requests", done: s.partners.length > 0 && s.partners.every((p) => p.status !== "not_sent") },
+            { tab: "counts", label: "Counts", done: s.partners.length > 0 && s.partners.every((p) => ["received", "declined", "excluded"].includes(p.status)) },
+            { tab: "partner-assessment", label: "Partner assessment", done: !!s.partnerAssessment },
+          ]
+        : [{ tab: "partners", label: "Add data partners (Version 2)", done: false }]),
+      { tab: "report", label: "Report", done: s.withPartners ? s.reports.some((r) => r.kind === "partners") : s._count.reports > 0 },
     ] as StepLink[]
   ).filter((x) => BUILT.includes(x.tab));
   const tab: Tab = BUILT.includes(q.tab as Tab) ? (q.tab as Tab) : "overview";
@@ -49,7 +62,7 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
     : [];
   const currentRun = runs.find((r) => r.id === q.run) ?? runs[0] ?? null;
   const candidates =
-    tab === "public" || tab === "candidates" || tab === "assessment"
+    tab === "public" || tab === "candidates" || tab === "assessment" || tab === "partners"
       ? (await db.feasibilityCandidate.findMany({ where: { studyId: id }, orderBy: { addedAt: "asc" } })).map((c) => ({
           id: c.id,
           key: c.key,
@@ -62,6 +75,7 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
         }))
       : [];
   const terms = feasibilityTerms();
+  const pd = s.withPartners && (tab === "partners" || tab === "counts" || tab === "partner-assessment") ? await loadPartners(id) : null;
   const reportData =
     tab === "report"
       ? {
@@ -169,6 +183,27 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
         <PublicTab study={{ id: s.id, condition: s.condition, countries: s.countries }} runs={runs} current={currentRun} candidateKeys={new Set(candidates.map((c) => c.key))} readonly={readonly} />
       )}
       {tab === "candidates" && <CandidatesTab studyId={s.id} items={l.items} countries={s.countries} biomarkerWords={terms.biomarker_words} candidates={candidates} readonly={readonly} />}
+      {tab === "partners" && !s.withPartners && (
+        <section className="card fz-next" data-testid="fz-upgrade">
+          <p className="fz-next-label">Version 2</p>
+          <p className="fz-next-text">Add data partners when the customer needs eligible-patient counts: the hub keeps everything done so far, freezes the criteria in a query pack, tracks each request and pools the counts the partners return.</p>
+          {!readonly && (
+            <form action={upgradeToPartners}>
+              <input type="hidden" name="id" value={s.id} />
+              <button type="submit" data-testid="fz-upgrade-button">
+                Add data partners
+              </button>
+            </form>
+          )}
+        </section>
+      )}
+      {tab === "partners" && pd && (
+        <PartnersTab studyId={s.id} pd={pd} criteriaReady={l.issues.every((i) => i.level !== "blocker")} candidates={candidates.map((c) => ({ name: c.name, country: c.country }))} readonly={readonly} />
+      )}
+      {tab === "counts" && pd && <CountsTab studyId={s.id} pd={pd} active={q.p} readonly={readonly} />}
+      {tab === "partner-assessment" && pd && (
+        <PartnerAssessmentTab studyId={s.id} studyTypes={s.studyTypes as StudyType[]} pd={pd} saved={(s.partnerAssessment ?? null) as unknown as PublicAssessment | null} readonly={readonly} />
+      )}
       {tab === "report" && reportData && (
         <ReportTab studyId={s.id} accountId={s.account.id} blockers={reportData.blockers} reports={reportData.reports} publishedId={reportData.published?.feasibilityReportId ?? null} readonly={readonly} />
       )}

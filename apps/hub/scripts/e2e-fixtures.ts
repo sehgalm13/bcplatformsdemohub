@@ -18,6 +18,7 @@ const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.
 
 await db.siteShortlist.deleteMany({ where: { name: { startsWith: "E2E " } } });
 await db.account.deleteMany({ where: { name: { startsWith: "E2E " } } });
+await db.dataPartner.deleteMany({ where: { name: { startsWith: "E2E " } } });
 await db.presenter.deleteMany({ where: { username: { startsWith: "e2e-" } } });
 
 // Test users. Passwords are random per run and only written to the gitignored fixtures file.

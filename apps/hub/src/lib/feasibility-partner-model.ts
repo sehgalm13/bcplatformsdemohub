@@ -1,0 +1,280 @@
+/**
+ * Version 2 of the feasibility workflow, with data partners (pure, unit-tested): the counts a query pack
+ * asks for, the checks on what partners return, pooling, and precision. Counts are aggregate only and
+ * entered by BC staff; 1 to 9 is always "<10". Nothing here estimates a count, a duration or a cost.
+ */
+import {
+  attritionProblems,
+  detectableHr,
+  eventsNeeded,
+  normaliseCount,
+  partsProblem,
+  percentProblem,
+  pool,
+  proportionHalfWidth,
+  rateCi,
+  showCount,
+  valuesText,
+  type CountValue,
+  type StudyItem,
+  type StudyType,
+} from "./feasibility-model";
+import { csvCell } from "./site-intel-model";
+
+export type MetricKind = "count" | "percent" | "number";
+export interface Metric {
+  key: string;
+  label: string;
+  group: "Attrition" | "Cohort" | "Arms" | "Index year" | "Sex" | "Age at index" | "Follow-up" | "Outcome events" | "Completeness" | "Biomarker" | "Person-time";
+  kind: MetricKind;
+  required: boolean;
+  /** The items this count depends on (for stale marks when they change). */
+  items: string[];
+}
+
+const isBio = (it: StudyItem, words: string[]) =>
+  it.domain === "measurement" && words.some((w) => new RegExp(`(^|[^A-Za-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^A-Za-z0-9]|$)`, /[A-Z]/.test(w) ? "" : "i").test(`${it.wording} ${it.quote}`));
+
+export const AGE_BANDS = ["18-44", "45-64", "65-74", "75+"];
+
+/** The counts a query pack asks each partner for, in the order they should be filled. */
+export function packMetrics(items: StudyItem[], studyTypes: StudyType[], biomarkerWords: string[]): Metric[] {
+  const m: Metric[] = [];
+  const crit = items.filter((i) => i.kind === "inclusion" || i.kind === "exclusion");
+  for (const it of crit)
+    m.push({ key: `attr:${it.id}`, label: `${it.kind === "exclusion" ? "After excluding" : "Meeting"}: ${it.wording}`, group: "Attrition", kind: "count", required: true, items: [it.id] });
+  const all = crit.map((i) => i.id);
+  m.push({ key: "cohort", label: "Final cohort (all criteria)", group: "Cohort", kind: "count", required: true, items: all });
+  const arms = [...new Set(items.filter((i) => i.kind === "arm").map((i) => i.arm || i.wording))];
+  for (const a of arms) m.push({ key: `arm:${a}`, label: `In arm: ${a}`, group: "Arms", kind: "count", required: studyTypes.includes("comparative"), items: [...all, ...items.filter((i) => i.kind === "arm" && (i.arm || i.wording) === a).map((i) => i.id)] });
+  const period = items.find((i) => i.kind === "period" && i.values.from && i.values.to);
+  if (period) {
+    const from = Number(String(period.values.from).slice(0, 4));
+    const to = Number(String(period.values.to).slice(0, 4));
+    if (from && to && to >= from && to - from <= 20) for (let y = from; y <= to; y++) m.push({ key: `year:${y}`, label: `Index date in ${y}`, group: "Index year", kind: "count", required: false, items: [...all, period.id] });
+  }
+  m.push({ key: "sex:female", label: "Women", group: "Sex", kind: "count", required: false, items: all }, { key: "sex:male", label: "Men", group: "Sex", kind: "count", required: false, items: all });
+  for (const b of AGE_BANDS) m.push({ key: `age:${b}`, label: `Aged ${b.replace("-", " to ")} at index`, group: "Age at index", kind: "count", required: false, items: all });
+  const outcomes = items.filter((i) => i.kind === "outcome");
+  for (const o of outcomes) {
+    const months = o.values.months ?? (o.values.years !== undefined ? o.values.years * 12 : undefined);
+    if (months !== undefined) m.push({ key: `fu:${o.id}`, label: `With at least ${months} months of follow-up (${o.wording})`, group: "Follow-up", kind: "count", required: false, items: [...all, o.id] });
+    if (arms.length && studyTypes.includes("comparative"))
+      for (const a of arms) m.push({ key: `ev:${o.id}:${a}`, label: `${o.wording}: events in arm ${a}`, group: "Outcome events", kind: "count", required: true, items: [...all, o.id] });
+    else m.push({ key: `ev:${o.id}`, label: `${o.wording}: events`, group: "Outcome events", kind: "count", required: studyTypes.includes("burden"), items: [...all, o.id] });
+  }
+  for (const c of items.filter((i) => i.kind === "covariate")) m.push({ key: `cmp:${c.id}`, label: `${c.wording}: % of the cohort with a value`, group: "Completeness", kind: "percent", required: false, items: [...all, c.id] });
+  for (const b of items.filter((i) => (i.kind === "inclusion" || i.kind === "arm") && isBio(i, biomarkerWords))) {
+    m.push(
+      { key: `bm:${b.id}:tested`, label: `${b.wording}: tested (before this criterion)`, group: "Biomarker", kind: "count", required: studyTypes.includes("biomarker"), items: [b.id] },
+      { key: `bm:${b.id}:positive`, label: `${b.wording}: meeting it`, group: "Biomarker", kind: "count", required: studyTypes.includes("biomarker"), items: [b.id] },
+    );
+  }
+  if (studyTypes.includes("burden")) m.push({ key: "pt", label: "Person-years of follow-up in the cohort", group: "Person-time", kind: "number", required: true, items: all });
+  return m;
+}
+
+/** The items as frozen in a pack (what the counts answer). */
+export type PackItem = Pick<StudyItem, "id" | "kind" | "arm" | "wording" | "domain" | "codes" | "values" | "window">;
+export const freezeItems = (items: StudyItem[]): PackItem[] => items.map(({ id, kind, arm, wording, domain, codes, values, window }) => ({ id, kind, arm, wording, domain, codes, values, window }));
+
+/** Items whose definition differs between two packs (added, removed or changed). */
+export function changedItems(older: PackItem[], newer: PackItem[]): Set<string> {
+  const a = new Map(older.map((i) => [i.id, JSON.stringify(i)]));
+  const b = new Map(newer.map((i) => [i.id, JSON.stringify(i)]));
+  const out = new Set<string>();
+  for (const [id, v] of b) if (a.get(id) !== v) out.add(id);
+  for (const id of a.keys()) if (!b.has(id)) out.add(id);
+  return out;
+}
+
+/** Counts answering an older pack whose items changed since: they are marked, never mixed in silently. */
+export function staleKeys(metrics: Metric[], countPacks: Map<string, number>, packs: Map<number, PackItem[]>, current: number): Set<string> {
+  const out = new Set<string>();
+  const now = packs.get(current) ?? [];
+  for (const m of metrics) {
+    const v = countPacks.get(m.key);
+    if (v === undefined || v === current) continue;
+    const changed = changedItems(packs.get(v) ?? [], now);
+    if (m.items.some((i) => changed.has(i))) out.add(m.key);
+  }
+  return out;
+}
+
+// ---------- entering counts ----------
+
+/** "<10", a number, or empty. */
+export function parseCountCell(raw: string, kind: MetricKind): CountValue | null | "bad" {
+  const t = raw.trim().replace(/\s|,(?=\d{3}\b)/g, "");
+  if (!t) return null;
+  if (/^<\s?10$/.test(t)) return kind === "count" ? { value: null, small: true } : "bad";
+  const n = Number(t.replace(/%$/, ""));
+  if (!Number.isFinite(n) || n < 0) return "bad";
+  if (kind === "count" && !Number.isInteger(n)) return "bad";
+  return kind === "count" ? normaliseCount({ value: n, small: false }) : { value: n, small: false };
+}
+
+/**
+ * Values pasted from the partner's returned template: CSV rows that start with the metric key (as the
+ * template has them), or one value per line in the template's order.
+ */
+export function parsePasted(text: string, metrics: Metric[]): { values: Map<string, string>; problems: string[] } {
+  const values = new Map<string, string>();
+  const problems: string[] = [];
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const keys = new Set(metrics.map((m) => m.key));
+  const csv = lines.filter((l) => !l.startsWith("#") && !/^metric[_ ]key/i.test(l));
+  const keyed = csv.filter((l) => keys.has(splitCsv(l)[0] ?? ""));
+  if (keyed.length) {
+    for (const l of keyed) {
+      const cells = splitCsv(l);
+      values.set(cells[0], (cells[2] ?? "").trim());
+    }
+  } else if (csv.length) {
+    if (csv.length > metrics.length) problems.push(`${csv.length} values pasted for ${metrics.length} counts: paste the value column of the template only.`);
+    csv.slice(0, metrics.length).forEach((v, i) => values.set(metrics[i].key, v));
+  }
+  return { values, problems };
+}
+function splitCsv(line: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) {
+      if (c === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (c === '"') q = false;
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === "," || c === ";" || c === "\t") {
+      out.push(cur);
+      cur = "";
+    } else cur += c;
+  }
+  out.push(cur);
+  return out;
+}
+
+/** The checks on one partner's counts, in words. */
+export function countProblems(metrics: Metric[], counts: Map<string, CountValue>): string[] {
+  const out: string[] = [];
+  const attr = metrics.filter((m) => m.group === "Attrition");
+  out.push(...attritionProblems([...attr, ...metrics.filter((m) => m.key === "cohort")].map((m) => ({ label: m.label, count: counts.get(m.key) }))));
+  const cohort = counts.get("cohort");
+  for (const [group, label] of [
+    ["Sex", "Women and men"],
+    ["Age at index", "Age bands"],
+    ["Index year", "Index years"],
+    ["Arms", "Arms"],
+  ] as const) {
+    const parts = metrics.filter((m) => m.group === group).map((m) => counts.get(m.key)).filter((c): c is CountValue => !!c);
+    const p = partsProblem(label, cohort, parts);
+    if (p) out.push(p);
+  }
+  for (const m of metrics.filter((x) => x.group === "Outcome events")) {
+    const ev = counts.get(m.key);
+    if (!ev || ev.value === null) continue;
+    const arm = m.key.split(":")[2];
+    const base = arm ? counts.get(`arm:${arm}`) : cohort;
+    if (base && base.value !== null && ev.value > base.value) out.push(`${m.label}: ${ev.value} events is more than the ${arm ? "arm" : "cohort"} (${base.value}).`);
+  }
+  for (const m of metrics.filter((x) => x.group === "Biomarker" && x.key.endsWith(":positive"))) {
+    const pos = counts.get(m.key);
+    const tested = counts.get(m.key.replace(":positive", ":tested"));
+    if (pos && tested && pos.value !== null && tested.value !== null && pos.value > tested.value) out.push(`${m.label}: more meeting it (${pos.value}) than tested (${tested.value}).`);
+  }
+  for (const m of metrics.filter((x) => x.kind === "percent")) {
+    const p = percentProblem(m.label, counts.get(m.key));
+    if (p) out.push(p);
+  }
+  return out;
+}
+
+export const missingRequired = (metrics: Metric[], counts: Map<string, CountValue>) => metrics.filter((m) => m.required && !counts.has(m.key));
+
+// ---------- pooled results and precision ----------
+
+export interface PooledRow {
+  metric: Metric;
+  perPartner: string[];
+  pooled: string;
+  total: number;
+  small: number;
+}
+
+/** One row per metric: each partner's count as shown, and the pooled count ("at least N" when any reported "<10"). Percentages are not pooled. */
+export function pooledTable(metrics: Metric[], partners: Map<string, CountValue>[]): PooledRow[] {
+  return metrics.map((m) => {
+    const cells = partners.map((p) => p.get(m.key));
+    if (m.kind !== "count") return { metric: m, perPartner: cells.map((c) => (c?.value === null || !c ? "–" : m.kind === "percent" ? `${c.value}%` : c.value.toLocaleString("en-GB"))), pooled: m.kind === "number" ? pool(cells).text : "not pooled", total: pool(cells).total, small: 0 };
+    const p = pool(cells);
+    return { metric: m, perPartner: cells.map((c) => showCount(c)), pooled: p.missing === cells.length ? "–" : p.text, total: p.total, small: p.small };
+  });
+}
+
+/** Precision of the pooled cohort for the study's types, each line with its formula. */
+export function precisionLines(studyTypes: StudyType[], metrics: Metric[], pooled: PooledRow[]): { title: string; text: string; formula: string }[] {
+  const get = (key: string) => pooled.find((p) => p.metric.key === key);
+  const cohort = get("cohort");
+  const out: { title: string; text: string; formula: string }[] = [];
+  const atLeast = (r?: PooledRow) => (r && r.small ? "at least " : "");
+  if (cohort && cohort.total > 0 && (studyTypes.includes("descriptive") || !studyTypes.length)) {
+    const hw = proportionHalfWidth(cohort.total);
+    out.push({ title: "Descriptive", text: `With ${atLeast(cohort)}${cohort.total.toLocaleString("en-GB")} patients, a proportion is estimated to within ±${(hw * 100).toFixed(1)} percentage points (95% CI, widest case).`, formula: "Half-width = 1.96 × √(p(1−p)/n), p = 0.5" });
+  }
+  if (studyTypes.includes("comparative")) {
+    const evRows = pooled.filter((p) => p.metric.group === "Outcome events" && p.metric.key.split(":").length === 3);
+    const byOutcome = new Map<string, PooledRow[]>();
+    for (const r of evRows) byOutcome.set(r.metric.key.split(":")[1], [...(byOutcome.get(r.metric.key.split(":")[1]) ?? []), r]);
+    for (const rows of byOutcome.values()) {
+      const events = rows.reduce((n, r) => n + r.total, 0);
+      const arms = rows.map((r) => get(`arm:${r.metric.key.split(":")[2]}`)?.total ?? 0);
+      const all = arms.reduce((a, b) => a + b, 0);
+      const share = all > 0 && arms.length === 2 ? Math.min(arms[0], arms[1]) / all : 0.5;
+      if (events > 0) {
+        const d = detectableHr(events, 0.8, share);
+        const name = rows[0].metric.label.split(": events")[0];
+        out.push({
+          title: `Comparative: ${name}`,
+          text: `${events.toLocaleString("en-GB")} events in the two arms detect a hazard ratio of ${d.below.toFixed(2)} or below (or ${d.above.toFixed(2)} or above) with 80% power at two-sided 5%. A hazard ratio of 0.70 needs ${eventsNeeded(0.7, 0.8, share).toLocaleString("en-GB")} events.`,
+          formula: `Schoenfeld: D = (1.96 + 0.84)² / (q(1−q) × ln(HR)²), q = ${share.toFixed(2)} (the smaller arm's share)`,
+        });
+      }
+    }
+  }
+  if (studyTypes.includes("burden")) {
+    const pt = get("pt");
+    for (const r of pooled.filter((p) => p.metric.group === "Outcome events" && p.metric.key.split(":").length === 2)) {
+      if (pt && pt.total > 0 && r.total > 0) {
+        const ci = rateCi(r.total, pt.total, 1000);
+        out.push({ title: `Burden: ${r.metric.label.replace(": events", "")}`, text: `${ci.rate.toFixed(1)} per 1,000 person-years (95% CI ${ci.low.toFixed(1)} to ${ci.high.toFixed(1)}).`, formula: "Rate = events / person-years; CI by Byar's approximation to the exact Poisson limits" });
+      }
+    }
+  }
+  if (studyTypes.includes("biomarker")) {
+    for (const r of pooled.filter((p) => p.metric.key.endsWith(":positive"))) {
+      const tested = get(r.metric.key.replace(":positive", ":tested"));
+      if (tested && tested.total > 0)
+        out.push({ title: `Biomarker: ${r.metric.label.replace(": meeting it", "")}`, text: `${atLeast(r)}${r.total.toLocaleString("en-GB")} of ${atLeast(tested)}${tested.total.toLocaleString("en-GB")} tested meet it (${((r.total / tested.total) * 100).toFixed(0)}%).`, formula: "Share = meeting it / tested (pooled released counts)" });
+    }
+  }
+  void metrics;
+  return out;
+}
+
+// ---------- the query pack ----------
+
+export function packCsv(meta: { study: string; partner: string; version: number; created: string }, items: PackItem[], metrics: Metric[]): string {
+  const rows: string[][] = [
+    [`# Feasibility query pack v${meta.version} for ${meta.partner}: ${meta.study}. Created ${meta.created.slice(0, 10)}.`],
+    ["# Return aggregate counts only, never patient-level records. Write <10 for any count from 1 to 9."],
+    ["# Criteria (in attrition order):"],
+    ...items.map((i) => [`# ${i.kind}: ${i.wording}${valuesText(i.values) ? ` (${valuesText(i.values)})` : ""}${i.window ? ` [window: ${i.window}]` : ""}${i.codes.length ? ` codes ${i.codes.map((c) => `${c.system} ${c.code}`).join(", ")}` : ""}`]),
+    ["metric_key", "what to count", "value", "note"],
+    ...metrics.map((m) => [m.key, `${m.label}${m.kind === "percent" ? " (%)" : m.kind === "number" ? " (number)" : ""}${m.required ? "" : " (if available)"}`, "", ""]),
+  ];
+  return rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
+}

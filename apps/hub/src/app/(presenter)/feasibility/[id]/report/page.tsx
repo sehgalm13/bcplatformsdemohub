@@ -60,6 +60,18 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
         <section className="fzr fzr-section" data-testid="fz-report-internal">
           <h2>Internal</h2>
           <p className="small">AI reading: {internal.reading}</p>
+          {(internal.countSources ?? []).length > 0 && (
+            <>
+              <h3>Where the counts came from</h3>
+              <ul className="small">
+                {(internal.countSources ?? []).map((c, i) => (
+                  <li key={i}>
+                    {c.name}: {c.source || "source not recorded"} (entered by {c.enteredBy.join(", ") || "nobody yet"})
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           {internal.notes && <p className="small">Notes: {internal.notes}</p>}
           {internal.candidateNotes.length > 0 && (
             <>
