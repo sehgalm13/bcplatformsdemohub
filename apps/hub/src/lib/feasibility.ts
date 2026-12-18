@@ -12,7 +12,7 @@ import {
   type StudyTypeDef,
 } from "./feasibility-model";
 import type { CheckedSuggestion, Guidance, TeamCondition } from "./feasibility-guidance-model";
-import { findQuote, foldWithMap, teamCodes, uncoveredSentences, type CheckedItem, type TeamCodes } from "./protocol-check";
+import { findQuote, foldWithMap, reflowPdfText, teamCodes, uncoveredSentences, type CheckedItem, type TeamCodes } from "./protocol-check";
 
 /** Server side of the feasibility workflow: loading a study with what the pages need, and the audit log. */
 
@@ -93,6 +93,29 @@ export function toStudyItem(i: {
   return { ...i, kind: i.kind as StudyItem["kind"], domain: i.domain as StudyItem["domain"], codes: (i.codes ?? []) as StudyItem["codes"], values: (i.values ?? {}) as StudyItem["values"], origin: i.origin as StudyItem["origin"] };
 }
 
+/**
+ * Studies whose PDF was cited before the lines were rejoined (December 2026) kept the PDF's printed
+ * lines. Once, and only while the text is exactly as cited (not edited since), the lines are rejoined
+ * (`reflowPdfText`), the pages are marked `flowed`, and pending proposals get their places in the new
+ * text. Quotes still match: only line breaks change.
+ */
+async function reflowOldPdfText(s: { id: string; protocolSource: string; protocolText: string; protocolPages: unknown; reading: unknown }) {
+  const pages = (Array.isArray(s.protocolPages) ? s.protocolPages : []) as { page: number; text: string; flowed?: boolean }[];
+  if (!s.protocolSource.startsWith("pdf:") || !pages.length || pages.some((p) => p.flowed)) return;
+  if (pages.map((p) => p.text).join("\n\n") !== s.protocolText) return;
+  const flowed = pages.map((p) => ({ ...p, text: reflowPdfText(p.text), flowed: true }));
+  const text = flowed.map((p) => p.text).join("\n\n");
+  const reading = s.reading as StoredReading | null;
+  const folded = foldWithMap(text);
+  const respanned = reading
+    ? { ...reading, proposals: reading.proposals.map((p) => (p.status === "pending" ? { ...p, span: findQuote(text, p.quote, folded) ?? p.span } : p)) }
+    : null;
+  await db.feasibilityStudy.update({ where: { id: s.id }, data: { protocolText: text, protocolPages: flowed as object, ...(respanned ? { reading: respanned as object } : {}) } });
+  s.protocolText = text;
+  s.protocolPages = flowed;
+  if (respanned) s.reading = respanned;
+}
+
 export async function loadStudy(id: string) {
   const s = await db.feasibilityStudy.findUnique({
     where: { id },
@@ -105,6 +128,7 @@ export async function loadStudy(id: string) {
     },
   });
   if (!s) return null;
+  await reflowOldPdfText(s);
   const items = s.items.map(toStudyItem);
   const reading = (s.reading ?? null) as StoredReading | null;
   const pending = reading?.proposals.filter((p) => p.status === "pending") ?? [];

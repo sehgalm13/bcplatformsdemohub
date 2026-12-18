@@ -296,3 +296,39 @@ export function uncoveredSentences(text: string, spans: [number, number][]): str
   }
   return out;
 }
+
+const LIST_START = /^(\(?[0-9]{1,2}(\.[0-9]{1,2})*[.)]|\(?[a-z][.)]|\(?[ivx]{1,4}[.)]|[-•*·▪◦o–]\s|[A-Z][A-Za-z ]{0,40}:\s)/;
+const isCaps = (s: string) => /[A-Z]/.test(s) && !/[a-z]/.test(s);
+
+/**
+ * Text cited from a PDF keeps the printed lines: every line of the page ends where the PDF's column
+ * ended, so it fills a third of the box. Lines that are a paragraph wrapped by the PDF are joined with a
+ * space; real breaks stay: blank lines, short lines (headings, "Page 1 of 74"), list items, lines in
+ * capitals, a sentence end followed by a capital, and a hyphen at a line end (kept as it was, so a quote
+ * with "first-line" or "treat-ment" still matches). Only the line breaks change, so quotes still match.
+ */
+export function reflowPdfText(text: string): string {
+  return text
+    .split(/\n[ \t]*\n/)
+    .map((para) => {
+      const lines = para.split("\n").map((l) => l.replace(/\s+$/, ""));
+      const longest = Math.max(...lines.map((l) => l.trim().length));
+      const wrapAt = Math.max(30, Math.round(longest * 0.6));
+      let out = lines[0] ?? "";
+      for (let i = 1; i < lines.length; i++) {
+        const prev = lines[i - 1].trim();
+        const next = lines[i].trim();
+        const join =
+          prev.length >= wrapAt &&
+          next.length > 0 &&
+          !prev.endsWith("-") &&
+          !LIST_START.test(next) &&
+          !isCaps(prev) &&
+          !isCaps(next) &&
+          !(/[.!?:;]["')\]]?$/.test(prev) && /^["'(\[]?[A-Z0-9]/.test(next));
+        out += join ? ` ${next}` : `\n${lines[i]}`;
+      }
+      return out;
+    })
+    .join("\n\n");
+}

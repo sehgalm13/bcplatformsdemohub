@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadFeasibilityTerms, loadReadingPrompt } from "@demo-hub/content";
-import {
-  checkCodes,
+import { checkCodes,
   checkValues,
   codeProblem,
   datesIn,
@@ -12,8 +11,7 @@ import {
   teamCodes,
   uncoveredSentences,
   verifyItems,
-  type ProposedItem,
-} from "../src/lib/protocol-check";
+  type ProposedItem, reflowPdfText } from "../src/lib/protocol-check";
 import {
   attritionProblems,
   coverageCell,
@@ -454,4 +452,41 @@ test("plain-words helpers: code look-up links, next steps as rows, the glossary"
   for (const k of fm.KIND_ORDER) assert.ok(fm.KIND_HELP[k].length > 20);
   const words = new Set(terms.glossary.flatMap((g) => g.match.map((m) => m.toLowerCase())));
   for (const w of ["attrition", "index event", "covariate", "query pack", "pooled", "<10", "hazard ratio", "fit for purpose", "not stated", "omop", "person-years"]) assert.ok(words.has(w), `glossary explains "${w}"`);
+});
+
+test("text cited from a PDF gets its wrapped lines joined; headings, lists and sentence ends stay", () => {
+  const pdf = [
+    "Infliximab",
+    "C1231002 NON-INTERVENTIONAL STUDY PROTOCOL",
+    "Page 1 of 74",
+    "Title PERSIST: Prospective ObsErvational CohoRt Study to",
+    "Assess Persistence of CT-P13 (Infliximab) in patients",
+    "with Rheumatoid Diseases who are either Naive to",
+    "biologics or Switched from stable Remicade",
+    "(infliximab)",
+    "",
+    "Inclusion criteria:",
+    "1. Adults aged 18 years or older at diagnosis of rheumatoid",
+    "arthritis according to the 2010 ACR/EULAR criteria.",
+    "2. Patients who start CT-P13 within the routine clinical prac-",
+    "tice of the participating sites.",
+  ].join("\n");
+  const out = reflowPdfText(pdf);
+  assert.equal(
+    out,
+    [
+      "Infliximab",
+      "C1231002 NON-INTERVENTIONAL STUDY PROTOCOL",
+      "Page 1 of 74",
+      "Title PERSIST: Prospective ObsErvational CohoRt Study to Assess Persistence of CT-P13 (Infliximab) in patients with Rheumatoid Diseases who are either Naive to biologics or Switched from stable Remicade (infliximab)",
+      "",
+      "Inclusion criteria:",
+      "1. Adults aged 18 years or older at diagnosis of rheumatoid arthritis according to the 2010 ACR/EULAR criteria.",
+      "2. Patients who start CT-P13 within the routine clinical prac-",
+      "tice of the participating sites.",
+    ].join("\n"),
+  );
+  // Only line breaks change, so a quote across a former line break still matches
+  assert.ok(findQuote(out, "diagnosis of rheumatoid arthritis according to the 2010 ACR/EULAR criteria"));
+  assert.ok(findQuote(out, "routine clinical practice of the participating sites"));
 });
