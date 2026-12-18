@@ -1,5 +1,5 @@
 import "server-only";
-import { loadFeasibilityTerms, type FeasibilityTermsFile } from "@demo-hub/content";
+import { loadFeasibilityGuidance, loadFeasibilityTerms, type FeasibilityTermsFile } from "@demo-hub/content";
 import type { GlossEntry } from "@/components/primary-use/Gloss";
 import { db } from "./db";
 import {
@@ -11,6 +11,7 @@ import {
   type StudyType,
   type StudyTypeDef,
 } from "./feasibility-model";
+import type { CheckedSuggestion, Guidance, TeamCondition } from "./feasibility-guidance-model";
 import { findQuote, foldWithMap, teamCodes, uncoveredSentences, type CheckedItem, type TeamCodes } from "./protocol-check";
 
 /** Server side of the feasibility workflow: loading a study with what the pages need, and the audit log. */
@@ -26,6 +27,23 @@ export function studyTypeDefs(): StudyTypeDef[] {
 let gloss: (GlossEntry & { group: string })[] | null = null;
 export function fzGlossary(): (GlossEntry & { group: string })[] {
   return (gloss ??= feasibilityTerms().glossary.map((g) => ({ term: g.term, match: g.match, tip: g.text, group: g.group })));
+}
+/** The researched suggestions for settling blockers (content/feasibility/guidance.yaml). */
+let guidance: Guidance | null = null;
+export function feasibilityGuidance(): Guidance {
+  return (guidance ??= loadFeasibilityGuidance() as Guidance);
+}
+export function teamConditions(): TeamCondition[] {
+  return feasibilityTerms().conditions.map((c) => ({ label: c.label, words: c.words, codes: c.codes }));
+}
+/** Claude's last suggestions for an item, as stored (checked before saving). */
+export interface StoredSuggestion extends CheckedSuggestion {
+  at: string;
+  by: string;
+  model: string;
+  promptVersion: string;
+  inputTokens: number;
+  outputTokens: number;
 }
 export function teamCodeList(): TeamCodes {
   return teamCodes(feasibilityTerms().conditions.flatMap((c) => c.codes));
@@ -120,6 +138,8 @@ export async function loadStudy(id: string) {
     partnerAssessed: !!s.partnerAssessment,
     partnerReportIssued: s.reports.some((r) => r.kind === "partners"),
   });
-  return { study: s, items, reading, pending, uncovered, issues, next };
+  const suggestions: Record<string, StoredSuggestion> = {};
+  for (const i of s.items) if (i.suggestion) suggestions[i.id] = i.suggestion as unknown as StoredSuggestion;
+  return { study: s, items, reading, pending, uncovered, issues, next, suggestions };
 }
 export type LoadedStudy = NonNullable<Awaited<ReturnType<typeof loadStudy>>>;

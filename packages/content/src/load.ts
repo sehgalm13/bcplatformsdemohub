@@ -12,6 +12,8 @@ import {
   SiteClaimsFileSchema,
   FeasibilityTermsFileSchema,
   type FeasibilityTermsFile,
+  FeasibilityGuidanceFileSchema,
+  type FeasibilityGuidanceFile,
   FeasibilitySampleFileSchema,
   type FeasibilitySampleFile,
   type SiteClaimsFile,
@@ -121,17 +123,29 @@ export function loadFeasibilityTerms(root = findRepoRoot()): FeasibilityTermsFil
   return FeasibilityTermsFileSchema.parse(readYaml(contentPath(root, "feasibility", "terms.yaml")));
 }
 
+/** Suggestions for settling feasibility blockers (researched playbook, references, code look-up). */
+export function loadFeasibilityGuidance(root = findRepoRoot()): FeasibilityGuidanceFile {
+  return FeasibilityGuidanceFileSchema.parse(readYaml(contentPath(root, "feasibility", "guidance.yaml")));
+}
+
 /** The fictional sample feasibility study. */
 export function loadFeasibilitySample(root = findRepoRoot()): FeasibilitySampleFile {
   return FeasibilitySampleFileSchema.parse(readYaml(contentPath(root, "feasibility", "sample-study.yaml")));
 }
 
 /** The instructions Claude reads a protocol with, and their version (the first line: "version: N"). */
-export function loadReadingPrompt(root = findRepoRoot()): { version: string; text: string } {
-  const raw = readFileSync(contentPath(root, "feasibility", "reading-prompt.md"), "utf8");
+function versionedPrompt(root: string, file: string): { version: string; text: string } {
+  const raw = readFileSync(contentPath(root, "feasibility", file), "utf8");
   const m = raw.match(/^<!--\s*version:\s*([\w.-]+)\s*-->\n/);
-  if (!m) throw new Error("content/feasibility/reading-prompt.md must start with <!-- version: N -->");
+  if (!m) throw new Error(`content/feasibility/${file} must start with <!-- version: N -->`);
   return { version: m[1], text: raw.slice(m[0].length).trim() };
+}
+export function loadReadingPrompt(root = findRepoRoot()): { version: string; text: string } {
+  return versionedPrompt(root, "reading-prompt.md");
+}
+/** The instructions Claude suggests ways to settle a blocker with (versioned by its first line). */
+export function loadSuggestPrompt(root = findRepoRoot()): { version: string; text: string } {
+  return versionedPrompt(root, "suggest-prompt.md");
 }
 
 export function loadCatalyst(root = findRepoRoot()): CatalystFile {

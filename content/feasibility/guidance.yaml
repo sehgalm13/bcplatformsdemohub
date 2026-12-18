@@ -1,0 +1,287 @@
+# Feasibility workflow (/feasibility): suggestions for settling blockers and filling gaps.
+#
+# Researched by the team; every reference was checked against PubMed (NCBI E-utilities) when added.
+# - `references`: cited sources. Suggestions and Claude's suggestions may only point to these ids.
+# - `code_help`: for each domain, the code system partners usually need and where to look codes up.
+#   The hub links to these pages; it never calls them.
+# - `playbook`: open decisions the team has seen before. An entry is offered when one of its `match`
+#   words appears in the item's open decision, wording or quote (case does not matter). Each option can
+#   settle the decision (`settle` is written to the item's notes) and add covariate or criterion items
+#   (`add_items`, codes written as on the Criteria page: "ICD-10: I21, I22").
+# - Suggestions are starting points for the consultant and the customer, never decisions: the protocol
+#   and the customer decide. Plain words, no figures that are not in a cited source.
+# - Edit freely; `pnpm content:validate` checks the file.
+
+references:
+  - id: quan-2005
+    title: Quan H, Sundararajan V, Halfon P, et al. Coding algorithms for defining comorbidities in ICD-9-CM and ICD-10 administrative data. Med Care. 2005;43(11):1130-9.
+    url: https://pubmed.ncbi.nlm.nih.gov/16224307/
+  - id: charlson-1987
+    title: Charlson ME, Pompei P, Ales KL, MacKenzie CR. A new method of classifying prognostic comorbidity in longitudinal studies. J Chronic Dis. 1987;40(5):373-83.
+    url: https://pubmed.ncbi.nlm.nih.gov/3558716/
+  - id: quan-2011
+    title: Quan H, Li B, Couris CM, et al. Updating and validating the Charlson comorbidity index and score for risk adjustment in hospital discharge abstracts using data from 6 countries. Am J Epidemiol. 2011;173(6):676-82.
+    url: https://pubmed.ncbi.nlm.nih.gov/21330339/
+  - id: elixhauser-1998
+    title: Elixhauser A, Steiner C, Harris DR, Coffey RM. Comorbidity measures for use with administrative data. Med Care. 1998;36(1):8-27.
+    url: https://pubmed.ncbi.nlm.nih.gov/9431328/
+  - id: comorbidity-r
+    title: "The comorbidity R package (Gasparini A), whose code lists transcribe Quan et al. 2005: data-raw/make-mapping.R"
+    url: https://github.com/ellessenne/comorbidity
+  - id: oken-1982
+    title: Oken MM, Creech RH, Tormey DC, et al. Toxicity and response criteria of the Eastern Cooperative Oncology Group. Am J Clin Oncol. 1982;5(6):649-55.
+    url: https://pubmed.ncbi.nlm.nih.gov/7165009/
+  - id: strobe-2007
+    title: von Elm E, Altman DG, Egger M, et al. The Strengthening the Reporting of Observational Studies in Epidemiology (STROBE) statement. Lancet. 2007;370(9596):1453-7.
+    url: https://pubmed.ncbi.nlm.nih.gov/18064739/
+  - id: record-2015
+    title: Benchimol EI, Smeeth L, Guttmann A, et al. The REporting of studies Conducted using Observational Routinely-collected health Data (RECORD) statement. PLoS Med. 2015;12(10):e1001885.
+    url: https://pubmed.ncbi.nlm.nih.gov/26440803/
+
+code_help:
+  - domain: condition
+    system: ICD-10
+    example: "ICD-10: C34"
+    what: Diagnoses are usually coded in ICD-10 (WHO) in European data; US claims use ICD-10-CM.
+    find_title: WHO ICD-10 browser
+    find_url: https://icd.who.int/browse10/2019/en
+  - domain: drug
+    system: ATC
+    example: "ATC: L01EB02"
+    what: Medicines are usually coded with ATC (WHO Collaborating Centre); a class such as L01EB covers every medicine in it.
+    find_title: WHOCC ATC/DDD index
+    find_url: https://atcddd.fhi.no/atc_ddd_index/
+  - domain: measurement
+    system: LOINC
+    example: "LOINC: 39156-5"
+    what: Laboratory tests and measurements are usually coded with LOINC; biomarker results may also be held as text, so ask partners how they record them.
+    find_title: LOINC search
+    find_url: https://loinc.org/search/
+  - domain: procedure
+    system: OMOP
+    example: "OMOP: <concept id from Athena>"
+    what: Procedures are coded differently in every country; an OMOP concept id lets OMOP partners map it, and each partner can say which local codes they use.
+    find_title: OHDSI Athena (OMOP vocabularies)
+    find_url: https://athena.ohdsi.org/search-terms/start
+
+playbook:
+  - id: comorbidities
+    title: Which comorbidities to collect
+    match: [comorbidit, co-morbidit, comorbid]
+    advice: >-
+      When a protocol asks for comorbidities without listing them, a common choice in real-world data is a
+      published comorbidity index with a validated code list, so every partner counts the same diagnoses.
+      The Charlson index (17 conditions) is short; the Elixhauser measures are longer. Agree with the
+      customer on the list and on the look-back window (how long before the index date diagnoses are
+      searched for), then write that window on each item.
+    references: [charlson-1987, quan-2005, quan-2011, elixhauser-1998, comorbidity-r]
+    options:
+      - id: charlson-items
+        label: The 17 Charlson conditions, one covariate each (ICD-10 coding of Quan et al. 2005)
+        why: Partners report data completeness for each condition, and the customer can compute the index score from them. In a cancer study, the malignancy and metastatic tumour items also count the index cancer; say whether it is left out.
+        reference: quan-2005
+        settle: "Comorbidities: the 17 Charlson conditions, ICD-10 coding of Quan et al. 2005 (look-back window to agree with the customer)."
+        add_items:
+          - kind: covariate
+            domain: condition
+            wording: "Myocardial infarction (Charlson)"
+            codes: "ICD-10: I21, I22, I25.2"
+          - kind: covariate
+            domain: condition
+            wording: "Congestive heart failure (Charlson)"
+            codes: "ICD-10: I09.9, I11.0, I13.0, I13.2, I25.5, I42.0, I42.5, I42.6, I42.7, I42.8, I42.9, I43, I50, P29.0"
+          - kind: covariate
+            domain: condition
+            wording: "Peripheral vascular disease (Charlson)"
+            codes: "ICD-10: I70, I71, I73.1, I73.8, I73.9, I77.1, I79.0, I79.2, K55.1, K55.8, K55.9, Z95.8, Z95.9"
+          - kind: covariate
+            domain: condition
+            wording: "Cerebrovascular disease (Charlson)"
+            codes: "ICD-10: G45, G46, H34.0, I60, I61, I62, I63, I64, I65, I66, I67, I68, I69"
+          - kind: covariate
+            domain: condition
+            wording: "Dementia (Charlson)"
+            codes: "ICD-10: F00, F01, F02, F03, F05.1, G30, G31.1"
+          - kind: covariate
+            domain: condition
+            wording: "Chronic pulmonary disease (Charlson)"
+            codes: "ICD-10: I27.8, I27.9, J40, J41, J42, J43, J44, J45, J46, J47, J60, J61, J62, J63, J64, J65, J66, J67, J68.4, J70.1, J70.3"
+          - kind: covariate
+            domain: condition
+            wording: "Rheumatic disease (Charlson)"
+            codes: "ICD-10: M05, M06, M31.5, M32, M33, M34, M35.1, M35.3, M36.0"
+          - kind: covariate
+            domain: condition
+            wording: "Peptic ulcer disease (Charlson)"
+            codes: "ICD-10: K25, K26, K27, K28"
+          - kind: covariate
+            domain: condition
+            wording: "Mild liver disease (Charlson)"
+            codes: "ICD-10: B18, K70.0, K70.1, K70.2, K70.3, K70.9, K71.3, K71.4, K71.5, K71.7, K73, K74, K76.0, K76.2, K76.3, K76.4, K76.8, K76.9, Z94.4"
+          - kind: covariate
+            domain: condition
+            wording: "Diabetes without chronic complication (Charlson)"
+            codes: "ICD-10: E10.0, E10.1, E10.6, E10.8, E10.9, E11.0, E11.1, E11.6, E11.8, E11.9, E12.0, E12.1, E12.6, E12.8, E12.9, E13.0, E13.1, E13.6, E13.8, E13.9, E14.0, E14.1, E14.6, E14.8, E14.9"
+          - kind: covariate
+            domain: condition
+            wording: "Diabetes with chronic complication (Charlson)"
+            codes: "ICD-10: E10.2, E10.3, E10.4, E10.5, E10.7, E11.2, E11.3, E11.4, E11.5, E11.7, E12.2, E12.3, E12.4, E12.5, E12.7, E13.2, E13.3, E13.4, E13.5, E13.7, E14.2, E14.3, E14.4, E14.5, E14.7"
+          - kind: covariate
+            domain: condition
+            wording: "Hemiplegia or paraplegia (Charlson)"
+            codes: "ICD-10: G04.1, G11.4, G80.1, G80.2, G81, G82, G83.0, G83.1, G83.2, G83.3, G83.4, G83.9"
+          - kind: covariate
+            domain: condition
+            wording: "Renal disease (Charlson)"
+            codes: "ICD-10: I12.0, I13.1, N03.2, N03.3, N03.4, N03.5, N03.6, N03.7, N05.2, N05.3, N05.4, N05.5, N05.6, N05.7, N18, N19, N25.0, Z49.0, Z49.1, Z49.2, Z94.0, Z99.2"
+          - kind: covariate
+            domain: condition
+            wording: "Any malignancy, including lymphoma and leukaemia, except malignant neoplasm of skin (Charlson)"
+            codes: "ICD-10: C00, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15, C16, C17, C18, C19, C20, C21, C22, C23, C24, C25, C26, C30, C31, C32, C33, C34, C37, C38, C39, C40, C41, C43, C45, C46, C47, C48, C49, C50, C51, C52, C53, C54, C55, C56, C57, C58, C60, C61, C62, C63, C64, C65, C66, C67, C68, C69, C70, C71, C72, C73, C74, C75, C76, C81, C82, C83, C84, C85, C88, C90, C91, C92, C93, C94, C95, C96, C97"
+          - kind: covariate
+            domain: condition
+            wording: "Moderate or severe liver disease (Charlson)"
+            codes: "ICD-10: I85.0, I85.9, I86.4, I98.2, K70.4, K71.1, K72.1, K72.9, K76.5, K76.6, K76.7"
+          - kind: covariate
+            domain: condition
+            wording: "Metastatic solid tumour (Charlson)"
+            codes: "ICD-10: C77, C78, C79, C80"
+          - kind: covariate
+            domain: condition
+            wording: "AIDS/HIV (Charlson)"
+            codes: "ICD-10: B20, B21, B22, B24"
+      - id: charlson-score
+        label: One covariate, the Charlson Comorbidity Index score
+        why: Shortest to request; partners compute the score from the 17 conditions (Quan et al. 2005 coding; weights per Charlson 1987 or the updated weights of Quan et al. 2011). Agree with the customer which weights.
+        reference: quan-2011
+        settle: "Comorbidities: the Charlson Comorbidity Index score (ICD-10 coding of Quan et al. 2005; weights to agree with the customer)."
+        add_items:
+          - kind: covariate
+            domain: other
+            wording: Charlson Comorbidity Index score (ICD-10 coding of Quan et al. 2005)
+      - id: customer-list
+        label: A list the customer gives
+        why: When the customer has its own list (for example comorbidities that matter for this disease), add each as a covariate with its ICD-10 codes.
+        settle: "Comorbidities: the list the customer gives (to add as covariates with ICD-10 codes)."
+        placeholder: Write the comorbidities the customer listed, then add each as a covariate item.
+
+  - id: sociodemographics
+    title: Which socio-demographic characteristics to collect
+    match: [socio-demographic, sociodemographic, socio demographic, demographic characteristic, socio-economic, socioeconomic]
+    advice: >-
+      Reporting guidelines for observational studies ask for the demographic, clinical and social
+      characteristics of the study population (STROBE item 14; RECORD for routinely collected data).
+      Age, sex, country and calendar year are held by nearly every source. Smoking, body mass index and
+      socio-economic status are often missing or recorded differently: ask each partner for their
+      completeness before relying on them.
+    references: [strobe-2007, record-2015]
+    options:
+      - id: core
+        label: "Core set: age at index, sex, country and region, calendar year of index"
+        why: Held by nearly every data source; needed to describe the cohort and compare partners.
+        settle: "Socio-demographics: age at index, sex, country and region, calendar year of index."
+        add_items:
+          - { kind: covariate, domain: demographic, wording: Age at index date }
+          - { kind: covariate, domain: demographic, wording: Sex }
+          - { kind: covariate, domain: demographic, wording: Country and region of residence }
+          - { kind: covariate, domain: other, wording: Calendar year of the index date }
+      - id: lifestyle
+        label: "Add smoking status and body mass index"
+        why: Often confounders in outcome studies; often incomplete in routine data, so partners report completeness.
+        settle: "Socio-demographics: also smoking status and body mass index, with each partner's completeness."
+        add_items:
+          - { kind: covariate, domain: observation, wording: "Smoking status (current, former or never)", codes: "LOINC: 72166-2" }
+          - { kind: covariate, domain: measurement, wording: Body mass index, codes: "LOINC: 39156-5" }
+      - id: ses
+        label: "Add socio-economic status"
+        why: Usually an area-level measure (a national deprivation index from the postcode) where the data holder has one; individual income or education is rarely held.
+        settle: "Socio-demographics: also socio-economic status, as each partner holds it (often an area-level deprivation index)."
+        add_items:
+          - { kind: covariate, domain: observation, wording: Socio-economic status (area-level deprivation index where held) }
+
+  - id: performance-status
+    title: How performance status is measured
+    match: [performance status, ecog, karnofsky]
+    advice: >-
+      Say which scale the protocol means. The ECOG scale (0 to 5) was published by Oken et al. 1982;
+      Karnofsky is a 0 to 100 scale. In routine data it is often written in clinical notes rather than
+      coded, so partners may need to report how complete it is around the index date.
+    references: [oken-1982]
+    options:
+      - id: ecog
+        label: ECOG performance status (0 to 5), the value closest to the index date
+        why: The scale most oncology protocols use; agree the window around the index date with the customer.
+        reference: oken-1982
+        settle: "Performance status: ECOG (0 to 5), the value closest to the index date (window to agree)."
+        add_items:
+          - kind: covariate
+            domain: measurement
+            wording: "ECOG performance status (0 to 5), closest to the index date"
+            codes: "LOINC: 89247-1"
+      - id: karnofsky
+        label: Karnofsky performance status (0 to 100)
+        settle: "Performance status: Karnofsky (0 to 100), the value closest to the index date (window to agree)."
+
+  - id: stage
+    title: How stage is defined
+    match: [stage, staging, tnm]
+    advice: >-
+      Write which staging system and edition the protocol means (for example TNM, UICC or AJCC, and the
+      edition), whether clinical or pathological stage, and at which time (at diagnosis or at the index
+      date). Editions changed stage groups, so studies over many years may mix editions; partners can say
+      which they recorded.
+    references: []
+    options:
+      - id: clinical-at-diagnosis
+        label: Clinical stage at diagnosis, TNM edition in use at the time of diagnosis
+        settle: "Stage: clinical stage at diagnosis, TNM edition in use at the time (partners say which edition)."
+      - id: pathological
+        label: Pathological stage after surgery
+        settle: "Stage: pathological stage after surgery (partners say which TNM edition)."
+
+  - id: line-of-therapy
+    title: How lines of therapy are defined
+    match: [line of therapy, lines of therapy, line of treatment, lines of treatment, treatment line, therapy line]
+    advice: >-
+      Routine data rarely records the line of therapy; it is derived from treatment records. Agree how:
+      for example, the first line starts with the first systemic treatment after diagnosis, and a new line
+      starts when a new medicine is added or replaces the regimen, or after a gap in treatment. Write the
+      rule and the gap length so every partner derives lines the same way.
+    references: []
+    options:
+      - id: derived
+        label: Derived from treatment records with a written rule (new medicine or a gap starts a new line)
+        settle: "Line of therapy: derived from treatment records; a new line starts with a new medicine or after a treatment gap of [agree the length]."
+        placeholder: Write the gap length that starts a new line (for example in days), as agreed with the customer.
+
+  - id: look-back
+    title: How far back to look before the index date
+    match: [look-back, lookback, look back, washout, wash-out, baseline period, prior history, history of]
+    advice: >-
+      Criteria such as "no prior treatment" or "history of" need a look-back window: how long before the
+      index date the data is searched. Write it in the item's Window. Partners can only look back as far as
+      their data goes, so a long window removes patients whose records start late; ask partners how much
+      history they hold.
+    references: []
+    options:
+      - id: fixed
+        label: A fixed window before the index date (for example 365 days)
+        settle: "Look-back: a fixed window before the index date (length agreed with the customer, written in the item's Window)."
+        placeholder: Write the window in the item, for example "within 365 days before index".
+      - id: all
+        label: All available history before the index date
+        settle: "Look-back: all available history before the index date; partners say how far back their data goes."
+
+  - id: follow-up
+    title: When follow-up ends
+    match: [censor, end of follow-up, loss to follow-up, lost to follow-up, follow-up ends]
+    advice: >-
+      Say when each patient's follow-up ends: the outcome, death, the end of the study period, the last
+      record in the data (loss to follow-up), or leaving the data source. For survival outcomes partners
+      need to know whether deaths are linked from a death registry.
+    references: []
+    options:
+      - id: standard
+        label: Ends at the outcome, death, end of study period or last record, whichever comes first
+        settle: "Follow-up ends at the outcome, death, the end of the study period or the last record in the data, whichever comes first."
+

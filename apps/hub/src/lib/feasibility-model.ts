@@ -80,6 +80,8 @@ export interface Issue {
   level: "blocker" | "check";
   text: string;
   itemId?: string;
+  /** For "missing for this study type" blockers: what is missing (the page offers ways to add it). */
+  need?: Need;
 }
 
 const isBiomarker = (it: Pick<StudyItem, "domain" | "wording" | "quote">, words: string[]) =>
@@ -131,7 +133,7 @@ export function readyIssues(input: {
   const needs = new Set(input.studyTypes.flatMap((t) => input.types.find((d) => d.id === t)?.needs ?? []));
   for (const need of needs) {
     const r = needMet(need, items, input.biomarkerWords);
-    if (!r.ok) out.push({ level: "blocker", text: `Missing for this study type: ${r.text.charAt(0).toLowerCase()}${r.text.slice(1)}.` });
+    if (!r.ok) out.push({ level: "blocker", need, text: `Missing for this study type: ${r.text.charAt(0).toLowerCase()}${r.text.slice(1)}.` });
   }
   for (const it of items) {
     if (it.decision) out.push({ level: "blocker", itemId: it.id, text: `"${it.wording}" has an open decision: ${it.decision}` });

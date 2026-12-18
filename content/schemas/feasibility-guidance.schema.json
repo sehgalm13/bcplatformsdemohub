@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "references": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 10
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^https:\\/\\/[^\\s]+$"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "code_help": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string",
+            "enum": [
+              "condition",
+              "drug",
+              "measurement",
+              "procedure",
+              "demographic",
+              "observation",
+              "death",
+              "other"
+            ]
+          },
+          "system": {
+            "type": "string",
+            "enum": [
+              "ICD-10",
+              "ICD-10-CM",
+              "ATC",
+              "LOINC",
+              "SNOMED CT",
+              "OMOP"
+            ]
+          },
+          "example": {
+            "type": "string",
+            "minLength": 3
+          },
+          "what": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 400
+          },
+          "find_title": {
+            "type": "string",
+            "minLength": 3
+          },
+          "find_url": {
+            "type": "string",
+            "pattern": "^https:\\/\\/[^\\s]+$"
+          }
+        },
+        "required": [
+          "domain",
+          "system",
+          "example",
+          "what",
+          "find_title",
+          "find_url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "playbook": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 5
+          },
+          "match": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 2
+            }
+          },
+          "advice": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 1200
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "options": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]+$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 5
+                },
+                "why": {
+                  "type": "string",
+                  "minLength": 10,
+                  "maxLength": 600
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "settle": {
+                  "type": "string",
+                  "minLength": 10,
+                  "maxLength": 500
+                },
+                "placeholder": {
+                  "type": "string",
+                  "minLength": 10,
+                  "maxLength": 300
+                },
+                "add_items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "inclusion",
+                          "exclusion",
+                          "index",
+                          "arm",
+                          "outcome",
+                          "covariate",
+                          "period"
+                        ]
+                      },
+                      "domain": {
+                        "type": "string",
+                        "enum": [
+                          "condition",
+                          "drug",
+                          "measurement",
+                          "procedure",
+                          "demographic",
+                          "observation",
+                          "death",
+                          "other"
+                        ]
+                      },
+                      "wording": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 500
+                      },
+                      "codes": {
+                        "type": "string"
+                      },
+                      "window": {
+                        "type": "string",
+                        "maxLength": 300
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "domain",
+                      "wording"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "settle"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "match",
+          "advice",
+          "references",
+          "options"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "references",
+    "code_help",
+    "playbook"
+  ],
+  "additionalProperties": false
+}

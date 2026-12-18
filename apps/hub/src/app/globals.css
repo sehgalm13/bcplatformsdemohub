@@ -2494,3 +2494,38 @@ main :where(p, li, dd, blockquote, figcaption) { max-width: 140ch; }
 .fz-ns-grid input { width: 100%; min-width: 0; }
 .fz-group-help { margin: 0 0 6px; }
 .fzr-plain { display: block; color: var(--bc-color-muted); font-size: 0.92em; margin-top: 2px; }
+
+/* Feasibility: help for settling blockers (placeholders to fill, suggestions, fixes) */
+.fz-gaps { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; margin: 6px 0; }
+.fz-gaps-label { font-weight: 650; color: var(--bc-color-roadmap); }
+.fz-gap { font-size: 0.88em; }
+.fz-gap-ph { display: inline-block; font-family: var(--bc-font-mono, ui-monospace, monospace); font-weight: 650; padding: 1px 8px; border: 1px dashed var(--bc-color-roadmap); border-radius: var(--bc-radius-sm, 4px); background: color-mix(in srgb, var(--bc-color-roadmap) 9%, var(--bc-color-paper)); color: var(--bc-color-roadmap); text-decoration: none; }
+a.fz-gap-ph:hover, a.fz-gap-ph:focus-visible { background: color-mix(in srgb, var(--bc-color-roadmap) 16%, var(--bc-color-paper)); }
+.fz-gap-hint { color: var(--bc-color-muted); }
+.fz-need { border: 1px dashed var(--bc-color-roadmap) !important; background: color-mix(in srgb, var(--bc-color-roadmap) 6%, var(--bc-color-paper)) !important; }
+.fz-need::placeholder { color: var(--bc-color-roadmap); opacity: 0.9; }
+.fz-suggest-codes form { margin: 4px 0; }
+.fz-suggest-codes code { font-size: 0.95em; }
+.fz-settle { border: 1px solid color-mix(in srgb, var(--bc-color-roadmap) 35%, var(--bc-color-paper)); border-left: 4px solid var(--bc-color-roadmap); border-radius: var(--bc-radius-md); padding: 10px 12px; margin: 8px 0; background: color-mix(in srgb, var(--bc-color-roadmap) 4%, var(--bc-color-paper)); }
+.fz-settle-q { margin: 0 0 6px; }
+.fz-settle-tag { display: inline-block; font-size: 0.78em; font-weight: 700; padding: 1px 8px; border-radius: var(--bc-radius-pill); background: var(--bc-color-roadmap); color: var(--bc-color-paper); margin-right: 4px; }
+.fz-playbook, .fz-ai-suggest { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--bc-color-border-soft); }
+.fz-ai-compact { border-top: 0; margin-top: 4px; padding-top: 0; }
+.fz-playbook-title { font-weight: 650; margin: 0 0 4px; }
+.fz-chip-team, .fz-chip-ai { display: inline-block; margin-left: 6px; font-size: 0.75em; font-weight: 650; padding: 1px 8px; border-radius: var(--bc-radius-pill); vertical-align: 0.1em; }
+.fz-chip-team { background: var(--bc-color-brand-50); color: var(--bc-color-brand-700); border: 1px solid var(--bc-color-brand-100); }
+.fz-chip-ai { background: var(--bc-color-paper); color: var(--bc-color-roadmap); border: 1px dashed var(--bc-color-roadmap); }
+.fz-options { margin: 6px 0; padding-left: 1.3em; display: grid; gap: 8px; }
+.fz-options p { margin: 0 0 2px; }
+.fz-option-form .fz-inline { margin-top: 4px; }
+.fz-adds { margin: 4px 0; padding-left: 1.2em; }
+.fz-adds-codes { font-size: 0.9em; color: var(--bc-color-muted); overflow-wrap: anywhere; }
+.fz-refs ul { margin: 4px 0; padding-left: 1.2em; }
+.fz-howto { margin: 6px 0 4px; }
+.fz-fixes { display: grid; gap: 8px; margin-top: 6px; }
+.fz-fix { border: 1px solid var(--bc-color-border-soft); border-radius: var(--bc-radius-md); padding: 8px 10px; background: var(--bc-color-paper); }
+.fz-fix p { margin: 0 0 6px; }
+.fz-fix-fields { display: flex; flex-wrap: wrap; gap: 6px; }
+.fz-fix-fields input { flex: 1 1 240px; min-width: 0; }
+.fz-ai-off { margin: 6px 0 0; }
+.fz-fill-hint { color: var(--bc-color-roadmap); margin: 2px 0 0; }

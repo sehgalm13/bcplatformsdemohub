@@ -515,6 +515,86 @@ export const FeasibilityTermsFileSchema = z
   });
 export type FeasibilityTermsFile = z.infer<typeof FeasibilityTermsFileSchema>;
 
+/**
+ * Suggestions for settling feasibility blockers (content/feasibility/guidance.yaml): cited references,
+ * where to look codes up per domain, and a playbook of open decisions with options that settle them.
+ */
+const FZ_KINDS = ["inclusion", "exclusion", "index", "arm", "outcome", "covariate", "period"] as const;
+const FZ_DOMAINS = ["condition", "drug", "measurement", "procedure", "demographic", "observation", "death", "other"] as const;
+const httpsUrl = z.string().regex(/^https:\/\/[^\s]+$/, "an https address");
+export const FeasibilityGuidanceFileSchema = z
+  .object({
+    references: z.array(z.object({ id: z.string().regex(/^[a-z0-9-]+$/), title: z.string().min(10), url: httpsUrl }).strict()).min(1),
+    code_help: z
+      .array(
+        z
+          .object({
+            domain: z.enum(FZ_DOMAINS),
+            system: z.enum(["ICD-10", "ICD-10-CM", "ATC", "LOINC", "SNOMED CT", "OMOP"]),
+            example: z.string().min(3),
+            what: z.string().min(20).max(400),
+            find_title: z.string().min(3),
+            find_url: httpsUrl,
+          })
+          .strict(),
+      )
+      .min(1),
+    playbook: z.array(
+      z
+        .object({
+          id: z.string().regex(/^[a-z0-9-]+$/),
+          title: z.string().min(5),
+          match: z.array(z.string().min(2)).min(1),
+          advice: z.string().min(20).max(1200),
+          references: z.array(z.string()),
+          options: z
+            .array(
+              z
+                .object({
+                  id: z.string().regex(/^[a-z0-9-]+$/),
+                  label: z.string().min(5),
+                  why: z.string().min(10).max(600).optional(),
+                  reference: z.string().optional(),
+                  settle: z.string().min(10).max(500),
+                  placeholder: z.string().min(10).max(300).optional(),
+                  add_items: z
+                    .array(
+                      z
+                        .object({
+                          kind: z.enum(FZ_KINDS),
+                          domain: z.enum(FZ_DOMAINS),
+                          wording: z.string().min(3).max(500),
+                          codes: z.string().optional(),
+                          window: z.string().max(300).optional(),
+                        })
+                        .strict(),
+                    )
+                    .optional(),
+                })
+                .strict(),
+            )
+            .min(1),
+        })
+        .strict(),
+    ),
+  })
+  .strict()
+  .superRefine((f, ctx) => {
+    const refs = new Set(f.references.map((r) => r.id));
+    if (refs.size !== f.references.length) ctx.addIssue({ code: "custom", message: "Guidance: each reference id once" });
+    const ids = f.playbook.map((p) => p.id);
+    if (new Set(ids).size !== ids.length) ctx.addIssue({ code: "custom", message: "Guidance: each playbook id once" });
+    for (const p of f.playbook) {
+      for (const r of p.references) if (!refs.has(r)) ctx.addIssue({ code: "custom", message: `Guidance ${p.id}: unknown reference "${r}"` });
+      for (const o of p.options) if (o.reference && !refs.has(o.reference)) ctx.addIssue({ code: "custom", message: `Guidance ${p.id}/${o.id}: unknown reference "${o.reference}"` });
+      const opts = p.options.map((o) => o.id);
+      if (new Set(opts).size !== opts.length) ctx.addIssue({ code: "custom", message: `Guidance ${p.id}: each option id once` });
+    }
+    const domains = f.code_help.map((c) => c.domain);
+    if (new Set(domains).size !== domains.length) ctx.addIssue({ code: "custom", message: "Guidance: one code_help entry per domain" });
+  });
+export type FeasibilityGuidanceFile = z.infer<typeof FeasibilityGuidanceFileSchema>;
+
 /** The fictional sample feasibility study (content/feasibility/sample-study.yaml). */
 const SampleCode = z.object({ system: z.enum(["ICD-10", "ICD-10-CM", "ATC", "LOINC", "SNOMED CT", "OMOP"]), code: z.string() }).strict();
 const SampleAssessment = z

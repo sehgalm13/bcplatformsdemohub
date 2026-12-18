@@ -277,5 +277,45 @@
    "Finland"
   ],
   "note": ""
+ },
+ "suggestion": {
+  "summary": "The protocol excludes trial participants but does not say how participation shows in routine data (see https://example.invalid/page). Partners record it differently, if at all.",
+  "options": [
+   {
+    "label": "Exclude where the source records trial participation",
+    "why": "Usually recorded only in some hospital systems; partners say whether they hold it.",
+    "settle": "Trial participation: excluded where the data source records it; partners state whether they do.",
+    "items": []
+   },
+   {
+    "label": "Ask partners for a flag and report completeness",
+    "why": "Keeps the criterion and shows how often it can be applied.",
+    "settle": "Trial participation: partners report a flag and its completeness.",
+    "items": [
+     {
+      "kind": "covariate",
+      "domain": "observation",
+      "wording": "Clinical trial participation recorded (yes, no, not recorded)",
+      "codes": [
+       {
+        "system": "ICD-10",
+        "code": "Z00.6"
+       },
+       {
+        "system": "ICD-10",
+        "code": "ZZ9"
+       }
+      ],
+      "window": ""
+     }
+    ]
+   }
+  ],
+  "codes": [],
+  "ask_customer": "How should we identify patients in an interventional trial during first-line treatment if the data source has no trial flag?",
+  "references": [
+   "record-2015",
+   "made-up-ref"
+  ]
  }
 }

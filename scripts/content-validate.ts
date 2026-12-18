@@ -24,6 +24,8 @@ import {
   loadSiteAliases,
   loadSiteClaims,
   loadFeasibilityTerms,
+  loadFeasibilityGuidance,
+  loadSuggestPrompt,
   loadFeasibilitySample,
   loadReadingPrompt,
   loadPatterns,
@@ -36,6 +38,8 @@ import {
 } from "@demo-hub/content";
 import { report } from "./report";
 import { aliasIndex, ALL_COUNTRIES } from "../apps/hub/src/lib/site-intel-model";
+import { parseCodeLines } from "../apps/hub/src/lib/feasibility-model";
+import { codeProblem } from "../apps/hub/src/lib/protocol-check";
 
 const root = findRepoRoot();
 const rel = (f: string) => path.relative(root, f);
@@ -154,6 +158,23 @@ attempt("content/sites/aliases.yaml", () => {
 attempt("content/feasibility/terms.yaml", () => loadFeasibilityTerms(root));
 attempt("content/feasibility/reading-prompt.md", () => loadReadingPrompt(root));
 attempt("content/feasibility/sample-study.yaml", () => loadFeasibilitySample(root));
+// Suggestions for settling blockers: every code an option adds has a valid format.
+attempt("content/feasibility/guidance.yaml", () => {
+  const g = loadFeasibilityGuidance(root);
+  for (const p of g.playbook)
+    for (const o of p.options)
+      for (const a of o.add_items ?? []) {
+        if (!a.codes) continue;
+        const parsed = parseCodeLines(a.codes);
+        if (parsed.errors.length) throw new Error(`${p.id}/${o.id} "${a.wording}": ${parsed.errors[0]}`);
+        for (const c of parsed.codes) {
+          const problem = codeProblem(c.system, c.code);
+          if (problem) throw new Error(`${p.id}/${o.id} "${a.wording}": ${c.system} ${c.code} is ${problem}`);
+        }
+      }
+  return g;
+});
+attempt("content/feasibility/suggest-prompt.md", () => loadSuggestPrompt(root));
 // Site Intelligence curated claims list: known countries, no email address or phone number in a quote
 // (people's contact details are never kept), and a date read that is not in the future.
 attempt("content/sites/claims.yaml", () => {

@@ -405,6 +405,9 @@ model FeasibilityItem {
   origin    String   @default("manual")
   /// A decision the protocol leaves open (from the AI reading), until the consultant clears it
   decision  String   @default("")
+  /// Claude's last suggestions for settling this item's open point (AI-suggested, check): options, codes,
+  /// a question for the customer, reference ids from content/feasibility/guidance.yaml, model and tokens
+  suggestion Json?
   confirmedBy String
   confirmedAt DateTime @default(now())
   updatedAt DateTime @updatedAt

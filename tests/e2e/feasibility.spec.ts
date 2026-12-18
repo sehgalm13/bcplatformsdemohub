@@ -36,7 +36,9 @@ async function studyWithCriteria(page: Page, title: string, customer?: string): 
 async function v1Ready(page: Page, title: string, customer?: string): Promise<string> {
   const base = await studyWithCriteria(page, title, customer);
   await page.goto(`${base}?tab=criteria`);
-  await page.getByTestId("fz-item").filter({ hasText: "In an interventional trial" }).getByTestId("fz-settle").click();
+  const trial = page.getByTestId("fz-item").filter({ hasText: "In an interventional trial" });
+  await trial.getByLabel("How it was settled").fill("Excluded where the source records it");
+  await trial.getByTestId("fz-settle").click();
   await expect(page.getByTestId("fz-msg")).toHaveText("Decision settled.");
   for (let left = 3; left > 0; left--) {
     await page.getByTestId("fz-codes-checked").first().click();
@@ -146,6 +148,80 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-status")).toHaveText("Criteria ready");
     await expect(page.getByTestId("fz-next")).toContainText("Search the public registries");
     await expect(page.getByTestId("fz-log")).toContainText("read by AI");
+  });
+
+  test("blockers: placeholders to fill, researched suggestions, fixes and Claude's checked options", async ({ page }) => {
+    test.setTimeout(120_000);
+    await signIn(page);
+    const base = await studyWithCriteria(page, `E2E settle ${Date.now()}`);
+    await page.goto(`${base}?tab=criteria`);
+
+    // An open decision without a researched suggestion: a highlighted field, then Claude's options (checked)
+    const trial = () => page.getByTestId("fz-item").filter({ hasText: "In an interventional trial" });
+    await expect(trial().getByTestId("fz-no-playbook")).toBeVisible();
+    await expect(trial().getByLabel("How it was settled")).toHaveAttribute("placeholder", /Decision: —/);
+    await trial().getByTestId("fz-ask-claude").click();
+    await expect(page.getByTestId("fz-msg")).toContainText(/Claude suggested 2 options \(\d removed by the checks\)/);
+    await expect(trial().getByTestId("fz-ai-suggest")).toContainText("[link removed]");
+    await expect(trial().getByTestId("fz-ai-suggest")).toContainText("AI-suggested, check");
+    await expect(trial().getByTestId("fz-ai-suggest")).toContainText("Question for the customer");
+    await expect(trial().getByTestId("fz-ai-option")).toHaveCount(2);
+    await trial().getByTestId("fz-use-ai-option").nth(1).click();
+    await expect(page.getByTestId("fz-msg")).toContainText("Decision settled: Trial participation: partners report a flag");
+    await expect(page.getByTestId("fz-msg")).toContainText("1 item added (AI-suggested codes: check them)");
+    await expect(page.getByTestId("fz-group-covariate")).toContainText("ICD-10 Z00.6");
+    await expect(page.getByTestId("fz-group-covariate")).not.toContainText("ZZ9");
+
+    // A covariate without codes: a placeholder with what to fill, and the code the playbook has for it
+    const add = page.getByTestId("fz-add");
+    await add.getByLabel("Kind").selectOption("covariate");
+    await add.getByLabel("Wording").fill("History of myocardial infarction");
+    await add.getByTestId("fz-item-add").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("Item added.");
+    const mi = () => page.getByTestId("fz-item").filter({ hasText: "History of myocardial infarction" });
+    await expect(mi().getByTestId("fz-gap").first()).toContainText('ICD-10: — (please fill the ICD-10 codes for "History of myocardial infarction"');
+    await expect(mi().getByTestId("fz-gap-find").first()).toHaveAttribute("href", "https://icd.who.int/browse10/2019/en");
+    await expect(mi().getByTestId("fz-suggest-codes")).toContainText("ICD-10: I21, I22, I25.2");
+    await expect(mi().getByTestId("fz-suggest-codes")).toContainText("Quan et al. 2005");
+    // The placeholder opens the form on that field, highlighted
+    await mi().getByRole("link", { name: "Window: —" }).click();
+    await expect(page).toHaveURL(/edit=.*focus=window/);
+    await expect(mi().locator('input[name="window"]')).toBeFocused();
+    await expect(mi().locator('input[name="window"]')).toHaveClass(/fz-need/);
+    await mi().getByTestId("fz-use-codes").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("3 codes added.");
+    await expect(mi()).toContainText("ICD-10 I25.2");
+    await expect(mi().getByTestId("fz-gap")).toHaveCount(1); // the window is still to fill
+
+    // The comorbidities decision: the researched options; one adds the 17 Charlson conditions with codes
+    await add.getByLabel("Kind").selectOption("covariate");
+    await add.getByLabel("Domain").selectOption("other");
+    await add.getByLabel("Wording").fill("Comorbidities and socio-demographic characteristics at enrolment");
+    await add.getByLabel(/^Open decision/).fill("The comorbidities to collect are not listed; decide which to extract.");
+    await add.getByTestId("fz-item-add").click();
+    const como = () => page.getByTestId("fz-item").filter({ hasText: "Comorbidities and socio-demographic" });
+    await expect(como().getByTestId("fz-playbook")).toHaveCount(2);
+    await expect(como().getByTestId("fz-playbook").first()).toContainText("Which comorbidities to collect");
+    await como().getByTestId("fz-playbook").first().locator("summary", { hasText: "Sources" }).click();
+    await expect(como().getByTestId("fz-ref").first()).toHaveAttribute("href", /^https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\//);
+    await como().getByTestId("fz-option").filter({ hasText: "The 17 Charlson conditions" }).getByTestId("fz-use-option").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("17 items added with their codes");
+    await expect(page.getByTestId("fz-group-covariate")).toContainText("Congestive heart failure (Charlson)");
+    await expect(page.getByTestId("fz-group-covariate")).toContainText("ICD-10 I50");
+
+    // A missing condition criterion: the page offers to fix the domain or add a prefilled item
+    const cond = page.getByTestId("fz-group-inclusion").getByTestId("fz-item").first();
+    await cond.locator("summary", { hasText: "Edit" }).click();
+    await cond.getByLabel("Domain").selectOption("other");
+    await cond.getByTestId("fz-item-save").click();
+    await expect(page.getByTestId("fz-blockers")).toContainText("a condition criterion");
+    await expect(page.getByTestId("fz-fix-add").first().getByLabel("Wording")).toHaveValue("Diagnosis of lung cancer");
+    await expect(page.getByTestId("fz-fix-add").first().getByLabel("Codes")).toHaveValue("ICD-10: C34");
+    await page.getByTestId("fz-fix-domain").first().click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("Domain set.");
+    await expect(page.locator("#fix-condition")).toHaveCount(0);
+    await page.getByTestId("fz-step-overview").click();
+    await expect(page.getByTestId("fz-log")).toContainText("suggestions asked (AI)");
   });
 
   test("Version 1: the public search, candidates with a coverage matrix, and the public assessment", async ({ page }) => {
