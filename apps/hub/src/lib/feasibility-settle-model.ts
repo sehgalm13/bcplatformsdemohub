@@ -58,8 +58,9 @@ export interface AttentionSummary {
   total: number;
 }
 
-/** Which items a Criteria view lists: "settle" those that block, "look" those that need something but do not block. */
+/** Which items a Criteria view lists: "clear" those that need nothing, "settle" those that block, "look" those that need something but do not block. */
 export function inView(a: Attention, view: string): boolean {
+  if (view === "clear") return a.reasons.length === 0;
   if (view === "settle") return a.blocking;
   if (view === "look") return a.reasons.length > 0 && !a.blocking;
   return true;

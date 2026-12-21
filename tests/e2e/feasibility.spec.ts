@@ -166,6 +166,14 @@ test.describe("feasibility workflow", () => {
     const nLook = await page.locator('[data-status="look"]').count();
     await expect(page.getByTestId("fz-view-look")).toHaveText(`Worth a look (${nLook})`);
     await expect(page.getByTestId("fz-progress")).toContainText(`${nClear} of ${nItems} items clear`);
+    // The Clear view lists exactly those items, each marked clear
+    await expect(page.getByTestId("fz-view-clear")).toHaveText(`Clear (${nClear})`);
+    await page.getByTestId("fz-view-clear").click();
+    await expect(page.getByTestId("fz-clear-intro")).toBeVisible();
+    await expect(page.getByTestId("fz-item")).toHaveCount(nClear);
+    await expect(page.locator('[data-status="clear"]')).toHaveCount(nClear);
+    await expect(page.getByTestId("fz-ready")).toHaveCount(0);
+    await page.getByTestId("fz-view-all").click();
     await expect(page.getByTestId("fz-view-settle")).toHaveText("To settle (1)");
     await page.getByTestId("fz-view-settle").click();
     await expect(page.getByTestId("fz-item")).toHaveCount(1);

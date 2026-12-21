@@ -14,7 +14,7 @@ import { confirmCodeList, deleteItem, explainAiCodes, moveItem, saveItem } from 
 import { AiBlock, FixForms, GapChips, SettleSuggestions } from "./SettleHelp";
 import { FocusField } from "./FocusField";
 
-export type CriteriaView = "" | "settle" | "look" | "codes" | "questions";
+export type CriteriaView = "" | "clear" | "settle" | "look" | "codes" | "questions";
 const ALL_FIELDS = new Set<FormField>(["domain", "codes", "window", "ages", "duration", "period", "arm"]);
 
 interface FormProps {
@@ -279,8 +279,8 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
   const s = l.study;
   const layout = l.layout;
   // "attention" was the earlier name of "settle" (kept so older links still work).
-  const view: CriteriaView = viewIn === "attention" ? "settle" : viewIn === "settle" || viewIn === "look" || viewIn === "codes" || viewIn === "questions" ? viewIn : "";
-  const listed = view === "" || view === "settle" || view === "look";
+  const view: CriteriaView = viewIn === "attention" ? "settle" : viewIn === "clear" || viewIn === "settle" || viewIn === "look" || viewIn === "codes" || viewIn === "questions" ? viewIn : "";
+  const listed = view === "" || view === "clear" || view === "settle" || view === "look";
   const folded = layout ? foldWithMap(s.protocolText) : null;
   /** Page and section of an item's quote in an extracted PDF ("p. 3 · 5.1 Inclusion criteria"). */
   const quoteWhere = (quote: string) => {
@@ -312,6 +312,7 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
 
   const views: [CriteriaView, string, number | null][] = [
     ["", "All items", l.items.length],
+    ["clear", "Clear", summary.clear],
     ["settle", "To settle", summary.settle],
     ["look", "Worth a look", summary.look],
     ["codes", "AI codes to check", summary.aiCodes],
@@ -391,6 +392,11 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
       {view === "codes" && <CodesToCheck studyId={s.id} items={ordered} readonly={readonly} viewHref={viewHref} ai={ai} />}
       {view === "questions" && <CustomerQuestionsView title={s.title} questions={questions} viewHref={viewHref} />}
 
+      {view === "clear" && summary.clear > 0 && (
+        <p className="small muted" data-testid="fz-clear-intro">
+          These need nothing more: no open decision, every code confirmed or entered by hand, nothing left to fill. Editing one can bring it back to the other views.
+        </p>
+      )}
       {view === "look" && summary.look > 0 && (
         <p className="small muted" data-testid="fz-look-intro">
           These do not block the criteria. Check the AI-suggested codes and fill what is missing when you can; the customer report waits only for the AI codes to be checked.
@@ -536,6 +542,11 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
           ) : (
             <Link href={viewHref("")}>See all items</Link>
           )}
+        </p>
+      )}
+      {view === "clear" && !summary.clear && l.items.length > 0 && (
+        <p className="card" data-testid="fz-none-clear">
+          No item is clear yet. Start with <Link href={viewHref("settle")}>what blocks</Link>, then what is <Link href={viewHref("look")}>worth a look</Link>.
         </p>
       )}
       {view === "look" && !summary.look && l.items.length > 0 && (
