@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { AutoRefresh } from "@/components/feasibility/AutoRefresh";
 import { BusyButton } from "@/components/feasibility/BusyButton";
 import type { LoadedStudy } from "@/lib/feasibility";
-import { DOMAIN_LABEL, KIND_LABEL, valuesText, type StudyTypeDef } from "@/lib/feasibility-model";
-import { codeInText, findQuote, foldWithMap, type CheckedCode } from "@/lib/protocol-check";
+import { DOMAIN_LABEL, KIND_LABEL, codeLabel, valuesText, type StudyTypeDef } from "@/lib/feasibility-model";
+import { codeInText, codeOrigin, findQuote, foldWithMap, type CheckedCode } from "@/lib/protocol-check";
 import { JOB_STALE_MS } from "@/lib/protocol-extract";
 import { picksOf, selectedText, whereIs, whereLabel, type Layout } from "@/lib/protocol-layout";
 import { READING_GROUPS, groupLabel } from "@/lib/protocol-reading";
@@ -52,19 +52,22 @@ function highlighted(text: string, marks: { span: [number, number]; id: string; 
   return out;
 }
 
-/** A code chip's words: team list, the protocol's own (with its page), AI-suggested, or a format problem. */
-export function codeChip(c: Pick<CheckedCode, "system" | "code" | "origin"> & { problem?: string; meaning?: string }, text: string, layout: Layout | null): { cls: string; label: string; title: string } {
-  // What the code stands for, in Claude's words (to compare with the look-up); checked codes keep it as said.
-  const what = c.meaning ? ` “${c.meaning}”` : "";
-  const said = c.meaning ? ` What it stands for, in Claude's words: ${c.meaning}.` : "";
+/**
+ * A code chip: the code, where it came from (AI-suggested, AI-suggested, manually confirmed, or Manually
+ * entered) and what it stands for; or a format problem. A code printed in the protocol says so in its
+ * title, as a help for checking it.
+ */
+export function codeChip(c: Pick<CheckedCode, "system" | "code"> & { origin: unknown; problem?: string; meaning?: string }, text: string, layout: Layout | null): { cls: string; label: string; title: string } {
   if (c.problem) return { cls: "fz-code fz-code-bad", label: `${c.system} ${c.code} · ${c.problem.length < 40 ? c.problem : "format problem"}`, title: c.problem };
-  if (c.origin === "team") return { cls: "fz-code fz-code-team", label: `${c.system} ${c.code}${what} · team list`, title: `Matches the team's code list.${said}` };
-  if (c.origin === "protocol") {
-    const page = whereIs(Math.max(0, codeInText(text, c.code)), layout).page;
-    return { cls: "fz-code fz-code-protocol", label: `${c.system} ${c.code}${what} · stated in the protocol${page ? `, p. ${page}` : ""}`, title: `Printed in the protocol text: the protocol's own code.${said}` };
-  }
-  if (c.origin === "ai") return { cls: "fz-code fz-code-ai", label: `${c.system} ${c.code}${what} · AI-suggested, check`, title: `AI-suggested: check it in the code system's browser.${said || " Claude has not said what it stands for yet."}` };
-  return { cls: "fz-code fz-code-user", label: `${c.system} ${c.code}${what}`, title: c.meaning ? `Checked.${said}` : "Typed by hand" };
+  const origin = codeOrigin(c.origin);
+  const label = codeLabel({ ...c, origin });
+  const said = c.meaning ? ` What it stands for, in Claude's words: ${c.meaning}.` : origin === "user" ? "" : " Claude has not said what it stands for yet.";
+  const at = text ? codeInText(text, c.code) : -1;
+  const page = at >= 0 ? whereIs(at, layout).page : undefined;
+  const printed = at >= 0 ? ` The protocol prints this code${page ? ` on p. ${page}` : ""}: compare with it.` : "";
+  if (origin === "ai") return { cls: "fz-code fz-code-ai", label, title: `AI-suggested: look it up in the code system's own browser, then confirm it.${said}${printed}` };
+  if (origin === "checked") return { cls: "fz-code fz-code-ai fz-code-checked", label, title: `AI-suggested, and confirmed by a person after looking it up.${said}${printed}` };
+  return { cls: "fz-code fz-code-user", label, title: `Manually entered: typed by a person, counts as confirmed.${said}${printed}` };
 }
 
 /** The extraction job's state, when there is one. */

@@ -3,17 +3,18 @@ import { test } from "node:test";
 import { READING_GROUP_IDS, loadFeasibilityTerms, loadReadingPrompts } from "@demo-hub/content";
 import { checkCodes,
   checkValues,
+  codeOrigin,
   codeProblem,
   datesIn,
   findQuote,
   foldWithMap,
   loincCheckDigit,
-  teamCodes,
   uncoveredSentences,
   verifyItems,
   type ProposedItem, reflowPdfText } from "../src/lib/protocol-check";
 import {
   attritionProblems,
+  codeLabel,
   coverageCell,
   detectableHr,
   eventsNeeded,
@@ -46,7 +47,6 @@ Study period: 1 January 2015 to 31 December 2022.`;
 
 const item = (over: Partial<ProposedItem>): ProposedItem => ({ kind: "inclusion", domain: "condition", arm: "", wording: "x", quote: "", values: {}, codes: [], decision: "", ...over });
 const terms = loadFeasibilityTerms();
-const team = teamCodes(terms.conditions.flatMap((c) => c.codes));
 
 test("quotes are found despite line-break hyphenation, whitespace, case and typographic characters", () => {
   assert.ok(findQuote(PROTOCOL, "Adults aged ≥18 years at diagnosis of non-small cell lung cancer (NSCLC), stage IIIB or IV."));
@@ -87,7 +87,6 @@ test("an invented quote drops the item; numbers not in the quote are removed, th
       item({ kind: "outcome", domain: "observation", wording: "Follow-up 6 months", quote: "At least six months of follow-up after the index date", values: { months: 6 } }),
       item({ kind: "period", domain: "other", wording: "2015-2022", quote: "Study period: 1 January 2015 to 31 December 2022.", values: { from: "2015", to: "2022" } }),
     ],
-    team,
   );
   assert.equal(r.items.length, 3);
   assert.deepEqual(r.dropped.map((d) => d.wording), ["ECOG 0-1"]);
@@ -99,7 +98,7 @@ test("an invented quote drops the item; numbers not in the quote are removed, th
   assert.deepEqual(checkValues({ months: 12 }, "one year of follow-up").removed, ["months 12 (not in the quote)"], "no conversion");
 });
 
-test("codes: formats, LOINC check digit, team list and duplicates", () => {
+test("codes: formats, LOINC check digit, duplicates; every code Claude gives is AI-suggested", () => {
   assert.equal(loincCheckDigit("2345"), 7);
   assert.equal(loincCheckDigit("718"), 7);
   assert.equal(loincCheckDigit("4548"), 4);
@@ -116,9 +115,16 @@ test("codes: formats, LOINC check digit, team list and duplicates", () => {
       { system: "ATC", code: "L01EB" },
       { system: "ICD-10", code: "XX" },
     ],
-    team,
   );
-  assert.deepEqual(c.map((x) => [x.code, x.origin, !!x.problem]), [["C34.1", "team", false], ["L01EB", "ai", false], ["XX", "ai", true]]);
+  assert.deepEqual(c.map((x) => [x.code, x.origin, !!x.problem]), [["C34.1", "ai", false], ["L01EB", "ai", false], ["XX", "ai", true]]);
+  assert.deepEqual(checkCodes([{ system: "ICD-10", code: "C34" }], "user").map((x) => x.origin), ["user"]);
+  // Older stored origins: the team list and the protocol's own codes were Claude's, never confirmed
+  assert.deepEqual(["team", "protocol", "ai", "checked", "user", undefined].map(codeOrigin), ["ai", "ai", "ai", "checked", "user", "ai"]);
+  assert.equal(codeLabel({ system: "ICD-10", code: "C34", origin: "ai", meaning: "lung cancer" }), "ICD-10 C34 · AI-suggested · lung cancer");
+  assert.equal(codeLabel({ system: "ATC", code: "L01EB", origin: "ai" }), "ATC L01EB · AI-suggested · name not given");
+  assert.equal(codeLabel({ system: "LOINC", code: "21667-1", origin: "checked", meaning: "EGFR gene mutation test" }), "LOINC 21667-1 · AI-suggested, manually confirmed · EGFR gene mutation test");
+  assert.equal(codeLabel({ system: "ICD-10", code: "M05", origin: "user" }), "ICD-10 M05 · Manually entered");
+  assert.equal(codeLabel({ system: "ICD-10", code: "C50", origin: "team" }), "ICD-10 C50 · AI-suggested · name not given");
 });
 
 test("sentences no item quotes are listed; headings and short lines are not", () => {
@@ -133,7 +139,7 @@ const st = (over: Partial<StudyItem>): StudyItem => ({ id: Math.random().toStrin
 
 test("ready check: what each study type needs, open decisions and code problems block; the rest are checks", () => {
   const types = terms.study_types as never;
-  const items = [st({ domain: "condition", wording: "NSCLC", codes: [{ system: "ICD-10", code: "C34", origin: "team" }] }), st({ kind: "index", wording: "Start of first-line treatment" })];
+  const items = [st({ domain: "condition", wording: "NSCLC", codes: [{ system: "ICD-10", code: "C34", origin: "checked" }] }), st({ kind: "index", wording: "Start of first-line treatment" })];
   const base = { types, biomarkerWords: terms.biomarker_words, pendingProposals: 0, uncovered: 0 };
   assert.deepEqual(readyIssues({ ...base, studyTypes: ["descriptive"], items }).filter((i) => i.level === "blocker"), []);
   const comp = readyIssues({ ...base, studyTypes: ["comparative"], items }).filter((i) => i.level === "blocker").map((i) => i.text);
@@ -229,7 +235,7 @@ test("precision: Schoenfeld, detectable hazard ratio, proportions and rates agai
 
 test("content: the terms file and the reading prompt load", () => {
   assert.equal(terms.study_types.length, 4);
-  assert.ok(terms.conditions.some((c) => c.codes.some((x) => x.code === "C34")));
+  assert.equal("conditions" in terms, false, "no team code list");
   const prompts = loadReadingPrompts();
   assert.match(prompts.common.version, /^\d+$/);
   assert.match(prompts.common.text, /quote/);
@@ -297,7 +303,7 @@ test("report: issue blockers, the customer allowlist (no AI-unchecked codes, spo
   const rm = await import("../src/lib/feasibility-report-model");
   const pm = await import("../src/lib/feasibility-public-model");
   const items = [
-    st({ domain: "condition", wording: "NSCLC", codes: [{ system: "ICD-10", code: "C34", origin: "team" }] }),
+    st({ domain: "condition", wording: "NSCLC", codes: [{ system: "ICD-10", code: "C34", origin: "checked" }] }),
     st({ kind: "arm", domain: "drug", wording: "Third-generation EGFR TKI", codes: [{ system: "ATC", code: "L01EB", origin: "ai" }] }),
   ];
   const meta: RecordMeta = { countries: ["Finland"], conditionMatch: "strong", dataModel: "OMOP 5.4", genomic: null, linkage: null, periodFrom: null, periodTo: null, ageMin: null, ageMax: null, size: "1,000 people" };
@@ -323,7 +329,7 @@ test("report: issue blockers, the customer allowlist (no AI-unchecked codes, spo
     aiRead: true,
   };
   const blockers = rm.issueBlockers({ criteriaIssues: [], items, snapshot, assessment: input.assessment, candidates: 1 });
-  assert.deepEqual(blockers, ['1 item has AI-suggested codes not yet checked (Criteria tab, "AI codes to check").']);
+  assert.deepEqual(blockers, ['1 item has AI-suggested codes not yet manually confirmed (Criteria tab, "AI codes to check").']);
   assert.equal(rm.issueBlockers({ criteriaIssues: [{ level: "blocker", text: "x" }], items: [], snapshot: null, assessment: null, candidates: 0 }).length, 4);
   const c = rm.buildPublicReport(input, { version: 2, issuedAt: "2026-12-17T11:00:00Z" });
   const json = JSON.stringify(c);

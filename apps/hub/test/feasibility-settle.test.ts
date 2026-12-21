@@ -27,7 +27,7 @@ test("attention: a decision and a code problem block; AI codes and placeholders 
 test("attention summary counts decisions, AI codes (not items) and items to complete", () => {
   const a = item({ decision: "Which?", codes: [{ system: "ICD-10", code: "I21", origin: "ai" }, { system: "ICD-10", code: "I63", origin: "ai" }] });
   const b = item({ id: "i2", kind: "inclusion", wording: "Advanced disease", quote: "" });
-  const c = item({ id: "i3", codes: [{ system: "ICD-10", code: "I50", origin: "team" }], window: "any time before" });
+  const c = item({ id: "i3", codes: [{ system: "ICD-10", code: "I50", origin: "checked" }], window: "any time before" });
   const atts = [a, b, c].map((it) => ({ item: it, attention: itemAttention(it, itemGaps(it, help)) }));
   const s = attentionSummary(atts);
   // "To settle" counts only what blocks; "Worth a look" the rest, so the two add up to the items needing anything.

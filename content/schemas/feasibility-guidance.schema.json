@@ -187,9 +187,6 @@
                         "minLength": 3,
                         "maxLength": 500
                       },
-                      "codes": {
-                        "type": "string"
-                      },
                       "window": {
                         "type": "string",
                         "maxLength": 300

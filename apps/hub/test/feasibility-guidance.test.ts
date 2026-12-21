@@ -1,27 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadFeasibilityGuidance, loadFeasibilityTerms, loadSuggestPrompt } from "@demo-hub/content";
-import { checkSuggestion, codeSuggestions, itemGaps, needFixes, playbookFor, teamConditionFor, type Guidance, type TeamCondition } from "../src/lib/feasibility-guidance-model";
+import { checkSuggestion, itemGaps, needFixes, playbookFor, type Guidance } from "../src/lib/feasibility-guidance-model";
 import { readyIssues, type StudyItem } from "../src/lib/feasibility-model";
 import { codeProblem } from "../src/lib/protocol-check";
-import { parseCodeLines } from "../src/lib/feasibility-model";
 
 const guidance = loadFeasibilityGuidance() as Guidance;
-const team: TeamCondition[] = loadFeasibilityTerms().conditions.map((c) => ({ label: c.label, words: c.words, codes: c.codes }));
 const item = (o: Partial<StudyItem>): StudyItem => ({ id: "i1", order: 1, kind: "inclusion", arm: "", wording: "Item", domain: "other", codes: [], values: {}, window: "", notes: "", quote: "", origin: "manual", decision: "", ...o });
 
-test("every code in the researched playbook and the code help has a valid format", () => {
+test("the researched playbook carries no codes and there is no team code list", () => {
   for (const p of guidance.playbook)
     for (const o of p.options)
-      for (const a of o.add_items ?? []) {
-        if (!a.codes) continue;
-        const parsed = parseCodeLines(a.codes);
-        assert.deepEqual(parsed.errors, [], `${p.id}/${o.id}: ${a.wording}`);
-        for (const c of parsed.codes) assert.equal(codeProblem(c.system, c.code), "", `${a.wording}: ${c.system} ${c.code}`);
-      }
+      for (const a of o.add_items ?? []) assert.equal((a as { codes?: string }).codes, undefined, `${p.id}/${o.id}: ${a.wording}`);
   const charlson = guidance.playbook.find((p) => p.id === "comorbidities")!.options.find((o) => o.id === "charlson-items")!;
   assert.equal(charlson.add_items!.length, 17, "the 17 Charlson conditions");
-  assert.match(charlson.add_items![0].codes!, /^ICD-10: I21, I22, I25\.2$/, "Quan 2005: myocardial infarction");
+  assert.equal("conditions" in loadFeasibilityTerms(), false);
   assert.ok(loadSuggestPrompt().version);
 });
 
@@ -37,7 +30,7 @@ test("placeholders show what an item still lacks", () => {
   const d = itemGaps(item({ decision: "Which comorbidities?" }), guidance.code_help);
   assert.equal(d[0].field, "decision");
   assert.equal(d[0].blocking, true);
-  assert.deepEqual(itemGaps(item({ kind: "inclusion", domain: "condition", wording: "Lung cancer", codes: [{ system: "ICD-10", code: "C34", origin: "team" }] }), guidance.code_help), []);
+  assert.deepEqual(itemGaps(item({ kind: "inclusion", domain: "condition", wording: "Lung cancer", codes: [{ system: "ICD-10", code: "C34", origin: "ai" }] }), guidance.code_help), []);
 });
 
 test("the comorbidities and socio-demographics decision gets the researched suggestions", () => {
@@ -46,33 +39,22 @@ test("the comorbidities and socio-demographics decision gets the researched sugg
   assert.deepEqual(playbookFor(item({ decision: "Nothing known here" }), guidance.playbook), []);
 });
 
-test("codes are suggested from the team list and the playbook, never twice", () => {
-  const s = codeSuggestions(item({ kind: "inclusion", domain: "condition", wording: "Diagnosis of NSCLC" }), team, guidance);
-  assert.deepEqual(s.map((x) => [x.label, x.codes, x.source]), [["Lung cancer", "ICD-10: C34", "team list"]]);
-  const mi = codeSuggestions(item({ kind: "covariate", domain: "condition", wording: "History of myocardial infarction" }), team, guidance);
-  assert.equal(mi[0].codes, "ICD-10: I21, I22, I25.2");
-  assert.equal(mi[0].source, "Quan et al. 2005");
-  assert.deepEqual(codeSuggestions(item({ kind: "inclusion", domain: "condition", wording: "NSCLC", codes: [{ system: "ICD-10", code: "C34", origin: "team" }] }), team, guidance), []);
-  assert.deepEqual(codeSuggestions(item({ domain: "demographic", wording: "NSCLC" }), team, guidance), [], "only coded domains");
-});
-
-test("a missing condition criterion offers to fix a domain or add a prefilled item", () => {
-  assert.equal(teamConditionFor("non-small cell lung cancer", team)?.label, "Lung cancer");
+test("a missing condition criterion offers to fix a domain or add an item with its codes to fill", () => {
   const items = [item({ id: "a", kind: "inclusion", domain: "other", wording: "Patients diagnosed with NSCLC" })];
-  const fixes = needFixes("condition", { items, condition: "lung cancer", team, help: guidance.code_help });
+  const fixes = needFixes("condition", { items, condition: "lung cancer", help: guidance.code_help });
   assert.equal(fixes[0].type, "set-domain");
   const add = fixes[1];
   assert.ok(add.type === "add");
   if (add.type === "add") {
     assert.equal(add.wording, "Diagnosis of lung cancer");
-    assert.equal(add.codes, "ICD-10: C34");
-    assert.deepEqual(add.fill, []);
+    assert.equal(add.codes, "", "no team code list: the codes are to fill");
+    assert.deepEqual(add.fill, ["codes"]);
   }
-  const unknown = needFixes("condition", { items: [], condition: "sarcoidosis", team, help: guidance.code_help })[0];
+  const unknown = needFixes("condition", { items: [], condition: "sarcoidosis", help: guidance.code_help })[0];
   assert.ok(unknown.type === "add" && unknown.codes === "" && /ICD-10: — \(please fill the ICD-10 code for sarcoidosis\)/.test(unknown.codesHint ?? ""));
-  const none = needFixes("condition", { items: [], condition: "", team, help: guidance.code_help })[0];
+  const none = needFixes("condition", { items: [], condition: "", help: guidance.code_help })[0];
   assert.ok(none.type === "add" && none.fill.includes("wording") && none.fill.includes("codes"));
-  assert.ok(needFixes("period", { items: [], condition: "", team, help: guidance.code_help })[0].type === "add");
+  assert.ok(needFixes("period", { items: [], condition: "", help: guidance.code_help })[0].type === "add");
   // The blocker carries its need, so the page can offer the fixes
   const issues = readyIssues({ studyTypes: ["descriptive"], items: [], types: [{ id: "descriptive", label: "D", what: "x", needs: ["condition"] }], biomarkerWords: [], pendingProposals: 0, uncovered: 0 });
   assert.equal(issues.find((i) => i.need)?.need, "condition");

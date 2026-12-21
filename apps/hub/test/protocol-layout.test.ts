@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { codeInText, findQuote, teamCodes, uncoveredSentences, verifyItems, type ProposedItem } from "../src/lib/protocol-check";
+import { codeInText, findQuote, uncoveredSentences, verifyItems, type ProposedItem } from "../src/lib/protocol-check";
 import {
   blocksOf,
   defaultSections,
@@ -178,7 +178,7 @@ test("layoutOf tells the layout from older cited passages; looksScanned spots a 
   assert.equal(looksScanned("x ".repeat(500), 3), false);
 });
 
-test("codes printed in the protocol are the protocol's own; a code inside a longer one is not", () => {
+test("codes printed in the protocol are found (a hint), still AI-suggested; a code inside a longer one is not", () => {
   const { text } = fromExtraction(FIXTURE);
   assert.ok(codeInText(text, "21667-1") >= 0);
   assert.equal(codeInText("ICD-10 C34.1 only", "C34"), -1);
@@ -202,10 +202,10 @@ test("codes printed in the protocol are the protocol's own; a code inside a long
       decision: "",
     },
   ];
-  const team = teamCodes([{ system: "ICD-10", code: "C34" }]);
-  const [it] = verifyItems(text, items, team).items;
+  const [it] = verifyItems(text, items).items;
+  // Every code Claude gives is AI-suggested until a person confirms it, even one printed in the protocol.
   assert.deepEqual(
     it.codes.map((c) => `${c.code}:${c.origin}`),
-    ["21667-1:protocol", "C34:team", "L01EB04:ai"],
+    ["21667-1:ai", "C34:ai", "L01EB04:ai"],
   );
 });

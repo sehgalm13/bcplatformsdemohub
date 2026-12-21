@@ -38,7 +38,7 @@ async function openItem(item: Locator) {
   if (await edit.count()) await edit.click();
 }
 
-/** Ticks every AI-suggested code in the study's list of them and marks them as checked. */
+/** Ticks every AI-suggested code in the study's list of them and confirms them. */
 async function checkAllAiCodes(page: Page, base: string) {
   await page.goto(`${base}?tab=criteria&view=codes`);
   const ticks = page.getByTestId("fz-code-tick");
@@ -46,7 +46,7 @@ async function checkAllAiCodes(page: Page, base: string) {
   expect(n).toBeGreaterThan(0);
   for (let i = 0; i < n; i++) await ticks.nth(i).check();
   await page.getByTestId("fz-codes-confirm").click();
-  await expect(page.getByTestId("fz-msg")).toHaveText(`${n} code${n === 1 ? "" : "s"} marked as checked.`);
+  await expect(page.getByTestId("fz-msg")).toHaveText(`${n} code${n === 1 ? "" : "s"} manually confirmed.`);
   await expect(page.getByTestId("fz-codes-none")).toBeVisible();
 }
 
@@ -100,9 +100,10 @@ test.describe("feasibility workflow", () => {
     await page.getByTestId("fz-dropped").locator("summary").click();
     await expect(page.getByTestId("fz-dropped")).toContainText("PD-L1");
     await expect(page.getByTestId("fz-proposals")).not.toContainText("PD-L1 expression of 50%");
-    // Codes are marked as on the team list or AI-suggested
-    await expect(page.getByTestId("fz-proposal").first()).toContainText("ICD-10 C34 · team list");
-    await expect(page.getByTestId("fz-proposals")).toContainText("ATC L01EB · AI-suggested, check");
+    // Every code Claude gives: the code, "AI-suggested", then what it stands for (no team list)
+    await expect(page.getByTestId("fz-proposal").first()).toContainText("ICD-10 C34 · AI-suggested · lung cancer (malignant neoplasm of bronchus and lung)");
+    await expect(page.getByTestId("fz-proposals")).toContainText("ATC L01EB · AI-suggested · EGFR tyrosine kinase inhibitors");
+    await expect(page.getByTestId("fz-proposals")).not.toContainText("team list");
     // The study types the reading suggests are ticked, not yet saved
     await expect(page.getByTestId("fz-types-suggested")).toBeVisible();
     // Five readers, each listed with what it kept
@@ -171,14 +172,15 @@ test.describe("feasibility workflow", () => {
     // AI codes to check: each item with the protocol's words, and what each code stands for in Claude's words
     await page.getByTestId("fz-view-codes").click();
     const egfrDrug = page.getByTestId("fz-codes-item").filter({ hasText: "Third-generation EGFR inhibitor" });
-    await expect(egfrDrug.getByTestId("fz-code-meaning")).toHaveText("Claude says: EGFR tyrosine kinase inhibitors");
+    await expect(egfrDrug.getByTestId("fz-code-meaning")).toHaveText("EGFR tyrosine kinase inhibitors");
+    await expect(egfrDrug.getByTestId("fz-code-row").first()).toContainText(/ATC L01EB\s*· AI-suggested · EGFR tyrosine kinase inhibitors/);
     await expect(egfrDrug).toContainText("Protocol:");
     const egfrTest = page.getByTestId("fz-codes-item").filter({ hasText: "EGFR mutation detected" });
     await expect(egfrTest.getByTestId("fz-code-meaning-none")).toBeVisible();
     await expect(page.getByTestId("fz-codes-explain")).toContainText("2 codes do not say yet what they stand for");
     await page.getByTestId("fz-codes-explain-button").click();
     await expect(page.getByTestId("fz-msg")).toHaveText("Claude said what 1 code stands for (1 not sure). Compare each with the look-up before ticking it.");
-    await expect(egfrTest.getByTestId("fz-code-meaning")).toHaveText("Claude says: EGFR gene mutation test");
+    await expect(egfrTest.getByTestId("fz-code-meaning")).toHaveText("EGFR gene mutation test");
     await expect(page.getByTestId("fz-codes-explain")).toContainText("1 code does not say yet");
 
     // Settle the decision in the item's own form; how it was settled goes to the notes; nothing else blocks
@@ -205,12 +207,16 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-item").filter({ hasText: "In an interventional trial" })).toContainText("Customer: use the trial registry flag");
     await expect(page.getByTestId("fz-item").filter({ hasText: "In an interventional trial" })).toHaveAttribute("data-needs", "0");
 
-    // One AI-suggested code marked as checked with its chip, saved with the item
+    // One AI-suggested code confirmed with its chip, saved with the item: "AI-suggested, manually confirmed"
     const withAi = page.locator('[data-testid="fz-item"][data-needs="1"]').filter({ has: page.getByTestId("fz-chip-check") }).first();
     await openItem(withAi);
-    await withAi.getByTestId("fz-chip-check").first().click();
+    const chip = withAi.getByTestId("fz-chip").filter({ has: page.getByTestId("fz-chip-check") }).first();
+    const chipCode = ((await chip.locator("span").first().textContent()) ?? "").split(" · ")[0];
+    await chip.getByTestId("fz-chip-check").click();
+    await expect(chip).toContainText(`${chipCode} · AI-suggested, manually confirmed`);
     await withAi.getByTestId("fz-item-save").click();
-    await expect(page.getByTestId("fz-msg")).toHaveText("Item saved. 1 code marked as checked.");
+    await expect(page.getByTestId("fz-msg")).toHaveText("Item saved. 1 code manually confirmed.");
+    await expect(page.locator("#main, main").first()).toContainText(`${chipCode} · AI-suggested, manually confirmed`);
 
     // Codes as chips: a wrong format is said at once; codes typed but not added are saved too
     const add = page.getByTestId("fz-add");
@@ -267,8 +273,10 @@ test.describe("feasibility workflow", () => {
     await page.getByTestId("fz-read").click();
     await expect(page.getByTestId("fz-msg")).toContainText("items proposed");
     await expect(page.getByTestId("fz-proposal").filter({ hasText: "18 years" }).getByTestId("fz-where")).toHaveText(/^p\. \d · 3\.1 Inclusion criteria$/);
-    await expect(page.getByTestId("fz-proposals")).toContainText(/LOINC 21667-1 · stated in the protocol, p\. \d/);
-    await expect(page.getByTestId("fz-proposals")).toContainText("ICD-10 C34 · team list");
+    // A code printed in the protocol is still AI-suggested; its chip's title says where the protocol prints it
+    await expect(page.getByTestId("fz-proposals")).toContainText("LOINC 21667-1 · AI-suggested");
+    await expect(page.locator(".fz-code", { hasText: "LOINC 21667-1" }).first()).toHaveAttribute("title", /The protocol prints this code on p\. \d/);
+    await expect(page.getByTestId("fz-proposals")).toContainText("ICD-10 C34 · AI-suggested");
     // Sentences of sections Claude does not read are not listed as uncovered
     await page.getByTestId("fz-accept-all").click();
     await expect(page.getByTestId("fz-msg")).toContainText("items accepted");
@@ -300,7 +308,7 @@ test.describe("feasibility workflow", () => {
     await trial().getByTestId("fz-ask-claude").click();
     await expect(page.getByTestId("fz-msg")).toContainText(/Claude suggested 2 options \(\d removed by the checks\)/);
     await expect(trial().getByTestId("fz-ai-suggest")).toContainText("[link removed]");
-    await expect(trial().getByTestId("fz-ai-suggest")).toContainText("AI-suggested, check");
+    await expect(trial().getByTestId("fz-ai-suggest")).toContainText("AI-suggested");
     await expect(trial().getByTestId("fz-ai-suggest")).toContainText("Question for the customer");
     await expect(trial().getByTestId("fz-ai-option")).toHaveCount(2);
     await trial().getByTestId("fz-use-ai-option").nth(1).click();
@@ -309,7 +317,7 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-group-covariate")).toContainText("ICD-10 Z00.6");
     await expect(page.getByTestId("fz-group-covariate")).not.toContainText("ZZ9");
 
-    // A covariate without codes: a placeholder with what to fill, and the code the playbook has for it
+    // A covariate without codes: a placeholder with what to fill (no codes are suggested from any list)
     const add = page.getByTestId("fz-add");
     await add.getByLabel("Kind").selectOption("covariate");
     await add.getByLabel("Wording").fill("History of myocardial infarction");
@@ -319,19 +327,21 @@ test.describe("feasibility workflow", () => {
     await expect(mi().getByTestId("fz-gap").first()).toContainText("ICD-10: —");
     await expect(mi().getByLabel("Code", { exact: true })).toHaveAttribute("placeholder", /^ICD-10: — \(please fill the ICD-10 codes for "History of myocardial infarction"/);
     await expect(mi().getByTestId("fz-gap-find").first()).toHaveAttribute("href", "https://icd.who.int/browse10/2019/en");
-    await expect(mi().getByTestId("fz-suggest-codes")).toContainText("ICD-10: I21, I22, I25.2");
-    await expect(mi().getByTestId("fz-suggest-codes")).toContainText("Quan et al. 2005");
+    await expect(page.getByTestId("fz-suggest-codes")).toHaveCount(0);
     // The placeholder opens the form on that field, highlighted
     await mi().getByRole("link", { name: "Window: —" }).click();
     await expect(page).toHaveURL(/edit=.*focus=window/);
     await expect(mi().locator('input[name="window"]')).toBeFocused();
     await expect(mi().locator('input[name="window"]')).toHaveClass(/fz-need/);
-    await mi().getByTestId("fz-use-codes").click();
-    await expect(page.getByTestId("fz-msg")).toHaveText("3 codes added.");
-    await expect(mi()).toContainText("ICD-10 I25.2");
+    // Codes typed by hand are "Manually entered"
+    await mi().getByLabel("Code", { exact: true }).fill("I21, I22");
+    await mi().getByTestId("fz-code-add").click();
+    await mi().getByTestId("fz-item-save").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("Item saved.");
+    await expect(mi()).toContainText("ICD-10 I21 · Manually entered");
     await expect(mi().getByTestId("fz-gap")).toHaveCount(1); // the window is still to fill
 
-    // The comorbidities decision: the researched options; one adds the 17 Charlson conditions with codes
+    // The comorbidities decision: the researched options; one adds the 17 Charlson conditions, codes to fill
     await add.getByLabel("Kind").selectOption("covariate");
     await add.getByLabel("Domain").selectOption("other");
     await add.getByLabel("Wording").fill("Comorbidities and socio-demographic characteristics at enrolment");
@@ -343,9 +353,10 @@ test.describe("feasibility workflow", () => {
     await como().getByTestId("fz-playbook").first().locator("summary", { hasText: "Sources" }).click();
     await expect(como().getByTestId("fz-ref").first()).toHaveAttribute("href", /^https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\//);
     await como().getByTestId("fz-option").filter({ hasText: "The 17 Charlson conditions" }).getByTestId("fz-use-option").click();
-    await expect(page.getByTestId("fz-msg")).toContainText("17 items added with their codes");
-    await expect(page.getByTestId("fz-group-covariate")).toContainText("Congestive heart failure (Charlson)");
-    await expect(page.getByTestId("fz-group-covariate")).toContainText("ICD-10 I50");
+    await expect(page.getByTestId("fz-msg")).toContainText("17 items added.");
+    const chf = page.getByTestId("fz-item").filter({ hasText: "Congestive heart failure (Charlson)" });
+    await expect(chf.getByTestId("fz-gap").first()).toContainText("ICD-10: —");
+    await expect(page.getByTestId("fz-group-covariate")).not.toContainText("ICD-10 I50");
 
     // A missing condition criterion: the page offers to fix the domain or add a prefilled item
     const cond = page.getByTestId("fz-group-inclusion").getByTestId("fz-item").first();
@@ -354,7 +365,8 @@ test.describe("feasibility workflow", () => {
     await cond.getByTestId("fz-item-save").click();
     await expect(page.getByTestId("fz-blockers")).toContainText("a condition criterion");
     await expect(page.getByTestId("fz-fix-add").first().getByLabel("Wording")).toHaveValue("Diagnosis of lung cancer");
-    await expect(page.getByTestId("fz-fix-add").first().getByLabel("Codes")).toHaveValue("ICD-10: C34");
+    await expect(page.getByTestId("fz-fix-add").first().getByLabel("Codes")).toHaveValue("");
+    await expect(page.getByTestId("fz-fix-add").first().getByLabel("Codes")).toHaveAttribute("placeholder", /ICD-10: — \(please fill the ICD-10 code for lung cancer\)/);
     await page.getByTestId("fz-fix-domain").first().click();
     await expect(page.getByTestId("fz-msg")).toHaveText("Domain set.");
     await expect(page.locator("#fix-condition")).toHaveCount(0);
@@ -436,7 +448,7 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-msg")).toHaveText("Decision settled.");
     // Report tab lists what is missing
     await page.getByTestId("fz-step-report").click();
-    await expect(page.getByTestId("fz-issue-blockers")).toContainText("AI-suggested codes not yet checked");
+    await expect(page.getByTestId("fz-issue-blockers")).toContainText("AI-suggested codes not yet manually confirmed");
     await expect(page.getByTestId("fz-issue-blockers")).toContainText("Run the public search");
     await expect(page.getByTestId("fz-issue-button")).toBeDisabled();
     await checkAllAiCodes(page, base);

@@ -3,7 +3,7 @@
  * step, what public metadata can check for each criterion, the count checks and pooling for partner
  * counts, and the precision a cohort gives. Nothing here estimates a count, a duration or a cost.
  */
-import type { CodeOrigin, CodeSystem, ItemDomain, ItemKind, ItemValues } from "./protocol-check";
+import { codeOrigin, type CodeOrigin, type CodeSystem, type ItemDomain, type ItemKind, type ItemValues } from "./protocol-check";
 import type { PublicMeta } from "./rwd-overview-model";
 import { SMALL_CELL } from "./simulator-query";
 
@@ -30,6 +30,24 @@ export const KIND_HELP: Record<ItemKind, string> = {
   outcome: "What is measured after the index event, with its follow-up time.",
   covariate: "Characteristics the analysis takes into account. They do not decide who is in, but the data must hold them.",
 };
+
+/** Where a code came from, as every page says it. */
+export const CODE_TAG: Record<CodeOrigin, string> = {
+  ai: "AI-suggested",
+  checked: "AI-suggested, manually confirmed",
+  user: "Manually entered",
+};
+
+/**
+ * A code as the pages show it: the code, where it came from, then what it stands for in Claude's words
+ * ("ICD-10 C34 · AI-suggested · malignant neoplasm of bronchus and lung"). An AI-suggested code
+ * without a meaning says "name not given"; a manually entered code shows a name only when one is known.
+ */
+export function codeLabel(c: { system: string; code: string; origin: unknown; meaning?: string }): string {
+  const o = codeOrigin(c.origin);
+  const name = c.meaning || (o === "user" ? "" : "name not given");
+  return [`${c.system} ${c.code}`, CODE_TAG[o], name].filter(Boolean).join(" · ");
+}
 
 /**
  * Where a presenter can look a code up (opened in their own browser; the hub never calls these sites).

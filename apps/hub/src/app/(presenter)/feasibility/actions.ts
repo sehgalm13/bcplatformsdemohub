@@ -6,7 +6,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { feasibilityGuidance, feasibilityTerms, loadStudy, logStudy, teamCodeList, type Proposal, type StoredReading, type StoredSuggestion } from "@/lib/feasibility";
+import { feasibilityGuidance, feasibilityTerms, loadStudy, logStudy, storedCodes, type Proposal, type StoredReading, type StoredSuggestion } from "@/lib/feasibility";
 import { checkSuggestion, type PlaybookItem } from "@/lib/feasibility-guidance-model";
 import { STUDY_TYPES, nextStepsFromRows, parseCodeLines, type StudyType } from "@/lib/feasibility-model";
 import { freezeItems, packMetrics, parseCountCell, parsePasted, type Metric } from "@/lib/feasibility-partner-model";
@@ -241,13 +241,12 @@ export async function readWithAi(f: FormData) {
   }
   const ok = reading.groups.filter((g) => g.ok);
   if (!ok.length) redirect(back(id, "protocol", err(reading.groups[0]?.error ?? "Reading the protocol failed. Add the items by hand.")));
-  const team = teamCodeList();
   const at = new Date().toISOString();
   const stamp = Date.now().toString(36);
   const checkedItems: CheckedItem[] = [];
   const dropped: StoredReading["dropped"] = [];
   const runs: GroupRun[] = reading.groups.map((g) => {
-    const c = verifyItems(s.protocolText, g.items, team);
+    const c = verifyItems(s.protocolText, g.items);
     checkedItems.push(...c.items);
     dropped.push(...c.dropped.map((d) => ({ ...d, group: g.id })));
     return {
@@ -329,7 +328,7 @@ async function acceptProposals(id: string, by: string, keys: string[] | "all") {
         arm: p.arm,
         wording: p.wording.slice(0, 500),
         domain: p.domain,
-        codes: p.codes as object,
+        codes: storedCodes(p.codes) as object,
         values: p.values as object,
         quote: p.quote,
         origin: "ai",
@@ -411,7 +410,8 @@ const criteria = (id: string, view: string, q: string) => back(id, "criteria", `
 /**
  * Save an item from its one form. On an item with an open decision, a filled "Decision" answer settles
  * it (cleared, and how it was settled kept in the internal notes) together with any change to the
- * wording, codes and window. AI-suggested codes the consultant ticked as checked become their own.
+ * wording, codes and window. AI-suggested codes the consultant confirms become "AI-suggested, manually
+ * confirmed" (undo takes it back); codes typed by hand are "Manually entered".
  * "Save and next" goes on to the next item that still needs something.
  */
 export async function saveItem(f: FormData) {
@@ -426,18 +426,18 @@ export async function saveItem(f: FormData) {
   const parsed = parseCodeLines(str(f, "codes"));
   if (parsed.errors.length) redirect(here(err(parsed.errors[0])));
   const prior = itemId ? await db.feasibilityItem.findFirst({ where: { id: itemId, studyId: id } }) : null;
-  const priorCodes = (prior?.codes ?? []) as { system: string; code: string; origin: string; meaning?: string }[];
-  const team = teamCodeList();
-  const checked = new Set(str(f, "checked").split("\n").map((k) => k.trim()).filter(Boolean));
-  // A code kept from before keeps its origin (AI-suggested stays "check" until ticked as checked, the protocol's stays the protocol's); new codes are the user's.
-  const codes = checkCodes(parsed.codes.filter((c) => (CODE_SYSTEMS as readonly string[]).includes(c.system)), team, "user").map((c) => {
+  const priorCodes = prior ? storedCodes(prior.codes) : [];
+  // The code editor sends the ticked AI-suggested codes; without the field, AI codes keep their state.
+  const ticks = f.has("checked") ? new Set(str(f, "checked").split("\n").map((k) => k.trim()).filter(Boolean)) : null;
+  // A code kept from before keeps where it came from: AI-suggested stays so, checked when ticked; new codes are typed by hand.
+  const codes = checkCodes(parsed.codes.filter((c) => (CODE_SYSTEMS as readonly string[]).includes(c.system)), "user").map((c) => {
     const was = priorCodes.find((p) => p.system === c.system && p.code === c.code);
     if (!was) return c;
     // What the code stands for (Claude's words) stays with the code across saves.
     const kept = was.meaning ? { ...c, meaning: was.meaning } : c;
-    if (c.origin === "team") return kept;
-    if (was.origin === "ai") return checked.has(codeKey(c.system, c.code)) ? { ...kept, origin: "user" as CodeOrigin } : { ...kept, origin: "ai" as CodeOrigin };
-    return was.origin === "protocol" ? { ...kept, origin: "protocol" as CodeOrigin } : kept;
+    if (was.origin === "user") return kept;
+    const ticked = ticks ? ticks.has(codeKey(c.system, c.code)) : was.origin === "checked";
+    return { ...kept, origin: (ticked ? "checked" : "ai") as CodeOrigin };
   });
   // A quote is kept only when it is the protocol's own words.
   const quoteIn = str(f, "quote");
@@ -459,8 +459,8 @@ export async function saveItem(f: FormData) {
     await logStudy(id, by, "item added", input.data.wording);
   }
   revalidatePath(`/feasibility/${id}`);
-  const nChecked = priorCodes.filter((p) => p.origin === "ai" && codes.some((c) => c.system === p.system && c.code === p.code && c.origin === "user")).length;
-  const m = !prior ? "Item added." : `${settled ? "Decision settled." : "Item saved."}${nChecked ? ` ${nChecked} code${nChecked === 1 ? "" : "s"} marked as checked.` : ""}`;
+  const nChecked = priorCodes.filter((p) => p.origin === "ai" && codes.some((c) => c.system === p.system && c.code === p.code && c.origin === "checked")).length;
+  const m = !prior ? "Item added." : `${settled ? "Decision settled." : "Item saved."}${nChecked ? ` ${nChecked} code${nChecked === 1 ? "" : "s"} manually confirmed.` : ""}`;
   const goNext = str(f, "go") === "next";
   const next = goNext ? str(f, "next") : "";
   if (next) redirect(`${criteria(id, view, `edit=${encodeURIComponent(next)}&${msg(`${m} Now the next item ${view === "look" ? "worth a look" : "to settle"}.`)}`)}#item-${next}`);
@@ -469,7 +469,7 @@ export async function saveItem(f: FormData) {
   redirect(prior ? (goNext ? criteria(id, view, msg(m + done)) : here(msg(m))) : `${criteria(id, view, msg(m))}#add`);
 }
 
-/** Mark AI-suggested codes as checked from the study's list of them ("<itemId>|<system>|<code>" per ticked box). */
+/** Confirm AI-suggested codes from the study's list of them ("<itemId>|<system>|<code>" per ticked box). */
 export async function confirmCodeList(f: FormData) {
   const by = await requirePresenter();
   const id = str(f, "id");
@@ -485,16 +485,16 @@ export async function confirmCodeList(f: FormData) {
   let n = 0;
   for (const it of items) {
     const keys = byItem.get(it.id)!;
-    const codes = ((it.codes ?? []) as { system: string; code: string; origin: string }[]).map((c) => {
+    const codes = storedCodes(it.codes).map((c) => {
       if (c.origin !== "ai" || !keys.has(codeKey(c.system, c.code))) return c;
       n++;
-      return { ...c, origin: "user" };
+      return { ...c, origin: "checked" as CodeOrigin };
     });
     await db.feasibilityItem.update({ where: { id: it.id }, data: { codes, confirmedBy: by, confirmedAt: new Date() } });
   }
-  await logStudy(id, by, "codes checked", `${n} AI-suggested code${n === 1 ? "" : "s"}`);
+  await logStudy(id, by, "codes manually confirmed", `${n} AI-suggested code${n === 1 ? "" : "s"}`);
   revalidatePath(`/feasibility/${id}`);
-  redirect(criteria(id, "codes", msg(`${n} code${n === 1 ? "" : "s"} marked as checked.`)));
+  redirect(criteria(id, "codes", msg(`${n} code${n === 1 ? "" : "s"} manually confirmed.`)));
 }
 
 export async function deleteItem(f: FormData) {
@@ -646,21 +646,21 @@ export async function savePublicAssessment(f: FormData) {
 const settleLine = (by: string, decision: string, how: string) => `Settled by ${by} on ${new Date().toISOString().slice(0, 10)}: ${decision}${how ? ` → ${how}` : ""}`;
 const itemAnchor = (id: string, itemId: string, m: string) => `${back(id, "criteria", msg(m))}#item-${itemId}`;
 
-/** Codes typed as on the Criteria page, checked; origin "team" for the team's researched list, "ai" for Claude's. */
-function codesFrom(lines: string | undefined, origin: CodeOrigin, meanings: Record<string, string> = {}) {
+/** Codes Claude suggested, written as on the Criteria page: checked for format, AI-suggested, with Claude's meanings. */
+function codesFrom(lines: string | undefined, meanings: Record<string, string> = {}) {
   if (!lines) return [];
   const parsed = parseCodeLines(lines);
-  return checkCodes(parsed.codes, teamCodeList(), origin === "ai" ? "ai" : "user")
+  return checkCodes(parsed.codes, "ai")
     .filter((c) => !c.problem)
-    .map((c) => (origin === "team" && c.origin !== "ai" ? { ...c, origin: "team" as const } : c))
     .map((c) => (meanings[codeKey(c.system, c.code)] ? { ...c, meaning: meanings[codeKey(c.system, c.code)] } : c));
 }
 
-async function addItems(studyId: string, by: string, items: PlaybookItem[], origin: CodeOrigin, meanings: Record<string, string> = {}) {
+/** Items from a suggestion: the playbook's carry no codes; Claude's carry AI-suggested codes. */
+async function addItems(studyId: string, by: string, items: PlaybookItem[], meanings: Record<string, string> = {}) {
   let order = await nextOrder(studyId);
   for (const a of items) {
     await db.feasibilityItem.create({
-      data: { studyId, order: order++, kind: a.kind, domain: a.domain, wording: a.wording.slice(0, 500), codes: codesFrom(a.codes, origin, meanings) as object, window: a.window ?? "", values: {}, origin: "manual", confirmedBy: by },
+      data: { studyId, order: order++, kind: a.kind, domain: a.domain, wording: a.wording.slice(0, 500), codes: codesFrom(a.codes, meanings) as object, window: a.window ?? "", values: {}, origin: "manual", confirmedBy: by },
     });
   }
 }
@@ -679,7 +679,7 @@ export async function applySuggestion(f: FormData) {
   const how = str(f, "how").slice(0, 500);
   let settle = "";
   let items: PlaybookItem[] = [];
-  let origin: CodeOrigin = "team";
+  let fromAi = false;
   let meanings: Record<string, string> = {};
   if (str(f, "source") === "ai") {
     const sg = it.suggestion as unknown as StoredSuggestion | null;
@@ -687,7 +687,7 @@ export async function applySuggestion(f: FormData) {
     if (!o) redirect(itemAnchor(id, it.id, "That suggestion is no longer there; ask again."));
     settle = o.settle;
     items = o.items;
-    origin = "ai";
+    fromAi = true;
     meanings = sg?.meanings ?? {};
   } else {
     const entry = feasibilityGuidance().playbook.find((p) => p.id === str(f, "entry"));
@@ -699,28 +699,27 @@ export async function applySuggestion(f: FormData) {
   }
   const line = settleLine(by, it.decision || it.wording, `${settle}${how ? ` ${how}` : ""}`);
   await db.feasibilityItem.update({ where: { id: it.id }, data: { decision: "", notes: (it.notes ? `${it.notes}\n${line}` : line).slice(0, 2000), confirmedBy: by, confirmedAt: new Date() } });
-  if (items.length) await addItems(id, by, items, origin, meanings);
-  await logStudy(id, by, origin === "ai" ? "suggestion used (AI)" : "suggestion used", `${it.wording}: ${settle}`);
+  if (items.length) await addItems(id, by, items, meanings);
+  await logStudy(id, by, fromAi ? "suggestion used (AI)" : "suggestion used", `${it.wording}: ${settle}`);
   revalidatePath(`/feasibility/${id}`);
-  const added = items.length ? ` ${items.length} item${items.length === 1 ? "" : "s"} added${items.some((i) => i.codes) ? (origin === "ai" ? " (AI-suggested codes: check them)" : " with their codes") : ""}.` : "";
+  const added = items.length ? ` ${items.length} item${items.length === 1 ? "" : "s"} added${fromAi && items.some((i) => i.codes) ? " (AI-suggested codes: check them)" : ""}.` : "";
   redirect(itemAnchor(id, it.id, `Decision settled: ${settle}${added}`));
 }
 
-/** Add suggested codes to an item (from the team list or the playbook, or Claude's suggestion). */
+/** Add the codes of Claude's stored suggestion to an item, as AI-suggested. */
 export async function addSuggestedCodes(f: FormData) {
   const by = await requirePresenter();
   const id = str(f, "id");
   await editable(id);
   const it = await db.feasibilityItem.findFirst({ where: { id: str(f, "itemId"), studyId: id } });
   if (!it) redirect(back(id, "criteria", err("That item no longer exists.")));
-  const origin: CodeOrigin = str(f, "source") === "ai" ? "ai" : "team";
-  const add = codesFrom(str(f, "codes"), origin, origin === "ai" ? ((it.suggestion as unknown as StoredSuggestion | null)?.meanings ?? {}) : {});
-  const prior = (it.codes ?? []) as { system: string; code: string; origin: string }[];
+  const add = codesFrom(str(f, "codes"), (it.suggestion as unknown as StoredSuggestion | null)?.meanings ?? {});
+  const prior = storedCodes(it.codes);
   const merged = [...prior, ...add.filter((c) => !prior.some((p) => p.system === c.system && p.code === c.code))];
   await db.feasibilityItem.update({ where: { id: it.id }, data: { codes: merged as object, confirmedBy: by, confirmedAt: new Date() } });
   await logStudy(id, by, "codes added from a suggestion", `${it.wording}: ${add.map((c) => `${c.system} ${c.code}`).join(", ")}`);
   revalidatePath(`/feasibility/${id}`);
-  redirect(itemAnchor(id, it.id, `${merged.length - prior.length} code${merged.length - prior.length === 1 ? "" : "s"} added${origin === "ai" ? ": AI-suggested, look each one up" : ""}.`));
+  redirect(itemAnchor(id, it.id, `${merged.length - prior.length} code${merged.length - prior.length === 1 ? "" : "s"} added: AI-suggested, look each one up.`));
 }
 
 /** Correct an item's domain (e.g. a diagnosis criterion saved as "Other"). */
@@ -785,10 +784,10 @@ export async function explainAiCodes(f: FormData) {
   const here = (m: string) => criteria(id, "codes", m);
   if (st.aiAllowed !== true) redirect(here(err("Claude can only be asked once the customer allows AI reading (Protocol step 1).")));
   if (!aiConfigured()) redirect(here(err("Reading by AI is off: the hub has no Anthropic API key.")));
-  type Code = { system: string; code: string; origin: string; meaning?: string };
   const all = await db.feasibilityItem.findMany({ where: { studyId: id }, orderBy: { order: "asc" } });
+  const unnamed = (c: { origin: string; meaning?: string; system: string; code: string }) => c.origin !== "user" && !c.meaning && !codeProblem(c.system as CodeSystem, c.code);
   const asked = all
-    .map((it) => ({ it, codes: ((it.codes ?? []) as Code[]).filter((c) => c.origin === "ai" && !c.meaning && !codeProblem(c.system as CodeSystem, c.code)) }))
+    .map((it) => ({ it, codes: storedCodes(it.codes).filter(unnamed) }))
     .filter((x) => x.codes.length)
     .slice(0, 40);
   if (!asked.length) redirect(here(msg("Every AI-suggested code already says what it stands for.")));
@@ -802,8 +801,8 @@ export async function explainAiCodes(f: FormData) {
   for (const [i, { it }] of asked.entries()) {
     const said = new Map(out.meanings.filter((m) => m.item === i + 1).map((m) => [codeKey(m.system, m.code), cleanMeaning(m.meaning)]));
     let changed = false;
-    const codes = ((it.codes ?? []) as Code[]).map((c) => {
-      const m = c.origin === "ai" && !c.meaning ? said.get(codeKey(c.system, c.code)) : "";
+    const codes = storedCodes(it.codes).map((c) => {
+      const m = unnamed(c) ? said.get(codeKey(c.system, c.code)) : "";
       if (!m) return c;
       changed = true;
       n++;

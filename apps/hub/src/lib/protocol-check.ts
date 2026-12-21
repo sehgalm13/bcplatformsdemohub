@@ -5,8 +5,8 @@
  *   typographic quotes and dashes and case may differ); items whose quote is not found are dropped;
  * - every number in an item's values must appear in its quote; a number that does not is removed
  *   (and said so), the item stays;
- * - codes are checked for their system's format (LOINC also for its check digit) and marked as on the
- *   team's list or "AI-suggested, check";
+ * - codes are checked for their system's format (LOINC also for its check digit); every code Claude
+ *   gives is "AI-suggested" until a person confirms it (there is no team code list);
  * - sentences of the protocol that no item quotes are listed, so nothing is silently left out.
  */
 
@@ -44,8 +44,19 @@ export interface ProposedItem {
   windowQuote?: string;
 }
 
-/** team: on the team's code list; protocol: printed in the protocol text; ai: suggested by Claude, to check; user: typed. */
-export type CodeOrigin = "team" | "protocol" | "ai" | "user";
+/**
+ * ai: suggested by Claude, not confirmed yet ("AI-suggested"); checked: suggested by Claude and confirmed by
+ * a person ("AI-suggested, manually confirmed"); user: typed by a person ("Manually entered").
+ */
+export type CodeOrigin = "ai" | "checked" | "user";
+/**
+ * A stored origin as it is shown today. Codes saved before December 2026 may say "team" (the team code
+ * list, now removed) or "protocol" (printed in the protocol): both were given by Claude and nobody
+ * ticked them, so they are AI-suggested until checked.
+ */
+export function codeOrigin(o: unknown): CodeOrigin {
+  return o === "user" || o === "checked" ? o : "ai";
+}
 export interface CheckedCode {
   system: CodeSystem;
   code: string;
@@ -259,24 +270,7 @@ export function codeProblem(system: CodeSystem, raw: string): string {
   }
 }
 
-export interface TeamCodes {
-  /** "ICD-10:C34" etc. */
-  has(system: string, code: string): boolean;
-}
-/** The team list as a lookup: a code matches when it is on the list or under a listed category (C34.1 under C34). */
-export function teamCodes(list: { system: string; code: string }[]): TeamCodes {
-  const set = new Set(list.map((c) => `${c.system}:${c.code.toUpperCase()}`));
-  return {
-    has(system, code) {
-      const c = code.toUpperCase();
-      if (set.has(`${system}:${c}`)) return true;
-      const cat = c.split(".")[0];
-      return (system === "ICD-10" || system === "ICD-10-CM") && (set.has(`ICD-10:${cat}`) || set.has(`ICD-10-CM:${cat}`));
-    },
-  };
-}
-
-export function checkCodes(codes: { system: CodeSystem; code: string; meaning?: string }[], team: TeamCodes, origin: "ai" | "user" = "ai"): CheckedCode[] {
+export function checkCodes(codes: { system: CodeSystem; code: string; meaning?: string }[], origin: CodeOrigin = "ai"): CheckedCode[] {
   const seen = new Set<string>();
   const out: CheckedCode[] = [];
   for (const c of codes) {
@@ -286,13 +280,13 @@ export function checkCodes(codes: { system: CodeSystem; code: string; meaning?: 
     seen.add(key);
     const problem = codeProblem(c.system, code);
     const meaning = cleanMeaning(c.meaning);
-    out.push({ system: c.system, code, origin: !problem && team.has(c.system, code) ? "team" : origin, problem, ...(meaning ? { meaning } : {}) });
+    out.push({ system: c.system, code, origin, problem, ...(meaning ? { meaning } : {}) });
   }
   return out;
 }
 
 /**
- * Where a code is printed in the protocol text as a whole code (C34 is not found in "C34.1"; a sentence's
+ * Where a code is printed in the protocol text as a whole code (a hint for checking it) (C34 is not found in "C34.1"; a sentence's
  * full stop after it is fine); -1 when it is not.
  */
 export function codeInText(text: string, code: string): number {
@@ -304,7 +298,7 @@ export function codeInText(text: string, code: string): number {
 
 // ---------- the whole reading ----------
 
-export function verifyItems(text: string, proposed: ProposedItem[], team: TeamCodes): ItemCheck {
+export function verifyItems(text: string, proposed: ProposedItem[]): ItemCheck {
   const folded = foldWithMap(text);
   const items: CheckedItem[] = [];
   const dropped: ItemCheck["dropped"] = [];
@@ -315,8 +309,8 @@ export function verifyItems(text: string, proposed: ProposedItem[], team: TeamCo
       continue;
     }
     const { values, removed } = checkValues(p.values ?? {}, p.quote);
-    // A code Claude copied from the protocol is the protocol's own, not a suggestion to check.
-    const codes = checkCodes(p.codes ?? [], team).map((c) => (c.origin === "ai" && !c.problem && codeInText(text, c.code) >= 0 ? { ...c, origin: "protocol" as const } : c));
+    // Every code Claude gives, even one copied from the protocol, is AI-suggested until a person checks it.
+    const codes = checkCodes(p.codes ?? []);
     const w = checkWindow(text, folded, p.window ?? "", p.windowQuote ?? "", p.quote);
     if (w.removed) removed.push(w.removed);
     items.push({ ...p, values, removed, span, codes, arm: p.arm ?? "", decision: p.decision ?? "", window: w.window, windowQuote: w.windowQuote, ...(w.windowSpan ? { windowSpan: w.windowSpan } : {}) });

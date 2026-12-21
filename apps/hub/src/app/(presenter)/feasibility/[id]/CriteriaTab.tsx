@@ -1,17 +1,17 @@
 import Link from "next/link";
-import { feasibilityGuidance, teamConditions, type LoadedStudy } from "@/lib/feasibility";
-import { codeHelpFor, codeSuggestions, itemGaps, needFixes, playbookFor, type CodeHelp, type Gap, type GapField } from "@/lib/feasibility-guidance-model";
+import { feasibilityGuidance, type LoadedStudy } from "@/lib/feasibility";
+import { codeHelpFor, itemGaps, needFixes, playbookFor, type CodeHelp, type Gap, type GapField } from "@/lib/feasibility-guidance-model";
 import { attentionSummary, attentionText, customerQuestions, inView, itemAttention, mainFields, nextToSettle, questionsText, type Attention, type FormField } from "@/lib/feasibility-settle-model";
 import { CodeEditor, type EditorCode } from "@/components/feasibility/CodeEditor";
 import { KeepDraft } from "@/components/feasibility/KeepDraft";
 import { QuestionsActions } from "@/components/feasibility/QuestionsActions";
 import { T } from "@/components/feasibility/Term";
-import { DOMAIN_LABEL, FACET_LABEL, KIND_HELP, KIND_LABEL, KIND_ORDER, codeLookupUrl, itemFacet, valuesText, type StudyItem } from "@/lib/feasibility-model";
+import { CODE_TAG, DOMAIN_LABEL, FACET_LABEL, KIND_HELP, KIND_LABEL, KIND_ORDER, codeLookupUrl, itemFacet, valuesText, type StudyItem } from "@/lib/feasibility-model";
 import { ITEM_DOMAINS, ITEM_KINDS, findQuote, foldWithMap } from "@/lib/protocol-check";
 import { whereLabel, type Layout } from "@/lib/protocol-layout";
 import { codeChip } from "./ProtocolTab";
 import { confirmCodeList, deleteItem, explainAiCodes, moveItem, saveItem } from "../actions";
-import { AiBlock, CodeSuggestions, FixForms, GapChips, SettleSuggestions } from "./SettleHelp";
+import { AiBlock, FixForms, GapChips, SettleSuggestions } from "./SettleHelp";
 import { FocusField } from "./FocusField";
 
 export type CriteriaView = "" | "settle" | "look" | "codes" | "questions";
@@ -273,7 +273,6 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
     return span ? whereLabel(span[0], layout) : "";
   };
   const guidance = feasibilityGuidance();
-  const team = teamConditions();
   const ai = { allowed: s.aiAllowed, on: aiOn };
   const blockers = l.issues.filter((i) => i.level === "blocker");
   // Checks on items are counted in "Worth a look" (same rules as the item labels); the others (e.g. protocol sentences no item covers) are listed.
@@ -293,7 +292,7 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
   for (const [id, sg] of Object.entries(l.suggestions)) if (sg.askCustomer) also[id] = sg.askCustomer;
   const questions = customerQuestions(l.items, also, quoteWhere);
   const viewHref = (v: CriteriaView) => `/feasibility/${s.id}?tab=criteria${v ? `&view=${v}` : ""}`;
-  const chipsFor = (it: StudyItem): EditorCode[] => it.codes.map((c) => ({ system: c.system, code: c.code, origin: c.origin, ...codeChip(c, s.protocolText, layout) }));
+  const chipsFor = (it: StudyItem): EditorCode[] => it.codes.map((c) => ({ system: c.system, code: c.code, origin: c.origin, meaning: c.meaning, ...codeChip(c, s.protocolText, layout) }));
 
   const views: [CriteriaView, string, number | null][] = [
     ["", "All items", l.items.length],
@@ -322,7 +321,7 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
                   {i.need && (
                     <details className="fz-howto" open data-testid="fz-howto">
                       <summary className="small">How to settle</summary>
-                      <FixForms studyId={s.id} fixes={needFixes(i.need, { items: l.items, condition: s.condition, team, help: guidance.code_help })} readonly={readonly} />
+                      <FixForms studyId={s.id} fixes={needFixes(i.need, { items: l.items, condition: s.condition, help: guidance.code_help })} readonly={readonly} />
                     </details>
                   )}
                 </li>
@@ -461,7 +460,6 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
                             <span className="fz-settle-tag">To decide</span> {it.decision}
                           </p>
                         )}
-                        {!open && !readonly && <CodeSuggestions studyId={s.id} item={it} suggestions={codeSuggestions(it, team, guidance)} readonly={readonly} />}
                         {it.notes && (
                           <p className="small muted fz-note" title={it.notes}>
                             Note: {it.notes}
@@ -470,7 +468,6 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
                         {open ? (
                           <div className="fz-item-body">
                             {it.quote && <blockquote className="fz-quote small">“{it.quote}”</blockquote>}
-                            <CodeSuggestions studyId={s.id} item={it} suggestions={codeSuggestions(it, team, guidance)} readonly={readonly} />
                             {form}
                             {edit === it.id && focus && <FocusField itemId={it.id} field={focus} />}
                             {it.decision ? (
@@ -545,7 +542,7 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
   );
 }
 
-/** Every AI-suggested code of the study in one list: look each up, tick it, mark the ticked ones as checked. */
+/** Every AI-suggested code of the study in one list: look each up, tick it, confirm the ticked ones. */
 function CodesToCheck({ studyId, items, readonly, viewHref, ai }: { studyId: string; items: StudyItem[]; readonly: boolean; viewHref: (v: CriteriaView) => string; ai: { allowed: boolean | null; on: boolean } }) {
   const isAi = (c: StudyItem["codes"][number]) => c.origin === "ai" && !c.problem;
   const withAi = items.filter((it) => it.codes.some(isAi));
@@ -560,8 +557,8 @@ function CodesToCheck({ studyId, items, readonly, viewHref, ai }: { studyId: str
     <section className="card" data-testid="fz-codes-list">
       <h2>AI-suggested codes to check</h2>
       <p className="small muted">
-        Claude suggested these codes; nobody has checked them yet. For each one: read what the item is about, open the code in the code system&apos;s own browser (&ldquo;look up&rdquo;) and compare what the code
-        stands for there with what Claude says it stands for. Tick the codes that are right, then mark them as checked. Remove a wrong code in its item&apos;s form.
+        Claude suggested these codes; nobody has confirmed them yet. For each one: read what the item is about, open the code in the code system&apos;s own browser (&ldquo;look up&rdquo;) and compare what the code
+        stands for there with the name Claude gives (after &ldquo;AI-suggested&rdquo;). Tick the codes that are right, then confirm them: they become &ldquo;AI-suggested, manually confirmed&rdquo;. Remove a wrong code in its item&apos;s form.
       </p>
       {unexplained > 0 && !readonly && (
         <div className="fz-codes-explain" data-testid="fz-codes-explain">
@@ -614,15 +611,18 @@ function CodesToCheck({ studyId, items, readonly, viewHref, ai }: { studyId: str
                           {c.system} {c.code}
                         </code>
                       </label>
-                      {c.meaning ? (
-                        <span className="fz-code-meaning" data-testid="fz-code-meaning" title="What the code stands for, in Claude's words: compare it with the look-up">
-                          Claude says: {c.meaning}
-                        </span>
-                      ) : (
-                        <span className="small muted fz-code-meaning" data-testid="fz-code-meaning-none">
-                          meaning not given
-                        </span>
-                      )}
+                      <span className="fz-code-meaning" data-testid="fz-code-label">
+                        <span className="muted">· {CODE_TAG.ai} ·</span>{" "}
+                        {c.meaning ? (
+                          <span data-testid="fz-code-meaning" title="What the code stands for, in Claude's words: compare it with the look-up">
+                            {c.meaning}
+                          </span>
+                        ) : (
+                          <span className="muted" data-testid="fz-code-meaning-none">
+                            name not given
+                          </span>
+                        )}
+                      </span>
                       {url ? (
                         <a href={url} target="_blank" rel="noreferrer noopener" className="fz-code-look small" aria-label={`Look up ${c.system} ${c.code} (opens a new tab)`}>
                           look up ↗
@@ -639,7 +639,7 @@ function CodesToCheck({ studyId, items, readonly, viewHref, ai }: { studyId: str
         </ul>
         {!readonly && (
           <button type="submit" data-testid="fz-codes-confirm">
-            Mark the ticked codes as checked
+            Confirm the ticked codes
           </button>
         )}
       </form>

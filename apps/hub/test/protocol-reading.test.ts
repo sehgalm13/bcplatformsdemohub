@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { READING_GROUP_IDS } from "@demo-hub/content";
-import { cleanMeaning, teamCodes, verifyItems, type ProposedItem } from "../src/lib/protocol-check";
+import { cleanMeaning, verifyItems, type ProposedItem } from "../src/lib/protocol-check";
 import { READING_GROUPS, groupOfKind, mergeProposals, orderProposals } from "../src/lib/protocol-reading";
 
 // A fictional protocol excerpt.
@@ -13,7 +13,6 @@ const TEXT = [
   "Covariates: age, sex, smoking status and chronic obstructive pulmonary disease.",
 ].join("\n");
 const item = (over: Partial<ProposedItem>): ProposedItem => ({ kind: "covariate", domain: "observation", arm: "", wording: "Smoking status", quote: "Covariates: age, sex, smoking status and chronic obstructive pulmonary disease.", values: {}, codes: [], decision: "", ...over });
-const team = teamCodes([]);
 
 test("readers: every kind has exactly one reader, and every reader has a task file id", () => {
   const kinds = READING_GROUPS.flatMap((g) => g.kinds).sort();
@@ -33,7 +32,6 @@ test("window: kept when its numbers are in the quote or in its own passage, remo
       item({ wording: "Age", window: "within 12 months before the index date", windowQuote: "Characteristics are assessed in the 24 months before the index date." }),
       item({ wording: "COPD", window: "at any time before the index date" }),
     ],
-    team,
   );
   const [malignancy, smoking, sex, age, copd] = r.items;
   assert.equal(malignancy.window, "within 5 years before the index date");
@@ -90,7 +88,7 @@ test("code meanings: Claude's words kept with each code, made safe to show; 'not
       { system: "ICD-10", code: "7", meaning: "a wrong code" },
     ],
   };
-  const [it] = verifyItems(text, [p], teamCodes([])).items;
+  const [it] = verifyItems(text, [p]).items;
   assert.deepEqual(
     it.codes.map((c) => [c.code, c.meaning]),
     [

@@ -2373,8 +2373,8 @@ main :where(p, li, dd, blockquote, figcaption) { max-width: 140ch; }
 .fz-prop-wording { margin: 0 0 6px; font-weight: 600; }
 .fz-quote { margin: 6px 0; padding: 4px 10px; border-left: 3px solid var(--bc-color-border); color: var(--bc-color-muted); font-style: italic; }
 .fz-codes { display: flex; flex-wrap: wrap; gap: 6px; }
-.fz-code { font-family: var(--bc-font-mono); font-size: 0.85em; padding: 1px 8px; border-radius: var(--bc-radius-sm); border: 1px solid var(--bc-color-border-soft); background: var(--bc-color-surface); }
-.fz-code-team { border-color: var(--bc-color-brand-100); background: var(--bc-color-brand-50); }
+/* A code chip: code · AI-suggested / AI-suggested, manually confirmed / Manually entered · name (long names wrap) */
+.fz-code { font-size: 0.85em; padding: 1px 8px; border-radius: var(--bc-radius-sm); border: 1px solid var(--bc-color-border-soft); background: var(--bc-color-surface); max-width: 100%; overflow-wrap: anywhere; }
 .fz-code-ai { border-style: dashed; }
 .fz-code-bad { border-color: var(--bc-color-danger); color: var(--bc-color-danger); }
 .fz-prop-actions { display: flex; gap: 8px; margin-top: 8px; }
@@ -2383,7 +2383,7 @@ main :where(p, li, dd, blockquote, figcaption) { max-width: 140ch; }
 .fz-ready { border-left: 4px solid var(--bc-color-roadmap); }
 .fz-ready-ok { border-left-color: var(--bc-color-brand); }
 .fz-issues li { margin: 3px 0; }
-.fz-items { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.fz-items { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .fz-item { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--bc-color-border-soft); border-radius: var(--bc-radius-md); background: var(--bc-color-paper); scroll-margin-top: 80px; }
 .fz-item:target { outline: 2px solid var(--bc-color-brand); }
 .fz-item-main { flex: 1; min-width: 0; }
@@ -2531,7 +2531,6 @@ a.fz-gap-ph:hover, a.fz-gap-ph:focus-visible { background: color-mix(in srgb, va
 .fz-fill-hint { color: var(--bc-color-roadmap); margin: 2px 0 0; }
 
 /* Feasibility: PDF extraction, sections Claude reads, page and section labels */
-.fz-code-protocol { border-color: var(--bc-color-brand-200); background: var(--bc-color-surface); }
 .fz-code-user { background: var(--bc-color-paper); }
 .fz-where { display: inline-block; padding: 1px 8px; border-radius: var(--bc-radius-pill); font-size: 0.8em; color: var(--bc-color-brand-700); background: var(--bc-color-brand-50); border: 1px solid var(--bc-color-brand-100); text-decoration: none; }
 .fz-where:hover { text-decoration: underline; }

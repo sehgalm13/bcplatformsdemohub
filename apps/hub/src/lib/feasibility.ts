@@ -11,8 +11,8 @@ import {
   type StudyType,
   type StudyTypeDef,
 } from "./feasibility-model";
-import type { CheckedSuggestion, Guidance, TeamCondition } from "./feasibility-guidance-model";
-import { findQuote, foldWithMap, reflowPdfText, teamCodes, uncoveredSentences, type CheckedItem, type TeamCodes } from "./protocol-check";
+import type { CheckedSuggestion, Guidance } from "./feasibility-guidance-model";
+import { codeOrigin, findQuote, foldWithMap, reflowPdfText, uncoveredSentences, type CheckedItem } from "./protocol-check";
 import type { GroupRun } from "./protocol-reading";
 import { layoutOf, pickedRanges } from "./protocol-layout";
 
@@ -35,9 +35,6 @@ let guidance: Guidance | null = null;
 export function feasibilityGuidance(): Guidance {
   return (guidance ??= loadFeasibilityGuidance() as Guidance);
 }
-export function teamConditions(): TeamCondition[] {
-  return feasibilityTerms().conditions.map((c) => ({ label: c.label, words: c.words, codes: c.codes }));
-}
 /** Claude's last suggestions for an item, as stored (checked before saving). */
 export interface StoredSuggestion extends CheckedSuggestion {
   at: string;
@@ -47,8 +44,10 @@ export interface StoredSuggestion extends CheckedSuggestion {
   inputTokens: number;
   outputTokens: number;
 }
-export function teamCodeList(): TeamCodes {
-  return teamCodes(feasibilityTerms().conditions.flatMap((c) => c.codes));
+
+/** Codes as stored on an item or a proposal, with origins as shown today (older "team"/"protocol" are AI-suggested). */
+export function storedCodes(codes: unknown): StudyItem["codes"] {
+  return ((codes ?? []) as StudyItem["codes"]).map((c) => ({ ...c, origin: codeOrigin(c.origin) }));
 }
 
 /** An item Claude proposed, after the checks, waiting for (or past) the consultant's decision. */
@@ -96,7 +95,7 @@ export function toStudyItem(i: {
   origin: string;
   decision: string;
 }): StudyItem {
-  return { ...i, kind: i.kind as StudyItem["kind"], domain: i.domain as StudyItem["domain"], codes: (i.codes ?? []) as StudyItem["codes"], values: (i.values ?? {}) as StudyItem["values"], origin: i.origin as StudyItem["origin"] };
+  return { ...i, kind: i.kind as StudyItem["kind"], domain: i.domain as StudyItem["domain"], codes: storedCodes(i.codes), values: (i.values ?? {}) as StudyItem["values"], origin: i.origin as StudyItem["origin"] };
 }
 
 /**
@@ -136,7 +135,8 @@ export async function loadStudy(id: string) {
   if (!s) return null;
   await reflowOldPdfText(s);
   const items = s.items.map(toStudyItem);
-  const reading = (s.reading ?? null) as StoredReading | null;
+  const stored = (s.reading ?? null) as StoredReading | null;
+  const reading = stored ? { ...stored, proposals: stored.proposals.map((p) => ({ ...p, codes: storedCodes(p.codes) })) } : null;
   const pending = reading?.proposals.filter((p) => p.status === "pending") ?? [];
   // Sentences no item (confirmed or proposed) quotes
   const folded = foldWithMap(s.protocolText);

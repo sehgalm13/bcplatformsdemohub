@@ -1,11 +1,10 @@
 /**
  * Help for settling the feasibility workflow's blockers (pure, unit-tested):
  * - `itemGaps`: what an item still lacks, shown as highlighted placeholders ("ICD-10: —") with a hint;
- * - `codeSuggestions`: codes from the team list or the researched playbook whose words the item names;
  * - `playbookFor`: the researched suggestions (content/feasibility/guidance.yaml) for an open decision;
  * - `needFixes`: ways to add what a study type still needs (prefilled items, or a domain to correct).
- * Suggestions are starting points; the consultant and the customer decide. Nothing here invents a code:
- * codes come from the team list or the playbook, both checked when added.
+ * Suggestions are starting points; the consultant and the customer decide. Nothing here gives a code:
+ * there is no team code list, and playbook items carry no codes (codes are typed or suggested by Claude).
  */
 import type { CodeSystem, ItemDomain, ItemKind, ItemValues } from "./protocol-check";
 import { cleanMeaning } from "./protocol-check";
@@ -52,11 +51,6 @@ export interface Guidance {
   references: Reference[];
   code_help: CodeHelp[];
   playbook: PlaybookEntry[];
-}
-export interface TeamCondition {
-  label: string;
-  words: string[];
-  codes: { system: string; code: string }[];
 }
 
 /** Fields a placeholder can point at; the edit form highlights the same field. */
@@ -112,57 +106,13 @@ export function itemGaps(it: StudyItem, help: CodeHelp[]): Gap[] {
   return out;
 }
 
-// ---------- codes the team or the playbook already has ----------
+// ---------- words in a text ----------
 
 const esc = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** A word or phrase in a text: whole words; all-capital words (NSCLC, RA) only in capitals. */
 export function names(textIn: string, word: string): boolean {
   const caps = word === word.toUpperCase() && /[A-Z]/.test(word);
   return new RegExp(`(^|[^A-Za-z0-9])${esc(word)}([^A-Za-z0-9]|$)`, caps ? "" : "i").test(textIn);
-}
-
-export interface CodeSuggestion {
-  label: string;
-  /** As typed on the Criteria page, e.g. "ICD-10: I21, I22, I25.2" */
-  codes: string;
-  source: string;
-}
-
-/** "Quan et al. 2005" from "Quan H, Sundararajan V, … Med Care. 2005;…" */
-export function shortRef(title: string): string {
-  const author = title.match(/^([A-Z][\p{L}'-]+)/u)?.[1];
-  const year = title.match(/\b(19|20)\d{2}\b/)?.[0];
-  return author && year ? `${author} et al. ${year}` : title.slice(0, 60);
-}
-
-/** Labels of playbook items with codes, without the "(Charlson)" style suffix, for matching. */
-const plainLabel = (w: string) => w.replace(/\s*\([^)]*\)\s*$/, "").trim();
-
-export function codeSuggestions(it: Pick<StudyItem, "wording" | "quote" | "domain" | "codes">, team: TeamCondition[], guidance: Guidance): CodeSuggestion[] {
-  if (!CODED_DOMAINS.includes(it.domain)) return [];
-  const t = text(it);
-  const have = new Set(it.codes.map((c) => `${c.system}:${c.code.toUpperCase()}`));
-  const out: CodeSuggestion[] = [];
-  for (const c of team) {
-    if (!c.words.some((w) => names(t, w))) continue;
-    const missing = c.codes.filter((x) => !have.has(`${x.system}:${x.code.toUpperCase()}`));
-    if (!missing.length) continue;
-    const bySystem = new Map<string, string[]>();
-    for (const x of missing) bySystem.set(x.system, [...(bySystem.get(x.system) ?? []), x.code]);
-    out.push({ label: c.label, codes: [...bySystem].map(([s, cs]) => `${s}: ${cs.join(", ")}`).join("\n"), source: "team list" });
-  }
-  for (const p of guidance.playbook)
-    for (const o of p.options)
-      for (const a of o.add_items ?? []) {
-        if (!a.codes || a.domain !== it.domain) continue;
-        const label = plainLabel(a.wording);
-        if (label.length < 5 || !names(t, label)) continue;
-        const sys = a.codes.split(":")[0].trim();
-        if (it.codes.some((c) => c.system === sys) || out.some((x) => x.label === label)) continue;
-        const ref = guidance.references.find((r) => r.id === (o.reference ?? p.references[0]));
-        out.push({ label, codes: a.codes, source: ref ? shortRef(ref.title) : p.title });
-      }
-  return out;
 }
 
 // ---------- the researched playbook ----------
@@ -184,7 +134,7 @@ export type Fix =
       kind: ItemKind;
       domain: ItemDomain;
       wording: string;
-      /** Prefilled codes ("ICD-10: C34"), or "" with the placeholder in `codesHint` */
+      /** Always "" (no team code list): the placeholder is in `codesHint` */
       codes: string;
       codesHint?: string;
       find?: { title: string; url: string };
@@ -193,27 +143,12 @@ export type Fix =
       values?: ItemValues;
     };
 
-/** The team condition the study's condition names (or that names it), if any. */
-export function teamConditionFor(condition: string, team: TeamCondition[]): TeamCondition | null {
-  const c = condition.trim();
-  if (!c) return null;
-  return team.find((t) => t.words.some((w) => names(c, w) || names(w, c)) || names(c, t.label)) ?? null;
-}
-
-const codeLine = (codes: { system: string; code: string }[]) => {
-  const m = new Map<string, string[]>();
-  for (const x of codes) m.set(x.system, [...(m.get(x.system) ?? []), x.code]);
-  return [...m].map(([s, cs]) => `${s}: ${cs.join(", ")}`).join("\n");
-};
-
-export function needFixes(need: Need, ctx: { items: StudyItem[]; condition: string; team: TeamCondition[]; help: CodeHelp[] }): Fix[] {
+export function needFixes(need: Need, ctx: { items: StudyItem[]; condition: string; help: CodeHelp[] }): Fix[] {
   const cond = ctx.condition.trim();
-  const tc = teamConditionFor(cond, ctx.team);
   const condName = cond || "— (the study's condition)";
   const icd = codeHelpFor("condition", ctx.help);
-  const condCodes = tc ? codeLine(tc.codes) : "";
   const condFind = icd ? { title: icd.find_title, url: icd.find_url } : undefined;
-  const namesCond = (it: StudyItem) => (cond && names(text(it), cond)) || (tc?.words.some((w) => names(text(it), w)) ?? false);
+  const namesCond = (it: StudyItem) => !!cond && names(text(it), cond);
   const out: Fix[] = [];
   switch (need) {
     case "condition": {
@@ -227,10 +162,10 @@ export function needFixes(need: Need, ctx: { items: StudyItem[]; condition: stri
         kind: "inclusion",
         domain: "condition",
         wording: cond ? `Diagnosis of ${cond}` : "",
-        codes: condCodes,
-        codesHint: condCodes ? undefined : `ICD-10: — (please fill the ICD-10 code for ${cond || "the condition"})`,
+        codes: "",
+        codesHint: `ICD-10: — (please fill the ICD-10 code for ${cond || "the condition"})`,
         find: condFind,
-        fill: cond ? (condCodes ? [] : ["codes"]) : ["wording", "codes"],
+        fill: cond ? ["codes"] : ["wording", "codes"],
       });
       break;
     }
@@ -242,10 +177,10 @@ export function needFixes(need: Need, ctx: { items: StudyItem[]; condition: stri
         kind: "index",
         domain: "condition",
         wording: `Date of first diagnosis${cond ? ` of ${cond}` : ""}`,
-        codes: condCodes,
-        codesHint: condCodes ? undefined : "ICD-10: — (please fill the ICD-10 code of the diagnosis)",
+        codes: "",
+        codesHint: "ICD-10: — (please fill the ICD-10 code of the diagnosis)",
         find: condFind,
-        fill: condCodes ? [] : ["codes"],
+        fill: ["codes"],
       });
       {
         const atc = codeHelpFor("drug", ctx.help);

@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { codeLines, codeLookupUrl } from "@/lib/feasibility-model";
+import { codeLabel, codeLines, codeLookupUrl } from "@/lib/feasibility-model";
 import { CODE_SYSTEMS, codeProblem, type CodeSystem } from "@/lib/protocol-check";
 import { codeKey } from "@/lib/feasibility-settle-model";
 
 export interface EditorCode {
   system: string;
   code: string;
+  /** ai (AI-suggested), checked (AI-suggested and checked) or user (typed by hand) */
   origin: string;
-  /** As the page labels it, e.g. "ICD-10 C34 · stated in the protocol, p. 3" */
-  label: string;
+  /** What it stands for, in Claude's words */
+  meaning?: string;
   cls: string;
   title: string;
 }
@@ -18,6 +19,9 @@ export interface EditorCode {
 interface Row extends EditorCode {
   checked: boolean;
 }
+
+/** A code the presenter typed ("Manually entered"): counts as confirmed. */
+const typedRow = (c: { system: string; code: string }): Row => ({ ...c, origin: "user", cls: "fz-code fz-code-user", title: "Manually entered: typed by a person, counts as confirmed.", checked: false });
 
 /** Codes typed in the box: "C34, C34.1" in the chosen system. */
 const typed = (system: string, text: string) =>
@@ -29,12 +33,13 @@ const typed = (system: string, text: string) =>
 
 /**
  * An item's codes as chips: pick the code system, type one or more codes and add them; × removes a
- * code, ✓ marks an AI-suggested code as checked once it has been looked up. The form receives `codes`
- * (one system per line, as the server reads them, including codes typed but not yet added) and
- * `checked` (the AI-suggested codes ticked). Nothing is saved until the form is.
+ * code, ✓ confirms an AI-suggested code once it has been looked up ("AI-suggested, manually confirmed";
+ * undo takes it back). The form receives `codes` (one system per line, as the server reads them,
+ * including codes typed but not yet added) and `checked` (the AI-suggested codes ticked). Nothing is
+ * saved until the form is.
  */
 export function CodeEditor({ codes, defaultSystem, disabled, need, find }: { codes: EditorCode[]; defaultSystem: string; disabled?: boolean; need?: { placeholder: string; autoFocus?: boolean }; find?: { title: string; url: string } }) {
-  const [rows, setRows] = useState<Row[]>(codes.map((c) => ({ ...c, checked: false })));
+  const [rows, setRows] = useState<Row[]>(codes.map((c) => ({ ...c, checked: c.origin === "checked" })));
   const [system, setSystem] = useState<string>((CODE_SYSTEMS as readonly string[]).includes(defaultSystem) ? defaultSystem : "ICD-10");
   const [text, setText] = useState("");
   const box = useRef<HTMLDivElement>(null);
@@ -61,7 +66,7 @@ export function CodeEditor({ codes, defaultSystem, disabled, need, find }: { cod
         if (!m) continue;
         for (const c of typed(m[1].trim(), m[2])) {
           const was = rows.find((r) => r.system === c.system && r.code === c.code);
-          kept.push(was ?? { ...c, origin: "user", label: `${c.system} ${c.code}`, cls: "fz-code fz-code-user", title: "Typed by hand", checked: false });
+          kept.push(was ?? typedRow(c));
         }
       }
       setRows(kept);
@@ -81,35 +86,36 @@ export function CodeEditor({ codes, defaultSystem, disabled, need, find }: { cod
 
   const add = () => {
     const fresh = typed(system, text).filter((c) => !rows.some((r) => r.system === c.system && r.code === c.code));
-    if (fresh.length) setRows([...rows, ...fresh.map((c) => ({ ...c, origin: "user", label: `${c.system} ${c.code}`, cls: "fz-code fz-code-user", title: "Typed by hand", checked: false }))]);
+    if (fresh.length) setRows([...rows, ...fresh.map(typedRow)]);
     setText("");
     input.current?.focus();
   };
   const problems = typed(system, text)
     .map((c) => ({ c, p: codeProblem(c.system as CodeSystem, c.code) }))
     .filter((x) => x.p);
+  const isAi = (r: Row) => r.origin === "ai" || r.origin === "checked";
   const rowProblem = (r: Row) => (r.origin === "user" && !r.cls.includes("fz-code-bad") ? codeProblem(r.system as CodeSystem, r.code) : "");
 
   return (
     <div className="fz-codes-editor" ref={box} data-testid="fz-code-editor">
       <input type="hidden" name="codes" value={all("")} ref={hidden} data-keep="1" />
-      <input type="hidden" name="checked" value={rows.filter((r) => r.origin === "ai" && r.checked).map((r) => codeKey(r.system, r.code)).join("\n")} />
+      <input type="hidden" name="checked" value={rows.filter((r) => isAi(r) && r.checked).map((r) => codeKey(r.system, r.code)).join("\n")} />
       {rows.length > 0 && (
         <ul className="fz-chips" aria-label="Codes">
           {rows.map((r) => {
             const url = codeLookupUrl(r.system, r.code);
             const bad = rowProblem(r);
             return (
-              <li key={r.system + r.code} className={`${bad ? "fz-code fz-code-bad" : r.cls} ${r.checked ? "fz-code-checked" : ""}`} title={bad || r.title} data-testid="fz-chip">
-                <span>{r.checked ? r.label.replace(/ · AI-suggested, check$/, " · checked") : bad ? `${r.system} ${r.code} · ${bad}` : r.label}</span>
+              <li key={r.system + r.code} className={`${bad ? "fz-code fz-code-bad" : r.cls.replace(" fz-code-checked", "")} ${r.checked ? "fz-code-checked" : ""}`} title={bad || r.title} data-testid="fz-chip">
+                <span>{bad ? `${r.system} ${r.code} · ${bad}` : r.cls.includes("fz-code-bad") ? `${r.system} ${r.code} · ${r.title.length < 40 ? r.title : "format problem"}` : codeLabel({ ...r, origin: isAi(r) ? (r.checked ? "checked" : "ai") : "user" })}</span>
                 {url && (
                   <a href={url} target="_blank" rel="noreferrer noopener" className="fz-code-look" data-testid="fz-code-look" aria-label={`Look up ${r.system} ${r.code} (opens a new tab)`}>
                     look up ↗
                   </a>
                 )}
-                {!disabled && r.origin === "ai" && (
-                  <button type="button" className="fz-chip-btn" aria-pressed={r.checked} data-testid="fz-chip-check" aria-label={`${r.checked ? "Undo: " : ""}Mark ${r.system} ${r.code} as checked`} onClick={() => setRows(rows.map((x) => (x === r ? { ...x, checked: !x.checked } : x)))}>
-                    {r.checked ? "undo" : "✓ checked"}
+                {!disabled && isAi(r) && !r.cls.includes("fz-code-bad") && (
+                  <button type="button" className="fz-chip-btn" aria-pressed={r.checked} data-testid="fz-chip-check" aria-label={`${r.checked ? "Undo: " : ""}Confirm ${r.system} ${r.code} (looked up)`} onClick={() => setRows(rows.map((x) => (x === r ? { ...x, checked: !x.checked } : x)))}>
+                    {r.checked ? "undo" : "✓ confirm"}
                   </button>
                 )}
                 {!disabled && (

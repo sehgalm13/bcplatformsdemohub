@@ -454,13 +454,11 @@ export type ClaimsDatabase = z.infer<typeof ClaimsDatabaseSchema>;
 
 /**
  * Feasibility workflow (content/feasibility/terms.yaml): the study types with what each needs, the
- * team's code list (our own labels) and the words that mark a biomarker criterion.
+ * words that mark a biomarker criterion and the terms explained (no code list: every code is checked
+ * by a person).
  */
 export const FEASIBILITY_NEEDS = ["condition", "index", "two_arms", "outcome", "period", "biomarker"] as const;
 export const FEASIBILITY_GLOSSARY_GROUPS = ["Protocol and criteria", "Public data", "Data partners and counts", "Statistics"] as const;
-export const FeasibilityCodeSchema = z
-  .object({ system: z.enum(["ICD-10", "ICD-10-CM", "ATC", "LOINC", "SNOMED CT", "OMOP"]), code: z.string().min(1) })
-  .strict();
 export const FeasibilityTermsFileSchema = z
   .object({
     study_types: z
@@ -475,16 +473,6 @@ export const FeasibilityTermsFileSchema = z
           .strict(),
       )
       .length(4),
-    conditions: z.array(
-      z
-        .object({
-          id: z.string().regex(/^[a-z0-9-]+$/),
-          label: z.string().min(2),
-          words: z.array(z.string().min(2)).min(1),
-          codes: z.array(FeasibilityCodeSchema).min(1),
-        })
-        .strict(),
-    ),
     biomarker_words: z.array(z.string().min(2)).min(1),
     glossary: z
       .array(
@@ -508,8 +496,6 @@ export const FeasibilityTermsFileSchema = z
         if (seen.has(k)) ctx.addIssue({ code: "custom", message: `Glossary: "${m}" is matched by both "${seen.get(k)}" and "${g.term}"` });
         seen.set(k, g.term);
       }
-    const ids = f.conditions.map((c) => c.id);
-    for (const id of new Set(ids)) if (ids.filter((x) => x === id).length > 1) ctx.addIssue({ code: "custom", message: `Condition id "${id}" is used twice` });
     const types = f.study_types.map((t) => t.id);
     if (new Set(types).size !== types.length) ctx.addIssue({ code: "custom", message: "Each study type once" });
   });
@@ -564,7 +550,6 @@ export const FeasibilityGuidanceFileSchema = z
                           kind: z.enum(FZ_KINDS),
                           domain: z.enum(FZ_DOMAINS),
                           wording: z.string().min(3).max(500),
-                          codes: z.string().optional(),
                           window: z.string().max(300).optional(),
                         })
                         .strict(),

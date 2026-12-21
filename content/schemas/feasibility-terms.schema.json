@@ -51,66 +51,6 @@
         "additionalProperties": false
       }
     },
-    "conditions": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^[a-z0-9-]+$"
-          },
-          "label": {
-            "type": "string",
-            "minLength": 2
-          },
-          "words": {
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 2
-            }
-          },
-          "codes": {
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "system": {
-                  "type": "string",
-                  "enum": [
-                    "ICD-10",
-                    "ICD-10-CM",
-                    "ATC",
-                    "LOINC",
-                    "SNOMED CT",
-                    "OMOP"
-                  ]
-                },
-                "code": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              },
-              "required": [
-                "system",
-                "code"
-              ],
-              "additionalProperties": false
-            }
-          }
-        },
-        "required": [
-          "id",
-          "label",
-          "words",
-          "codes"
-        ],
-        "additionalProperties": false
-      }
-    },
     "biomarker_words": {
       "minItems": 1,
       "type": "array",
@@ -164,7 +104,6 @@
   },
   "required": [
     "study_types",
-    "conditions",
     "biomarker_words",
     "glossary"
   ],

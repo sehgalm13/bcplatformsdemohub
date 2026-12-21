@@ -1,7 +1,7 @@
 import "server-only";
 import { loadFeasibilitySample } from "@demo-hub/content";
 import { db } from "./db";
-import { loadStudy, teamCodeList } from "./feasibility";
+import { loadStudy } from "./feasibility";
 import type { StudyType } from "./feasibility-model";
 import { freezeItems, packMetrics } from "./feasibility-partner-model";
 import { feasibilityTerms } from "./feasibility";
@@ -42,7 +42,6 @@ async function build() {
       createdBy: BY,
     },
   });
-  const team = teamCodeList();
   const ids = new Map<string, string>();
   let order = 1;
   for (const it of y.items) {
@@ -54,7 +53,7 @@ async function build() {
         arm: it.arm ?? "",
         wording: it.wording,
         domain: it.domain,
-        codes: (it.codes ?? []).map((c) => ({ ...c, origin: team.has(c.system, c.code) ? "team" : "user" })),
+        codes: (it.codes ?? []).map((c) => ({ ...c, origin: "user" })),
         values: it.values ?? {},
         quote: it.quote,
         origin: "manual",

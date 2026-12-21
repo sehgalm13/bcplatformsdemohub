@@ -29,7 +29,8 @@
         "codes": [
           {
             "system": "ICD-10",
-            "code": "C34"
+            "code": "C34",
+            "meaning": "lung cancer (malignant neoplasm of bronchus and lung)"
           }
         ],
         "decision": "",

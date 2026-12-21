@@ -1,11 +1,11 @@
 import type { StoredSuggestion } from "@/lib/feasibility";
 import { DOMAIN_LABEL, KIND_LABEL, codeLookupUrl, type StudyItem } from "@/lib/feasibility-model";
-import type { CodeSuggestion, Fix, Gap, Guidance, PlaybookEntry } from "@/lib/feasibility-guidance-model";
+import type { Fix, Gap, Guidance, PlaybookEntry } from "@/lib/feasibility-guidance-model";
 import { addSuggestedCodes, askClaudeForItem, saveItem, setItemDomain, applySuggestion } from "../actions";
 
 /**
  * Help for settling blockers on the Criteria step: highlighted placeholders for what an item lacks,
- * suggested codes, the researched playbook for open decisions, Claude's checked suggestions, and
+ * the researched playbook for open decisions (no codes: codes are typed or suggested by Claude), Claude's checked suggestions, and
  * prefilled items for what a study type still needs. Suggestions are starting points; the consultant
  * and the customer decide.
  */
@@ -35,31 +35,6 @@ export function GapChips({ studyId, item, gaps, readonly, view }: { studyId: str
         </span>
       ))}
     </span>
-  );
-}
-
-/** Codes the team list or the researched playbook already has for words the item names. */
-export function CodeSuggestions({ studyId, item, suggestions, readonly }: { studyId: string; item: StudyItem; suggestions: CodeSuggestion[]; readonly: boolean }) {
-  if (!suggestions.length) return null;
-  return (
-    <div className="fz-suggest-codes" data-testid="fz-suggest-codes">
-      {suggestions.map((c) => (
-        <form key={c.label} action={addSuggestedCodes} className="fz-inline small">
-          <input type="hidden" name="id" value={studyId} />
-          <input type="hidden" name="itemId" value={item.id} />
-          <input type="hidden" name="codes" value={c.codes} />
-          <input type="hidden" name="source" value="team" />
-          <span>
-            Suggested for <strong>{c.label}</strong>: <code>{c.codes.replace(/\n/g, "; ")}</code> <span className="muted">({c.source})</span>
-          </span>
-          {!readonly && (
-            <button type="submit" className="secondary" data-testid="fz-use-codes">
-              Use these codes
-            </button>
-          )}
-        </form>
-      ))}
-    </div>
   );
 }
 
@@ -119,7 +94,7 @@ export function SettleSuggestions({
                   <input type="hidden" name="option" value={o.id} />
                   <p>
                     <strong>{o.label}</strong>
-                    {o.add_items?.length ? <span className="muted small"> · adds {o.add_items.length} item{o.add_items.length === 1 ? "" : "s"}{o.add_items.some((a) => a.codes) ? " with codes" : ""}</span> : null}
+                    {o.add_items?.length ? <span className="muted small"> · adds {o.add_items.length} item{o.add_items.length === 1 ? "" : "s"}</span> : null}
                   </p>
                   {o.why && <p className="small muted">{o.why}</p>}
                   {o.placeholder && !readonly && <p className="small fz-fill-hint">To fill before using it: {o.placeholder}</p>}
@@ -130,7 +105,6 @@ export function SettleSuggestions({
                         {o.add_items.map((a) => (
                           <li key={a.wording}>
                             {KIND_LABEL[a.kind]} · {DOMAIN_LABEL[a.domain]}: {a.wording}
-                            {a.codes && <code className="fz-adds-codes"> {a.codes}</code>}
                           </li>
                         ))}
                       </ul>
@@ -178,7 +152,7 @@ export function AiBlock({ studyId, item, suggestion, guidance, readonly, ai, com
       {suggestion && (
         <>
           <p className="fz-playbook-title">
-            Suggested by Claude (AI) <span className="fz-chip-ai">AI-suggested, check</span>
+            Suggested by Claude (AI) <span className="fz-chip-ai">AI-suggested</span>
           </p>
           <p className="small">{suggestion.summary}</p>
           {suggestion.options.length > 0 && (
