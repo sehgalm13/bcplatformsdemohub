@@ -215,14 +215,20 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], focus, 
 }
 
 /** Attention labels in the item's head: what it still needs, in plain words. */
-function AttentionTags({ a, decision }: { a: Attention; decision: string }) {
+function AttentionTags({ a, decision, codesHref }: { a: Attention; decision: string; codesHref?: string }) {
   if (!a.reasons.length) return null;
   return (
     <span className="fz-att-tags">
       {a.labels.map((t) => (
-        <span key={t} className={`fz-att ${t === "To decide" || t === "Code to correct" ? "fz-att-block" : ""}`} title={t === "To decide" ? decision : undefined}>
-          {t}
-        </span>
+        codesHref && t.includes("AI-suggested") ? (
+          <a key={t} className="fz-att" href={codesHref} title="Check them in the list of AI-suggested codes">
+            {t}
+          </a>
+        ) : (
+          <span key={t} className={`fz-att ${t === "To decide" || t === "Code to correct" ? "fz-att-block" : ""}`} title={t === "To decide" ? decision : undefined}>
+            {t}
+          </span>
+        )
       ))}
     </span>
   );
@@ -375,7 +381,8 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
                   const gaps = gapsOf.get(it.id)!;
                   const att = attOf.get(it.id)!;
                   const needs = att.reasons.length > 0;
-                  const open = !readonly && (needs || edit === it.id);
+                  // Only what blocks (an open decision, a wrong code) opens the form; the rest stays one line with links.
+                  const open = !readonly && (att.blocking || edit === it.id);
                   const where = quoteWhere(it.quote);
                   const form = (
                     <ItemForm
@@ -404,7 +411,7 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
                     <li key={it.id} id={`item-${it.id}`} className={`fz-item ${open ? "fz-item-open" : "fz-item-compact"}`} data-testid="fz-item" data-needs={needs ? "1" : "0"}>
                       <div className="fz-item-main">
                         <p className="fz-item-wording">
-                          <strong>{it.wording}</strong> <AttentionTags a={att} decision={it.decision} />
+                          <strong>{it.wording}</strong> <AttentionTags a={att} decision={it.decision} codesHref={readonly ? undefined : viewHref("codes")} />
                         </p>
                         <p className="fz-item-tags small">
                           <span className="fz-domain" title="Domain: the kind of data this item needs">
@@ -433,6 +440,7 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
                             <span className="fz-settle-tag">To decide</span> {it.decision}
                           </p>
                         )}
+                        {!open && !readonly && <CodeSuggestions studyId={s.id} item={it} suggestions={codeSuggestions(it, team, guidance)} readonly={readonly} />}
                         {it.notes && (
                           <p className="small muted fz-note" title={it.notes}>
                             Note: {it.notes}

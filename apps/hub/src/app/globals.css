@@ -2607,3 +2607,4 @@ a.fz-view:hover, a.fz-view:focus-visible { background: var(--bc-color-brand-50);
 .fz-q-actions { align-items: center; margin: 8px 0 12px; }
 .fz-q-text { white-space: pre-wrap; font-size: 0.9em; background: var(--bc-color-surface); padding: 10px; border-radius: var(--bc-radius-md); }
 @media print { .fz-q-actions, .fz-views { display: none !important; } }
+a.fz-att { text-decoration: none; } a.fz-att:hover, a.fz-att:focus-visible { background: color-mix(in srgb, var(--bc-color-roadmap) 16%, var(--bc-color-paper)); }

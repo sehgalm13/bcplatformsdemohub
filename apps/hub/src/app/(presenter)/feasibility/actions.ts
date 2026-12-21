@@ -459,7 +459,7 @@ export async function saveItem(f: FormData) {
   const nChecked = priorCodes.filter((p) => p.origin === "ai" && codes.some((c) => c.system === p.system && c.code === p.code && c.origin === "user")).length;
   const m = !prior ? "Item added." : `${settled ? "Decision settled." : "Item saved."}${nChecked ? ` ${nChecked} code${nChecked === 1 ? "" : "s"} marked as checked.` : ""}`;
   const next = str(f, "go") === "next" ? str(f, "next") : "";
-  if (next) redirect(`${criteria(id, view, msg(`${m} Now the next item to settle.`))}#item-${next}`);
+  if (next) redirect(`${criteria(id, view, `edit=${encodeURIComponent(next)}&${msg(`${m} Now the next item to settle.`)}`)}#item-${next}`);
   redirect(prior ? here(msg(m)) : `${criteria(id, view, msg(m))}#add`);
 }
 

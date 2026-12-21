@@ -176,6 +176,7 @@ test.describe("feasibility workflow", () => {
 
     // One AI-suggested code marked as checked with its chip, saved with the item
     const withAi = page.locator('[data-testid="fz-item"][data-needs="1"]').filter({ has: page.getByTestId("fz-chip-check") }).first();
+    await openItem(withAi);
     await withAi.getByTestId("fz-chip-check").first().click();
     await withAi.getByTestId("fz-item-save").click();
     await expect(page.getByTestId("fz-msg")).toHaveText("Item saved. 1 code marked as checked.");
