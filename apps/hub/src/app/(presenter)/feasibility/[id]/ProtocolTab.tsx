@@ -4,6 +4,7 @@ import { BusyButton } from "@/components/feasibility/BusyButton";
 import type { LoadedStudy } from "@/lib/feasibility";
 import { DOMAIN_LABEL, KIND_LABEL, valuesText, type StudyTypeDef } from "@/lib/feasibility-model";
 import { codeInText, findQuote, foldWithMap, type CheckedCode } from "@/lib/protocol-check";
+import { JOB_STALE_MS } from "@/lib/protocol-extract";
 import { picksOf, selectedText, whereIs, whereLabel, type Layout } from "@/lib/protocol-layout";
 import { T } from "@/components/feasibility/Term";
 import { decideProposal, readWithAi, saveAiPermission, saveProtocol, saveSectionPicks, saveStudyTypes, uploadProtocolPdf, type ExtractJob } from "../actions";
@@ -65,7 +66,7 @@ export function codeChip(c: Pick<CheckedCode, "system" | "code" | "origin"> & { 
 /** The extraction job's state, when there is one. */
 function ExtractStatus({ job }: { job: ExtractJob | null }) {
   if (!job) return null;
-  const stale = job.status === "running" && Date.now() - Date.parse(job.startedAt) > 15 * 60_000;
+  const stale = job.status === "running" && Date.now() - Date.parse(job.startedAt) > JOB_STALE_MS;
   const time = (iso?: string) => (iso ? iso.slice(0, 16).replace("T", " ") : "");
   if (job.status === "running" && !stale)
     return (
@@ -73,7 +74,7 @@ function ExtractStatus({ job }: { job: ExtractJob | null }) {
         <AutoRefresh />
         <span className="fz-spinner" aria-hidden />
         <p>
-          <strong>Extracting the text from {job.file}…</strong> Started {time(job.startedAt)}. A long protocol can take a few minutes; this page updates by itself, and you can leave it and come back.
+          <strong>Extracting the text from {job.file}…</strong> Started {time(job.startedAt)}. On the current hosting plan this takes about 10 seconds a page (a 70-page protocol about 12 minutes). This page updates by itself: keep it open until the text appears (on the free hosting plan the hub pauses when nobody uses it, which would stop the extraction).
         </p>
       </div>
     );
@@ -144,7 +145,7 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
   const s = l.study;
   const layout = l.layout;
   const job = (s.protocolExtract ?? null) as unknown as ExtractJob | null;
-  const running = job?.status === "running" && Date.now() - Date.parse(job.startedAt) < 15 * 60_000;
+  const running = job?.status === "running" && Date.now() - Date.parse(job.startedAt) < JOB_STALE_MS;
   const anchors: Anchor[] = layout
     ? [...layout.sections.map((sec, i) => ({ at: sec.start, id: `sec-${i}` })), ...layout.pages.filter((p) => p.page > 1 || layout.pages.length > 1).map((p) => ({ at: p.start, id: `page-${p.page}`, page: p.page }))]
     : [];
@@ -201,7 +202,7 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
               Upload the PDF{" "}
               <span className="muted small">
                 {extractOn
-                  ? "(up to 20 MB; the text is extracted on BC Platforms' own server, without AI, with headings, tables and page numbers; a long protocol can take a few minutes)"
+                  ? "(up to 20 MB; the text is extracted on BC Platforms' own server, without AI, with headings, tables and page numbers; about 10 seconds a page on the current hosting plan)"
                   : "(up to 20 MB; Claude cites the study sections word for word, with pages, and they become the text below)"}
               </span>
               <input type="file" name="pdf" accept="application/pdf,.pdf" required disabled={running} />

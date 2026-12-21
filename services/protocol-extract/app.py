@@ -2,11 +2,17 @@
 
 GET  /health   -> {"ok": true}
 POST /extract  -> the PDF as the request body; needs "Authorization: Bearer <EXTRACT_KEY>".
-                  Answers {"tool", "pageCount", "pages": [{"page", "markdown"}], "toc": [[level, title, page]]}.
+                  Answers {"tool", "pageCount", "pages": [{"page", "markdown"}], "toc": [[level, title, page]]},
+                  or {"error": "..."}.
+
+The key, size and file type are checked first (401, 411, 413, 415). After that the answer is 200 at once and
+the body is kept open: a space every few seconds while the PDF waits its turn and converts (JSON ignores
+leading spaces), then the result or {"error"}. On the free plan a long protocol takes many minutes, longer
+than Node's fetch (5 minutes without headers) or a proxy would wait for a silent answer.
 
 The PDF is held in memory and passed to a child process (convert.py) through a pipe: never written to disk,
-never logged (the log holds the page count and the time taken). One conversion at a time; a second
-request meanwhile gets 429. Standard library only; PyMuPDF is imported by the child alone.
+never logged (the log holds the page count and the time taken). One conversion at a time; up to MAX_WAITING
+more wait their turn, beyond that 429. Standard library only; PyMuPDF is imported by the child alone.
 """
 
 import hmac
@@ -19,9 +25,16 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAX_BYTES = 20 * 1024 * 1024
-TIMEOUT_S = int(os.environ.get("EXTRACT_TIMEOUT_S", "600"))
+TIMEOUT_S = int(os.environ.get("EXTRACT_TIMEOUT_S", "2400"))
+TICK_S = float(os.environ.get("EXTRACT_TICK_S", "10"))
+MAX_WAITING = 3
 CONVERT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "convert.py")
 BUSY = threading.Lock()
+WAITING = threading.Semaphore(MAX_WAITING + 1)  # the one converting and those waiting
+
+
+class ClientGone(Exception):
+    pass
 
 
 def key() -> str:
@@ -71,30 +84,73 @@ class Handler(BaseHTTPRequestHandler):
         if not data.startswith(b"%PDF-"):
             self.send_json(415, {"error": "The file is not a PDF."})
             return
-        if not BUSY.acquire(blocking=False):
-            self.send_json(429, {"error": "Another protocol is being extracted: try again in a minute."})
+        if not WAITING.acquire(blocking=False):
+            self.send_json(429, {"error": "Several protocols are waiting to be extracted: try again in a few minutes."})
             return
         try:
-            started = time.time()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Accel-Buffering", "no")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+            self.tick()
+            while not BUSY.acquire(timeout=TICK_S):
+                self.tick()
             try:
-                run = subprocess.run([sys.executable, "-I", CONVERT], input=data, capture_output=True, timeout=TIMEOUT_S)
-            except subprocess.TimeoutExpired:
-                self.send_json(504, {"error": "Extracting the text took too long: paste the text instead."})
-                return
-            if run.returncode != 0:
-                # the child's error output can quote document text: log only its last line's exception type
-                last = (run.stderr.decode(errors="replace").strip().splitlines() or ["?"])[-1].split(":")[0][:80]
-                sys.stderr.write(f"extract failed: {last}\n")
-                self.send_json(422, {"error": "The PDF could not be read (it may be damaged or not a real PDF)."})
-                return
-            out = json.loads(run.stdout)
-            if out.get("error"):
-                self.send_json(422, {"error": out["error"]})
-                return
-            sys.stderr.write(f"extracted {out.get('pageCount')} pages in {time.time() - started:.1f}s\n")
-            self.send_json(200, out)
+                self.finish_json(self.convert(data))
+            finally:
+                BUSY.release()
+        except ClientGone:
+            sys.stderr.write("client went away: extraction stopped\n")
         finally:
-            BUSY.release()
+            WAITING.release()
+
+    def tick(self) -> None:
+        try:
+            self.wfile.write(b" ")
+            self.wfile.flush()
+        except OSError as e:
+            raise ClientGone() from e
+
+    def finish_json(self, body: dict) -> None:
+        try:
+            self.wfile.write(json.dumps(body).encode())
+            self.wfile.flush()
+        except OSError as e:
+            raise ClientGone() from e
+
+    def convert(self, data: bytes) -> dict:
+        started = time.time()
+        child = subprocess.Popen([sys.executable, "-I", CONVERT], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        out = err = b""
+        first = True
+        try:
+            while True:
+                try:
+                    out, err = child.communicate(input=data if first else None, timeout=TICK_S)
+                    break
+                except subprocess.TimeoutExpired:
+                    first = False
+                    if time.time() - started > TIMEOUT_S:
+                        child.kill()
+                        child.communicate()
+                        return {"error": "Extracting the text took too long: paste the text instead."}
+                    self.tick()
+        except ClientGone:
+            child.kill()
+            child.communicate()
+            raise
+        if child.returncode != 0:
+            # the child's error output can quote document text: log only its last line's exception type
+            last = (err.decode(errors="replace").strip().splitlines() or ["?"])[-1].split(":")[0][:80]
+            sys.stderr.write(f"extract failed: {last}\n")
+            return {"error": "The PDF could not be read (it may be damaged or not a real PDF)."}
+        result = json.loads(out)
+        if not result.get("error"):
+            sys.stderr.write(f"extracted {result.get('pageCount')} pages in {time.time() - started:.1f}s\n")
+        return result
 
 
 def main() -> None:

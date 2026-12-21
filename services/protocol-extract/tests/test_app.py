@@ -14,6 +14,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 os.environ["EXTRACT_KEY"] = "test-key"
+os.environ["EXTRACT_TICK_S"] = "0.2"
 
 import app  # noqa: E402
 import pymupdf  # noqa: E402
@@ -46,7 +47,10 @@ class ServiceTest(unittest.TestCase):
             req.add_header("Authorization", f"Bearer {key}")
         try:
             with urllib.request.urlopen(req, timeout=300) as r:
-                return r.status, json.loads(r.read())
+                body = r.read()
+                # the answer starts with spaces sent while the PDF waits and converts
+                out = json.loads(body)
+                return (422 if out.get("error") else r.status), out
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read())
 
@@ -71,12 +75,31 @@ class ServiceTest(unittest.TestCase):
         finally:
             app.MAX_BYTES = old
 
-    def test_one_conversion_at_a_time(self):
+    def test_waits_its_turn_and_keeps_the_answer_open(self):
+        # while another conversion runs, the request waits (spaces keep the answer open), then converts
         app.BUSY.acquire()
+        threading.Timer(0.8, app.BUSY.release).start()
+        req = urllib.request.Request(f"{self.base}/extract", data=hyphen_pdf(), method="POST")
+        req.add_header("Authorization", "Bearer test-key")
+        with urllib.request.urlopen(req, timeout=120) as r:
+            body = r.read()
+        self.assertTrue(body.startswith(b" "), "spaces first")
+        self.assertIn("21667-1", json.loads(body)["pages"][0]["markdown"])
+
+    def test_too_many_waiting(self):
+        taken = 0
+        while app.WAITING.acquire(blocking=False):
+            taken += 1
         try:
             self.assertEqual(self.post(self.fixture())[0], 429)
         finally:
-            app.BUSY.release()
+            for _ in range(taken):
+                app.WAITING.release()
+
+    def test_damaged_pdf_is_an_error_in_words(self):
+        status, out = self.post(b"%PDF-1.7\nnot really a pdf")
+        self.assertEqual(status, 422)
+        self.assertIn("could not be read", out["error"])
 
     def test_extracts_headings_tables_and_pages(self):
         status, out = self.post(self.fixture())

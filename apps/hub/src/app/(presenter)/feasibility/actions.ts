@@ -16,7 +16,7 @@ import { draftReports } from "@/lib/feasibility-report";
 import { customerStrings } from "@/lib/feasibility-report-model";
 import { lintCustomerText, lintPublicAssessment, parseNextSteps } from "@/lib/feasibility-text";
 import { ProtocolAiError, aiConfigured, citeSections, readProtocol, suggestSettle } from "@/lib/protocol-ai";
-import { ExtractError, extractConfigured, extractPdf } from "@/lib/protocol-extract";
+import { ExtractError, JOB_STALE_MS, extractConfigured, extractPdf } from "@/lib/protocol-extract";
 import { defaultSections, fromExtraction, layoutOf, looksScanned, picksOf, relocate, selectedText } from "@/lib/protocol-layout";
 import { CODE_SYSTEMS, ITEM_DOMAINS, ITEM_KINDS, checkCodes, codeProblem, findQuote, verifyItems, type CodeOrigin, type ItemValues } from "@/lib/protocol-check";
 import { ALL_COUNTRIES } from "@/lib/site-intel-model";
@@ -129,8 +129,6 @@ export interface ExtractJob {
   picked?: number;
   error?: string;
 }
-/** A job not finished after this long was interrupted (the server restarted). */
-const JOB_STALE_MS = 15 * 60_000;
 
 /** Runs after the upload's answer is sent: extracts the PDF and stores its text and layout on the study. */
 async function extractJob(id: string, by: string, file: string, pdf: Buffer, startedAt: string) {
