@@ -189,6 +189,14 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-question")).toContainText("In an interventional trial");
     await expect(page.getByTestId("fz-question")).toContainText("Question:");
     await expect(page.getByTestId("fz-q-actions")).toBeVisible();
+    // The email the customer receives: the study, the protocol's words, the question and a space to answer; no internal words.
+    await expect(page.getByTestId("fz-q-subject")).toContainText("Questions on your protocol:");
+    const srcdoc = (await page.getByTestId("fz-q-preview").getAttribute("srcdoc")) ?? "";
+    expect(srcdoc).toContain("Questions on your protocol");
+    expect(srcdoc).toContain("Your answer");
+    expect(srcdoc).toContain("In an interventional trial");
+    expect(srcdoc).not.toMatch(/Decision|write the|Internal/);
+    await expect(page.frameLocator('[data-testid="fz-q-preview"]').getByText("Your answer:", { exact: true }).first()).toBeVisible();
     // AI codes to check: each item with the protocol's words, and what each code stands for in Claude's words
     await page.getByTestId("fz-view-codes").click();
     const egfrDrug = page.getByTestId("fz-codes-item").filter({ hasText: "Third-generation EGFR inhibitor" });

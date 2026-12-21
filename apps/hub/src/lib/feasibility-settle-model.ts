@@ -3,7 +3,7 @@
  * shows first, and the open decisions as questions for the customer.
  */
 import { CODED_DOMAINS, type Gap } from "./feasibility-guidance-model";
-import { KIND_LABEL, KIND_ORDER, type StudyItem } from "./feasibility-model";
+import { KIND_ORDER, type StudyItem } from "./feasibility-model";
 import type { CodeSystem } from "./protocol-check";
 
 export type AttentionReason = "decision" | "code-problem" | "ai-codes" | "gap";
@@ -153,18 +153,7 @@ export function customerQuestions(items: StudyItem[], also: Record<string, strin
     });
 }
 
-/** The questions as plain text for an email or a printout. */
-export function questionsText(title: string, qs: CustomerQuestion[]): string {
-  const lines = [`Questions on the protocol: ${title}`, "", `To prepare the feasibility assessment, we need your decision on ${qs.length === 1 ? "one point" : `${qs.length} points`} the protocol leaves open.`, ""];
-  qs.forEach((q, n) => {
-    lines.push(`${n + 1}. ${KIND_LABEL[q.kind]}: ${q.wording}`);
-    if (q.quote) lines.push(`   Protocol${q.where ? ` (${q.where})` : ""}: "${q.quote}"`);
-    lines.push(`   Question: ${q.question}`);
-    if (q.also) lines.push(`   Also: ${q.also}`);
-    lines.push("");
-  });
-  return lines.join("\n").trimEnd() + "\n";
-}
+// The questions as an email to the customer (HTML and plain text): `lib/questions-email.ts`.
 
 /** Code chips sent by the code editor: "ICD-10 C34" keys of AI-suggested codes the consultant checked. */
 export const codeKey = (system: CodeSystem | string, code: string) => `${system} ${code.trim().toUpperCase()}`;

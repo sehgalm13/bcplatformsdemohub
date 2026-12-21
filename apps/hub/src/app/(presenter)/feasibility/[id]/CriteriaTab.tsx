@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { feasibilityGuidance, type LoadedStudy } from "@/lib/feasibility";
 import { codeHelpFor, itemGaps, needFixes, playbookFor, type CodeHelp, type Gap, type GapField } from "@/lib/feasibility-guidance-model";
-import { attentionSummary, attentionText, customerQuestions, inView, itemAttention, mainFields, nextToSettle, questionsText, type Attention, type FormField } from "@/lib/feasibility-settle-model";
+import { attentionSummary, attentionText, customerQuestions, inView, itemAttention, mainFields, nextToSettle, type Attention, type FormField } from "@/lib/feasibility-settle-model";
 import { CodeEditor, type EditorCode } from "@/components/feasibility/CodeEditor";
 import { KeepDraft } from "@/components/feasibility/KeepDraft";
 import { QuestionsActions } from "@/components/feasibility/QuestionsActions";
+import { emlDraft } from "@/lib/leave-behind-email";
+import { questionsEmail } from "@/lib/questions-email";
 import { T } from "@/components/feasibility/Term";
 import { CODE_TAG, DOMAIN_LABEL, FACET_LABEL, KIND_HELP, KIND_LABEL, KIND_ORDER, codeLookupUrl, itemFacet, valuesText, type StudyItem } from "@/lib/feasibility-model";
 import { ITEM_DOMAINS, ITEM_KINDS, findQuote, foldWithMap } from "@/lib/protocol-check";
@@ -390,7 +392,13 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
       )}
 
       {view === "codes" && <CodesToCheck studyId={s.id} items={ordered} readonly={readonly} viewHref={viewHref} ai={ai} />}
-      {view === "questions" && <CustomerQuestionsView title={s.title} questions={questions} viewHref={viewHref} />}
+      {view === "questions" && (
+        <CustomerQuestionsView
+          email={questions.length ? withDraft(questionsEmail({ title: s.title, protocolRef: s.protocolRef, questions })) : null}
+          questions={questions}
+          viewHref={viewHref}
+        />
+      )}
 
       {view === "clear" && summary.clear > 0 && (
         <p className="small muted" data-testid="fz-clear-intro">
@@ -677,45 +685,42 @@ function CodesToCheck({ studyId, items, readonly, viewHref, ai }: { studyId: str
   );
 }
 
-/** The open decisions as questions for the customer, to copy into an email or print. */
-function CustomerQuestionsView({ title, questions, viewHref }: { title: string; questions: ReturnType<typeof customerQuestions>; viewHref: (v: CriteriaView) => string }) {
-  if (!questions.length)
+/** The email with its Outlook draft (.eml). */
+const withDraft = (e: ReturnType<typeof questionsEmail>) => ({ ...e, eml: emlDraft(e) });
+
+/** The open decisions as an email to the customer (sent from the presenter's own mail app), with links to write each answer in its item. */
+function CustomerQuestionsView({ email, questions, viewHref }: { email: ReturnType<typeof withDraft> | null; questions: ReturnType<typeof customerQuestions>; viewHref: (v: CriteriaView) => string }) {
+  if (!questions.length || !email)
     return (
       <p className="card" data-testid="fz-questions-none">
         No open decisions: nothing to ask the customer. <Link href={viewHref("")}>See all items</Link>.
       </p>
     );
-  const text = questionsText(title, questions);
   return (
     <section className="card fz-questions" data-testid="fz-questions">
       <h2>Questions for the customer</h2>
-      <p className="small muted no-print">Every point the protocol leaves open, with the protocol&apos;s own words. Send them from your own mail app; once the customer answers, write each decision in its item (the link opens it). Internal notes are not included.</p>
-      <QuestionsActions subject={`Questions on the protocol: ${title}`} text={text} />
+      <p className="small muted">
+        {questions.length === 1 ? "The point" : `The ${questions.length} points`} the protocol leaves open, as an email to the customer: the protocol&apos;s own words and where they are, the
+        question, and a space under each for their answer, so they can reply in place. Internal notes and codes are not included. You send it from your own mailbox; the hub sends
+        nothing. Subject: <strong data-testid="fz-q-subject">{email.subject}</strong>.
+      </p>
+      <QuestionsActions subject={email.subject} html={email.html} text={email.text} eml={email.eml} />
+      <iframe className="email-preview" title="Email preview" sandbox="" srcDoc={email.html} data-testid="fz-q-preview" />
+      <h3>When the customer answers</h3>
+      <p className="small muted">Write each answer in its item: the link opens the item&apos;s form at its decision.</p>
       <ol className="fz-q-list">
         {questions.map((q) => (
           <li key={q.itemId} data-testid="fz-question">
-            <p>
-              <strong>
-                {KIND_LABEL[q.kind]}: {q.wording}
-              </strong>{" "}
-              <a className="small no-print" href={`${viewHref("settle")}#item-${q.itemId}`}>
-                write the decision
-              </a>
-            </p>
-            {q.quote && (
-              <blockquote className="fz-quote small">
-                “{q.quote}”{q.where && <span className="muted"> ({q.where})</span>}
-              </blockquote>
-            )}
-            <p>Question: {q.question}</p>
-            {q.also && <p className="small">Also: {q.also}</p>}
+            <strong>
+              {KIND_LABEL[q.kind]}: {q.wording}
+            </strong>{" "}
+            <span className="muted">· Question: {q.question}</span>{" "}
+            <a className="small" href={`${viewHref("settle")}&edit=${q.itemId}&focus=decision#item-${q.itemId}`}>
+              write the answer
+            </a>
           </li>
         ))}
       </ol>
-      <details className="small no-print">
-        <summary>The questions as plain text</summary>
-        <pre className="fz-q-text">{text}</pre>
-      </details>
     </section>
   );
 }

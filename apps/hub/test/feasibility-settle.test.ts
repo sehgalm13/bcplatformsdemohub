@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { StudyItem } from "../src/lib/feasibility-model";
 import { itemGaps, type CodeHelp } from "../src/lib/feasibility-guidance-model";
-import { attentionSummary, attentionText, codeKey, inView, customerQuestions, itemAttention, mainFields, nextToSettle, questionsText } from "../src/lib/feasibility-settle-model";
+import { attentionSummary, attentionText, codeKey, inView, customerQuestions, itemAttention, mainFields, nextToSettle } from "../src/lib/feasibility-settle-model";
 
 const item = (over: Partial<StudyItem>): StudyItem => ({ id: "i1", order: 0, kind: "exclusion", arm: "", wording: "Recent cardiovascular event", domain: "condition", codes: [], values: {}, window: "", notes: "", quote: "had a recent cardiovascular event.", origin: "ai", decision: "", ...over });
 const help: CodeHelp[] = [{ domain: "condition", system: "ICD-10", what: "", find_title: "WHO ICD-10 browser", find_url: "https://icd.who.int/browse10/2019/en", example: "ICD-10: C34" }];
@@ -75,11 +75,6 @@ test("customer questions: open decisions in page order, with the protocol's word
   assert.deepEqual(qs.map((q) => q.itemId), ["x", "o"]);
   assert.equal(qs[0].also, ""); // the same question is not repeated
   assert.equal(qs[1].also, "Are cause-of-death records available?");
-  const text = questionsText("Study B", qs);
-  assert.match(text, /^Questions on the protocol: Study B\n/);
-  assert.match(text, /decision on 2 points/);
-  assert.match(text, /1\. Exclusion: Recent cardiovascular event\n {3}Protocol \(p\. 3 · 5\.2 Exclusion criteria\): "had a recent cardiovascular event\."\n {3}Question: Which events count/);
-  assert.match(text, /2\. Outcome: MACE\n {3}Protocol: "major adverse cardiovascular events"\n {3}Question: How is cardiovascular death identified\?\n {3}Also: Are cause-of-death records available\?/);
 });
 
 test("code keys are system and upper-case code", () => {
