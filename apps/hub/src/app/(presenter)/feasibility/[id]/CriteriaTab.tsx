@@ -4,7 +4,9 @@ import { codeSuggestions, itemGaps, needFixes, playbookFor, type Gap, type GapFi
 import { KeepDraft } from "@/components/feasibility/KeepDraft";
 import { T } from "@/components/feasibility/Term";
 import { DOMAIN_LABEL, FACET_LABEL, KIND_HELP, KIND_LABEL, KIND_ORDER, codeLines, codeLookupUrl, itemFacet, valuesText, type StudyItem } from "@/lib/feasibility-model";
-import { ITEM_DOMAINS, ITEM_KINDS } from "@/lib/protocol-check";
+import { ITEM_DOMAINS, ITEM_KINDS, findQuote, foldWithMap } from "@/lib/protocol-check";
+import { whereLabel } from "@/lib/protocol-layout";
+import { codeChip } from "./ProtocolTab";
 import { confirmCodes, deleteItem, moveItem, saveItem } from "../actions";
 import { AiBlock, CodeSuggestions, FixForms, GapChips, SettleBox } from "./SettleHelp";
 import { FocusField } from "./FocusField";
@@ -110,6 +112,14 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], focus }
 
 export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus, aiOn }: { l: LoadedStudy; biomarkerWords: string[]; readonly: boolean; prefill?: string; edit?: string; focus?: string; aiOn: boolean }) {
   const s = l.study;
+  const layout = l.layout;
+  const folded = layout ? foldWithMap(s.protocolText) : null;
+  /** Page and section of an item's quote in an extracted PDF ("p. 3 · 5.1 Inclusion criteria"). */
+  const quoteWhere = (quote: string) => {
+    if (!layout || !folded || !quote) return "";
+    const span = findQuote(s.protocolText, quote, folded);
+    return span ? whereLabel(span[0], layout) : "";
+  };
   const guidance = feasibilityGuidance();
   const team = teamConditions();
   const ai = { allowed: s.aiAllowed, on: aiOn };
@@ -186,6 +196,11 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
                         </span>
                         {it.arm && <span className="fz-domain">Arm: {it.arm}</span>}
                         <span className={`fz-origin fz-origin-${it.origin}`}>{it.origin === "ai" ? "From the AI reading, confirmed" : "Added by hand"}</span>
+                        {quoteWhere(it.quote) && (
+                          <a className="fz-where" href={`/feasibility/${s.id}?tab=protocol#qi-${it.id}`} title="Where the item's quote is in the protocol">
+                            {quoteWhere(it.quote)}
+                          </a>
+                        )}
                         <span className={`fz-facet ${facet ? "" : "fz-facet-none"}`} title="What public catalogue metadata can check (Version 1)">
                           {facet ? `Public data can check: ${FACET_LABEL[facet].toLowerCase()}` : "Public data cannot check this"}
                         </span>
@@ -199,8 +214,8 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
                       {it.codes.length > 0 && (
                         <p className="small fz-codes">
                           {it.codes.map((c) => (
-                            <span key={c.system + c.code} className={`fz-code fz-code-${c.problem ? "bad" : c.origin}`}>
-                              {c.system} {c.code} {c.problem ? `· ${c.problem}` : c.origin === "team" ? "· team list" : c.origin === "ai" ? "· AI-suggested, check" : ""}
+                            <span key={c.system + c.code} className={c.problem ? "fz-code fz-code-bad" : codeChip(c, s.protocolText, layout).cls} title={c.problem ? undefined : codeChip(c, s.protocolText, layout).title}>
+                              {c.problem ? `${c.system} ${c.code} · ${c.problem}` : codeChip(c, s.protocolText, layout).label}
                               {codeLookupUrl(c.system, c.code) && (
                                 <>
                                   {" "}

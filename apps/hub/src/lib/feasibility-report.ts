@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { layoutOf } from "./protocol-layout";
 import { feasibilityTerms, loadStudy, studyTypeDefs, type StoredReading } from "./feasibility";
 import type { CandidateData, PublicSnapshot } from "./feasibility-public-model";
 import { buildInternalReport, buildPublicReport, issueBlockers, type Assessment, type PartnerPart, type ReportInput } from "./feasibility-report-model";
@@ -30,6 +31,7 @@ export async function reportInput(studyId: string) {
     candidates: cands.map((c) => ({ title: c.name, data: c.data as unknown as CandidateData, fit: (c.fit ?? {}) as Record<string, string>, notes: c.notes })),
     assessment: (s.publicAssessment ?? null) as unknown as Assessment | null,
     aiRead: l.items.some((i) => i.origin === "ai"),
+    pdfExtracted: s.protocolSource.startsWith("pdf:") && !!layoutOf(s.protocolPages),
   };
   if (s.withPartners) {
     const pd = await loadPartners(studyId);

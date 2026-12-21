@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { feasibilityTerms, loadStudy, studyTypeDefs } from "@/lib/feasibility";
 import type { Tab } from "@/lib/feasibility-model";
 import { aiConfigured } from "@/lib/protocol-ai";
+import { extractConfigured, warmExtractor } from "@/lib/protocol-extract";
 import { requirePresenter } from "@/lib/session";
 import { coverageMatrix, type CandidateData, type PublicSnapshot } from "@/lib/feasibility-public-model";
 import { AssessmentTab, type PublicAssessment } from "./AssessmentTab";
@@ -57,6 +58,8 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
     ] as StepLink[]
   ).filter((x) => BUILT.includes(x.tab));
   const tab: Tab = BUILT.includes(q.tab as Tab) ? (q.tab as Tab) : "overview";
+  // The free extraction service sleeps when idle: wake it while the consultant looks at the protocol.
+  if (tab === "protocol" && !readonly) warmExtractor();
   const logs = tab === "overview" ? await db.feasibilityLog.findMany({ where: { studyId: id }, orderBy: { at: "desc" }, take: 12 }) : [];
   const needsRuns = tab === "public" || tab === "assessment";
   const runs = needsRuns
@@ -196,7 +199,7 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
         </>
       )}
       {tab === "terms" && <TermsTab />}
-      {tab === "protocol" && <ProtocolTab l={l} types={studyTypeDefs()} aiOn={aiConfigured()} readonly={readonly} />}
+      {tab === "protocol" && <ProtocolTab l={l} types={studyTypeDefs()} aiOn={aiConfigured()} extractOn={extractConfigured()} readonly={readonly} />}
       {tab === "criteria" && <CriteriaTab l={l} biomarkerWords={terms.biomarker_words} readonly={readonly} prefill={q.new?.slice(0, 500)} edit={q.edit} focus={q.focus} aiOn={aiConfigured()} />}
       {tab === "public" && (
         <PublicTab study={{ id: s.id, condition: s.condition, countries: s.countries }} runs={runs} current={currentRun} candidateKeys={new Set(candidates.map((c) => c.key))} readonly={readonly} />

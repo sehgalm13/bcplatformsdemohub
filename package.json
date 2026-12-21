@@ -23,6 +23,7 @@
     "content:validate": "tsx scripts/content-validate.ts",
     "test:unit": "tsx --test packages/content/test/*.test.ts apps/hub/test/*.test.ts",
     "test:e2e": "playwright test --trace off",
+    "test:extract": "python3 -I -m unittest discover -s services/protocol-extract/tests",
     "typecheck": "tsc -p tsconfig.json --noEmit && pnpm --filter hub typecheck"
   },
   "devDependencies": {

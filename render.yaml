@@ -1,4 +1,4 @@
-# Render Blueprint for the Demo Hub: one Docker web service + one Postgres database.
+# Render Blueprint for the Demo Hub: two Docker web services (the hub, the protocol extractor) + one Postgres database.
 # Region is Frankfurt (EU). Free plans: the web service sleeps after ~15 min idle
 # (first request then takes about a minute), and a free database is deleted after 30 days.
 # Switch both `plan` values to paid ones (e.g. starter / basic-256mb) before real use.
@@ -24,6 +24,34 @@ services:
       # First admin's temporary password; only used while there are no users. Set in the dashboard.
       - key: ADMIN_INITIAL_PASSWORD
         sync: false
+      # Feasibility: protocol PDFs are turned into text by bc-protocol-extract (below). Free services cannot
+      # receive private-network traffic, so the hub calls its public address with this key.
+      - key: PROTOCOL_EXTRACT_KEY
+        fromService:
+          type: web
+          name: bc-protocol-extract
+          envVarKey: EXTRACT_KEY
+      # The extractor's public address (https://<name>.onrender.com), set in the dashboard once it exists.
+      - key: PROTOCOL_EXTRACT_URL
+        sync: false
+
+  # Protocol text extraction (PyMuPDF, AGPL-3.0 or Artifex commercial licence; see services/protocol-extract/README.md).
+  # Its own free instance: about 400 MB at most per PDF, and slow conversions never hold up the hub.
+  - type: web
+    name: bc-protocol-extract
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./services/protocol-extract/Dockerfile
+    dockerContext: ./services/protocol-extract
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - services/protocol-extract/**
+    envVars:
+      - key: EXTRACT_KEY
+        generateValue: true
 
 databases:
   - name: bc-demo-hub-db

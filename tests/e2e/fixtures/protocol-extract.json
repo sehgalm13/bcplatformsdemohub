@@ -1,0 +1,15 @@
+{
+ "tool": "pymupdf 2.3",
+ "pageCount": 2,
+ "pages": [
+  {
+   "page": 1,
+   "markdown": "## **Study title: Real-world outcomes of first-line treatment in EGFR-mutated advanced non-small cell lung cancer (fictional protocol for tests)** \n\n# **1 Background** \n\nReal-world data have become an important complement to randomised trials for describing how treatments are used in routine care. This section gives the background to the research question and is not needed to define the study population. Real-world data have become an important complement to randomised trials for describing how treatments are used in routine care. This section gives the background to the research question and is not needed to define the study population. \n\n# **2 Study design** \n\nDesign: a retrospective cohort study comparing two first-line treatment groups. \n\nIndex date: the start of first-line systemic treatment. \n\nArms: patients starting a third-generation EGFR inhibitor, and patients starting a first- or second-generation EGFR inhibitor. \n\nStudy period: patients diagnosed between 2016 and 2023 in Germany, France and Finland. \n\n# **3 Study population** \n\n### **3.1 Inclusion criteria** \n\n1. Adults aged 18 years or older at diagnosis of non-small cell lung cancer, stage IIIB or IV. \n\n2. EGFR mutation detected in tumour tissue or plasma. \n\n3. At least 6 months of follow-up after the index date, unless the patient died earlier. \n\n### **3.2 Exclusion criteria** \n\n1. Any other primary malignancy within 5 years before the index date. \n\n2. Participation in an interventional clinical trial during first-line treatment. \n\n# **4 Variables** \n\nOutcome: overall survival, from the index date to death from any cause. \n\nCovariates: age, sex, stage at diagnosis, ECOG performance status and brain metastases at baseline. \n\n# **5 References** \n\nReal-world data have become an important complement to randomised trials for describing how treatments are used in routine care. This section gives the background to the research question and is not needed to define the study population. \n\n# **Appendix A. Code lists** \n\n"
+  },
+  {
+   "page": 2,
+   "markdown": "#### **Table A1. Codes** \n\n|**Domain**|**System**|**Code**|**Label**|\n|---|---|---|---|\n|Condition|ICD-10|C34|Malignant neoplasm of bronchus and lung|\n|Measurement|LOINC|21667-1|EGFR gene mutations found|\n\n\n\n"
+  }
+ ],
+ "toc": []
+}

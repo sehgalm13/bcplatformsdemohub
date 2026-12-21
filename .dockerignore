@@ -12,3 +12,4 @@ tests/e2e/.fixtures
 apps/hub/src/generated
 decks/.slidev
 apps/hub/deck-builds
+services

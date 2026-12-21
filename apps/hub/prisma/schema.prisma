@@ -351,9 +351,12 @@ model FeasibilityStudy {
   studyTypes   String[]
   /// The protocol text the items quote (pasted, or the sections cited from an uploaded PDF)
   protocolText String   @default("")
-  /// "paste" or "pdf:<file name>"; for a PDF, the cited sections with their pages in `protocolPages`
+  /// "paste" or "pdf:<file name>". For a PDF, `protocolPages` holds the layout from the extraction service
+  /// ({v: 2, pages, sections, picks}; older studies: the sections Claude cited, with their pages)
   protocolSource String @default("")
   protocolPages  Json?
+  /// The PDF extraction job: {status: running|done|failed, file, startedAt, finishedAt, pages, sections, tables, error}
+  protocolExtract Json?
   /// Did the customer allow sending the protocol to an AI service? null: not answered
   aiAllowed    Boolean?
   /// The last AI reading: model, prompt version, tokens, who and when, proposals awaiting a decision, drops

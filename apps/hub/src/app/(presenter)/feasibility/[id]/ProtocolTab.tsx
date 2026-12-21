@@ -1,19 +1,44 @@
 import type { ReactNode } from "react";
+import { AutoRefresh } from "@/components/feasibility/AutoRefresh";
 import { BusyButton } from "@/components/feasibility/BusyButton";
 import type { LoadedStudy } from "@/lib/feasibility";
 import { DOMAIN_LABEL, KIND_LABEL, valuesText, type StudyTypeDef } from "@/lib/feasibility-model";
-import { findQuote, foldWithMap } from "@/lib/protocol-check";
+import { codeInText, findQuote, foldWithMap, type CheckedCode } from "@/lib/protocol-check";
+import { picksOf, selectedText, whereIs, whereLabel, type Layout } from "@/lib/protocol-layout";
 import { T } from "@/components/feasibility/Term";
-import { decideProposal, readWithAi, saveAiPermission, saveProtocol, saveStudyTypes, uploadProtocolPdf } from "../actions";
+import { decideProposal, readWithAi, saveAiPermission, saveProtocol, saveSectionPicks, saveStudyTypes, uploadProtocolPdf, type ExtractJob } from "../actions";
 
-/** The protocol text with each quote marked: proposals waiting (numbered) and confirmed items. */
-function highlighted(text: string, marks: { span: [number, number]; id: string; label: string; cls: string }[]): ReactNode[] {
+type Anchor = { at: number; id: string; page?: number };
+
+/**
+ * The protocol text with each quote marked: proposals waiting (numbered) and confirmed items. Anchors mark
+ * where sections start (links from the sections list) and where pages start (a "p. N" drawn by CSS, so
+ * copied text stays clean); an anchor inside a quote goes just before it.
+ */
+function highlighted(text: string, marks: { span: [number, number]; id: string; label: string; cls: string }[], anchors: Anchor[] = []): ReactNode[] {
   const sorted = [...marks].sort((a, b) => a.span[0] - b.span[0]);
+  const pins = [...anchors].sort((a, b) => a.at - b.at);
   const out: ReactNode[] = [];
   let at = 0;
+  let pin = 0;
+  const plain = (to: number) => {
+    while (pin < pins.length && pins[pin].at < to) {
+      const a = pins[pin++];
+      if (a.at > at) out.push(text.slice(at, a.at));
+      at = Math.max(at, a.at);
+      out.push(<span key={`a-${a.id}`} id={a.id} className={a.page ? "fz-page-mark" : "fz-anchor"} data-page={a.page ? `p. ${a.page}` : undefined} aria-hidden={a.page ? true : undefined} />);
+    }
+    if (to > at) out.push(text.slice(at, to));
+    at = Math.max(at, to);
+  };
   for (const m of sorted) {
     if (m.span[0] < at) continue; // overlapping quote: the first one marks the text
-    out.push(text.slice(at, m.span[0]));
+    plain(m.span[0]);
+    // anchors inside the quote are placed before it
+    while (pin < pins.length && pins[pin].at < m.span[1]) {
+      const a = pins[pin++];
+      out.push(<span key={`a-${a.id}`} id={a.id} className={a.page ? "fz-page-mark" : "fz-anchor"} data-page={a.page ? `p. ${a.page}` : undefined} aria-hidden={a.page ? true : undefined} />);
+    }
     out.push(
       <mark key={m.id} id={m.id} className={m.cls} title={m.label}>
         {text.slice(m.span[0], m.span[1])}
@@ -21,13 +46,108 @@ function highlighted(text: string, marks: { span: [number, number]; id: string; 
     );
     at = m.span[1];
   }
-  out.push(text.slice(at));
+  plain(text.length);
   return out;
 }
 
+/** A code chip's words: team list, the protocol's own (with its page), AI-suggested, or a format problem. */
+export function codeChip(c: Pick<CheckedCode, "system" | "code" | "origin"> & { problem?: string }, text: string, layout: Layout | null): { cls: string; label: string; title: string } {
+  if (c.problem) return { cls: "fz-code fz-code-bad", label: `${c.system} ${c.code} · ${c.problem.length < 40 ? c.problem : "format problem"}`, title: c.problem };
+  if (c.origin === "team") return { cls: "fz-code fz-code-team", label: `${c.system} ${c.code} · team list`, title: "Matches the team's code list" };
+  if (c.origin === "protocol") {
+    const page = whereIs(Math.max(0, codeInText(text, c.code)), layout).page;
+    return { cls: "fz-code fz-code-protocol", label: `${c.system} ${c.code} · stated in the protocol${page ? `, p. ${page}` : ""}`, title: "Printed in the protocol text: the protocol's own code" };
+  }
+  if (c.origin === "ai") return { cls: "fz-code fz-code-ai", label: `${c.system} ${c.code} · AI-suggested, check`, title: "AI-suggested: check" };
+  return { cls: "fz-code fz-code-user", label: `${c.system} ${c.code}`, title: "Typed by hand" };
+}
 
-export function ProtocolTab({ l, types, aiOn, readonly }: { l: LoadedStudy; types: StudyTypeDef[]; aiOn: boolean; readonly: boolean }) {
+/** The extraction job's state, when there is one. */
+function ExtractStatus({ job }: { job: ExtractJob | null }) {
+  if (!job) return null;
+  const stale = job.status === "running" && Date.now() - Date.parse(job.startedAt) > 15 * 60_000;
+  const time = (iso?: string) => (iso ? iso.slice(0, 16).replace("T", " ") : "");
+  if (job.status === "running" && !stale)
+    return (
+      <div className="fz-extract fz-extract-running" id="fz-extract" data-testid="fz-extract" data-status="running" role="status">
+        <AutoRefresh />
+        <span className="fz-spinner" aria-hidden />
+        <p>
+          <strong>Extracting the text from {job.file}…</strong> Started {time(job.startedAt)}. A long protocol can take a few minutes; this page updates by itself, and you can leave it and come back.
+        </p>
+      </div>
+    );
+  if (stale || job.status === "failed")
+    return (
+      <p className="issue-warning" id="fz-extract" data-testid="fz-extract" data-status="failed">
+        {stale ? `Extracting the text from ${job.file} was interrupted (the server restarted). Upload the PDF again.` : `${job.file}: ${job.error ?? "extracting the text failed."}`}
+      </p>
+    );
+  return (
+    <p className="small muted" id="fz-extract" data-testid="fz-extract" data-status="done">
+      Extracted from {job.file} on {time(job.finishedAt)} by software on BC Platforms&apos; server (no AI): {job.pages} page{job.pages === 1 ? "" : "s"}, {job.sections} section{job.sections === 1 ? "" : "s"},{" "}
+      {job.tables} table{job.tables === 1 ? "" : "s"}.
+    </p>
+  );
+}
+
+/** The sections of an extracted PDF, ticked when Claude reads them. */
+function SectionPicks({ id, text, layout, readonly }: { id: string; text: string; layout: Layout; readonly: boolean }) {
+  const picked = new Set(picksOf(layout));
+  const chars = selectedText(text, layout).length;
+  // indent by nesting: how many sections enclose this one
+  const depth = layout.sections.map((sec, i) => layout.sections.slice(0, i).filter((o) => o.level < sec.level && o.start <= sec.start && sec.end <= o.end).length);
+  return (
+    <details className="fz-sections" id="fz-sections" data-testid="fz-sections" open={!readonly}>
+      <summary>
+        <strong>Sections Claude reads:</strong> {picked.size} of {layout.sections.length} ({chars.toLocaleString("en-GB")} of {text.length.toLocaleString("en-GB")} characters)
+        {layout.picks === null ? ", as suggested" : ""}
+      </summary>
+      <p className="small muted">
+        Ticked by default: design, population, criteria, exposure, outcomes, variables, follow-up and code lists. Background, references, statistics and administrative sections are left out. Only the
+        ticked sections are sent; the list of sentences not covered by any item counts them only. A subsection is read with its section.
+      </p>
+      <form action={saveSectionPicks} className="fz-form">
+        <input type="hidden" name="id" value={id} />
+        <ul className="fz-section-list">
+          {layout.sections.map((sec, i) => (
+            <li key={i} style={{ paddingLeft: `${Math.min(depth[i], 3) * 1.25}rem` }}>
+              <label>
+                <input type="checkbox" name="pick" value={i} defaultChecked={picked.has(i)} disabled={readonly} data-testid="fz-section-pick" data-title={sec.title} />
+                <a href={`#sec-${i}`}>{sec.title}</a>
+                <span className="small muted">
+                  {" "}
+                  p. {sec.page} · {(sec.end - sec.start).toLocaleString("en-GB")} characters
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        {!readonly && (
+          <div className="fz-inline">
+            <button type="submit" data-testid="fz-save-sections">
+              Save the sections
+            </button>
+            {layout.picks !== null && (
+              <button type="submit" name="reset" value="1" className="secondary">
+                Back to the suggested sections
+              </button>
+            )}
+          </div>
+        )}
+      </form>
+    </details>
+  );
+}
+
+export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: LoadedStudy; types: StudyTypeDef[]; aiOn: boolean; extractOn: boolean; readonly: boolean }) {
   const s = l.study;
+  const layout = l.layout;
+  const job = (s.protocolExtract ?? null) as unknown as ExtractJob | null;
+  const running = job?.status === "running" && Date.now() - Date.parse(job.startedAt) < 15 * 60_000;
+  const anchors: Anchor[] = layout
+    ? [...layout.sections.map((sec, i) => ({ at: sec.start, id: `sec-${i}` })), ...layout.pages.filter((p) => p.page > 1 || layout.pages.length > 1).map((p) => ({ at: p.start, id: `page-${p.page}`, page: p.page }))]
+    : [];
   const folded = foldWithMap(s.protocolText);
   const pendingNo = new Map(l.pending.map((p, i) => [p.key, i + 1]));
   const marks = [
@@ -74,23 +194,37 @@ export function ProtocolTab({ l, types, aiOn, readonly }: { l: LoadedStudy; type
         <h2>
           {!readonly && <span className="fz-stepno">2</span>} The protocol
         </h2>
-        {!readonly && canRead && (
+        {!readonly && (extractOn || canRead) && (
           <form action={uploadProtocolPdf} className="fz-inline fz-upload">
             <input type="hidden" name="id" value={s.id} />
             <label>
-              Upload the PDF <span className="muted small">(up to 20 MB; Claude cites the study sections word for word, with pages, and they become the text below)</span>
-              <input type="file" name="pdf" accept="application/pdf,.pdf" required />
+              Upload the PDF{" "}
+              <span className="muted small">
+                {extractOn
+                  ? "(up to 20 MB; the text is extracted on BC Platforms' own server, without AI, with headings, tables and page numbers; a long protocol can take a few minutes)"
+                  : "(up to 20 MB; Claude cites the study sections word for word, with pages, and they become the text below)"}
+              </span>
+              <input type="file" name="pdf" accept="application/pdf,.pdf" required disabled={running} />
             </label>
-            <BusyButton label="Cite the sections" busyLabel="Reading the PDF…" hint="This can take a minute or two." testid="fz-upload" className="secondary" />
+            {extractOn ? (
+              <BusyButton label="Extract the text" busyLabel="Uploading…" testid="fz-upload" className="secondary" disabled={running} />
+            ) : (
+              <BusyButton label="Cite the sections" busyLabel="Reading the PDF…" hint="This can take a minute or two." testid="fz-upload" className="secondary" />
+            )}
           </form>
         )}
-        {!readonly && !canRead && aiOn && s.aiAllowed !== false && <p className="small muted">To upload a PDF instead of pasting, answer &ldquo;Yes&rdquo; above first (reading a PDF also uses the AI service).</p>}
+        {!readonly && !extractOn && !canRead && aiOn && s.aiAllowed !== false && <p className="small muted">To upload a PDF instead of pasting, answer &ldquo;Yes&rdquo; above first (reading a PDF also uses the AI service).</p>}
+        <ExtractStatus job={job} />
         <form action={saveProtocol} className="fz-form">
           <input type="hidden" name="id" value={s.id} />
           <label>
             Protocol text{" "}
             <span className="muted small">
-              {pdf ? `cited from ${pdf}: check it, edit if needed` : "paste the synopsis, or the design, eligibility, exposure, outcome and follow-up sections"}
+              {pdf
+                ? layout
+                  ? `extracted from ${pdf} (headings on their own line, tables as "cell | cell" rows): check it, edit if needed`
+                  : `cited from ${pdf}: check it, edit if needed`
+                : "paste the synopsis, or the design, eligibility, exposure, outcome and follow-up sections"}
             </span>
             <textarea name="protocolText" rows={12} defaultValue={s.protocolText} disabled={readonly} data-testid="fz-protocol-text" />
           </label>
@@ -113,6 +247,7 @@ export function ProtocolTab({ l, types, aiOn, readonly }: { l: LoadedStudy; type
           <h2>
             <span className="fz-stepno">3</span> Read the protocol with Claude
           </h2>
+          {layout && layout.sections.length > 0 && <SectionPicks id={s.id} text={s.protocolText} layout={layout} readonly={readonly} />}
           {!aiOn ? (
             <p className="issue-warning">Reading by AI is off: the hub has no Anthropic API key. Add the items by hand on the Criteria step.</p>
           ) : s.aiAllowed !== true ? (
@@ -126,7 +261,11 @@ export function ProtocolTab({ l, types, aiOn, readonly }: { l: LoadedStudy; type
               <input type="hidden" name="id" value={s.id} />
               <BusyButton label={l.reading ? "Read again" : "Read protocol"} busyLabel="Claude is reading…" hint="This takes 30 to 60 seconds." testid="fz-read" disabled={s.protocolText.trim().length < 40} />
               <span className="small muted">
-                {s.protocolText.trim().length < 40 ? "Paste and save the protocol text first (step 2)." : "Claude proposes the items, each quoting the protocol; the hub checks every quote and number; you confirm each item."}
+                {s.protocolText.trim().length < 40
+                  ? "Paste and save the protocol text first (step 2)."
+                  : layout && layout.sections.length
+                    ? "Claude reads the ticked sections and proposes the items, each quoting the protocol; the hub checks every quote and number; you confirm each item."
+                    : "Claude proposes the items, each quoting the protocol; the hub checks every quote and number; you confirm each item."}
               </span>
             </form>
           )}
@@ -173,7 +312,7 @@ export function ProtocolTab({ l, types, aiOn, readonly }: { l: LoadedStudy; type
           {l.pending.length > 0 && <p className="small fz-ai-label">Read by Claude (AI): check every item against the highlighted words before accepting.</p>}
           <div className="fz-two">
             <div className="fz-text" data-testid="fz-text">
-              {highlighted(s.protocolText, marks)}
+              {highlighted(s.protocolText, marks, anchors)}
             </div>
             <div className="fz-props">
               {l.pending.length === 0 && <p className="muted small">No items waiting. Confirmed items are marked in green on the left; edit them on the Criteria tab.</p>}
@@ -186,6 +325,11 @@ export function ProtocolTab({ l, types, aiOn, readonly }: { l: LoadedStudy; type
                     <span className="fz-kind"><T>{KIND_LABEL[p.kind]}</T></span>
                     <span className="fz-domain">{DOMAIN_LABEL[p.domain]}</span>
                     {p.arm && <span className="fz-domain">Arm: {p.arm}</span>}
+                    {layout && whereLabel(p.span[0], layout) && (
+                      <a href={`#q-${p.key}`} className="fz-where small" data-testid="fz-where">
+                        {whereLabel(p.span[0], layout)}
+                      </a>
+                    )}
                   </p>
                   <p className="fz-prop-wording">{p.wording}</p>
                   <blockquote className="fz-quote">“{p.quote}”</blockquote>
@@ -193,11 +337,14 @@ export function ProtocolTab({ l, types, aiOn, readonly }: { l: LoadedStudy; type
                   {p.removed.length > 0 && <p className="small issue-warning">Removed: {p.removed.join("; ")}</p>}
                   {p.codes.length > 0 && (
                     <p className="small fz-codes">
-                      {p.codes.map((c) => (
-                        <span key={c.system + c.code} className={`fz-code fz-code-${c.problem ? "bad" : c.origin}`} title={c.problem || (c.origin === "team" ? "Matches the team's code list" : "AI-suggested: check")}>
-                          {c.system} {c.code} {c.problem ? "· format problem" : c.origin === "team" ? "· team list" : "· AI-suggested, check"}
-                        </span>
-                      ))}
+                      {p.codes.map((c) => {
+                        const chip = codeChip(c, s.protocolText, layout);
+                        return (
+                          <span key={c.system + c.code} className={chip.cls} title={chip.title}>
+                            {chip.label}
+                          </span>
+                        );
+                      })}
                     </p>
                   )}
                   {p.decision && <p className="small issue-warning">To decide: {p.decision}</p>}

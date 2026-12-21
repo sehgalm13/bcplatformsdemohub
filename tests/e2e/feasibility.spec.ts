@@ -65,13 +65,13 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-version")).toHaveText(/Version 1/);
     await expect(page.getByTestId("fz-status")).toHaveText("Draft");
 
-    // Without the customer's permission, nothing is sent to the AI service (and no PDF upload)
+    // Without the customer's permission, nothing is sent to the AI service (a PDF can still be uploaded: its text is extracted on BC Platforms' own server, without AI)
     await page.getByTestId("fz-protocol-text").fill(FX.protocol);
     await page.getByTestId("fz-save-protocol").click();
     await expect(page.getByTestId("fz-msg")).toContainText("answer whether the customer allows AI reading");
     await expect(page.getByTestId("fz-ai-not-allowed")).toBeVisible();
     await expect(page.getByTestId("fz-read")).toHaveCount(0);
-    await expect(page.getByTestId("fz-upload")).toHaveCount(0);
+    await expect(page.getByTestId("fz-upload")).toBeVisible();
 
     await page.getByTestId("fz-ai-yes").click();
     await expect(page.getByTestId("fz-msg")).toHaveText("Recorded: the customer allows AI reading.");
@@ -148,6 +148,58 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-status")).toHaveText("Criteria ready");
     await expect(page.getByTestId("fz-next")).toContainText("Search the public registries");
     await expect(page.getByTestId("fz-log")).toContainText("read by AI");
+  });
+
+  test("protocol PDF: extracted without AI, with sections to choose, pages on quotes and the protocol's own codes", async ({ page }) => {
+    test.setTimeout(90_000);
+    await signIn(page);
+    await newStudy(page, `E2E PDF study ${Date.now()}`);
+    // No AI permission is needed to extract the text (PROTOCOL_EXTRACT_FIXTURE: a fictional extraction, no request made)
+    await page.locator('input[name="pdf"]').setInputFiles(path.join(import.meta.dirname, "fixtures/protocol-extract.pdf"));
+    await page.getByTestId("fz-upload").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("Extracting the text from protocol-extract.pdf");
+    // The page updates by itself when the job is done
+    await expect(page.getByTestId("fz-extract")).toHaveAttribute("data-status", "done", { timeout: 30_000 });
+    await expect(page.getByTestId("fz-extract")).toContainText("no AI");
+    await expect(page.getByTestId("fz-protocol-text")).toHaveValue(/3\.1 Inclusion criteria\n/);
+    await expect(page.getByTestId("fz-protocol-text")).toHaveValue(/Condition \| ICD-10 \| C34/);
+
+    // Sections Claude reads: the criteria ticked, the background not
+    const box = (title: string) => page.locator(`[data-testid="fz-section-pick"][data-title="${title}"]`);
+    await expect(box("3.1 Inclusion criteria")).toBeChecked();
+    await expect(box("1 Background")).not.toBeChecked();
+    await expect(box("5 References")).not.toBeChecked();
+    await box("4 Variables").uncheck();
+    await page.getByTestId("fz-save-sections").click();
+    await expect(page.getByTestId("fz-msg")).toContainText(/Claude reads \d+ of \d+ sections/);
+    await expect(box("4 Variables")).not.toBeChecked();
+    await box("4 Variables").check();
+    await page.getByTestId("fz-save-sections").click();
+    await expect(page.getByTestId("fz-msg")).toContainText(/Claude reads \d+ of \d+ sections/);
+
+    // Reading: proposals show their page and section; a code printed in the protocol is the protocol's own
+    await page.getByTestId("fz-ai-yes").click();
+    await page.getByTestId("fz-read").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("items proposed");
+    await expect(page.getByTestId("fz-proposal").filter({ hasText: "18 years" }).getByTestId("fz-where")).toHaveText(/^p\. \d · 3\.1 Inclusion criteria$/);
+    await expect(page.getByTestId("fz-proposals")).toContainText(/LOINC 21667-1 · stated in the protocol, p\. \d/);
+    await expect(page.getByTestId("fz-proposals")).toContainText("ICD-10 C34 · team list");
+    // Sentences of sections Claude does not read are not listed as uncovered
+    await page.getByTestId("fz-accept-all").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("items accepted");
+    if (await page.getByTestId("fz-uncovered").count()) await expect(page.getByTestId("fz-uncovered")).not.toContainText("complement to randomised trials");
+    // Confirmed items keep their place in the protocol on the Criteria step
+    await page.getByTestId("fz-step-criteria").click();
+    await expect(page.getByTestId("fz-item").filter({ hasText: "18 years" }).locator(".fz-where")).toHaveText(/3\.1 Inclusion criteria/);
+
+    // A PDF that cannot be read says so in words
+    await page.getByTestId("fz-step-protocol").click();
+    await page.locator('input[name="pdf"]').setInputFiles({ name: "failing-protocol.pdf", mimeType: "application/pdf", buffer: readFileSync(path.join(import.meta.dirname, "fixtures/protocol-extract.pdf")) });
+    await page.getByTestId("fz-upload").click();
+    await expect(page.getByTestId("fz-extract")).toHaveAttribute("data-status", "failed", { timeout: 30_000 });
+    await expect(page.getByTestId("fz-extract")).toContainText("could not be read");
+    // The text extracted before is kept
+    await expect(page.getByTestId("fz-protocol-text")).toHaveValue(/3\.1 Inclusion criteria/);
   });
 
   test("blockers: placeholders to fill, researched suggestions, fixes and Claude's checked options", async ({ page }) => {

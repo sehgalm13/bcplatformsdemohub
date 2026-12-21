@@ -13,6 +13,7 @@ import {
 } from "./feasibility-model";
 import type { CheckedSuggestion, Guidance, TeamCondition } from "./feasibility-guidance-model";
 import { findQuote, foldWithMap, reflowPdfText, teamCodes, uncoveredSentences, type CheckedItem, type TeamCodes } from "./protocol-check";
+import { layoutOf, pickedRanges } from "./protocol-layout";
 
 /** Server side of the feasibility workflow: loading a study with what the pages need, and the audit log. */
 
@@ -135,7 +136,8 @@ export async function loadStudy(id: string) {
   // Sentences no item (confirmed or proposed) quotes
   const folded = foldWithMap(s.protocolText);
   const spans = [...items.filter((i) => i.quote).map((i) => findQuote(s.protocolText, i.quote, folded)), ...pending.map((p) => p.span)].filter((x): x is [number, number] => !!x);
-  const uncovered = s.protocolText ? uncoveredSentences(s.protocolText, spans) : [];
+  const layout = layoutOf(s.protocolPages);
+  const uncovered = s.protocolText ? uncoveredSentences(s.protocolText, spans, layout ? pickedRanges(s.protocolText, layout) : undefined) : [];
   const t = feasibilityTerms();
   const issues: Issue[] = readyIssues({
     studyTypes: s.studyTypes as StudyType[],
@@ -164,6 +166,6 @@ export async function loadStudy(id: string) {
   });
   const suggestions: Record<string, StoredSuggestion> = {};
   for (const i of s.items) if (i.suggestion) suggestions[i.id] = i.suggestion as unknown as StoredSuggestion;
-  return { study: s, items, reading, pending, uncovered, issues, next, suggestions };
+  return { study: s, items, reading, pending, uncovered, issues, next, suggestions, layout };
 }
 export type LoadedStudy = NonNullable<Awaited<ReturnType<typeof loadStudy>>>;

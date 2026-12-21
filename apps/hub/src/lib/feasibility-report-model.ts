@@ -88,6 +88,8 @@ export interface ReportInput {
   candidates: { title: string; data: CandidateData; fit: Record<string, string>; notes: string }[];
   assessment: Assessment | null;
   aiRead: boolean;
+  /** The protocol text was extracted from the PDF by the extraction service (software, no AI). */
+  pdfExtracted?: boolean;
   /** Version 2: the partner part as built, and the partner assessment. */
   partners?: { part: PartnerPart; assessment: Assessment | null; open: number; packs: number; countSources: { name: string; source: string; enteredBy: string[] }[] } | null;
 }
@@ -137,6 +139,7 @@ export function buildPublicReport(input: ReportInput, meta: { version: number; i
       input.aiRead
         ? "The protocol's criteria were read with the help of an AI tool; every item quotes the protocol and was checked and confirmed by BC Platforms."
         : "The protocol's criteria were operationalised by BC Platforms.",
+      ...(input.pdfExtracted ? ["The protocol text was extracted from the PDF by software (no AI)."] : []),
       "Public sources: the trial registries ClinicalTrials.gov, EU CTIS, ISRCTN and DRKS, and the public catalogues of real-world data sources, studies, biobanks and registries listed under Sources, as their holders and registrants declare them.",
       v2
         ? "Data partners ran the frozen criteria (query pack) on their own data and returned aggregate counts only; counts of 1 to 9 are shown as <10 and left out of pooled totals."

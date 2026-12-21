@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { Prisma } from "@/generated/prisma/client";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -14,10 +16,14 @@ import { draftReports } from "@/lib/feasibility-report";
 import { customerStrings } from "@/lib/feasibility-report-model";
 import { lintCustomerText, lintPublicAssessment, parseNextSteps } from "@/lib/feasibility-text";
 import { ProtocolAiError, aiConfigured, citeSections, readProtocol, suggestSettle } from "@/lib/protocol-ai";
+import { ExtractError, extractConfigured, extractPdf } from "@/lib/protocol-extract";
+import { defaultSections, fromExtraction, layoutOf, looksScanned, picksOf, relocate, selectedText } from "@/lib/protocol-layout";
 import { CODE_SYSTEMS, ITEM_DOMAINS, ITEM_KINDS, checkCodes, codeProblem, findQuote, verifyItems, type CodeOrigin, type ItemValues } from "@/lib/protocol-check";
 import { ALL_COUNTRIES } from "@/lib/site-intel-model";
 import { requirePresenter } from "@/lib/session";
 
+/** The longest protocol text kept (about 250 pages). */
+const MAX_TEXT = 1_000_000;
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const back = (id: string, tab: string, q = "") => `/feasibility/${id}?tab=${tab}${q ? `&${q}` : ""}`;
 const msg = (m: string) => `msg=${encodeURIComponent(m)}`;
@@ -30,7 +36,7 @@ const nextStepsOf = (f: FormData) =>
 
 /** Studies other than the fictional sample can be changed. */
 async function editable(id: string) {
-  const s = await db.feasibilityStudy.findUnique({ where: { id }, select: { id: true, sample: true, protocolText: true, aiAllowed: true, reading: true } });
+  const s = await db.feasibilityStudy.findUnique({ where: { id }, select: { id: true, sample: true, protocolText: true, aiAllowed: true, reading: true, protocolPages: true, protocolExtract: true } });
   if (!s) redirect("/feasibility?error=missing");
   if (s.sample) redirect(back(id, "overview", err("The sample study is view-only.")));
   return s;
@@ -68,7 +74,9 @@ export async function saveProtocol(f: FormData) {
   const by = await requirePresenter();
   const id = str(f, "id");
   const s = await editable(id);
-  const text = String(f.get("protocolText") ?? "").replace(/\r\n/g, "\n").slice(0, 400_000);
+  const text = String(f.get("protocolText") ?? "").replace(/\r\n/g, "\n").slice(0, MAX_TEXT);
+  // An extracted PDF's sections and pages are found again in the edited text.
+  const layout = layoutOf(s.protocolPages);
   const reading = text !== s.protocolText ? rescope(s.reading as unknown as StoredReading | null, text) : (s.reading as unknown as StoredReading | null);
   await db.feasibilityStudy.update({
     where: { id },
@@ -76,6 +84,7 @@ export async function saveProtocol(f: FormData) {
       protocolRef: str(f, "protocolRef").slice(0, 200),
       protocolText: text,
       ...(text !== s.protocolText && !s.protocolText ? { protocolSource: "paste" } : {}),
+      ...(text !== s.protocolText && layout ? { protocolPages: (text.trim() ? relocate(text, layout) : Prisma.DbNull) as object } : {}),
       reading: (reading ?? undefined) as object | undefined,
     },
   });
@@ -108,14 +117,75 @@ export async function saveStudyTypes(f: FormData) {
   redirect(`${back(id, "protocol", msg(types.length ? "Study type saved." : "No study type chosen: the criteria cannot be ready without one."))}#fz-types`);
 }
 
+/** The PDF extraction job's record on the study (`protocolExtract`). */
+export interface ExtractJob {
+  status: "running" | "done" | "failed";
+  file: string;
+  startedAt: string;
+  finishedAt?: string;
+  pages?: number;
+  sections?: number;
+  tables?: number;
+  picked?: number;
+  error?: string;
+}
+/** A job not finished after this long was interrupted (the server restarted). */
+const JOB_STALE_MS = 15 * 60_000;
+
+/** Runs after the upload's answer is sent: extracts the PDF and stores its text and layout on the study. */
+async function extractJob(id: string, by: string, file: string, pdf: Buffer, startedAt: string) {
+  const t0 = Date.now();
+  const mine = async () => ((await db.feasibilityStudy.findUnique({ where: { id }, select: { protocolExtract: true } }))?.protocolExtract as unknown as ExtractJob | null)?.startedAt === startedAt;
+  try {
+    const x = await extractPdf(pdf, file);
+    const { text, layout } = fromExtraction(x);
+    if (looksScanned(text, x.pageCount)) throw new ExtractError("This PDF has no text layer (a scanned document?). Paste the text instead.");
+    if (!(await mine())) return;
+    const s = await db.feasibilityStudy.findUniqueOrThrow({ where: { id }, select: { reading: true } });
+    const picked = defaultSections(layout.sections).length;
+    const job: ExtractJob = { status: "done", file, startedAt, finishedAt: new Date().toISOString(), pages: x.pageCount, sections: layout.sections.length, tables: layout.tables, picked };
+    await db.feasibilityStudy.update({
+      where: { id },
+      data: {
+        protocolText: text.slice(0, MAX_TEXT),
+        protocolSource: `pdf:${file}`,
+        protocolPages: layout as object,
+        protocolExtract: job as object,
+        reading: (rescope(s.reading as unknown as StoredReading | null, text) ?? undefined) as object | undefined,
+      },
+    });
+    await logStudy(id, by, "PDF text extracted", `${file}; ${x.pageCount} pages, ${layout.sections.length} sections, ${layout.tables} tables; ${x.tool}; ${Math.round((Date.now() - t0) / 1000)} s`);
+  } catch (e) {
+    if (!(await mine().catch(() => false))) return;
+    const error = e instanceof ExtractError ? e.message : "Extracting the text failed. Upload again, or paste the text.";
+    await db.feasibilityStudy.update({ where: { id }, data: { protocolExtract: { status: "failed", file, startedAt, finishedAt: new Date().toISOString(), error } as object } }).catch(() => {});
+    await logStudy(id, by, "PDF extraction failed", `${file}: ${error}`).catch(() => {});
+  }
+  revalidatePath(`/feasibility/${id}`);
+}
+
 export async function uploadProtocolPdf(f: FormData) {
   const by = await requirePresenter();
   const id = str(f, "id");
   const s = await editable(id);
-  if (s.aiAllowed !== true) redirect(back(id, "protocol", err("Reading a PDF sends it to the AI service: first record that the customer allows it.")));
   const file = f.get("pdf");
   if (!(file instanceof File) || !file.size) redirect(back(id, "protocol", err("Choose a PDF file.")));
   if (file.size > 20 * 1024 * 1024 || !/pdf$/i.test(file.type || file.name)) redirect(back(id, "protocol", err("The file must be a PDF of 20 MB or less.")));
+  const name = file.name.replace(/[\r\n]/g, " ").slice(0, 160);
+  if (extractConfigured()) {
+    // Extracted on BC Platforms' own server (no AI): no AI permission needed. Runs after this answer is sent.
+    const job = s.protocolExtract as unknown as ExtractJob | null;
+    if (job?.status === "running" && Date.now() - Date.parse(job.startedAt) < JOB_STALE_MS) redirect(back(id, "protocol", err(`The text of ${job.file} is still being extracted. Wait for it to finish.`)));
+    const pdf = Buffer.from(await file.arrayBuffer());
+    const startedAt = new Date().toISOString();
+    await db.feasibilityStudy.update({ where: { id }, data: { protocolExtract: { status: "running", file: name, startedAt } as object } });
+    await logStudy(id, by, "PDF uploaded for extraction", name);
+    after(() => extractJob(id, by, name, pdf, startedAt));
+    revalidatePath(`/feasibility/${id}`);
+    redirect(`${back(id, "protocol", msg(`Extracting the text from ${name}. This page updates by itself when it is done.`))}#fz-extract`);
+  }
+  // Without the extraction service: Claude cites the study sections from the PDF (needs the customer's permission).
+  if (s.aiAllowed !== true) redirect(back(id, "protocol", err("Reading a PDF sends it to the AI service: first record that the customer allows it.")));
   let out: Awaited<ReturnType<typeof citeSections>>;
   try {
     out = await citeSections(Buffer.from(await file.arrayBuffer()));
@@ -124,11 +194,30 @@ export async function uploadProtocolPdf(f: FormData) {
   }
   await db.feasibilityStudy.update({
     where: { id },
-    data: { protocolText: out.text, protocolSource: `pdf:${file.name.slice(0, 160)}`, protocolPages: out.pages, reading: (rescope(s.reading as unknown as StoredReading | null, out.text) ?? undefined) as object | undefined },
+    data: { protocolText: out.text, protocolSource: `pdf:${name}`, protocolPages: out.pages, reading: (rescope(s.reading as unknown as StoredReading | null, out.text) ?? undefined) as object | undefined },
   });
-  await logStudy(id, by, "PDF read (cited sections)", `${file.name}; ${out.pages.length} passages; ${out.usage.model}; ${out.usage.inputTokens} in / ${out.usage.outputTokens} out`);
+  await logStudy(id, by, "PDF read (cited sections)", `${name}; ${out.pages.length} passages; ${out.usage.model}; ${out.usage.inputTokens} in / ${out.usage.outputTokens} out`);
   revalidatePath(`/feasibility/${id}`);
   redirect(back(id, "protocol", msg(`${out.pages.length} passages cited from the PDF. Check the text, then read it.`)));
+}
+
+/** Which sections of an extracted PDF Claude reads. */
+export async function saveSectionPicks(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  const s = await editable(id);
+  const layout = layoutOf(s.protocolPages);
+  if (!layout) redirect(back(id, "protocol", err("This protocol has no sections to choose from.")));
+  const reset = str(f, "reset") === "1";
+  const picks = reset ? null : [...new Set(f.getAll("pick").map(Number))].filter((i) => Number.isInteger(i) && i >= 0 && i < layout.sections.length).sort((a, b) => a - b);
+  if (picks && !picks.length) redirect(`${back(id, "protocol", err("Tick at least one section for Claude to read."))}#fz-sections`);
+  const next = { ...layout, picks };
+  await db.feasibilityStudy.update({ where: { id }, data: { protocolPages: next as object } });
+  const n = picksOf(next).length;
+  const chars = selectedText(s.protocolText, next).length;
+  await logStudy(id, by, "sections to read saved", reset ? `the defaults (${n})` : `${n} of ${layout.sections.length}`);
+  revalidatePath(`/feasibility/${id}`);
+  redirect(`${back(id, "protocol", msg(`Claude reads ${n} of ${layout.sections.length} sections (${chars.toLocaleString("en-GB")} characters).`))}#fz-sections`);
 }
 
 export async function readWithAi(f: FormData) {
@@ -139,7 +228,7 @@ export async function readWithAi(f: FormData) {
   if (s.protocolText.trim().length < 40) redirect(back(id, "protocol", err("Paste the protocol text (or upload the PDF) first.")));
   let reading: Awaited<ReturnType<typeof readProtocol>>;
   try {
-    reading = await readProtocol(s.protocolText);
+    reading = await readProtocol(selectedText(s.protocolText, layoutOf(s.protocolPages)));
   } catch (e) {
     redirect(back(id, "protocol", err(e instanceof ProtocolAiError ? e.message : "Reading the protocol failed. Add the items by hand.")));
   }
@@ -168,7 +257,8 @@ export async function readWithAi(f: FormData) {
       ...(!study.countries.length && stored.countries.length ? { countries: stored.countries } : {}),
     },
   });
-  await logStudy(id, by, "read by AI", `${stored.model}, prompt v${stored.promptVersion}: ${stored.proposals.length} items proposed, ${stored.dropped.length} dropped; ${stored.inputTokens} in / ${stored.outputTokens} out`);
+  const sentChars = selectedText(s.protocolText, layoutOf(s.protocolPages)).length;
+  await logStudy(id, by, "read by AI", `${sentChars} characters sent; ${stored.model}, prompt v${stored.promptVersion}: ${stored.proposals.length} items proposed, ${stored.dropped.length} dropped; ${stored.inputTokens} in / ${stored.outputTokens} out`);
   const dropped = stored.dropped.length ? ` ${stored.dropped.length} suggestion${stored.dropped.length === 1 ? "" : "s"} dropped: quote not found.` : "";
   revalidatePath(`/feasibility/${id}`);
   redirect(back(id, "protocol", msg(`${stored.proposals.length} items proposed. Accept, edit or drop each.${dropped}`)));
@@ -281,10 +371,10 @@ export async function saveItem(f: FormData) {
   const prior = itemId ? await db.feasibilityItem.findFirst({ where: { id: itemId, studyId: id } }) : null;
   const priorCodes = (prior?.codes ?? []) as { system: string; code: string; origin: string }[];
   const team = teamCodeList();
-  // A code kept from before keeps its origin (AI-suggested stays "check" until edited); new codes are the user's.
+  // A code kept from before keeps its origin (AI-suggested stays "check" until edited, the protocol's stays the protocol's); new codes are the user's.
   const codes = checkCodes(parsed.codes.filter((c) => (CODE_SYSTEMS as readonly string[]).includes(c.system)), team, "user").map((c) => {
     const was = priorCodes.find((p) => p.system === c.system && p.code === c.code);
-    return was && was.origin === "ai" && c.origin !== "team" ? { ...c, origin: "ai" as const } : c;
+    return was && (was.origin === "ai" || was.origin === "protocol") && c.origin !== "team" ? { ...c, origin: was.origin as CodeOrigin } : c;
   });
   // A quote is kept only when it is the protocol's own words.
   const quoteIn = str(f, "quote");

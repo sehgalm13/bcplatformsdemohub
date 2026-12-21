@@ -2529,3 +2529,22 @@ a.fz-gap-ph:hover, a.fz-gap-ph:focus-visible { background: color-mix(in srgb, va
 .fz-fix-fields input { flex: 1 1 240px; min-width: 0; }
 .fz-ai-off { margin: 6px 0 0; }
 .fz-fill-hint { color: var(--bc-color-roadmap); margin: 2px 0 0; }
+
+/* Feasibility: PDF extraction, sections Claude reads, page and section labels */
+.fz-code-protocol { border-color: var(--bc-color-brand-200); background: var(--bc-color-surface); }
+.fz-code-user { background: var(--bc-color-paper); }
+.fz-where { display: inline-block; padding: 1px 8px; border-radius: var(--bc-radius-pill); font-size: 0.8em; color: var(--bc-color-brand-700); background: var(--bc-color-brand-50); border: 1px solid var(--bc-color-brand-100); text-decoration: none; }
+.fz-where:hover { text-decoration: underline; }
+.fz-extract { display: flex; gap: var(--bc-space-3); align-items: flex-start; margin: var(--bc-space-2) 0 var(--bc-space-3); padding: 10px 14px; border: 1px solid var(--bc-color-brand-100); background: var(--bc-color-brand-50); border-radius: var(--bc-radius-md); }
+.fz-extract p { margin: 0; }
+.fz-spinner { flex: none; width: 16px; height: 16px; margin-top: 3px; border-radius: 50%; border: 2px solid var(--bc-color-brand-100); border-top-color: var(--bc-color-brand); animation: fz-spin 0.9s linear infinite; }
+@keyframes fz-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .fz-spinner { animation: none; } }
+.fz-sections { margin: 0 0 var(--bc-space-3); padding: 10px 14px; border: 1px solid var(--bc-color-border-soft); border-radius: var(--bc-radius-md); background: var(--bc-color-surface); }
+.fz-sections > summary { cursor: pointer; }
+.fz-section-list { list-style: none; margin: var(--bc-space-2) 0; padding: 0; columns: 2 26rem; column-gap: var(--bc-space-6); }
+.fz-section-list li { break-inside: avoid; margin: 2px 0; }
+.fz-section-list label { display: inline-flex; gap: 6px; align-items: baseline; font-weight: normal; }
+.fz-text .fz-anchor { scroll-margin-top: 80px; }
+.fz-text .fz-page-mark { display: block; scroll-margin-top: 80px; }
+.fz-text .fz-page-mark::before { content: attr(data-page); display: block; margin: 6px 0 2px; font-size: 0.75em; color: var(--bc-color-muted); border-top: 1px dashed var(--bc-color-border-soft); padding-top: 2px; text-align: right; user-select: none; }

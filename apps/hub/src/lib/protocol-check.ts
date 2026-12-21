@@ -40,7 +40,8 @@ export interface ProposedItem {
   decision: string;
 }
 
-export type CodeOrigin = "team" | "ai" | "user";
+/** team: on the team's code list; protocol: printed in the protocol text; ai: suggested by Claude, to check; user: typed. */
+export type CodeOrigin = "team" | "protocol" | "ai" | "user";
 export interface CheckedCode {
   system: CodeSystem;
   code: string;
@@ -262,6 +263,17 @@ export function checkCodes(codes: { system: CodeSystem; code: string }[], team: 
   return out;
 }
 
+/**
+ * Where a code is printed in the protocol text as a whole code (C34 is not found in "C34.1"; a sentence's
+ * full stop after it is fine); -1 when it is not.
+ */
+export function codeInText(text: string, code: string): number {
+  const c = code.trim();
+  if (!c) return -1;
+  const re = new RegExp(`(?<![A-Za-z0-9.\\-])${c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9]|[.\\-][A-Za-z0-9])`, "i");
+  return text.search(re);
+}
+
 // ---------- the whole reading ----------
 
 export function verifyItems(text: string, proposed: ProposedItem[], team: TeamCodes): ItemCheck {
@@ -275,13 +287,18 @@ export function verifyItems(text: string, proposed: ProposedItem[], team: TeamCo
       continue;
     }
     const { values, removed } = checkValues(p.values ?? {}, p.quote);
-    items.push({ ...p, values, removed, span, codes: checkCodes(p.codes ?? [], team), arm: p.arm ?? "", decision: p.decision ?? "" });
+    // A code Claude copied from the protocol is the protocol's own, not a suggestion to check.
+    const codes = checkCodes(p.codes ?? [], team).map((c) => (c.origin === "ai" && !c.problem && codeInText(text, c.code) >= 0 ? { ...c, origin: "protocol" as const } : c));
+    items.push({ ...p, values, removed, span, codes, arm: p.arm ?? "", decision: p.decision ?? "" });
   }
   return { items, dropped };
 }
 
-/** Sentences or list lines of the protocol that no quote covers (headings and short lines left out). */
-export function uncoveredSentences(text: string, spans: [number, number][]): string[] {
+/**
+ * Sentences or list lines of the protocol that no quote covers (headings and short lines left out); with
+ * `within`, only those inside these ranges (the sections Claude reads).
+ */
+export function uncoveredSentences(text: string, spans: [number, number][], within?: [number, number][]): string[] {
   const out: string[] = [];
   const re = /[^\n.;]+[.;]?/g;
   for (const m of text.matchAll(re)) {
@@ -289,6 +306,7 @@ export function uncoveredSentences(text: string, spans: [number, number][]): str
     if (s.split(/\s+/).length < 5) continue;
     const start = m.index!;
     const end = start + m[0].length;
+    if (within && !within.some(([a, b]) => start >= a && start < b)) continue;
     const len = m[0].trim().length;
     const overlap = spans.reduce((n, [a, b]) => n + Math.max(0, Math.min(b, end) - Math.max(a, start)), 0);
     const covered = overlap >= len * 0.5;
