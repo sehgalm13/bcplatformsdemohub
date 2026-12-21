@@ -3,7 +3,7 @@
  * shows first, and the open decisions as questions for the customer.
  */
 import { CODED_DOMAINS, type Gap } from "./feasibility-guidance-model";
-import { KIND_ORDER, type StudyItem } from "./feasibility-model";
+import { KIND_ORDER, type StudyItem, type StudyQuestion } from "./feasibility-model";
 import type { CodeSystem } from "./protocol-check";
 
 export type AttentionReason = "decision" | "code-problem" | "ai-codes" | "gap";
@@ -86,10 +86,11 @@ export function attentionSummary(entries: { item: Pick<StudyItem, "codes">; atte
 
 /**
  * The summary in plain words, what blocks first:
- * "To settle (blocking): 3 decisions · Worth a look (not blocking): 10 AI-suggested codes to check, 4 items to complete".
+ * "To settle (blocking): 1 point about the study, 3 decisions · Worth a look (not blocking): 10 AI-suggested codes to check, 4 items to complete".
  */
-export function attentionText(s: AttentionSummary): string {
+export function attentionText(s: AttentionSummary, studyPoints = 0): string {
   const block: string[] = [];
+  if (studyPoints) block.push(`${studyPoints} point${studyPoints === 1 ? "" : "s"} about the study`);
   if (s.decide) block.push(`${s.decide} decision${s.decide === 1 ? "" : "s"}`);
   if (s.correct) block.push(`${s.correct} code${s.correct === 1 ? "" : "s"} to correct`);
   const look: string[] = [];
@@ -131,8 +132,11 @@ export function nextToSettle(order: { id: string; needs: boolean }[], id: string
 // ---------- questions for the customer ----------
 
 export interface CustomerQuestion {
+  /** The item the question is about; "" for a point about the study as a whole */
   itemId: string;
-  kind: StudyItem["kind"];
+  /** Set for a point about the study as a whole */
+  questionId?: string;
+  kind: StudyItem["kind"] | "study";
   wording: string;
   quote: string;
   /** "p. 3 · 5.2 Exclusion criteria", when the protocol came from a PDF */
@@ -142,15 +146,28 @@ export interface CustomerQuestion {
   also: string;
 }
 
-/** Every open decision, in the order of the Criteria page. */
-export function customerQuestions(items: StudyItem[], also: Record<string, string>, where: (quote: string) => string): CustomerQuestion[] {
-  return [...items]
-    .filter((it) => it.decision.trim())
+/**
+ * Every open point the customer settles: first those about the study as a whole, then the items' open
+ * decisions in the order of the Criteria page. Points the team settles itself never go to the customer.
+ */
+export function customerQuestions(items: StudyItem[], also: Record<string, string>, where: (quote: string) => string, questions: StudyQuestion[] = []): CustomerQuestion[] {
+  const study: CustomerQuestion[] = questions
+    .filter((q) => !q.answer.trim() && q.askedOf !== "team")
+    .sort((a, b) => a.order - b.order)
+    .map((q) => ({ itemId: "", questionId: q.id, kind: "study", wording: "", quote: "", where: "", question: q.question.trim(), also: "" }));
+  const fromItems = [...items]
+    .filter((it) => it.decision.trim() && it.decisionFor !== "team")
     .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.order - b.order)
-    .map((it) => {
+    .map((it): CustomerQuestion => {
       const extra = (also[it.id] ?? "").trim();
       return { itemId: it.id, kind: it.kind, wording: it.wording, quote: it.quote, where: it.quote ? where(it.quote) : "", question: it.decision.trim(), also: extra && extra !== it.decision.trim() ? extra : "" };
     });
+  return [...study, ...fromItems];
+}
+
+/** Open points the team settles itself (blocking, never in the customer's email). */
+export function teamPoints(items: StudyItem[], questions: StudyQuestion[] = []): number {
+  return items.filter((it) => it.decision.trim() && it.decisionFor === "team").length + questions.filter((q) => !q.answer.trim() && q.askedOf === "team").length;
 }
 
 // The questions as an email to the customer (HTML and plain text): `lib/questions-email.ts`.

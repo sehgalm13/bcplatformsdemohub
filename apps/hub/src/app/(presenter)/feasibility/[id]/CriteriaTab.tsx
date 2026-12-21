@@ -1,23 +1,43 @@
 import Link from "next/link";
 import { feasibilityGuidance, type LoadedStudy } from "@/lib/feasibility";
 import { codeHelpFor, itemGaps, needFixes, playbookFor, type CodeHelp, type Gap, type GapField } from "@/lib/feasibility-guidance-model";
-import { attentionSummary, attentionText, customerQuestions, inView, itemAttention, mainFields, nextToSettle, type Attention, type FormField } from "@/lib/feasibility-settle-model";
+import { attentionSummary, attentionText, customerQuestions, inView, itemAttention, mainFields, nextToSettle, teamPoints, type Attention, type FormField } from "@/lib/feasibility-settle-model";
 import { CodeEditor, type EditorCode } from "@/components/feasibility/CodeEditor";
 import { KeepDraft } from "@/components/feasibility/KeepDraft";
 import { QuestionsActions } from "@/components/feasibility/QuestionsActions";
 import { emlDraft } from "@/lib/leave-behind-email";
-import { questionsEmail } from "@/lib/questions-email";
+import { QUESTION_KIND, questionsEmail } from "@/lib/questions-email";
 import { T } from "@/components/feasibility/Term";
-import { CODE_TAG, DOMAIN_LABEL, FACET_LABEL, KIND_HELP, KIND_LABEL, KIND_ORDER, codeLookupUrl, itemFacet, valuesText, type StudyItem } from "@/lib/feasibility-model";
+import { CODE_TAG, DOMAIN_LABEL, FACET_LABEL, KIND_HELP, KIND_LABEL, KIND_ORDER, codeLookupUrl, itemFacet, valuesText, type AskedOf, type StudyItem, type StudyQuestion } from "@/lib/feasibility-model";
 import { ITEM_DOMAINS, ITEM_KINDS, findQuote, foldWithMap } from "@/lib/protocol-check";
 import { whereLabel, type Layout } from "@/lib/protocol-layout";
 import { codeChip } from "./ProtocolTab";
-import { confirmCodeList, deleteItem, explainAiCodes, moveItem, saveItem } from "../actions";
+import { addPoint, confirmCodeList, deleteItem, explainAiCodes, moveItem, saveItem, saveStudyPoint } from "../actions";
 import { AiBlock, FixForms, GapChips, SettleSuggestions } from "./SettleHelp";
 import { FocusField } from "./FocusField";
 
 export type CriteriaView = "" | "clear" | "settle" | "look" | "codes" | "questions";
 const ALL_FIELDS = new Set<FormField>(["domain", "codes", "window", "ages", "duration", "period", "arm"]);
+
+/** Who settles an open point: the customer (it goes into the questions and their email) or the team (it never does). */
+const ASKED: Record<AskedOf, { label: string; hint: string; tag: string }> = {
+  customer: { label: "Ask the customer", hint: "in the questions for the customer and their email", tag: "Ask the customer" },
+  team: { label: "We settle it ourselves", hint: "blocks too, never in the customer's email", tag: "We settle it" },
+};
+
+function AskedOfChoice({ name = "askedOf", value = "customer", disabled, testId }: { name?: string; value?: AskedOf; disabled?: boolean; testId?: string }) {
+  return (
+    <fieldset className="fz-asked" data-testid={testId}>
+      <legend className="small">Who settles it</legend>
+      {(["customer", "team"] as const).map((a) => (
+        <label key={a} className="fz-check small">
+          <input type="radio" name={name} value={a} defaultChecked={value === a} disabled={disabled} data-testid={testId ? `${testId}-${a}` : undefined} /> {ASKED[a].label}{" "}
+          <span className="muted">({ASKED[a].hint})</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
 
 interface FormProps {
   studyId: string;
@@ -122,10 +142,13 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], focus, 
     </label>
   );
   const openDecision = (
-    <label>
-      Open decision <span className="muted small">(a point the protocol leaves unclear, to settle later)</span>
-      <input name="decision" defaultValue="" maxLength={500} disabled={readonly} />
-    </label>
+    <div className="fz-field">
+      <label>
+        Open decision <span className="muted small">(a point the protocol leaves unclear, to settle later)</span>
+        <input name="decision" defaultValue="" maxLength={500} disabled={readonly} />
+      </label>
+      <AskedOfChoice name="decisionFor" value={item?.decisionFor ?? "customer"} disabled={readonly} />
+    </div>
   );
   const notes = (
     <label>
@@ -149,6 +172,7 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], focus, 
           <p className="fz-settle-q">
             <span className="fz-settle-tag">To decide</span> {item.decision}
           </p>
+          <AskedOfChoice name="decisionFor" value={item.decisionFor ?? "customer"} disabled={readonly} testId="fz-settle-who" />
           <label className="fz-settle-answer">
             <span className="small">
               Decision <span className="muted">(fill it to settle this point; correct the wording, codes and window below in the same save)</span>
@@ -277,7 +301,7 @@ function CodeChips({ item, text, layout }: { item: StudyItem; text: string; layo
   );
 }
 
-export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus, aiOn, view: viewIn }: { l: LoadedStudy; biomarkerWords: string[]; readonly: boolean; prefill?: string; edit?: string; focus?: string; aiOn: boolean; view?: string }) {
+export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus, aiOn, view: viewIn, point }: { l: LoadedStudy; biomarkerWords: string[]; readonly: boolean; prefill?: string; edit?: string; focus?: string; aiOn: boolean; view?: string; point?: string }) {
   const s = l.study;
   const layout = l.layout;
   // "attention" was the earlier name of "settle" (kept so older links still work).
@@ -308,14 +332,16 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
   });
   const also: Record<string, string> = {};
   for (const [id, sg] of Object.entries(l.suggestions)) if (sg.askCustomer) also[id] = sg.askCustomer;
-  const questions = customerQuestions(l.items, also, quoteWhere);
+  const questions = customerQuestions(l.items, also, quoteWhere, l.questions);
+  const openPoints = l.questions.filter((q) => !q.answer.trim());
+  const ourselves = teamPoints(l.items, l.questions);
   const viewHref = (v: CriteriaView) => `/feasibility/${s.id}?tab=criteria${v ? `&view=${v}` : ""}`;
   const chipsFor = (it: StudyItem): EditorCode[] => it.codes.map((c) => ({ system: c.system, code: c.code, origin: c.origin, meaning: c.meaning, ...codeChip(c, s.protocolText, layout) }));
 
   const views: [CriteriaView, string, number | null][] = [
     ["", "All items", l.items.length],
     ["clear", "Clear", summary.clear],
-    ["settle", "To settle", summary.settle],
+    ["settle", "To settle", summary.settle + openPoints.length],
     ["look", "Worth a look", summary.look],
     ["codes", "AI codes to check", summary.aiCodes],
     ["questions", "Questions for the customer", questions.length],
@@ -333,6 +359,10 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
                   {i.itemId ? (
                     <>
                       {i.text} <a href={`#item-${i.itemId}`} className="small">How to settle ↓</a>
+                    </>
+                  ) : i.questionId ? (
+                    <>
+                      {i.text} <a href={`#point-${i.questionId}`} className="small">Settle it ↓</a>
                     </>
                   ) : (
                     i.text
@@ -386,7 +416,7 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
             ),
           )}
           <span className="small muted fz-progress" data-testid="fz-progress">
-            {summary.items ? attentionText(summary) : `All ${summary.total} items clear: nothing left to settle or look at.`}
+            {summary.items || openPoints.length ? attentionText(summary, openPoints.length) : `All ${summary.total} items clear: nothing left to settle or look at.`}
           </span>
         </nav>
       )}
@@ -396,9 +426,13 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
         <CustomerQuestionsView
           email={questions.length ? withDraft(questionsEmail({ title: s.title, protocolRef: s.protocolRef, questions })) : null}
           questions={questions}
+          ourselves={ourselves}
           viewHref={viewHref}
         />
       )}
+
+      {(view === "" || view === "settle") && l.questions.length > 0 && <StudyPoints studyId={s.id} points={l.questions} readonly={readonly} view={view} />}
+      {!readonly && (view === "" || view === "settle") && <AddPoint studyId={s.id} items={ordered} preselect={point} view={view} />}
 
       {view === "clear" && summary.clear > 0 && (
         <p className="small muted" data-testid="fz-clear-intro">
@@ -462,6 +496,16 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
                       <div className="fz-item-main">
                         <p className="fz-item-wording">
                           <strong>{it.wording}</strong> <AttentionTags a={att} decision={it.decision} codesHref={readonly ? undefined : viewHref("codes")} />
+                          {it.decision.trim() && (
+                            <span className={`fz-who fz-who-${it.decisionFor ?? "customer"}`} data-testid="fz-item-who" title={ASKED[it.decisionFor ?? "customer"].hint}>
+                              {ASKED[it.decisionFor ?? "customer"].tag}
+                            </span>
+                          )}
+                          {!readonly && !it.decision.trim() && (
+                            <a className="fz-add-point-link small" href={`${viewHref(view)}&point=${it.id}#add-point`} data-testid="fz-item-add-point">
+                              + point to settle
+                            </a>
+                          )}
                         </p>
                         <p className="fz-item-tags small">
                           <span className="fz-domain" title="Domain: the kind of data this item needs">
@@ -540,7 +584,7 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
           );
         })}
 
-      {view === "settle" && !summary.settle && l.items.length > 0 && (
+      {view === "settle" && !summary.settle && !openPoints.length && l.items.length > 0 && (
         <p className="card" data-testid="fz-all-settled">
           Nothing blocks the criteria.{" "}
           {summary.look > 0 ? (
@@ -689,12 +733,21 @@ function CodesToCheck({ studyId, items, readonly, viewHref, ai }: { studyId: str
 const withDraft = (e: ReturnType<typeof questionsEmail>) => ({ ...e, eml: emlDraft(e) });
 
 /** The open decisions as an email to the customer (sent from the presenter's own mail app), with links to write each answer in its item. */
-function CustomerQuestionsView({ email, questions, viewHref }: { email: ReturnType<typeof withDraft> | null; questions: ReturnType<typeof customerQuestions>; viewHref: (v: CriteriaView) => string }) {
+function CustomerQuestionsView({ email, questions, ourselves, viewHref }: { email: ReturnType<typeof withDraft> | null; questions: ReturnType<typeof customerQuestions>; ourselves: number; viewHref: (v: CriteriaView) => string }) {
+  const team =
+    ourselves > 0 ? (
+      <p className="small muted" data-testid="fz-q-team">
+        {ourselves} open point{ourselves === 1 ? "" : "s"} we settle ourselves {ourselves === 1 ? "is" : "are"} not in this email (<Link href={viewHref("settle")}>To settle</Link>).
+      </p>
+    ) : null;
   if (!questions.length || !email)
     return (
-      <p className="card" data-testid="fz-questions-none">
-        No open decisions: nothing to ask the customer. <Link href={viewHref("")}>See all items</Link>.
-      </p>
+      <div className="card" data-testid="fz-questions-none">
+        <p>
+          No open points for the customer: nothing to ask. <Link href={viewHref("")}>See all items</Link>.
+        </p>
+        {team}
+      </div>
     );
   return (
     <section className="card fz-questions" data-testid="fz-questions">
@@ -704,23 +757,154 @@ function CustomerQuestionsView({ email, questions, viewHref }: { email: ReturnTy
         question, and a space under each for their answer, so they can reply in place. Internal notes and codes are not included. You send it from your own mailbox; the hub sends
         nothing. Subject: <strong data-testid="fz-q-subject">{email.subject}</strong>.
       </p>
+      {team}
       <QuestionsActions subject={email.subject} html={email.html} text={email.text} eml={email.eml} />
       <iframe className="email-preview" title="Email preview" sandbox="" srcDoc={email.html} data-testid="fz-q-preview" />
       <h3>When the customer answers</h3>
-      <p className="small muted">Write each answer in its item: the link opens the item&apos;s form at its decision.</p>
+      <p className="small muted">Write each answer where the point is: the link opens its form.</p>
       <ol className="fz-q-list">
         {questions.map((q) => (
-          <li key={q.itemId} data-testid="fz-question">
+          <li key={q.itemId || q.questionId} data-testid="fz-question">
             <strong>
-              {KIND_LABEL[q.kind]}: {q.wording}
+              {q.kind === "study" ? QUESTION_KIND.study : `${KIND_LABEL[q.kind]}: ${q.wording}`}
             </strong>{" "}
             <span className="muted">· Question: {q.question}</span>{" "}
-            <a className="small" href={`${viewHref("settle")}&edit=${q.itemId}&focus=decision#item-${q.itemId}`}>
+            <a className="small" href={q.kind === "study" ? `${viewHref("settle")}#point-${q.questionId}` : `${viewHref("settle")}&edit=${q.itemId}&focus=decision#item-${q.itemId}`}>
               write the answer
             </a>
           </li>
         ))}
       </ol>
+    </section>
+  );
+}
+
+/** Points about the study as a whole: open ones block the criteria; settled ones stay as a record with who and when. */
+function StudyPoints({ studyId, points, readonly, view }: { studyId: string; points: StudyQuestion[]; readonly: boolean; view: CriteriaView }) {
+  const open = points.filter((p) => !p.answer.trim());
+  const settled = points.filter((p) => p.answer.trim());
+  return (
+    <section className="card fz-group" id="study-points" data-testid="fz-study-points">
+      <h2>
+        About the study as a whole <span className="muted small">{open.length} open</span>
+      </h2>
+      <p className="small muted fz-kind-help">Points not tied to one item. An open point blocks the criteria until it is settled.</p>
+      {open.length > 0 && (
+        <ol className="fz-items">
+          {open.map((p) => {
+            const formId = `fz-point-${p.id}`;
+            return (
+              <li key={p.id} id={`point-${p.id}`} className="fz-item fz-item-open" data-testid="fz-study-point">
+                <div className="fz-item-main">
+                  <p className="fz-item-wording">
+                    <strong>{p.question}</strong>{" "}
+                    <span className={`fz-who fz-who-${p.askedOf}`} data-testid="fz-point-who" title={ASKED[p.askedOf].hint}>
+                      {ASKED[p.askedOf].tag}
+                    </span>
+                  </p>
+                  {!readonly && (
+                    <div className="fz-item-body">
+                      <form action={saveStudyPoint} className="fz-form fz-item-form" id={formId}>
+                        <input type="hidden" name="id" value={studyId} />
+                        <input type="hidden" name="questionId" value={p.id} />
+                        {view && <input type="hidden" name="view" value={view} />}
+                        <div className="fz-settle">
+                          <label className="fz-settle-answer">
+                            <span className="small">
+                              Decision <span className="muted">(fill it to settle this point)</span>
+                            </span>
+                            <input name="answer" maxLength={500} className="fz-need" placeholder="Decision: — (please write what was decided)" aria-label="How it was settled" data-testid="fz-point-answer" />
+                          </label>
+                          <AskedOfChoice value={p.askedOf} testId="fz-point-asked" />
+                        </div>
+                        <div className="fz-inline fz-form-actions">
+                          <button type="submit" data-testid="fz-point-save">
+                            Save
+                          </button>
+                          <button type="submit" name="op" value="delete" className="secondary" formNoValidate data-testid="fz-point-delete">
+                            Delete this point
+                          </button>
+                        </div>
+                        <KeepDraft formId={formId} />
+                      </form>
+                    </div>
+                  )}
+                </div>
+                <div className="fz-item-side">
+                  <span className="fz-status fz-status-block" data-testid="fz-item-status" data-status="block" title={STATUS.block.title}>
+                    {STATUS.block.label}
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {settled.length > 0 && (
+        <details className="fz-edit" data-testid="fz-points-settled">
+          <summary className="small">
+            {settled.length} settled point{settled.length === 1 ? "" : "s"}
+          </summary>
+          <ul className="small">
+            {settled.map((p) => (
+              <li key={p.id} data-testid="fz-point-settled">
+                <strong>{p.question}</strong> · Decision: {p.answer} <span className="muted">({[p.settledBy, p.settledOn].filter(Boolean).join(", ")})</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
+/** Add a point to settle, about the whole study or one item, asked of the customer or settled by the team. */
+function AddPoint({ studyId, items, preselect, view }: { studyId: string; items: StudyItem[]; preselect?: string; view: CriteriaView }) {
+  const free = items.filter((it) => !it.decision.trim());
+  const chosen = preselect && free.some((it) => it.id === preselect) ? preselect : "study";
+  return (
+    <section className="card" id="add-point" data-testid="fz-add-point">
+      <h2>Add a point to settle</h2>
+      <p className="small muted">
+        Something the protocol leaves open that the reading did not raise. It blocks the criteria until it is settled. Asked of the customer, it goes into the questions for the customer and
+        their email; settled by us, it never does.
+      </p>
+      <form action={addPoint} className="fz-form" id="fz-add-point-form">
+        <input type="hidden" name="id" value={studyId} />
+        {view && <input type="hidden" name="view" value={view} />}
+        <div className="fz-row">
+          <label>
+            About
+            <select name="target" defaultValue={chosen} key={chosen} data-testid="fz-point-target">
+              <option value="study">The study as a whole</option>
+              {KIND_ORDER.map((k) => {
+                const of = free.filter((it) => it.kind === k);
+                return of.length ? (
+                  <optgroup key={k} label={KIND_LABEL[k]}>
+                    {of.map((it) => (
+                      <option key={it.id} value={it.id}>
+                        {it.wording.length > 90 ? `${it.wording.slice(0, 89)}…` : it.wording}
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : null;
+              })}
+            </select>
+          </label>
+          <label>
+            The point <span className="muted small">(written as a question if you ask the customer)</span>
+            <input name="point" required minLength={3} maxLength={500} autoFocus={!!preselect} data-testid="fz-point-text" placeholder="e.g. Should patients treated in a clinical trial be left out?" />
+          </label>
+        </div>
+        <AskedOfChoice testId="fz-point-new-asked" />
+        <div className="fz-inline fz-form-actions">
+          <button type="submit" data-testid="fz-point-add">
+            Add the point
+          </button>
+        </div>
+        <KeepDraft formId="fz-add-point-form" />
+      </form>
+      {items.length > free.length && <p className="small muted">Items that already have an open point are not listed: settle that point first, or add this one to the whole study.</p>}
     </section>
   );
 }

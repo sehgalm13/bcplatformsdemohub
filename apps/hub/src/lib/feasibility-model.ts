@@ -89,6 +89,24 @@ export interface StudyItem {
   quote: string;
   origin: "ai" | "manual";
   decision: string;
+  /** Who settles the open decision: the customer (the default; in the questions email) or the team (blocks, never in the email). */
+  decisionFor?: AskedOf;
+}
+
+/** Who settles a point: the customer (asked in the questions email) or the team itself. */
+export type AskedOf = "customer" | "team";
+export const asAskedOf = (v: unknown): AskedOf => (v === "team" ? "team" : "customer");
+
+/** A point to settle about the study as a whole (not about one item), added by hand; open while `answer` is empty. */
+export interface StudyQuestion {
+  id: string;
+  order: number;
+  question: string;
+  askedOf: AskedOf;
+  answer: string;
+  settledBy: string;
+  /** YYYY-MM-DD, "" while open */
+  settledOn: string;
 }
 
 // ---------- what a study still needs ----------
@@ -98,6 +116,8 @@ export interface Issue {
   level: "blocker" | "check";
   text: string;
   itemId?: string;
+  /** A point about the study as a whole */
+  questionId?: string;
   /** For "missing for this study type" blockers: what is missing (the page offers ways to add it). */
   need?: Need;
 }
@@ -142,9 +162,12 @@ export function readyIssues(input: {
   biomarkerWords: string[];
   pendingProposals: number;
   uncovered: number;
+  /** Points about the study as a whole; open ones block like an item's open decision */
+  questions?: Pick<StudyQuestion, "id" | "question" | "answer">[];
 }): Issue[] {
   const { items } = input;
   const out: Issue[] = [];
+  for (const q of input.questions ?? []) if (!q.answer.trim()) out.push({ level: "blocker", questionId: q.id, text: `Open point about the study as a whole: ${q.question}` });
   if (!input.studyTypes.length) out.push({ level: "blocker", text: "Choose the study type (on the Protocol tab)." });
   if (input.pendingProposals) out.push({ level: "blocker", text: `${input.pendingProposals} item${input.pendingProposals === 1 ? "" : "s"} from the protocol reading still need accepting or dropping (Protocol tab).` });
   if (!items.length) out.push({ level: "blocker", text: "No criteria yet: read the protocol, or add items by hand." });

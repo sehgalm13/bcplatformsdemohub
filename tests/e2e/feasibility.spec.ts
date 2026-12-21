@@ -235,6 +235,50 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-item").filter({ hasText: "In an interventional trial" })).toContainText("Customer: use the trial registry flag");
     await expect(page.getByTestId("fz-item").filter({ hasText: "In an interventional trial" })).toHaveAttribute("data-needs", "0");
 
+    // Points added by hand: one about the whole study (asked of the customer), one on an item that the team settles
+    const addPoint = page.getByTestId("fz-add-point");
+    await addPoint.getByTestId("fz-point-text").fill("Should patients treated in a clinical trial be left out?");
+    await addPoint.getByTestId("fz-point-add").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("is in the questions for the customer");
+    await expect(page.getByTestId("fz-ready")).toContainText("Not ready yet: 1 thing to settle");
+    // The page returns to To settle, with the point at the top
+    await expect(page.locator(".fz-view-on")).toHaveText("To settle (1)");
+    await expect(page.getByTestId("fz-progress")).toContainText("1 point about the study");
+    await expect(page.getByTestId("fz-study-point")).toContainText("Ask the customer");
+    await page.getByTestId("fz-view-all").click();
+    const firstItem = page.getByTestId("fz-item").first();
+    const firstWording = ((await firstItem.locator(".fz-item-wording strong").first().textContent()) ?? "").trim();
+    await firstItem.getByTestId("fz-item-add-point").click();
+    await expect(addPoint.getByTestId("fz-point-target")).not.toHaveValue("study");
+    await addPoint.getByTestId("fz-point-text").fill("Which data cut do we use for the counts?");
+    await addPoint.getByTestId("fz-point-new-asked-team").check();
+    await addPoint.getByTestId("fz-point-add").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("stays off the customer's email");
+    await expect(page.locator(".fz-view-on")).toHaveText("To settle (2)");
+    await expect(page.getByTestId("fz-item").filter({ hasText: firstWording }).first().getByTestId("fz-item-who")).toHaveText("We settle it");
+    // The study point comes first in the questions and the email; the team's point is left out and counted
+    await page.getByTestId("fz-view-questions").click();
+    await expect(page.getByTestId("fz-question")).toHaveCount(1);
+    await expect(page.getByTestId("fz-question")).toContainText("About the study as a whole");
+    await expect(page.getByTestId("fz-q-team")).toContainText("1 open point we settle ourselves is not in this email");
+    const pointsDoc = (await page.getByTestId("fz-q-preview").getAttribute("srcdoc")) ?? "";
+    expect(pointsDoc).toContain("1. About the study as a whole");
+    expect(pointsDoc).toContain("Should patients treated in a clinical trial be left out?");
+    expect(pointsDoc).not.toContain("Which data cut");
+    // Settle both: the study point in its card (kept as a record), the item's point in its form
+    await page.getByTestId("fz-view-settle").click();
+    await page.getByTestId("fz-point-answer").fill("Customer: yes, leave them out");
+    await page.getByTestId("fz-point-save").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("Point settled.");
+    await expect(page.getByTestId("fz-point-settled")).toContainText("Customer: yes, leave them out");
+    const teamItem = page.getByTestId("fz-item").filter({ hasText: firstWording }).first();
+    await teamItem.getByLabel("How it was settled").fill("Latest data cut at each partner");
+    await teamItem.getByTestId("fz-item-save").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("Decision settled.");
+    await expect(page.getByTestId("fz-ready")).toContainText("The criteria are ready");
+    await page.getByTestId("fz-view-all").click();
+    await expect(page.locator(".fz-view-on")).toHaveText(/^All items/);
+
     // One AI-suggested code confirmed with its chip, saved with the item: "AI-suggested, manually confirmed"
     const withAi = page.locator('[data-testid="fz-item"][data-needs="1"]').filter({ has: page.getByTestId("fz-chip-check") }).first();
     await openItem(withAi);
@@ -266,7 +310,9 @@ test.describe("feasibility workflow", () => {
     await page.getByTestId("fz-step-overview").click();
     await expect(page.getByTestId("fz-status")).toHaveText("Criteria ready");
     await expect(page.getByTestId("fz-next")).toContainText("Search the public registries");
-    await expect(page.getByTestId("fz-log")).toContainText("read by AI");
+    // Recent activity shows the latest changes (the reading itself is further back by now)
+    await expect(page.getByTestId("fz-log")).toContainText("point added (About the study as a whole (asked of the customer)");
+    await expect(page.getByTestId("fz-log")).toContainText("point settled");
   });
 
   test("protocol PDF: extracted without AI, with sections to choose, pages on quotes and the protocol's own codes", async ({ page }) => {

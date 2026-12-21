@@ -19,7 +19,8 @@ const C = tokens.color;
 const FONT = tokens.font.sans.replace(/"/g, "'");
 
 /** The item's kind as the customer reads it. */
-export const QUESTION_KIND: Record<ItemKind, string> = {
+export const QUESTION_KIND: Record<ItemKind | "study", string> = {
+  study: "About the study as a whole",
   inclusion: "Inclusion criterion",
   exclusion: "Exclusion criterion",
   index: "Index event",
@@ -49,6 +50,9 @@ const intro = (n: number) =>
   `Thank you for sharing the protocol. To prepare the feasibility assessment, we need your answer on ${points(n)} the protocol leaves open. You can reply to this email and write your answer under each question.`;
 const studyLine = (i: QuestionsEmailInput) => (i.protocolRef.trim() ? `${i.title} (${i.protocolRef.trim()})` : i.title);
 
+/** "1. Exclusion criterion: Recent cardiovascular event", or "1. About the study as a whole". */
+const heading = (q: CustomerQuestion, n: number) => `${n + 1}. ${QUESTION_KIND[q.kind]}${q.wording ? `: ${q.wording}` : ""}`;
+
 export function questionsEmail(i: QuestionsEmailInput): QuestionsEmail {
   const subject = questionsSubject(i);
   const style = (size: number, color: string, extra = "") => `font-family:${FONT};font-size:${size}px;line-height:1.5;color:${color};${extra}`;
@@ -60,7 +64,7 @@ export function questionsEmail(i: QuestionsEmailInput): QuestionsEmail {
 
   const blocks = i.questions.map((q, n) =>
     [
-      p(bold(`${n + 1}. ${esc(QUESTION_KIND[q.kind])}: ${esc(q.wording)}`), "22px 0 6px 0"),
+      p(bold(esc(heading(q, n))), "22px 0 6px 0"),
       q.quote
         ? p(`${esc(`In the protocol${q.where ? ` (${q.where})` : ""}:`)}<br><em>“${esc(q.quote)}”</em>`, INDENT, style(14, C.muted))
         : "",
@@ -87,7 +91,7 @@ ${body}
 export function questionsText(i: QuestionsEmailInput): string {
   const out = [`Questions on your protocol: ${studyLine(i)}`, "", intro(i.questions.length), ""];
   i.questions.forEach((q, n) => {
-    out.push(`${n + 1}. ${QUESTION_KIND[q.kind]}: ${q.wording}`);
+    out.push(heading(q, n));
     if (q.quote) out.push(`   In the protocol${q.where ? ` (${q.where})` : ""}:`, `   "${q.quote}"`);
     out.push(`   Question: ${q.question}`);
     if (q.also) out.push(`   Also: ${q.also}`);

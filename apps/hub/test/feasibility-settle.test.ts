@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { StudyItem } from "../src/lib/feasibility-model";
 import { itemGaps, type CodeHelp } from "../src/lib/feasibility-guidance-model";
-import { attentionSummary, attentionText, codeKey, inView, customerQuestions, itemAttention, mainFields, nextToSettle } from "../src/lib/feasibility-settle-model";
+import { attentionSummary, attentionText, codeKey, inView, customerQuestions, itemAttention, mainFields, nextToSettle, teamPoints } from "../src/lib/feasibility-settle-model";
 
 const item = (over: Partial<StudyItem>): StudyItem => ({ id: "i1", order: 0, kind: "exclusion", arm: "", wording: "Recent cardiovascular event", domain: "condition", codes: [], values: {}, window: "", notes: "", quote: "had a recent cardiovascular event.", origin: "ai", decision: "", ...over });
 const help: CodeHelp[] = [{ domain: "condition", system: "ICD-10", what: "", find_title: "WHO ICD-10 browser", find_url: "https://icd.who.int/browse10/2019/en", example: "ICD-10: C34" }];
@@ -75,6 +75,21 @@ test("customer questions: open decisions in page order, with the protocol's word
   assert.deepEqual(qs.map((q) => q.itemId), ["x", "o"]);
   assert.equal(qs[0].also, ""); // the same question is not repeated
   assert.equal(qs[1].also, "Are cause-of-death records available?");
+});
+
+test("customer questions: study points first, then item decisions; points the team settles never go to the customer", () => {
+  const items = [
+    item({ id: "x", order: 2, decision: "Which events count?" }),
+    item({ id: "t", order: 3, decision: "Which look-back do we apply?", decisionFor: "team" }),
+  ];
+  const sq = (over: object) => ({ id: "q1", order: 1, question: "Should trial patients be left out?", askedOf: "customer" as const, answer: "", settledBy: "", settledOn: "", ...over });
+  const questions = [sq({ id: "q2", order: 2, question: "Which data cut?" }), sq({}), sq({ id: "q3", order: 3, askedOf: "team", question: "Internal: which partners first?" }), sq({ id: "q4", order: 4, answer: "Settled." })];
+  const qs = customerQuestions(items, {}, () => "", questions);
+  assert.deepEqual(qs.map((q) => q.questionId ?? q.itemId), ["q1", "q2", "x"]);
+  assert.equal(qs[0].kind, "study");
+  assert.equal(qs[0].wording, "");
+  assert.equal(teamPoints(items, questions), 2);
+  assert.equal(attentionText({ items: 1, settle: 1, look: 0, decide: 1, correct: 0, aiCodes: 0, complete: 0, clear: 1, total: 2 }, 2), "1 of 2 items clear · To settle (blocking): 2 points about the study, 1 decision");
 });
 
 test("code keys are system and upper-case code", () => {

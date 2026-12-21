@@ -8,7 +8,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { feasibilityGuidance, feasibilityTerms, loadStudy, logStudy, storedCodes, type Proposal, type StoredReading, type StoredSuggestion } from "@/lib/feasibility";
 import { checkSuggestion, type PlaybookItem } from "@/lib/feasibility-guidance-model";
-import { STUDY_TYPES, nextStepsFromRows, parseCodeLines, type StudyType } from "@/lib/feasibility-model";
+import { STUDY_TYPES, asAskedOf, nextStepsFromRows, parseCodeLines, type StudyType } from "@/lib/feasibility-model";
 import { freezeItems, packMetrics, parseCountCell, parsePasted, type Metric } from "@/lib/feasibility-partner-model";
 import { FIT_ITEMS, FIT_RATINGS, candidateFromInstitution, candidateFromRecord, type PublicSnapshot } from "@/lib/feasibility-public-model";
 import { runPublicSearch } from "@/lib/feasibility-public";
@@ -442,13 +442,16 @@ export async function saveItem(f: FormData) {
   // A quote is kept only when it is the protocol's own words.
   const quoteIn = str(f, "quote");
   const quote = quoteIn && findQuote(st.protocolText, quoteIn) ? quoteIn : (prior?.quote ?? "");
-  const data = { ...input.data, values: itemFields(f) as object, codes: codes as object, quote };
+  // Who settles the open decision (a form without the choice keeps what was stored).
+  const decisionFor = f.has("decisionFor") ? asAskedOf(str(f, "decisionFor")) : asAskedOf(prior?.decisionFor);
+  const data = { ...input.data, values: itemFields(f) as object, codes: codes as object, quote, decisionFor };
   // Settling: the answer clears the open decision and is kept, with who and when, in the notes.
   const answer = str(f, "answer").slice(0, 500);
   const settled = !!(prior?.decision && answer);
   if (settled) {
     const line = settleLine(by, prior!.decision, answer);
     data.decision = "";
+    data.decisionFor = "customer";
     data.notes = (data.notes ? `${data.notes}\n${line}` : line).slice(0, 2000);
   }
   if (prior) {
@@ -1049,4 +1052,71 @@ export async function savePartnerAssessment(f: FormData) {
   await logStudy(id, by, "partner assessment saved", verdict);
   revalidatePath(`/feasibility/${id}`);
   redirect(back(id, "partner-assessment", msg("Assessment saved.")));
+}
+
+// ---------- points to settle added by hand ----------
+
+const POINT_MAX = 500;
+const who = (a: string) => (a === "team" ? "we settle it ourselves" : "asked of the customer");
+
+/**
+ * Add a point to settle by hand: on one item (its open decision) or about the study as a whole. Either
+ * way it blocks the criteria until settled; "customer" points go into the questions for the customer and
+ * their email, "team" points never do.
+ */
+export async function addPoint(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const target = str(f, "target");
+  const point = str(f, "point").slice(0, POINT_MAX);
+  const askedOf = asAskedOf(str(f, "askedOf"));
+  const here = (q: string) => `${criteria(id, "settle", q)}#add-point`;
+  if (point.length < 3) redirect(here(err("Write the point to settle (3 characters or more).")));
+  if (!target) redirect(here(err("Choose what the point is about: the whole study or one item.")));
+  if (target === "study") {
+    const last = await db.feasibilityQuestion.findFirst({ where: { studyId: id }, orderBy: { order: "desc" }, select: { order: true } });
+    await db.feasibilityQuestion.create({ data: { studyId: id, order: (last?.order ?? 0) + 1, question: point, askedOf, createdBy: by } });
+    await logStudy(id, by, "point added", `About the study as a whole (${who(askedOf)}): ${point}`);
+  } else {
+    const it = await db.feasibilityItem.findFirst({ where: { id: target, studyId: id } });
+    if (!it) redirect(here(err("That item no longer exists.")));
+    if (it.decision.trim()) redirect(here(err(`"${it.wording}" already has an open point: ${it.decision}. Settle it first, or add this one to the whole study.`)));
+    await db.feasibilityItem.update({ where: { id: it.id }, data: { decision: point, decisionFor: askedOf } });
+    await logStudy(id, by, "point added", `${it.wording} (${who(askedOf)}): ${point}`);
+  }
+  revalidatePath(`/feasibility/${id}`);
+  redirect(here(msg(askedOf === "team" ? "Point added. It blocks the criteria until settled and stays off the customer's email." : "Point added. It blocks the criteria until settled and is in the questions for the customer.")));
+}
+
+/**
+ * A point about the study as a whole: settle it with the answer (kept with who and when), change who
+ * settles it, or delete it (only while open).
+ */
+export async function saveStudyPoint(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const q = await db.feasibilityQuestion.findFirst({ where: { id: str(f, "questionId"), studyId: id } });
+  const here = (m: string) => `${criteria(id, str(f, "view"), m)}#study-points`;
+  if (!q) redirect(here(err("That point no longer exists.")));
+  const op = str(f, "op");
+  if (op === "delete") {
+    if (q.answer) redirect(here(err("A settled point is kept as a record.")));
+    await db.feasibilityQuestion.delete({ where: { id: q.id } });
+    await logStudy(id, by, "point deleted", q.question);
+    revalidatePath(`/feasibility/${id}`);
+    redirect(here(msg("Point deleted.")));
+  }
+  const askedOf = asAskedOf(str(f, "askedOf") || q.askedOf);
+  const answer = str(f, "answer").slice(0, POINT_MAX);
+  if (answer) {
+    await db.feasibilityQuestion.update({ where: { id: q.id }, data: { answer, askedOf, settledBy: by, settledAt: new Date() } });
+    await logStudy(id, by, "point settled", `${q.question}: ${answer}`);
+  } else {
+    await db.feasibilityQuestion.update({ where: { id: q.id }, data: { askedOf } });
+    if (askedOf !== q.askedOf) await logStudy(id, by, "point changed", `${q.question} (${who(askedOf)})`);
+  }
+  revalidatePath(`/feasibility/${id}`);
+  redirect(here(msg(answer ? "Point settled." : "Point saved.")));
 }

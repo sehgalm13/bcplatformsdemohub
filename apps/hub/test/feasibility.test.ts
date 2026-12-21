@@ -154,6 +154,17 @@ test("ready check: what each study type needs, open decisions and code problems 
   assert.ok(readyIssues({ ...base, studyTypes: [], items }).some((i) => i.text.includes("Choose the study type")));
 });
 
+test("ready check: an open point about the study as a whole blocks until it has an answer, whoever settles it", () => {
+  const types = terms.study_types as never;
+  const items = [st({ domain: "condition", wording: "NSCLC", codes: [{ system: "ICD-10", code: "C34", origin: "checked" }] })];
+  const base = { types, biomarkerWords: terms.biomarker_words, pendingProposals: 0, uncovered: 0, studyTypes: ["descriptive"], items };
+  const q = (over: object) => ({ id: "q1", order: 1, question: "Should trial patients be left out?", askedOf: "customer" as const, answer: "", settledBy: "", settledOn: "", ...over });
+  const open = readyIssues({ ...base, questions: [q({}), q({ id: "q2", askedOf: "team", question: "Which data cut?" })] }).filter((i) => i.level === "blocker" && i.questionId);
+  assert.deepEqual(open.map((i) => i.questionId), ["q1", "q2"]);
+  assert.match(open[0].text, /study as a whole: Should trial patients be left out\?/);
+  assert.deepEqual(readyIssues({ ...base, questions: [q({ answer: "Yes, left out." })] }).filter((i) => i.questionId), []);
+});
+
 test("each item maps to what public metadata can check, or to nothing", () => {
   const w = terms.biomarker_words;
   assert.equal(itemFacet(st({ domain: "condition" }), w), "condition");

@@ -5,6 +5,8 @@ import { db } from "./db";
 import {
   nextStep,
   readyIssues,
+  asAskedOf,
+  type StudyQuestion,
   type Issue,
   type NextStep,
   type StudyItem,
@@ -94,8 +96,9 @@ export function toStudyItem(i: {
   quote: string;
   origin: string;
   decision: string;
+  decisionFor?: string;
 }): StudyItem {
-  return { ...i, kind: i.kind as StudyItem["kind"], domain: i.domain as StudyItem["domain"], codes: storedCodes(i.codes), values: (i.values ?? {}) as StudyItem["values"], origin: i.origin as StudyItem["origin"] };
+  return { ...i, kind: i.kind as StudyItem["kind"], domain: i.domain as StudyItem["domain"], codes: storedCodes(i.codes), values: (i.values ?? {}) as StudyItem["values"], origin: i.origin as StudyItem["origin"], decisionFor: asAskedOf(i.decisionFor) };
 }
 
 /**
@@ -127,6 +130,7 @@ export async function loadStudy(id: string) {
     include: {
       account: { select: { id: true, name: true } },
       items: { orderBy: { order: "asc" } },
+      questions: { orderBy: { order: "asc" } },
       _count: { select: { runs: true, candidates: true, reports: true, packs: true } },
       partners: { select: { status: true } },
       reports: { select: { kind: true } },
@@ -135,6 +139,7 @@ export async function loadStudy(id: string) {
   if (!s) return null;
   await reflowOldPdfText(s);
   const items = s.items.map(toStudyItem);
+  const questions: StudyQuestion[] = s.questions.map((q) => ({ id: q.id, order: q.order, question: q.question, askedOf: asAskedOf(q.askedOf), answer: q.answer, settledBy: q.settledBy, settledOn: q.settledAt ? q.settledAt.toISOString().slice(0, 10) : "" }));
   const stored = (s.reading ?? null) as StoredReading | null;
   const reading = stored ? { ...stored, proposals: stored.proposals.map((p) => ({ ...p, codes: storedCodes(p.codes) })) } : null;
   const pending = reading?.proposals.filter((p) => p.status === "pending") ?? [];
@@ -153,6 +158,7 @@ export async function loadStudy(id: string) {
     biomarkerWords: t.biomarker_words,
     pendingProposals: pending.length,
     uncovered: uncovered.length,
+    questions,
   });
   const blockers = issues.filter((i) => i.level === "blocker" && !i.text.startsWith("Choose the study type") && !i.text.includes("from the protocol reading") && !i.text.startsWith("No criteria yet")).length;
   const next: NextStep = nextStep({
@@ -173,6 +179,6 @@ export async function loadStudy(id: string) {
   });
   const suggestions: Record<string, StoredSuggestion> = {};
   for (const i of s.items) if (i.suggestion) suggestions[i.id] = i.suggestion as unknown as StoredSuggestion;
-  return { study: s, items, reading, pending, uncovered, issues, next, suggestions, layout };
+  return { study: s, items, questions, reading, pending, uncovered, issues, next, suggestions, layout };
 }
 export type LoadedStudy = NonNullable<Awaited<ReturnType<typeof loadStudy>>>;

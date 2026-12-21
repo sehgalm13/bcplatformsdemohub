@@ -377,6 +377,8 @@ model FeasibilityStudy {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   items        FeasibilityItem[]
+  /// Points to settle about the study as a whole (not about one item), added by hand
+  questions    FeasibilityQuestion[]
   runs         FeasibilityPublicRun[]
   candidates   FeasibilityCandidate[]
   packs        FeasibilityPack[]
@@ -408,12 +410,32 @@ model FeasibilityItem {
   origin    String   @default("manual")
   /// A decision the protocol leaves open (from the AI reading), until the consultant clears it
   decision  String   @default("")
+  /// Who settles the open decision: "customer" (in the questions for the customer and their email) or "team" (blocks, never in the email)
+  decisionFor String @default("customer")
   /// Claude's last suggestions for settling this item's open point (AI-suggested, check): options, codes,
   /// a question for the customer, reference ids from content/feasibility/guidance.yaml, model and tokens
   suggestion Json?
   confirmedBy String
   confirmedAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+/// A point to settle about the study as a whole, added by hand. Open until answered; it blocks the
+/// criteria like an item's open decision. "customer" points go into the questions for the customer.
+model FeasibilityQuestion {
+  id        String   @id @default(cuid())
+  studyId   String
+  study     FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  order     Int
+  question  String
+  /// "customer" or "team"
+  askedOf   String   @default("customer")
+  /// The answer; "" while open
+  answer    String   @default("")
+  settledBy String   @default("")
+  settledAt DateTime?
+  createdBy String
+  createdAt DateTime @default(now())
 }
 
 /// One run of the public search (Version 1): the search and a compact, dated copy of what was found.

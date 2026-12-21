@@ -51,3 +51,11 @@ test("the Outlook draft carries both versions", () => {
   assert.match(eml, /Content-Type: text\/plain; charset=utf-8/);
   assert.match(eml, /Content-Type: text\/html; charset=utf-8/);
 });
+
+test("a point about the study as a whole is headed as such, without a wording or protocol quote", () => {
+  const study: CustomerQuestion = { itemId: "", questionId: "q1", kind: "study", wording: "", quote: "", where: "", question: "Should patients treated in a trial be left out?", also: "" };
+  const e = questionsEmail({ ...input, questions: [study, ...questions] });
+  assert.match(e.html, /<strong>1\. About the study as a whole<\/strong>/);
+  assert.match(e.text, /1\. About the study as a whole\n {3}Question: Should patients treated in a trial be left out\?/);
+  assert.match(e.html, /<strong>2\. Exclusion criterion: Recent cardiovascular event<\/strong>/);
+});
