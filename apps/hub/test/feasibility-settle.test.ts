@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { StudyItem } from "../src/lib/feasibility-model";
 import { itemGaps, type CodeHelp } from "../src/lib/feasibility-guidance-model";
-import { attentionSummary, attentionText, codeKey, customerQuestions, itemAttention, mainFields, nextToSettle, questionsText } from "../src/lib/feasibility-settle-model";
+import { attentionSummary, attentionText, codeKey, inView, customerQuestions, itemAttention, mainFields, nextToSettle, questionsText } from "../src/lib/feasibility-settle-model";
 
 const item = (over: Partial<StudyItem>): StudyItem => ({ id: "i1", order: 0, kind: "exclusion", arm: "", wording: "Recent cardiovascular event", domain: "condition", codes: [], values: {}, window: "", notes: "", quote: "had a recent cardiovascular event.", origin: "ai", decision: "", ...over });
 const help: CodeHelp[] = [{ domain: "condition", system: "ICD-10", what: "", find_title: "WHO ICD-10 browser", find_url: "https://icd.who.int/browse10/2019/en", example: "ICD-10: C34" }];
@@ -28,9 +28,16 @@ test("attention summary counts decisions, AI codes (not items) and items to comp
   const a = item({ decision: "Which?", codes: [{ system: "ICD-10", code: "I21", origin: "ai" }, { system: "ICD-10", code: "I63", origin: "ai" }] });
   const b = item({ id: "i2", kind: "inclusion", wording: "Advanced disease", quote: "" });
   const c = item({ id: "i3", codes: [{ system: "ICD-10", code: "I50", origin: "team" }], window: "any time before" });
-  const s = attentionSummary([a, b, c].map((it) => ({ item: it, attention: itemAttention(it, itemGaps(it, help)) })));
-  assert.deepEqual(s, { items: 2, decide: 1, correct: 0, aiCodes: 2, complete: 1 });
-  assert.equal(attentionText(s), "1 decision to settle · 2 AI-suggested codes to check · 1 item to complete");
+  const atts = [a, b, c].map((it) => ({ item: it, attention: itemAttention(it, itemGaps(it, help)) }));
+  const s = attentionSummary(atts);
+  // "To settle" counts only what blocks; "Worth a look" the rest, so the two add up to the items needing anything.
+  assert.deepEqual(s, { items: 2, settle: 1, look: 1, decide: 1, correct: 0, aiCodes: 2, complete: 1 });
+  assert.equal(attentionText(s), "To settle (blocking): 1 decision · Worth a look (not blocking): 2 AI-suggested codes to check, 1 item to complete");
+  assert.deepEqual(atts.map(({ attention }) => [inView(attention, "settle"), inView(attention, "look"), inView(attention, "")]), [
+    [true, false, true],
+    [false, true, true],
+    [false, false, true],
+  ]);
 });
 
 test("form fields by kind: what each item shows first; a field with a value is never hidden", () => {

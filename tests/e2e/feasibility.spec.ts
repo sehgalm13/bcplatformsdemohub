@@ -148,13 +148,20 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-group-exclusion").getByTestId("fz-kind-help")).toContainText("removed");
     await expect(page.getByTestId("fz-code-look").first()).toHaveAttribute("href", "https://icd.who.int/browse10/2019/en#/C34");
 
-    // What still needs something: a progress line, and a view with only those items
-    await expect(page.getByTestId("fz-progress")).toContainText("1 decision to settle");
+    // What still needs something: what blocks ("To settle") apart from what does not ("Worth a look"), the counts agreeing with the ready card
+    await expect(page.getByTestId("fz-progress")).toContainText("To settle (blocking): 1 decision");
+    await expect(page.getByTestId("fz-progress")).toContainText("Worth a look (not blocking):");
     await expect(page.getByTestId("fz-progress")).toContainText("AI-suggested codes to check");
-    await page.getByTestId("fz-view-attention").click();
-    const needing = await page.locator('[data-testid="fz-item"][data-needs="1"]').count();
-    await expect(page.getByTestId("fz-item")).toHaveCount(needing);
-    expect(needing).toBeLessThan(11);
+    await expect(page.getByTestId("fz-ready")).toContainText("Not ready yet: 1 thing to settle");
+    await expect(page.getByTestId("fz-view-settle")).toHaveText("To settle (1)");
+    await page.getByTestId("fz-view-settle").click();
+    await expect(page.getByTestId("fz-item")).toHaveCount(1);
+    await page.getByTestId("fz-view-look").click();
+    await expect(page.getByTestId("fz-look-intro")).toBeVisible();
+    const looking = await page.getByTestId("fz-item").count();
+    expect(looking).toBeGreaterThan(0);
+    await expect(page.locator('[data-testid="fz-item"][data-needs="0"]')).toHaveCount(0);
+    await expect(page.getByTestId("fz-ready")).toHaveCount(0);
     // The open decision as a question for the customer, with the protocol's own words
     await page.getByTestId("fz-view-questions").click();
     await expect(page.getByTestId("fz-question")).toHaveCount(1);
@@ -162,14 +169,26 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-question")).toContainText("Question:");
     await expect(page.getByTestId("fz-q-actions")).toBeVisible();
 
-    // Settle the decision in the item's own form; how it was settled goes to the notes; then the next item
-    await page.getByTestId("fz-view-attention").click();
+    // Settle the decision in the item's own form; how it was settled goes to the notes; nothing else blocks
+    await page.getByTestId("fz-view-settle").click();
     const trial = page.getByTestId("fz-item").filter({ hasText: "In an interventional trial" });
     await trial.getByLabel("How it was settled").fill("Customer: use the trial registry flag");
-    await trial.getByTestId("fz-item-save-next").click();
-    await expect(page.getByTestId("fz-msg")).toHaveText("Decision settled. Now the next item to settle.");
-    await expect(page).toHaveURL(/view=attention.*#item-/);
+    // The only blocking item: no "Save and next" (nothing next in this view)
+    await expect(trial.getByTestId("fz-item-save-next")).toHaveCount(0);
+    await trial.getByTestId("fz-item-save").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("Decision settled.");
+    await expect(page).toHaveURL(/view=settle/);
     await expect(page.getByTestId("fz-ready")).toContainText("The criteria are ready");
+    await expect(page.getByTestId("fz-all-settled")).toContainText("still worth a look");
+    // In "Worth a look", Save and next goes to the next non-blocking item
+    await page.getByTestId("fz-view-look").click();
+    await expect(page.getByTestId("fz-look-intro")).toBeVisible();
+    if (looking > 1) {
+      await openItem(page.getByTestId("fz-item").first());
+      await page.getByTestId("fz-item").first().getByTestId("fz-item-save-next").click();
+      await expect(page.getByTestId("fz-msg")).toHaveText("Item saved. Now the next item worth a look.");
+      await expect(page).toHaveURL(/view=look.*#item-/);
+    }
     await page.getByTestId("fz-view-all").click();
     await expect(page.getByTestId("fz-item").filter({ hasText: "In an interventional trial" })).toContainText("Customer: use the trial registry flag");
     await expect(page.getByTestId("fz-item").filter({ hasText: "In an interventional trial" })).toHaveAttribute("data-needs", "0");

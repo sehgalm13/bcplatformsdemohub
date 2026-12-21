@@ -42,8 +42,12 @@ export function itemAttention(it: Pick<StudyItem, "decision" | "codes">, gaps: G
 }
 
 export interface AttentionSummary {
-  /** Items needing anything */
+  /** Items needing anything (= settle + look) */
   items: number;
+  /** Items that block the criteria (an open decision or a wrong code): "To settle" */
+  settle: number;
+  /** Items that need something but do not block: "Worth a look" */
+  look: number;
   decide: number;
   correct: number;
   /** AI-suggested codes (not items) still to check */
@@ -51,11 +55,20 @@ export interface AttentionSummary {
   complete: number;
 }
 
+/** Which items a Criteria view lists: "settle" those that block, "look" those that need something but do not block. */
+export function inView(a: Attention, view: string): boolean {
+  if (view === "settle") return a.blocking;
+  if (view === "look") return a.reasons.length > 0 && !a.blocking;
+  return true;
+}
+
 export function attentionSummary(entries: { item: Pick<StudyItem, "codes">; attention: Attention }[]): AttentionSummary {
-  const s: AttentionSummary = { items: 0, decide: 0, correct: 0, aiCodes: 0, complete: 0 };
+  const s: AttentionSummary = { items: 0, settle: 0, look: 0, decide: 0, correct: 0, aiCodes: 0, complete: 0 };
   for (const { item, attention: a } of entries) {
     if (!a.reasons.length) continue;
     s.items++;
+    if (a.blocking) s.settle++;
+    else s.look++;
     if (a.reasons.includes("decision")) s.decide++;
     if (a.reasons.includes("code-problem")) s.correct++;
     if (a.reasons.includes("gap")) s.complete++;
@@ -64,13 +77,20 @@ export function attentionSummary(entries: { item: Pick<StudyItem, "codes">; atte
   return s;
 }
 
-/** The summary as one plain sentence, e.g. "3 decisions · 10 AI-suggested codes to check · 4 items to complete". */
+/**
+ * The summary in plain words, what blocks first:
+ * "To settle (blocking): 3 decisions · Worth a look (not blocking): 10 AI-suggested codes to check, 4 items to complete".
+ */
 export function attentionText(s: AttentionSummary): string {
+  const block: string[] = [];
+  if (s.decide) block.push(`${s.decide} decision${s.decide === 1 ? "" : "s"}`);
+  if (s.correct) block.push(`${s.correct} code${s.correct === 1 ? "" : "s"} to correct`);
+  const look: string[] = [];
+  if (s.aiCodes) look.push(`${s.aiCodes} AI-suggested code${s.aiCodes === 1 ? "" : "s"} to check`);
+  if (s.complete) look.push(`${s.complete} item${s.complete === 1 ? "" : "s"} to complete`);
   const parts: string[] = [];
-  if (s.decide) parts.push(`${s.decide} decision${s.decide === 1 ? "" : "s"} to settle`);
-  if (s.correct) parts.push(`${s.correct} code${s.correct === 1 ? "" : "s"} to correct`);
-  if (s.aiCodes) parts.push(`${s.aiCodes} AI-suggested code${s.aiCodes === 1 ? "" : "s"} to check`);
-  if (s.complete) parts.push(`${s.complete} item${s.complete === 1 ? "" : "s"} to complete`);
+  if (block.length) parts.push(`To settle (blocking): ${block.join(", ")}`);
+  if (look.length) parts.push(`Worth a look (not blocking): ${look.join(", ")}`);
   return parts.join(" · ");
 }
 

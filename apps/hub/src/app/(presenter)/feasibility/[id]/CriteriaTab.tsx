@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { feasibilityGuidance, teamConditions, type LoadedStudy } from "@/lib/feasibility";
 import { codeHelpFor, codeSuggestions, itemGaps, needFixes, playbookFor, type CodeHelp, type Gap, type GapField } from "@/lib/feasibility-guidance-model";
-import { attentionSummary, attentionText, customerQuestions, itemAttention, mainFields, nextToSettle, questionsText, type Attention, type FormField } from "@/lib/feasibility-settle-model";
+import { attentionSummary, attentionText, customerQuestions, inView, itemAttention, mainFields, nextToSettle, questionsText, type Attention, type FormField } from "@/lib/feasibility-settle-model";
 import { CodeEditor, type EditorCode } from "@/components/feasibility/CodeEditor";
 import { KeepDraft } from "@/components/feasibility/KeepDraft";
 import { QuestionsActions } from "@/components/feasibility/QuestionsActions";
@@ -14,7 +14,7 @@ import { confirmCodeList, deleteItem, moveItem, saveItem } from "../actions";
 import { AiBlock, CodeSuggestions, FixForms, GapChips, SettleSuggestions } from "./SettleHelp";
 import { FocusField } from "./FocusField";
 
-export type CriteriaView = "" | "attention" | "codes" | "questions";
+export type CriteriaView = "" | "settle" | "look" | "codes" | "questions";
 const ALL_FIELDS = new Set<FormField>(["domain", "codes", "window", "ages", "duration", "period", "arm"]);
 
 interface FormProps {
@@ -262,7 +262,9 @@ function CodeChips({ item, text, layout }: { item: StudyItem; text: string; layo
 export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus, aiOn, view: viewIn }: { l: LoadedStudy; biomarkerWords: string[]; readonly: boolean; prefill?: string; edit?: string; focus?: string; aiOn: boolean; view?: string }) {
   const s = l.study;
   const layout = l.layout;
-  const view: CriteriaView = viewIn === "attention" || viewIn === "codes" || viewIn === "questions" ? viewIn : "";
+  // "attention" was the earlier name of "settle" (kept so older links still work).
+  const view: CriteriaView = viewIn === "attention" ? "settle" : viewIn === "settle" || viewIn === "look" || viewIn === "codes" || viewIn === "questions" ? viewIn : "";
+  const listed = view === "" || view === "settle" || view === "look";
   const folded = layout ? foldWithMap(s.protocolText) : null;
   /** Page and section of an item's quote in an extracted PDF ("p. 3 · 5.1 Inclusion criteria"). */
   const quoteWhere = (quote: string) => {
@@ -274,14 +276,19 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
   const team = teamConditions();
   const ai = { allowed: s.aiAllowed, on: aiOn };
   const blockers = l.issues.filter((i) => i.level === "blocker");
-  const checks = l.issues.filter((i) => i.level === "check");
+  // Checks on items are counted in "Worth a look" (same rules as the item labels); the others (e.g. protocol sentences no item covers) are listed.
+  const otherChecks = l.issues.filter((i) => i.level === "check" && !i.itemId);
 
   // Page order (kind, then attrition order) and what each item still needs.
   const ordered = KIND_ORDER.flatMap((k) => l.items.filter((i) => i.kind === k));
   const gapsOf = new Map(ordered.map((it) => [it.id, itemGaps(it, guidance.code_help)]));
   const attOf = new Map(ordered.map((it) => [it.id, itemAttention(it, gapsOf.get(it.id)!)]));
   const summary = attentionSummary(ordered.map((item) => ({ item, attention: attOf.get(item.id)! })));
-  const order = ordered.map((it) => ({ id: it.id, needs: attOf.get(it.id)!.reasons.length > 0 }));
+  // "Save and next" stays within the view: the next blocking item in "To settle", the next non-blocking one in "Worth a look".
+  const order = ordered.map((it) => {
+    const a = attOf.get(it.id)!;
+    return { id: it.id, needs: a.reasons.length > 0 && inView(a, view) };
+  });
   const also: Record<string, string> = {};
   for (const [id, sg] of Object.entries(l.suggestions)) if (sg.askCustomer) also[id] = sg.askCustomer;
   const questions = customerQuestions(l.items, also, quoteWhere);
@@ -290,14 +297,15 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
 
   const views: [CriteriaView, string, number | null][] = [
     ["", "All items", l.items.length],
-    ["attention", "To settle", summary.items],
+    ["settle", "To settle", summary.settle],
+    ["look", "Worth a look", summary.look],
     ["codes", "AI codes to check", summary.aiCodes],
     ["questions", "Questions for the customer", questions.length],
   ];
 
   return (
     <>
-      {(view === "" || view === "attention") && (
+      {(view === "" || view === "settle") && (
         <section className={`card fz-ready ${blockers.length ? "" : "fz-ready-ok"}`} data-testid="fz-ready">
           <h2>{blockers.length ? `Not ready yet: ${blockers.length} thing${blockers.length === 1 ? "" : "s"} to settle` : "The criteria are ready"}</h2>
           {blockers.length > 0 && (
@@ -321,17 +329,24 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
               ))}
             </ul>
           )}
-          {checks.length > 0 && (
-            <details data-testid="fz-checks">
-              <summary className="small">
-                {checks.length} thing{checks.length === 1 ? "" : "s"} worth a look (not blocking)
-              </summary>
-              <ul className="fz-issues fz-issues-check">
-                {checks.map((i, n) => (
-                  <li key={n}>{i.itemId ? <a href={`#item-${i.itemId}`}>{i.text}</a> : i.text}</li>
-                ))}
-              </ul>
-            </details>
+          {(summary.look > 0 || otherChecks.length > 0) && (
+            <div className="fz-ready-look" data-testid="fz-checks">
+              {summary.look > 0 && (
+                <p className="small">
+                  Not blocking: {summary.look} item{summary.look === 1 ? " is" : "s are"} worth a look (AI-suggested codes to check, fields to complete).{" "}
+                  <Link href={viewHref("look")} data-testid="fz-checks-look">
+                    Show them
+                  </Link>
+                </p>
+              )}
+              {otherChecks.length > 0 && (
+                <ul className="fz-issues fz-issues-check">
+                  {otherChecks.map((i, n) => (
+                    <li key={n}>{/Protocol tab/.test(i.text) ? <Link href={`/feasibility/${s.id}?tab=protocol`}>{i.text}</Link> : i.text}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
           <p className="small muted">
             <T>{"The order of inclusion and exclusion items is the attrition order partners count in (Version 2). Each item says whether public catalogue metadata can check it (Version 1)."}</T>
@@ -353,7 +368,7 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
             ),
           )}
           <span className="small muted fz-progress" data-testid="fz-progress">
-            {summary.items ? attentionText(summary) : "Nothing left to settle."}
+            {summary.items ? attentionText(summary) : "Nothing left to settle or look at."}
           </span>
         </nav>
       )}
@@ -361,10 +376,16 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
       {view === "codes" && <CodesToCheck studyId={s.id} items={ordered} readonly={readonly} viewHref={viewHref} />}
       {view === "questions" && <CustomerQuestionsView title={s.title} questions={questions} viewHref={viewHref} />}
 
-      {(view === "" || view === "attention") &&
+      {view === "look" && summary.look > 0 && (
+        <p className="small muted" data-testid="fz-look-intro">
+          These do not block the criteria. Check the AI-suggested codes and fill what is missing when you can; the customer report waits only for the AI codes to be checked.
+        </p>
+      )}
+
+      {listed &&
         KIND_ORDER.map((kind) => {
           const all = l.items.filter((i) => i.kind === kind);
-          const items = view === "attention" ? all.filter((i) => attOf.get(i.id)!.reasons.length) : all;
+          const items = all.filter((i) => inView(attOf.get(i.id)!, view));
           if (!items.length) return null;
           return (
             <section key={kind} className="card fz-group" data-testid={`fz-group-${kind}`}>
@@ -489,9 +510,21 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
           );
         })}
 
-      {view === "attention" && !summary.items && l.items.length > 0 && (
+      {view === "settle" && !summary.settle && l.items.length > 0 && (
         <p className="card" data-testid="fz-all-settled">
-          Nothing left to settle. <Link href={viewHref("")}>See all items</Link>.
+          Nothing blocks the criteria.{" "}
+          {summary.look > 0 ? (
+            <>
+              {summary.look} item{summary.look === 1 ? " is" : "s are"} still <Link href={viewHref("look")}>worth a look</Link>.
+            </>
+          ) : (
+            <Link href={viewHref("")}>See all items</Link>
+          )}
+        </p>
+      )}
+      {view === "look" && !summary.look && l.items.length > 0 && (
+        <p className="card" data-testid="fz-all-looked">
+          Nothing else to look at. <Link href={viewHref("")}>See all items</Link>.
         </p>
       )}
 
@@ -501,7 +534,7 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
         </p>
       )}
 
-      {!readonly && (view === "" || view === "attention") && (
+      {!readonly && (view === "" || view === "settle") && (
         <section className="card" id="add" data-testid="fz-add">
           <h2>Add an item</h2>
           {prefill && <p className="small muted">From the protocol: “{prefill}”. Shorten the wording; the protocol&apos;s words are kept as its quote.</p>}
@@ -596,7 +629,7 @@ function CustomerQuestionsView({ title, questions, viewHref }: { title: string; 
               <strong>
                 {KIND_LABEL[q.kind]}: {q.wording}
               </strong>{" "}
-              <a className="small no-print" href={`${viewHref("attention")}#item-${q.itemId}`}>
+              <a className="small no-print" href={`${viewHref("settle")}#item-${q.itemId}`}>
                 write the decision
               </a>
             </p>

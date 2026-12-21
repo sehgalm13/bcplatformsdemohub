@@ -404,8 +404,8 @@ function itemFields(f: FormData) {
   return values;
 }
 
-const VIEWS = ["attention", "codes", "questions"] as const;
-/** The Criteria page with its view kept (`view=attention` etc.). */
+const VIEWS = ["settle", "look", "codes", "questions"] as const;
+/** The Criteria page with its view kept (`view=settle` etc.). */
 const criteria = (id: string, view: string, q: string) => back(id, "criteria", `${(VIEWS as readonly string[]).includes(view) ? `view=${view}&` : ""}${q}`);
 
 /**
@@ -458,9 +458,12 @@ export async function saveItem(f: FormData) {
   revalidatePath(`/feasibility/${id}`);
   const nChecked = priorCodes.filter((p) => p.origin === "ai" && codes.some((c) => c.system === p.system && c.code === p.code && c.origin === "user")).length;
   const m = !prior ? "Item added." : `${settled ? "Decision settled." : "Item saved."}${nChecked ? ` ${nChecked} code${nChecked === 1 ? "" : "s"} marked as checked.` : ""}`;
-  const next = str(f, "go") === "next" ? str(f, "next") : "";
-  if (next) redirect(`${criteria(id, view, `edit=${encodeURIComponent(next)}&${msg(`${m} Now the next item to settle.`)}`)}#item-${next}`);
-  redirect(prior ? here(msg(m)) : `${criteria(id, view, msg(m))}#add`);
+  const goNext = str(f, "go") === "next";
+  const next = goNext ? str(f, "next") : "";
+  if (next) redirect(`${criteria(id, view, `edit=${encodeURIComponent(next)}&${msg(`${m} Now the next item ${view === "look" ? "worth a look" : "to settle"}.`)}`)}#item-${next}`);
+  // "Save and next" with nothing left in the view says so (the view's own empty state shows below).
+  const done = goNext ? ` ${view === "settle" ? "Nothing else blocks the criteria." : view === "look" ? "Nothing else to look at." : "Nothing else to settle or look at."}` : "";
+  redirect(prior ? (goNext ? criteria(id, view, msg(m + done)) : here(msg(m))) : `${criteria(id, view, msg(m))}#add`);
 }
 
 /** Mark AI-suggested codes as checked from the study's list of them ("<itemId>|<system>|<code>" per ticked box). */
