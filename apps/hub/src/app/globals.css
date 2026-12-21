@@ -2391,9 +2391,9 @@ main :where(p, li, dd, blockquote, figcaption) { max-width: 140ch; }
 .fz-item-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 4px; }
 .fz-item-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
 .fz-status { display: inline-block; font-size: 0.75em; font-weight: 650; white-space: nowrap; padding: 2px 9px; border-radius: var(--bc-radius-pill); border: 1px solid; }
-.fz-status-block { background: var(--bc-color-roadmap); border-color: var(--bc-color-roadmap); color: var(--bc-color-paper); }
-.fz-status-look { color: var(--bc-color-roadmap); border-color: color-mix(in srgb, var(--bc-color-roadmap) 45%, var(--bc-color-paper)); background: color-mix(in srgb, var(--bc-color-roadmap) 7%, var(--bc-color-paper)); }
-.fz-status-clear { color: var(--bc-color-ok); border-color: color-mix(in srgb, var(--bc-color-ok) 45%, var(--bc-color-paper)); background: color-mix(in srgb, var(--bc-color-ok) 8%, var(--bc-color-paper)); }
+.fz-status.fz-status-block { background: var(--bc-color-roadmap); border-color: var(--bc-color-roadmap); color: var(--bc-color-paper); }
+.fz-status.fz-status-look { color: var(--bc-color-roadmap); border-color: color-mix(in srgb, var(--bc-color-roadmap) 45%, var(--bc-color-paper)); background: color-mix(in srgb, var(--bc-color-roadmap) 7%, var(--bc-color-paper)); }
+.fz-status.fz-status-clear { color: var(--bc-color-ok); border-color: color-mix(in srgb, var(--bc-color-ok) 45%, var(--bc-color-paper)); background: color-mix(in srgb, var(--bc-color-ok) 8%, var(--bc-color-paper)); }
 .fz-move { display: flex; flex-direction: column; gap: 4px; }
 .fz-move button { padding: 2px 10px; }
 .fz-edit { margin-top: 8px; }
@@ -2628,5 +2628,6 @@ a.fz-att { text-decoration: none; } a.fz-att:hover, a.fz-att:focus-visible { bac
 .fz-add-point-link:hover, .fz-add-point-link:focus-visible { color: var(--bc-color-brand); }
 .fz-asked { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; min-width: 0; }
 .fz-asked legend { padding: 0; margin-bottom: 2px; font-weight: 600; float: left; width: 100%; }
-.fz-asked .fz-check { font-weight: 400; }
+.fz-form .fz-asked label.fz-check, .fz-asked label.fz-check { display: inline-flex; align-items: baseline; gap: 6px; font-weight: 400; }
+.fz-asked input[type="radio"] { width: auto; margin: 0; flex: none; }
 #add-point .fz-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
