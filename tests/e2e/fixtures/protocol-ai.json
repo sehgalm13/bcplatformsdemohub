@@ -1,321 +1,347 @@
 {
- "protocol": "Study title: Real-world outcomes of first-line treatment in EGFR-mutated advanced non-small cell lung cancer (fictional protocol for tests)\nDesign: a retrospective cohort study comparing two first-line treatment groups.\nInclusion criteria:\n1. Adults aged 18 years or older at diagnosis of non-small cell lung cancer, stage IIIB or IV.\n2. EGFR mutation detected in tumour tissue or plasma.\n3. At least 6 months of follow-up after the index date, unless the patient died earlier.\nExclusion criteria:\n1. Any other primary malignancy within 5 years before the index date.\n2. Participation in an interventional clinical trial during first-line treatment.\nIndex date: the start of first-line systemic treatment.\nArms: patients starting a third-generation EGFR inhibitor, and patients starting a first- or second-generation EGFR inhibitor.\nOutcome: overall survival, from the index date to death from any cause.\nCovariates: age, sex, stage at diagnosis, ECOG performance status and brain metastases at baseline.\nStudy period: patients diagnosed between 2016 and 2023 in Germany, France and Finland.",
- "sections": {
-  "text": "Study title: Real-world outcomes of first-line treatment in EGFR-mutated advanced non-small cell lung cancer (fictional protocol for tests)\nDesign: a retrospective cohort study comparing two first-line treatment groups.\nInclusion criteria:\n1. Adults aged 18 years or older at diagnosis of non-small cell lung cancer, stage IIIB or IV.\n2. EGFR mutation detected in tumour tissue or plasma.\n3. At least 6 months of follow-up after the index date, unless the patient died earlier.\nExclusion criteria:\n1. Any other primary malignancy within 5 years before the index date.\n2. Participation in an interventional clinical trial during first-line treatment.\nIndex date: the start of first-line systemic treatment.\nArms: patients starting a third-generation EGFR inhibitor, and patients starting a first- or second-generation EGFR inhibitor.\nOutcome: overall survival, from the index date to death from any cause.\nCovariates: age, sex, stage at diagnosis, ECOG performance status and brain metastases at baseline.\nStudy period: patients diagnosed between 2016 and 2023 in Germany, France and Finland.",
-  "pages": [
-   {
-    "page": 1,
-    "text": "Study title: Real-world outcomes of first-line treatment in EGFR-mutated advanced non-small cell lung cancer (fictional protocol for tests)\nDesign: a retrospective cohort study comparing two first-line treatment groups.\nInclusion criteria:\n1. Adults aged 18 years or older at diagnosis of non-small cell lung cancer, stage IIIB or IV.\n2. EGFR mutation detected in tumour tissue or plasma.\n3. At least 6 months of follow-up after the index date, unless the patient died earlier.\nExclusion criteria:\n1. Any other primary malignancy within 5 years before the index date.\n2. Participation in an interventional clinical trial during first-line treatment.\nIndex date: the start of first-line systemic treatment.\nArms: patients starting a third-generation EGFR inhibitor, and patients starting a first- or second-generation EGFR inhibitor.\nOutcome: overall survival, from the index date to death from any cause.\nCovariates: age, sex, stage at diagnosis, ECOG performance status and brain metastases at baseline.\nStudy period: patients diagnosed between 2016 and 2023 in Germany, France and Finland."
-   }
-  ]
- },
- "reading": {
-  "items": [
-   {
-    "kind": "inclusion",
-    "domain": "condition",
-    "arm": "",
-    "wording": "Advanced non-small cell lung cancer (stage IIIB or IV)",
-    "quote": "non-small cell lung cancer, stage IIIB or IV",
-    "values": {
-     "minAge": null,
-     "maxAge": null,
-     "days": null,
-     "months": null,
-     "years": null,
-     "from": null,
-     "to": null
-    },
-    "codes": [
-     {
-      "system": "ICD-10",
-      "code": "C34"
-     }
-    ],
-    "decision": ""
-   },
-   {
-    "kind": "inclusion",
-    "domain": "demographic",
-    "arm": "",
-    "wording": "Age 18 years or older at diagnosis",
-    "quote": "Adults aged 18 years or older at diagnosis",
-    "values": {
-     "minAge": 18,
-     "maxAge": null,
-     "days": null,
-     "months": null,
-     "years": null,
-     "from": null,
-     "to": null
-    },
-    "codes": [],
-    "decision": ""
-   },
-   {
-    "kind": "inclusion",
-    "domain": "measurement",
-    "arm": "",
-    "wording": "EGFR mutation detected",
-    "quote": "EGFR mutation detected in tumour tissue or plasma.",
-    "values": {
-     "minAge": null,
-     "maxAge": null,
-     "days": null,
-     "months": null,
-     "years": null,
-     "from": null,
-     "to": null
-    },
-    "codes": [
-     {
-      "system": "LOINC",
-      "code": "21667-1"
-     }
-    ],
-    "decision": ""
-   },
-   {
-    "kind": "inclusion",
-    "domain": "observation",
-    "arm": "",
-    "wording": "At least 6 months of follow-up",
-    "quote": "At least 6 months of follow-up after the index date, unless the patient died earlier.",
-    "values": {
-     "minAge": null,
-     "maxAge": null,
-     "days": null,
-     "months": 6,
-     "years": null,
-     "from": null,
-     "to": null
-    },
-    "codes": [],
-    "decision": ""
-   },
-   {
-    "kind": "exclusion",
-    "domain": "condition",
-    "arm": "",
-    "wording": "Other primary malignancy in the 5 years before index",
-    "quote": "Any other primary malignancy within 5 years before the index date.",
-    "values": {
-     "minAge": null,
-     "maxAge": null,
-     "days": null,
-     "months": null,
-     "years": 5,
-     "from": null,
-     "to": null
-    },
-    "codes": [],
-    "decision": ""
-   },
-   {
-    "kind": "exclusion",
-    "domain": "other",
-    "arm": "",
-    "wording": "In an interventional trial during first-line treatment",
-    "quote": "Participation in an interventional clinical trial during first-line treatment.",
-    "values": {
-     "minAge": null,
-     "maxAge": null,
-     "days": null,
-     "months": null,
-     "years": null,
-     "from": null,
-     "to": null
-    },
-    "codes": [],
-    "decision": "The protocol does not say how trial participation is recorded in the data."
-   },
-   {
-    "kind": "index",
-    "domain": "drug",
-    "arm": "",
-    "wording": "Start of first-line systemic treatment",
-    "quote": "Index date: the start of first-line systemic treatment.",
-    "values": {
-     "minAge": null,
-     "maxAge": null,
-     "days": null,
-     "months": null,
-     "years": null,
-     "from": null,
-     "to": null
-    },
-    "codes": [],
-    "decision": ""
-   },
-   {
-    "kind": "arm",
-    "domain": "drug",
-    "arm": "Third-generation EGFR TKI",
-    "wording": "Third-generation EGFR inhibitor",
-    "quote": "patients starting a third-generation EGFR inhibitor",
-    "values": {
-     "minAge": null,
-     "maxAge": null,
-     "days": null,
-     "months": null,
-     "years": null,
-     "from": null,
-     "to": null
-    },
-    "codes": [
-     {
-      "system": "ATC",
-      "code": "L01EB"
-     }
-    ],
-    "decision": ""
-   },
-   {
-    "kind": "arm",
-    "domain": "drug",
-    "arm": "Earlier-generation EGFR TKI",
-    "wording": "First- or second-generation EGFR inhibitor",
-    "quote": "patients starting a first- or second-generation EGFR inhibitor",
-    "values": {
-     "minAge": null,
-     "maxAge": null,
-     "days": null,
-     "months": null,
-     "years": null,
-     "from": null,
-     "to": null
-    },
-    "codes": [
-     {
-      "system": "ATC",
-      "code": "L01EB"
-     }
-    ],
-    "decision": ""
-   },
-   {
-    "kind": "outcome",
-    "domain": "death",
-    "arm": "",
-    "wording": "Overall survival",
-    "quote": "Outcome: overall survival, from the index date to death from any cause.",
-    "values": {
-     "minAge": null,
-     "maxAge": null,
-     "days": null,
-     "months": null,
-     "years": null,
-     "from": null,
-     "to": null
-    },
-    "codes": [],
-    "decision": ""
-   },
-   {
-    "kind": "covariate",
-    "domain": "observation",
-    "arm": "",
-    "wording": "ECOG performance status at baseline",
-    "quote": "ECOG performance status",
-    "values": {
-     "minAge": null,
-     "maxAge": null,
-     "days": null,
-     "months": null,
-     "years": null,
-     "from": null,
-     "to": null
-    },
-    "codes": [],
-    "decision": ""
-   },
-   {
-    "kind": "period",
-    "domain": "other",
-    "arm": "",
-    "wording": "Diagnosed 2016 to 2023",
-    "quote": "patients diagnosed between 2016 and 2023",
-    "values": {
-     "minAge": null,
-     "maxAge": null,
-     "days": null,
-     "months": null,
-     "years": null,
-     "from": "2016",
-     "to": "2023"
-    },
-    "codes": [],
-    "decision": ""
-   },
-   {
-    "kind": "inclusion",
-    "domain": "measurement",
-    "arm": "",
-    "wording": "PD-L1 expression of 50% or more",
-    "quote": "PD-L1 expression on at least 50% of tumour cells",
-    "values": {
-     "minAge": null,
-     "maxAge": null,
-     "days": null,
-     "months": null,
-     "years": null,
-     "from": null,
-     "to": null
-    },
-    "codes": [],
-    "decision": ""
-   }
-  ],
-  "study_types": [
-   "comparative",
-   "biomarker"
-  ],
-  "condition": "lung cancer",
-  "countries": [
-   "Germany",
-   "France",
-   "Finland"
-  ],
-  "note": ""
- },
- "suggestion": {
-  "summary": "The protocol excludes trial participants but does not say how participation shows in routine data (see https://example.invalid/page). Partners record it differently, if at all.",
-  "options": [
-   {
-    "label": "Exclude where the source records trial participation",
-    "why": "Usually recorded only in some hospital systems; partners say whether they hold it.",
-    "settle": "Trial participation: excluded where the data source records it; partners state whether they do.",
-    "items": []
-   },
-   {
-    "label": "Ask partners for a flag and report completeness",
-    "why": "Keeps the criterion and shows how often it can be applied.",
-    "settle": "Trial participation: partners report a flag and its completeness.",
-    "items": [
-     {
-      "kind": "covariate",
-      "domain": "observation",
-      "wording": "Clinical trial participation recorded (yes, no, not recorded)",
-      "codes": [
-       {
-        "system": "ICD-10",
-        "code": "Z00.6"
-       },
-       {
-        "system": "ICD-10",
-        "code": "ZZ9"
-       }
-      ],
-      "window": ""
-     }
+  "protocol": "Study title: Real-world outcomes of first-line treatment in EGFR-mutated advanced non-small cell lung cancer (fictional protocol for tests)\nDesign: a retrospective cohort study comparing two first-line treatment groups.\nInclusion criteria:\n1. Adults aged 18 years or older at diagnosis of non-small cell lung cancer, stage IIIB or IV.\n2. EGFR mutation detected in tumour tissue or plasma.\n3. At least 6 months of follow-up after the index date, unless the patient died earlier.\nExclusion criteria:\n1. Any other primary malignancy within 5 years before the index date.\n2. Participation in an interventional clinical trial during first-line treatment.\nIndex date: the start of first-line systemic treatment.\nArms: patients starting a third-generation EGFR inhibitor, and patients starting a first- or second-generation EGFR inhibitor.\nOutcome: overall survival, from the index date to death from any cause.\nCovariates: age, sex, stage at diagnosis, ECOG performance status and brain metastases at baseline.\nStudy period: patients diagnosed between 2016 and 2023 in Germany, France and Finland.",
+  "sections": {
+    "text": "Study title: Real-world outcomes of first-line treatment in EGFR-mutated advanced non-small cell lung cancer (fictional protocol for tests)\nDesign: a retrospective cohort study comparing two first-line treatment groups.\nInclusion criteria:\n1. Adults aged 18 years or older at diagnosis of non-small cell lung cancer, stage IIIB or IV.\n2. EGFR mutation detected in tumour tissue or plasma.\n3. At least 6 months of follow-up after the index date, unless the patient died earlier.\nExclusion criteria:\n1. Any other primary malignancy within 5 years before the index date.\n2. Participation in an interventional clinical trial during first-line treatment.\nIndex date: the start of first-line systemic treatment.\nArms: patients starting a third-generation EGFR inhibitor, and patients starting a first- or second-generation EGFR inhibitor.\nOutcome: overall survival, from the index date to death from any cause.\nCovariates: age, sex, stage at diagnosis, ECOG performance status and brain metastases at baseline.\nStudy period: patients diagnosed between 2016 and 2023 in Germany, France and Finland.",
+    "pages": [
+      {
+        "page": 1,
+        "text": "Study title: Real-world outcomes of first-line treatment in EGFR-mutated advanced non-small cell lung cancer (fictional protocol for tests)\nDesign: a retrospective cohort study comparing two first-line treatment groups.\nInclusion criteria:\n1. Adults aged 18 years or older at diagnosis of non-small cell lung cancer, stage IIIB or IV.\n2. EGFR mutation detected in tumour tissue or plasma.\n3. At least 6 months of follow-up after the index date, unless the patient died earlier.\nExclusion criteria:\n1. Any other primary malignancy within 5 years before the index date.\n2. Participation in an interventional clinical trial during first-line treatment.\nIndex date: the start of first-line systemic treatment.\nArms: patients starting a third-generation EGFR inhibitor, and patients starting a first- or second-generation EGFR inhibitor.\nOutcome: overall survival, from the index date to death from any cause.\nCovariates: age, sex, stage at diagnosis, ECOG performance status and brain metastases at baseline.\nStudy period: patients diagnosed between 2016 and 2023 in Germany, France and Finland."
+      }
     ]
-   }
-  ],
-  "codes": [],
-  "ask_customer": "How should we identify patients in an interventional trial during first-line treatment if the data source has no trial flag?",
-  "references": [
-   "record-2015",
-   "made-up-ref"
-  ]
- }
+  },
+  "reading": {
+    "items": [
+      {
+        "kind": "inclusion",
+        "domain": "condition",
+        "arm": "",
+        "wording": "Advanced non-small cell lung cancer (stage IIIB or IV)",
+        "quote": "non-small cell lung cancer, stage IIIB or IV",
+        "values": {
+          "minAge": null,
+          "maxAge": null,
+          "days": null,
+          "months": null,
+          "years": null,
+          "from": null,
+          "to": null
+        },
+        "codes": [
+          {
+            "system": "ICD-10",
+            "code": "C34"
+          }
+        ],
+        "decision": "",
+        "window": "",
+        "window_quote": ""
+      },
+      {
+        "kind": "inclusion",
+        "domain": "demographic",
+        "arm": "",
+        "wording": "Age 18 years or older at diagnosis",
+        "quote": "Adults aged 18 years or older at diagnosis",
+        "values": {
+          "minAge": 18,
+          "maxAge": null,
+          "days": null,
+          "months": null,
+          "years": null,
+          "from": null,
+          "to": null
+        },
+        "codes": [],
+        "decision": "",
+        "window": "",
+        "window_quote": ""
+      },
+      {
+        "kind": "inclusion",
+        "domain": "measurement",
+        "arm": "",
+        "wording": "EGFR mutation detected",
+        "quote": "EGFR mutation detected in tumour tissue or plasma.",
+        "values": {
+          "minAge": null,
+          "maxAge": null,
+          "days": null,
+          "months": null,
+          "years": null,
+          "from": null,
+          "to": null
+        },
+        "codes": [
+          {
+            "system": "LOINC",
+            "code": "21667-1"
+          }
+        ],
+        "decision": "",
+        "window": "",
+        "window_quote": ""
+      },
+      {
+        "kind": "inclusion",
+        "domain": "observation",
+        "arm": "",
+        "wording": "At least 6 months of follow-up",
+        "quote": "At least 6 months of follow-up after the index date, unless the patient died earlier.",
+        "values": {
+          "minAge": null,
+          "maxAge": null,
+          "days": null,
+          "months": 6,
+          "years": null,
+          "from": null,
+          "to": null
+        },
+        "codes": [],
+        "decision": "",
+        "window": "",
+        "window_quote": ""
+      },
+      {
+        "kind": "exclusion",
+        "domain": "condition",
+        "arm": "",
+        "wording": "Other primary malignancy in the 5 years before index",
+        "quote": "Any other primary malignancy within 5 years before the index date.",
+        "values": {
+          "minAge": null,
+          "maxAge": null,
+          "days": null,
+          "months": null,
+          "years": 5,
+          "from": null,
+          "to": null
+        },
+        "codes": [],
+        "decision": "",
+        "window": "within 5 years before the index date",
+        "window_quote": ""
+      },
+      {
+        "kind": "exclusion",
+        "domain": "other",
+        "arm": "",
+        "wording": "In an interventional trial during first-line treatment",
+        "quote": "Participation in an interventional clinical trial during first-line treatment.",
+        "values": {
+          "minAge": null,
+          "maxAge": null,
+          "days": null,
+          "months": null,
+          "years": null,
+          "from": null,
+          "to": null
+        },
+        "codes": [],
+        "decision": "The protocol does not say how trial participation is recorded in the data.",
+        "window": "",
+        "window_quote": ""
+      },
+      {
+        "kind": "index",
+        "domain": "drug",
+        "arm": "",
+        "wording": "Start of first-line systemic treatment",
+        "quote": "Index date: the start of first-line systemic treatment.",
+        "values": {
+          "minAge": null,
+          "maxAge": null,
+          "days": null,
+          "months": null,
+          "years": null,
+          "from": null,
+          "to": null
+        },
+        "codes": [],
+        "decision": "",
+        "window": "",
+        "window_quote": ""
+      },
+      {
+        "kind": "arm",
+        "domain": "drug",
+        "arm": "Third-generation EGFR TKI",
+        "wording": "Third-generation EGFR inhibitor",
+        "quote": "patients starting a third-generation EGFR inhibitor",
+        "values": {
+          "minAge": null,
+          "maxAge": null,
+          "days": null,
+          "months": null,
+          "years": null,
+          "from": null,
+          "to": null
+        },
+        "codes": [
+          {
+            "system": "ATC",
+            "code": "L01EB"
+          }
+        ],
+        "decision": "",
+        "window": "",
+        "window_quote": ""
+      },
+      {
+        "kind": "arm",
+        "domain": "drug",
+        "arm": "Earlier-generation EGFR TKI",
+        "wording": "First- or second-generation EGFR inhibitor",
+        "quote": "patients starting a first- or second-generation EGFR inhibitor",
+        "values": {
+          "minAge": null,
+          "maxAge": null,
+          "days": null,
+          "months": null,
+          "years": null,
+          "from": null,
+          "to": null
+        },
+        "codes": [
+          {
+            "system": "ATC",
+            "code": "L01EB"
+          }
+        ],
+        "decision": "",
+        "window": "",
+        "window_quote": ""
+      },
+      {
+        "kind": "outcome",
+        "domain": "death",
+        "arm": "",
+        "wording": "Overall survival",
+        "quote": "Outcome: overall survival, from the index date to death from any cause.",
+        "values": {
+          "minAge": null,
+          "maxAge": null,
+          "days": null,
+          "months": null,
+          "years": null,
+          "from": null,
+          "to": null
+        },
+        "codes": [],
+        "decision": "",
+        "window": "from the index date until death from any cause",
+        "window_quote": ""
+      },
+      {
+        "kind": "covariate",
+        "domain": "observation",
+        "arm": "",
+        "wording": "ECOG performance status at baseline",
+        "quote": "ECOG performance status",
+        "values": {
+          "minAge": null,
+          "maxAge": null,
+          "days": null,
+          "months": null,
+          "years": null,
+          "from": null,
+          "to": null
+        },
+        "codes": [],
+        "decision": "",
+        "window": "within 90 days before the index date",
+        "window_quote": ""
+      },
+      {
+        "kind": "period",
+        "domain": "other",
+        "arm": "",
+        "wording": "Diagnosed 2016 to 2023",
+        "quote": "patients diagnosed between 2016 and 2023",
+        "values": {
+          "minAge": null,
+          "maxAge": null,
+          "days": null,
+          "months": null,
+          "years": null,
+          "from": "2016",
+          "to": "2023"
+        },
+        "codes": [],
+        "decision": "",
+        "window": "",
+        "window_quote": ""
+      },
+      {
+        "kind": "inclusion",
+        "domain": "measurement",
+        "arm": "",
+        "wording": "PD-L1 expression of 50% or more",
+        "quote": "PD-L1 expression on at least 50% of tumour cells",
+        "values": {
+          "minAge": null,
+          "maxAge": null,
+          "days": null,
+          "months": null,
+          "years": null,
+          "from": null,
+          "to": null
+        },
+        "codes": [],
+        "decision": "",
+        "window": "",
+        "window_quote": ""
+      }
+    ],
+    "study_types": [
+      "comparative",
+      "biomarker"
+    ],
+    "condition": "lung cancer",
+    "countries": [
+      "Germany",
+      "France",
+      "Finland"
+    ],
+    "note": ""
+  },
+  "suggestion": {
+    "summary": "The protocol excludes trial participants but does not say how participation shows in routine data (see https://example.invalid/page). Partners record it differently, if at all.",
+    "options": [
+      {
+        "label": "Exclude where the source records trial participation",
+        "why": "Usually recorded only in some hospital systems; partners say whether they hold it.",
+        "settle": "Trial participation: excluded where the data source records it; partners state whether they do.",
+        "items": []
+      },
+      {
+        "label": "Ask partners for a flag and report completeness",
+        "why": "Keeps the criterion and shows how often it can be applied.",
+        "settle": "Trial participation: partners report a flag and its completeness.",
+        "items": [
+          {
+            "kind": "covariate",
+            "domain": "observation",
+            "wording": "Clinical trial participation recorded (yes, no, not recorded)",
+            "codes": [
+              {
+                "system": "ICD-10",
+                "code": "Z00.6"
+              },
+              {
+                "system": "ICD-10",
+                "code": "ZZ9"
+              }
+            ],
+            "window": ""
+          }
+        ]
+      }
+    ],
+    "codes": [],
+    "ask_customer": "How should we identify patients in an interventional trial during first-line treatment if the data source has no trial flag?",
+    "references": [
+      "record-2015",
+      "made-up-ref"
+    ]
+  }
 }

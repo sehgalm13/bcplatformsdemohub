@@ -90,6 +90,17 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-proposals")).toContainText("ATC L01EB · AI-suggested, check");
     // The study types the reading suggests are ticked, not yet saved
     await expect(page.getByTestId("fz-types-suggested")).toBeVisible();
+    // Five readers, each listed with what it kept
+    await expect(page.getByTestId("fz-reader")).toHaveCount(5);
+    await expect(page.locator('[data-testid="fz-reader"][data-ok="yes"]')).toHaveCount(5);
+    await expect(page.locator('[data-testid="fz-reader"][data-group="covariates"]')).toContainText("1 item");
+    // A window the protocol states is kept; one whose number is not in the quote is removed
+    await expect(page.getByTestId("fz-proposal").filter({ hasText: "Other primary malignancy" }).getByTestId("fz-prop-window")).toContainText("within 5 years before the index date");
+    await expect(page.getByTestId("fz-proposal").filter({ hasText: "ECOG performance status at baseline" })).toContainText("Removed: window");
+    // Reading one part again replaces only that part's waiting items
+    await page.locator('[data-testid="fz-reader"][data-group="outcomes"]').getByTestId("fz-read-group").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("1 item proposed");
+    await expect(page.getByTestId("fz-proposal")).toHaveCount(12);
 
     // Drop one, accept one, then accept the rest
     const covariate = page.getByTestId("fz-proposal").filter({ hasText: "ECOG performance status at baseline" });

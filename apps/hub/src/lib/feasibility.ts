@@ -13,6 +13,7 @@ import {
 } from "./feasibility-model";
 import type { CheckedSuggestion, Guidance, TeamCondition } from "./feasibility-guidance-model";
 import { findQuote, foldWithMap, reflowPdfText, teamCodes, uncoveredSentences, type CheckedItem, type TeamCodes } from "./protocol-check";
+import type { GroupRun } from "./protocol-reading";
 import { layoutOf, pickedRanges } from "./protocol-layout";
 
 /** Server side of the feasibility workflow: loading a study with what the pages need, and the audit log. */
@@ -66,7 +67,11 @@ export interface StoredReading {
   outputTokens: number;
   note: string;
   proposals: Proposal[];
-  dropped: { wording: string; quote: string; why: string }[];
+  dropped: { wording: string; quote: string; why: string; group?: string }[];
+  /** The five readers of the last reading (older readings, made in one request, have none). */
+  groups?: GroupRun[];
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
   studyTypes: StudyType[];
   condition: string;
   countries: string[];
@@ -135,7 +140,9 @@ export async function loadStudy(id: string) {
   const pending = reading?.proposals.filter((p) => p.status === "pending") ?? [];
   // Sentences no item (confirmed or proposed) quotes
   const folded = foldWithMap(s.protocolText);
-  const spans = [...items.filter((i) => i.quote).map((i) => findQuote(s.protocolText, i.quote, folded)), ...pending.map((p) => p.span)].filter((x): x is [number, number] => !!x);
+  // a window stated once for many items (a look-back sentence) counts as covered too
+  const windowSpans = (reading?.proposals ?? []).filter((p) => p.status !== "dropped" && p.windowSpan).map((p) => p.windowSpan);
+  const spans = [...items.filter((i) => i.quote).map((i) => findQuote(s.protocolText, i.quote, folded)), ...pending.map((p) => p.span), ...windowSpans].filter((x): x is [number, number] => !!x);
   const layout = layoutOf(s.protocolPages);
   const uncovered = s.protocolText ? uncoveredSentences(s.protocolText, spans, layout ? pickedRanges(s.protocolText, layout) : undefined) : [];
   const t = feasibilityTerms();

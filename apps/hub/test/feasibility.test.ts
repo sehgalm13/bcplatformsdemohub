@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { loadFeasibilityTerms, loadReadingPrompt } from "@demo-hub/content";
+import { READING_GROUP_IDS, loadFeasibilityTerms, loadReadingPrompts } from "@demo-hub/content";
 import { checkCodes,
   checkValues,
   codeProblem,
@@ -230,9 +230,10 @@ test("precision: Schoenfeld, detectable hazard ratio, proportions and rates agai
 test("content: the terms file and the reading prompt load", () => {
   assert.equal(terms.study_types.length, 4);
   assert.ok(terms.conditions.some((c) => c.codes.some((x) => x.code === "C34")));
-  const prompt = loadReadingPrompt();
-  assert.match(prompt.version, /^\d+$/);
-  assert.match(prompt.text, /quote/);
+  const prompts = loadReadingPrompts();
+  assert.match(prompts.common.version, /^\d+$/);
+  assert.match(prompts.common.text, /quote/);
+  for (const id of READING_GROUP_IDS) assert.match(prompts.groups[id].text, /^Your task:/, id);
 });
 
 test("code lines as typed: one system per line, unknown lines explained", async () => {

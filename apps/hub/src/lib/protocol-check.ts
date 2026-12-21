@@ -38,6 +38,10 @@ export interface ProposedItem {
   values: ItemValues;
   codes: { system: CodeSystem; code: string }[];
   decision: string;
+  /** The time window as the protocol states it ("within 365 days before the index date"), or "". */
+  window?: string;
+  /** The passage that states the window when it is not in `quote` (for example one look-back for all covariates). */
+  windowQuote?: string;
 }
 
 /** team: on the team's code list; protocol: printed in the protocol text; ai: suggested by Claude, to check; user: typed. */
@@ -50,8 +54,12 @@ export interface CheckedCode {
   problem: string;
 }
 
-export interface CheckedItem extends Omit<ProposedItem, "codes"> {
+export interface CheckedItem extends Omit<ProposedItem, "codes" | "window" | "windowQuote"> {
   codes: CheckedCode[];
+  window: string;
+  windowQuote: string;
+  /** Where the window's own passage sits, when it has one. */
+  windowSpan?: [number, number];
   /** Where the quote sits in the stored text (for highlighting). */
   span: [number, number];
   /** Values removed because their number is not in the quote. */
@@ -289,9 +297,31 @@ export function verifyItems(text: string, proposed: ProposedItem[], team: TeamCo
     const { values, removed } = checkValues(p.values ?? {}, p.quote);
     // A code Claude copied from the protocol is the protocol's own, not a suggestion to check.
     const codes = checkCodes(p.codes ?? [], team).map((c) => (c.origin === "ai" && !c.problem && codeInText(text, c.code) >= 0 ? { ...c, origin: "protocol" as const } : c));
-    items.push({ ...p, values, removed, span, codes, arm: p.arm ?? "", decision: p.decision ?? "" });
+    const w = checkWindow(text, folded, p.window ?? "", p.windowQuote ?? "", p.quote);
+    if (w.removed) removed.push(w.removed);
+    items.push({ ...p, values, removed, span, codes, arm: p.arm ?? "", decision: p.decision ?? "", window: w.window, windowQuote: w.windowQuote, ...(w.windowSpan ? { windowSpan: w.windowSpan } : {}) });
   }
   return { items, dropped };
+}
+
+/**
+ * A window is kept only when its passage is in the protocol (its own `windowQuote`, else the item's quote)
+ * and every number it states is in that passage or the item's quote; otherwise it is removed, and said so.
+ */
+export function checkWindow(text: string, folded: ReturnType<typeof foldWithMap>, window: string, windowQuote: string, quote: string): { window: string; windowQuote: string; windowSpan?: [number, number]; removed?: string } {
+  const w = window.trim();
+  const wq = windowQuote.trim();
+  if (!w) return { window: "", windowQuote: "" };
+  let windowSpan: [number, number] | undefined;
+  if (wq) {
+    const found = findQuote(text, wq, folded);
+    if (!found) return { window: "", windowQuote: "", removed: `window "${w}" (its passage is not in the protocol)` };
+    windowSpan = found;
+  }
+  const have = new Set([...numbersIn(quote), ...numbersIn(wq)]);
+  const missing = [...numbersIn(w)].filter((n) => !have.has(n));
+  if (missing.length) return { window: "", windowQuote: "", removed: `window "${w}" (${missing.join(", ")} not in the quote)` };
+  return { window: w, windowQuote: wq, ...(windowSpan ? { windowSpan } : {}) };
 }
 
 /**

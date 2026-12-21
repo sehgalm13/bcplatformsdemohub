@@ -6,6 +6,7 @@ import { DOMAIN_LABEL, KIND_LABEL, valuesText, type StudyTypeDef } from "@/lib/f
 import { codeInText, findQuote, foldWithMap, type CheckedCode } from "@/lib/protocol-check";
 import { JOB_STALE_MS } from "@/lib/protocol-extract";
 import { picksOf, selectedText, whereIs, whereLabel, type Layout } from "@/lib/protocol-layout";
+import { READING_GROUPS, groupLabel } from "@/lib/protocol-reading";
 import { T } from "@/components/feasibility/Term";
 import { decideProposal, readWithAi, saveAiPermission, saveProtocol, saveSectionPicks, saveStudyTypes, uploadProtocolPdf, type ExtractJob } from "../actions";
 
@@ -260,13 +261,11 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
           ) : (
             <form action={readWithAi} className="fz-inline">
               <input type="hidden" name="id" value={s.id} />
-              <BusyButton label={l.reading ? "Read again" : "Read protocol"} busyLabel="Claude is reading…" hint="This takes 30 to 60 seconds." testid="fz-read" disabled={s.protocolText.trim().length < 40} />
+              <BusyButton label={l.reading ? "Read again" : "Read protocol"} busyLabel="Claude is reading…" hint="Five readers work at once; this takes about a minute." testid="fz-read" disabled={s.protocolText.trim().length < 40} />
               <span className="small muted">
                 {s.protocolText.trim().length < 40
                   ? "Paste and save the protocol text first (step 2)."
-                  : layout && layout.sections.length
-                    ? "Claude reads the ticked sections and proposes the items, each quoting the protocol; the hub checks every quote and number; you confirm each item."
-                    : "Claude proposes the items, each quoting the protocol; the hub checks every quote and number; you confirm each item."}
+                  : `Five readers, each with its own instructions, read ${layout && layout.sections.length ? "the ticked sections" : "the text"}: ${READING_GROUPS.map((g) => g.label.toLowerCase()).join("; ")}. Each item quotes the protocol; the hub checks every quote, number and window; you confirm each item.`}
               </span>
             </form>
           )}
@@ -276,7 +275,31 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
               {l.reading.proposals.length} proposed, {l.reading.dropped.length} dropped by the hub&apos;s checks.
             </p>
           )}
-          {l.reading?.note && <p className="issue-warning">Note from the reading: {l.reading.note}</p>}
+          {l.reading?.groups && l.reading.groups.length > 0 && (
+            <ul className="fz-readers" data-testid="fz-readers">
+              {l.reading.groups.map((g) => (
+                <li key={g.id} className={g.ok ? "" : "fz-reader-failed"} data-testid="fz-reader" data-group={g.id} data-ok={g.ok ? "yes" : "no"}>
+                  <span className="fz-reader-name">{groupLabel(g.id)}</span>{" "}
+                  {g.ok ? (
+                    <span className="small muted">
+                      {g.kept} item{g.kept === 1 ? "" : "s"} · instructions v{g.promptVersion}
+                      {g.note ? ` · ${g.note}` : ""}
+                    </span>
+                  ) : (
+                    <span className="small issue-warning">Not read: {g.error}</span>
+                  )}
+                  {!readonly && s.aiAllowed === true && aiOn && (
+                    <form action={readWithAi} className="fz-reader-again">
+                      <input type="hidden" name="id" value={s.id} />
+                      <input type="hidden" name="group" value={g.id} />
+                      <BusyButton label={g.ok ? "Read this part again" : "Read this part"} busyLabel="Reading…" className="secondary" testid="fz-read-group" />
+                    </form>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {l.reading?.note && !l.reading.groups && <p className="issue-warning">Note from the reading: {l.reading.note}</p>}
           {l.reading && l.reading.dropped.length > 0 && (
             <details data-testid="fz-dropped">
               <summary className="small">
@@ -335,6 +358,19 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
                   <p className="fz-prop-wording">{p.wording}</p>
                   <blockquote className="fz-quote">“{p.quote}”</blockquote>
                   {Object.keys(p.values).length > 0 && <p className="small">Values: {valuesText(p.values)}</p>}
+                  {p.window && (
+                    <p className="small" data-testid="fz-prop-window">
+                      Window: {p.window}
+                      {p.windowQuote && (
+                        <>
+                          {" "}
+                          <span className="muted">
+                            (stated {layout && p.windowSpan && whereLabel(p.windowSpan[0], layout) ? `on ${whereLabel(p.windowSpan[0], layout)}` : "elsewhere in the protocol"}: “{p.windowQuote.slice(0, 200)}”)
+                          </span>
+                        </>
+                      )}
+                    </p>
+                  )}
                   {p.removed.length > 0 && <p className="small issue-warning">Removed: {p.removed.join("; ")}</p>}
                   {p.codes.length > 0 && (
                     <p className="small fz-codes">

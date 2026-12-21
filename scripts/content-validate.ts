@@ -27,7 +27,7 @@ import {
   loadFeasibilityGuidance,
   loadSuggestPrompt,
   loadFeasibilitySample,
-  loadReadingPrompt,
+  loadReadingPrompts,
   loadPatterns,
   loadPersonas,
   leaveBehindProse,
@@ -156,7 +156,7 @@ attempt("content/sites/aliases.yaml", () => {
 });
 // Feasibility workflow: the team's code list and the instructions Claude reads protocols with.
 attempt("content/feasibility/terms.yaml", () => loadFeasibilityTerms(root));
-attempt("content/feasibility/reading-prompt.md", () => loadReadingPrompt(root));
+attempt("content/feasibility/reading-prompt.md and reading/*.md", () => loadReadingPrompts(root));
 attempt("content/feasibility/sample-study.yaml", () => loadFeasibilitySample(root));
 // Suggestions for settling blockers: every code an option adds has a valid format.
 attempt("content/feasibility/guidance.yaml", () => {

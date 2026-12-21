@@ -2,18 +2,20 @@ import "server-only";
 import { readFileSync } from "node:fs";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { loadReadingPrompt, loadSuggestPrompt } from "@demo-hub/content";
+import { loadReadingPrompts, loadSuggestPrompt, type ReadingGroupId } from "@demo-hub/content";
 import { z } from "zod";
 import { CODE_SYSTEMS, ITEM_DOMAINS, ITEM_KINDS, type ItemValues, type ProposedItem, reflowPdfText } from "./protocol-check";
 import { STUDY_TYPES, type StudyType } from "./feasibility-model";
+import { READING_GROUPS } from "./protocol-reading";
 
 /**
  * Claude reads the protocol (Anthropic API). Two calls, each started by a consultant:
  * - `citeSections`: for an uploaded PDF, the passages that state the study design, population, criteria,
  *   arms, index date, outcomes, covariates, follow-up and period, returned as citations (the API
  *   guarantees cited text comes from the document); they become the stored protocol text, with pages.
- * - `readProtocol`: from the stored text, one structured list of items, each quoting the protocol. The
- *   hub then checks every quote (`verifyItems`) before anyone sees the items.
+ * - `readProtocol`: from the stored text, five readers (one per group of item kinds) each return a
+ *   structured list of items quoting the protocol. The hub then checks every quote (`verifyItems`)
+ *   before anyone sees the items.
  * With PROTOCOL_AI_FIXTURE set (the e2e server), a canned, fictional reading is returned and no request
  * leaves the server. Without a key, reading by AI is off and the page says so.
  */
@@ -36,6 +38,8 @@ function api(): Anthropic {
 interface Fixture {
   sections: { text: string; pages: { page: number; text: string }[] };
   reading: z.infer<typeof ReadingSchema>;
+  /** Readers that fail in the fixture (to show a failed part). */
+  failGroups?: string[];
   suggestion?: z.infer<typeof SuggestionSchema>;
 }
 const fixture = (): Fixture | null => (process.env.PROTOCOL_AI_FIXTURE ? (JSON.parse(readFileSync(process.env.PROTOCOL_AI_FIXTURE, "utf8")) as Fixture) : null);
@@ -106,9 +110,10 @@ export async function citeSections(pdf: Buffer): Promise<{ text: string; pages: 
   }
 }
 
-// ---------- the reading: structured items ----------
+// ---------- the reading: five readers, structured items ----------
 
 const n = z.number().nullable();
+/** One schema for every reader, so the cached prefix (rules + protocol) is the same for all five. */
 const ReadingSchema = z.object({
   items: z.array(
     z.object({
@@ -118,6 +123,8 @@ const ReadingSchema = z.object({
       wording: z.string(),
       quote: z.string(),
       values: z.object({ minAge: n, maxAge: n, days: n, months: n, years: n, from: z.string().nullable(), to: z.string().nullable() }),
+      window: z.string(),
+      window_quote: z.string(),
       codes: z.array(z.object({ system: z.enum(CODE_SYSTEMS), code: z.string() })),
       decision: z.string(),
     }),
@@ -127,54 +134,114 @@ const ReadingSchema = z.object({
   countries: z.array(z.string()),
   note: z.string(),
 });
+type ReadingOutput = z.infer<typeof ReadingSchema>;
 
-export interface Reading {
+export interface GroupReading {
+  id: ReadingGroupId;
+  ok: boolean;
+  error?: string;
   items: ProposedItem[];
+  /** Items of another reader's kinds, left out. */
+  offTask: number;
   studyTypes: StudyType[];
   condition: string;
   countries: string[];
   note: string;
-  usage: Usage;
+  usage: Usage & { cacheReadTokens: number; cacheWriteTokens: number };
+  seconds: number;
   promptVersion: string;
 }
 
-function toReading(r: z.infer<typeof ReadingSchema>, usage: Usage, promptVersion: string): Reading {
+export interface Reading {
+  groups: GroupReading[];
+  /** Version of the shared rules; each reader's own version is on its result. */
+  promptVersion: string;
+}
+
+const NO_USAGE = { model: "", inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
+
+function toGroup(id: ReadingGroupId, r: ReadingOutput, usage: GroupReading["usage"], seconds: number, promptVersion: string): GroupReading {
+  const kinds = READING_GROUPS.find((g) => g.id === id)!.kinds;
+  const mine = r.items.filter((i) => kinds.includes(i.kind));
   return {
-    items: r.items.map((i) => {
+    id,
+    ok: true,
+    items: mine.map(({ window_quote, values: raw, ...i }) => {
       const values: ItemValues = {};
-      for (const [k, v] of Object.entries(i.values)) if (v !== null && v !== "") (values as Record<string, unknown>)[k] = v;
-      return { ...i, values };
+      for (const [k, v] of Object.entries(raw)) if (v !== null && v !== "") (values as Record<string, unknown>)[k] = v;
+      return { ...i, values, window: (i.window ?? "").trim(), windowQuote: (window_quote ?? "").trim() };
     }),
-    studyTypes: [...new Set(r.study_types)],
-    condition: r.condition.trim(),
-    countries: r.countries,
+    offTask: r.items.length - mine.length,
+    // each reader fills only what its task names: the condition from eligibility, design from period-index
+    studyTypes: id === "period-index" ? [...new Set(r.study_types)] : [],
+    condition: id === "eligibility" ? r.condition.trim() : "",
+    countries: id === "period-index" ? r.countries : [],
     note: r.note.trim(),
     usage,
+    seconds,
     promptVersion,
   };
 }
 
-export async function readProtocol(text: string): Promise<Reading> {
-  const prompt = loadReadingPrompt();
+const failed = (id: ReadingGroupId, error: string, seconds: number, promptVersion: string): GroupReading => ({
+  id, ok: false, error, items: [], offTask: 0, studyTypes: [], condition: "", countries: [], note: "", usage: NO_USAGE, seconds, promptVersion,
+});
+
+/**
+ * Five readers (eligibility; exposure and arms; outcomes; covariates; period and index), each with the
+ * shared rules and its own task, on the same text. The shared rules and the protocol text come first and
+ * are cached: the first reader writes the cache, and the others start once its answer begins streaming,
+ * so they read the protocol from the cache. A reader that fails does not stop the others.
+ */
+export async function readProtocol(text: string, ids: ReadingGroupId[] = READING_GROUPS.map((g) => g.id)): Promise<Reading> {
+  const prompts = loadReadingPrompts();
   const fx = fixture();
-  if (fx) return toReading(fx.reading, { model: "fixture", inputTokens: 0, outputTokens: 0 }, prompt.version);
-  try {
-    const msg = await api().beta.messages.parse({
+  if (fx) {
+    return {
+      promptVersion: prompts.common.version,
+      groups: ids.map((id) => (fx.failGroups?.includes(id) ? failed(id, "The AI service could not read this part (fixture).", 0, prompts.groups[id].version) : toGroup(id, fx.reading, { ...NO_USAGE, model: "fixture" }, 0, prompts.groups[id].version))),
+    };
+  }
+  const client = api();
+  const protocolBlock = { type: "text" as const, text: `The protocol text follows between the markers.\n<protocol>\n${text}\n</protocol>`, cache_control: { type: "ephemeral" as const } };
+  const one = (id: ReadingGroupId) => {
+    const t0 = Date.now();
+    const stream = client.beta.messages.stream({
       model: MODEL,
-      max_tokens: 16000,
+      max_tokens: 32000,
       betas: [FALLBACK_BETA],
       fallbacks: "default",
-      system: prompt.text,
+      system: prompts.common.text,
       output_config: { effort: "high", format: betaZodOutputFormat(ReadingSchema) },
-      messages: [{ role: "user", content: `The protocol text follows between the markers.\n<protocol>\n${text}\n</protocol>` }],
+      messages: [{ role: "user", content: [protocolBlock, { type: "text", text: prompts.groups[id].text }] }],
     });
-    if (msg.stop_reason === "refusal") throw new ProtocolAiError("The AI service declined to read this protocol. Add the items by hand.");
-    if (msg.stop_reason === "max_tokens") throw new ProtocolAiError("The protocol is too long to read in one go. Paste only the eligibility, exposure, outcome and follow-up sections, and read again.");
-    if (!msg.parsed_output) throw new ProtocolAiError("The AI service's answer could not be read. Try again, or add the items by hand.");
-    return toReading(msg.parsed_output, { model: msg.model, inputTokens: msg.usage.input_tokens, outputTokens: msg.usage.output_tokens }, prompt.version);
-  } catch (e) {
-    throw explain(e);
-  }
+    const started = new Promise<void>((resolve) => {
+      stream.once("streamEvent", () => resolve());
+      stream.once("error", () => resolve());
+      stream.once("end", () => resolve());
+    });
+    const done = (async (): Promise<GroupReading> => {
+      const version = prompts.groups[id].version;
+      try {
+        const msg = await stream.finalMessage();
+        const seconds = (Date.now() - t0) / 1000;
+        if (msg.stop_reason === "refusal") return failed(id, "The AI service declined to read this part. Add these items by hand.", seconds, version);
+        if (msg.stop_reason === "max_tokens") return failed(id, "This part stopped at its length limit. Tick fewer sections and read it again, or add these items by hand.", seconds, version);
+        if (!msg.parsed_output) return failed(id, "The AI service's answer for this part could not be read. Read it again.", seconds, version);
+        const u = msg.usage;
+        return toGroup(id, msg.parsed_output, { model: msg.model, inputTokens: u.input_tokens, outputTokens: u.output_tokens, cacheReadTokens: u.cache_read_input_tokens ?? 0, cacheWriteTokens: u.cache_creation_input_tokens ?? 0 }, seconds, version);
+      } catch (e) {
+        return failed(id, explain(e).message, (Date.now() - t0) / 1000, version);
+      }
+    })();
+    return { started, done };
+  };
+  const [first, ...rest] = ids;
+  const lead = one(first);
+  // the others wait until the first answer streams (its cache is then readable), at most 30 seconds
+  await Promise.race([lead.started, new Promise((r) => setTimeout(r, 30_000))]);
+  const others = rest.map((id) => one(id).done);
+  return { promptVersion: prompts.common.version, groups: await Promise.all([lead.done, ...others]) };
 }
 
 // ---------- suggestions for settling one open point ----------

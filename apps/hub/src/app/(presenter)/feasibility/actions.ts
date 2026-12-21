@@ -18,7 +18,9 @@ import { lintCustomerText, lintPublicAssessment, parseNextSteps } from "@/lib/fe
 import { ProtocolAiError, aiConfigured, citeSections, readProtocol, suggestSettle } from "@/lib/protocol-ai";
 import { ExtractError, JOB_STALE_MS, extractConfigured, extractPdf } from "@/lib/protocol-extract";
 import { defaultSections, fromExtraction, layoutOf, looksScanned, picksOf, relocate, selectedText } from "@/lib/protocol-layout";
-import { CODE_SYSTEMS, ITEM_DOMAINS, ITEM_KINDS, checkCodes, codeProblem, findQuote, verifyItems, type CodeOrigin, type ItemValues } from "@/lib/protocol-check";
+import { CODE_SYSTEMS, ITEM_DOMAINS, ITEM_KINDS, checkCodes, codeProblem, findQuote, verifyItems, type CheckedItem, type CodeOrigin, type ItemValues } from "@/lib/protocol-check";
+import { READING_GROUPS, groupLabel, groupOfKind, isGroupId, mergeProposals, orderProposals, type GroupRun } from "@/lib/protocol-reading";
+import type { ReadingGroupId } from "@demo-hub/content";
 import { ALL_COUNTRIES } from "@/lib/site-intel-model";
 import { requirePresenter } from "@/lib/session";
 
@@ -224,27 +226,62 @@ export async function readWithAi(f: FormData) {
   const s = await editable(id);
   if (s.aiAllowed !== true) redirect(back(id, "protocol", err("Record first that the customer allows sending the protocol to an AI service.")));
   if (s.protocolText.trim().length < 40) redirect(back(id, "protocol", err("Paste the protocol text (or upload the PDF) first.")));
+  // "group": read one part again (its pending proposals are replaced); otherwise all five readers
+  const only = str(f, "group");
+  const prev = s.reading as unknown as StoredReading | null;
+  const partial = isGroupId(only) && !!prev;
+  const ids = partial ? [only as ReadingGroupId] : READING_GROUPS.map((g) => g.id);
+  const sent = selectedText(s.protocolText, layoutOf(s.protocolPages));
   let reading: Awaited<ReturnType<typeof readProtocol>>;
   try {
-    reading = await readProtocol(selectedText(s.protocolText, layoutOf(s.protocolPages)));
+    reading = await readProtocol(sent, ids);
   } catch (e) {
     redirect(back(id, "protocol", err(e instanceof ProtocolAiError ? e.message : "Reading the protocol failed. Add the items by hand.")));
   }
-  const checked = verifyItems(s.protocolText, reading.items, teamCodeList());
+  const ok = reading.groups.filter((g) => g.ok);
+  if (!ok.length) redirect(back(id, "protocol", err(reading.groups[0]?.error ?? "Reading the protocol failed. Add the items by hand.")));
+  const team = teamCodeList();
+  const at = new Date().toISOString();
   const stamp = Date.now().toString(36);
+  const checkedItems: CheckedItem[] = [];
+  const dropped: StoredReading["dropped"] = [];
+  const runs: GroupRun[] = reading.groups.map((g) => {
+    const c = verifyItems(s.protocolText, g.items, team);
+    checkedItems.push(...c.items);
+    dropped.push(...c.dropped.map((d) => ({ ...d, group: g.id })));
+    return {
+      id: g.id, ok: g.ok, ...(g.error ? { error: g.error } : {}), kept: c.items.length, offTask: g.offTask, note: g.note,
+      model: g.usage.model, promptVersion: g.promptVersion, inputTokens: g.usage.inputTokens, outputTokens: g.usage.outputTokens,
+      cacheReadTokens: g.usage.cacheReadTokens, cacheWriteTokens: g.usage.cacheWriteTokens, seconds: g.seconds, at,
+    };
+  });
+  const fresh: Proposal[] = orderProposals(checkedItems).map((it, i) => ({ ...it, key: `${stamp}-${i}`, status: "pending" as const }));
+  const confirmed = await db.feasibilityItem.findMany({ where: { studyId: id }, select: { kind: true, wording: true, quote: true } });
+  // only the readers that answered replace their part; a failed reader keeps what was there
+  const replaced = runs.filter((r) => r.ok).map((r) => r.id);
+  const merged = mergeProposals(partial ? prev!.proposals : [], fresh, replaced, confirmed);
+  const groups = READING_GROUPS.map((g) => runs.find((r) => r.id === g.id) ?? (partial ? prev!.groups?.find((r) => r.id === g.id) : undefined)).filter((r): r is GroupRun => !!r);
+  const pick = <T,>(gid: ReadingGroupId, get: (g: (typeof reading.groups)[number]) => T, old: T): T => {
+    const g = reading.groups.find((x) => x.id === gid && x.ok);
+    return g ? get(g) : old;
+  };
+  const sum = (k: "inputTokens" | "outputTokens" | "cacheReadTokens" | "cacheWriteTokens") => groups.reduce((n, g) => n + g[k], 0);
   const stored: StoredReading = {
-    at: new Date().toISOString(),
+    at,
     by,
-    model: reading.usage.model,
+    model: ok[0].usage.model,
     promptVersion: reading.promptVersion,
-    inputTokens: reading.usage.inputTokens,
-    outputTokens: reading.usage.outputTokens,
-    note: reading.note,
-    proposals: checked.items.map((it, i) => ({ ...it, key: `${stamp}-${i}`, status: "pending" as const })),
-    dropped: checked.dropped,
-    studyTypes: reading.studyTypes,
-    condition: reading.condition,
-    countries: reading.countries.filter((c) => ALL_COUNTRIES.includes(c)),
+    inputTokens: sum("inputTokens"),
+    outputTokens: sum("outputTokens"),
+    cacheReadTokens: sum("cacheReadTokens"),
+    cacheWriteTokens: sum("cacheWriteTokens"),
+    note: groups.filter((g) => g.note).map((g) => `${groupLabel(g.id)}: ${g.note}`).join(" "),
+    proposals: orderProposals(merged.proposals),
+    dropped: [...(partial ? prev!.dropped.filter((d) => !replaced.includes(d.group as ReadingGroupId)) : []), ...dropped],
+    groups,
+    studyTypes: pick("period-index", (g) => g.studyTypes, partial ? prev!.studyTypes : []),
+    condition: pick("eligibility", (g) => g.condition, partial ? prev!.condition : ""),
+    countries: pick("period-index", (g) => g.countries.filter((c) => ALL_COUNTRIES.includes(c)), partial ? prev!.countries : []),
   };
   const study = await db.feasibilityStudy.findUniqueOrThrow({ where: { id }, select: { condition: true, countries: true } });
   await db.feasibilityStudy.update({
@@ -255,11 +292,19 @@ export async function readWithAi(f: FormData) {
       ...(!study.countries.length && stored.countries.length ? { countries: stored.countries } : {}),
     },
   });
-  const sentChars = selectedText(s.protocolText, layoutOf(s.protocolPages)).length;
-  await logStudy(id, by, "read by AI", `${sentChars} characters sent; ${stored.model}, prompt v${stored.promptVersion}: ${stored.proposals.length} items proposed, ${stored.dropped.length} dropped; ${stored.inputTokens} in / ${stored.outputTokens} out`);
-  const dropped = stored.dropped.length ? ` ${stored.dropped.length} suggestion${stored.dropped.length === 1 ? "" : "s"} dropped: quote not found.` : "";
+  const newCount = merged.proposals.length - (partial ? prev!.proposals.filter((p) => p.status !== "pending" || !replaced.includes(groupOfKind(p.kind))).length : 0);
+  const failed = runs.filter((r) => !r.ok);
+  const parts = runs.map((r) => `${groupLabel(r.id)} ${r.ok ? `${r.kept} kept` : "failed"}`).join(", ");
+  await logStudy(
+    id,
+    by,
+    partial ? `read again by AI (${groupLabel(only)})` : "read by AI",
+    `${sent.length} characters sent; ${stored.model}, rules v${reading.promptVersion}: ${parts}; ${dropped.length} dropped, ${merged.repeated} already decided or confirmed; ${runs.reduce((n, r) => n + r.inputTokens, 0)} in (${runs.reduce((n, r) => n + r.cacheReadTokens, 0)} from cache) / ${runs.reduce((n, r) => n + r.outputTokens, 0)} out`,
+  );
+  const droppedMsg = dropped.length ? ` ${dropped.length} suggestion${dropped.length === 1 ? "" : "s"} dropped: quote not found.` : "";
+  const failedMsg = failed.length ? ` Not read: ${failed.map((r) => groupLabel(r.id)).join(", ")} (read ${failed.length === 1 ? "it" : "them"} again below).` : "";
   revalidatePath(`/feasibility/${id}`);
-  redirect(back(id, "protocol", msg(`${stored.proposals.length} items proposed. Accept, edit or drop each.${dropped}`)));
+  redirect(back(id, "protocol", msg(`${newCount} item${newCount === 1 ? "" : "s"} proposed. Accept, edit or drop each.${droppedMsg}${failedMsg}`)));
 }
 
 async function nextOrder(studyId: string) {
@@ -288,7 +333,8 @@ async function acceptProposals(id: string, by: string, keys: string[] | "all") {
         quote: p.quote,
         origin: "ai",
         decision: p.decision,
-        notes: p.removed.length ? `Removed from the AI reading: ${p.removed.join("; ")}.` : "",
+        window: (p.window ?? "").slice(0, 300),
+        notes: [p.windowQuote ? `Window as the protocol states it: “${p.windowQuote}”` : "", p.removed.length ? `Removed from the AI reading: ${p.removed.join("; ")}.` : ""].filter(Boolean).join(" "),
         confirmedBy: by,
       },
     });

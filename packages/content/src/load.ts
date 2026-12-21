@@ -133,15 +133,22 @@ export function loadFeasibilitySample(root = findRepoRoot()): FeasibilitySampleF
   return FeasibilitySampleFileSchema.parse(readYaml(contentPath(root, "feasibility", "sample-study.yaml")));
 }
 
-/** The instructions Claude reads a protocol with, and their version (the first line: "version: N"). */
+/** The five readers of a protocol, each with its own task file in content/feasibility/reading/. */
+export const READING_GROUP_IDS = ["eligibility", "exposure-arms", "outcomes", "covariates", "period-index"] as const;
+export type ReadingGroupId = (typeof READING_GROUP_IDS)[number];
+
+/** The shared reading rules and each reader's task (each versioned by its first line). */
+export function loadReadingPrompts(root = findRepoRoot()): { common: { version: string; text: string }; groups: Record<ReadingGroupId, { version: string; text: string }> } {
+  const groups = {} as Record<ReadingGroupId, { version: string; text: string }>;
+  for (const id of READING_GROUP_IDS) groups[id] = versionedPrompt(root, `reading/${id}.md`);
+  return { common: versionedPrompt(root, "reading-prompt.md"), groups };
+}
+
 function versionedPrompt(root: string, file: string): { version: string; text: string } {
   const raw = readFileSync(contentPath(root, "feasibility", file), "utf8");
   const m = raw.match(/^<!--\s*version:\s*([\w.-]+)\s*-->\n/);
   if (!m) throw new Error(`content/feasibility/${file} must start with <!-- version: N -->`);
   return { version: m[1], text: raw.slice(m[0].length).trim() };
-}
-export function loadReadingPrompt(root = findRepoRoot()): { version: string; text: string } {
-  return versionedPrompt(root, "reading-prompt.md");
 }
 /** The instructions Claude suggests ways to settle a blocker with (versioned by its first line). */
 export function loadSuggestPrompt(root = findRepoRoot()): { version: string; text: string } {
