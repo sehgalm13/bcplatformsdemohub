@@ -2598,9 +2598,17 @@ a.fz-view:hover, a.fz-view:focus-visible { background: var(--bc-color-brand-50);
 @media (max-width: 1100px) { .fz-row-wd, .fz-row-wd:has(> :nth-child(3)) { grid-template-columns: 1fr; } }
 .fz-code-warn { margin: 0; color: var(--bc-color-danger); }
 .fz-codes-check { list-style: none; padding: 0; margin: 0 0 var(--bc-space-3); display: grid; gap: 10px; }
+.fz-codes-check > li { padding: 10px 12px; border: 1px solid var(--bc-color-border-soft); border-radius: var(--bc-radius-md); }
 .fz-codes-check > li > p { margin: 0 0 4px; }
-.fz-codes-row { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
-.fz-codes-row li { display: inline-flex; gap: 6px; align-items: center; }
+.fz-codes-quote { color: var(--bc-color-muted); max-width: 140ch; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* One code per line: the code, what Claude says it stands for, the look-up */
+.fz-codes-row { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 4px; }
+.fz-codes-row li { display: grid; grid-template-columns: minmax(10em, max-content) minmax(0, 1fr) max-content; gap: 4px 14px; align-items: baseline; }
+.fz-code-meaning { min-width: 0; }
+.fz-codes-explain { margin: 0 0 var(--bc-space-3); padding: 8px 12px; background: var(--bc-color-brand-50); border-radius: var(--bc-radius-md); }
+.fz-codes-explain form { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.fz-codes-explain p { margin: 0; }
+@media (max-width: 700px) { .fz-codes-row li { grid-template-columns: 1fr; } }
 .fz-check { display: inline-flex; gap: 6px; align-items: center; }
 .fz-q-list { display: grid; gap: 12px; padding-left: 1.4em; }
 .fz-q-list p { margin: 0 0 4px; }

@@ -168,6 +168,18 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-question")).toContainText("In an interventional trial");
     await expect(page.getByTestId("fz-question")).toContainText("Question:");
     await expect(page.getByTestId("fz-q-actions")).toBeVisible();
+    // AI codes to check: each item with the protocol's words, and what each code stands for in Claude's words
+    await page.getByTestId("fz-view-codes").click();
+    const egfrDrug = page.getByTestId("fz-codes-item").filter({ hasText: "Third-generation EGFR inhibitor" });
+    await expect(egfrDrug.getByTestId("fz-code-meaning")).toHaveText("Claude says: EGFR tyrosine kinase inhibitors");
+    await expect(egfrDrug).toContainText("Protocol:");
+    const egfrTest = page.getByTestId("fz-codes-item").filter({ hasText: "EGFR mutation detected" });
+    await expect(egfrTest.getByTestId("fz-code-meaning-none")).toBeVisible();
+    await expect(page.getByTestId("fz-codes-explain")).toContainText("2 codes do not say yet what they stand for");
+    await page.getByTestId("fz-codes-explain-button").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("Claude said what 1 code stands for (1 not sure). Compare each with the look-up before ticking it.");
+    await expect(egfrTest.getByTestId("fz-code-meaning")).toHaveText("Claude says: EGFR gene mutation test");
+    await expect(page.getByTestId("fz-codes-explain")).toContainText("1 code does not say yet");
 
     // Settle the decision in the item's own form; how it was settled goes to the notes; nothing else blocks
     await page.getByTestId("fz-view-settle").click();

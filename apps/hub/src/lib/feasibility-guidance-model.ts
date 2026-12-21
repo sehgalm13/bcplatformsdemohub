@@ -8,6 +8,7 @@
  * codes come from the team list or the playbook, both checked when added.
  */
 import type { CodeSystem, ItemDomain, ItemKind, ItemValues } from "./protocol-check";
+import { cleanMeaning } from "./protocol-check";
 import type { Need, StudyItem } from "./feasibility-model";
 
 export interface CodeHelp {
@@ -318,8 +319,8 @@ export function needFixes(need: Need, ctx: { items: StudyItem[]; condition: stri
 
 export interface RawSuggestion {
   summary: string;
-  options: { label: string; why: string; settle: string; items: { kind: ItemKind; domain: ItemDomain; wording: string; codes: { system: CodeSystem; code: string }[]; window: string }[] }[];
-  codes: { system: CodeSystem; code: string; why: string }[];
+  options: { label: string; why: string; settle: string; items: { kind: ItemKind; domain: ItemDomain; wording: string; codes: { system: CodeSystem; code: string; meaning?: string }[]; window: string }[] }[];
+  codes: { system: CodeSystem; code: string; meaning?: string; why: string }[];
   ask_customer: string;
   references: string[];
 }
@@ -327,8 +328,10 @@ export interface CheckedSuggestion {
   point: string;
   summary: string;
   options: { label: string; why: string; settle: string; items: PlaybookItem[] }[];
-  codes: { system: CodeSystem; code: string; why: string }[];
+  codes: { system: CodeSystem; code: string; why: string; meaning?: string }[];
   askCustomer: string;
+  /** What each suggested code stands for, in Claude's words, keyed "<system> <CODE>" (codeKey) */
+  meanings?: Record<string, string>;
   references: string[];
   /** What the checks removed, in plain words */
   dropped: string[];
@@ -349,6 +352,11 @@ export function checkSuggestion(raw: RawSuggestion, point: string, referenceIds:
       if (p) dropped.push(`${c.system} ${c.code}: ${p}`);
       return !p;
     });
+  const meanings: Record<string, string> = {};
+  const note = (c: { system: CodeSystem; code: string; meaning?: string }) => {
+    const m = cleanMeaning(c.meaning);
+    if (m) meanings[`${c.system} ${c.code.trim().toUpperCase()}`] = m;
+  };
   const refs = raw.references.filter((r) => referenceIds.includes(r));
   if (refs.length < raw.references.length) dropped.push(`${raw.references.length - refs.length} reference${raw.references.length - refs.length === 1 ? "" : "s"} not on the team's checked list`);
   return {
@@ -362,13 +370,19 @@ export function checkSuggestion(raw: RawSuggestion, point: string, referenceIds:
         .filter((i) => i.wording.trim().length >= 3)
         .map((i) => {
           const codes = okCodes(i.codes);
+          codes.forEach(note);
           const bySystem = new Map<string, string[]>();
           for (const c of codes) bySystem.set(c.system, [...(bySystem.get(c.system) ?? []), c.code.trim().toUpperCase()]);
           return { kind: i.kind, domain: i.domain, wording: noLinks(i.wording).slice(0, 500), codes: [...bySystem].map(([s, cs]) => `${s}: ${cs.join(", ")}`).join("\n") || undefined, window: i.window.trim() || undefined };
         }),
     })),
-    codes: okCodes(raw.codes).map((c) => ({ ...c, code: c.code.trim().toUpperCase(), why: noLinks(c.why) })),
+    codes: okCodes(raw.codes).map((c) => {
+      note(c);
+      const meaning = cleanMeaning(c.meaning);
+      return { system: c.system, code: c.code.trim().toUpperCase(), why: noLinks(c.why), ...(meaning ? { meaning } : {}) };
+    }),
     askCustomer: noLinks(raw.ask_customer),
+    meanings,
     references: refs,
     dropped,
   };

@@ -10,7 +10,7 @@ import { DOMAIN_LABEL, FACET_LABEL, KIND_HELP, KIND_LABEL, KIND_ORDER, codeLooku
 import { ITEM_DOMAINS, ITEM_KINDS, findQuote, foldWithMap } from "@/lib/protocol-check";
 import { whereLabel, type Layout } from "@/lib/protocol-layout";
 import { codeChip } from "./ProtocolTab";
-import { confirmCodeList, deleteItem, moveItem, saveItem } from "../actions";
+import { confirmCodeList, deleteItem, explainAiCodes, moveItem, saveItem } from "../actions";
 import { AiBlock, CodeSuggestions, FixForms, GapChips, SettleSuggestions } from "./SettleHelp";
 import { FocusField } from "./FocusField";
 
@@ -373,7 +373,7 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
         </nav>
       )}
 
-      {view === "codes" && <CodesToCheck studyId={s.id} items={ordered} readonly={readonly} viewHref={viewHref} />}
+      {view === "codes" && <CodesToCheck studyId={s.id} items={ordered} readonly={readonly} viewHref={viewHref} ai={ai} />}
       {view === "questions" && <CustomerQuestionsView title={s.title} questions={questions} viewHref={viewHref} />}
 
       {view === "look" && summary.look > 0 && (
@@ -546,54 +546,93 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
 }
 
 /** Every AI-suggested code of the study in one list: look each up, tick it, mark the ticked ones as checked. */
-function CodesToCheck({ studyId, items, readonly, viewHref }: { studyId: string; items: StudyItem[]; readonly: boolean; viewHref: (v: CriteriaView) => string }) {
-  const withAi = items.filter((it) => it.codes.some((c) => c.origin === "ai" && !c.problem));
+function CodesToCheck({ studyId, items, readonly, viewHref, ai }: { studyId: string; items: StudyItem[]; readonly: boolean; viewHref: (v: CriteriaView) => string; ai: { allowed: boolean | null; on: boolean } }) {
+  const isAi = (c: StudyItem["codes"][number]) => c.origin === "ai" && !c.problem;
+  const withAi = items.filter((it) => it.codes.some(isAi));
   if (!withAi.length)
     return (
       <p className="card" data-testid="fz-codes-none">
         No AI-suggested codes left to check. <Link href={viewHref("")}>See all items</Link>.
       </p>
     );
+  const unexplained = withAi.reduce((n, it) => n + it.codes.filter((c) => isAi(c) && !c.meaning).length, 0);
   return (
     <section className="card" data-testid="fz-codes-list">
       <h2>AI-suggested codes to check</h2>
-      <p className="small muted">Claude suggested these codes; nobody has checked them yet. Open each one in the code system&apos;s own browser (&ldquo;look up&rdquo;), tick the ones that are right, then mark them as checked. Remove a wrong code in its item&apos;s form.</p>
+      <p className="small muted">
+        Claude suggested these codes; nobody has checked them yet. For each one: read what the item is about, open the code in the code system&apos;s own browser (&ldquo;look up&rdquo;) and compare what the code
+        stands for there with what Claude says it stands for. Tick the codes that are right, then mark them as checked. Remove a wrong code in its item&apos;s form.
+      </p>
+      {unexplained > 0 && !readonly && (
+        <div className="fz-codes-explain" data-testid="fz-codes-explain">
+          {ai.allowed === true && ai.on ? (
+            <form action={explainAiCodes}>
+              <input type="hidden" name="id" value={studyId} />
+              <span className="small">
+                {unexplained} code{unexplained === 1 ? " does" : "s do"} not say yet what {unexplained === 1 ? "it stands" : "they stand"} for.{" "}
+              </span>
+              <button type="submit" className="secondary" data-testid="fz-codes-explain-button">
+                Ask Claude what {unexplained === 1 ? "it stands" : "they stand"} for
+              </button>
+              <span className="small muted"> Sends only these items&apos; wordings, the protocol&apos;s words for them and their codes.</span>
+            </form>
+          ) : (
+            <p className="small muted">
+              {unexplained} code{unexplained === 1 ? " does" : "s do"} not say what {unexplained === 1 ? "it stands" : "they stand"} for; use &ldquo;look up&rdquo;.
+              {ai.allowed !== true ? " Claude can say it once the customer allows AI reading (Protocol step 1)." : ""}
+            </p>
+          )}
+        </div>
+      )}
       <form action={confirmCodeList}>
         <input type="hidden" name="id" value={studyId} />
         <ul className="fz-codes-check">
           {withAi.map((it) => (
-            <li key={it.id}>
-              <p>
-                <a href={`${viewHref("")}#item-${it.id}`}>
-                  <strong>{it.wording}</strong>
-                </a>{" "}
-                <span className="muted small">
+            <li key={it.id} data-testid="fz-codes-item">
+              <p className="fz-codes-for">
+                <span className="small muted">
                   {KIND_LABEL[it.kind]} · {DOMAIN_LABEL[it.domain]}
                 </span>
+                <br />
+                <a href={`${viewHref("")}#item-${it.id}`}>
+                  <strong>{it.wording}</strong>
+                </a>
               </p>
+              {it.quote && (
+                <p className="small fz-codes-quote" title={it.quote}>
+                  Protocol: &ldquo;{it.quote}&rdquo;
+                </p>
+              )}
               <ul className="fz-codes-row">
-                {it.codes
-                  .filter((c) => c.origin === "ai" && !c.problem)
-                  .map((c) => {
-                    const url = codeLookupUrl(c.system, c.code);
-                    return (
-                      <li key={c.system + c.code}>
-                        <label className="fz-check">
-                          <input type="checkbox" name="code" value={`${it.id}|${c.system}|${c.code}`} disabled={readonly} data-testid="fz-code-tick" />
-                          <code>
-                            {c.system} {c.code}
-                          </code>
-                        </label>
-                        {url ? (
-                          <a href={url} target="_blank" rel="noreferrer noopener" className="fz-code-look small" aria-label={`Look up ${c.system} ${c.code} (opens a new tab)`}>
-                            look up ↗
-                          </a>
-                        ) : (
-                          <span className="small muted">no public browser for {c.system}</span>
-                        )}
-                      </li>
-                    );
-                  })}
+                {it.codes.filter(isAi).map((c) => {
+                  const url = codeLookupUrl(c.system, c.code);
+                  return (
+                    <li key={c.system + c.code} data-testid="fz-code-row">
+                      <label className="fz-check">
+                        <input type="checkbox" name="code" value={`${it.id}|${c.system}|${c.code}`} disabled={readonly} data-testid="fz-code-tick" />
+                        <code>
+                          {c.system} {c.code}
+                        </code>
+                      </label>
+                      {c.meaning ? (
+                        <span className="fz-code-meaning" data-testid="fz-code-meaning" title="What the code stands for, in Claude's words: compare it with the look-up">
+                          Claude says: {c.meaning}
+                        </span>
+                      ) : (
+                        <span className="small muted fz-code-meaning" data-testid="fz-code-meaning-none">
+                          meaning not given
+                        </span>
+                      )}
+                      {url ? (
+                        <a href={url} target="_blank" rel="noreferrer noopener" className="fz-code-look small" aria-label={`Look up ${c.system} ${c.code} (opens a new tab)`}>
+                          look up ↗
+                        </a>
+                      ) : (
+                        <span className="small muted">no public browser for {c.system}</span>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </li>
           ))}

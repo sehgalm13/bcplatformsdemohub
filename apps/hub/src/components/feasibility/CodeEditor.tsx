@@ -101,7 +101,7 @@ export function CodeEditor({ codes, defaultSystem, disabled, need, find }: { cod
             const bad = rowProblem(r);
             return (
               <li key={r.system + r.code} className={`${bad ? "fz-code fz-code-bad" : r.cls} ${r.checked ? "fz-code-checked" : ""}`} title={bad || r.title} data-testid="fz-chip">
-                <span>{r.checked ? `${r.system} ${r.code} · checked` : bad ? `${r.system} ${r.code} · ${bad}` : r.label}</span>
+                <span>{r.checked ? r.label.replace(/ · AI-suggested, check$/, " · checked") : bad ? `${r.system} ${r.code} · ${bad}` : r.label}</span>
                 {url && (
                   <a href={url} target="_blank" rel="noreferrer noopener" className="fz-code-look" data-testid="fz-code-look" aria-label={`Look up ${r.system} ${r.code} (opens a new tab)`}>
                     look up ↗

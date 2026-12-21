@@ -2,7 +2,7 @@ import "server-only";
 import { readFileSync } from "node:fs";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { loadReadingPrompts, loadSuggestPrompt, type ReadingGroupId } from "@demo-hub/content";
+import { loadExplainPrompt, loadReadingPrompts, loadSuggestPrompt, type ReadingGroupId } from "@demo-hub/content";
 import { z } from "zod";
 import { CODE_SYSTEMS, ITEM_DOMAINS, ITEM_KINDS, type ItemValues, type ProposedItem, reflowPdfText } from "./protocol-check";
 import { STUDY_TYPES, type StudyType } from "./feasibility-model";
@@ -41,6 +41,8 @@ interface Fixture {
   /** Readers that fail in the fixture (to show a failed part). */
   failGroups?: string[];
   suggestion?: z.infer<typeof SuggestionSchema>;
+  /** Meanings for "Explain the codes", keyed "<system> <code>" */
+  explain?: Record<string, string>;
 }
 const fixture = (): Fixture | null => (process.env.PROTOCOL_AI_FIXTURE ? (JSON.parse(readFileSync(process.env.PROTOCOL_AI_FIXTURE, "utf8")) as Fixture) : null);
 
@@ -125,7 +127,7 @@ const ReadingSchema = z.object({
       values: z.object({ minAge: n, maxAge: n, days: n, months: n, years: n, from: z.string().nullable(), to: z.string().nullable() }),
       window: z.string(),
       window_quote: z.string(),
-      codes: z.array(z.object({ system: z.enum(CODE_SYSTEMS), code: z.string() })),
+      codes: z.array(z.object({ system: z.enum(CODE_SYSTEMS), code: z.string(), meaning: z.string() })),
       decision: z.string(),
     }),
   ),
@@ -253,10 +255,10 @@ const SuggestionSchema = z.object({
       label: z.string(),
       why: z.string(),
       settle: z.string(),
-      items: z.array(z.object({ kind: z.enum(ITEM_KINDS), domain: z.enum(ITEM_DOMAINS), wording: z.string(), codes: z.array(z.object({ system: z.enum(CODE_SYSTEMS), code: z.string() })), window: z.string() })),
+      items: z.array(z.object({ kind: z.enum(ITEM_KINDS), domain: z.enum(ITEM_DOMAINS), wording: z.string(), codes: z.array(z.object({ system: z.enum(CODE_SYSTEMS), code: z.string(), meaning: z.string() })), window: z.string() })),
     }),
   ),
-  codes: z.array(z.object({ system: z.enum(CODE_SYSTEMS), code: z.string(), why: z.string() })),
+  codes: z.array(z.object({ system: z.enum(CODE_SYSTEMS), code: z.string(), meaning: z.string(), why: z.string() })),
   ask_customer: z.string(),
   references: z.array(z.string()),
 });
@@ -300,6 +302,54 @@ export async function suggestSettle(input: SuggestInput): Promise<{ output: Sugg
     if (msg.stop_reason === "refusal") throw new ProtocolAiError("The AI service declined to suggest anything for this item. Settle it with the customer.");
     if (msg.stop_reason === "max_tokens" || !msg.parsed_output) throw new ProtocolAiError("The AI service's answer could not be read. Try again.");
     return { output: msg.parsed_output, usage: { model: msg.model, inputTokens: msg.usage.input_tokens, outputTokens: msg.usage.output_tokens }, promptVersion: prompt.version };
+  } catch (e) {
+    throw explain(e);
+  }
+}
+
+// ---------- what AI-suggested codes stand for ----------
+
+const ExplainSchema = z.object({
+  codes: z.array(z.object({ item: z.number(), system: z.enum(CODE_SYSTEMS), code: z.string(), meaning: z.string() })),
+});
+
+export interface ExplainItem {
+  kind: string;
+  wording: string;
+  quote: string;
+  codes: { system: string; code: string }[];
+}
+
+/**
+ * Claude says what each code stands for, in its own words, so the consultant can compare it with the code
+ * system's browser. Only the items' kinds, wordings, quotes and codes are sent (never the whole protocol).
+ * Returns meanings keyed by item index and "<system> <CODE>"; codes not asked for are ignored by the caller.
+ */
+export async function explainCodes(items: ExplainItem[]): Promise<{ meanings: { item: number; system: string; code: string; meaning: string }[]; usage: Usage; promptVersion: string }> {
+  const prompt = loadExplainPrompt();
+  const fx = fixture();
+  if (fx) {
+    const meanings = items.flatMap((it, i) => it.codes.map((c) => ({ item: i + 1, system: c.system, code: c.code, meaning: fx.explain?.[`${c.system} ${c.code}`] ?? "not sure" })));
+    return { meanings, usage: { model: "fixture", inputTokens: 0, outputTokens: 0 }, promptVersion: prompt.version };
+  }
+  const body = JSON.stringify(
+    items.map((it, i) => ({ item: i + 1, kind: it.kind, wording: it.wording, protocol_words: it.quote, codes: it.codes })),
+    null,
+    1,
+  );
+  try {
+    const msg = await api().beta.messages.parse({
+      model: MODEL,
+      max_tokens: 8000,
+      betas: [FALLBACK_BETA],
+      fallbacks: "default",
+      system: prompt.text,
+      output_config: { effort: "low", format: betaZodOutputFormat(ExplainSchema) },
+      messages: [{ role: "user", content: `The items follow as JSON between the markers.\n<input>\n${body}\n</input>` }],
+    });
+    if (msg.stop_reason === "refusal") throw new ProtocolAiError("The AI service declined to explain these codes. Look them up in the code system's browser.");
+    if (msg.stop_reason === "max_tokens" || !msg.parsed_output) throw new ProtocolAiError("The AI service's answer could not be read. Try again.");
+    return { meanings: msg.parsed_output.codes, usage: { model: msg.model, inputTokens: msg.usage.input_tokens, outputTokens: msg.usage.output_tokens }, promptVersion: prompt.version };
   } catch (e) {
     throw explain(e);
   }

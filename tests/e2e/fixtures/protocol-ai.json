@@ -179,7 +179,8 @@
         "codes": [
           {
             "system": "ATC",
-            "code": "L01EB"
+            "code": "L01EB",
+            "meaning": "EGFR tyrosine kinase inhibitors (see https://example.org/atc)"
           }
         ],
         "decision": "",
@@ -325,7 +326,8 @@
             "codes": [
               {
                 "system": "ICD-10",
-                "code": "Z00.6"
+                "code": "Z00.6",
+                "meaning": "examination of a participant in a clinical trial"
               },
               {
                 "system": "ICD-10",
@@ -343,5 +345,8 @@
       "record-2015",
       "made-up-ref"
     ]
+  },
+  "explain": {
+    "LOINC 21667-1": "EGFR gene mutation test, contact someone@example.org"
   }
 }

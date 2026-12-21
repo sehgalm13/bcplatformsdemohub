@@ -109,7 +109,7 @@ export function issueBlockers(input: {
   const blockers = input.criteriaIssues.filter((i) => i.level === "blocker");
   if (blockers.length) out.push(`The criteria are not ready: ${blockers.length} thing${blockers.length === 1 ? "" : "s"} to settle (Criteria tab).`);
   const aiCodes = input.items.filter((i) => i.codes.some((c) => c.origin === "ai"));
-  if (aiCodes.length) out.push(`${aiCodes.length} item${aiCodes.length === 1 ? " has" : "s have"} AI-suggested codes not yet checked (Criteria tab: "Codes checked").`);
+  if (aiCodes.length) out.push(`${aiCodes.length} item${aiCodes.length === 1 ? " has" : "s have"} AI-suggested codes not yet checked (Criteria tab, "AI codes to check").`);
   if (!input.snapshot) out.push("Run the public search (Public search tab).");
   if (!input.candidates) out.push("Keep at least one candidate source or institution (Public search tab).");
   if (!input.assessment) out.push("Save the public assessment (Public assessment tab).");

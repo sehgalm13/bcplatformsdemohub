@@ -26,6 +26,7 @@ import {
   loadFeasibilityTerms,
   loadFeasibilityGuidance,
   loadSuggestPrompt,
+  loadExplainPrompt,
   loadFeasibilitySample,
   loadReadingPrompts,
   loadPatterns,
@@ -175,6 +176,7 @@ attempt("content/feasibility/guidance.yaml", () => {
   return g;
 });
 attempt("content/feasibility/suggest-prompt.md", () => loadSuggestPrompt(root));
+attempt("content/feasibility/explain-prompt.md", () => loadExplainPrompt(root));
 // Site Intelligence curated claims list: known countries, no email address or phone number in a quote
 // (people's contact details are never kept), and a date read that is not in the future.
 attempt("content/sites/claims.yaml", () => {

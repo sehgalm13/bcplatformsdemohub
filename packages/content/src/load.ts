@@ -154,6 +154,10 @@ function versionedPrompt(root: string, file: string): { version: string; text: s
 export function loadSuggestPrompt(root = findRepoRoot()): { version: string; text: string } {
   return versionedPrompt(root, "suggest-prompt.md");
 }
+/** The instructions Claude says what AI-suggested codes stand for with (versioned by its first line). */
+export function loadExplainPrompt(root = findRepoRoot()): { version: string; text: string } {
+  return versionedPrompt(root, "explain-prompt.md");
+}
 
 export function loadCatalyst(root = findRepoRoot()): CatalystFile {
   return CatalystFileSchema.parse(readYaml(contentPath(root, "catalyst", "catalyst.yaml")));

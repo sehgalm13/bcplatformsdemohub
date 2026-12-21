@@ -64,7 +64,7 @@ export interface StudyItem {
   arm: string;
   wording: string;
   domain: ItemDomain;
-  codes: { system: CodeSystem; code: string; origin: CodeOrigin; problem?: string }[];
+  codes: { system: CodeSystem; code: string; origin: CodeOrigin; problem?: string; meaning?: string }[];
   values: ItemValues;
   window: string;
   notes: string;

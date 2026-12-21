@@ -36,7 +36,7 @@ export interface ProposedItem {
   wording: string;
   quote: string;
   values: ItemValues;
-  codes: { system: CodeSystem; code: string }[];
+  codes: { system: CodeSystem; code: string; meaning?: string }[];
   decision: string;
   /** The time window as the protocol states it ("within 365 days before the index date"), or "". */
   window?: string;
@@ -52,6 +52,25 @@ export interface CheckedCode {
   origin: CodeOrigin;
   /** "" when the format is right; else what is wrong. */
   problem: string;
+  /** What the code stands for, in Claude's words ("Infliximab"), to compare with the code system's own browser; absent when not known. */
+  meaning?: string;
+}
+
+/**
+ * A code's meaning as Claude gave it, made safe to show: one line, at most 120 characters, no web addresses
+ * or emails (links come only from the hub's own look-up), "" when nothing useful is left.
+ */
+export function cleanMeaning(m: unknown): string {
+  if (typeof m !== "string") return "";
+  const t = m
+    .replace(/https?:\/\/[^\s)]+|www\.[^\s)]+|[^\s(]+@[^\s)]+/gi, "")
+    .replace(/[(\[]\s*(see|at|via|from|contact)?\s*[)\]]/gi, "")
+    .replace(/,?\s*\b(see|contact|at|via)\s*$/i, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^[-–—:;,.\s]+|[-–—:;,.\s]+$/g, "");
+  if (!t || /^(n\/?a|none|unknown|not sure)$/i.test(t)) return "";
+  return t.length > 120 ? `${t.slice(0, 119).trimEnd()}…` : t;
 }
 
 export interface CheckedItem extends Omit<ProposedItem, "codes" | "window" | "windowQuote"> {
@@ -257,7 +276,7 @@ export function teamCodes(list: { system: string; code: string }[]): TeamCodes {
   };
 }
 
-export function checkCodes(codes: { system: CodeSystem; code: string }[], team: TeamCodes, origin: "ai" | "user" = "ai"): CheckedCode[] {
+export function checkCodes(codes: { system: CodeSystem; code: string; meaning?: string }[], team: TeamCodes, origin: "ai" | "user" = "ai"): CheckedCode[] {
   const seen = new Set<string>();
   const out: CheckedCode[] = [];
   for (const c of codes) {
@@ -266,7 +285,8 @@ export function checkCodes(codes: { system: CodeSystem; code: string }[], team: 
     if (!code || seen.has(key)) continue;
     seen.add(key);
     const problem = codeProblem(c.system, code);
-    out.push({ system: c.system, code, origin: !problem && team.has(c.system, code) ? "team" : origin, problem });
+    const meaning = cleanMeaning(c.meaning);
+    out.push({ system: c.system, code, origin: !problem && team.has(c.system, code) ? "team" : origin, problem, ...(meaning ? { meaning } : {}) });
   }
   return out;
 }

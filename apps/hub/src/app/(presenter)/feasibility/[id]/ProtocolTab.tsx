@@ -53,15 +53,18 @@ function highlighted(text: string, marks: { span: [number, number]; id: string; 
 }
 
 /** A code chip's words: team list, the protocol's own (with its page), AI-suggested, or a format problem. */
-export function codeChip(c: Pick<CheckedCode, "system" | "code" | "origin"> & { problem?: string }, text: string, layout: Layout | null): { cls: string; label: string; title: string } {
+export function codeChip(c: Pick<CheckedCode, "system" | "code" | "origin"> & { problem?: string; meaning?: string }, text: string, layout: Layout | null): { cls: string; label: string; title: string } {
+  // What the code stands for, in Claude's words (to compare with the look-up); checked codes keep it as said.
+  const what = c.meaning ? ` “${c.meaning}”` : "";
+  const said = c.meaning ? ` What it stands for, in Claude's words: ${c.meaning}.` : "";
   if (c.problem) return { cls: "fz-code fz-code-bad", label: `${c.system} ${c.code} · ${c.problem.length < 40 ? c.problem : "format problem"}`, title: c.problem };
-  if (c.origin === "team") return { cls: "fz-code fz-code-team", label: `${c.system} ${c.code} · team list`, title: "Matches the team's code list" };
+  if (c.origin === "team") return { cls: "fz-code fz-code-team", label: `${c.system} ${c.code}${what} · team list`, title: `Matches the team's code list.${said}` };
   if (c.origin === "protocol") {
     const page = whereIs(Math.max(0, codeInText(text, c.code)), layout).page;
-    return { cls: "fz-code fz-code-protocol", label: `${c.system} ${c.code} · stated in the protocol${page ? `, p. ${page}` : ""}`, title: "Printed in the protocol text: the protocol's own code" };
+    return { cls: "fz-code fz-code-protocol", label: `${c.system} ${c.code}${what} · stated in the protocol${page ? `, p. ${page}` : ""}`, title: `Printed in the protocol text: the protocol's own code.${said}` };
   }
-  if (c.origin === "ai") return { cls: "fz-code fz-code-ai", label: `${c.system} ${c.code} · AI-suggested, check`, title: "AI-suggested: check" };
-  return { cls: "fz-code fz-code-user", label: `${c.system} ${c.code}`, title: "Typed by hand" };
+  if (c.origin === "ai") return { cls: "fz-code fz-code-ai", label: `${c.system} ${c.code}${what} · AI-suggested, check`, title: `AI-suggested: check it in the code system's browser.${said || " Claude has not said what it stands for yet."}` };
+  return { cls: "fz-code fz-code-user", label: `${c.system} ${c.code}${what}`, title: c.meaning ? `Checked.${said}` : "Typed by hand" };
 }
 
 /** The extraction job's state, when there is one. */

@@ -16,10 +16,10 @@ import { draftReports } from "@/lib/feasibility-report";
 import { codeKey } from "@/lib/feasibility-settle-model";
 import { customerStrings } from "@/lib/feasibility-report-model";
 import { lintCustomerText, lintPublicAssessment, parseNextSteps } from "@/lib/feasibility-text";
-import { ProtocolAiError, aiConfigured, citeSections, readProtocol, suggestSettle } from "@/lib/protocol-ai";
+import { ProtocolAiError, aiConfigured, citeSections, explainCodes, readProtocol, suggestSettle } from "@/lib/protocol-ai";
 import { ExtractError, JOB_STALE_MS, extractConfigured, extractPdf } from "@/lib/protocol-extract";
 import { defaultSections, fromExtraction, layoutOf, looksScanned, picksOf, relocate, selectedText } from "@/lib/protocol-layout";
-import { CODE_SYSTEMS, ITEM_DOMAINS, ITEM_KINDS, checkCodes, codeProblem, findQuote, verifyItems, type CheckedItem, type CodeOrigin, type ItemValues } from "@/lib/protocol-check";
+import { CODE_SYSTEMS, ITEM_DOMAINS, ITEM_KINDS, checkCodes, cleanMeaning, codeProblem, findQuote, verifyItems, type CheckedItem, type CodeOrigin, type CodeSystem, type ItemValues } from "@/lib/protocol-check";
 import { READING_GROUPS, groupLabel, groupOfKind, isGroupId, mergeProposals, orderProposals, type GroupRun } from "@/lib/protocol-reading";
 import type { ReadingGroupId } from "@demo-hub/content";
 import { ALL_COUNTRIES } from "@/lib/site-intel-model";
@@ -426,15 +426,18 @@ export async function saveItem(f: FormData) {
   const parsed = parseCodeLines(str(f, "codes"));
   if (parsed.errors.length) redirect(here(err(parsed.errors[0])));
   const prior = itemId ? await db.feasibilityItem.findFirst({ where: { id: itemId, studyId: id } }) : null;
-  const priorCodes = (prior?.codes ?? []) as { system: string; code: string; origin: string }[];
+  const priorCodes = (prior?.codes ?? []) as { system: string; code: string; origin: string; meaning?: string }[];
   const team = teamCodeList();
   const checked = new Set(str(f, "checked").split("\n").map((k) => k.trim()).filter(Boolean));
   // A code kept from before keeps its origin (AI-suggested stays "check" until ticked as checked, the protocol's stays the protocol's); new codes are the user's.
   const codes = checkCodes(parsed.codes.filter((c) => (CODE_SYSTEMS as readonly string[]).includes(c.system)), team, "user").map((c) => {
     const was = priorCodes.find((p) => p.system === c.system && p.code === c.code);
-    if (!was || c.origin === "team") return c;
-    if (was.origin === "ai") return checked.has(codeKey(c.system, c.code)) ? { ...c, origin: "user" as CodeOrigin } : { ...c, origin: "ai" as CodeOrigin };
-    return was.origin === "protocol" ? { ...c, origin: "protocol" as CodeOrigin } : c;
+    if (!was) return c;
+    // What the code stands for (Claude's words) stays with the code across saves.
+    const kept = was.meaning ? { ...c, meaning: was.meaning } : c;
+    if (c.origin === "team") return kept;
+    if (was.origin === "ai") return checked.has(codeKey(c.system, c.code)) ? { ...kept, origin: "user" as CodeOrigin } : { ...kept, origin: "ai" as CodeOrigin };
+    return was.origin === "protocol" ? { ...kept, origin: "protocol" as CodeOrigin } : kept;
   });
   // A quote is kept only when it is the protocol's own words.
   const quoteIn = str(f, "quote");
@@ -644,19 +647,20 @@ const settleLine = (by: string, decision: string, how: string) => `Settled by ${
 const itemAnchor = (id: string, itemId: string, m: string) => `${back(id, "criteria", msg(m))}#item-${itemId}`;
 
 /** Codes typed as on the Criteria page, checked; origin "team" for the team's researched list, "ai" for Claude's. */
-function codesFrom(lines: string | undefined, origin: CodeOrigin) {
+function codesFrom(lines: string | undefined, origin: CodeOrigin, meanings: Record<string, string> = {}) {
   if (!lines) return [];
   const parsed = parseCodeLines(lines);
   return checkCodes(parsed.codes, teamCodeList(), origin === "ai" ? "ai" : "user")
     .filter((c) => !c.problem)
-    .map((c) => (origin === "team" && c.origin !== "ai" ? { ...c, origin: "team" as const } : c));
+    .map((c) => (origin === "team" && c.origin !== "ai" ? { ...c, origin: "team" as const } : c))
+    .map((c) => (meanings[codeKey(c.system, c.code)] ? { ...c, meaning: meanings[codeKey(c.system, c.code)] } : c));
 }
 
-async function addItems(studyId: string, by: string, items: PlaybookItem[], origin: CodeOrigin) {
+async function addItems(studyId: string, by: string, items: PlaybookItem[], origin: CodeOrigin, meanings: Record<string, string> = {}) {
   let order = await nextOrder(studyId);
   for (const a of items) {
     await db.feasibilityItem.create({
-      data: { studyId, order: order++, kind: a.kind, domain: a.domain, wording: a.wording.slice(0, 500), codes: codesFrom(a.codes, origin) as object, window: a.window ?? "", values: {}, origin: "manual", confirmedBy: by },
+      data: { studyId, order: order++, kind: a.kind, domain: a.domain, wording: a.wording.slice(0, 500), codes: codesFrom(a.codes, origin, meanings) as object, window: a.window ?? "", values: {}, origin: "manual", confirmedBy: by },
     });
   }
 }
@@ -676,6 +680,7 @@ export async function applySuggestion(f: FormData) {
   let settle = "";
   let items: PlaybookItem[] = [];
   let origin: CodeOrigin = "team";
+  let meanings: Record<string, string> = {};
   if (str(f, "source") === "ai") {
     const sg = it.suggestion as unknown as StoredSuggestion | null;
     const o = sg?.options[Number(str(f, "option"))];
@@ -683,6 +688,7 @@ export async function applySuggestion(f: FormData) {
     settle = o.settle;
     items = o.items;
     origin = "ai";
+    meanings = sg?.meanings ?? {};
   } else {
     const entry = feasibilityGuidance().playbook.find((p) => p.id === str(f, "entry"));
     const o = entry?.options.find((x) => x.id === str(f, "option"));
@@ -693,7 +699,7 @@ export async function applySuggestion(f: FormData) {
   }
   const line = settleLine(by, it.decision || it.wording, `${settle}${how ? ` ${how}` : ""}`);
   await db.feasibilityItem.update({ where: { id: it.id }, data: { decision: "", notes: (it.notes ? `${it.notes}\n${line}` : line).slice(0, 2000), confirmedBy: by, confirmedAt: new Date() } });
-  if (items.length) await addItems(id, by, items, origin);
+  if (items.length) await addItems(id, by, items, origin, meanings);
   await logStudy(id, by, origin === "ai" ? "suggestion used (AI)" : "suggestion used", `${it.wording}: ${settle}`);
   revalidatePath(`/feasibility/${id}`);
   const added = items.length ? ` ${items.length} item${items.length === 1 ? "" : "s"} added${items.some((i) => i.codes) ? (origin === "ai" ? " (AI-suggested codes: check them)" : " with their codes") : ""}.` : "";
@@ -708,7 +714,7 @@ export async function addSuggestedCodes(f: FormData) {
   const it = await db.feasibilityItem.findFirst({ where: { id: str(f, "itemId"), studyId: id } });
   if (!it) redirect(back(id, "criteria", err("That item no longer exists.")));
   const origin: CodeOrigin = str(f, "source") === "ai" ? "ai" : "team";
-  const add = codesFrom(str(f, "codes"), origin);
+  const add = codesFrom(str(f, "codes"), origin, origin === "ai" ? ((it.suggestion as unknown as StoredSuggestion | null)?.meanings ?? {}) : {});
   const prior = (it.codes ?? []) as { system: string; code: string; origin: string }[];
   const merged = [...prior, ...add.filter((c) => !prior.some((p) => p.system === c.system && p.code === c.code))];
   await db.feasibilityItem.update({ where: { id: it.id }, data: { codes: merged as object, confirmedBy: by, confirmedAt: new Date() } });
@@ -765,6 +771,50 @@ export async function askClaudeForItem(f: FormData) {
   await logStudy(id, by, "suggestions asked (AI)", `${it.wording} (${out.usage.model}, ${out.usage.inputTokens}+${out.usage.outputTokens} tokens)`);
   revalidatePath(`/feasibility/${id}`);
   redirect(itemAnchor(id, it.id, `Claude suggested ${checked.options.length} option${checked.options.length === 1 ? "" : "s"}${checked.dropped.length ? ` (${checked.dropped.length} removed by the checks)` : ""}. Check them before using one.`));
+}
+
+/**
+ * Ask Claude what each AI-suggested code without a meaning stands for (only when the customer allows AI
+ * reading). Sends the items' kinds, wordings, quotes and those codes only; meanings are cleaned and stored
+ * on the codes, labelled as Claude's words; codes Claude was not asked about are ignored.
+ */
+export async function explainAiCodes(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  const st = await editable(id);
+  const here = (m: string) => criteria(id, "codes", m);
+  if (st.aiAllowed !== true) redirect(here(err("Claude can only be asked once the customer allows AI reading (Protocol step 1).")));
+  if (!aiConfigured()) redirect(here(err("Reading by AI is off: the hub has no Anthropic API key.")));
+  type Code = { system: string; code: string; origin: string; meaning?: string };
+  const all = await db.feasibilityItem.findMany({ where: { studyId: id }, orderBy: { order: "asc" } });
+  const asked = all
+    .map((it) => ({ it, codes: ((it.codes ?? []) as Code[]).filter((c) => c.origin === "ai" && !c.meaning && !codeProblem(c.system as CodeSystem, c.code)) }))
+    .filter((x) => x.codes.length)
+    .slice(0, 40);
+  if (!asked.length) redirect(here(msg("Every AI-suggested code already says what it stands for.")));
+  let out;
+  try {
+    out = await explainCodes(asked.map(({ it, codes }) => ({ kind: it.kind, wording: it.wording, quote: it.quote, codes: codes.map((c) => ({ system: c.system, code: c.code })) })));
+  } catch (e) {
+    redirect(here(err(e instanceof ProtocolAiError ? e.message : "Asking Claude failed. Try again.")));
+  }
+  let n = 0;
+  for (const [i, { it }] of asked.entries()) {
+    const said = new Map(out.meanings.filter((m) => m.item === i + 1).map((m) => [codeKey(m.system, m.code), cleanMeaning(m.meaning)]));
+    let changed = false;
+    const codes = ((it.codes ?? []) as Code[]).map((c) => {
+      const m = c.origin === "ai" && !c.meaning ? said.get(codeKey(c.system, c.code)) : "";
+      if (!m) return c;
+      changed = true;
+      n++;
+      return { ...c, meaning: m };
+    });
+    if (changed) await db.feasibilityItem.update({ where: { id: it.id }, data: { codes } });
+  }
+  await logStudy(id, by, "codes explained (AI)", `${n} code${n === 1 ? "" : "s"} (${out.usage.model}, ${out.usage.inputTokens}+${out.usage.outputTokens} tokens)`);
+  revalidatePath(`/feasibility/${id}`);
+  const missing = asked.reduce((k, a) => k + a.codes.length, 0) - n;
+  redirect(here(msg(`Claude said what ${n} code${n === 1 ? "" : "s"} stand${n === 1 ? "s" : ""} for${missing ? ` (${missing} not sure)` : ""}. Compare each with the look-up before ticking it.`)));
 }
 
 export async function issueReport(f: FormData) {

@@ -82,7 +82,7 @@ test("Claude's suggestions are checked: bad codes, unknown references and web ad
   const c = checkSuggestion(
     {
       summary: "See https://example.invalid/x for more.",
-      options: [{ label: "A", why: "w", settle: "Decided A.", items: [{ kind: "covariate", domain: "condition", wording: "Thing", codes: [{ system: "ICD-10", code: "Z00.6" }, { system: "ICD-10", code: "ZZ9" }], window: "" }] }],
+      options: [{ label: "A", why: "w", settle: "Decided A.", items: [{ kind: "covariate", domain: "condition", wording: "Thing", codes: [{ system: "ICD-10", code: "Z00.6", meaning: "examination of a clinical trial participant (www.example.invalid)" }, { system: "ICD-10", code: "ZZ9", meaning: "nothing" }], window: "" }] }],
       codes: [{ system: "LOINC", code: "39156-4", why: "bad check digit" }],
       ask_customer: "",
       references: ["record-2015", "made-up"],
@@ -96,4 +96,6 @@ test("Claude's suggestions are checked: bad codes, unknown references and web ad
   assert.deepEqual(c.codes, []);
   assert.deepEqual(c.references, ["record-2015"]);
   assert.equal(c.dropped.length, 3);
+  // What each kept code stands for, in Claude's words, without links; nothing kept for a dropped code
+  assert.deepEqual(c.meanings, { "ICD-10 Z00.6": "examination of a clinical trial participant" });
 });

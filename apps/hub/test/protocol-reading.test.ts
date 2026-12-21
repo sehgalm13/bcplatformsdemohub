@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { READING_GROUP_IDS } from "@demo-hub/content";
-import { teamCodes, verifyItems, type ProposedItem } from "../src/lib/protocol-check";
+import { cleanMeaning, teamCodes, verifyItems, type ProposedItem } from "../src/lib/protocol-check";
 import { READING_GROUPS, groupOfKind, mergeProposals, orderProposals } from "../src/lib/protocol-reading";
 
 // A fictional protocol excerpt.
@@ -72,4 +72,34 @@ test("order: proposals by reader, each reader's items in the order it gave them"
     { kind: "covariate" as const, n: 5 },
   ]);
   assert.deepEqual(o.map((x) => `${x.kind}${x.n}`), ["exclusion3", "inclusion4", "covariate1", "covariate5", "period2"]);
+});
+
+test("code meanings: Claude's words kept with each code, made safe to show; 'not sure' gives none", () => {
+  const text = "Patients treated with infliximab or with a TNF inhibitor.";
+  const p: ProposedItem = {
+    kind: "inclusion",
+    domain: "drug",
+    arm: "",
+    wording: "Treated with infliximab",
+    quote: "treated with infliximab",
+    values: {},
+    decision: "",
+    codes: [
+      { system: "ATC", code: "l04ab02", meaning: " Infliximab (see https://example.invalid/atc). " },
+      { system: "ATC", code: "L04AB", meaning: "not sure" },
+      { system: "ICD-10", code: "7", meaning: "a wrong code" },
+    ],
+  };
+  const [it] = verifyItems(text, [p], teamCodes([])).items;
+  assert.deepEqual(
+    it.codes.map((c) => [c.code, c.meaning]),
+    [
+      ["L04AB02", "Infliximab"],
+      ["L04AB", undefined],
+      ["7", "a wrong code"],
+    ],
+  );
+  assert.equal(cleanMeaning("x".repeat(200)).length, 120);
+  assert.equal(cleanMeaning("EGFR gene mutation test, contact someone@example.invalid"), "EGFR gene mutation test");
+  assert.equal(cleanMeaning(42), "");
 });
