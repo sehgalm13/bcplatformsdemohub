@@ -53,6 +53,9 @@ export interface AttentionSummary {
   /** AI-suggested codes (not items) still to check */
   aiCodes: number;
   complete: number;
+  /** Items that need nothing: no open decision, no code to correct or check, nothing to complete */
+  clear: number;
+  total: number;
 }
 
 /** Which items a Criteria view lists: "settle" those that block, "look" those that need something but do not block. */
@@ -63,9 +66,12 @@ export function inView(a: Attention, view: string): boolean {
 }
 
 export function attentionSummary(entries: { item: Pick<StudyItem, "codes">; attention: Attention }[]): AttentionSummary {
-  const s: AttentionSummary = { items: 0, settle: 0, look: 0, decide: 0, correct: 0, aiCodes: 0, complete: 0 };
+  const s: AttentionSummary = { items: 0, settle: 0, look: 0, decide: 0, correct: 0, aiCodes: 0, complete: 0, clear: 0, total: entries.length };
   for (const { item, attention: a } of entries) {
-    if (!a.reasons.length) continue;
+    if (!a.reasons.length) {
+      s.clear++;
+      continue;
+    }
     s.items++;
     if (a.blocking) s.settle++;
     else s.look++;
@@ -89,6 +95,7 @@ export function attentionText(s: AttentionSummary): string {
   if (s.aiCodes) look.push(`${s.aiCodes} AI-suggested code${s.aiCodes === 1 ? "" : "s"} to check`);
   if (s.complete) look.push(`${s.complete} item${s.complete === 1 ? "" : "s"} to complete`);
   const parts: string[] = [];
+  if (s.total) parts.push(s.clear === s.total ? `All ${s.total} items clear` : `${s.clear} of ${s.total} items clear`);
   if (block.length) parts.push(`To settle (blocking): ${block.join(", ")}`);
   if (look.length) parts.push(`Worth a look (not blocking): ${look.join(", ")}`);
   return parts.join(" · ");

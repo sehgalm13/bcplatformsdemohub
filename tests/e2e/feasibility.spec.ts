@@ -154,6 +154,18 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-progress")).toContainText("Worth a look (not blocking):");
     await expect(page.getByTestId("fz-progress")).toContainText("AI-suggested codes to check");
     await expect(page.getByTestId("fz-ready")).toContainText("Not ready yet: 1 thing to settle");
+    // Every item says in its corner whether it is a blocker, worth a look or clear; the counts agree with the views
+    const nItems = await page.getByTestId("fz-item").count();
+    await expect(page.getByTestId("fz-item-status")).toHaveCount(nItems);
+    await expect(page.locator('[data-status="block"]')).toHaveCount(1);
+    await expect(page.locator('[data-status="block"]')).toHaveText("Blocker");
+    const nClear = await page.locator('[data-status="clear"]').count();
+    expect(nClear).toBeGreaterThan(0);
+    await expect(page.locator('[data-testid="fz-item"][data-needs="0"] [data-status="clear"]')).toHaveCount(nClear);
+    await expect(page.locator('[data-status="clear"]').first()).toHaveText("✓ Clear");
+    const nLook = await page.locator('[data-status="look"]').count();
+    await expect(page.getByTestId("fz-view-look")).toHaveText(`Worth a look (${nLook})`);
+    await expect(page.getByTestId("fz-progress")).toContainText(`${nClear} of ${nItems} items clear`);
     await expect(page.getByTestId("fz-view-settle")).toHaveText("To settle (1)");
     await page.getByTestId("fz-view-settle").click();
     await expect(page.getByTestId("fz-item")).toHaveCount(1);

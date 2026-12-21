@@ -214,6 +214,22 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], focus, 
   );
 }
 
+/** One status per item, in the box's top-right corner: the same three groups as the views. */
+const STATUS = {
+  block: { label: "Blocker", title: "Blocks the criteria: an open decision or a code to correct. Listed under “To settle”." },
+  look: { label: "Worth a look", title: "Does not block: AI-suggested codes to check or fields to complete. Listed under “Worth a look”." },
+  clear: { label: "✓ Clear", title: "Nothing to settle or check: no open decision, every code confirmed or entered by hand, nothing left to fill." },
+} as const;
+
+function ItemStatus({ a }: { a: Attention }) {
+  const kind = a.blocking ? "block" : a.reasons.length ? "look" : "clear";
+  return (
+    <span className={`fz-status fz-status-${kind}`} data-testid="fz-item-status" data-status={kind} title={STATUS[kind].title}>
+      {STATUS[kind].label}
+    </span>
+  );
+}
+
 /** Attention labels in the item's head: what it still needs, in plain words. */
 function AttentionTags({ a, decision, codesHref }: { a: Attention; decision: string; codesHref?: string }) {
   if (!a.reasons.length) return null;
@@ -367,7 +383,7 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
             ),
           )}
           <span className="small muted fz-progress" data-testid="fz-progress">
-            {summary.items ? attentionText(summary) : "Nothing left to settle or look at."}
+            {summary.items ? attentionText(summary) : `All ${summary.total} items clear: nothing left to settle or look at.`}
           </span>
         </nav>
       )}
@@ -487,6 +503,8 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
                           </details>
                         )}
                       </div>
+                      <div className="fz-item-side">
+                      <ItemStatus a={att} />
                       {!readonly && view === "" && all.length > 1 && (
                         <form action={moveItem} className="fz-move">
                           <input type="hidden" name="id" value={s.id} />
@@ -499,6 +517,7 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
                           </button>
                         </form>
                       )}
+                      </div>
                     </li>
                   );
                 })}

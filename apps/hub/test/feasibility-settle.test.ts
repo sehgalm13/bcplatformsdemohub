@@ -31,13 +31,16 @@ test("attention summary counts decisions, AI codes (not items) and items to comp
   const atts = [a, b, c].map((it) => ({ item: it, attention: itemAttention(it, itemGaps(it, help)) }));
   const s = attentionSummary(atts);
   // "To settle" counts only what blocks; "Worth a look" the rest, so the two add up to the items needing anything.
-  assert.deepEqual(s, { items: 2, settle: 1, look: 1, decide: 1, correct: 0, aiCodes: 2, complete: 1 });
-  assert.equal(attentionText(s), "To settle (blocking): 1 decision · Worth a look (not blocking): 2 AI-suggested codes to check, 1 item to complete");
+  assert.deepEqual(s, { items: 2, settle: 1, look: 1, decide: 1, correct: 0, aiCodes: 2, complete: 1, clear: 1, total: 3 });
+  assert.equal(attentionText(s), "1 of 3 items clear · To settle (blocking): 1 decision · Worth a look (not blocking): 2 AI-suggested codes to check, 1 item to complete");
   assert.deepEqual(atts.map(({ attention }) => [inView(attention, "settle"), inView(attention, "look"), inView(attention, "")]), [
     [true, false, true],
     [false, true, true],
     [false, false, true],
   ]);
+  const allClear = attentionSummary([{ item: c, attention: itemAttention(c, itemGaps(c, help)) }]);
+  assert.equal(allClear.clear, 1);
+  assert.equal(attentionText({ ...s, clear: 3 }).startsWith("All 3 items clear · "), true);
 });
 
 test("form fields by kind: what each item shows first; a field with a value is never hidden", () => {
