@@ -4,12 +4,16 @@ import { useEffect } from "react";
 
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 const fieldsOf = (form: HTMLFormElement) =>
-  [...form.elements].filter((e): e is Field => (e instanceof HTMLInputElement && !["hidden", "file", "submit", "button"].includes(e.type)) || e instanceof HTMLTextAreaElement || e instanceof HTMLSelectElement);
+  [...form.elements].filter(
+    (e): e is Field => (e instanceof HTMLInputElement && (!["hidden", "file", "submit", "button"].includes(e.type) || (e.type === "hidden" && !!e.dataset.keep))) || e instanceof HTMLTextAreaElement || e instanceof HTMLSelectElement,
+  );
 
 /**
  * Keeps what was typed in a form when the server refuses to save it (the page comes back with
  * ?error=…): the fields are copied to this browser tab's sessionStorage as they change and put back
- * after a refusal. A successful save (?msg=…) forgets the copy. Nothing leaves the browser.
+ * after a refusal. A successful save (?msg=…) forgets the copy. Nothing leaves the browser. Hidden
+ * fields marked `data-keep` (the code chips) are kept too; the form then gets a "fz-draft-restored"
+ * event so components holding state can read them back. Render it after those components.
  */
 export function KeepDraft({ formId }: { formId: string }) {
   useEffect(() => {
@@ -28,6 +32,7 @@ export function KeepDraft({ formId }: { formId: string }) {
             if (el instanceof HTMLInputElement && (el.type === "radio" || el.type === "checkbox")) el.checked = v === true;
             else if (typeof v === "string") el.value = v;
           });
+        form.dispatchEvent(new Event("fz-draft-restored"));
       } catch {
         /* a broken copy is ignored */
       }

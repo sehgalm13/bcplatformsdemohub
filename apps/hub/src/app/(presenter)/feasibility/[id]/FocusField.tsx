@@ -9,7 +9,9 @@ import { useEffect } from "react";
  */
 export function FocusField({ itemId, field }: { itemId: string; field: string }) {
   useEffect(() => {
-    const el = document.querySelector<HTMLElement>(`#item-${CSS.escape(itemId)} form [name="${CSS.escape(field)}"]`);
+    const scope = `#item-${CSS.escape(itemId)} form`;
+    const f = CSS.escape(field);
+    const el = document.querySelector<HTMLElement>(`${scope} [data-focus="${f}"]`) ?? document.querySelector<HTMLElement>(`${scope} [name="${f}"]:not([type="hidden"])`);
     if (!el) return;
     el.closest("details")?.setAttribute("open", "");
     el.focus({ preventScroll: true });

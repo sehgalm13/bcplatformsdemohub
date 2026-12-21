@@ -1,7 +1,7 @@
 import type { StoredSuggestion } from "@/lib/feasibility";
 import { DOMAIN_LABEL, KIND_LABEL, codeLookupUrl, type StudyItem } from "@/lib/feasibility-model";
 import type { CodeSuggestion, Fix, Gap, Guidance, PlaybookEntry } from "@/lib/feasibility-guidance-model";
-import { addSuggestedCodes, askClaudeForItem, saveItem, setItemDomain, settleDecision, applySuggestion } from "../actions";
+import { addSuggestedCodes, askClaudeForItem, saveItem, setItemDomain, applySuggestion } from "../actions";
 
 /**
  * Help for settling blockers on the Criteria step: highlighted placeholders for what an item lacks,
@@ -16,37 +16,25 @@ const Ext = ({ href, children, testId }: { href: string; children: React.ReactNo
   </a>
 );
 
-/** "Still to fill" placeholders under an item: each opens the edit form on that field. */
-export function GapChips({ studyId, item, gaps, readonly }: { studyId: string; item: StudyItem; gaps: Gap[]; readonly: boolean }) {
+/** What an item still lacks, as short placeholders: each opens the item's form on that field. */
+export function GapChips({ studyId, item, gaps, readonly, view }: { studyId: string; item: StudyItem; gaps: Gap[]; readonly: boolean; view?: string }) {
   const shown = gaps.filter((g) => g.field !== "decision");
   if (!shown.length) return null;
   return (
-    <div className="fz-gaps" data-testid="fz-gaps">
+    <span className="fz-gaps" data-testid="fz-gaps">
       <span className="fz-gaps-label small">Still to fill:</span>
       {shown.map((g) => (
-        <span key={g.field} className="fz-gap" data-testid="fz-gap">
+        <span key={g.field} className="fz-gap" data-testid="fz-gap" title={g.hint}>
           {readonly ? (
             <span className="fz-gap-ph">{g.label}</span>
           ) : (
-            <a className="fz-gap-ph" href={`/feasibility/${studyId}?tab=criteria&edit=${item.id}&focus=${g.field}#item-${item.id}`} title="Fill it in the item's form">
+            <a className="fz-gap-ph" href={`/feasibility/${studyId}?tab=criteria${view ? `&view=${view}` : ""}&edit=${item.id}&focus=${g.field}#item-${item.id}`} title={`${g.hint}: fill it in the item's form`}>
               {g.label}
             </a>
-          )}{" "}
-          <span className="fz-gap-hint">
-            ({g.hint}
-            {g.example ? `, e.g. "${g.example}"` : ""})
-          </span>
-          {g.find && (
-            <>
-              {" "}
-              <Ext href={g.find.url} testId="fz-gap-find">
-                {g.find.title}
-              </Ext>
-            </>
           )}
         </span>
       ))}
-    </div>
+    </span>
   );
 }
 
@@ -94,8 +82,8 @@ function References({ ids, guidance }: { ids: string[]; guidance: Guidance }) {
   );
 }
 
-/** The open decision with a highlighted field for the answer, the playbook's options and Claude's. */
-export function SettleBox({
+/** Ways to settle an open decision: the team's researched playbook and Claude's checked options. */
+export function SettleSuggestions({
   studyId,
   item,
   entries,
@@ -113,21 +101,7 @@ export function SettleBox({
   ai: { allowed: boolean | null; on: boolean };
 }) {
   return (
-    <div className="fz-decision fz-settle" data-testid="fz-decision">
-      <p className="fz-settle-q">
-        <span className="fz-settle-tag">To decide</span> {item.decision}
-      </p>
-      {!readonly && (
-        <form action={settleDecision} className="fz-inline">
-          <input type="hidden" name="id" value={studyId} />
-          <input type="hidden" name="itemId" value={item.id} />
-          <input name="how" maxLength={500} required className="fz-need" placeholder="Decision: — (please write what was decided)" aria-label="How it was settled" />
-          <button type="submit" className="secondary" data-testid="fz-settle">
-            Mark as settled
-          </button>
-        </form>
-      )}
-
+    <div className="fz-decision fz-settle-help" data-testid="fz-decision">
       {entries.map((e) => (
         <div key={e.id} className="fz-playbook" data-testid="fz-playbook">
           <p className="fz-playbook-title">
@@ -179,7 +153,7 @@ export function SettleBox({
       ))}
       {!entries.length && (
         <p className="small muted" data-testid="fz-no-playbook">
-          The team has no researched suggestion for this point yet. The customer wrote the protocol: ask them, then write the decision above
+          The team has no researched suggestion for this point yet. The customer wrote the protocol: ask them (see &ldquo;Questions for the customer&rdquo;), then write the decision in the form above
           {ai.allowed === true && ai.on ? ", or ask Claude for options below." : "."}
         </p>
       )}

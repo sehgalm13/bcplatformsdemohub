@@ -29,7 +29,7 @@ export const dynamic = "force-dynamic";
 /** The steps built so far (the workflow grows slice by slice). */
 const BUILT: Tab[] = ["overview", "terms", "protocol", "criteria", "public", "candidates", "assessment", "partners", "counts", "partner-assessment", "report"];
 
-export default async function StudyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; msg?: string; error?: string; new?: string; run?: string; p?: string; edit?: string; focus?: string }> }) {
+export default async function StudyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; msg?: string; error?: string; new?: string; run?: string; p?: string; edit?: string; focus?: string; view?: string }> }) {
   await requirePresenter();
   const { id } = await params;
   const q = await searchParams;
@@ -200,7 +200,7 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
       )}
       {tab === "terms" && <TermsTab />}
       {tab === "protocol" && <ProtocolTab l={l} types={studyTypeDefs()} aiOn={aiConfigured()} extractOn={extractConfigured()} readonly={readonly} />}
-      {tab === "criteria" && <CriteriaTab l={l} biomarkerWords={terms.biomarker_words} readonly={readonly} prefill={q.new?.slice(0, 500)} edit={q.edit} focus={q.focus} aiOn={aiConfigured()} />}
+      {tab === "criteria" && <CriteriaTab l={l} biomarkerWords={terms.biomarker_words} readonly={readonly} prefill={q.new?.slice(0, 500)} edit={q.edit} focus={q.focus} aiOn={aiConfigured()} view={q.view} />}
       {tab === "public" && (
         <PublicTab study={{ id: s.id, condition: s.condition, countries: s.countries }} runs={runs} current={currentRun} candidateKeys={new Set(candidates.map((c) => c.key))} readonly={readonly} />
       )}
