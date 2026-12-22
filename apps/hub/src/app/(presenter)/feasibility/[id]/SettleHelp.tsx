@@ -57,7 +57,7 @@ export function SettleSuggestions({
   guidance: Guidance;
   suggestion?: StoredSuggestion;
   readonly: boolean;
-  ai: { allowed: boolean | null; on: boolean };
+  ai: { on: boolean };
 }) {
   const formId = `pick-${item.id}`;
   const aiOptions = suggestion?.options.length ?? 0;
@@ -98,7 +98,7 @@ export function SettleSuggestions({
       {!entries.length && (
         <p className="small muted" data-testid="fz-no-playbook">
           The team has no researched ideas for this point yet. The customer wrote the protocol: ask them, or write the decision above
-          {ai.allowed === true && ai.on ? ", or ask Claude for options below." : "."}
+          {ai.on ? ", or ask Claude for options below." : "."}
         </p>
       )}
       <AiBlock studyId={studyId} item={item} suggestion={suggestion} guidance={guidance} readonly={readonly} ai={ai} pickForm={formId} />
@@ -149,13 +149,13 @@ function PickOption({ form, value, label, why, adds, placeholder, readonly, aiCo
 }
 
 /** Claude's stored suggestions (checked) and the button to ask. With `pickForm`, its options are tick boxes of that form. */
-export function AiBlock({ studyId, item, suggestion, guidance, readonly, ai, compact, pickForm }: { studyId: string; item: StudyItem; suggestion?: StoredSuggestion; guidance: Guidance; readonly: boolean; ai: { allowed: boolean | null; on: boolean }; compact?: boolean; pickForm?: string }) {
-  const canAsk = !readonly && ai.allowed === true && ai.on;
+export function AiBlock({ studyId, item, suggestion, guidance, readonly, ai, compact, pickForm }: { studyId: string; item: StudyItem; suggestion?: StoredSuggestion; guidance: Guidance; readonly: boolean; ai: { on: boolean }; compact?: boolean; pickForm?: string }) {
+  const canAsk = !readonly && ai.on;
   if (!suggestion && !canAsk) {
     if (compact || readonly) return null;
     return (
       <p className="small muted fz-ai-off">
-        {ai.allowed !== true ? "Asking Claude for ideas needs the customer's permission for AI reading (Protocol step 1)." : "Asking Claude is off: the hub has no Anthropic API key."}
+        Asking Claude is off: the hub has no Anthropic API key.
       </p>
     );
   }

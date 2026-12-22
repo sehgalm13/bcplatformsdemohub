@@ -293,6 +293,10 @@ export interface StudyProgress {
   packs: number;
   partnerAssessed: boolean;
   partnerReportIssued: boolean;
+  /** Open points asked of the customer (part of `blockers`), how many the recorded email did not hold, and when it was sent */
+  customer?: { open: number; unsent: number; sentOn: string };
+  /** The latest issued report and whether it is the one on the account page */
+  latestReport?: { version: number; published: boolean } | null;
 }
 
 export type Tab = "overview" | "terms" | "protocol" | "criteria" | "public" | "candidates" | "assessment" | "partners" | "counts" | "partner-assessment" | "report";
@@ -300,6 +304,8 @@ export interface NextStep {
   status: string;
   text: string;
   tab: Tab;
+  /** The Criteria view the button opens (decisions, questions, …) */
+  view?: string;
   button: string;
 }
 
@@ -309,21 +315,55 @@ export function nextStep(p: StudyProgress): NextStep {
   if (p.pendingProposals) return { status: "Draft", text: `${p.pendingProposals} item${p.pendingProposals === 1 ? "" : "s"} read from the protocol wait for you to accept or drop.`, tab: "protocol", button: "Review the items" };
   if (!p.items) return { status: "Draft", text: "Read the protocol with Claude, or add the criteria by hand.", tab: "protocol", button: "Read the protocol" };
   if (!p.studyTypes) return { status: "Draft", text: "Choose the study type, so the hub knows what the criteria must include.", tab: "protocol", button: "Choose the study type" };
-  if (p.blockers) return { status: "Criteria in progress", text: `${p.blockers} thing${p.blockers === 1 ? "" : "s"} still to settle in the criteria.`, tab: "criteria", button: "Open Criteria" };
-  if (!p.publicRuns) return { status: "Criteria ready", text: "Search the public registries and catalogues for this study.", tab: "public", button: "Run the public search" };
-  if (!p.candidates) return { status: "Public search done", text: "Keep the data sources and institutions worth approaching as candidates.", tab: "public", button: "Choose candidates" };
-  if (!p.publicAssessed) return { status: "Public search done", text: "Write the public-data assessment: the verdict, the limits and the next steps.", tab: "assessment", button: "Open the assessment" };
-  if (!p.withPartners && !p.reportsIssued) return { status: "Assessed (public data)", text: "Issue the Version 1 report, or add data partners for eligible-patient counts.", tab: "report", button: "Open the report" };
-  if (!p.withPartners) return { status: "Report issued (public data)", text: "Add data partners when the customer needs eligible-patient counts.", tab: "partners", button: "Add data partners" };
-  if (!p.partners.length) return { status: "Partners to choose", text: "Choose the data partners to ask.", tab: "partners", button: "Choose partners" };
-  if (!p.packs) return { status: "Partners to ask", text: "Create the query pack the partners will answer.", tab: "partners", button: "Create the query pack" };
+  const asked = p.customer ?? { open: 0, unsent: 0, sentOn: "" };
+  const ours = p.blockers - asked.open;
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  if (ours > 0)
+    return {
+      status: "Criteria in progress",
+      text: `${plural(ours, "thing")} for us to settle in the criteria${asked.open ? ` (and ${asked.open} waiting for the customer)` : ""}.`,
+      tab: "criteria",
+      button: "Open Criteria",
+    };
+  if (asked.unsent)
+    return {
+      status: "Criteria in progress",
+      text: `Send the customer ${asked.unsent === asked.open ? `the ${plural(asked.unsent, "question")}` : `the ${plural(asked.unsent, "new question")}`} the protocol leaves open, in one email, then mark it sent.`,
+      tab: "criteria",
+      view: "questions",
+      button: "Open the email",
+    };
+  // Waiting for the customer's answers: the public data steps can go on; the report waits.
+  const wait = asked.open ? `While the customer answers ${plural(asked.open, "question")} (sent on ${asked.sentOn}): ` : "";
+  const waitStatus = (st: string) => (asked.open ? "Waiting for the customer" : st);
+  const lower = (t: string) => (wait ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+  const reportWaits = (): NextStep => ({
+    status: "Waiting for the customer",
+    text: `The report waits for the customer's answers to ${plural(asked.open, "question")} (sent on ${asked.sentOn}). When they reply, write each answer in Decisions.`,
+    tab: "criteria",
+    view: "decisions",
+    button: "Open Decisions",
+  });
+  const unpublished = (st: string): NextStep | null =>
+    p.latestReport && !p.latestReport.published
+      ? { status: st, text: `Put report v${p.latestReport.version} on the customer's account page, so their private link shows it.`, tab: "report", button: "Open the report" }
+      : null;
+  if (!p.publicRuns) return { status: waitStatus("Criteria ready"), text: wait + lower("Search the public registries and catalogues for this study."), tab: "public", button: "Run the public search" };
+  if (!p.candidates) return { status: waitStatus("Public search done"), text: wait + lower("Keep the data sources and institutions worth approaching as candidates."), tab: "public", button: "Choose candidates" };
+  if (!p.publicAssessed) return { status: waitStatus("Public search done"), text: wait + lower("Write the public-data assessment: the verdict, the limits and the next steps."), tab: "assessment", button: "Open the assessment" };
+  if (!p.withPartners && !p.reportsIssued) return asked.open ? reportWaits() : { status: "Assessed (public data)", text: "Issue the Version 1 report, or add data partners for eligible-patient counts.", tab: "report", button: "Open the report" };
+  if (!p.withPartners) return unpublished("Report issued (public data)") ?? { status: "Report issued (public data)", text: "Add data partners when the customer needs eligible-patient counts.", tab: "partners", button: "Add data partners" };
+  if (!p.partners.length) return { status: waitStatus("Partners to choose"), text: wait + lower("Choose the data partners to ask."), tab: "partners", button: "Choose partners" };
+  if (!p.packs) return { status: waitStatus("Partners to ask"), text: wait + lower("Create the query pack the partners will answer."), tab: "partners", button: "Create the query pack" };
   const notSent = p.partners.filter((x) => x.status === "not_sent").length;
-  if (notSent) return { status: "Partners to ask", text: `Send the query pack to ${notSent} partner${notSent === 1 ? "" : "s"} and mark it sent.`, tab: "partners", button: "Open Partners" };
+  if (notSent) return { status: "Partners to ask", text: `Send the query pack to ${plural(notSent, "partner")} and mark it sent.`, tab: "partners", button: "Open Partners" };
   const waiting = p.partners.filter((x) => x.status === "sent").length;
   const toEnter = p.partners.filter((x) => x.status === "sent" && !x.countsComplete).length;
   if (waiting) return { status: "Waiting for counts", text: `${p.partners.length - waiting} of ${p.partners.length} partners answered. Enter counts as they arrive.`, tab: "counts", button: toEnter ? "Enter counts" : "Open Counts" };
   if (!p.partnerAssessed) return { status: "Counts in", text: "Write the partner assessment: verdict, limits and next steps.", tab: "partner-assessment", button: "Open the assessment" };
-  if (!p.partnerReportIssued) return { status: "Assessed (with partners)", text: "Issue the Version 2 report.", tab: "report", button: "Open the report" };
+  if (!p.partnerReportIssued) return asked.open ? reportWaits() : { status: "Assessed (with partners)", text: "Issue the Version 2 report.", tab: "report", button: "Open the report" };
+  const pub = unpublished("Report issued (with partners)");
+  if (pub) return pub;
   return { status: "Report issued (with partners)", text: "Done. Re-issue the report if the protocol or the counts change.", tab: "report", button: "Open the report" };
 }
 

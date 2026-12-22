@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { StudyItem } from "../src/lib/feasibility-model";
 import { itemGaps, type CodeHelp } from "../src/lib/feasibility-guidance-model";
-import { codeKey, customerQuestions, detailGaps, firstStage, itemAsk, itemAttention, itemStatus, mainFields, parseView, stageLine, stageOpen, stagesFor, teamPoints } from "../src/lib/feasibility-settle-model";
+import { asQuestionsSent, codeKey, customerQuestions, questionKey, questionsState, detailGaps, firstStage, itemAsk, itemAttention, itemStatus, mainFields, parseView, stageLine, stageOpen, stagesFor, teamPoints } from "../src/lib/feasibility-settle-model";
 
 const item = (over: Partial<StudyItem>): StudyItem => ({ id: "i1", order: 0, kind: "exclusion", arm: "", wording: "Recent cardiovascular event", domain: "condition", codes: [], values: {}, window: "", notes: "", quote: "had a recent cardiovascular event.", origin: "ai", decision: "", ...over });
 const help: CodeHelp[] = [{ domain: "condition", system: "ICD-10", what: "", find_title: "WHO ICD-10 browser", find_url: "https://icd.who.int/browse10/2019/en", example: "ICD-10: C34" }];
@@ -126,4 +126,18 @@ test("each item's form says what it wants, from the fields it takes", () => {
   assert.match(itemAsk(item({ kind: "outcome", domain: "death" })), /how long patients are followed for it/);
   assert.match(itemAsk(item({ kind: "arm", domain: "drug" })), /^Give a short name for the group and the codes that put a patient in it/);
   assert.match(itemAsk(item({ kind: "inclusion", domain: "demographic" })), /the age limits/);
+});
+
+test("questions email: keys, what was sent and what is new since", () => {
+  const a = { itemId: "i1", questionId: "", question: " Which look-back? " };
+  const b = { itemId: "", questionId: "q9", question: "Which countries?" };
+  assert.equal(questionKey(a), "i:i1:Which look-back?");
+  assert.equal(questionKey(b), "p:q9");
+  assert.deepEqual(questionsState([a, b], null), { open: 2, unsent: 2, sentOn: "" });
+  const sent = asQuestionsSent({ at: "2026-12-20T10:00:00Z", by: "ana", keys: [questionKey(a)] });
+  assert.deepEqual(questionsState([a, b], sent), { open: 2, unsent: 1, sentOn: "2026-12-20" });
+  // The same item asked a different question counts as new
+  assert.equal(questionsState([{ ...a, question: "Which wash-out?" }], sent).unsent, 1);
+  assert.equal(asQuestionsSent(null), null);
+  assert.equal(asQuestionsSent({ by: "x" }), null);
 });

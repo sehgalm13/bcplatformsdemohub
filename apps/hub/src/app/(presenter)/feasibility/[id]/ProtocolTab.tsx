@@ -8,7 +8,7 @@ import { JOB_STALE_MS } from "@/lib/protocol-extract";
 import { picksOf, selectedText, whereIs, whereLabel, type Layout } from "@/lib/protocol-layout";
 import { READING_GROUPS, groupLabel } from "@/lib/protocol-reading";
 import { T } from "@/components/feasibility/Term";
-import { decideProposal, readWithAi, saveAiPermission, saveProtocol, saveSectionPicks, saveStudyTypes, uploadProtocolPdf, type ExtractJob } from "../actions";
+import { checkUncovered, decideProposal, readWithAi, saveProtocol, saveSectionPicks, saveStudyTypes, uploadProtocolPdf, type ExtractJob } from "../actions";
 
 type Anchor = { at: number; id: string; page?: number };
 
@@ -168,114 +168,110 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
   const suggestedTypes = !s.studyTypes.length && l.reading?.studyTypes.length ? l.reading.studyTypes : [];
   const ticked = new Set(s.studyTypes.length ? s.studyTypes : suggestedTypes);
   const pdf = s.protocolSource.startsWith("pdf:") ? s.protocolSource.slice(4) : "";
-  const aiAnswer = s.aiAllowed === true ? "yes" : s.aiAllowed === false ? "no" : "";
-  const canRead = aiOn && s.aiAllowed === true;
+  const hasText = s.protocolText.trim().length >= 40;
+  const words = s.protocolText.trim() ? s.protocolText.trim().split(/\s+/).length : 0;
+  const upload = !readonly && (extractOn || aiOn) && (
+    <form action={uploadProtocolPdf} className="fz-inline fz-upload">
+      <input type="hidden" name="id" value={s.id} />
+      <label>
+        Upload the PDF{" "}
+        <span className="muted small">
+          {extractOn
+            ? "(up to 20 MB; the text is extracted on BC Platforms' own server, without AI, with headings, tables and page numbers; about 10 seconds a page on the current hosting plan)"
+            : "(up to 20 MB; Claude cites the study sections word for word, with pages, and they become the text below)"}
+        </span>
+        <input type="file" name="pdf" accept="application/pdf,.pdf" required disabled={running} />
+      </label>
+      {extractOn ? (
+        <BusyButton label="Extract the text" busyLabel="Uploading…" testid="fz-upload" className="secondary" disabled={running} />
+      ) : (
+        <BusyButton label="Cite the sections" busyLabel="Reading the PDF…" hint="This can take a minute or two." testid="fz-upload" className="secondary" />
+      )}
+    </form>
+  );
+  const textForm = (
+    <form action={saveProtocol} className="fz-form">
+      <input type="hidden" name="id" value={s.id} />
+      <label>
+        Protocol text{" "}
+        <span className="muted small">
+          {pdf
+            ? layout
+              ? `extracted from ${pdf} (headings on their own line, tables as "cell | cell" rows): check it, edit if needed`
+              : `cited from ${pdf}: check it, edit if needed`
+            : "paste the synopsis, or the design, eligibility, exposure, outcome and follow-up sections"}
+        </span>
+        <textarea name="protocolText" rows={12} defaultValue={s.protocolText} disabled={readonly} data-testid="fz-protocol-text" />
+      </label>
+      <label className="fz-ref">
+        Protocol reference and version <span className="muted small">(optional)</span>
+        <input name="protocolRef" defaultValue={s.protocolRef} maxLength={200} disabled={readonly} placeholder="e.g. EXP-123, synopsis v0.3" />
+      </label>
+      {!readonly && (
+        <div>
+          <button type="submit" data-testid="fz-save-protocol">
+            Save the text
+          </button>
+        </div>
+      )}
+    </form>
+  );
   return (
     <>
       <p className="fz-intro small muted" data-testid="fz-protocol-intro">
-        <T>{"Bring the protocol in, let Claude propose the criteria (each quoting the protocol), accept or drop each one, then confirm the study type. Without AI, add the items by hand on the Criteria step."}</T>
+        <T>
+          {aiOn
+            ? "Bring the protocol in, let Claude propose the criteria (each quoting the protocol), accept or drop each one, then confirm the study type."
+            : "Bring the protocol in and confirm the study type, then add the criteria by hand on the Criteria step (reading by AI is off)."}
+        </T>
       </p>
-      {!readonly && (
-        <section className="card fz-perm" data-testid="fz-ai-permission">
-          <h2>
-            <span className="fz-stepno">1</span> May the protocol be read by AI?
-          </h2>
-          <p className="small muted">
-            Reading sends the protocol to Anthropic&apos;s AI service. Check that the customer&apos;s confidentiality terms allow it; the answer is recorded with the study.
-          </p>
-          <form action={saveAiPermission} className="fz-radios">
-            <input type="hidden" name="id" value={s.id} />
-            {[
-              ["yes", "Yes, the customer allows it"],
-              ["no", "No"],
-              ["", "Not checked yet"],
-            ].map(([v, t]) => (
-              <button key={v} type="submit" name="aiAllowed" value={v} className={aiAnswer === v ? "fz-choice fz-choice-on" : "fz-choice secondary"} aria-pressed={aiAnswer === v} data-testid={`fz-ai-${v || "unknown"}`}>
-                {t}
-              </button>
-            ))}
-          </form>
-        </section>
-      )}
-
       <section className="card" data-testid="fz-protocol-form">
         <h2>
-          {!readonly && <span className="fz-stepno">2</span>} The protocol
+          {!readonly && <span className="fz-stepno">1</span>} The protocol
         </h2>
-        {!readonly && (extractOn || canRead) && (
-          <p className="small" data-testid="fz-protocol-either">
-            Do one of the two: upload the PDF (its text then appears in the box below), or paste the text into the box and save it.
-          </p>
-        )}
-        {!readonly && (extractOn || canRead) && (
-          <form action={uploadProtocolPdf} className="fz-inline fz-upload">
-            <input type="hidden" name="id" value={s.id} />
-            <label>
-              Upload the PDF{" "}
-              <span className="muted small">
-                {extractOn
-                  ? "(up to 20 MB; the text is extracted on BC Platforms' own server, without AI, with headings, tables and page numbers; about 10 seconds a page on the current hosting plan)"
-                  : "(up to 20 MB; Claude cites the study sections word for word, with pages, and they become the text below)"}
-              </span>
-              <input type="file" name="pdf" accept="application/pdf,.pdf" required disabled={running} />
-            </label>
-            {extractOn ? (
-              <BusyButton label="Extract the text" busyLabel="Uploading…" testid="fz-upload" className="secondary" disabled={running} />
-            ) : (
-              <BusyButton label="Cite the sections" busyLabel="Reading the PDF…" hint="This can take a minute or two." testid="fz-upload" className="secondary" />
-            )}
-          </form>
-        )}
-        {!readonly && !extractOn && !canRead && aiOn && s.aiAllowed !== false && <p className="small muted">To upload a PDF instead of pasting, answer &ldquo;Yes&rdquo; above first (reading a PDF also uses the AI service).</p>}
         <ExtractStatus job={job} />
-        <form action={saveProtocol} className="fz-form">
-          <input type="hidden" name="id" value={s.id} />
-          <label>
-            Protocol text{" "}
-            <span className="muted small">
-              {pdf
-                ? layout
-                  ? `extracted from ${pdf} (headings on their own line, tables as "cell | cell" rows): check it, edit if needed`
-                  : `cited from ${pdf}: check it, edit if needed`
-                : "paste the synopsis, or the design, eligibility, exposure, outcome and follow-up sections"}
-            </span>
-            <textarea name="protocolText" rows={12} defaultValue={s.protocolText} disabled={readonly} data-testid="fz-protocol-text" />
-          </label>
-          <label className="fz-ref">
-            Protocol reference and version <span className="muted small">(optional)</span>
-            <input name="protocolRef" defaultValue={s.protocolRef} maxLength={200} disabled={readonly} placeholder="e.g. EXP-123, synopsis v0.3" />
-          </label>
-          {!readonly && (
-            <div>
-              <button type="submit" data-testid="fz-save-protocol">
-                Save the text
-              </button>
-            </div>
-          )}
-        </form>
+        {s.protocolText.trim() ? (
+          // Once the text is in, it folds to one line so the reading and the items come into view.
+          <details className="fz-text-fold" data-testid="fz-text-fold">
+            <summary>
+              <strong>{pdf ? `Extracted from ${pdf}` : "Pasted text"}</strong>
+              <span className="small muted">
+                {" "}
+                · {words.toLocaleString("en-GB")} words{s.protocolRef ? ` · ${s.protocolRef}` : ""} · {readonly ? "show the text" : "show, edit or replace it"}
+              </span>
+            </summary>
+            {upload && <p className="small muted">Replace it: upload another PDF, or edit the text below and save it.</p>}
+            {upload}
+            {textForm}
+          </details>
+        ) : (
+          <>
+            {upload && (
+              <p className="small" data-testid="fz-protocol-either">
+                Do one of the two: upload the PDF (its text then appears in the box below), or paste the text into the box and save it.
+              </p>
+            )}
+            {upload}
+            {textForm}
+          </>
+        )}
       </section>
 
       {!readonly && (
         <section className="card fz-ai" data-testid="fz-ai">
           <h2>
-            <span className="fz-stepno">3</span> Read the protocol with Claude
+            <span className="fz-stepno">2</span> Read the protocol with Claude
           </h2>
           {layout && layout.sections.length > 0 && <SectionPicks id={s.id} text={s.protocolText} layout={layout} readonly={readonly} />}
           {!aiOn ? (
             <p className="issue-warning">Reading by AI is off: the hub has no Anthropic API key. Add the items by hand on the Criteria step.</p>
-          ) : s.aiAllowed !== true ? (
-            <p className="issue-warning" data-testid="fz-ai-not-allowed">
-              {s.aiAllowed === false
-                ? "The customer does not allow sending the protocol to an AI service: add the items by hand on the Criteria step."
-                : "Answer question 1 first: may the protocol be sent to the AI service?"}
-            </p>
           ) : (
             <form action={readWithAi} className="fz-inline">
               <input type="hidden" name="id" value={s.id} />
-              <BusyButton label={l.reading ? "Read again" : "Read protocol"} busyLabel="Claude is reading…" hint="Five readers work at once; this takes about a minute." testid="fz-read" disabled={s.protocolText.trim().length < 40} />
+              <BusyButton label={l.reading ? "Read again" : "Read protocol"} busyLabel="Claude is reading…" hint="Five readers work at once; this takes about a minute." testid="fz-read" disabled={!hasText} />
               <span className="small muted">
-                {s.protocolText.trim().length < 40
-                  ? "Paste and save the protocol text first (step 2)."
+                {!hasText
+                  ? "Upload the PDF or paste and save the protocol text first (step 1)."
                   : `Five readers, each with its own instructions, read ${layout && layout.sections.length ? "the ticked sections" : "the text"}: ${READING_GROUPS.map((g) => g.label.toLowerCase()).join("; ")}. Each item quotes the protocol; the hub checks every quote, number and window; you confirm each item.`}
               </span>
             </form>
@@ -299,7 +295,7 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
                   ) : (
                     <span className="small issue-warning">Not read: {g.error}</span>
                   )}
-                  {!readonly && s.aiAllowed === true && aiOn && (
+                  {aiOn && (
                     <form action={readWithAi} className="fz-reader-again">
                       <input type="hidden" name="id" value={s.id} />
                       <input type="hidden" name="group" value={g.id} />
@@ -332,7 +328,7 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
         <section className="card" id="proposals" data-testid="fz-proposals">
           <div className="fz-head">
             <h2>
-              {!readonly && <span className="fz-stepno">4</span>} {l.pending.length ? `${l.pending.length} item${l.pending.length === 1 ? "" : "s"} to confirm` : "Protocol and items"}
+              {!readonly && <span className="fz-stepno">3</span>} {l.pending.length ? `${l.pending.length} item${l.pending.length === 1 ? "" : "s"} to confirm` : "Protocol and items"}
             </h2>
             {l.pending.length > 1 && !readonly && (
               <form action={decideProposal}>
@@ -417,6 +413,7 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
               <summary>
                 {l.uncovered.length} sentence{l.uncovered.length === 1 ? "" : "s"} of the protocol {l.uncovered.length === 1 ? "is" : "are"} not covered by any item
               </summary>
+              <p className="small muted">Most need an item; titles, background and purely descriptive sentences do not. Add the ones that matter, then mark the rest as checked.</p>
               <ul>
                 {l.uncovered.map((u, i) => (
                   <li key={i}>
@@ -429,13 +426,21 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
                   </li>
                 ))}
               </ul>
+              {!readonly && (
+                <form action={checkUncovered}>
+                  <input type="hidden" name="id" value={s.id} />
+                  <button type="submit" className="secondary" data-testid="fz-uncovered-check">
+                    The rest need no item: mark them as checked
+                  </button>
+                </form>
+              )}
             </details>
           )}
         </section>
       )}
       <section className="card" id="fz-types" data-testid="fz-types-card">
         <h2>
-          {!readonly && <span className="fz-stepno">{s.protocolText ? 5 : 4}</span>} Study type
+          {!readonly && <span className="fz-stepno">{s.protocolText ? 4 : 3}</span>} Study type
         </h2>
         <p className="small muted">The study type decides what the criteria must include (for example two arms and an outcome for a comparison) and which precision the partner counts give. Tick every type that applies.</p>
         {suggestedTypes.length > 0 && (

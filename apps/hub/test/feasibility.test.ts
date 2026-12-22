@@ -211,6 +211,36 @@ test("next step follows the work in order", () => {
   assert.equal(nextStep({ ...v2, packs: 1, partners: [{ status: "received", countsComplete: true }, { status: "declined", countsComplete: false }] }).tab, "partner-assessment");
 });
 
+test("next step tells our work, unsent questions and waiting for the customer apart", () => {
+  const base: StudyProgress = { hasProtocol: true, studyTypes: 1, pendingProposals: 0, items: 5, blockers: 0, publicRuns: 0, candidates: 0, publicAssessed: false, reportsIssued: 0, withPartners: false, partners: [], packs: 0, partnerAssessed: false, partnerReportIssued: false };
+  // 3 blockers, 2 of them customer questions: one thing is ours
+  const ours = nextStep({ ...base, blockers: 3, customer: { open: 2, unsent: 2, sentOn: "" } });
+  assert.equal(ours.tab, "criteria");
+  assert.match(ours.text, /^1 thing for us to settle in the criteria \(and 2 waiting for the customer\)/);
+  // Only customer questions, not sent: send the email
+  const send = nextStep({ ...base, blockers: 2, customer: { open: 2, unsent: 2, sentOn: "" } });
+  assert.equal(send.view, "questions");
+  assert.equal(send.button, "Open the email");
+  assert.match(send.text, /the 2 questions/);
+  assert.match(nextStep({ ...base, blockers: 2, customer: { open: 2, unsent: 1, sentOn: "2026-12-20" } }).text, /the 1 new question/);
+  // Sent: the public steps go on while waiting
+  const wait = nextStep({ ...base, blockers: 2, customer: { open: 2, unsent: 0, sentOn: "2026-12-20" } });
+  assert.equal(wait.tab, "public");
+  assert.equal(wait.status, "Waiting for the customer");
+  assert.match(wait.text, /^While the customer answers 2 questions \(sent on 2026-12-20\): search the public/);
+  // The report waits for the answers
+  const rep = nextStep({ ...base, blockers: 1, publicRuns: 1, candidates: 1, publicAssessed: true, customer: { open: 1, unsent: 0, sentOn: "2026-12-20" } });
+  assert.equal(rep.tab, "criteria");
+  assert.equal(rep.view, "decisions");
+  assert.match(rep.text, /waits for the customer's answers to 1 question/);
+  // An issued report not on the account page
+  const done = { ...base, publicRuns: 1, candidates: 1, publicAssessed: true, reportsIssued: 1 };
+  const pub = nextStep({ ...done, latestReport: { version: 1, published: false } });
+  assert.equal(pub.tab, "report");
+  assert.match(pub.text, /Put report v1 on the customer's account page/);
+  assert.equal(nextStep({ ...done, latestReport: { version: 1, published: true } }).tab, "partners");
+});
+
 test("counts: small cells, attrition, parts, percentages and pooling", () => {
   assert.deepEqual(normaliseCount({ value: 7, small: false }), { value: null, small: true });
   assert.equal(showCount({ value: 0, small: false }), "0");
@@ -344,7 +374,7 @@ test("report: issue blockers, the customer allowlist (no AI-unchecked codes, spo
     aiRead: true,
   };
   const blockers = rm.issueBlockers({ criteriaIssues: [], items, snapshot, assessment: input.assessment, candidates: 1 });
-  assert.deepEqual(blockers, ['1 item has AI-suggested codes not yet manually confirmed (Criteria step, stage 2 "Codes").']);
+  assert.deepEqual(blockers, [{ text: "1 item has AI-suggested codes not yet manually confirmed.", tab: "criteria", view: "codes" }]);
   assert.equal(rm.issueBlockers({ criteriaIssues: [{ level: "blocker", text: "x" }], items: [], snapshot: null, assessment: null, candidates: 0 }).length, 4);
   const c = rm.buildPublicReport(input, { version: 2, issuedAt: "2026-12-17T11:00:00Z" });
   const json = JSON.stringify(c);

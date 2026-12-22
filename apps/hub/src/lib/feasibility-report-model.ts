@@ -97,6 +97,13 @@ export interface ReportInput {
 const RATING: Record<string, string> = { yes: "Yes", partly: "Partly", no: "No", unknown: "Unknown" };
 
 /** What stops a report being issued, in plain words. */
+/** A reason a report cannot be issued yet, and the step (and Criteria view) that settles it. */
+export interface IssueBlocker {
+  text: string;
+  tab: "criteria" | "public" | "assessment" | "partners" | "partner-assessment";
+  view?: string;
+}
+
 export function issueBlockers(input: {
   criteriaIssues: Issue[];
   items: StudyItem[];
@@ -104,20 +111,20 @@ export function issueBlockers(input: {
   assessment: Assessment | null;
   candidates: number;
   partners?: { open: number; packs: number; assessment: Assessment | null; count: number } | null;
-}): string[] {
-  const out: string[] = [];
+}): IssueBlocker[] {
+  const out: IssueBlocker[] = [];
   const blockers = input.criteriaIssues.filter((i) => i.level === "blocker");
-  if (blockers.length) out.push(`The criteria are not ready: ${blockers.length} thing${blockers.length === 1 ? "" : "s"} to settle (Criteria tab).`);
+  if (blockers.length) out.push({ text: `The criteria are not ready: ${blockers.length} thing${blockers.length === 1 ? "" : "s"} to settle.`, tab: "criteria" });
   const aiCodes = input.items.filter((i) => i.codes.some((c) => c.origin === "ai"));
-  if (aiCodes.length) out.push(`${aiCodes.length} item${aiCodes.length === 1 ? " has" : "s have"} AI-suggested codes not yet manually confirmed (Criteria step, stage 2 "Codes").`);
-  if (!input.snapshot) out.push("Run the public search (Public search tab).");
-  if (!input.candidates) out.push("Keep at least one candidate source or institution (Public search tab).");
-  if (!input.assessment) out.push("Save the public assessment (Public assessment tab).");
+  if (aiCodes.length) out.push({ text: `${aiCodes.length} item${aiCodes.length === 1 ? " has" : "s have"} AI-suggested codes not yet manually confirmed.`, tab: "criteria", view: "codes" });
+  if (!input.snapshot) out.push({ text: "Run the public search.", tab: "public" });
+  if (!input.candidates) out.push({ text: "Keep at least one candidate source or institution.", tab: "public" });
+  if (!input.assessment) out.push({ text: "Save the public assessment.", tab: "assessment" });
   if (input.partners) {
-    if (!input.partners.count) out.push("Add the data partners asked (Partners tab).");
-    if (!input.partners.packs) out.push("Create the query pack (Partners tab).");
-    if (input.partners.open) out.push(`${input.partners.open} partner${input.partners.open === 1 ? " has" : "s have"} not answered: mark each received, declined or excluded (Partners tab).`);
-    if (!input.partners.assessment) out.push("Save the partner assessment (Partner assessment tab).");
+    if (!input.partners.count) out.push({ text: "Add the data partners asked.", tab: "partners" });
+    if (!input.partners.packs) out.push({ text: "Create the query pack.", tab: "partners" });
+    if (input.partners.open) out.push({ text: `${input.partners.open} partner${input.partners.open === 1 ? " has" : "s have"} not answered: mark each received, declined or excluded.`, tab: "partners" });
+    if (!input.partners.assessment) out.push({ text: "Save the partner assessment.", tab: "partner-assessment" });
   }
   return out;
 }

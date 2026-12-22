@@ -13,7 +13,7 @@ import { freezeItems, packMetrics, parseCountCell, parsePasted, type Metric } fr
 import { FIT_ITEMS, FIT_RATINGS, candidateFromInstitution, candidateFromRecord, type PublicSnapshot } from "@/lib/feasibility-public-model";
 import { runPublicSearch } from "@/lib/feasibility-public";
 import { draftReports } from "@/lib/feasibility-report";
-import { codeKey, parseView } from "@/lib/feasibility-settle-model";
+import { codeKey, customerQuestions, parseView, questionKey, type QuestionsSent } from "@/lib/feasibility-settle-model";
 import { customerStrings, sameReport, type PublicFeasibility } from "@/lib/feasibility-report-model";
 import { lintCustomerText, lintPublicAssessment, parseNextSteps } from "@/lib/feasibility-text";
 import { ProtocolAiError, aiConfigured, citeSections, explainCodes, readProtocol, suggestSettle } from "@/lib/protocol-ai";
@@ -40,7 +40,7 @@ const nextStepsOf = (f: FormData) =>
 
 /** Studies other than the fictional sample can be changed. */
 async function editable(id: string) {
-  const s = await db.feasibilityStudy.findUnique({ where: { id }, select: { id: true, sample: true, protocolText: true, aiAllowed: true, reading: true, protocolPages: true, protocolExtract: true, summary: true } });
+  const s = await db.feasibilityStudy.findUnique({ where: { id }, select: { id: true, sample: true, protocolText: true, reading: true, protocolPages: true, protocolExtract: true, summary: true } });
   if (!s) redirect("/feasibility?error=missing");
   if (s.sample) redirect(back(id, "overview", err("The sample study is view-only.")));
   return s;
@@ -94,20 +94,36 @@ export async function saveProtocol(f: FormData) {
   });
   await logStudy(id, by, "protocol saved", `${text.length} characters`);
   revalidatePath(`/feasibility/${id}`);
-  const next = s.aiAllowed === true ? " Next: read it with Claude (step 3)." : s.aiAllowed === null ? " Next: answer whether the customer allows AI reading (step 1)." : " Next: add the items by hand on the Criteria step.";
+  const next = aiConfigured() ? " Next: read it with Claude (step 2)." : " Next: add the items by hand on the Criteria step.";
   redirect(back(id, "protocol", msg(`Saved.${text.trim().length >= 40 ? next : ""}`)));
 }
 
-/** The customer's answer on sending the protocol to the AI service, recorded on its own. */
-export async function saveAiPermission(f: FormData) {
+/** Protocol sentences no item covers that need no item (titles, background): marked as checked, so they stop being listed. */
+export async function checkUncovered(f: FormData) {
   const by = await requirePresenter();
   const id = str(f, "id");
   await editable(id);
-  const ai = str(f, "aiAllowed");
-  await db.feasibilityStudy.update({ where: { id }, data: { aiAllowed: ai === "yes" ? true : ai === "no" ? false : null } });
-  await logStudy(id, by, "AI reading permission recorded", ai || "not checked yet");
+  const l = await loadStudy(id);
+  if (!l || !l.uncovered.length) redirect(`${back(id, "protocol", msg("Nothing left to check."))}#proposals`);
+  await db.feasibilityStudy.update({ where: { id }, data: { uncoveredChecked: [...new Set([...l.study.uncoveredChecked, ...l.uncovered])] } });
+  await logStudy(id, by, "uncovered sentences checked", `${l.uncovered.length} marked as needing no item`);
   revalidatePath(`/feasibility/${id}`);
-  redirect(back(id, "protocol", msg(ai === "yes" ? "Recorded: the customer allows AI reading." : ai === "no" ? "Recorded: no AI reading. Add the items by hand on the Criteria step." : "Recorded: not checked yet.")));
+  redirect(`${back(id, "protocol", msg(`${l.uncovered.length} sentence${l.uncovered.length === 1 ? "" : "s"} marked as needing no item.`))}#proposals`);
+}
+
+/** Record that the questions email went to the customer, with the questions it held. */
+export async function markQuestionsSent(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const l = await loadStudy(id);
+  const open = l ? customerQuestions(l.items, {}, () => "", l.questions) : [];
+  if (!open.length) redirect(criteria(id, "questions", err("There are no open questions for the customer.")));
+  const sent: QuestionsSent = { at: new Date().toISOString(), by, keys: open.map(questionKey) };
+  await db.feasibilityStudy.update({ where: { id }, data: { questionsSent: sent as object } });
+  await logStudy(id, by, "questions email recorded as sent", `${open.length} question${open.length === 1 ? "" : "s"}`);
+  revalidatePath(`/feasibility/${id}`);
+  redirect(criteria(id, "decisions", msg(`Recorded: the email with ${open.length} question${open.length === 1 ? "" : "s"} was sent today. When the customer replies, write each answer here, under "Waiting for the customer".`)));
 }
 
 export async function saveStudyTypes(f: FormData) {
@@ -175,7 +191,7 @@ export async function uploadProtocolPdf(f: FormData) {
   if (file.size > 20 * 1024 * 1024 || !/pdf$/i.test(file.type || file.name)) redirect(back(id, "protocol", err("The file must be a PDF of 20 MB or less.")));
   const name = file.name.replace(/[\r\n]/g, " ").slice(0, 160);
   if (extractConfigured()) {
-    // Extracted on BC Platforms' own server (no AI): no AI permission needed. Runs after this answer is sent.
+    // Extracted on BC Platforms' own server (no AI). Runs after this answer is sent.
     const job = s.protocolExtract as unknown as ExtractJob | null;
     if (job?.status === "running" && Date.now() - Date.parse(job.startedAt) < JOB_STALE_MS) redirect(back(id, "protocol", err(`The text of ${job.file} is still being extracted. Wait for it to finish.`)));
     const pdf = Buffer.from(await file.arrayBuffer());
@@ -186,8 +202,7 @@ export async function uploadProtocolPdf(f: FormData) {
     revalidatePath(`/feasibility/${id}`);
     redirect(`${back(id, "protocol", msg(`Extracting the text from ${name}. This page updates by itself when it is done.`))}#fz-extract`);
   }
-  // Without the extraction service: Claude cites the study sections from the PDF (needs the customer's permission).
-  if (s.aiAllowed !== true) redirect(back(id, "protocol", err("Reading a PDF sends it to the AI service: first record that the customer allows it.")));
+  // Without the extraction service: Claude cites the study sections from the PDF.
   let out: Awaited<ReturnType<typeof citeSections>>;
   try {
     out = await citeSections(Buffer.from(await file.arrayBuffer()));
@@ -226,7 +241,6 @@ export async function readWithAi(f: FormData) {
   const by = await requirePresenter();
   const id = str(f, "id");
   const s = await editable(id);
-  if (s.aiAllowed !== true) redirect(back(id, "protocol", err("Record first that the customer allows sending the protocol to an AI service.")));
   if (s.protocolText.trim().length < 40) redirect(back(id, "protocol", err("Paste the protocol text (or upload the PDF) first.")));
   // "group": read one part again (its pending proposals are replaced); otherwise all five readers
   const only = str(f, "group");
@@ -312,7 +326,7 @@ export async function readWithAi(f: FormData) {
   const droppedMsg = dropped.length ? ` ${dropped.length} suggestion${dropped.length === 1 ? "" : "s"} dropped: quote not found.` : "";
   const failedMsg = failed.length ? ` Not read: ${failed.map((r) => groupLabel(r.id)).join(", ")} (read ${failed.length === 1 ? "it" : "them"} again below).` : "";
   revalidatePath(`/feasibility/${id}`);
-  redirect(back(id, "protocol", msg(`${newCount} item${newCount === 1 ? "" : "s"} proposed. Accept, edit or drop each.${droppedMsg}${failedMsg}${summaryMsg}`)));
+  redirect(`${back(id, "protocol", msg(`${newCount} item${newCount === 1 ? "" : "s"} proposed below. Accept or drop each.${droppedMsg}${failedMsg}${summaryMsg}`))}#proposals`);
 }
 
 const GLANCE_TABS = ["overview", "protocol"] as const;
@@ -324,7 +338,6 @@ export async function summariseWithAi(f: FormData) {
   const id = str(f, "id");
   const s = await editable(id);
   const tab = str(f, "tab");
-  if (s.aiAllowed !== true) redirect(glance(id, tab, err("Record first that the customer allows sending the protocol to an AI service.")));
   if (s.protocolText.trim().length < 40) redirect(glance(id, tab, err("Paste the protocol text (or upload the PDF) first.")));
   if (!aiConfigured()) redirect(glance(id, tab, err("Reading by AI is off: the hub has no Anthropic API key.")));
   if (summaryOf(s.summary)?.status === "running") redirect(glance(id, tab, msg("The summary is already being written.")));
@@ -623,9 +636,12 @@ export async function runPublic(f: FormData) {
   const since = Number.isInteger(fromYear) && fromYear >= 1990 && fromYear <= 2100 ? fromYear : null;
   const snapshot = await runPublicSearch({ condition: s.condition, countries: s.countries, since, sinceFrom: since && period ? period.wording : "" });
   const run = await db.feasibilityPublicRun.create({ data: { studyId: id, params: snapshot.params as object, snapshot: snapshot as unknown as object, ranBy: by } });
-  await logStudy(id, by, "public search run", `${snapshot.rwd.records.filter((r) => r.strong).length} records naming the condition, ${snapshot.registries.institutions.length} trial institutions`);
+  const named = snapshot.rwd.records.filter((r) => r.strong).length;
+  const inst = snapshot.registries.institutions.length;
+  await logStudy(id, by, "public search run", `${named} records naming the condition, ${inst} trial institutions`);
   revalidatePath(`/feasibility/${id}`);
-  redirect(back(id, "public", `run=${run.id}&${msg("Public search done.")}`));
+  const found = `Public search done: ${named} data source record${named === 1 ? "" : "s"} name the condition, ${inst} trial institution${inst === 1 ? "" : "s"} found.`;
+  redirect(`${back(id, "public", `run=${run.id}&${msg(named || inst ? `${found} Tick the ones worth approaching below, then keep them as candidates.` : `${found} Check the condition's spelling or widen the countries.`)}`)}#fz-results`);
 }
 
 export async function keepCandidates(f: FormData) {
@@ -819,14 +835,13 @@ export async function setItemDomain(f: FormData) {
   redirect(await itemAnchor(id, str(f, "itemId"), "Domain set."));
 }
 
-/** Ask Claude for ways to settle one item's open point (only when the customer allows AI reading). */
+/** Ask Claude for ways to settle one item's open point. */
 export async function askClaudeForItem(f: FormData) {
   const by = await requirePresenter();
   const id = str(f, "id");
-  const st = await editable(id);
+  await editable(id);
   const it = await db.feasibilityItem.findFirst({ where: { id: str(f, "itemId"), studyId: id } });
   if (!it) redirect(back(id, "criteria", err("That item no longer exists.")));
-  if (st.aiAllowed !== true) redirect(`${criteria(id, "decisions", err("Claude can only be asked once the customer allows AI reading (Protocol step 1)."))}#dec-${it.id}`);
   if (!aiConfigured()) redirect(`${criteria(id, "decisions", err("Reading by AI is off: the hub has no Anthropic API key."))}#dec-${it.id}`);
   const study = await db.feasibilityStudy.findUnique({ where: { id }, select: { condition: true, studyTypes: true, items: { select: { id: true, wording: true }, orderBy: { order: "asc" } } } });
   const codes = (it.codes ?? []) as { system: string; code: string }[];
@@ -854,16 +869,14 @@ export async function askClaudeForItem(f: FormData) {
 }
 
 /**
- * Ask Claude what each AI-suggested code without a meaning stands for (only when the customer allows AI
- * reading). Sends the items' kinds, wordings, quotes and those codes only; meanings are cleaned and stored
+ * Ask Claude what each AI-suggested code without a meaning stands for. Sends the items' kinds, wordings, quotes and those codes only; meanings are cleaned and stored
  * on the codes, labelled as Claude's words; codes Claude was not asked about are ignored.
  */
 export async function explainAiCodes(f: FormData) {
   const by = await requirePresenter();
   const id = str(f, "id");
-  const st = await editable(id);
+  await editable(id);
   const here = (m: string) => criteria(id, "codes", m);
-  if (st.aiAllowed !== true) redirect(here(err("Claude can only be asked once the customer allows AI reading (Protocol step 1).")));
   if (!aiConfigured()) redirect(here(err("Reading by AI is off: the hub has no Anthropic API key.")));
   const all = await db.feasibilityItem.findMany({ where: { studyId: id }, orderBy: { order: "asc" } });
   const unnamed = (c: { origin: string; meaning?: string; system: string; code: string }) => c.origin !== "user" && !c.meaning && !codeProblem(c.system as CodeSystem, c.code);
@@ -905,7 +918,7 @@ export async function issueReport(f: FormData) {
   const version = (last?.version ?? 0) + 1;
   const d = await draftReports(id, version, new Date().toISOString());
   if (!d) redirect("/feasibility");
-  if (d.blockers.length) redirect(back(id, "report", err(`Not issued: ${d.blockers[0]}`)));
+  if (d.blockers.length) redirect(back(id, "report", err(`Not issued: ${d.blockers[0].text}`)));
   if (last && sameReport(d.customer, last.customer as unknown as PublicFeasibility)) redirect(back(id, "report", err(`Not issued: nothing has changed since v${last.version}, so the customer would get the same report.`)));
   const issues = await lintCustomerText(customerStrings(d.customer), d.l.study.accountId);
   if (issues.length) redirect(back(id, "report", err(`Not issued: ${issues.slice(0, 3).join(" · ")}`)));
@@ -1006,7 +1019,7 @@ export async function createPack(f: FormData) {
   await editable(id);
   const l = await loadStudy(id);
   if (!l) redirect("/feasibility");
-  if (l.issues.some((i) => i.level === "blocker")) redirect(back(id, "partners", err("The criteria are not ready yet (Criteria tab): settle them before the partners are asked.")));
+  if (l.issues.some((i) => i.level === "blocker")) redirect(back(id, "partners", err("The criteria are not ready yet (Criteria step): settle them before the partners are asked.")));
   const items = freezeItems(l.items);
   const metrics = packMetrics(l.items, l.study.studyTypes as StudyType[], feasibilityTerms().biomarker_words);
   const last = await db.feasibilityPack.findFirst({ where: { studyId: id }, orderBy: { version: "desc" } });

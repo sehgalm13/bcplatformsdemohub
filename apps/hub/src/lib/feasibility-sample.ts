@@ -35,7 +35,6 @@ async function build() {
       studyTypes: y.study.study_types,
       protocolText: y.study.protocol.trim(),
       protocolSource: "paste",
-      aiAllowed: false,
       condition: y.study.condition,
       countries: y.study.countries,
       sample: true,

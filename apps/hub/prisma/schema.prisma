@@ -357,13 +357,15 @@ model FeasibilityStudy {
   protocolPages  Json?
   /// The PDF extraction job: {status: running|done|failed, file, startedAt, finishedAt, pages, sections, tables, error}
   protocolExtract Json?
-  /// Did the customer allow sending the protocol to an AI service? null: not answered
-  aiAllowed    Boolean?
   /// The last AI reading: model, prompt version, tokens, who and when, proposals awaiting a decision, drops
   reading      Json?
   /// The study at a glance (sixth AI request, after the reading): {status: running|done|failed, startedAt,
   /// at, by, model, promptVersion, tokens, seconds, error, overview, drugs, gaps, design, note, dropped, itemsKey}
   summary      Json?
+  /// The questions email to the customer, recorded by "I sent it": {at, by, keys} (keys: the questions it held)
+  questionsSent Json?
+  /// Protocol sentences no item covers that a person marked as needing no item (the sentences as shown)
+  uncoveredChecked String[] @default([])
   /// For the public search
   condition    String   @default("")
   countries    String[]

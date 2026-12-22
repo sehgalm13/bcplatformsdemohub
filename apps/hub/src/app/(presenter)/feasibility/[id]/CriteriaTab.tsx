@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { feasibilityGuidance, type LoadedStudy } from "@/lib/feasibility";
 import { codeHelpFor, itemGaps, needFixes, playbookFor, type CodeHelp, type Gap, type GapField } from "@/lib/feasibility-guidance-model";
-import { STAGES, customerQuestions, detailGaps, firstStage, itemAsk, itemAttention, itemStatus, mainFields, parseView, stageCounts, stageLine, stageOpen, teamPoints, type CriteriaView, type FormField, type ItemStatusKind, type Stage, type StageCounts } from "@/lib/feasibility-settle-model";
+import { STAGES, asQuestionsSent, customerQuestions, questionsState, detailGaps, firstStage, itemAsk, itemAttention, itemStatus, mainFields, parseView, stageCounts, stageLine, stageOpen, teamPoints, type CriteriaView, type QuestionsSent, type FormField, type ItemStatusKind, type Stage, type StageCounts } from "@/lib/feasibility-settle-model";
 import { CodeEditor, type EditorCode } from "@/components/feasibility/CodeEditor";
 import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
 import { KeepDraft } from "@/components/feasibility/KeepDraft";
@@ -14,7 +14,7 @@ import type React from "react";
 import { CODE_SYSTEMS, ITEM_DOMAINS, ITEM_KINDS, findQuote, foldWithMap } from "@/lib/protocol-check";
 import { whereLabel, type Layout } from "@/lib/protocol-layout";
 import { codeChip } from "./ProtocolTab";
-import { addPoint, confirmCodeList, deleteItem, explainAiCodes, fillDetails, moveItem, removeCode, saveItem, deleteStudyPoint, settleDecision } from "../actions";
+import { addPoint, confirmCodeList, markQuestionsSent, deleteItem, explainAiCodes, fillDetails, moveItem, removeCode, saveItem, deleteStudyPoint, settleDecision } from "../actions";
 import { AiBlock, FixForms, SettleSuggestions } from "./SettleHelp";
 
 const ALL_FIELDS = new Set<FormField>(["domain", "codes", "window", "ages", "duration", "period", "arm"]);
@@ -323,7 +323,7 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, aiOn, 
     return span ? whereLabel(span[0], layout) : "";
   };
   const guidance = feasibilityGuidance();
-  const ai = { allowed: s.aiAllowed, on: aiOn };
+  const ai = { on: aiOn };
   const blockers = l.issues.filter((i) => i.level === "blocker");
   // What the study type needs and no item gives (e.g. a condition criterion): settled in the Decisions stage.
   const missing = blockers.filter((i) => i.need && !i.itemId && !i.questionId);
@@ -344,15 +344,38 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, aiOn, 
   const chipsFor = (it: StudyItem): EditorCode[] => it.codes.map((c) => ({ system: c.system, code: c.code, origin: c.origin, meaning: c.meaning, ...codeChip(c, s.protocolText, layout) }));
   const statusOf = (it: StudyItem) => itemStatus(it, attOf.get(it.id)!);
   const nClear = ordered.filter((it) => statusOf(it) === "clear").length;
+  const sent = asQuestionsSent(s.questionsSent);
+  const asked = questionsState(questions, sent);
+  const ourBlockers = blockers.length - questions.length;
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  const stillOpen = STAGES.some((st) => stageOpen(counts, st) > 0);
+  const readyHead = !l.items.length
+    ? "No criteria yet"
+    : ourBlockers > 0
+      ? `Not ready yet: ${plural(ourBlockers, "thing")} for us to settle${questions.length ? `, ${questions.length} waiting for the customer` : ""}`
+      : asked.unsent
+        ? `Not ready yet: ${plural(asked.unsent, asked.unsent === asked.open ? "question" : "new question")} to send to the customer`
+        : asked.open
+          ? `Waiting for the customer: ${plural(asked.open, "answer")} (asked on ${asked.sentOn})`
+          : "✓ Ready for the public search";
+  const readySub = !l.items.length
+    ? ""
+    : `${nClear} of ${l.items.length} items clear. ${
+        ourBlockers > 0 || asked.unsent
+          ? "Work through the stages in order; each asks for one kind of thing."
+          : asked.open
+            ? "The public search can go ahead; the report waits for the answers."
+            : stillOpen
+              ? "What the stages still hold is checked before the report."
+              : "Nothing left to settle."
+      }`;
 
   return (
     <>
       <section className={`card fz-ready ${blockers.length ? "" : "fz-ready-ok"}`} data-testid="fz-ready">
         <p className="fz-ready-line" data-testid="fz-ready-line">
-          <strong>{blockers.length ? `Not ready yet: ${blockers.length} thing${blockers.length === 1 ? "" : "s"} to settle` : l.items.length ? "✓ The criteria are ready" : "No criteria yet"}</strong>{" "}
-          <span className="small muted">
-            {l.items.length ? `${nClear} of ${l.items.length} items clear. Work through the three stages in order; each asks for one kind of thing.` : ""}
-          </span>
+          <strong>{readyHead}</strong>{" "}
+          <span className="small muted">{readySub}</span>
         </p>
         {l.items.length > 0 && (
           <nav className="fz-stages no-print" aria-label="Settling the criteria" data-testid="fz-stages">
@@ -363,11 +386,12 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, aiOn, 
               return (
                 <Link key={st} href={viewHref(st)} className={cls} aria-current={view === st ? "page" : undefined} data-testid={`fz-stage-${st}`} data-open={open}>
                   <span className="fz-stage-n" aria-hidden>
-                    {open ? (waiting ? "⏳" : n + 1) : "✓"}
+                    {open ? n + 1 : "✓"}
                   </span>
                   <span className="fz-stage-text">
                     <span className="fz-stage-title">
-                      {n + 1} {STAGE_LABEL[st].title}
+                      {STAGE_LABEL[st].title}
+                      {waiting && <span className="fz-stage-waiting"> · waiting for the customer</span>}
                     </span>
                     <span className="fz-stage-line">{stageLine(counts, st)}</span>
                     {open > 0 && <span className="fz-stage-need">{STAGE_LABEL[st].need}</span>}
@@ -412,12 +436,17 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, aiOn, 
           viewHref={viewHref}
           nextOpen={stageOpen(counts, "codes") ? "codes" : stageOpen(counts, "details") ? "details" : ""}
           customerCount={questions.length}
+          asked={asked}
         />
       )}
       {view === "codes" && <CodesStage studyId={s.id} items={ordered} readonly={readonly} viewHref={viewHref} ai={ai} nextOpen={stageOpen(counts, "details") > 0} />}
       {view === "details" && <DetailsStage studyId={s.id} items={ordered.filter((it) => detailGaps(gapsOf.get(it.id)!).length)} gapsOf={gapsOf} readonly={readonly} quoteWhere={quoteWhere} viewHref={viewHref} counts={counts} />}
       {view === "questions" && (
         <CustomerQuestionsView
+          studyId={s.id}
+          sent={sent}
+          asked={asked}
+          readonly={readonly}
           email={questions.length ? withDraft(questionsEmail({ title: s.title, protocolRef: s.protocolRef, questions })) : null}
           questions={questions}
           ourselves={ourselves}
@@ -598,6 +627,7 @@ function DecisionsStage({
   viewHref,
   nextOpen,
   customerCount,
+  asked,
 }: {
   l: LoadedStudy;
   items: StudyItem[];
@@ -605,11 +635,12 @@ function DecisionsStage({
   readonly: boolean;
   quoteWhere: (q: string) => string;
   also: Record<string, string>;
-  ai: { allowed: boolean | null; on: boolean };
+  ai: { on: boolean };
   point?: string;
   viewHref: (v: CriteriaView) => string;
   nextOpen: "codes" | "details" | "";
   customerCount: number;
+  asked: ReturnType<typeof questionsState>;
 }) {
   const s = l.study;
   const guidance = feasibilityGuidance();
@@ -626,7 +657,7 @@ function DecisionsStage({
     <DecisionCard key={c.key} studyId={s.id} item={c.item} q={c.q} who={c.who} readonly={readonly} where={c.item?.quote ? quoteWhere(c.item.quote) : ""} also={c.item ? (also[c.item.id] ?? "") : ""} viewHref={viewHref}>
       {c.item && !readonly && (
         <details className="fz-ideas" data-testid="fz-ideas">
-          <summary className="small" data-testid="fz-ideas-open">Need ideas? Researched suggestions{ai.allowed === true && ai.on ? " and Claude's options" : ""}</summary>
+          <summary className="small" data-testid="fz-ideas-open">Need ideas? Researched suggestions{ai.on ? " and Claude's options" : ""}</summary>
           <SettleSuggestions studyId={s.id} item={c.item} entries={playbookFor(c.item, guidance.playbook)} guidance={guidance} suggestion={l.suggestions[c.item.id]} readonly={readonly} ai={ai} />
         </details>
       )}
@@ -665,11 +696,15 @@ function DecisionsStage({
         <>
           <h3 className="fz-dec-group">Waiting for the customer ({theirs.length})</h3>
           <div className="fz-customer-box" data-testid="fz-customer-box">
-            <p className="small">
-              These go to the customer in one email{customerCount > 1 ? `, all ${customerCount} together` : ""}. Send it once; when they reply, write each answer on its point below.
+            <p className="small" data-testid="fz-customer-state">
+              {asked.unsent === 0 && asked.sentOn
+                ? `Sent to the customer on ${asked.sentOn}. When they reply, write each answer on its point below.`
+                : asked.sentOn
+                  ? `${asked.unsent} question${asked.unsent === 1 ? " is" : "s are"} new since the email of ${asked.sentOn}: send the email again (it holds every open question).`
+                  : `Not sent yet. These go to the customer in one email${customerCount > 1 ? `, all ${customerCount} together` : ""}; when they reply, write each answer on its point below.`}
             </p>
-            <Link className="btn secondary" href={viewHref("questions")} data-testid="fz-open-email">
-              Open the email to send
+            <Link className={asked.unsent ? "btn" : "btn secondary"} href={viewHref("questions")} data-testid="fz-open-email">
+              {asked.unsent ? "Open the email to send" : "See the email"}
             </Link>
           </div>
           <ol className="fz-decs" data-testid="fz-decs-customer">
@@ -762,7 +797,7 @@ function DecisionCard({ studyId, item, q, who, readonly, where, also, viewHref, 
         ) : (
           <form action={settleDecision} className="fz-dec-form" id={formId}>
             {hidden}
-            <p className="small muted fz-dec-note">Asked in the email to the customer. Nothing to do here until they reply.</p>
+            <p className="small muted fz-dec-note">In the questions email to the customer (above). Nothing to do here until they reply.</p>
             <details className="fz-dec-reply">
               <summary data-testid="fz-dec-reply-open">They replied: write their answer</summary>
               <label className="fz-dec-answer">
@@ -926,7 +961,7 @@ function DetailInput({ g }: { g: Gap }) {
 }
 
 /** Stage 2: codes in a wrong format first (they block), then every AI-suggested code: look each up, tick the right ones, confirm; remove a wrong one. */
-function CodesStage({ studyId, items, readonly, viewHref, ai, nextOpen }: { studyId: string; items: StudyItem[]; readonly: boolean; viewHref: (v: CriteriaView) => string; ai: { allowed: boolean | null; on: boolean }; nextOpen: boolean }) {
+function CodesStage({ studyId, items, readonly, viewHref, ai, nextOpen }: { studyId: string; items: StudyItem[]; readonly: boolean; viewHref: (v: CriteriaView) => string; ai: { on: boolean }; nextOpen: boolean }) {
   const isAi = (c: StudyItem["codes"][number]) => c.origin === "ai" && !c.problem;
   const withAi = items.filter((it) => it.codes.some(isAi));
   const wrong = items.filter((it) => it.codes.some((c) => c.problem));
@@ -961,7 +996,7 @@ function CodesStage({ studyId, items, readonly, viewHref, ai, nextOpen }: { stud
       )}
       {unexplained > 0 && !readonly && (
         <div className="fz-codes-explain" data-testid="fz-codes-explain">
-          {ai.allowed === true && ai.on ? (
+          {ai.on ? (
             <form action={explainAiCodes}>
               <input type="hidden" name="id" value={studyId} />
               <span className="small">
@@ -975,7 +1010,6 @@ function CodesStage({ studyId, items, readonly, viewHref, ai, nextOpen }: { stud
           ) : (
             <p className="small muted">
               {unexplained} code{unexplained === 1 ? " does" : "s do"} not say what {unexplained === 1 ? "it stands" : "they stand"} for; use &ldquo;look up&rdquo;.
-              {ai.allowed !== true ? " Claude can say it once the customer allows AI reading (Protocol step 1)." : ""}
             </p>
           )}
         </div>
@@ -1088,7 +1122,25 @@ function CodesStage({ studyId, items, readonly, viewHref, ai, nextOpen }: { stud
 const withDraft = (e: ReturnType<typeof questionsEmail>) => ({ ...e, eml: emlDraft(e) });
 
 /** The open decisions as an email to the customer (sent from the presenter's own mail app), with links to write each answer in its item. */
-function CustomerQuestionsView({ email, questions, ourselves, viewHref }: { email: ReturnType<typeof withDraft> | null; questions: ReturnType<typeof customerQuestions>; ourselves: number; viewHref: (v: CriteriaView) => string }) {
+function CustomerQuestionsView({
+  studyId,
+  email,
+  questions,
+  ourselves,
+  viewHref,
+  sent,
+  asked,
+  readonly,
+}: {
+  studyId: string;
+  email: ReturnType<typeof withDraft> | null;
+  questions: ReturnType<typeof customerQuestions>;
+  ourselves: number;
+  viewHref: (v: CriteriaView) => string;
+  sent: QuestionsSent | null;
+  asked: ReturnType<typeof questionsState>;
+  readonly: boolean;
+}) {
   const team =
     ourselves > 0 ? (
       <p className="small muted" data-testid="fz-q-team">
@@ -1113,7 +1165,29 @@ function CustomerQuestionsView({ email, questions, ourselves, viewHref }: { emai
         nothing. Subject: <strong data-testid="fz-q-subject">{email.subject}</strong>.
       </p>
       {team}
+      <ol className="fz-do-steps small" data-testid="fz-q-steps">
+        <li>Send it: &ldquo;Send by email&rdquo; (paste into the message it opens) or &ldquo;Download as Outlook draft&rdquo;.</li>
+        <li>Then press &ldquo;I sent it&rdquo;, so the study shows that the customer has the questions.</li>
+        <li>When they reply, write each answer on its point (links below).</li>
+      </ol>
       <QuestionsActions subject={email.subject} html={email.html} text={email.text} eml={email.eml} />
+      <div className="fz-q-sent" data-testid="fz-q-sent">
+        <p className="small">
+          {!sent
+            ? "Not recorded as sent yet."
+            : asked.unsent
+              ? `Sent on ${asked.sentOn} by ${sent.by}; ${asked.unsent} question${asked.unsent === 1 ? " was" : "s were"} added since: send the email again (it holds every open question).`
+              : `Sent on ${asked.sentOn} by ${sent.by}, with all ${asked.open} open question${asked.open === 1 ? "" : "s"}.`}
+        </p>
+        {!readonly && (!sent || asked.unsent > 0) && (
+          <form action={markQuestionsSent}>
+            <input type="hidden" name="id" value={studyId} />
+            <button type="submit" data-testid="fz-q-mark-sent">
+              I sent it
+            </button>
+          </form>
+        )}
+      </div>
       <iframe className="email-preview" title="Email preview" sandbox="" srcDoc={email.html} data-testid="fz-q-preview" />
       <h3>When the customer answers</h3>
       <p className="small muted">Write each answer on its point in the Decisions stage: the link opens it.</p>

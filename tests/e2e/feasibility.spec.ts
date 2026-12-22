@@ -19,8 +19,6 @@ async function newStudy(page: Page, title: string, customer = "E2E Fictional Pha
 /** A study with the fixture's criteria accepted and its suggested study types saved. */
 async function studyWithCriteria(page: Page, title: string, customer?: string): Promise<string> {
   await newStudy(page, title, customer);
-  await page.getByTestId("fz-ai-yes").click();
-  await expect(page.getByTestId("fz-msg")).toContainText("allows AI reading");
   await page.getByTestId("fz-protocol-text").fill(FX.protocol);
   await page.getByTestId("fz-save-protocol").click();
   await expect(page.getByTestId("fz-msg")).toContainText("Saved.");
@@ -67,7 +65,7 @@ async function v1Ready(page: Page, title: string, customer?: string): Promise<st
   await checkAllAiCodes(page, base);
   await page.goto(`${base}?tab=public`);
   await page.getByTestId("fz-run").click();
-  await expect(page.getByTestId("fz-msg")).toHaveText("Public search done.");
+  await expect(page.getByTestId("fz-msg")).toContainText("Public search done:");
   await page.getByTestId("fz-records").locator('input[type="checkbox"]').first().check();
   await page.getByTestId("fz-keep").click();
   await expect(page.getByTestId("fz-msg")).toContainText("candidate");
@@ -86,17 +84,14 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-version")).toHaveText(/Version 1/);
     await expect(page.getByTestId("fz-status")).toHaveText("Draft");
 
-    // Without the customer's permission, nothing is sent to the AI service (a PDF can still be uploaded: its text is extracted on BC Platforms' own server, without AI)
+    // No question about AI: the text goes straight to step 2, read with Claude
+    await expect(page.getByTestId("fz-protocol-either")).toContainText("Do one of the two");
     await page.getByTestId("fz-protocol-text").fill(FX.protocol);
     await page.getByTestId("fz-save-protocol").click();
-    await expect(page.getByTestId("fz-msg")).toContainText("answer whether the customer allows AI reading");
-    await expect(page.getByTestId("fz-ai-not-allowed")).toBeVisible();
-    await expect(page.getByTestId("fz-read")).toHaveCount(0);
-    await expect(page.getByTestId("fz-upload")).toBeVisible();
-
-    await page.getByTestId("fz-ai-yes").click();
-    await expect(page.getByTestId("fz-msg")).toHaveText("Recorded: the customer allows AI reading.");
-    await expect(page.getByTestId("fz-ai-yes")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("fz-msg")).toContainText("Next: read it with Claude (step 2).");
+    // Once the text is in, it folds to one line
+    await expect(page.getByTestId("fz-text-fold")).toContainText("Pasted text");
+    await expect(page.getByTestId("fz-protocol-text")).toBeHidden();
     await page.getByTestId("fz-read").click();
 
     // 13 suggestions: the one whose quote is not in the protocol is dropped by the hub's check
@@ -143,7 +138,7 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-stage-codes")).toHaveAttribute("aria-current", "page");
     await expect(page.getByTestId("fz-stage-decisions")).toContainText("1 waiting for the customer");
     await expect(page.getByTestId("fz-stage-decisions")).toHaveAttribute("data-open", "1");
-    await expect(page.getByTestId("fz-ready")).toContainText("Not ready yet: 1 thing to settle");
+    await expect(page.getByTestId("fz-ready")).toContainText("Not ready yet: 1 question to send to the customer");
     await expect(page.getByTestId("fz-ready")).not.toContainText("Choose the study type");
     await page.getByTestId("fz-view-all").click();
     await expect(page.getByTestId("fz-item")).toHaveCount(11);
@@ -152,7 +147,8 @@ test.describe("feasibility workflow", () => {
 
     // Overview lists what is still open, by stage, the blocking one first
     await page.getByTestId("fz-step-overview").click();
-    await expect(page.getByTestId("fz-open").locator("li").first()).toContainText("To settle");
+    // Only the customer's question is open there: it waits, nothing for us to settle
+    await expect(page.getByTestId("fz-open").locator("li").first()).toContainText("Waiting");
     await expect(page.getByTestId("fz-open-decisions")).toContainText("1 waiting for the customer");
     await expect(page.getByTestId("fz-open-codes")).toContainText("codes to check");
     await page.getByTestId("fz-step-protocol").click();
@@ -222,7 +218,21 @@ test.describe("feasibility workflow", () => {
     // Stage 1, decisions: the customer's answer written on its point settles it; how it was settled goes to the notes
     await page.getByTestId("fz-stage-decisions").click();
     await expect(page.getByTestId("fz-customer-box")).toContainText("These go to the customer in one email");
-    await expect(page.getByTestId("fz-open-email")).toHaveAttribute("href", /view=questions/);
+    await expect(page.getByTestId("fz-customer-box")).toContainText("Not sent yet.");
+    // The email is sent from the presenter's own mailbox, then recorded with "I sent it"
+    await page.getByTestId("fz-open-email").click();
+    await expect(page.getByTestId("fz-q-sent")).toContainText("Not recorded as sent yet.");
+    await page.getByTestId("fz-q-mark-sent").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("Recorded: the email with 1 question was sent today.");
+    await expect(page).toHaveURL(/view=decisions/);
+    await expect(page.getByTestId("fz-customer-state")).toContainText("Sent to the customer on");
+    await expect(page.getByTestId("fz-ready")).toContainText("Waiting for the customer: 1 answer");
+    await expect(page.getByTestId("fz-stage-decisions")).toContainText("waiting for the customer");
+    // The Overview's next step: the public search can go ahead while the customer answers
+    await page.getByTestId("fz-step-overview").click();
+    await expect(page.getByTestId("fz-next")).toContainText("While the customer answers 1 question");
+    await page.getByTestId("fz-step-criteria").click();
+    await page.getByTestId("fz-stage-decisions").click();
     const trial = page.getByTestId("fz-dec").filter({ hasText: "In an interventional trial" });
     await expect(trial).toHaveAttribute("data-who", "customer");
     // Moved to our own decisions and back: the point keeps its place in the stage
@@ -238,7 +248,7 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-msg")).toHaveText("Decision saved: the point is settled.");
     await expect(page).toHaveURL(/view=decisions/);
     await expect(page.getByTestId("fz-decisions-done")).toBeVisible();
-    await expect(page.getByTestId("fz-ready")).toContainText("The criteria are ready");
+    await expect(page.getByTestId("fz-ready")).toContainText("Ready for the public search");
     await expect(page.getByTestId("fz-stage-decisions")).toContainText("Done");
     await page.getByTestId("fz-view-all").click();
     await expect(page.getByTestId("fz-item").filter({ hasText: "In an interventional trial" })).toContainText("Customer: use the trial registry flag");
@@ -272,7 +282,7 @@ test.describe("feasibility workflow", () => {
     await addPoint.getByTestId("fz-point-text").fill("Should patients treated in a clinical trial be left out?");
     await addPoint.getByTestId("fz-point-add").click();
     await expect(page.getByTestId("fz-msg")).toContainText("is in the questions for the customer");
-    await expect(page.getByTestId("fz-ready")).toContainText("Not ready yet: 1 thing to settle");
+    await expect(page.getByTestId("fz-ready")).toContainText("Not ready yet: 1 question to send to the customer");
     await expect(page.getByTestId("fz-stage-decisions")).toHaveAttribute("aria-current", "page");
     await expect(page.getByTestId("fz-study-point")).toHaveAttribute("data-who", "customer");
     await page.getByTestId("fz-view-all").click();
@@ -309,7 +319,7 @@ test.describe("feasibility workflow", () => {
     await teamDec.getByTestId("fz-dec-answer").fill("Latest data cut at each partner");
     await teamDec.getByTestId("fz-dec-save").click();
     await expect(page.getByTestId("fz-msg")).toHaveText("Decision saved: the point is settled.");
-    await expect(page.getByTestId("fz-ready")).toContainText("The criteria are ready");
+    await expect(page.getByTestId("fz-ready")).toContainText("Ready for the public search");
     await page.getByTestId("fz-view-all").click();
     await expect(page.locator(".fz-view-on")).toHaveText(/^All items/);
 
@@ -354,7 +364,6 @@ test.describe("feasibility workflow", () => {
     await newStudy(page, `E2E glance ${Date.now()}`);
     // Before any reading there is nothing to show
     await expect(page.getByTestId("fz-glance")).toHaveCount(0);
-    await page.getByTestId("fz-ai-yes").click();
     await page.getByTestId("fz-protocol-text").fill(FX.protocol);
     await page.getByTestId("fz-save-protocol").click();
     await page.getByTestId("fz-read").click();
@@ -437,7 +446,6 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-msg")).toContainText(/Claude reads \d+ of \d+ sections/);
 
     // Reading: proposals show their page and section; a code printed in the protocol is the protocol's own
-    await page.getByTestId("fz-ai-yes").click();
     await page.getByTestId("fz-read").click();
     await expect(page.getByTestId("fz-msg")).toContainText("items proposed");
     await expect(page.getByTestId("fz-proposal").filter({ hasText: "18 years" }).getByTestId("fz-where")).toHaveText(/^p\. \d · 3\.1 Inclusion criteria$/);
@@ -456,6 +464,8 @@ test.describe("feasibility workflow", () => {
 
     // A PDF that cannot be read says so in words
     await page.getByTestId("fz-step-protocol").click();
+    // The text is in: replacing it is under the folded text
+    await page.getByTestId("fz-text-fold").locator("summary").click();
     await page.locator('input[name="pdf"]').setInputFiles({ name: "failing-protocol.pdf", mimeType: "application/pdf", buffer: readFileSync(path.join(import.meta.dirname, "fixtures/protocol-extract.pdf")) });
     await page.getByTestId("fz-upload").click();
     await expect(page.getByTestId("fz-extract")).toHaveAttribute("data-status", "failed", { timeout: 30_000 });
@@ -580,7 +590,7 @@ test.describe("feasibility workflow", () => {
     // An edit is used by Run without a separate save (here: the same condition, typed differently)
     await page.getByTestId("fz-condition").fill("Lung cancer");
     await page.getByTestId("fz-run").click();
-    await expect(page.getByTestId("fz-msg")).toHaveText("Public search done.");
+    await expect(page.getByTestId("fz-msg")).toContainText("Public search done:");
     await expect(page.getByTestId("fz-condition")).toHaveValue("Lung cancer");
     await expect(page.getByTestId("fz-searched-with")).toContainText("Lung cancer");
     await expect(page.getByTestId("fz-searched-with")).toContainText("studies starting 2016 or later");
@@ -650,7 +660,7 @@ test.describe("feasibility workflow", () => {
     await checkAllAiCodes(page, base);
     await page.goto(`${base}?tab=public`);
     await page.getByTestId("fz-run").click();
-    await expect(page.getByTestId("fz-msg")).toHaveText("Public search done.");
+    await expect(page.getByTestId("fz-msg")).toContainText("Public search done:");
     await page.getByTestId("fz-records").locator('input[type="checkbox"]').first().check();
     await page.getByTestId("fz-institutions").locator('input[type="checkbox"]').first().check();
     await page.getByTestId("fz-keep").click();

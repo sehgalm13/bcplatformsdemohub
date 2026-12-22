@@ -1,7 +1,17 @@
 import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
 import Link from "next/link";
 import { T } from "@/components/feasibility/Term";
+import type { IssueBlocker } from "@/lib/feasibility-report-model";
 import { issueReport, publishReport, unpublishReport } from "../actions";
+
+/** The step each blocker links to, named as in the sidebar. */
+const STEP_NAME: Record<IssueBlocker["tab"], string> = {
+  criteria: "Criteria",
+  public: "Public search",
+  assessment: "Public assessment",
+  partners: "Partners and requests",
+  "partner-assessment": "Partner assessment",
+};
 
 export function ReportTab({
   studyId,
@@ -14,7 +24,7 @@ export function ReportTab({
 }: {
   studyId: string;
   accountId: string;
-  blockers: string[];
+  blockers: IssueBlocker[];
   reports: { id: string; version: number; kind: string; issuedAt: Date; issuedBy: string }[];
   publishedId: string | null;
   /** The version the draft would repeat word for word, if any */
@@ -31,7 +41,10 @@ export function ReportTab({
         {blockers.length > 0 ? (
           <ul className="fz-issues" data-testid="fz-issue-blockers">
             {blockers.map((b, i) => (
-              <li key={i}>{b}</li>
+              <li key={i}>
+                {b.text}{" "}
+                <Link href={`/feasibility/${studyId}?tab=${b.tab}${b.view ? `&view=${b.view}` : ""}`}>{STEP_NAME[b.tab]} →</Link>
+              </li>
             ))}
           </ul>
         ) : unchangedSince ? (

@@ -45,8 +45,8 @@ async function reportState(id: string) {
 /** A log detail kept to one line, cut at a word with "…". */
 const short = (t: string, n = 140) => (t.length <= n ? t : `${t.slice(0, n).replace(/\s+\S*$/, "")}…`);
 
-/** The steps built so far (the workflow grows slice by slice). */
-const BUILT: Tab[] = ["overview", "terms", "protocol", "criteria", "public", "candidates", "assessment", "partners", "counts", "partner-assessment", "report"];
+/** Every tab a study page can show. */
+const TABS: Tab[] = ["overview", "terms", "protocol", "criteria", "public", "candidates", "assessment", "partners", "counts", "partner-assessment", "report"];
 
 export default async function StudyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; msg?: string; error?: string; new?: string; run?: string; p?: string; edit?: string; focus?: string; view?: string; point?: string }> }) {
   await requirePresenter();
@@ -78,8 +78,8 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
         : [{ tab: "partners", label: "Add data partners (Version 2)", done: false }]),
       { tab: "report", label: "Report", done: s.withPartners ? s.reports.some((r) => r.kind === "partners") : s._count.reports > 0 },
     ] as StepLink[]
-  ).filter((x) => BUILT.includes(x.tab));
-  const asked: Tab = BUILT.includes(q.tab as Tab) ? (q.tab as Tab) : "overview";
+  );
+  const asked: Tab = TABS.includes(q.tab as Tab) ? (q.tab as Tab) : "overview";
   // Counts and the partner assessment exist in Version 2 only: a Version 1 study shows how to add partners.
   const tab: Tab = !s.withPartners && (asked === "counts" || asked === "partner-assessment") ? "partners" : asked;
   // The free extraction service sleeps when idle: wake it while the consultant looks at the protocol.
@@ -138,23 +138,20 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
           <section className="card fz-next" data-testid="fz-next">
             <p className="fz-next-label">Next step</p>
             <p className="fz-next-text">{l.next.text}</p>
-            {BUILT.includes(l.next.tab) ? (
-              <Link className="btn" href={`/feasibility/${s.id}?tab=${l.next.tab}`} data-testid="fz-next-button">
-                {l.next.button}
-              </Link>
-            ) : (
-              <p className="small muted">This step arrives in the next release of the workflow.</p>
-            )}
+            <Link className="btn" href={`/feasibility/${s.id}?tab=${l.next.tab}${l.next.view ? `&view=${l.next.view}` : ""}`} data-testid="fz-next-button">
+              {l.next.button}
+            </Link>
           </section>
           {(stagesOpen.length > 0 || l.issues.some((i) => !i.itemId && !i.questionId && !i.need)) && l.items.length + l.pending.length > 0 && (
             <section className="card" data-testid="fz-open">
               <h2>Still open</h2>
               <ul className="fz-open">
                 {stagesOpen.map((st) => {
-                  const blocks = st === "decisions" ? stages.decisions.team + stages.decisions.missing + stages.decisions.customer > 0 : st === "codes" ? stages.codes.correct > 0 : false;
+                  const blocks = st === "decisions" ? stages.decisions.team + stages.decisions.missing > 0 : st === "codes" ? stages.codes.correct > 0 : false;
+                  const waits = st === "decisions" && !blocks && stages.decisions.customer > 0;
                   return (
                     <li key={st} className={blocks ? "fz-open-block" : "fz-open-check"} data-testid={`fz-open-${st}`}>
-                      <span className="fz-open-tag">{blocks ? "To settle" : "To check"}</span> Criteria stage {STAGES.indexOf(st) + 1}, {st === "decisions" ? "Decisions" : st === "codes" ? "Codes" : "Details"}: {stageLine(stages, st)}{" "}
+                      <span className="fz-open-tag">{blocks ? "To settle" : waits ? "Waiting" : "To check"}</span> Criteria stage {STAGES.indexOf(st) + 1}, {st === "decisions" ? "Decisions" : st === "codes" ? "Codes" : "Details"}: {stageLine(stages, st)}{" "}
                       <Link className="small" href={`/feasibility/${s.id}?tab=criteria&view=${st}`}>
                         Open
                       </Link>
@@ -191,17 +188,13 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
               <div>
                 <dt>Criteria</dt>
                 <dd>
-                  {l.items.length} item{l.items.length === 1 ? "" : "s"}
-                  {blockers ? `, ${blockers} thing${blockers === 1 ? "" : "s"} to settle` : l.items.length ? ", ready" : ""}
+                  {l.items.length ? `${l.items.length} item${l.items.length === 1 ? "" : "s"}` : l.pending.length ? `${l.pending.length} read from the protocol, to accept or drop` : "No items yet"}
+                  {l.items.length ? (blockers ? `, ${blockers} thing${blockers === 1 ? "" : "s"} to settle` : ", ready") : ""}
                 </dd>
               </div>
               <div>
                 <dt>Condition and countries (for the public search)</dt>
                 <dd>{s.condition || s.countries.length ? `${s.condition || "No condition"} · ${s.countries.join(", ") || "all countries"}` : "Not set yet"}</dd>
-              </div>
-              <div>
-                <dt>AI reading</dt>
-                <dd>{s.aiAllowed === true ? "Allowed by the customer" : s.aiAllowed === false ? "Not allowed by the customer" : "Not checked yet"}</dd>
               </div>
             </dl>
           </section>

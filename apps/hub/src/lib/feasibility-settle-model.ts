@@ -125,6 +125,30 @@ export function customerQuestions(items: StudyItem[], also: Record<string, strin
   return [...study, ...fromItems];
 }
 
+/** A question's identity in the email: a study point by its id, an item's point by the item and its words. */
+export const questionKey = (q: Pick<CustomerQuestion, "itemId" | "questionId" | "question">) => (q.questionId ? `p:${q.questionId}` : `i:${q.itemId}:${q.question.trim()}`);
+
+/** Who sent the questions email, when, and which questions it held (recorded by "I sent it"). */
+export interface QuestionsSent {
+  at: string;
+  by: string;
+  keys: string[];
+}
+
+export function asQuestionsSent(v: unknown): QuestionsSent | null {
+  const o = v as Partial<QuestionsSent> | null;
+  return o && typeof o.at === "string" && Array.isArray(o.keys) ? { at: o.at, by: String(o.by ?? ""), keys: o.keys.map(String) } : null;
+}
+
+/**
+ * Where the customer's questions stand: how many are open, how many of those the recorded email did not
+ * hold (new since, or never sent), and when it was sent.
+ */
+export function questionsState(open: Pick<CustomerQuestion, "itemId" | "questionId" | "question">[], sent: QuestionsSent | null): { open: number; unsent: number; sentOn: string } {
+  const keys = new Set(sent?.keys ?? []);
+  return { open: open.length, unsent: open.filter((q) => !keys.has(questionKey(q))).length, sentOn: sent ? sent.at.slice(0, 10) : "" };
+}
+
 /** Open points the team settles itself (blocking, never in the customer's email). */
 export function teamPoints(items: StudyItem[], questions: StudyQuestion[] = []): number {
   return items.filter((it) => it.decision.trim() && it.decisionFor === "team").length + questions.filter((q) => !q.answer.trim() && q.askedOf === "team").length;

@@ -17,7 +17,7 @@ export function StudyGlance({ l, tab, aiOn, readonly }: { l: LoadedStudy; tab: "
   const sum = summaryOf(s.summary);
   const set = summaryItems(l.items, l.reading);
   if (!sum && (readonly || !l.reading)) return null;
-  const canWrite = !readonly && aiOn && s.aiAllowed === true && s.protocolText.trim().length >= 40;
+  const canWrite = !readonly && aiOn && s.protocolText.trim().length >= 40;
   const running = sum?.status === "running";
   const changed = sum?.status === "done" && sum.itemsKey !== undefined && sum.itemsKey !== itemsKey(set.items);
   const where = (span?: [number, number]) => (span ? whereLabel(span[0], l.layout) : "");
@@ -50,11 +50,7 @@ export function StudyGlance({ l, tab, aiOn, readonly }: { l: LoadedStudy; tab: "
       )}
       {!sum && (
         <div className="fz-glance-status">
-          <p className="small muted">
-            {s.aiAllowed !== true
-              ? "Writing the summary sends the protocol to an AI service: record the customer's permission on the Protocol step first."
-              : "A plain summary of the study, the medicines it names, the major gaps in the protocol and a schematic of the design."}
-          </p>
+          <p className="small muted">A plain summary of the study, the medicines it names, the major gaps in the protocol and a schematic of the design.</p>
           {write("Write the study at a glance")}
         </div>
       )}

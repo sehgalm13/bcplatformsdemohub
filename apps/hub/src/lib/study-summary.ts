@@ -73,7 +73,6 @@ export async function summaryJob(id: string, by: string, startedAt: string) {
   const mine = async () => summaryOf((await db.feasibilityStudy.findUnique({ where: { id }, select: { summary: true } }))?.summary)?.startedAt === startedAt;
   try {
     const s = await db.feasibilityStudy.findUniqueOrThrow({ where: { id }, include: { items: { orderBy: { order: "asc" } } } });
-    if (s.aiAllowed !== true) throw new ProtocolAiError("The customer has not allowed sending the protocol to an AI service.");
     const set = summaryItems(s.items, s.reading as unknown as StoredReading | null);
     const run = await summariseProtocol(selectedText(s.protocolText, layoutOf(s.protocolPages)), readersFound(set.items));
     const checked = checkSummary(s.protocolText, run.output);

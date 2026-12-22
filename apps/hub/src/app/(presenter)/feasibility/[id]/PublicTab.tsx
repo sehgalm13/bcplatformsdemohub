@@ -73,7 +73,7 @@ export function PublicTab({
 
       {snap && current && (
         <>
-          <section className="card" data-testid="fz-run-result">
+          <section className="card" id="fz-results" data-testid="fz-run-result">
             <h2>Found on {current.ranAt.toISOString().slice(0, 16).replace("T", " ")} UTC</h2>
             <p className="small muted" data-testid="fz-searched-with">
               Searched with: condition &quot;{snap.params.condition}&quot; · countries {snap.params.countries.length ? snap.params.countries.join(", ") : "all"}

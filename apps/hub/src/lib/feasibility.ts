@@ -17,6 +17,7 @@ import type { CheckedSuggestion, Guidance } from "./feasibility-guidance-model";
 import { codeOrigin, findQuote, foldWithMap, reflowPdfText, uncoveredSentences, type CheckedItem } from "./protocol-check";
 import type { GroupRun } from "./protocol-reading";
 import { layoutOf, pickedRanges } from "./protocol-layout";
+import { asQuestionsSent, customerQuestions, questionsState } from "./feasibility-settle-model";
 
 /** Server side of the feasibility workflow: loading a study with what the pages need, and the audit log. */
 
@@ -128,12 +129,12 @@ export async function loadStudy(id: string) {
   const s = await db.feasibilityStudy.findUnique({
     where: { id },
     include: {
-      account: { select: { id: true, name: true } },
       items: { orderBy: { order: "asc" } },
       questions: { orderBy: { order: "asc" } },
       _count: { select: { runs: true, candidates: true, reports: true, packs: true } },
       partners: { select: { status: true } },
-      reports: { select: { kind: true } },
+      reports: { select: { kind: true, version: true, id: true }, orderBy: { version: "desc" } },
+      account: { select: { id: true, name: true, pages: { select: { feasibilityReportId: true } } } },
     },
   });
   if (!s) return null;
@@ -149,7 +150,9 @@ export async function loadStudy(id: string) {
   const windowSpans = (reading?.proposals ?? []).filter((p) => p.status !== "dropped" && p.windowSpan).map((p) => p.windowSpan);
   const spans = [...items.filter((i) => i.quote).map((i) => findQuote(s.protocolText, i.quote, folded)), ...pending.map((p) => p.span), ...windowSpans].filter((x): x is [number, number] => !!x);
   const layout = layoutOf(s.protocolPages);
-  const uncovered = s.protocolText ? uncoveredSentences(s.protocolText, spans, layout ? pickedRanges(s.protocolText, layout) : undefined) : [];
+  // Sentences a person marked as needing no item are left out
+  const checked = new Set(s.uncoveredChecked);
+  const uncovered = s.protocolText ? uncoveredSentences(s.protocolText, spans, layout ? pickedRanges(s.protocolText, layout) : undefined).filter((u) => !checked.has(u)) : [];
   const t = feasibilityTerms();
   const issues: Issue[] = readyIssues({
     studyTypes: s.studyTypes as StudyType[],
@@ -176,6 +179,8 @@ export async function loadStudy(id: string) {
     packs: s._count.packs,
     partnerAssessed: !!s.partnerAssessment,
     partnerReportIssued: s.reports.some((r) => r.kind === "partners"),
+    customer: questionsState(customerQuestions(items, {}, () => "", questions), asQuestionsSent(s.questionsSent)),
+    latestReport: s.reports[0] ? { version: s.reports[0].version, published: s.account.pages.some((p) => p.feasibilityReportId === s.reports[0].id) } : null,
   });
   const suggestions: Record<string, StoredSuggestion> = {};
   for (const i of s.items) if (i.suggestion) suggestions[i.id] = i.suggestion as unknown as StoredSuggestion;

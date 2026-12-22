@@ -2696,7 +2696,12 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .fz-stage:hover { border-color: var(--bc-color-brand); }
 .fz-stage-on { border: 2px solid var(--bc-color-brand); padding: 9px 11px; background: var(--bc-color-brand-50); }
 .fz-stage-n { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; background: var(--bc-color-brand); color: var(--bc-color-brand-ink); }
-.fz-stage-wait .fz-stage-n { background: color-mix(in srgb, var(--bc-color-roadmap) 14%, var(--bc-color-paper)); color: var(--bc-color-roadmap); font-size: 13px; }
+.fz-stage-wait .fz-stage-n { background: color-mix(in srgb, var(--bc-color-roadmap) 14%, var(--bc-color-paper)); color: var(--bc-color-roadmap); }
+.fz-stage-waiting { color: var(--bc-color-roadmap); font-weight: 500; }
+.fz-text-fold > summary { cursor: pointer; padding: 6px 0; }
+.fz-text-fold[open] > summary { margin-bottom: 10px; }
+.fz-q-sent { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; padding: 10px 14px; border: 1px solid var(--bc-color-border-soft); border-radius: var(--bc-radius-lg); }
+.fz-q-sent p { margin: 0; }
 .fz-stage-done .fz-stage-n { background: var(--bc-color-ok); }
 .fz-stage-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .fz-stage-title { font-weight: 700; }

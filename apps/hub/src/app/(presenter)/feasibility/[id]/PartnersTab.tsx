@@ -16,8 +16,82 @@ export function PartnersTab({ studyId, pd, criteriaReady, candidates, readonly }
       <p className="fz-intro small muted">
         <T>{"Choose the data partners, freeze the criteria in a query pack and send it to each partner. Partners run it on their own data and return aggregate counts; track each request and its governance steps here."}</T>
       </p>
+      <section className="card" data-testid="fz-add-partner">
+        <h2>
+          {!readonly && <span className="fz-stepno">1</span>} Partners to ask
+        </h2>
+        {pd.rows.length ? (
+          <p data-testid="fz-partner-names">{pd.rows.map(({ sp }) => `${sp.partner.name} (${sp.partner.country})`).join("; ")}</p>
+        ) : (
+          <p className="muted">No partners yet.</p>
+        )}
+        {!readonly && (
+          <>
+            <h3>Add a partner</h3>
+              <form action={attachPartner} className="fz-form">
+                <input type="hidden" name="id" value={studyId} />
+                <label>
+                  From BC Platforms&apos; partner list
+                  <select name="partnerId" defaultValue="" data-testid="fz-partner-pick">
+                    <option value="">Choose…</option>
+                    {pd.shared
+                      .filter((p) => !attached.has(p.id) && !p.name.endsWith("(fictional, sample)"))
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({p.country})
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <details>
+                  <summary>Or a partner not on the list yet (fill at least Name and Country)</summary>
+                  <div className="fz-row">
+                    <label>
+                      Name
+                      <input name="name" maxLength={160} list="fz-cand-names" data-testid="fz-partner-name" />
+                      <datalist id="fz-cand-names">
+                        {suggest.map((c) => (
+                          <option key={c.name} value={c.name} />
+                        ))}
+                      </datalist>
+                    </label>
+                    <label>
+                      Country
+                      <input name="country" maxLength={80} placeholder="e.g. Finland" data-testid="fz-partner-country" />
+                    </label>
+                    <label>
+                      Setting <span className="muted small">e.g. university hospital, registry</span>
+                      <input name="setting" maxLength={120} />
+                    </label>
+                    <label>
+                      Data model
+                      <input name="dataModel" maxLength={120} placeholder="e.g. OMOP CDM 5.4" />
+                    </label>
+                    <label>
+                      Data period
+                      <input name="dataPeriod" maxLength={120} placeholder="e.g. 2012 to now" />
+                    </label>
+                    <label>
+                      Access route
+                      <input name="accessRoute" maxLength={300} placeholder="e.g. federated through BC Mosaic" />
+                    </label>
+                  </div>
+                  <p className="small muted">Candidate sources from Version 1 are suggested as names.</p>
+                </details>
+                <div>
+                  <button type="submit" data-testid="fz-add-partner-button">
+                    Add partner
+                  </button>
+                </div>
+              </form>
+          </>
+        )}
+      </section>
+
       <section className="card" data-testid="fz-pack">
-        <h2>Query pack</h2>
+        <h2>
+          {!readonly && <span className="fz-stepno">2</span>} Query pack: the criteria, frozen
+        </h2>
         {pd.current ? (
           <p>
             Current: <strong>v{pd.current.version}</strong>, created {day(pd.current.createdAt)} by {pd.current.createdBy}: {pd.metrics.length} counts asked ({pd.metrics.filter((m) => m.required).length} required).
@@ -26,7 +100,7 @@ export function PartnersTab({ studyId, pd, criteriaReady, candidates, readonly }
         ) : (
           <p className="muted">No pack yet. The pack freezes the criteria and lists exactly the counts each partner returns.</p>
         )}
-        {!criteriaReady && <p className="issue-warning">The criteria are not ready yet: settle them on the Criteria tab before creating the pack.</p>}
+        {!criteriaReady && <p className="issue-warning">The criteria are not ready yet: settle them on the <Link href={`/feasibility/${studyId}?tab=criteria`}>Criteria step</Link> before creating the pack.</p>}
         {!readonly && (
           <form action={createPack} className="fz-inline">
             <input type="hidden" name="id" value={studyId} />
@@ -38,8 +112,16 @@ export function PartnersTab({ studyId, pd, criteriaReady, candidates, readonly }
       </section>
 
       <section className="card" data-testid="fz-partners">
-        <h2>Partners asked</h2>
-        {pd.rows.length === 0 && <p className="muted">No partners yet. Add them below.</p>}
+        <h2>
+          {!readonly && <span className="fz-stepno">3</span>} Send the pack and track each request
+        </h2>
+        {pd.rows.length === 0 ? (
+          <p className="muted">Add the partners first (step 1).</p>
+        ) : !pd.current ? (
+          <p className="muted">Create the query pack first (step 2); then download it for each partner here, send it and mark it sent.</p>
+        ) : (
+          <p className="small muted">For each partner: download its pack (printable or CSV template), send it, then set the status to Sent. When the counts come back, enter them on the Counts step.</p>
+        )}
         {pd.rows.map(({ sp, counts }) => {
           const overdue = sp.status === "sent" && sp.dueAt && day(sp.dueAt) < today;
           return (
@@ -133,67 +215,6 @@ export function PartnersTab({ studyId, pd, criteriaReady, candidates, readonly }
         })}
       </section>
 
-      {!readonly && (
-        <section className="card" data-testid="fz-add-partner">
-          <h2>Add a partner</h2>
-          <form action={attachPartner} className="fz-form">
-            <input type="hidden" name="id" value={studyId} />
-            <label>
-              From BC Platforms&apos; partner list
-              <select name="partnerId" defaultValue="" data-testid="fz-partner-pick">
-                <option value="">Choose…</option>
-                {pd.shared
-                  .filter((p) => !attached.has(p.id) && !p.name.endsWith("(fictional, sample)"))
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.country})
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <details>
-              <summary>Or a partner not on the list yet (fill at least Name and Country)</summary>
-              <div className="fz-row">
-                <label>
-                  Name
-                  <input name="name" maxLength={160} list="fz-cand-names" data-testid="fz-partner-name" />
-                  <datalist id="fz-cand-names">
-                    {suggest.map((c) => (
-                      <option key={c.name} value={c.name} />
-                    ))}
-                  </datalist>
-                </label>
-                <label>
-                  Country
-                  <input name="country" maxLength={80} placeholder="e.g. Finland" data-testid="fz-partner-country" />
-                </label>
-                <label>
-                  Setting <span className="muted small">e.g. university hospital, registry</span>
-                  <input name="setting" maxLength={120} />
-                </label>
-                <label>
-                  Data model
-                  <input name="dataModel" maxLength={120} placeholder="e.g. OMOP CDM 5.4" />
-                </label>
-                <label>
-                  Data period
-                  <input name="dataPeriod" maxLength={120} placeholder="e.g. 2012 to now" />
-                </label>
-                <label>
-                  Access route
-                  <input name="accessRoute" maxLength={300} placeholder="e.g. federated through BC Mosaic" />
-                </label>
-              </div>
-              <p className="small muted">Candidate sources from Version 1 are suggested as names.</p>
-            </details>
-            <div>
-              <button type="submit" data-testid="fz-add-partner-button">
-                Add partner
-              </button>
-            </div>
-          </form>
-        </section>
-      )}
     </>
   );
 }
