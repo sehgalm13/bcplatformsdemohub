@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { AutoRefresh } from "@/components/feasibility/AutoRefresh";
 import { BusyButton } from "@/components/feasibility/BusyButton";
+import { PdfInput } from "@/components/feasibility/PdfInput";
 import type { LoadedStudy } from "@/lib/feasibility";
 import { DOMAIN_LABEL, KIND_LABEL, codeLabel, valuesText, type StudyTypeDef } from "@/lib/feasibility-model";
 import { codeInText, codeOrigin, findQuote, foldWithMap, type CheckedCode } from "@/lib/protocol-check";
@@ -180,7 +181,7 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
             ? "(up to 20 MB; the text is extracted on BC Platforms' own server, without AI, with headings, tables and page numbers; about 10 seconds a page on the current hosting plan)"
             : "(up to 20 MB; Claude cites the study sections word for word, with pages, and they become the text below)"}
         </span>
-        <input type="file" name="pdf" accept="application/pdf,.pdf" required disabled={running} />
+        <PdfInput disabled={running} />
       </label>
       {extractOn ? (
         <BusyButton label="Extract the text" busyLabel="Uploading…" testid="fz-upload" className="secondary" disabled={running} />

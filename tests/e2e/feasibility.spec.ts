@@ -422,8 +422,16 @@ test.describe("feasibility workflow", () => {
     test.setTimeout(90_000);
     await signIn(page);
     await newStudy(page, `E2E PDF study ${Date.now()}`);
+    // A PDF over 20 MB is refused in the browser, before anything is sent
+    const before = page.url();
+    await page.locator('input[name="pdf"]').setInputFiles({ name: "too-big.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(21 * 1024 * 1024, 32) });
+    await expect(page.getByTestId("fz-pdf-too-big")).toContainText("This PDF is 21 MB; the limit is 20 MB.");
+    await page.getByTestId("fz-upload").click();
+    await page.waitForTimeout(500);
+    expect(page.url()).toBe(before);
     // No AI permission is needed to extract the text (PROTOCOL_EXTRACT_FIXTURE: a fictional extraction, no request made)
     await page.locator('input[name="pdf"]').setInputFiles(path.join(import.meta.dirname, "fixtures/protocol-extract.pdf"));
+    await expect(page.getByTestId("fz-pdf-too-big")).toHaveCount(0);
     await page.getByTestId("fz-upload").click();
     await expect(page.getByTestId("fz-msg")).toContainText("Extracting the text from protocol-extract.pdf");
     // The page updates by itself when the job is done
