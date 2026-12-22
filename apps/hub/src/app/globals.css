@@ -2762,3 +2762,10 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .fz-det-codes .fz-inline { flex-wrap: nowrap; }
 .fz-det-codes .fz-inline select { flex: none; width: auto; }
 .fz-det-codes .fz-inline input { flex: 1; min-width: 0; }
+/* Feasibility: numbered "what to do" lists and notes on decision cards */
+.fz-do-steps { margin: 8px 0 14px; padding-left: 1.4em; display: grid; gap: 4px; max-width: 140ch; }
+.fz-dec-note { margin: 4px 0 8px; }
+.fz-dec-switch { margin-top: 10px; align-items: center; }
+.fz-fix-fields label { display: grid; gap: 4px; font-size: 0.85rem; font-weight: 600; }
+.fz-fix-fields label .muted { font-weight: 400; }
+.fz-fix-or { margin: 4px 0 6px; font-weight: 600; }

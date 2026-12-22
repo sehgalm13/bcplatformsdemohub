@@ -121,10 +121,10 @@ test("codes: formats, LOINC check digit, duplicates; every code Claude gives is 
   // Older stored origins: the team list and the protocol's own codes were Claude's, never confirmed
   assert.deepEqual(["team", "protocol", "ai", "checked", "user", undefined].map(codeOrigin), ["ai", "ai", "ai", "checked", "user", "ai"]);
   assert.equal(codeLabel({ system: "ICD-10", code: "C34", origin: "ai", meaning: "lung cancer" }), "ICD-10 C34 · AI-suggested · lung cancer");
-  assert.equal(codeLabel({ system: "ATC", code: "L01EB", origin: "ai" }), "ATC L01EB · AI-suggested · name not given");
+  assert.equal(codeLabel({ system: "ATC", code: "L01EB", origin: "ai" }), "ATC L01EB · AI-suggested · meaning not given yet");
   assert.equal(codeLabel({ system: "LOINC", code: "21667-1", origin: "checked", meaning: "EGFR gene mutation test" }), "LOINC 21667-1 · AI-suggested, manually confirmed · EGFR gene mutation test");
   assert.equal(codeLabel({ system: "ICD-10", code: "M05", origin: "user" }), "ICD-10 M05 · Manually entered");
-  assert.equal(codeLabel({ system: "ICD-10", code: "C50", origin: "team" }), "ICD-10 C50 · AI-suggested · name not given");
+  assert.equal(codeLabel({ system: "ICD-10", code: "C50", origin: "team" }), "ICD-10 C50 · AI-suggested · meaning not given yet");
 });
 
 test("sentences no item quotes are listed; headings and short lines are not", () => {

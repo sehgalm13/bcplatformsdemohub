@@ -52,11 +52,11 @@ export const CODE_TAG: Record<CodeOrigin, string> = {
 /**
  * A code as the pages show it: the code, where it came from, then what it stands for in Claude's words
  * ("ICD-10 C34 · AI-suggested · malignant neoplasm of bronchus and lung"). An AI-suggested code
- * without a meaning says "name not given"; a manually entered code shows a name only when one is known.
+ * without a meaning says "meaning not given yet"; a manually entered code shows a name only when one is known.
  */
 export function codeLabel(c: { system: string; code: string; origin: unknown; meaning?: string }): string {
   const o = codeOrigin(c.origin);
-  const name = c.meaning || (o === "user" ? "" : "name not given");
+  const name = c.meaning || (o === "user" ? "" : "meaning not given yet");
   return [`${c.system} ${c.code}`, CODE_TAG[o], name].filter(Boolean).join(" · ");
 }
 

@@ -476,7 +476,10 @@ export async function saveItem(f: FormData) {
   const here = (q: string) => (itemId ? `${criteria(id, "all", `edit=${itemId}&${q}`)}#item-${itemId}` : `${criteria(id, "all", q)}#add`);
   const input = ItemInput.safeParse({ kind: str(f, "kind"), domain: str(f, "domain"), arm: str(f, "arm"), wording: str(f, "wording"), window: str(f, "window"), notes: str(f, "notes"), decision: str(f, "decision") });
   if (!input.success) redirect(here(err("The wording needs 3 characters or more, and the kind and domain must be chosen.")));
-  const parsed = parseCodeLines(str(f, "codes"));
+  // Codes typed without their system ("C34, C34.1", in the forms that add a missing item) take the system given beside them
+  const typedCodes = str(f, "codes");
+  const codeSys = str(f, "codeSystem");
+  const parsed = parseCodeLines(typedCodes.includes(":") || !codeSys ? typedCodes : `${codeSys}: ${typedCodes}`);
   if (parsed.errors.length) redirect(here(err(parsed.errors[0])));
   const prior = itemId ? await db.feasibilityItem.findFirst({ where: { id: itemId, studyId: id } }) : null;
   const priorCodes = prior ? storedCodes(prior.codes) : [];

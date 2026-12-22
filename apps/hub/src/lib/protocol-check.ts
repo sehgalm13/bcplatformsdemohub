@@ -17,6 +17,16 @@ export type ItemDomain = (typeof ITEM_DOMAINS)[number];
 export const CODE_SYSTEMS = ["ICD-10", "ICD-10-CM", "ATC", "LOINC", "SNOMED CT", "OMOP"] as const;
 export type CodeSystem = (typeof CODE_SYSTEMS)[number];
 
+/** An example per code system, for input placeholders. */
+export const CODE_EXAMPLE: Record<string, string> = {
+  "ICD-10": "C34, C34.1",
+  "ICD-10-CM": "C34.90",
+  ATC: "L01EB02",
+  LOINC: "21667-1",
+  "SNOMED CT": "a SNOMED CT concept ID (digits)",
+  OMOP: "an OMOP concept ID (digits)",
+};
+
 export interface ItemValues {
   minAge?: number;
   maxAge?: number;

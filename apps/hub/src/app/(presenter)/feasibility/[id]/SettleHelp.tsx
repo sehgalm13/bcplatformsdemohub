@@ -1,4 +1,5 @@
 import type { StoredSuggestion } from "@/lib/feasibility";
+import { CODE_EXAMPLE } from "@/lib/protocol-check";
 import { DOMAIN_LABEL, KIND_LABEL, codeLookupUrl, type StudyItem } from "@/lib/feasibility-model";
 import type { Fix, Guidance, PlaybookEntry } from "@/lib/feasibility-guidance-model";
 import { addSuggestedCodes, askClaudeForItem, saveItem, setItemDomain, applySuggestion } from "../actions";
@@ -258,8 +259,11 @@ export function FixForms({ studyId, fixes, readonly }: { studyId: string; fixes:
   if (readonly || !fixes.length) return null;
   return (
     <div className="fz-fixes" data-testid="fz-fixes">
-      {fixes.map((f, n) =>
-        f.type === "set-domain" ? (
+      {fixes.length > 1 && <p className="small fz-fix-or">Do one of these:</p>}
+      {fixes.map((f, n) => {
+        const sys = f.type === "add" ? ((f.codesHint ?? "").match(/^([^:]+):/)?.[1] ?? "ICD-10") : "";
+        const what = f.type === "add" ? (f.codesHint ?? "").match(/\(please fill (.*)\)$/)?.[1] : undefined;
+        return f.type === "set-domain" ? (
           <form key={n} action={setItemDomain} className="fz-fix">
             <input type="hidden" name="id" value={studyId} />
             <input type="hidden" name="itemId" value={f.itemId} />
@@ -273,6 +277,7 @@ export function FixForms({ studyId, fixes, readonly }: { studyId: string; fixes:
           </form>
         ) : (
           <form key={n} action={saveItem} className="fz-fix" data-testid="fz-fix-add">
+            {/* the code system and what to give, from the placeholder text ("ICD-10: — (please fill …)") */}
             <input type="hidden" name="id" value={studyId} />
             <input type="hidden" name="kind" value={f.kind} />
             <input type="hidden" name="domain" value={f.domain} />
@@ -280,28 +285,56 @@ export function FixForms({ studyId, fixes, readonly }: { studyId: string; fixes:
               <strong>{f.label}</strong> <span className="muted">· {f.why}</span>
             </p>
             <div className="fz-fix-fields">
-              {f.fill.includes("arm") && <input name="arm" required maxLength={120} className="fz-need" placeholder="Arm name: — (please fill, e.g. Treatment A)" aria-label="Arm name" />}
-              <input
-                name="wording"
-                required
-                minLength={3}
-                maxLength={500}
-                defaultValue={f.wording}
-                className={f.fill.includes("wording") ? "fz-need" : ""}
-                placeholder={f.fill.includes("wording") ? "Wording: — (as the protocol states it)" : ""}
-                aria-label="Wording"
-              />
-              <input
-                name="codes"
-                defaultValue={f.codes}
-                className={f.fill.includes("codes") ? "fz-need" : ""}
-                placeholder={f.codesHint ?? ""}
-                aria-label="Codes"
-                style={f.domain === "death" || f.domain === "other" ? { display: "none" } : undefined}
-              />
-              {f.fill.includes("months") && <input name="months" type="number" step="any" className="fz-need" placeholder="Follow-up: — months" aria-label="Follow-up in months" />}
-              {f.fill.includes("from") && <input name="from" required className="fz-need" placeholder="From: — (e.g. 2015)" aria-label="From" />}
-              {f.fill.includes("to") && <input name="to" required className="fz-need" placeholder="To: — (e.g. 2023)" aria-label="To" />}
+              {f.fill.includes("arm") && (
+                <label>
+                  <span>
+                    Arm name <span className="muted">short, e.g. Treatment A</span>
+                  </span>
+                  <input name="arm" required maxLength={120} className="fz-need" placeholder="— please fill" />
+                </label>
+              )}
+              <label>
+                <span>
+                  Wording <span className="muted">{f.fill.includes("wording") ? "as the protocol states it, in a few words" : "edit it if the protocol words it differently"}</span>
+                </span>
+                <input name="wording" required minLength={3} maxLength={500} defaultValue={f.wording} className={f.fill.includes("wording") ? "fz-need" : ""} placeholder={f.fill.includes("wording") ? "— please fill" : ""} />
+              </label>
+              {f.domain !== "death" && f.domain !== "other" && (
+                <label>
+                  <span>
+                    {sys} codes{" "}
+                    <span className="muted">
+                      {what ? `${what}; ` : ""}optional now, asked again in Details
+                    </span>
+                  </span>
+                  <input name="codes" defaultValue={f.codes} className={f.fill.includes("codes") ? "fz-need" : ""} placeholder={`e.g. ${CODE_EXAMPLE[sys] ?? "the codes"}`} />
+                  <input type="hidden" name="codeSystem" value={sys} />
+                </label>
+              )}
+              {f.fill.includes("months") && (
+                <label>
+                  <span>
+                    Follow-up in months <span className="muted">how long patients are followed for it</span>
+                  </span>
+                  <input name="months" type="number" step="any" className="fz-need" placeholder="e.g. 60" />
+                </label>
+              )}
+              {f.fill.includes("from") && (
+                <label>
+                  <span>
+                    From <span className="muted">first year of the data</span>
+                  </span>
+                  <input name="from" required className="fz-need" placeholder="e.g. 2015" />
+                </label>
+              )}
+              {f.fill.includes("to") && (
+                <label>
+                  <span>
+                    To <span className="muted">last year of the data</span>
+                  </span>
+                  <input name="to" required className="fz-need" placeholder="e.g. 2023" />
+                </label>
+              )}
             </div>
             <p className="small">
               <button type="submit" className="secondary" data-testid="fz-fix-submit">
@@ -315,8 +348,8 @@ export function FixForms({ studyId, fixes, readonly }: { studyId: string; fixes:
               )}
             </p>
           </form>
-        ),
-      )}
+        );
+      })}
     </div>
   );
 }

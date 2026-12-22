@@ -300,7 +300,7 @@ const STAGE_LABEL: Record<Stage, { title: string; need: string; intro: string }>
   codes: {
     title: "Codes",
     need: "Check before the report is issued",
-    intro: "Claude suggested these codes; nobody has confirmed them yet. Open each one in the code system's own browser (look up), compare it with what Claude says it stands for, tick the right ones and confirm them. Remove a wrong one; the item then asks for the right code under Details.",
+    intro: "Claude suggested these codes and nobody has checked them yet. A person confirms each one before the report goes to the customer.",
   },
   details: {
     title: "Details",
@@ -741,9 +741,13 @@ function DecisionCard({ studyId, item, q, who, readonly, where, also, viewHref, 
           <form action={settleDecision} className="fz-dec-form" id={formId}>
             {hidden}
             <label className="fz-dec-answer">
-              <span className="small">Our decision</span>
+              <span className="small">
+                <strong>Our decision</strong>, in a sentence{" "}
+                <span className="muted">{item ? `settles this point; kept in the item's internal notes, never sent to the customer` : "settles this point; kept with it in the list of settled points"}</span>
+              </span>
               <textarea name="answer" rows={2} maxLength={500} required data-testid="fz-dec-answer" placeholder="What we decided, in a sentence" />
             </label>
+            {item && <p className="small muted fz-dec-note">If the decision changes the item itself (its wording, codes or window), edit the item too: <Link href={`${viewHref("all")}#item-${item.id}`}>open it</Link>.</p>}
             <div className="fz-inline">
               <button type="submit" name="op" value="answer" data-testid="fz-dec-save">
                 Save the decision
@@ -751,25 +755,35 @@ function DecisionCard({ studyId, item, q, who, readonly, where, also, viewHref, 
               <button type="submit" name="op" value="customer" className="secondary" formNoValidate data-testid="fz-dec-to-customer">
                 Ask the customer instead
               </button>
+              <span className="small muted">puts the question in the email to the customer</span>
             </div>
             <KeepDraft formId={formId} />
           </form>
         ) : (
           <form action={settleDecision} className="fz-dec-form" id={formId}>
             {hidden}
+            <p className="small muted fz-dec-note">Asked in the email to the customer. Nothing to do here until they reply.</p>
             <details className="fz-dec-reply">
-              <summary data-testid="fz-dec-reply-open">The customer answered: write it</summary>
+              <summary data-testid="fz-dec-reply-open">They replied: write their answer</summary>
               <label className="fz-dec-answer">
-                <span className="small">Their answer, as the decision</span>
+                <span className="small">
+                  <strong>The customer&apos;s answer</strong>, in a sentence{" "}
+                  <span className="muted">{item ? "settles this point; kept in the item's internal notes" : "settles this point; kept with it in the list of settled points"}</span>
+                </span>
                 <textarea name="answer" rows={2} maxLength={500} data-testid="fz-dec-answer" placeholder="What the customer decided, in a sentence" />
               </label>
+              {item && <p className="small muted fz-dec-note">If the answer changes the item itself (its wording, codes or window), edit the item too: <Link href={`${viewHref("all")}#item-${item.id}`}>open it</Link>.</p>}
               <button type="submit" name="op" value="answer" data-testid="fz-dec-save">
                 Save the answer
               </button>
             </details>
-            <button type="submit" name="op" value="team" className="secondary fz-dec-switch" formNoValidate data-testid="fz-dec-to-team">
-              We decide it ourselves
-            </button>
+            <div className="fz-inline fz-dec-switch">
+              <span className="small muted">Or, without waiting for the customer:</span>
+              <button type="submit" name="op" value="team" className="secondary" formNoValidate data-testid="fz-dec-to-team">
+                We decide it ourselves
+              </button>
+              <span className="small muted">moves it to &ldquo;For us to decide&rdquo; and out of the email</span>
+            </div>
             <KeepDraft formId={formId} />
           </form>
         ))}
@@ -927,6 +941,19 @@ function CodesStage({ studyId, items, readonly, viewHref, ai, nextOpen }: { stud
     <section className="card fz-stage-body" data-testid="fz-codes-list">
       <h2>2 Codes</h2>
       <p className="small muted">{STAGE_LABEL.codes.intro}</p>
+      {withAi.length > 0 && !readonly && (
+        <ol className="fz-do-steps small" data-testid="fz-codes-steps">
+          <li>
+            Open each code with <strong>look up ↗</strong> and check that it stands for what its item needs (the item&apos;s wording and the protocol&apos;s words are above its codes).
+          </li>
+          <li>
+            <strong>Tick</strong> each code that is right. Leave a code unticked if you are not sure yet: it stays here.
+          </li>
+          <li>
+            Press <strong>Confirm the ticked codes</strong> at the bottom. A wrong code: press <strong>Remove</strong> on its line; its item then asks for the right code in Details.
+          </li>
+        </ol>
+      )}
       {!withAi.length && !wrong.length && (
         <p className="fz-stage-done-msg" data-testid="fz-codes-none">
           ✓ No codes left to check. {nextOpen ? <Link href={viewHref("details")}>Next: complete the details →</Link> : <Link href={viewHref("all")}>See all items</Link>}
@@ -959,6 +986,7 @@ function CodesStage({ studyId, items, readonly, viewHref, ai, nextOpen }: { stud
           {wrong.length > 0 && (
             <>
               <h3>Codes in a wrong format ({wrong.length} item{wrong.length === 1 ? "" : "s"}): these block</h3>
+              <p className="small muted">These do not look like codes of their system, so no data source can use them. Remove each one, then type the right code in Details.</p>
               <ul className="fz-codes-check" data-testid="fz-codes-wrong">
                 {wrong.map((it) => (
                   <li key={it.id} id={`codes-${it.id}`} data-testid="fz-codes-item">
@@ -1008,7 +1036,7 @@ function CodesStage({ studyId, items, readonly, viewHref, ai, nextOpen }: { stud
                         return (
                           <li key={c.system + c.code} data-testid="fz-code-row">
                             <label className="fz-check">
-                              <input type="checkbox" name="code" value={`${it.id}|${c.system}|${c.code}`} disabled={readonly} data-testid="fz-code-tick" />
+                              <input type="checkbox" name="code" value={`${it.id}|${c.system}|${c.code}`} disabled={readonly} title="Tick if this code is right for the item" data-testid="fz-code-tick" />
                               <code>
                                 {c.system} {c.code}
                               </code>
@@ -1021,7 +1049,7 @@ function CodesStage({ studyId, items, readonly, viewHref, ai, nextOpen }: { stud
                                 </span>
                               ) : (
                                 <span className="muted" data-testid="fz-code-meaning-none">
-                                  name not given
+                                  meaning not given yet: look it up
                                 </span>
                               )}
                             </span>
@@ -1045,7 +1073,7 @@ function CodesStage({ studyId, items, readonly, viewHref, ai, nextOpen }: { stud
                   <button type="submit" data-testid="fz-codes-confirm">
                     Confirm the ticked codes
                   </button>
-                  <span className="small muted">They become &ldquo;AI-suggested, manually confirmed&rdquo;.</span>
+                  <span className="small muted">Ticked codes become &ldquo;AI-suggested, manually confirmed&rdquo;; unticked ones stay here to check.</span>
                 </div>
               )}
             </>
@@ -1125,7 +1153,7 @@ function AddPoint({ studyId, items, preselect }: { studyId: string; items: Study
         <input type="hidden" name="view" value="decisions" />
         <div className="fz-row">
           <label>
-            About
+            About <span className="muted small">the whole study, or one item</span>
             <select name="target" defaultValue={chosen} key={chosen} data-testid="fz-point-target">
               <option value="study">The study as a whole</option>
               {KIND_ORDER.map((k) => {

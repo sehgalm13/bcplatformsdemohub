@@ -511,7 +511,7 @@ test.describe("feasibility workflow", () => {
     await expect(miDet().getByTestId("fz-det-field")).toHaveCount(2);
     await expect(miDet().locator('[data-field="codes"] a')).toHaveAttribute("href", "https://icd.who.int/browse10/2019/en");
     // Codes typed by hand are "Manually entered"; the window is still asked for
-    await miDet().locator('[data-field="codes"]').getByTestId("fz-det-input").fill("ICD-10: I21, I22");
+    await miDet().locator('[data-field="codes"]').getByTestId("fz-det-input").fill("I21, I22");
     await miDet().getByTestId("fz-det-save").click();
     await expect(page.getByTestId("fz-msg")).toHaveText("Saved: History of myocardial infarction");
     await expect(miDet().getByTestId("fz-det-field")).toHaveCount(1);
@@ -561,7 +561,8 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-blockers")).toContainText("a condition criterion");
     await expect(page.getByTestId("fz-fix-add").first().getByLabel("Wording")).toHaveValue("Diagnosis of lung cancer");
     await expect(page.getByTestId("fz-fix-add").first().getByLabel("Codes")).toHaveValue("");
-    await expect(page.getByTestId("fz-fix-add").first().getByLabel("Codes")).toHaveAttribute("placeholder", /ICD-10: — \(please fill the ICD-10 code for lung cancer\)/);
+    await expect(page.getByTestId("fz-fix-add").first()).toContainText("ICD-10 codes the ICD-10 code for lung cancer");
+    await expect(page.getByTestId("fz-fix-add").first().getByLabel("Codes")).toHaveAttribute("placeholder", "e.g. C34, C34.1");
     await page.getByTestId("fz-fix-domain").first().click();
     await expect(page.getByTestId("fz-msg")).toHaveText("Domain set.");
     await expect(page.locator("#fix-condition")).toHaveCount(0);
