@@ -70,7 +70,7 @@ export function SelectionBar({ groups, testId }: { groups: Group[]; testId?: str
         <span className="small" data-testid="fz-sel-change">
           {changed
             ? [change.add ? `${change.add} to add` : "", change.remove ? `${change.remove} to remove` : ""].filter(Boolean).join(", ")
-            : "Tick rows to make them candidates; untick to remove them."}
+            : "Tick to add, untick to remove."}
         </span>
         <button
           type="submit"

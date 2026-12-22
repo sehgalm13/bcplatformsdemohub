@@ -69,7 +69,7 @@ function StudyCount({ id, n, inst, index, filter, recentFrom }: { id: string; n:
 /** A row's tick box: ticked when the row is a candidate; untick and save to remove it. */
 function PickBox({ value, kept, name, readonly }: { value: string; kept: boolean; name: string; readonly: boolean }) {
   return (
-    <label className={`fz-pick${kept ? " fz-pick-on" : ""}`}>
+    <label className="fz-rowpick">
       <input type="checkbox" name="pick" value={value} defaultChecked={kept} aria-label={`Candidate: ${name}`} disabled={readonly} />
       {kept && <span className="fz-kept">Candidate</span>}
     </label>

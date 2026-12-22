@@ -2904,10 +2904,10 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .fz-keepall { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .fz-weak .fz-keepall { margin: 8px 0; }
 /* Public search: every row has a tick box (ticked = candidate); one pinned bar saves the selection */
-.fz-pick { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-.fz-pick input { width: 18px; height: 18px; margin: 0; cursor: pointer; accent-color: var(--bc-color-brand); }
-.fz-selbar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-top: 16px; padding: 12px 16px; background: var(--bc-color-surface); border: 1px solid var(--bc-color-brand-200); border-radius: var(--bc-radius-lg); box-shadow: var(--bc-shadow-lg); }
+.fz-rowpick { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 400; }
+.fz-rowpick input { width: 18px; height: 18px; margin: 0; cursor: pointer; accent-color: var(--bc-color-brand); }
+.fz-selbar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin-top: 16px; padding: 8px 14px; background: var(--bc-color-surface); border: 1px solid var(--bc-color-brand-200); border-radius: var(--bc-radius-lg); box-shadow: var(--bc-shadow-lg); }
 .fz-selbar-groups { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .fz-selbar-group { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .fz-selbar-group button { padding: 2px 10px; }
-.fz-selbar-save { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; }
+.fz-selbar-save { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; white-space: nowrap; }
