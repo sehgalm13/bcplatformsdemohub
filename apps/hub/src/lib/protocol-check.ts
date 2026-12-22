@@ -26,6 +26,8 @@ export interface ItemValues {
   /** A date or year as written in the quote (e.g. "2015", "2015-01-01"). */
   from?: string;
   to?: string;
+  /** Fields the team marked as not applying to this item ("window", "minAge", …): not asked for again. */
+  skip?: string[];
 }
 
 /** One item as Claude proposes it (the structured output). */
@@ -217,7 +219,7 @@ export function numbersIn(quote: string): Set<number> {
   return out;
 }
 
-const VALUE_LABEL: Record<keyof ItemValues, string> = { minAge: "minimum age", maxAge: "maximum age", days: "days", months: "months", years: "years", from: "from", to: "to" };
+const VALUE_LABEL: Record<Exclude<keyof ItemValues, "skip">, string> = { minAge: "minimum age", maxAge: "maximum age", days: "days", months: "months", years: "years", from: "from", to: "to" };
 
 /** Keep only the values whose number appears in the quote; say which were removed. */
 export function checkValues(values: ItemValues, quote: string): { values: ItemValues; removed: string[] } {
@@ -226,7 +228,8 @@ export function checkValues(values: ItemValues, quote: string): { values: ItemVa
   const dates = datesIn(quote);
   const out: ItemValues = {};
   const removed: string[] = [];
-  for (const [k, v] of Object.entries(values) as [keyof ItemValues, number | string | undefined][]) {
+  for (const [k, v] of Object.entries(values) as [Exclude<keyof ItemValues, "skip">, number | string | undefined][]) {
+    if ((k as string) === "skip") continue;
     if (v === undefined || v === null || v === "") continue;
     const ok = typeof v === "number" ? have.has(v) : folded.includes(String(v).toLowerCase()) || dates.has(String(v).trim());
     if (ok) (out as Record<string, unknown>)[k] = v;

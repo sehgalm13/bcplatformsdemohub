@@ -344,7 +344,7 @@ test("report: issue blockers, the customer allowlist (no AI-unchecked codes, spo
     aiRead: true,
   };
   const blockers = rm.issueBlockers({ criteriaIssues: [], items, snapshot, assessment: input.assessment, candidates: 1 });
-  assert.deepEqual(blockers, ['1 item has AI-suggested codes not yet manually confirmed (Criteria tab, "AI codes to check").']);
+  assert.deepEqual(blockers, ['1 item has AI-suggested codes not yet manually confirmed (Criteria step, stage 2 "Codes").']);
   assert.equal(rm.issueBlockers({ criteriaIssues: [{ level: "blocker", text: "x" }], items: [], snapshot: null, assessment: null, candidates: 0 }).length, 4);
   const c = rm.buildPublicReport(input, { version: 2, issuedAt: "2026-12-17T11:00:00Z" });
   const json = JSON.stringify(c);

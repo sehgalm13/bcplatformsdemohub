@@ -1,10 +1,10 @@
 import type { StoredSuggestion } from "@/lib/feasibility";
 import { DOMAIN_LABEL, KIND_LABEL, codeLookupUrl, type StudyItem } from "@/lib/feasibility-model";
-import type { Fix, Gap, Guidance, PlaybookEntry } from "@/lib/feasibility-guidance-model";
+import type { Fix, Guidance, PlaybookEntry } from "@/lib/feasibility-guidance-model";
 import { addSuggestedCodes, askClaudeForItem, saveItem, setItemDomain, applySuggestion } from "../actions";
 
 /**
- * Help for settling blockers on the Criteria step: highlighted placeholders for what an item lacks,
+ * Help for settling blockers on the Criteria step:
  * the researched playbook for open decisions (no codes: codes are typed or suggested by Claude), Claude's checked suggestions, and
  * prefilled items for what a study type still needs. Suggestions are starting points; the consultant
  * and the customer decide.
@@ -16,27 +16,6 @@ const Ext = ({ href, children, testId }: { href: string; children: React.ReactNo
   </a>
 );
 
-/** What an item still lacks, as short placeholders: each opens the item's form on that field. */
-export function GapChips({ studyId, item, gaps, readonly, view }: { studyId: string; item: StudyItem; gaps: Gap[]; readonly: boolean; view?: string }) {
-  const shown = gaps.filter((g) => g.field !== "decision");
-  if (!shown.length) return null;
-  return (
-    <span className="fz-gaps" data-testid="fz-gaps">
-      <span className="fz-gaps-label small">Still to fill:</span>
-      {shown.map((g) => (
-        <span key={g.field} className="fz-gap" data-testid="fz-gap" title={g.hint}>
-          {readonly ? (
-            <span className="fz-gap-ph">{g.label}</span>
-          ) : (
-            <a className="fz-gap-ph" href={`/feasibility/${studyId}?tab=criteria${view ? `&view=${view}` : ""}&edit=${item.id}&focus=${g.field}#item-${item.id}`} title={`${g.hint}: fill it in the item's form`}>
-              {g.label}
-            </a>
-          )}
-        </span>
-      ))}
-    </span>
-  );
-}
 
 function References({ ids, guidance }: { ids: string[]; guidance: Guidance }) {
   const refs = ids.map((id) => guidance.references.find((r) => r.id === id)).filter((r): r is NonNullable<typeof r> => !!r);
@@ -127,7 +106,7 @@ export function SettleSuggestions({
       ))}
       {!entries.length && (
         <p className="small muted" data-testid="fz-no-playbook">
-          The team has no researched suggestion for this point yet. The customer wrote the protocol: ask them (see &ldquo;Questions for the customer&rdquo;), then write the decision in the form above
+          The team has no researched suggestion for this point yet. The customer wrote the protocol: ask them (see &ldquo;Questions for the customer&rdquo;), then write the decision above
           {ai.allowed === true && ai.on ? ", or ask Claude for options below." : "."}
         </p>
       )}

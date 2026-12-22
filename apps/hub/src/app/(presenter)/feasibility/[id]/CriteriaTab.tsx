@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { feasibilityGuidance, type LoadedStudy } from "@/lib/feasibility";
 import { codeHelpFor, itemGaps, needFixes, playbookFor, type CodeHelp, type Gap, type GapField } from "@/lib/feasibility-guidance-model";
-import { attentionSummary, attentionText, customerQuestions, inView, itemAttention, mainFields, nextToSettle, teamPoints, type Attention, type FormField } from "@/lib/feasibility-settle-model";
+import { STAGES, customerQuestions, detailGaps, firstStage, itemAttention, itemStatus, mainFields, parseView, stageCounts, stageLine, stageOpen, teamPoints, type CriteriaView, type FormField, type ItemStatusKind, type Stage, type StageCounts } from "@/lib/feasibility-settle-model";
 import { CodeEditor, type EditorCode } from "@/components/feasibility/CodeEditor";
 import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
 import { KeepDraft } from "@/components/feasibility/KeepDraft";
@@ -10,20 +10,19 @@ import { emlDraft } from "@/lib/leave-behind-email";
 import { QUESTION_KIND, questionsEmail } from "@/lib/questions-email";
 import { T } from "@/components/feasibility/Term";
 import { CODE_TAG, DOMAIN_LABEL, FACET_LABEL, KIND_HELP, KIND_LABEL, KIND_ORDER, codeLookupUrl, itemFacet, valuesText, type AskedOf, type StudyItem, type StudyQuestion } from "@/lib/feasibility-model";
+import type React from "react";
 import { ITEM_DOMAINS, ITEM_KINDS, findQuote, foldWithMap } from "@/lib/protocol-check";
 import { whereLabel, type Layout } from "@/lib/protocol-layout";
 import { codeChip } from "./ProtocolTab";
-import { addPoint, confirmCodeList, deleteItem, explainAiCodes, moveItem, saveItem, saveStudyPoint } from "../actions";
-import { AiBlock, FixForms, GapChips, SettleSuggestions } from "./SettleHelp";
-import { FocusField } from "./FocusField";
+import { addPoint, confirmCodeList, deleteItem, explainAiCodes, fillDetails, moveItem, removeCode, saveItem, deleteStudyPoint, settleDecision } from "../actions";
+import { AiBlock, FixForms, SettleSuggestions } from "./SettleHelp";
 
-export type CriteriaView = "" | "clear" | "settle" | "look" | "codes" | "questions";
 const ALL_FIELDS = new Set<FormField>(["domain", "codes", "window", "ages", "duration", "period", "arm"]);
 
 /** Who settles an open point: the customer (it goes into the questions and their email) or the team (it never does). */
-const ASKED: Record<AskedOf, { label: string; hint: string; tag: string }> = {
-  customer: { label: "Ask the customer", hint: "in the questions for the customer and their email", tag: "Ask the customer" },
-  team: { label: "We settle it ourselves", hint: "blocks too, never in the customer's email", tag: "We settle it" },
+const ASKED: Record<AskedOf, { label: string; hint: string }> = {
+  customer: { label: "Ask the customer", hint: "in the questions for the customer and their email" },
+  team: { label: "We settle it ourselves", hint: "blocks too, never in the customer's email" },
 };
 
 function AskedOfChoice({ name = "askedOf", value = "customer", disabled, testId }: { name?: string; value?: AskedOf; disabled?: boolean; testId?: string }) {
@@ -47,10 +46,6 @@ interface FormProps {
   prefill?: string;
   formId: string;
   gaps?: Gap[];
-  focus?: string;
-  view: CriteriaView;
-  /** The next item to settle, for "Save and next" */
-  next?: string;
   codes: EditorCode[];
   help: CodeHelp[];
 }
@@ -60,18 +55,17 @@ interface FormProps {
  * The fields an item of its kind needs come first; the rest sit under "More fields". The add form
  * shows every field.
  */
-function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], focus, view, next, codes, help }: FormProps) {
+function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], codes, help }: FormProps) {
   const v = item?.values ?? {};
   const main = item ? mainFields(item) : ALL_FIELDS;
-  // A field the item still lacks is highlighted with its placeholder; the one asked for gets the focus.
+  // A field the item still lacks is highlighted with its placeholder.
   const gap = (f: GapField) => gaps.find((g) => g.field === f);
   const need = (f: GapField, ph = "") => {
     const g = gap(f);
-    return g ? { className: "fz-need", placeholder: `${g.label} (${g.hint}${g.example ? `, e.g. ${g.example}` : ""})`, autoFocus: focus === f } : { placeholder: ph };
+    return g ? { className: "fz-need", placeholder: `${g.label} (${g.hint}${g.example ? `, e.g. ${g.example}` : ""})` } : { placeholder: ph };
   };
   const codeGap = gap("codes");
   const domainHelp = item ? codeHelpFor(item.domain, help) : undefined;
-  const moreOpen = !!focus && !!item && !["decision", "wording", "codes", "window", "months", "from", "to", "arm", "minAge"].includes(focus);
 
   const kind = (
     <label>
@@ -131,7 +125,7 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], focus, 
         codes={codes}
         defaultSystem={domainHelp?.system ?? codes[0]?.system ?? "ICD-10"}
         disabled={readonly}
-        need={codeGap ? { placeholder: `${codeGap.label} (${codeGap.hint}${codeGap.example ? `, e.g. ${codeGap.example}` : ""})`, autoFocus: focus === "codes" } : undefined}
+        need={codeGap ? { placeholder: `${codeGap.label} (${codeGap.hint}${codeGap.example ? `, e.g. ${codeGap.example}` : ""})` } : undefined}
         find={domainHelp ? { title: domainHelp.find_title, url: domainHelp.find_url } : undefined}
       />
     </div>
@@ -163,9 +157,8 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], focus, 
   return (
     <form action={saveItem} className="fz-form fz-item-form" id={formId}>
       <input type="hidden" name="id" value={studyId} />
-      {view && <input type="hidden" name="view" value={view} />}
+      <input type="hidden" name="view" value="all" />
       {item && <input type="hidden" name="itemId" value={item.id} />}
-      {item && next && <input type="hidden" name="next" value={next} />}
       {!item && prefill && <input type="hidden" name="quote" value={prefill} />}
       {item?.decision ? (
         <div className="fz-settle" data-testid="fz-settle-box">
@@ -178,7 +171,7 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], focus, 
             <span className="small">
               Decision <span className="muted">(fill it to settle this point; correct the wording, codes and window below in the same save)</span>
             </span>
-            <input name="answer" maxLength={500} className="fz-need" placeholder="Decision: — (please write what was decided)" aria-label="How it was settled" data-focus="decision" disabled={readonly} autoFocus={focus === "decision"} />
+            <input name="answer" maxLength={500} className="fz-need" placeholder="Decision: — (please write what was decided)" aria-label="How it was settled" disabled={readonly} />
           </label>
         </div>
       ) : null}
@@ -199,7 +192,7 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], focus, 
       )}
       {values.length > 0 && <div className="fz-row fz-row-values">{values}</div>}
       {item ? (
-        <details className="fz-more" open={moreOpen}>
+        <details className="fz-more">
           <summary className="small">More fields</summary>
           <div className="fz-row">
             {kind}
@@ -229,11 +222,6 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], focus, 
           <button type="submit" data-testid={item ? "fz-item-save" : "fz-item-add"}>
             {item ? "Save" : "Add item"}
           </button>
-          {item && next && (
-            <button type="submit" name="go" value="next" className="secondary" data-testid="fz-item-save-next">
-              Save and next
-            </button>
-          )}
         </div>
       )}
       <KeepDraft formId={formId} />
@@ -241,40 +229,17 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], focus, 
   );
 }
 
-/** One status per item, in the box's top-right corner: the same three groups as the views. */
-const STATUS = {
-  block: { label: "Blocker", title: "Blocks the criteria: an open decision or a code to correct. Listed under “To settle”." },
-  look: { label: "Worth a look", title: "Does not block: AI-suggested codes to check or fields to complete. Listed under “Worth a look”." },
-  clear: { label: "✓ Clear", title: "Nothing to settle or check: no open decision, every code confirmed or entered by hand, nothing left to fill." },
-} as const;
+/** One status per item: nothing left, something for us to do, or only an open point the customer answers. */
+const STATUS: Record<ItemStatusKind, { label: string; title: string }> = {
+  clear: { label: "✓ Clear", title: "Nothing left: no open point, every code confirmed or entered by hand, nothing to fill." },
+  you: { label: "Needs you", title: "Something for us: a decision we take, codes to check or correct, or a field to fill." },
+  customer: { label: "Waiting for the customer", title: "Only an open point the customer answers (in the questions for the customer and their email)." },
+};
 
-function ItemStatus({ a }: { a: Attention }) {
-  const kind = a.blocking ? "block" : a.reasons.length ? "look" : "clear";
+function ItemStatus({ kind }: { kind: ItemStatusKind }) {
   return (
     <span className={`fz-status fz-status-${kind}`} data-testid="fz-item-status" data-status={kind} title={STATUS[kind].title}>
       {STATUS[kind].label}
-    </span>
-  );
-}
-
-/** Attention labels in the item's head: what it still needs, in plain words. */
-function AttentionTags({ a, decision, codesHref, gapsShown }: { a: Attention; decision: string; codesHref?: string; gapsShown?: boolean }) {
-  // "To complete: …" repeats the "Still to fill" placeholders when they are shown on the item.
-  const labels = gapsShown ? a.labels.filter((t) => !t.startsWith("To complete")) : a.labels;
-  if (!labels.length) return null;
-  return (
-    <span className="fz-att-tags">
-      {labels.map((t) => (
-        codesHref && t.includes("AI-suggested") ? (
-          <a key={t} className="fz-att" href={codesHref} title="Check them in the list of AI-suggested codes">
-            {t}
-          </a>
-        ) : (
-          <span key={t} className={`fz-att ${t === "To decide" || t === "Code to correct" ? "fz-att-block" : ""}`} title={t === "To decide" ? decision : undefined}>
-            {t}
-          </span>
-        )
-      ))}
     </span>
   );
 }
@@ -304,12 +269,30 @@ function CodeChips({ item, text, layout }: { item: StudyItem; text: string; layo
   );
 }
 
-export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus, aiOn, view: viewIn, point }: { l: LoadedStudy; biomarkerWords: string[]; readonly: boolean; prefill?: string; edit?: string; focus?: string; aiOn: boolean; view?: string; point?: string }) {
+const STAGE_LABEL: Record<Stage, { title: string; need: string; intro: string }> = {
+  decisions: {
+    title: "Decisions",
+    need: "Required: the criteria are not ready while a point is open",
+    intro: "Points the protocol leaves open. Decide each one yourselves, or leave it for the customer: their points go to them in one email, and you write each answer here when it comes back.",
+  },
+  codes: {
+    title: "Codes",
+    need: "Check before the report is issued",
+    intro: "Claude suggested these codes; nobody has confirmed them yet. Open each one in the code system's own browser (look up), compare it with what Claude says it stands for, tick the right ones and confirm them. Remove a wrong one; the item then asks for the right code under Details.",
+  },
+  details: {
+    title: "Details",
+    need: "Recommended",
+    intro: "Fields the criteria still lack, and only those. Fill what you know. If a field does not apply to the item, say so and it is not asked for again.",
+  },
+};
+
+/** A short label for the gap's field ("ICD-10 codes", "Window", …). */
+const gapName = (g: Gap) => (g.field === "codes" ? `${g.label.replace(/:\s*—$/, "")} codes` : g.label.replace(/:\s*—$/, ""));
+
+export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, aiOn, view: viewIn, point }: { l: LoadedStudy; biomarkerWords: string[]; readonly: boolean; prefill?: string; edit?: string; aiOn: boolean; view?: string; point?: string }) {
   const s = l.study;
   const layout = l.layout;
-  // "attention" was the earlier name of "settle" (kept so older links still work).
-  const view: CriteriaView = viewIn === "attention" ? "settle" : viewIn === "clear" || viewIn === "settle" || viewIn === "look" || viewIn === "codes" || viewIn === "questions" ? viewIn : "";
-  const listed = view === "" || view === "clear" || view === "settle" || view === "look";
   const folded = layout ? foldWithMap(s.protocolText) : null;
   /** Page and section of an item's quote in an extracted PDF ("p. 3 · 5.1 Inclusion criteria"). */
   const quoteWhere = (quote: string) => {
@@ -320,111 +303,97 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
   const guidance = feasibilityGuidance();
   const ai = { allowed: s.aiAllowed, on: aiOn };
   const blockers = l.issues.filter((i) => i.level === "blocker");
-  // Checks on items are counted in "Worth a look" (same rules as the item labels); the others (e.g. protocol sentences no item covers) are listed.
+  // What the study type needs and no item gives (e.g. a condition criterion): settled in the Decisions stage.
+  const missing = blockers.filter((i) => i.need && !i.itemId && !i.questionId);
+  // Other checks not about one item (e.g. protocol sentences no item covers), listed under All items.
   const otherChecks = l.issues.filter((i) => i.level === "check" && !i.itemId);
 
   // Page order (kind, then attrition order) and what each item still needs.
   const ordered = KIND_ORDER.flatMap((k) => l.items.filter((i) => i.kind === k));
   const gapsOf = new Map(ordered.map((it) => [it.id, itemGaps(it, guidance.code_help)]));
   const attOf = new Map(ordered.map((it) => [it.id, itemAttention(it, gapsOf.get(it.id)!)]));
-  const summary = attentionSummary(ordered.map((item) => ({ item, attention: attOf.get(item.id)! })));
-  // "Save and next" stays within the view: the next blocking item in "To settle", the next non-blocking one in "Worth a look".
-  const order = ordered.map((it) => {
-    const a = attOf.get(it.id)!;
-    return { id: it.id, needs: a.reasons.length > 0 && inView(a, view) };
-  });
+  const counts = stageCounts(ordered, (i) => gapsOf.get(ordered[i].id)!, l.questions, missing.length);
+  const view: CriteriaView = parseView(viewIn, edit || prefill) || (l.items.length ? firstStage(counts) : "all");
   const also: Record<string, string> = {};
   for (const [id, sg] of Object.entries(l.suggestions)) if (sg.askCustomer) also[id] = sg.askCustomer;
   const questions = customerQuestions(l.items, also, quoteWhere, l.questions);
-  const openPoints = l.questions.filter((q) => !q.answer.trim());
   const ourselves = teamPoints(l.items, l.questions);
-  const viewHref = (v: CriteriaView) => `/feasibility/${s.id}?tab=criteria${v ? `&view=${v}` : ""}`;
+  const viewHref = (v: CriteriaView) => `/feasibility/${s.id}?tab=criteria&view=${v}`;
   const chipsFor = (it: StudyItem): EditorCode[] => it.codes.map((c) => ({ system: c.system, code: c.code, origin: c.origin, meaning: c.meaning, ...codeChip(c, s.protocolText, layout) }));
-
-  const views: [CriteriaView, string, number | null][] = [
-    ["", "All items", l.items.length],
-    ["clear", "Clear", summary.clear],
-    ["settle", "To settle", summary.settle + openPoints.length],
-    ["look", "Worth a look", summary.look],
-    ["codes", "AI codes to check", summary.aiCodes],
-    ["questions", "Questions for the customer", questions.length],
-  ];
+  const statusOf = (it: StudyItem) => itemStatus(it, attOf.get(it.id)!);
+  const nClear = ordered.filter((it) => statusOf(it) === "clear").length;
 
   return (
     <>
-      {(view === "" || view === "settle") && (
-        <section className={`card fz-ready ${blockers.length ? "" : "fz-ready-ok"}`} data-testid="fz-ready">
-          <h2>{blockers.length ? `Not ready yet: ${blockers.length} thing${blockers.length === 1 ? "" : "s"} to settle` : "The criteria are ready"}</h2>
-          {blockers.length > 0 && (
-            <ul className="fz-issues" data-testid="fz-blockers">
-              {blockers.map((i, n) => (
-                <li key={n} id={i.need ? `fix-${i.need}` : undefined}>
-                  {i.itemId ? (
-                    <>
-                      {i.text} <a href={`#item-${i.itemId}`} className="small">How to settle ↓</a>
-                    </>
-                  ) : i.questionId ? (
-                    <>
-                      {i.text} <a href={`#point-${i.questionId}`} className="small">Settle it ↓</a>
-                    </>
-                  ) : (
-                    i.text
-                  )}
-                  {i.need && (
-                    <details className="fz-howto" open data-testid="fz-howto">
-                      <summary className="small">How to settle</summary>
-                      <FixForms studyId={s.id} fixes={needFixes(i.need, { items: l.items, condition: s.condition, help: guidance.code_help })} readonly={readonly} />
-                    </details>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {(summary.look > 0 || otherChecks.length > 0) && (
-            <div className="fz-ready-look" data-testid="fz-checks">
-              {summary.look > 0 && (
-                <p className="small">
-                  Not blocking: {summary.look} item{summary.look === 1 ? " is" : "s are"} worth a look (AI-suggested codes to check, fields to complete).{" "}
-                  <Link href={viewHref("look")} data-testid="fz-checks-look">
-                    Show them
-                  </Link>
-                </p>
-              )}
-              {otherChecks.length > 0 && (
-                <ul className="fz-issues fz-issues-check">
-                  {otherChecks.map((i, n) => (
-                    <li key={n}>{/Protocol tab/.test(i.text) ? <Link href={`/feasibility/${s.id}?tab=protocol`}>{i.text}</Link> : i.text}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-          <p className="small muted">
-            <T>{"The order of inclusion and exclusion items is the attrition order partners count in (Version 2). Each item says whether public catalogue metadata can check it (Version 1)."}</T>
-          </p>
-        </section>
-      )}
-
-      {l.items.length > 0 && (
-        <nav className="fz-views no-print" aria-label="Criteria views" data-testid="fz-views">
-          {views.map(([v, label, n]) =>
-            v === view ? (
-              <span key={v || "all"} className="fz-view fz-view-on" aria-current="page">
-                {label} ({n})
-              </span>
-            ) : (
-              <Link key={v || "all"} className="fz-view" href={viewHref(v)} data-testid={`fz-view-${v || "all"}`}>
-                {label} ({n})
-              </Link>
-            ),
-          )}
-          <span className="small muted fz-progress" data-testid="fz-progress">
-            {summary.items || openPoints.length ? attentionText(summary, openPoints.length) : `All ${summary.total} items clear: nothing left to settle or look at.`}
+      <section className={`card fz-ready ${blockers.length ? "" : "fz-ready-ok"}`} data-testid="fz-ready">
+        <p className="fz-ready-line" data-testid="fz-ready-line">
+          <strong>{blockers.length ? `Not ready yet: ${blockers.length} thing${blockers.length === 1 ? "" : "s"} to settle` : l.items.length ? "✓ The criteria are ready" : "No criteria yet"}</strong>{" "}
+          <span className="small muted">
+            {l.items.length ? `${nClear} of ${l.items.length} items clear. Work through the three stages in order; each asks for one kind of thing.` : ""}
           </span>
-        </nav>
-      )}
+        </p>
+        {l.items.length > 0 && (
+          <nav className="fz-stages no-print" aria-label="Settling the criteria" data-testid="fz-stages">
+            {STAGES.map((st, n) => {
+              const open = stageOpen(counts, st);
+              const waiting = st === "decisions" && open > 0 && open === counts.decisions.customer;
+              const cls = `fz-stage ${view === st ? "fz-stage-on" : ""} ${open ? (waiting ? "fz-stage-wait" : "") : "fz-stage-done"}`;
+              return (
+                <Link key={st} href={viewHref(st)} className={cls} aria-current={view === st ? "page" : undefined} data-testid={`fz-stage-${st}`} data-open={open}>
+                  <span className="fz-stage-n" aria-hidden>
+                    {open ? (waiting ? "⏳" : n + 1) : "✓"}
+                  </span>
+                  <span className="fz-stage-text">
+                    <span className="fz-stage-title">
+                      {n + 1} {STAGE_LABEL[st].title}
+                    </span>
+                    <span className="fz-stage-line">{stageLine(counts, st)}</span>
+                    {open > 0 && <span className="fz-stage-need">{STAGE_LABEL[st].need}</span>}
+                  </span>
+                </Link>
+              );
+            })}
+          </nav>
+        )}
+        {l.items.length > 0 && (
+          <nav className="fz-views no-print" aria-label="Other views" data-testid="fz-views">
+            {(
+              [
+                ["all", `All items (${l.items.length})`],
+                ["questions", `Questions for the customer (${questions.length})`],
+              ] as [CriteriaView, string][]
+            ).map(([v, label]) =>
+              v === view ? (
+                <span key={v} className="fz-view fz-view-on" aria-current="page">
+                  {label}
+                </span>
+              ) : (
+                <Link key={v} className="fz-view" href={viewHref(v)} data-testid={`fz-view-${v}`}>
+                  {label}
+                </Link>
+              ),
+            )}
+          </nav>
+        )}
+      </section>
 
-      {view === "codes" && <CodesToCheck studyId={s.id} items={ordered} readonly={readonly} viewHref={viewHref} ai={ai} />}
+      {view === "decisions" && (
+        <DecisionsStage
+          l={l}
+          items={ordered.filter((it) => it.decision.trim())}
+          missing={missing}
+          readonly={readonly}
+          quoteWhere={quoteWhere}
+          also={also}
+          ai={ai}
+          point={point}
+          viewHref={viewHref}
+          nextOpen={stageOpen(counts, "codes") ? "codes" : stageOpen(counts, "details") ? "details" : ""}
+          customerCount={questions.length}
+        />
+      )}
+      {view === "codes" && <CodesStage studyId={s.id} items={ordered} readonly={readonly} viewHref={viewHref} ai={ai} nextOpen={stageOpen(counts, "details") > 0} />}
+      {view === "details" && <DetailsStage studyId={s.id} items={ordered.filter((it) => detailGaps(gapsOf.get(it.id)!).length)} gapsOf={gapsOf} readonly={readonly} quoteWhere={quoteWhere} viewHref={viewHref} counts={counts} />}
       {view === "questions" && (
         <CustomerQuestionsView
           email={questions.length ? withDraft(questionsEmail({ title: s.title, protocolRef: s.protocolRef, questions })) : null}
@@ -434,218 +403,487 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
         />
       )}
 
-      {(view === "" || view === "settle") && l.questions.length > 0 && <StudyPoints studyId={s.id} points={l.questions} readonly={readonly} view={view} />}
-      {!readonly && (view === "" || view === "settle") && <AddPoint studyId={s.id} items={ordered} preselect={point} view={view} />}
-
-      {view === "clear" && summary.clear > 0 && (
-        <p className="small muted" data-testid="fz-clear-intro">
-          These need nothing more: no open decision, every code confirmed or entered by hand, nothing left to fill. Editing one can bring it back to the other views.
-        </p>
-      )}
-      {view === "look" && summary.look > 0 && (
-        <p className="small muted" data-testid="fz-look-intro">
-          These do not block the criteria. Check the AI-suggested codes and fill what is missing when you can; the customer report waits only for the AI codes to be checked.
-        </p>
-      )}
-
-      {listed &&
-        KIND_ORDER.map((kind) => {
-          const all = l.items.filter((i) => i.kind === kind);
-          const items = all.filter((i) => inView(attOf.get(i.id)!, view));
-          if (!items.length) return null;
-          return (
-            <section key={kind} className="card fz-group" data-testid={`fz-group-${kind}`}>
-              <h2>
-                {KIND_LABEL[kind]} <span className="muted small">{all.length}</span>
-              </h2>
-              <p className="small muted fz-kind-help" data-testid="fz-kind-help">
-                <T>{KIND_HELP[kind]}</T>
-                {!readonly && view === "" && all.length > 1 && (kind === "inclusion" || kind === "exclusion") && " Use ↑ and ↓ to change the order."}
-              </p>
-              <ol className="fz-items">
-                {items.map((it, n) => {
-                  const facet = itemFacet(it, biomarkerWords);
-                  const gaps = gapsOf.get(it.id)!;
-                  const att = attOf.get(it.id)!;
-                  const needs = att.reasons.length > 0;
-                  // Only what blocks (an open decision, a wrong code) opens the form; the rest stays one line with links.
-                  const open = !readonly && (att.blocking || edit === it.id);
-                  const where = quoteWhere(it.quote);
-                  const form = (
-                    <ItemForm
-                      studyId={s.id}
-                      item={it}
-                      readonly={readonly}
-                      formId={`fz-item-${it.id}`}
-                      gaps={gaps}
-                      focus={edit === it.id ? focus : undefined}
-                      view={view}
-                      next={nextToSettle(order, it.id)}
-                      codes={chipsFor(it)}
-                      help={guidance.code_help}
-                    />
-                  );
-                  const remove = (
-                    <form action={deleteItem} className="fz-delete">
-                      <input type="hidden" name="id" value={s.id} />
-                      <input type="hidden" name="itemId" value={it.id} />
-                      {view && <input type="hidden" name="view" value={view} />}
-                      <ConfirmButton className="secondary" confirm={`Remove "${it.wording}" from the criteria?`}>
-                        Remove this item
-                      </ConfirmButton>
-                    </form>
-                  );
-                  return (
-                    <li key={it.id} id={`item-${it.id}`} className={`fz-item ${open ? "fz-item-open" : "fz-item-compact"}`} data-testid="fz-item" data-needs={needs ? "1" : "0"}>
-                      <div className="fz-item-main">
-                        <p className="fz-item-wording">
-                          <strong>{it.wording}</strong> <AttentionTags a={att} decision={it.decision} codesHref={readonly ? undefined : viewHref("codes")} gapsShown={!readonly && gaps.length > 0} />
-                          {it.decision.trim() && (
-                            <span className={`fz-who fz-who-${it.decisionFor ?? "customer"}`} data-testid="fz-item-who" title={ASKED[it.decisionFor ?? "customer"].hint}>
-                              {ASKED[it.decisionFor ?? "customer"].tag}
-                            </span>
-                          )}
-                          {!readonly && !it.decision.trim() && (
-                            <a className="fz-add-point-link small" href={`${viewHref(view)}&point=${it.id}#add-point`} data-testid="fz-item-add-point">
-                              + point to settle
-                            </a>
-                          )}
-                        </p>
-                        <p className="fz-item-tags small">
-                          <span className="fz-domain" title="Domain: the kind of data this item needs">
-                            {DOMAIN_LABEL[it.domain]}
-                          </span>
-                          {it.arm && <span className="fz-domain">Arm: {it.arm}</span>}
-                          {(Object.keys(it.values).length > 0 || it.window) && (
-                            <span className="fz-values">
-                              {valuesText(it.values)}
-                              {it.window && `${Object.keys(it.values).length ? " · " : ""}window: ${it.window}`}
-                            </span>
-                          )}
-                          {where && (
-                            <a className="fz-where" href={`/feasibility/${s.id}?tab=protocol#qi-${it.id}`} title="Where the item's quote is in the protocol">
-                              {where}
-                            </a>
-                          )}
-                          <span className={`fz-facet ${facet ? "" : "fz-facet-none"}`} title="What public catalogue metadata can check (Version 1)">
-                            {facet ? `Public data can check: ${FACET_LABEL[facet].toLowerCase()}` : "Public data cannot check this"}
-                          </span>
-                          {!open && <CodeChips item={it} text={s.protocolText} layout={layout} />}
-                          {!readonly && <GapChips studyId={s.id} item={it} gaps={gaps} readonly={readonly} view={view} />}
-                        </p>
-                        {readonly && it.decision && (
-                          <p className="fz-settle-q small">
-                            <span className="fz-settle-tag">To decide</span> {it.decision}
-                          </p>
-                        )}
-                        {it.notes && (
-                          <p className="small muted fz-note" title={it.notes}>
-                            Note: {it.notes}
-                          </p>
-                        )}
-                        {open ? (
-                          <div className="fz-item-body">
-                            {it.quote && <blockquote className="fz-quote small">“{it.quote}”</blockquote>}
-                            {form}
-                            {edit === it.id && focus && <FocusField itemId={it.id} field={focus} />}
-                            {it.decision ? (
-                              <SettleSuggestions studyId={s.id} item={it} entries={playbookFor(it, guidance.playbook)} guidance={guidance} suggestion={l.suggestions[it.id]} readonly={readonly} ai={ai} />
-                            ) : (
-                              (l.suggestions[it.id] || gaps.some((g) => g.field === "codes")) && <AiBlock studyId={s.id} item={it} suggestion={l.suggestions[it.id]} guidance={guidance} readonly={readonly} ai={ai} compact />
-                            )}
-                            {remove}
-                          </div>
-                        ) : (
-                          <details className="fz-edit">
-                            <summary className="small">{readonly ? "Protocol text" : "Edit"}</summary>
-                            {it.quote && <blockquote className="fz-quote small">“{it.quote}”</blockquote>}
-                            {!readonly && form}
-                            {!readonly && l.suggestions[it.id] && <AiBlock studyId={s.id} item={it} suggestion={l.suggestions[it.id]} guidance={guidance} readonly={readonly} ai={ai} compact />}
-                            {!readonly && remove}
-                          </details>
-                        )}
-                      </div>
-                      <div className="fz-item-side">
-                      <ItemStatus a={att} />
-                      {!readonly && view === "" && all.length > 1 && (
-                        <form action={moveItem} className="fz-move">
-                          <input type="hidden" name="id" value={s.id} />
-                          <input type="hidden" name="itemId" value={it.id} />
-                          <button type="submit" name="dir" value="up" className="secondary" disabled={n === 0} aria-label={`Move "${it.wording}" up`}>
-                            ↑
-                          </button>
-                          <button type="submit" name="dir" value="down" className="secondary" disabled={n === all.length - 1} aria-label={`Move "${it.wording}" down`}>
-                            ↓
-                          </button>
-                        </form>
-                      )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            </section>
-          );
-        })}
-
-      {view === "settle" && !summary.settle && !openPoints.length && l.items.length > 0 && (
-        <p className="card" data-testid="fz-all-settled">
-          Nothing blocks the criteria.{" "}
-          {summary.look > 0 ? (
-            <>
-              {summary.look} item{summary.look === 1 ? " is" : "s are"} still <Link href={viewHref("look")}>worth a look</Link>.
-            </>
-          ) : (
-            <Link href={viewHref("")}>See all items</Link>
+      {view === "all" && (
+        <>
+          {otherChecks.length > 0 && (
+            <ul className="fz-issues fz-issues-check small" data-testid="fz-checks">
+              {otherChecks.map((i, n) => (
+                <li key={n}>{/Protocol tab/.test(i.text) ? <Link href={`/feasibility/${s.id}?tab=protocol`}>{i.text}</Link> : i.text}</li>
+              ))}
+            </ul>
           )}
-        </p>
-      )}
-      {view === "clear" && !summary.clear && l.items.length > 0 && (
-        <p className="card" data-testid="fz-none-clear">
-          No item is clear yet. Start with <Link href={viewHref("settle")}>what blocks</Link>, then what is <Link href={viewHref("look")}>worth a look</Link>.
-        </p>
-      )}
-      {view === "look" && !summary.look && l.items.length > 0 && (
-        <p className="card" data-testid="fz-all-looked">
-          Nothing else to look at. <Link href={viewHref("")}>See all items</Link>.
-        </p>
-      )}
-
-      {!l.items.length && (
-        <p className="card muted">
-          No items yet. <Link href={`/feasibility/${s.id}?tab=protocol`}>Read the protocol</Link>, or add the first item below.
-        </p>
-      )}
-
-      {!readonly && (view === "" || view === "settle") && (
-        <section className="card" id="add" data-testid="fz-add">
-          <h2>Add an item</h2>
-          {prefill && <p className="small muted">From the protocol: “{prefill}”. Shorten the wording; the protocol&apos;s words are kept as its quote.</p>}
-          <ItemForm studyId={s.id} readonly={readonly} prefill={prefill} formId="fz-add-form" view={view} codes={[]} help={guidance.code_help} />
-        </section>
+          {KIND_ORDER.map((kind) => {
+            const items = l.items.filter((i) => i.kind === kind);
+            if (!items.length) return null;
+            return (
+              <section key={kind} className="card fz-group" data-testid={`fz-group-${kind}`}>
+                <h2>
+                  {KIND_LABEL[kind]} <span className="muted small">{items.length}</span>
+                </h2>
+                <p className="small muted fz-kind-help" data-testid="fz-kind-help">
+                  <T>{KIND_HELP[kind]}</T>
+                  {!readonly && items.length > 1 && (kind === "inclusion" || kind === "exclusion") && " Use ↑ and ↓ to change the order."}
+                </p>
+                <ol className="fz-items">
+                  {items.map((it, n) => {
+                    const gaps = gapsOf.get(it.id)!;
+                    const att = attOf.get(it.id)!;
+                    const status = statusOf(it);
+                    const where = quoteWhere(it.quote);
+                    const facet = itemFacet(it, biomarkerWords);
+                    const nAi = it.codes.filter((c) => c.origin === "ai" && !c.problem).length;
+                    const details = detailGaps(gaps);
+                    // Where this item's open work is: one link per stage.
+                    const todo: [string, string, string][] = [];
+                    if (it.decision.trim()) todo.push([`${viewHref("decisions")}#dec-${it.id}`, it.decisionFor === "team" ? "Decision for us" : "Question for the customer", "decisions"]);
+                    if (att.reasons.includes("code-problem")) todo.push([`${viewHref("codes")}#codes-${it.id}`, "Code to correct", "codes"]);
+                    if (nAi) todo.push([`${viewHref("codes")}#codes-${it.id}`, `${nAi} code${nAi === 1 ? "" : "s"} to check`, "codes"]);
+                    if (details.length) todo.push([`${viewHref("details")}#det-${it.id}`, `To fill: ${details.map(gapName).join(", ")}`, "details"]);
+                    const opened = edit === it.id;
+                    return (
+                      <li key={it.id} id={`item-${it.id}`} className="fz-item fz-item-compact" data-testid="fz-item" data-needs={status === "clear" ? "0" : "1"}>
+                        <div className="fz-item-main">
+                          <p className="fz-item-wording">
+                            <strong>{it.wording}</strong>
+                          </p>
+                          {todo.length > 0 && (
+                            <p className="fz-todo small" data-testid="fz-item-todo">
+                              {todo.map(([href, label, st]) => (
+                                <Link key={label} href={href} className={`fz-todo-link fz-todo-${st}`}>
+                                  {label} →
+                                </Link>
+                              ))}
+                            </p>
+                          )}
+                          <p className="fz-item-tags small">
+                            <span className="fz-domain" title="Domain: the kind of data this item needs">
+                              {DOMAIN_LABEL[it.domain]}
+                            </span>
+                            {it.arm && <span className="fz-domain">Arm: {it.arm}</span>}
+                            {(valuesText(it.values) || it.window) && (
+                              <span className="fz-values">
+                                {valuesText(it.values)}
+                                {it.window && `${valuesText(it.values) ? " · " : ""}window: ${it.window}`}
+                              </span>
+                            )}
+                            {where && (
+                              <a className="fz-where" href={`/feasibility/${s.id}?tab=protocol#qi-${it.id}`} title="Where the item's quote is in the protocol">
+                                {where}
+                              </a>
+                            )}
+                            <CodeChips item={it} text={s.protocolText} layout={layout} />
+                          </p>
+                          {it.notes && (
+                            <p className="small muted fz-note" title={it.notes}>
+                              Note: {it.notes}
+                            </p>
+                          )}
+                          <details className="fz-edit" open={opened}>
+                            <summary className="small" data-testid="fz-item-edit">
+                              {readonly ? "Protocol text" : "Edit"}
+                            </summary>
+                            {it.quote && <blockquote className="fz-quote small">“{it.quote}”</blockquote>}
+                            <p className="small muted" title="What public catalogue metadata can check (Version 1)">
+                              {facet ? `Public data can check: ${FACET_LABEL[facet].toLowerCase()}.` : "Public catalogue data cannot check this item."}
+                            </p>
+                            {!readonly && (
+                              <ItemForm studyId={s.id} item={it} readonly={readonly} formId={`fz-item-${it.id}`} gaps={gaps} codes={chipsFor(it)} help={guidance.code_help} />
+                            )}
+                            {!readonly && l.suggestions[it.id] && <AiBlock studyId={s.id} item={it} suggestion={l.suggestions[it.id]} guidance={guidance} readonly={readonly} ai={ai} compact />}
+                            {!readonly && (
+                              <div className="fz-inline fz-edit-more">
+                                {!it.decision.trim() && (
+                                  <Link className="small" href={`${viewHref("decisions")}&point=${it.id}#add-point`} data-testid="fz-item-add-point">
+                                    + Add a point to settle about this item
+                                  </Link>
+                                )}
+                                <form action={deleteItem} className="fz-delete">
+                                  <input type="hidden" name="id" value={s.id} />
+                                  <input type="hidden" name="itemId" value={it.id} />
+                                  <input type="hidden" name="view" value="all" />
+                                  <ConfirmButton className="secondary" confirm={`Remove "${it.wording}" from the criteria?`}>
+                                    Remove this item
+                                  </ConfirmButton>
+                                </form>
+                              </div>
+                            )}
+                          </details>
+                        </div>
+                        <div className="fz-item-side">
+                          <ItemStatus kind={status} />
+                          {!readonly && items.length > 1 && (
+                            <form action={moveItem} className="fz-move">
+                              <input type="hidden" name="id" value={s.id} />
+                              <input type="hidden" name="itemId" value={it.id} />
+                              <button type="submit" name="dir" value="up" className="secondary" disabled={n === 0} aria-label={`Move "${it.wording}" up`}>
+                                ↑
+                              </button>
+                              <button type="submit" name="dir" value="down" className="secondary" disabled={n === items.length - 1} aria-label={`Move "${it.wording}" down`}>
+                                ↓
+                              </button>
+                            </form>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            );
+          })}
+          {!l.items.length && (
+            <p className="card muted">
+              No items yet. <Link href={`/feasibility/${s.id}?tab=protocol`}>Read the protocol</Link>, or add the first item below.
+            </p>
+          )}
+          {!readonly && (
+            <section className="card" id="add" data-testid="fz-add">
+              <h2>Add an item</h2>
+              {prefill && <p className="small muted">From the protocol: “{prefill}”. Shorten the wording; the protocol&apos;s words are kept as its quote.</p>}
+              <ItemForm studyId={s.id} readonly={readonly} prefill={prefill} formId="fz-add-form" codes={[]} help={guidance.code_help} />
+            </section>
+          )}
+        </>
       )}
     </>
   );
 }
 
-/** Every AI-suggested code of the study in one list: look each up, tick it, confirm the ticked ones. */
-function CodesToCheck({ studyId, items, readonly, viewHref, ai }: { studyId: string; items: StudyItem[]; readonly: boolean; viewHref: (v: CriteriaView) => string; ai: { allowed: boolean | null; on: boolean } }) {
+/** Stage 1: every open point, one card each: what the study lacks, then the decisions we take, then those waiting for the customer. */
+function DecisionsStage({
+  l,
+  items,
+  missing,
+  readonly,
+  quoteWhere,
+  also,
+  ai,
+  point,
+  viewHref,
+  nextOpen,
+  customerCount,
+}: {
+  l: LoadedStudy;
+  items: StudyItem[];
+  missing: LoadedStudy["issues"];
+  readonly: boolean;
+  quoteWhere: (q: string) => string;
+  also: Record<string, string>;
+  ai: { allowed: boolean | null; on: boolean };
+  point?: string;
+  viewHref: (v: CriteriaView) => string;
+  nextOpen: "codes" | "details" | "";
+  customerCount: number;
+}) {
+  const s = l.study;
+  const guidance = feasibilityGuidance();
+  const openPoints = l.questions.filter((q) => !q.answer.trim()).sort((a, b) => a.order - b.order);
+  const settled = l.questions.filter((q) => q.answer.trim());
+  type Card = { key: string; item?: StudyItem; q?: StudyQuestion; who: AskedOf };
+  const cards: Card[] = [
+    ...openPoints.map((q) => ({ key: `p${q.id}`, q, who: q.askedOf })),
+    ...items.map((it) => ({ key: `i${it.id}`, item: it, who: (it.decisionFor ?? "customer") as AskedOf })),
+  ];
+  const ours = cards.filter((c) => c.who === "team");
+  const theirs = cards.filter((c) => c.who !== "team");
+  const card = (c: Card) => (
+    <DecisionCard key={c.key} studyId={s.id} item={c.item} q={c.q} who={c.who} readonly={readonly} where={c.item?.quote ? quoteWhere(c.item.quote) : ""} also={c.item ? (also[c.item.id] ?? "") : ""} viewHref={viewHref}>
+      {c.item && !readonly && (
+        <details className="fz-ideas" data-testid="fz-ideas">
+          <summary className="small" data-testid="fz-ideas-open">Need ideas? Researched suggestions{ai.allowed === true && ai.on ? " and Claude's options" : ""}</summary>
+          <SettleSuggestions studyId={s.id} item={c.item} entries={playbookFor(c.item, guidance.playbook)} guidance={guidance} suggestion={l.suggestions[c.item.id]} readonly={readonly} ai={ai} />
+        </details>
+      )}
+    </DecisionCard>
+  );
+  return (
+    <section className="card fz-stage-body" data-testid="fz-decisions">
+      <h2>1 Decisions</h2>
+      <p className="small muted">{STAGE_LABEL.decisions.intro}</p>
+      {missing.length > 0 && (
+        <div className="fz-missing" data-testid="fz-missing">
+          <h3>Missing from the criteria</h3>
+          <p className="small muted">The study type needs these, and no item gives them yet.</p>
+          <ul className="fz-issues" data-testid="fz-blockers">
+            {missing.map((i, n) => (
+              <li key={n} id={`fix-${i.need}`}>
+                {i.text}
+                <details className="fz-howto" open data-testid="fz-howto">
+                  <summary className="small">How to settle</summary>
+                  <FixForms studyId={s.id} fixes={needFixes(i.need!, { items: l.items, condition: s.condition, help: guidance.code_help })} readonly={readonly} />
+                </details>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {ours.length > 0 && (
+        <>
+          <h3 className="fz-dec-group">For us to decide ({ours.length})</h3>
+          <ol className="fz-decs" data-testid="fz-decs-team">
+            {ours.map(card)}
+          </ol>
+        </>
+      )}
+      {theirs.length > 0 && (
+        <>
+          <h3 className="fz-dec-group">Waiting for the customer ({theirs.length})</h3>
+          <div className="fz-customer-box" data-testid="fz-customer-box">
+            <p className="small">
+              These go to the customer in one email{customerCount > 1 ? `, all ${customerCount} together` : ""}. Send it once; when they reply, write each answer on its point below.
+            </p>
+            <Link className="btn secondary" href={viewHref("questions")} data-testid="fz-open-email">
+              Open the email to send
+            </Link>
+          </div>
+          <ol className="fz-decs" data-testid="fz-decs-customer">
+            {theirs.map(card)}
+          </ol>
+        </>
+      )}
+      {!cards.length && !missing.length && (
+        <p className="fz-stage-done-msg" data-testid="fz-decisions-done">
+          ✓ No open points.{" "}
+          {nextOpen ? <Link href={viewHref(nextOpen)}>Next: {nextOpen === "codes" ? "check the codes" : "complete the details"} →</Link> : <Link href={viewHref("all")}>See all items</Link>}
+        </p>
+      )}
+      {!readonly && <AddPoint studyId={s.id} items={l.items} preselect={point} />}
+      {settled.length > 0 && (
+        <details className="fz-edit" data-testid="fz-points-settled">
+          <summary className="small">
+            {settled.length} settled point{settled.length === 1 ? "" : "s"} about the study
+          </summary>
+          <ul className="small">
+            {settled.map((p) => (
+              <li key={p.id} data-testid="fz-point-settled">
+                <strong>{p.question}</strong> · Decision: {p.answer} <span className="muted">({[p.settledBy, p.settledOn].filter(Boolean).join(", ")})</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
+/** One open point: the question, the protocol's words, and the two ways forward. */
+function DecisionCard({ studyId, item, q, who, readonly, where, also, viewHref, children }: { studyId: string; item?: StudyItem; q?: StudyQuestion; who: AskedOf; readonly: boolean; where: string; also: string; viewHref: (v: CriteriaView) => string; children?: React.ReactNode }) {
+  const question = item ? item.decision : q!.question;
+  const anchor = item ? `dec-${item.id}` : `point-${q!.id}`;
+  const formId = `fz-dec-form-${item?.id ?? q!.id}`;
+  const hidden = (
+    <>
+      <input type="hidden" name="id" value={studyId} />
+      {item ? <input type="hidden" name="itemId" value={item.id} /> : <input type="hidden" name="questionId" value={q!.id} />}
+    </>
+  );
+  return (
+    <li id={anchor} className={`fz-dec fz-dec-${who}`} data-testid={item ? "fz-dec" : "fz-study-point"} data-who={who}>
+      <p className="fz-dec-about small">
+        {item ? (
+          <>
+            <span className="fz-dec-kind">{KIND_LABEL[item.kind]}</span> {item.wording}{" "}
+            <Link href={`${viewHref("all")}#item-${item.id}`} className="muted">
+              (the item)
+            </Link>
+          </>
+        ) : (
+          <span className="fz-dec-kind">About the study as a whole</span>
+        )}
+      </p>
+      <p className="fz-dec-q" data-testid="fz-dec-question">
+        {question}
+      </p>
+      {item?.quote && (
+        <blockquote className="fz-quote small">
+          “{item.quote}”{where && <span className="muted"> · {where}</span>}
+        </blockquote>
+      )}
+      {also && also !== question && <p className="small muted">Claude also suggests asking: {also}</p>}
+      {!readonly &&
+        (who === "team" ? (
+          <form action={settleDecision} className="fz-dec-form" id={formId}>
+            {hidden}
+            <label className="fz-dec-answer">
+              <span className="small">Our decision</span>
+              <textarea name="answer" rows={2} maxLength={500} required data-testid="fz-dec-answer" placeholder="What we decided, in a sentence" />
+            </label>
+            <div className="fz-inline">
+              <button type="submit" name="op" value="answer" data-testid="fz-dec-save">
+                Save the decision
+              </button>
+              <button type="submit" name="op" value="customer" className="secondary" formNoValidate data-testid="fz-dec-to-customer">
+                Ask the customer instead
+              </button>
+            </div>
+            <KeepDraft formId={formId} />
+          </form>
+        ) : (
+          <form action={settleDecision} className="fz-dec-form" id={formId}>
+            {hidden}
+            <details className="fz-dec-reply">
+              <summary data-testid="fz-dec-reply-open">The customer answered: write it</summary>
+              <label className="fz-dec-answer">
+                <span className="small">Their answer, as the decision</span>
+                <textarea name="answer" rows={2} maxLength={500} data-testid="fz-dec-answer" placeholder="What the customer decided, in a sentence" />
+              </label>
+              <button type="submit" name="op" value="answer" data-testid="fz-dec-save">
+                Save the answer
+              </button>
+            </details>
+            <button type="submit" name="op" value="team" className="secondary fz-dec-switch" formNoValidate data-testid="fz-dec-to-team">
+              We decide it ourselves
+            </button>
+            <KeepDraft formId={formId} />
+          </form>
+        ))}
+      {!readonly && q && (
+        <form action={deleteStudyPoint} className="fz-dec-delete">
+          <input type="hidden" name="id" value={studyId} />
+          <input type="hidden" name="questionId" value={q.id} />
+          <ConfirmButton className="linklike small" testid="fz-point-delete" confirm={`Delete the point "${q.question}"?`}>
+            Delete this point
+          </ConfirmButton>
+        </form>
+      )}
+      {children}
+    </li>
+  );
+}
+
+/** Stage 3: each item's missing fields, and only those, with "does not apply" for each. */
+function DetailsStage({ studyId, items, gapsOf, readonly, quoteWhere, viewHref, counts }: { studyId: string; items: StudyItem[]; gapsOf: Map<string, Gap[]>; readonly: boolean; quoteWhere: (q: string) => string; viewHref: (v: CriteriaView) => string; counts: StageCounts }) {
+  const left = stageOpen(counts, "decisions") + stageOpen(counts, "codes");
+  return (
+    <section className="card fz-stage-body" data-testid="fz-details">
+      <h2>3 Details</h2>
+      <p className="small muted">{STAGE_LABEL.details.intro}</p>
+      {!items.length && (
+        <p className="fz-stage-done-msg" data-testid="fz-details-done">
+          ✓ Nothing left to fill. {left ? <Link href={viewHref(stageOpen(counts, "decisions") ? "decisions" : "codes")}>Back to what is still open →</Link> : <Link href={viewHref("all")}>See all items</Link>}
+        </p>
+      )}
+      <ol className="fz-decs">
+        {items.map((it) => {
+          const gaps = detailGaps(gapsOf.get(it.id)!);
+          const where = quoteWhere(it.quote);
+          const formId = `fz-det-${it.id}`;
+          return (
+            <li key={it.id} id={`det-${it.id}`} className="fz-dec" data-testid="fz-detail">
+              <p className="fz-dec-about small">
+                <span className="fz-dec-kind">{KIND_LABEL[it.kind]}</span> {DOMAIN_LABEL[it.domain]}
+              </p>
+              <p className="fz-dec-q">{it.wording}</p>
+              {it.quote && (
+                <blockquote className="fz-quote small">
+                  “{it.quote}”{where && <span className="muted"> · {where}</span>}
+                </blockquote>
+              )}
+              {!readonly && (
+                <form action={fillDetails} className="fz-form fz-det-form" id={formId}>
+                  <input type="hidden" name="id" value={studyId} />
+                  <input type="hidden" name="itemId" value={it.id} />
+                  {gaps.map((g) => (
+                    <div key={g.field} className="fz-det-field" data-testid="fz-det-field" data-field={g.field}>
+                      <DetailInput g={g} />
+                      <button type="submit" name="skip" value={g.field} className="linklike small" formNoValidate data-testid="fz-det-skip">
+                        {gapName(g)} does not apply
+                      </button>
+                    </div>
+                  ))}
+                  <button type="submit" data-testid="fz-det-save">
+                    Save
+                  </button>
+                  <KeepDraft formId={formId} />
+                </form>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+/** The input for one missing field, with what to write. */
+function DetailInput({ g }: { g: Gap }) {
+  const hint = `${g.hint.replace(/^please /, "").replace(/^./, (c) => c.toUpperCase())}${g.example ? ` (e.g. ${g.example})` : ""}.`;
+  if (g.field === "codes") {
+    const sys = g.label.replace(/:\s*—$/, "");
+    // The example already names its system ("ICD-10: C34").
+    const eg = g.example ?? (sys === "Codes" ? "ICD-10: C34" : `${sys}: …`);
+    return (
+      <label>
+        {gapName(g)}{" "}
+        {g.find && (
+          <a href={g.find.url} target="_blank" rel="noreferrer noopener" className="small">
+            {g.find.title} ↗
+          </a>
+        )}
+        <input name="codes" placeholder={eg} data-testid="fz-det-input" />
+        <span className="small muted">Write the system, a colon and the codes, one system per line (e.g. &ldquo;{eg}&rdquo;). Typed codes count as Manually entered.</span>
+      </label>
+    );
+  }
+  if (g.field === "months")
+    return (
+      <div className="fz-row fz-row-values">
+        <label>
+          Follow-up, months
+          <input name="months" type="number" step="any" min={0} data-testid="fz-det-input" />
+        </label>
+        <label>
+          or years
+          <input name="years" type="number" step="any" min={0} />
+        </label>
+        <span className="small muted">{hint}</span>
+      </div>
+    );
+  if (g.field === "minAge")
+    return (
+      <div className="fz-row fz-row-values">
+        <label>
+          Age from
+          <input name="minAge" type="number" step="any" min={0} data-testid="fz-det-input" />
+        </label>
+        <label>
+          Age to
+          <input name="maxAge" type="number" step="any" min={0} />
+        </label>
+        <span className="small muted">{hint}</span>
+      </div>
+    );
+  const name = g.field === "from" ? "from" : g.field === "to" ? "to" : g.field === "arm" ? "arm" : "window";
+  return (
+    <label>
+      {gapName(g)}
+      <input name={name} maxLength={name === "window" ? 300 : 120} placeholder={name === "window" ? "e.g. within 365 days before index" : name === "arm" ? "a short name" : "2015 or 2015-01-01"} data-testid="fz-det-input" />
+      <span className="small muted">{hint}</span>
+    </label>
+  );
+}
+
+/** Stage 2: codes in a wrong format first (they block), then every AI-suggested code: look each up, tick the right ones, confirm; remove a wrong one. */
+function CodesStage({ studyId, items, readonly, viewHref, ai, nextOpen }: { studyId: string; items: StudyItem[]; readonly: boolean; viewHref: (v: CriteriaView) => string; ai: { allowed: boolean | null; on: boolean }; nextOpen: boolean }) {
   const isAi = (c: StudyItem["codes"][number]) => c.origin === "ai" && !c.problem;
   const withAi = items.filter((it) => it.codes.some(isAi));
-  if (!withAi.length)
-    return (
-      <p className="card" data-testid="fz-codes-none">
-        No AI-suggested codes left to check. <Link href={viewHref("")}>See all items</Link>.
-      </p>
-    );
+  const wrong = items.filter((it) => it.codes.some((c) => c.problem));
   const unexplained = withAi.reduce((n, it) => n + it.codes.filter((c) => isAi(c) && !c.meaning).length, 0);
+  const removeButton = (it: StudyItem, c: StudyItem["codes"][number]) =>
+    !readonly && (
+      <button type="submit" formAction={removeCode.bind(null, `${it.id}|${c.system}|${c.code}`)} className="linklike small" formNoValidate data-testid="fz-code-remove">
+        Remove
+      </button>
+    );
   return (
-    <section className="card" data-testid="fz-codes-list">
-      <h2>AI-suggested codes to check</h2>
-      <p className="small muted">
-        Claude suggested these codes; nobody has confirmed them yet. For each one: read what the item is about, open the code in the code system&apos;s own browser (&ldquo;look up&rdquo;) and compare what the code
-        stands for there with the name Claude gives (after &ldquo;AI-suggested&rdquo;). Tick the codes that are right, then confirm them: they become &ldquo;AI-suggested, manually confirmed&rdquo;. Remove a wrong code in its item&apos;s form.
-      </p>
+    <section className="card fz-stage-body" data-testid="fz-codes-list">
+      <h2>2 Codes</h2>
+      <p className="small muted">{STAGE_LABEL.codes.intro}</p>
+      {!withAi.length && !wrong.length && (
+        <p className="fz-stage-done-msg" data-testid="fz-codes-none">
+          ✓ No codes left to check. {nextOpen ? <Link href={viewHref("details")}>Next: complete the details →</Link> : <Link href={viewHref("all")}>See all items</Link>}
+        </p>
+      )}
       {unexplained > 0 && !readonly && (
         <div className="fz-codes-explain" data-testid="fz-codes-explain">
           {ai.allowed === true && ai.on ? (
@@ -667,68 +905,105 @@ function CodesToCheck({ studyId, items, readonly, viewHref, ai }: { studyId: str
           )}
         </div>
       )}
-      <form action={confirmCodeList}>
-        <input type="hidden" name="id" value={studyId} />
-        <ul className="fz-codes-check">
-          {withAi.map((it) => (
-            <li key={it.id} data-testid="fz-codes-item">
-              <p className="fz-codes-for">
-                <span className="small muted">
-                  {KIND_LABEL[it.kind]} · {DOMAIN_LABEL[it.domain]}
-                </span>
-                <br />
-                <a href={`${viewHref("")}#item-${it.id}`}>
-                  <strong>{it.wording}</strong>
-                </a>
-              </p>
-              {it.quote && (
-                <p className="small fz-codes-quote" title={it.quote}>
-                  Protocol: &ldquo;{it.quote}&rdquo;
-                </p>
-              )}
-              <ul className="fz-codes-row">
-                {it.codes.filter(isAi).map((c) => {
-                  const url = codeLookupUrl(c.system, c.code);
-                  return (
-                    <li key={c.system + c.code} data-testid="fz-code-row">
-                      <label className="fz-check">
-                        <input type="checkbox" name="code" value={`${it.id}|${c.system}|${c.code}`} disabled={readonly} data-testid="fz-code-tick" />
-                        <code>
-                          {c.system} {c.code}
-                        </code>
-                      </label>
-                      <span className="fz-code-meaning" data-testid="fz-code-label">
-                        <span className="muted">· {CODE_TAG.ai} ·</span>{" "}
-                        {c.meaning ? (
-                          <span data-testid="fz-code-meaning" title="What the code stands for, in Claude's words: compare it with the look-up">
-                            {c.meaning}
-                          </span>
-                        ) : (
-                          <span className="muted" data-testid="fz-code-meaning-none">
-                            name not given
-                          </span>
-                        )}
-                      </span>
-                      {url ? (
-                        <a href={url} target="_blank" rel="noreferrer noopener" className="fz-code-look small" aria-label={`Look up ${c.system} ${c.code} (opens a new tab)`}>
-                          look up ↗
-                        </a>
-                      ) : (
-                        <span className="small muted">no public browser for {c.system}</span>
-                      )}
-                    </li>
-                  );
-                })}
+      {(withAi.length > 0 || wrong.length > 0) && (
+        <form action={confirmCodeList}>
+          <input type="hidden" name="id" value={studyId} />
+          {wrong.length > 0 && (
+            <>
+              <h3>Codes in a wrong format ({wrong.length} item{wrong.length === 1 ? "" : "s"}): these block</h3>
+              <ul className="fz-codes-check" data-testid="fz-codes-wrong">
+                {wrong.map((it) => (
+                  <li key={it.id} id={`codes-${it.id}`} data-testid="fz-codes-item">
+                    <p className="fz-codes-for">
+                      <span className="small muted">{KIND_LABEL[it.kind]} · {DOMAIN_LABEL[it.domain]}</span>
+                      <br />
+                      <strong>{it.wording}</strong>
+                    </p>
+                    <ul className="fz-codes-row">
+                      {it.codes
+                        .filter((c) => c.problem)
+                        .map((c) => (
+                          <li key={c.system + c.code} data-testid="fz-code-row">
+                            <code>
+                              {c.system} {c.code}
+                            </code>{" "}
+                            <span className="fz-code-problem small">{c.problem}</span> {removeButton(it, c)}
+                          </li>
+                        ))}
+                    </ul>
+                  </li>
+                ))}
               </ul>
-            </li>
-          ))}
-        </ul>
-        {!readonly && (
-          <button type="submit" data-testid="fz-codes-confirm">
-            Confirm the ticked codes
-          </button>
-        )}
-      </form>
+            </>
+          )}
+          {withAi.length > 0 && (
+            <>
+              {wrong.length > 0 && <h3>AI-suggested codes to check</h3>}
+              <ul className="fz-codes-check">
+                {withAi.map((it) => (
+                  <li key={it.id} id={`codes-${it.id}`} data-testid="fz-codes-item">
+                    <p className="fz-codes-for">
+                      <span className="small muted">
+                        {KIND_LABEL[it.kind]} · {DOMAIN_LABEL[it.domain]}
+                      </span>
+                      <br />
+                      <strong>{it.wording}</strong>
+                    </p>
+                    {it.quote && (
+                      <p className="small fz-codes-quote" title={it.quote}>
+                        Protocol: &ldquo;{it.quote}&rdquo;
+                      </p>
+                    )}
+                    <ul className="fz-codes-row">
+                      {it.codes.filter(isAi).map((c) => {
+                        const url = codeLookupUrl(c.system, c.code);
+                        return (
+                          <li key={c.system + c.code} data-testid="fz-code-row">
+                            <label className="fz-check">
+                              <input type="checkbox" name="code" value={`${it.id}|${c.system}|${c.code}`} disabled={readonly} data-testid="fz-code-tick" />
+                              <code>
+                                {c.system} {c.code}
+                              </code>
+                            </label>
+                            <span className="fz-code-meaning" data-testid="fz-code-label">
+                              <span className="muted">· {CODE_TAG.ai} ·</span>{" "}
+                              {c.meaning ? (
+                                <span data-testid="fz-code-meaning" title="What the code stands for, in Claude's words: compare it with the look-up">
+                                  {c.meaning}
+                                </span>
+                              ) : (
+                                <span className="muted" data-testid="fz-code-meaning-none">
+                                  name not given
+                                </span>
+                              )}
+                            </span>
+                            {url ? (
+                              <a href={url} target="_blank" rel="noreferrer noopener" className="fz-code-look small" aria-label={`Look up ${c.system} ${c.code} (opens a new tab)`}>
+                                look up ↗
+                              </a>
+                            ) : (
+                              <span className="small muted">no public browser for {c.system}</span>
+                            )}
+                            {removeButton(it, c)}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+              {!readonly && (
+                <div className="fz-codes-confirm-bar">
+                  <button type="submit" data-testid="fz-codes-confirm">
+                    Confirm the ticked codes
+                  </button>
+                  <span className="small muted">They become &ldquo;AI-suggested, manually confirmed&rdquo;.</span>
+                </div>
+              )}
+            </>
+          )}
+        </form>
+      )}
     </section>
   );
 }
@@ -741,14 +1016,14 @@ function CustomerQuestionsView({ email, questions, ourselves, viewHref }: { emai
   const team =
     ourselves > 0 ? (
       <p className="small muted" data-testid="fz-q-team">
-        {ourselves} open point{ourselves === 1 ? "" : "s"} we settle ourselves {ourselves === 1 ? "is" : "are"} not in this email (<Link href={viewHref("settle")}>To settle</Link>).
+        {ourselves} open point{ourselves === 1 ? "" : "s"} we settle ourselves {ourselves === 1 ? "is" : "are"} not in this email (<Link href={viewHref("decisions")}>Decisions</Link>).
       </p>
     ) : null;
   if (!questions.length || !email)
     return (
       <div className="card" data-testid="fz-questions-none">
         <p>
-          No open points for the customer: nothing to ask. <Link href={viewHref("")}>See all items</Link>.
+          No open points for the customer: nothing to ask. <Link href={viewHref("decisions")}>Back to the decisions</Link>.
         </p>
         {team}
       </div>
@@ -765,7 +1040,7 @@ function CustomerQuestionsView({ email, questions, ourselves, viewHref }: { emai
       <QuestionsActions subject={email.subject} html={email.html} text={email.text} eml={email.eml} />
       <iframe className="email-preview" title="Email preview" sandbox="" srcDoc={email.html} data-testid="fz-q-preview" />
       <h3>When the customer answers</h3>
-      <p className="small muted">Write each answer where the point is: the link opens its form.</p>
+      <p className="small muted">Write each answer on its point in the Decisions stage: the link opens it.</p>
       <ol className="fz-q-list">
         {questions.map((q) => (
           <li key={q.itemId || q.questionId} data-testid="fz-question">
@@ -773,7 +1048,7 @@ function CustomerQuestionsView({ email, questions, ourselves, viewHref }: { emai
               {q.kind === "study" ? QUESTION_KIND.study : `${KIND_LABEL[q.kind]}: ${q.wording}`}
             </strong>{" "}
             <span className="muted">· Question: {q.question}</span>{" "}
-            <a className="small" href={q.kind === "study" ? `${viewHref("settle")}#point-${q.questionId}` : `${viewHref("settle")}&edit=${q.itemId}&focus=decision#item-${q.itemId}`}>
+            <a className="small" href={q.kind === "study" ? `${viewHref("decisions")}#point-${q.questionId}` : `${viewHref("decisions")}#dec-${q.itemId}`}>
               write the answer
             </a>
           </li>
@@ -783,87 +1058,8 @@ function CustomerQuestionsView({ email, questions, ourselves, viewHref }: { emai
   );
 }
 
-/** Points about the study as a whole: open ones block the criteria; settled ones stay as a record with who and when. */
-function StudyPoints({ studyId, points, readonly, view }: { studyId: string; points: StudyQuestion[]; readonly: boolean; view: CriteriaView }) {
-  const open = points.filter((p) => !p.answer.trim());
-  const settled = points.filter((p) => p.answer.trim());
-  return (
-    <section className="card fz-group" id="study-points" data-testid="fz-study-points">
-      <h2>
-        About the study as a whole <span className="muted small">{open.length} open</span>
-      </h2>
-      <p className="small muted fz-kind-help">Points not tied to one item. An open point blocks the criteria until it is settled.</p>
-      {open.length > 0 && (
-        <ol className="fz-items">
-          {open.map((p) => {
-            const formId = `fz-point-${p.id}`;
-            return (
-              <li key={p.id} id={`point-${p.id}`} className="fz-item fz-item-open" data-testid="fz-study-point">
-                <div className="fz-item-main">
-                  <p className="fz-item-wording">
-                    <strong>{p.question}</strong>{" "}
-                    <span className={`fz-who fz-who-${p.askedOf}`} data-testid="fz-point-who" title={ASKED[p.askedOf].hint}>
-                      {ASKED[p.askedOf].tag}
-                    </span>
-                  </p>
-                  {!readonly && (
-                    <div className="fz-item-body">
-                      <form action={saveStudyPoint} className="fz-form fz-item-form" id={formId}>
-                        <input type="hidden" name="id" value={studyId} />
-                        <input type="hidden" name="questionId" value={p.id} />
-                        {view && <input type="hidden" name="view" value={view} />}
-                        <div className="fz-settle">
-                          <label className="fz-settle-answer">
-                            <span className="small">
-                              Decision <span className="muted">(fill it to settle this point)</span>
-                            </span>
-                            <input name="answer" maxLength={500} className="fz-need" placeholder="Decision: — (please write what was decided)" aria-label="How it was settled" data-testid="fz-point-answer" />
-                          </label>
-                          <AskedOfChoice value={p.askedOf} testId="fz-point-asked" />
-                        </div>
-                        <div className="fz-inline fz-form-actions">
-                          <button type="submit" data-testid="fz-point-save">
-                            Save
-                          </button>
-                          <ConfirmButton name="op" value="delete" className="secondary" formNoValidate testid="fz-point-delete" confirm={`Delete the point "${p.question}"?`}>
-                            Delete this point
-                          </ConfirmButton>
-                        </div>
-                        <KeepDraft formId={formId} />
-                      </form>
-                    </div>
-                  )}
-                </div>
-                <div className="fz-item-side">
-                  <span className="fz-status fz-status-block" data-testid="fz-item-status" data-status="block" title={STATUS.block.title}>
-                    {STATUS.block.label}
-                  </span>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-      {settled.length > 0 && (
-        <details className="fz-edit" data-testid="fz-points-settled">
-          <summary className="small">
-            {settled.length} settled point{settled.length === 1 ? "" : "s"}
-          </summary>
-          <ul className="small">
-            {settled.map((p) => (
-              <li key={p.id} data-testid="fz-point-settled">
-                <strong>{p.question}</strong> · Decision: {p.answer} <span className="muted">({[p.settledBy, p.settledOn].filter(Boolean).join(", ")})</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-    </section>
-  );
-}
-
 /** Add a point to settle, about the whole study or one item, asked of the customer or settled by the team. */
-function AddPoint({ studyId, items, preselect, view }: { studyId: string; items: StudyItem[]; preselect?: string; view: CriteriaView }) {
+function AddPoint({ studyId, items, preselect }: { studyId: string; items: StudyItem[]; preselect?: string }) {
   const free = items.filter((it) => !it.decision.trim());
   const chosen = preselect && free.some((it) => it.id === preselect) ? preselect : "study";
   // Folded to one line until asked for ("+ point to settle" on an item, or a refused save, open it).
@@ -878,7 +1074,7 @@ function AddPoint({ studyId, items, preselect, view }: { studyId: string; items:
       </p>
       <form action={addPoint} className="fz-form" id="fz-add-point-form">
         <input type="hidden" name="id" value={studyId} />
-        {view && <input type="hidden" name="view" value={view} />}
+        <input type="hidden" name="view" value="decisions" />
         <div className="fz-row">
           <label>
             About

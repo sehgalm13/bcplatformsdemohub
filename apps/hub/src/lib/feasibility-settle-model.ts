@@ -2,7 +2,7 @@
  * Settling criteria items (pure, unit-tested): what each item still needs, which fields its form
  * shows first, and the open decisions as questions for the customer.
  */
-import { CODED_DOMAINS, type Gap } from "./feasibility-guidance-model";
+import { CODED_DOMAINS, itemGaps, type CodeHelp, type Gap } from "./feasibility-guidance-model";
 import { KIND_ORDER, type StudyItem, type StudyQuestion } from "./feasibility-model";
 import type { CodeSystem } from "./protocol-check";
 
@@ -41,68 +41,6 @@ export function itemAttention(it: Pick<StudyItem, "decision" | "codes">, gaps: G
   return { reasons, blocking: reasons.includes("decision") || reasons.includes("code-problem"), labels };
 }
 
-export interface AttentionSummary {
-  /** Items needing anything (= settle + look) */
-  items: number;
-  /** Items that block the criteria (an open decision or a wrong code): "To settle" */
-  settle: number;
-  /** Items that need something but do not block: "Worth a look" */
-  look: number;
-  decide: number;
-  correct: number;
-  /** AI-suggested codes (not items) still to check */
-  aiCodes: number;
-  complete: number;
-  /** Items that need nothing: no open decision, no code to correct or check, nothing to complete */
-  clear: number;
-  total: number;
-}
-
-/** Which items a Criteria view lists: "clear" those that need nothing, "settle" those that block, "look" those that need something but do not block. */
-export function inView(a: Attention, view: string): boolean {
-  if (view === "clear") return a.reasons.length === 0;
-  if (view === "settle") return a.blocking;
-  if (view === "look") return a.reasons.length > 0 && !a.blocking;
-  return true;
-}
-
-export function attentionSummary(entries: { item: Pick<StudyItem, "codes">; attention: Attention }[]): AttentionSummary {
-  const s: AttentionSummary = { items: 0, settle: 0, look: 0, decide: 0, correct: 0, aiCodes: 0, complete: 0, clear: 0, total: entries.length };
-  for (const { item, attention: a } of entries) {
-    if (!a.reasons.length) {
-      s.clear++;
-      continue;
-    }
-    s.items++;
-    if (a.blocking) s.settle++;
-    else s.look++;
-    if (a.reasons.includes("decision")) s.decide++;
-    if (a.reasons.includes("code-problem")) s.correct++;
-    if (a.reasons.includes("gap")) s.complete++;
-    s.aiCodes += item.codes.filter((c) => c.origin === "ai" && !c.problem).length;
-  }
-  return s;
-}
-
-/**
- * The summary in plain words, what blocks first:
- * "To settle (blocking): 1 point about the study, 3 decisions · Worth a look (not blocking): 10 AI-suggested codes to check, 4 items to complete".
- */
-export function attentionText(s: AttentionSummary, studyPoints = 0): string {
-  const block: string[] = [];
-  if (studyPoints) block.push(`${studyPoints} point${studyPoints === 1 ? "" : "s"} about the study`);
-  if (s.decide) block.push(`${s.decide} decision${s.decide === 1 ? "" : "s"}`);
-  if (s.correct) block.push(`${s.correct} code${s.correct === 1 ? "" : "s"} to correct`);
-  const look: string[] = [];
-  if (s.aiCodes) look.push(`${s.aiCodes} AI-suggested code${s.aiCodes === 1 ? "" : "s"} to check`);
-  if (s.complete) look.push(`${s.complete} item${s.complete === 1 ? "" : "s"} to complete`);
-  const parts: string[] = [];
-  if (s.total) parts.push(s.clear === s.total ? `All ${s.total} items clear` : `${s.clear} of ${s.total} items clear`);
-  if (block.length) parts.push(`To settle (blocking): ${block.join(", ")}`);
-  if (look.length) parts.push(`Worth a look (not blocking): ${look.join(", ")}`);
-  return parts.join(" · ");
-}
-
 export type FormField = "domain" | "codes" | "window" | "ages" | "duration" | "period" | "arm";
 
 /**
@@ -120,13 +58,6 @@ export function mainFields(it: Pick<StudyItem, "kind" | "domain" | "codes" | "wi
   if (it.kind === "period" || v.from !== undefined || v.to !== undefined) f.add("period");
   if (it.kind === "arm" || it.arm.trim()) f.add("arm");
   return f;
-}
-
-/** The next item that needs something, after `id` in page order (wrapping to the first); "" when none. */
-export function nextToSettle(order: { id: string; needs: boolean }[], id: string): string {
-  const i = order.findIndex((o) => o.id === id);
-  const rest = [...order.slice(i + 1), ...order.slice(0, Math.max(i, 0))];
-  return rest.find((o) => o.needs && o.id !== id)?.id ?? "";
 }
 
 // ---------- questions for the customer ----------
@@ -174,3 +105,95 @@ export function teamPoints(items: StudyItem[], questions: StudyQuestion[] = []):
 
 /** Code chips sent by the code editor: "ICD-10 C34" keys of AI-suggested codes the consultant checked. */
 export const codeKey = (system: CodeSystem | string, code: string) => `${system} ${code.trim().toUpperCase()}`;
+
+// ---------- the three stages of settling ----------
+
+/**
+ * Settling runs in three stages, one job each: 1 decisions (open points: the customer's or ours), 2 codes
+ * (AI-suggested codes to check, wrong codes to correct), 3 details (fields still to fill). "all" lists
+ * every item with its full editor; "questions" is the email to the customer.
+ */
+export type Stage = "decisions" | "codes" | "details";
+export type CriteriaView = Stage | "all" | "questions";
+export const STAGES: Stage[] = ["decisions", "codes", "details"];
+
+/** The view a link asks for; older names still work (settle, look, clear, attention). "" means: the first stage with work. */
+export function parseView(v: string | undefined, edit?: string): CriteriaView | "" {
+  const map: Record<string, CriteriaView> = { decisions: "decisions", codes: "codes", details: "details", all: "all", questions: "questions", settle: "decisions", attention: "decisions", look: "codes", clear: "all" };
+  if (v && map[v]) return map[v];
+  // An item opened for editing (?edit=<id>) is shown in the full list.
+  return edit ? "all" : "";
+}
+
+export interface StageCounts {
+  /** Open points the customer settles (they go into the email), the ones we settle, and what the study type still lacks */
+  decisions: { customer: number; team: number; missing: number };
+  /** AI-suggested codes still to check; items with a code in a wrong format (these block) */
+  codes: { check: number; correct: number };
+  /** Items with a field still to fill */
+  details: number;
+}
+
+/** Open work per stage. `missing` counts what the study type needs and no item gives (e.g. a condition criterion). */
+export function stageCounts(items: Pick<StudyItem, "decision" | "decisionFor" | "codes">[], gapsOf: (i: number) => Gap[], questions: Pick<StudyQuestion, "answer" | "askedOf">[], missing: number): StageCounts {
+  const c: StageCounts = { decisions: { customer: 0, team: 0, missing }, codes: { check: 0, correct: 0 }, details: 0 };
+  items.forEach((it, i) => {
+    if (it.decision.trim()) c.decisions[it.decisionFor === "team" ? "team" : "customer"]++;
+    c.codes.check += it.codes.filter((x) => x.origin === "ai" && !x.problem).length;
+    if (it.codes.some((x) => x.problem)) c.codes.correct++;
+    if (detailGaps(gapsOf(i)).length) c.details++;
+  });
+  for (const q of questions) if (!q.answer.trim()) c.decisions[q.askedOf === "team" ? "team" : "customer"]++;
+  return c;
+}
+
+/** The stages of a study's criteria, as the Criteria step counts them. */
+export function stagesFor(items: StudyItem[], questions: Pick<StudyQuestion, "answer" | "askedOf">[], help: CodeHelp[], missing: number): StageCounts {
+  return stageCounts(items, (i) => itemGaps(items[i], help), questions, missing);
+}
+
+/** What a stage still holds. */
+export function stageOpen(c: StageCounts, s: Stage): number {
+  if (s === "decisions") return c.decisions.customer + c.decisions.team + c.decisions.missing;
+  if (s === "codes") return c.codes.check + c.codes.correct;
+  return c.details;
+}
+
+/** The stage to open when none is asked for: the first with work that is ours to do, else the first still open, else the full list. */
+export function firstStage(c: StageCounts): CriteriaView {
+  if (c.decisions.team + c.decisions.missing) return "decisions";
+  if (stageOpen(c, "codes")) return "codes";
+  if (c.details) return "details";
+  if (c.decisions.customer) return "decisions";
+  return "all";
+}
+
+/** The line under a stage's name, in plain words. */
+export function stageLine(c: StageCounts, s: Stage): string {
+  const n = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
+  if (s === "decisions") {
+    const parts: string[] = [];
+    if (c.decisions.missing) parts.push(`${n(c.decisions.missing, "thing")} missing`);
+    if (c.decisions.team) parts.push(`${n(c.decisions.team, "decision")} for us`);
+    if (c.decisions.customer) parts.push(`${c.decisions.customer} waiting for the customer`);
+    return parts.join(" · ") || "Done";
+  }
+  if (s === "codes") {
+    const parts: string[] = [];
+    if (c.codes.correct) parts.push(`${n(c.codes.correct, "item")} with a wrong code`);
+    if (c.codes.check) parts.push(`${n(c.codes.check, "code")} to check`);
+    return parts.join(" · ") || "Done";
+  }
+  return c.details ? `${n(c.details, "item")} to complete` : "Done";
+}
+
+/** The fields of an item still to fill (an open decision is a stage of its own). */
+export const detailGaps = (gaps: Gap[]) => gaps.filter((g) => g.field !== "decision");
+
+/** One status per item: nothing left, something for us, or only an open point the customer answers. */
+export type ItemStatusKind = "clear" | "you" | "customer";
+export function itemStatus(it: Pick<StudyItem, "decision" | "decisionFor">, a: Attention): ItemStatusKind {
+  if (!a.reasons.length) return "clear";
+  if (a.reasons.length === 1 && a.reasons[0] === "decision" && it.decisionFor !== "team") return "customer";
+  return "you";
+}

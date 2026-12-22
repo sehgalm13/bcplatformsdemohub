@@ -13,7 +13,7 @@ import { freezeItems, packMetrics, parseCountCell, parsePasted, type Metric } fr
 import { FIT_ITEMS, FIT_RATINGS, candidateFromInstitution, candidateFromRecord, type PublicSnapshot } from "@/lib/feasibility-public-model";
 import { runPublicSearch } from "@/lib/feasibility-public";
 import { draftReports } from "@/lib/feasibility-report";
-import { codeKey } from "@/lib/feasibility-settle-model";
+import { codeKey, parseView } from "@/lib/feasibility-settle-model";
 import { customerStrings, sameReport, type PublicFeasibility } from "@/lib/feasibility-report-model";
 import { lintCustomerText, lintPublicAssessment, parseNextSteps } from "@/lib/feasibility-text";
 import { ProtocolAiError, aiConfigured, citeSections, explainCodes, readProtocol, suggestSettle } from "@/lib/protocol-ai";
@@ -454,16 +454,17 @@ function itemFields(f: FormData) {
   return values;
 }
 
-const VIEWS = ["clear", "settle", "look", "codes", "questions"] as const;
-/** The Criteria page with its view kept (`view=settle` etc.). */
-const criteria = (id: string, view: string, q: string) => back(id, "criteria", `${(VIEWS as readonly string[]).includes(view) ? `view=${view}&` : ""}${q}`);
+/** The Criteria page with its view kept (`view=decisions` etc.; older view names are mapped). */
+const criteria = (id: string, view: string, q: string) => {
+  const v = parseView(view);
+  return back(id, "criteria", `${v ? `view=${v}&` : ""}${q}`);
+};
 
 /**
  * Save an item from its one form. On an item with an open decision, a filled "Decision" answer settles
  * it (cleared, and how it was settled kept in the internal notes) together with any change to the
  * wording, codes and window. AI-suggested codes the consultant confirms become "AI-suggested, manually
  * confirmed" (undo takes it back); codes typed by hand are "Manually entered".
- * "Save and next" goes on to the next item that still needs something.
  */
 export async function saveItem(f: FormData) {
   const by = await requirePresenter();
@@ -471,7 +472,8 @@ export async function saveItem(f: FormData) {
   const st = await editable(id);
   const itemId = str(f, "itemId");
   const view = str(f, "view");
-  const here = (q: string) => `${criteria(id, view, q)}${itemId ? `#item-${itemId}` : "#add"}`;
+  // A refused save reopens the item's form (edit=), where KeepDraft puts back what was typed.
+  const here = (q: string) => (itemId ? `${criteria(id, "all", `edit=${itemId}&${q}`)}#item-${itemId}` : `${criteria(id, "all", q)}#add`);
   const input = ItemInput.safeParse({ kind: str(f, "kind"), domain: str(f, "domain"), arm: str(f, "arm"), wording: str(f, "wording"), window: str(f, "window"), notes: str(f, "notes"), decision: str(f, "decision") });
   if (!input.success) redirect(here(err("The wording needs 3 characters or more, and the kind and domain must be chosen.")));
   const parsed = parseCodeLines(str(f, "codes"));
@@ -495,7 +497,9 @@ export async function saveItem(f: FormData) {
   const quote = quoteIn && findQuote(st.protocolText, quoteIn) ? quoteIn : (prior?.quote ?? "");
   // Who settles the open decision (a form without the choice keeps what was stored).
   const decisionFor = f.has("decisionFor") ? asAskedOf(str(f, "decisionFor")) : asAskedOf(prior?.decisionFor);
-  const data = { ...input.data, values: itemFields(f) as object, codes: codes as object, quote, decisionFor };
+  // Fields marked "does not apply" stay so (the form does not carry them).
+  const skip = (prior?.values as ItemValues | null)?.skip;
+  const data = { ...input.data, values: { ...itemFields(f), ...(skip?.length ? { skip } : {}) } as object, codes: codes as object, quote, decisionFor };
   // Settling: the answer clears the open decision and is kept, with who and when, in the notes.
   const answer = str(f, "answer").slice(0, 500);
   const settled = !!(prior?.decision && answer);
@@ -515,12 +519,7 @@ export async function saveItem(f: FormData) {
   revalidatePath(`/feasibility/${id}`);
   const nChecked = priorCodes.filter((p) => p.origin === "ai" && codes.some((c) => c.system === p.system && c.code === p.code && c.origin === "checked")).length;
   const m = !prior ? "Item added." : `${settled ? "Decision settled." : "Item saved."}${nChecked ? ` ${nChecked} code${nChecked === 1 ? "" : "s"} manually confirmed.` : ""}`;
-  const goNext = str(f, "go") === "next";
-  const next = goNext ? str(f, "next") : "";
-  if (next) redirect(`${criteria(id, view, `edit=${encodeURIComponent(next)}&${msg(`${m} Now the next item ${view === "look" ? "worth a look" : "to settle"}.`)}`)}#item-${next}`);
-  // "Save and next" with nothing left in the view says so (the view's own empty state shows below).
-  const done = goNext ? ` ${view === "settle" ? "Nothing else blocks the criteria." : view === "look" ? "Nothing else to look at." : "Nothing else to settle or look at."}` : "";
-  redirect(prior ? (goNext ? criteria(id, view, msg(m + done)) : here(msg(m))) : `${criteria(id, view, msg(m))}#add`);
+  redirect(prior ? `${criteria(id, "all", msg(m))}#item-${prior.id}` : `${criteria(id, view || "all", msg(m))}#add`);
 }
 
 /** Confirm AI-suggested codes from the study's list of them ("<itemId>|<system>|<code>" per ticked box). */
@@ -583,7 +582,7 @@ export async function moveItem(f: FormData) {
     await logStudy(id, by, "item moved", dir < 0 ? "up" : "down");
   }
   revalidatePath(`/feasibility/${id}`);
-  redirect(`${criteria(id, str(f, "view"), "")}#item-${str(f, "itemId")}`);
+  redirect(`${criteria(id, str(f, "view") || "all", "")}#item-${str(f, "itemId")}`);
 }
 
 /** The condition and countries of the public search, saved (and logged) only when they changed. */
@@ -708,7 +707,11 @@ export async function savePublicAssessment(f: FormData) {
 // ---------- help for settling blockers ----------
 
 const settleLine = (by: string, decision: string, how: string) => `Settled by ${by} on ${new Date().toISOString().slice(0, 10)}: ${decision}${how ? ` → ${how}` : ""}`;
-const itemAnchor = (id: string, itemId: string, m: string) => `${back(id, "criteria", msg(m))}#item-${itemId}`;
+/** Back to an item where it is worked on: its open point (Decisions stage) while it has one, else the full list. */
+async function itemAnchor(id: string, itemId: string, m: string) {
+  const it = await db.feasibilityItem.findFirst({ where: { id: itemId, studyId: id }, select: { decision: true } });
+  return it?.decision.trim() ? `${criteria(id, "decisions", msg(m))}#dec-${itemId}` : `${criteria(id, "all", msg(m))}#item-${itemId}`;
+}
 
 /** Codes Claude suggested, written as on the Criteria page: checked for format, AI-suggested, with Claude's meanings. */
 function codesFrom(lines: string | undefined, meanings: Record<string, string> = {}) {
@@ -748,7 +751,7 @@ export async function applySuggestion(f: FormData) {
   if (str(f, "source") === "ai") {
     const sg = it.suggestion as unknown as StoredSuggestion | null;
     const o = sg?.options[Number(str(f, "option"))];
-    if (!o) redirect(itemAnchor(id, it.id, "That suggestion is no longer there; ask again."));
+    if (!o) redirect(await itemAnchor(id, it.id, "That suggestion is no longer there; ask again."));
     settle = o.settle;
     items = o.items;
     fromAi = true;
@@ -757,7 +760,7 @@ export async function applySuggestion(f: FormData) {
     const entry = feasibilityGuidance().playbook.find((p) => p.id === str(f, "entry"));
     const o = entry?.options.find((x) => x.id === str(f, "option"));
     if (!o) redirect(back(id, "criteria", err("That suggestion is no longer in the playbook.")));
-    if (o.placeholder && !how) redirect(`${back(id, "criteria", err(`Please fill the empty field first: ${o.placeholder}`))}#item-${it.id}`);
+    if (o.placeholder && !how) redirect(`${criteria(id, "decisions", err(`Please fill the empty field first: ${o.placeholder}`))}#dec-${it.id}`);
     settle = o.settle;
     items = o.add_items ?? [];
   }
@@ -767,7 +770,7 @@ export async function applySuggestion(f: FormData) {
   await logStudy(id, by, fromAi ? "suggestion used (AI)" : "suggestion used", `${it.wording}: ${settle}`);
   revalidatePath(`/feasibility/${id}`);
   const added = items.length ? ` ${items.length} item${items.length === 1 ? "" : "s"} added${fromAi && items.some((i) => i.codes) ? " (AI-suggested codes: check them)" : ""}.` : "";
-  redirect(itemAnchor(id, it.id, `Decision settled: ${settle}${added}`));
+  redirect(await itemAnchor(id, it.id, `Decision settled: ${settle}${added}`));
 }
 
 /** Add the codes of Claude's stored suggestion to an item, as AI-suggested. */
@@ -783,7 +786,7 @@ export async function addSuggestedCodes(f: FormData) {
   await db.feasibilityItem.update({ where: { id: it.id }, data: { codes: merged as object, confirmedBy: by, confirmedAt: new Date() } });
   await logStudy(id, by, "codes added from a suggestion", `${it.wording}: ${add.map((c) => `${c.system} ${c.code}`).join(", ")}`);
   revalidatePath(`/feasibility/${id}`);
-  redirect(itemAnchor(id, it.id, `${merged.length - prior.length} code${merged.length - prior.length === 1 ? "" : "s"} added: AI-suggested, look each one up.`));
+  redirect(await itemAnchor(id, it.id, `${merged.length - prior.length} code${merged.length - prior.length === 1 ? "" : "s"} added: AI-suggested, look each one up.`));
 }
 
 /** Correct an item's domain (e.g. a diagnosis criterion saved as "Other"). */
@@ -799,7 +802,7 @@ export async function setItemDomain(f: FormData) {
     await logStudy(id, by, "item domain set", `${it.wording}: ${domain}`);
   }
   revalidatePath(`/feasibility/${id}`);
-  redirect(itemAnchor(id, str(f, "itemId"), "Domain set."));
+  redirect(await itemAnchor(id, str(f, "itemId"), "Domain set."));
 }
 
 /** Ask Claude for ways to settle one item's open point (only when the customer allows AI reading). */
@@ -809,8 +812,8 @@ export async function askClaudeForItem(f: FormData) {
   const st = await editable(id);
   const it = await db.feasibilityItem.findFirst({ where: { id: str(f, "itemId"), studyId: id } });
   if (!it) redirect(back(id, "criteria", err("That item no longer exists.")));
-  if (st.aiAllowed !== true) redirect(`${back(id, "criteria", err("Claude can only be asked once the customer allows AI reading (Protocol step 1)."))}#item-${it.id}`);
-  if (!aiConfigured()) redirect(`${back(id, "criteria", err("Reading by AI is off: the hub has no Anthropic API key."))}#item-${it.id}`);
+  if (st.aiAllowed !== true) redirect(`${criteria(id, "decisions", err("Claude can only be asked once the customer allows AI reading (Protocol step 1)."))}#dec-${it.id}`);
+  if (!aiConfigured()) redirect(`${criteria(id, "decisions", err("Reading by AI is off: the hub has no Anthropic API key."))}#dec-${it.id}`);
   const study = await db.feasibilityStudy.findUnique({ where: { id }, select: { condition: true, studyTypes: true, items: { select: { id: true, wording: true }, orderBy: { order: "asc" } } } });
   const codes = (it.codes ?? []) as { system: string; code: string }[];
   const point = it.decision || str(f, "point") || (codes.length ? `Check the codes of "${it.wording}"` : `Which codes to use for "${it.wording}"`);
@@ -826,14 +829,14 @@ export async function askClaudeForItem(f: FormData) {
       references: g.references.map((r) => ({ id: r.id, title: r.title })),
     });
   } catch (e) {
-    redirect(`${back(id, "criteria", err(e instanceof ProtocolAiError ? e.message : "Asking Claude failed. Try again."))}#item-${it.id}`);
+    redirect(`${criteria(id, "decisions", err(e instanceof ProtocolAiError ? e.message : "Asking Claude failed. Try again."))}#dec-${it.id}`);
   }
   const checked = checkSuggestion(out.output, point, g.references.map((r) => r.id), codeProblem);
   const stored: StoredSuggestion = { ...checked, at: new Date().toISOString(), by, model: out.usage.model, promptVersion: out.promptVersion, inputTokens: out.usage.inputTokens, outputTokens: out.usage.outputTokens };
   await db.feasibilityItem.update({ where: { id: it.id }, data: { suggestion: stored as object } });
   await logStudy(id, by, "suggestions asked (AI)", `${it.wording} (${out.usage.model}, ${out.usage.inputTokens}+${out.usage.outputTokens} tokens)`);
   revalidatePath(`/feasibility/${id}`);
-  redirect(itemAnchor(id, it.id, `Claude suggested ${checked.options.length} option${checked.options.length === 1 ? "" : "s"}${checked.dropped.length ? ` (${checked.dropped.length} removed by the checks)` : ""}. Check them before using one.`));
+  redirect(await itemAnchor(id, it.id, `Claude suggested ${checked.options.length} option${checked.options.length === 1 ? "" : "s"}${checked.dropped.length ? ` (${checked.dropped.length} removed by the checks)` : ""}. Check them before using one.`));
 }
 
 /**
@@ -1133,7 +1136,7 @@ export async function addPoint(f: FormData) {
   const target = str(f, "target");
   const point = str(f, "point").slice(0, POINT_MAX);
   const askedOf = asAskedOf(str(f, "askedOf"));
-  const here = (q: string) => `${criteria(id, "settle", q)}#add-point`;
+  const here = (q: string) => `${criteria(id, "decisions", q)}#add-point`;
   // A refused point reopens the form (folded otherwise) on what it was about; the text is kept by KeepDraft.
   const refused = (m: string) => here(`point=${encodeURIComponent(target || "study")}&${err(m)}`);
   if (point.length < 3) redirect(refused("Write the point to settle (3 characters or more)."));
@@ -1153,34 +1156,129 @@ export async function addPoint(f: FormData) {
   redirect(here(msg(askedOf === "team" ? "Point added. It blocks the criteria until settled and stays off the customer's email." : "Point added. It blocks the criteria until settled and is in the questions for the customer.")));
 }
 
-/**
- * A point about the study as a whole: settle it with the answer (kept with who and when), change who
- * settles it, or delete it (only while open).
- */
-export async function saveStudyPoint(f: FormData) {
+/** Delete a point about the study as a whole, while it is open (a settled point is kept as a record). */
+export async function deleteStudyPoint(f: FormData) {
   const by = await requirePresenter();
   const id = str(f, "id");
   await editable(id);
   const q = await db.feasibilityQuestion.findFirst({ where: { id: str(f, "questionId"), studyId: id } });
-  const here = (m: string) => `${criteria(id, str(f, "view"), m)}#study-points`;
+  const here = (m: string) => criteria(id, "decisions", m);
   if (!q) redirect(here(err("That point no longer exists.")));
+  if (q.answer) redirect(here(err("A settled point is kept as a record.")));
+  await db.feasibilityQuestion.delete({ where: { id: q.id } });
+  await logStudy(id, by, "point deleted", q.question);
+  revalidatePath(`/feasibility/${id}`);
+  redirect(here(msg("Point deleted.")));
+}
+
+// ---------- the three stages of settling ----------
+
+/**
+ * Stage 1, one open point at a time (an item's open decision or a point about the study): write the
+ * decision (`op=answer`), or say who settles it (`op=team`: we decide; `op=customer`: it goes into the
+ * questions for the customer and their email).
+ */
+export async function settleDecision(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
   const op = str(f, "op");
-  if (op === "delete") {
-    if (q.answer) redirect(here(err("A settled point is kept as a record.")));
-    await db.feasibilityQuestion.delete({ where: { id: q.id } });
-    await logStudy(id, by, "point deleted", q.question);
-    revalidatePath(`/feasibility/${id}`);
-    redirect(here(msg("Point deleted.")));
-  }
-  const askedOf = asAskedOf(str(f, "askedOf") || q.askedOf);
+  const itemId = str(f, "itemId");
+  const questionId = str(f, "questionId");
+  const anchor = itemId ? `#dec-${itemId}` : `#point-${questionId}`;
+  const here = (q: string) => `${criteria(id, "decisions", q)}${anchor}`;
   const answer = str(f, "answer").slice(0, POINT_MAX);
-  if (answer) {
-    await db.feasibilityQuestion.update({ where: { id: q.id }, data: { answer, askedOf, settledBy: by, settledAt: new Date() } });
-    await logStudy(id, by, "point settled", `${q.question}: ${answer}`);
+  if (op === "answer" && !answer) redirect(here(err("Write the decision first.")));
+  if (questionId) {
+    const q = await db.feasibilityQuestion.findFirst({ where: { id: questionId, studyId: id } });
+    if (!q || q.answer) redirect(here(err("That point is no longer open.")));
+    if (op === "answer") {
+      await db.feasibilityQuestion.update({ where: { id: q.id }, data: { answer, settledBy: by, settledAt: new Date() } });
+      await logStudy(id, by, "point settled", `${q.question}: ${answer}`);
+    } else {
+      const askedOf = asAskedOf(op);
+      await db.feasibilityQuestion.update({ where: { id: q.id }, data: { askedOf } });
+      await logStudy(id, by, "point changed", `${q.question} (${who(askedOf)})`);
+    }
   } else {
-    await db.feasibilityQuestion.update({ where: { id: q.id }, data: { askedOf } });
-    if (askedOf !== q.askedOf) await logStudy(id, by, "point changed", `${q.question} (${who(askedOf)})`);
+    const it = await db.feasibilityItem.findFirst({ where: { id: itemId, studyId: id } });
+    if (!it || !it.decision.trim()) redirect(here(err("That point is no longer open.")));
+    if (op === "answer") {
+      const line = settleLine(by, it.decision, answer);
+      await db.feasibilityItem.update({ where: { id: it.id }, data: { decision: "", decisionFor: "customer", notes: (it.notes ? `${it.notes}\n${line}` : line).slice(0, 2000), confirmedBy: by, confirmedAt: new Date() } });
+      await logStudy(id, by, "decision settled", `${it.wording}: ${answer}`);
+    } else {
+      const decisionFor = asAskedOf(op);
+      await db.feasibilityItem.update({ where: { id: it.id }, data: { decisionFor } });
+      await logStudy(id, by, "point changed", `${it.wording} (${who(decisionFor)})`);
+    }
   }
   revalidatePath(`/feasibility/${id}`);
-  redirect(here(msg(answer ? "Point settled." : "Point saved.")));
+  const m = op === "answer" ? "Decision saved: the point is settled." : op === "team" ? "Moved to the decisions we take ourselves." : "Moved to the questions for the customer.";
+  redirect(here(msg(m)));
+}
+
+/**
+ * Stage 3: fill an item's missing fields, and only those (codes typed are added as "Manually entered"),
+ * or mark a field as not applying to the item (`skip=<field>`).
+ */
+export async function fillDetails(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const it = await db.feasibilityItem.findFirst({ where: { id: str(f, "itemId"), studyId: id } });
+  const here = (q: string) => `${criteria(id, "details", q)}#det-${str(f, "itemId")}`;
+  if (!it) redirect(here(err("That item no longer exists.")));
+  const values = { ...((it.values ?? {}) as ItemValues) };
+  const skipField = str(f, "skip");
+  if (skipField) {
+    values.skip = [...new Set([...(values.skip ?? []), skipField])];
+    await db.feasibilityItem.update({ where: { id: it.id }, data: { values: values as object } });
+    await logStudy(id, by, "field marked as not applying", `${it.wording}: ${skipField}`);
+    revalidatePath(`/feasibility/${id}`);
+    redirect(`${criteria(id, "details", msg("Marked as not applying to this item."))}`);
+  }
+  const typed = itemFields(f);
+  const data: { values?: object; window?: string; arm?: string; codes?: object } = {};
+  let changed = Object.keys(typed).length > 0;
+  Object.assign(values, typed);
+  if (changed) data.values = values as object;
+  if (f.has("window") && str(f, "window")) {
+    data.window = str(f, "window").slice(0, 300);
+    changed = true;
+  }
+  if (f.has("arm") && str(f, "arm")) {
+    data.arm = str(f, "arm").slice(0, 120);
+    changed = true;
+  }
+  if (f.has("codes") && str(f, "codes")) {
+    const parsed = parseCodeLines(str(f, "codes"));
+    if (parsed.errors.length) redirect(here(err(parsed.errors[0])));
+    const prior = storedCodes(it.codes);
+    const added = checkCodes(parsed.codes.filter((c) => (CODE_SYSTEMS as readonly string[]).includes(c.system) && !prior.some((p) => p.system === c.system && p.code === c.code)), "user");
+    if (added.length) {
+      data.codes = [...prior, ...added] as object;
+      changed = true;
+    }
+  }
+  if (!changed) redirect(here(err("Fill at least one field, or say which one does not apply.")));
+  await db.feasibilityItem.update({ where: { id: it.id }, data: { ...data, confirmedBy: by, confirmedAt: new Date() } });
+  await logStudy(id, by, "item completed", it.wording);
+  revalidatePath(`/feasibility/${id}`);
+  redirect(criteria(id, "details", msg(`Saved: ${it.wording}`)));
+}
+
+/** Stage 2: remove a code that is wrong (the right one is then typed in the item). */
+export async function removeCode(key: string, f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  await editable(id);
+  const [itemId, system, code] = String(key).split("|");
+  const it = itemId ? await db.feasibilityItem.findFirst({ where: { id: itemId, studyId: id } }) : null;
+  if (!it) redirect(criteria(id, "codes", err("That item no longer exists.")));
+  const codes = storedCodes(it.codes).filter((c) => !(c.system === system && c.code === code));
+  await db.feasibilityItem.update({ where: { id: it.id }, data: { codes: codes as object } });
+  await logStudy(id, by, "code removed", `${it.wording}: ${system} ${code}`);
+  revalidatePath(`/feasibility/${id}`);
+  redirect(`${criteria(id, "codes", msg(`${system} ${code} removed from "${it.wording}". Add the right code under Details, or in the item (All items).`))}`);
 }

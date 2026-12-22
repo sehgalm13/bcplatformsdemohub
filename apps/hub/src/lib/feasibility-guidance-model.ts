@@ -103,7 +103,9 @@ export function itemGaps(it: StudyItem, help: CodeHelp[]): Gap[] {
     out.push({ field: "minAge", label: "Age from: —", hint: "please fill the age limits (from, to) this criterion sets", blocking: false });
   if ((it.kind === "exclusion" || it.kind === "inclusion" || it.kind === "covariate") && !it.window.trim() && !hasNum(it.values) && LOOK_BACK_WORDS.test(text(it)))
     out.push({ field: "window", label: "Window: —", hint: "please fill how far before the index date to look, e.g. \"within 365 days before index\" (agree it with the customer)", blocking: false });
-  return out;
+  // Fields the team marked "does not apply" are not asked for again (an open decision always is).
+  const skip = new Set(it.values.skip ?? []);
+  return out.filter((g) => g.field === "decision" || !skip.has(g.field));
 }
 
 // ---------- words in a text ----------

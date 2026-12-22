@@ -2,8 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { feasibilityGuidance, feasibilityTerms, loadStudy, studyTypeDefs } from "@/lib/feasibility";
-import { itemGaps } from "@/lib/feasibility-guidance-model";
-import { attentionSummary, itemAttention } from "@/lib/feasibility-settle-model";
+import { STAGES, stageLine, stageOpen, stagesFor } from "@/lib/feasibility-settle-model";
 import type { Tab } from "@/lib/feasibility-model";
 import { aiConfigured } from "@/lib/protocol-ai";
 import { StudyGlance } from "./StudyGlance";
@@ -57,9 +56,9 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
   const s = l.study;
   const readonly = s.sample;
   const blockers = l.issues.filter((i) => i.level === "blocker").length;
-  // Items worth a look, counted as the Criteria step counts them (one line here; the list is on that step).
-  const codeHelp = feasibilityGuidance().code_help;
-  const itemChecks = attentionSummary(l.items.map((item) => ({ item, attention: itemAttention(item, itemGaps(item, codeHelp)) }))).look;
+  // The three stages of settling, counted as the Criteria step counts them (one line each here).
+  const stages = stagesFor(l.items, l.questions, feasibilityGuidance().code_help, l.issues.filter((i) => i.level === "blocker" && i.need && !i.itemId && !i.questionId).length);
+  const stagesOpen = STAGES.filter((st) => stageOpen(stages, st) > 0);
 
   const steps: StepLink[] = (
     [
@@ -154,26 +153,31 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
               <p className="small muted">This step arrives in the next release of the workflow.</p>
             )}
           </section>
-          {(l.issues.length > 0 || itemChecks > 0) && l.items.length + l.pending.length > 0 && (
+          {(stagesOpen.length > 0 || l.issues.some((i) => !i.itemId && !i.questionId && !i.need)) && l.items.length + l.pending.length > 0 && (
             <section className="card" data-testid="fz-open">
               <h2>Still open</h2>
               <ul className="fz-open">
-                {[...l.issues.filter((i) => i.level === "blocker" || !i.itemId)].sort((a, b) => (a.level === b.level ? 0 : a.level === "blocker" ? -1 : 1)).map((i, n) => (
-                  <li key={n} className={i.level === "blocker" ? "fz-open-block" : "fz-open-check"}>
-                    <span className="fz-open-tag">{i.level === "blocker" ? "To settle" : "Worth a look"}</span> {i.text}{" "}
-                    <Link className="small" href={`/feasibility/${s.id}?tab=${/Protocol tab/.test(i.text) ? "protocol" : "criteria"}${i.itemId ? `#item-${i.itemId}` : i.questionId ? `&view=settle#point-${i.questionId}` : i.need ? `#fix-${i.need}` : ""}`}>
-                      {i.level === "blocker" && (i.itemId || i.need || i.questionId) ? "How to settle" : "Open"}
-                    </Link>
-                  </li>
-                ))}
-                {itemChecks > 0 && (
-                  <li className="fz-open-check" data-testid="fz-open-look">
-                    <span className="fz-open-tag">Worth a look</span> {itemChecks} item{itemChecks === 1 ? " is" : "s are"} worth a look: AI-suggested codes to check or fields to complete. They do not block the criteria.{" "}
-                    <Link className="small" href={`/feasibility/${s.id}?tab=criteria&view=look`}>
-                      Show them
-                    </Link>
-                  </li>
-                )}
+                {stagesOpen.map((st) => {
+                  const blocks = st === "decisions" ? stages.decisions.team + stages.decisions.missing + stages.decisions.customer > 0 : st === "codes" ? stages.codes.correct > 0 : false;
+                  return (
+                    <li key={st} className={blocks ? "fz-open-block" : "fz-open-check"} data-testid={`fz-open-${st}`}>
+                      <span className="fz-open-tag">{blocks ? "To settle" : "To check"}</span> Criteria stage {STAGES.indexOf(st) + 1}, {st === "decisions" ? "Decisions" : st === "codes" ? "Codes" : "Details"}: {stageLine(stages, st)}{" "}
+                      <Link className="small" href={`/feasibility/${s.id}?tab=criteria&view=${st}`}>
+                        Open
+                      </Link>
+                    </li>
+                  );
+                })}
+                {l.issues
+                  .filter((i) => !i.itemId && !i.questionId && !i.need)
+                  .map((i, n) => (
+                    <li key={`i${n}`} className={i.level === "blocker" ? "fz-open-block" : "fz-open-check"}>
+                      <span className="fz-open-tag">{i.level === "blocker" ? "To settle" : "To check"}</span> {i.text}{" "}
+                      <Link className="small" href={`/feasibility/${s.id}?tab=${/Protocol tab/.test(i.text) ? "protocol" : "criteria&view=all"}`}>
+                        Open
+                      </Link>
+                    </li>
+                  ))}
               </ul>
             </section>
           )}
@@ -231,7 +235,7 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
           <StudyGlance l={l} tab="protocol" aiOn={aiConfigured()} readonly={readonly} />
         </>
       )}
-      {tab === "criteria" && <CriteriaTab l={l} biomarkerWords={terms.biomarker_words} readonly={readonly} prefill={q.new?.slice(0, 500)} edit={q.edit} focus={q.focus} aiOn={aiConfigured()} view={q.view} point={q.point} />}
+      {tab === "criteria" && <CriteriaTab l={l} biomarkerWords={terms.biomarker_words} readonly={readonly} prefill={q.new?.slice(0, 500)} edit={q.edit} aiOn={aiConfigured()} view={q.view} point={q.point} />}
       {tab === "public" && (
         <PublicTab study={{ id: s.id, condition: s.condition, countries: s.countries }} runs={runs} current={currentRun} candidateKeys={new Set(candidates.map((c) => c.key))} readonly={readonly} />
       )}

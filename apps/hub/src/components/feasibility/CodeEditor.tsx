@@ -38,7 +38,7 @@ const typed = (system: string, text: string) =>
  * including codes typed but not yet added) and `checked` (the AI-suggested codes ticked). Nothing is
  * saved until the form is.
  */
-export function CodeEditor({ codes, defaultSystem, disabled, need, find }: { codes: EditorCode[]; defaultSystem: string; disabled?: boolean; need?: { placeholder: string; autoFocus?: boolean }; find?: { title: string; url: string } }) {
+export function CodeEditor({ codes, defaultSystem, disabled, need, find }: { codes: EditorCode[]; defaultSystem: string; disabled?: boolean; need?: { placeholder: string }; find?: { title: string; url: string } }) {
   const [rows, setRows] = useState<Row[]>(codes.map((c) => ({ ...c, checked: c.origin === "checked" })));
   const [system, setSystem] = useState<string>((CODE_SYSTEMS as readonly string[]).includes(defaultSystem) ? defaultSystem : "ICD-10");
   const [text, setText] = useState("");
@@ -146,10 +146,8 @@ export function CodeEditor({ codes, defaultSystem, disabled, need, find }: { cod
               }
             }}
             aria-label="Code"
-            data-focus="codes"
             className={need && !rows.length ? "fz-need" : ""}
             placeholder={need && !rows.length ? need.placeholder : "e.g. C34, C34.1 (several with commas)"}
-            autoFocus={need?.autoFocus}
           />
           <button type="button" className="secondary" onClick={add} data-testid="fz-code-add">
             Add

@@ -21,7 +21,7 @@ const MISSING = "var(--bc-chart-series-4)";
 
 function ItemLink({ studyId, box, children }: { studyId: string; box: FlowBox; children: React.ReactNode }) {
   return box.itemId ? (
-    <Link href={`/feasibility/${studyId}?tab=criteria#item-${box.itemId}`} title={box.quote ? `Protocol: "${box.quote}"` : undefined}>
+    <Link href={`/feasibility/${studyId}?tab=criteria&view=all#item-${box.itemId}`} title={box.quote ? `Protocol: "${box.quote}"` : undefined}>
       {children}
     </Link>
   ) : (

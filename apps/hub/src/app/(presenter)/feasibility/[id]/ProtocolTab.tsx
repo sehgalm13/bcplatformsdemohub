@@ -417,7 +417,7 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
                   <li key={i}>
                     {u}{" "}
                     {!readonly && (
-                      <a className="small" href={`/feasibility/${s.id}?tab=criteria&new=${encodeURIComponent(u.slice(0, 480))}#add`}>
+                      <a className="small" href={`/feasibility/${s.id}?tab=criteria&view=all&new=${encodeURIComponent(u.slice(0, 480))}#add`}>
                         Add as an item
                       </a>
                     )}
