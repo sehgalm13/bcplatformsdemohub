@@ -184,6 +184,9 @@ test("coverage cells never count a catalogue's silence as yes", () => {
   assert.deepEqual(coverageCell("period", meta, { countries: [], item: { values: { from: "2015" } } }), { state: "declared", text: "2016–ongoing (covers part of the period)" });
   assert.equal(coverageCell("period", { ...meta, periodTo: "2014" }, { countries: [], item: { values: { from: "2015" } } }).state, "declared-no");
   assert.equal(coverageCell("period", meta, { countries: [], item: { values: { to: "2015" } } }).state, "declared-no");
+  // Data that ends before the study period ends covers only part of it.
+  assert.deepEqual(coverageCell("period", { ...meta, periodFrom: "2010", periodTo: "2019" }, { countries: [], item: { values: { from: "2016", to: "2023" } } }), { state: "declared", text: "2010–2019 (covers part of the period)" });
+  assert.deepEqual(coverageCell("period", { ...meta, periodFrom: "2010" }, { countries: [], item: { values: { from: "2016", to: "2023" } } }), { state: "declared", text: "2010–ongoing" });
   assert.equal(coverageCell("country", meta, { countries: ["Germany"] }).state, "declared-no");
   assert.equal(coverageCell("country", meta, { countries: ["Finland", "Germany"] }).text, "Finland");
   assert.equal(coverageCell(null, meta, { countries: [] }).state, "not-checkable");
@@ -304,6 +307,7 @@ test("public snapshot: changes, landscape (sizes never summed), limits, coverage
   assert.equal(h.variables.rating, "partly");
   assert.equal(h.dataModel.rating, "yes");
   assert.equal(h.size.rating, "unknown", "a declared size never rates itself");
+  assert.equal(h.currency.rating, "unknown", "no study period in the criteria: nothing to compare");
   assert.equal(pm.fitHints(cands[1].data, mx, ["Finland"]).condition.rating, "unknown");
   assert.ok(!JSON.stringify(cands[1].data).includes("Other Pharma"), "sponsors never reach a candidate");
   assert.equal(cands[0].data.sourceLine, "HMA-EMA Catalogue of real-world data sources line", "only the candidate's own source line");
@@ -355,6 +359,12 @@ test("report: issue blockers, the customer allowlist (no AI-unchecked codes, spo
   const internal = rm.buildInternalReport(input, { reading: "r", notes: "", log: [] });
   assert.deepEqual(internal.sponsors, [{ institution: "Inst A", sponsors: ["Rival Pharma (fictional)"] }]);
   assert.ok(Object.keys(rm.customerStrings(c)).includes("Next step 1"));
+  // The same content issued again is the same report; any change is not.
+  assert.ok(rm.sameReport(rm.buildPublicReport(input, { version: 3, issuedAt: "2026-12-18T09:00:00Z" }), c));
+  assert.ok(!rm.sameReport(rm.buildPublicReport({ ...input, assessment: { ...input.assessment!, rationale: "Changed." } }, { version: 3, issuedAt: "" }), c));
+  assert.ok(!rm.sameReport(c, null));
+  const reordered = JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(c).reverse()))) as typeof c;
+  assert.ok(rm.sameReport(c, reordered), "key order (as Postgres jsonb stores it) does not matter");
 });
 
 test("partners: pack metrics, stale counts, entry, checks, pooling and precision", async () => {

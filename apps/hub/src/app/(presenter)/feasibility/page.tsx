@@ -22,7 +22,17 @@ export default async function FeasibilityPage({ searchParams }: { searchParams: 
   const real = loaded.filter((l) => !l.study.sample);
   return (
     <div className="fz" data-testid="feasibility-list">
-      <PageBand eyebrow="Prepare" icon="data" title="Feasibility" testid="fz-band">
+      <PageBand
+        eyebrow="Prepare"
+        icon="data"
+        title="Feasibility"
+        testid="fz-band"
+        actions={
+          <a className="btn" href="#new" data-testid="fz-start-link">
+            Start a study
+          </a>
+        }
+      >
         <p>From a customer&apos;s protocol to a feasibility report. Version 1 uses public registries and catalogues; Version 2 adds counts from our data partners.</p>
       </PageBand>
       {sample && (
@@ -36,7 +46,7 @@ export default async function FeasibilityPage({ searchParams }: { searchParams: 
         <h2>Studies</h2>
         {real.length ? (
           <div className="table-scroll">
-            <table>
+            <table className="fz-studies">
               <thead>
                 <tr>
                   <th scope="col">Study</th>
@@ -62,7 +72,7 @@ export default async function FeasibilityPage({ searchParams }: { searchParams: 
                     <td>{next.status}</td>
                     <td className="small">{next.text}</td>
                     <td>{s.lead}</td>
-                    <td className="small">{s.updatedAt.toISOString().slice(0, 10)}</td>
+                    <td className="small fz-nowrap">{s.updatedAt.toISOString().slice(0, 10)}</td>
                   </tr>
                 ))}
               </tbody>

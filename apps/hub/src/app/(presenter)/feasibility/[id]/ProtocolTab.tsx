@@ -345,7 +345,7 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
               {highlighted(s.protocolText, marks, anchors)}
             </div>
             <div className="fz-props">
-              {l.pending.length === 0 && <p className="muted small">No items waiting. Confirmed items are marked in green on the left; edit them on the Criteria tab.</p>}
+              {l.pending.length === 0 && <p className="muted small">No items waiting. Confirmed items are shaded in the text on the left; edit them on the Criteria tab.</p>}
               {l.pending.map((p) => (
                 <article key={p.key} className="fz-prop" data-testid="fz-proposal">
                   <p className="fz-prop-head">

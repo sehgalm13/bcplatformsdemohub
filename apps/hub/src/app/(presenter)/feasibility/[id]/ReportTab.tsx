@@ -1,3 +1,4 @@
+import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
 import Link from "next/link";
 import { T } from "@/components/feasibility/Term";
 import { issueReport, publishReport, unpublishReport } from "../actions";
@@ -8,6 +9,7 @@ export function ReportTab({
   blockers,
   reports,
   publishedId,
+  unchangedSince,
   readonly,
 }: {
   studyId: string;
@@ -15,6 +17,8 @@ export function ReportTab({
   blockers: string[];
   reports: { id: string; version: number; kind: string; issuedAt: Date; issuedBy: string }[];
   publishedId: string | null;
+  /** The version the draft would repeat word for word, if any */
+  unchangedSince: number | null;
   readonly: boolean;
 }) {
   return (
@@ -22,14 +26,16 @@ export function ReportTab({
       <p className="fz-intro small muted">
         <T>{"Issue a numbered report once nothing blocks it. The customer version shows only what the customer may see (no internal notes, sponsors or count sources); the internal version keeps everything. Issued versions never change."}</T>
       </p>
-      <section className={`card fz-ready ${blockers.length ? "" : "fz-ready-ok"}`} data-testid="fz-issue">
-        <h2>{blockers.length ? "Before the report can be issued" : "Ready to issue"}</h2>
+      <section className={`card fz-ready ${blockers.length || unchangedSince ? "" : "fz-ready-ok"}`} data-testid="fz-issue">
+        <h2>{blockers.length ? "Before the report can be issued" : unchangedSince ? `Nothing new since v${unchangedSince}` : "Ready to issue"}</h2>
         {blockers.length > 0 ? (
           <ul className="fz-issues" data-testid="fz-issue-blockers">
             {blockers.map((b, i) => (
               <li key={i}>{b}</li>
             ))}
           </ul>
+        ) : unchangedSince ? (
+          <p data-testid="fz-unchanged">The customer would get the same report as v{unchangedSince}. Change the criteria, candidates, counts or an assessment first; a new version is issued only when something changed.</p>
         ) : (
           <p>Issuing freezes a numbered version: what the customer gets stays as it is, and later changes need a new version.</p>
         )}
@@ -40,7 +46,7 @@ export function ReportTab({
           {!readonly && (
             <form action={issueReport}>
               <input type="hidden" name="id" value={studyId} />
-              <button type="submit" disabled={blockers.length > 0} data-testid="fz-issue-button">
+              <button type="submit" disabled={blockers.length > 0 || !!unchangedSince} data-testid="fz-issue-button">
                 Issue report v{(reports[0]?.version ?? 0) + 1}
               </button>
             </form>
@@ -105,9 +111,9 @@ export function ReportTab({
             {!readonly && (
               <form action={unpublishReport}>
                 <input type="hidden" name="id" value={studyId} />
-                <button type="submit" className="secondary">
+                <ConfirmButton className="secondary" confirm="Take the report off the account page? The customer's private link no longer shows it.">
                   Take it off the account page
-                </button>
+                </ConfirmButton>
               </form>
             )}
           </div>

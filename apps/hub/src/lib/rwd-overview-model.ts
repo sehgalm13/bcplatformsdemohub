@@ -131,13 +131,13 @@ export interface MatchKind {
 
 const KINDS: Record<EvidenceSource, Record<string, MatchKind>> = {
   ema: {
-    disease: { key: "disease", label: "Name it", strong: true },
+    disease: { key: "disease", label: "Names it", strong: true },
     general: { key: "general", label: "General sources (no disease focus; may hold it, not checked)", strong: false },
   },
-  emaStudies: { named: { key: "named", label: "Name it", strong: true }, description: { key: "description", label: "In description only", strong: false } },
-  hdruk: { named: { key: "named", label: "Name it", strong: true }, description: { key: "description", label: "In description only", strong: false } },
-  hdhfr: { named: { key: "named", label: "Name it", strong: true }, description: { key: "description", label: "In description only", strong: false } },
-  hri: { named: { key: "named", label: "Name it", strong: true }, description: { key: "description", label: "In description only", strong: false } },
+  emaStudies: { named: { key: "named", label: "Names it", strong: true }, description: { key: "description", label: "In description only", strong: false } },
+  hdruk: { named: { key: "named", label: "Names it", strong: true }, description: { key: "description", label: "In description only", strong: false } },
+  hdhfr: { named: { key: "named", label: "Names it", strong: true }, description: { key: "description", label: "In description only", strong: false } },
+  hri: { named: { key: "named", label: "Names it", strong: true }, description: { key: "description", label: "In description only", strong: false } },
   bbmri: {
     named: { key: "named", label: "Name or list it (name, diagnosis or ICD-10 category)", strong: true },
     block: { key: "block", label: "In a related ICD-10 block", strong: false },

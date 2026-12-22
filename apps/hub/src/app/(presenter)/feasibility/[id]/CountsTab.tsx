@@ -131,7 +131,7 @@ export function CountsTab({ studyId, pd, active, readonly }: { studyId: string; 
           </details>
         )}
         <p className="small muted">
-          Entered by {row.enteredBy.join(", ") || "nobody yet"}. Status: {row.sp.status}. Mark the partner as received on the Partners tab once the grid is complete.
+          Entered by {row.enteredBy.join(", ") || "nobody yet"}. Status: {row.sp.status}.{row.sp.status !== "received" && " Mark the partner as received on the Partners tab once the grid is complete."}
         </p>
       </section>
     </>

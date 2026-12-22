@@ -1,3 +1,4 @@
+import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
 import Link from "next/link";
 import { T } from "@/components/feasibility/Term";
 import type { PartnerData } from "@/lib/feasibility-partners";
@@ -120,9 +121,9 @@ export function PartnersTab({ studyId, pd, criteriaReady, candidates, readonly }
                   <form action={detachPartner} className="fz-delete">
                     <input type="hidden" name="id" value={studyId} />
                     <input type="hidden" name="spId" value={sp.id} />
-                    <button type="submit" className="secondary">
+                    <ConfirmButton className="secondary" confirm={`Remove ${sp.partner.name} from this study? Its request record is removed with it.`}>
                       Remove from this study
-                    </button>
+                    </ConfirmButton>
                   </form>
                 )}
               </details>

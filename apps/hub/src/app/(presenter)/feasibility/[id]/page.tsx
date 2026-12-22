@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { feasibilityTerms, loadStudy, studyTypeDefs } from "@/lib/feasibility";
+import { feasibilityGuidance, feasibilityTerms, loadStudy, studyTypeDefs } from "@/lib/feasibility";
+import { itemGaps } from "@/lib/feasibility-guidance-model";
+import { attentionSummary, itemAttention } from "@/lib/feasibility-settle-model";
 import type { Tab } from "@/lib/feasibility-model";
 import { aiConfigured } from "@/lib/protocol-ai";
 import { extractConfigured, warmExtractor } from "@/lib/protocol-extract";
@@ -19,12 +21,28 @@ import { loadPartners } from "@/lib/feasibility-partners";
 import { upgradeToPartners } from "../actions";
 import type { StudyType } from "@/lib/feasibility-model";
 import { reportInput } from "@/lib/feasibility-report";
+import { buildPublicReport, sameReport, type PublicFeasibility } from "@/lib/feasibility-report-model";
 import { FzShell, type StepLink } from "./FzShell";
 import { ProtocolTab } from "./ProtocolTab";
 import { HowItWorks } from "./HowItWorks";
 import { TermsTab } from "./TermsTab";
 
 export const dynamic = "force-dynamic";
+
+/** The Report step: what blocks issuing, the issued versions, and whether the draft says anything new. */
+async function reportState(id: string) {
+  const [r, reports, published] = await Promise.all([
+    reportInput(id),
+    db.feasibilityReport.findMany({ where: { studyId: id }, orderBy: { version: "desc" }, select: { id: true, version: true, kind: true, issuedAt: true, issuedBy: true, customer: true } }),
+    db.accountPage.findFirst({ where: { feasibilityReport: { studyId: id } }, select: { feasibilityReportId: true } }),
+  ]);
+  const last = reports[0];
+  const unchanged = !!r && !!last && !r.blockers.length && sameReport(buildPublicReport(r.input, { version: 0, issuedAt: "" }), last.customer as unknown as PublicFeasibility);
+  return { blockers: r?.blockers ?? [], reports: reports.map(({ customer: _c, ...x }) => x), published, unchanged: unchanged ? last.version : null };
+}
+
+/** A log detail kept to one line, cut at a word with "…". */
+const short = (t: string, n = 140) => (t.length <= n ? t : `${t.slice(0, n).replace(/\s+\S*$/, "")}…`);
 
 /** The steps built so far (the workflow grows slice by slice). */
 const BUILT: Tab[] = ["overview", "terms", "protocol", "criteria", "public", "candidates", "assessment", "partners", "counts", "partner-assessment", "report"];
@@ -38,6 +56,9 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
   const s = l.study;
   const readonly = s.sample;
   const blockers = l.issues.filter((i) => i.level === "blocker").length;
+  // Items worth a look, counted as the Criteria step counts them (one line here; the list is on that step).
+  const codeHelp = feasibilityGuidance().code_help;
+  const itemChecks = attentionSummary(l.items.map((item) => ({ item, attention: itemAttention(item, itemGaps(item, codeHelp)) }))).look;
 
   const steps: StepLink[] = (
     [
@@ -57,7 +78,9 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
       { tab: "report", label: "Report", done: s.withPartners ? s.reports.some((r) => r.kind === "partners") : s._count.reports > 0 },
     ] as StepLink[]
   ).filter((x) => BUILT.includes(x.tab));
-  const tab: Tab = BUILT.includes(q.tab as Tab) ? (q.tab as Tab) : "overview";
+  const asked: Tab = BUILT.includes(q.tab as Tab) ? (q.tab as Tab) : "overview";
+  // Counts and the partner assessment exist in Version 2 only: a Version 1 study shows how to add partners.
+  const tab: Tab = !s.withPartners && (asked === "counts" || asked === "partner-assessment") ? "partners" : asked;
   // The free extraction service sleeps when idle: wake it while the consultant looks at the protocol.
   if (tab === "protocol" && !readonly) warmExtractor();
   const logs = tab === "overview" ? await db.feasibilityLog.findMany({ where: { studyId: id }, orderBy: { at: "desc" }, take: 12 }) : [];
@@ -81,14 +104,7 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
       : [];
   const terms = feasibilityTerms();
   const pd = s.withPartners && (tab === "partners" || tab === "counts" || tab === "partner-assessment") ? await loadPartners(id) : null;
-  const reportData =
-    tab === "report"
-      ? {
-          blockers: (await reportInput(id))?.blockers ?? [],
-          reports: await db.feasibilityReport.findMany({ where: { studyId: id }, orderBy: { version: "desc" }, select: { id: true, version: true, kind: true, issuedAt: true, issuedBy: true } }),
-          published: await db.accountPage.findFirst({ where: { feasibilityReport: { studyId: id } }, select: { feasibilityReportId: true } }),
-        }
-      : null;
+  const reportData = tab === "report" ? await reportState(id) : null;
   const notCheckable = coverageMatrix(l.items, [], s.countries, terms.biomarker_words).notCheckable;
 
   return (
@@ -137,11 +153,11 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
               <p className="small muted">This step arrives in the next release of the workflow.</p>
             )}
           </section>
-          {l.issues.length > 0 && l.items.length + l.pending.length > 0 && (
+          {(l.issues.length > 0 || itemChecks > 0) && l.items.length + l.pending.length > 0 && (
             <section className="card" data-testid="fz-open">
               <h2>Still open</h2>
               <ul className="fz-open">
-                {[...l.issues].sort((a, b) => (a.level === b.level ? 0 : a.level === "blocker" ? -1 : 1)).map((i, n) => (
+                {[...l.issues.filter((i) => i.level === "blocker" || !i.itemId)].sort((a, b) => (a.level === b.level ? 0 : a.level === "blocker" ? -1 : 1)).map((i, n) => (
                   <li key={n} className={i.level === "blocker" ? "fz-open-block" : "fz-open-check"}>
                     <span className="fz-open-tag">{i.level === "blocker" ? "To settle" : "Worth a look"}</span> {i.text}{" "}
                     <Link className="small" href={`/feasibility/${s.id}?tab=${/Protocol tab/.test(i.text) ? "protocol" : "criteria"}${i.itemId ? `#item-${i.itemId}` : i.questionId ? `&view=settle#point-${i.questionId}` : i.need ? `#fix-${i.need}` : ""}`}>
@@ -149,6 +165,14 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
                     </Link>
                   </li>
                 ))}
+                {itemChecks > 0 && (
+                  <li className="fz-open-check" data-testid="fz-open-look">
+                    <span className="fz-open-tag">Worth a look</span> {itemChecks} item{itemChecks === 1 ? " is" : "s are"} worth a look: AI-suggested codes to check or fields to complete. They do not block the criteria.{" "}
+                    <Link className="small" href={`/feasibility/${s.id}?tab=criteria&view=look`}>
+                      Show them
+                    </Link>
+                  </li>
+                )}
               </ul>
             </section>
           )}
@@ -190,7 +214,7 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
                 {logs.map((g) => (
                   <li key={g.id}>
                     <span className="muted small">{g.at.toISOString().slice(0, 16).replace("T", " ")}</span> {g.by}: {g.action}
-                    {g.detail && <span className="muted small"> ({g.detail.slice(0, 140)})</span>}
+                    {g.detail && <span className="muted small" title={g.detail.length > 140 ? g.detail : undefined}> ({short(g.detail)})</span>}
                   </li>
                 ))}
               </ul>
@@ -227,7 +251,7 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
         <PartnerAssessmentTab studyId={s.id} studyTypes={s.studyTypes as StudyType[]} pd={pd} saved={(s.partnerAssessment ?? null) as unknown as PublicAssessment | null} readonly={readonly} />
       )}
       {tab === "report" && reportData && (
-        <ReportTab studyId={s.id} accountId={s.account.id} blockers={reportData.blockers} reports={reportData.reports} publishedId={reportData.published?.feasibilityReportId ?? null} readonly={readonly} />
+        <ReportTab studyId={s.id} accountId={s.account.id} blockers={reportData.blockers} reports={reportData.reports} publishedId={reportData.published?.feasibilityReportId ?? null} unchangedSince={reportData.unchanged} readonly={readonly} />
       )}
       {tab === "assessment" && (
         <AssessmentTab studyId={s.id} snap={currentRun?.snapshot ?? null} notCheckable={notCheckable} candidates={candidates} saved={(s.publicAssessment ?? null) as unknown as PublicAssessment | null} readonly={readonly} />

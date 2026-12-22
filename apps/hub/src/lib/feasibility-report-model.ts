@@ -122,6 +122,19 @@ export function issueBlockers(input: {
   return out;
 }
 
+/**
+ * Whether a draft says what an issued version already says (the version number and issue time aside):
+ * issuing it again would give the customer the same report.
+ */
+export function sameReport(a: PublicFeasibility, b: PublicFeasibility | null | undefined): boolean {
+  if (!b) return false;
+  // Stored reports come back from Postgres jsonb with its own key order (and undefined fields gone): compare canonically.
+  const canon = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(canon) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)).map(([k, x]) => [k, canon(x)])) : v;
+  const body = (r: PublicFeasibility) => JSON.stringify(canon({ ...r, version: 0, issuedAt: "" }));
+  return body(a) === body(b);
+}
+
 export function buildPublicReport(input: ReportInput, meta: { version: number; issuedAt: string }): PublicFeasibility {
   const snap = input.snapshot;
   const mx = coverageMatrix(input.items, input.candidates.map((c, i) => ({ id: String(i), title: c.title, data: c.data })), input.countries, input.biomarkerWords);

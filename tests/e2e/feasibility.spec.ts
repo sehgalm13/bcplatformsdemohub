@@ -237,6 +237,9 @@ test.describe("feasibility workflow", () => {
 
     // Points added by hand: one about the whole study (asked of the customer), one on an item that the team settles
     const addPoint = page.getByTestId("fz-add-point");
+    // Folded to one line until opened
+    await expect(addPoint.getByTestId("fz-point-text")).toBeHidden();
+    await addPoint.getByTestId("fz-add-point-open").click();
     await addPoint.getByTestId("fz-point-text").fill("Should patients treated in a clinical trial be left out?");
     await addPoint.getByTestId("fz-point-add").click();
     await expect(page.getByTestId("fz-msg")).toContainText("is in the questions for the customer");
@@ -455,8 +458,12 @@ test.describe("feasibility workflow", () => {
     await page.goto(`${base}?tab=public`);
     // The reading set the condition and countries; the period item gives the registries' start year
     await expect(page.getByTestId("fz-condition")).toHaveValue("lung cancer");
+    // An edit is used by Run without a separate save (here: the same condition, typed differently)
+    await page.getByTestId("fz-condition").fill("Lung cancer");
     await page.getByTestId("fz-run").click();
     await expect(page.getByTestId("fz-msg")).toHaveText("Public search done.");
+    await expect(page.getByTestId("fz-condition")).toHaveValue("Lung cancer");
+    await expect(page.getByTestId("fz-searched-with")).toContainText("Lung cancer");
     await expect(page.getByTestId("fz-searched-with")).toContainText("studies starting 2016 or later");
     await expect(page.getByTestId("fz-run-result")).toContainText("not eligible-patient counts");
     await expect(page.getByTestId("fz-record")).not.toHaveCount(0);
@@ -547,6 +554,9 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-issue")).toContainText("Ready to issue");
     await page.getByTestId("fz-issue-button").click();
     await expect(page.getByTestId("fz-msg")).toContainText("Report v1 issued");
+    // Nothing changed since v1: a second version is not offered
+    await expect(page.getByTestId("fz-unchanged")).toContainText("same report as v1");
+    await expect(page.getByTestId("fz-issue-button")).toBeDisabled();
     await page.getByRole("link", { name: "Customer version" }).click();
     await expect(page.getByTestId("fz-report-verdict")).toHaveText("Feasible to pursue: partner counts needed");
     await expect(page.getByTestId("fz-report")).toContainText("Public data only: no eligible-patient counts");
@@ -563,6 +573,10 @@ test.describe("feasibility workflow", () => {
     await page.goto(`${base}/report?v=1`);
     await expect(page.getByTestId("fz-report")).toContainText("counts need the partners");
     await expect(page.getByTestId("fz-report")).not.toContainText("Changed after issuing");
+    // ... and the change makes a new version possible
+    await page.goto(`${base}?tab=report`);
+    await expect(page.getByTestId("fz-issue")).toContainText("Ready to issue");
+    await expect(page.getByTestId("fz-issue-button")).toHaveText("Issue report v2");
 
     // Publish to the account page, create the private link, open it as the customer
     await page.goto(`${base}?tab=report`);

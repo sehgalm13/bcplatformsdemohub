@@ -55,7 +55,7 @@ export function AssessmentTab({
           From the public search of {snap.ranAt.slice(0, 10)}. <T>{"Declared sizes are shown per source and never added up: sources overlap."}</T>
         </p>
         <div className="table-scroll">
-          <table>
+          <table className="fz-landscape">
             <thead>
               <tr>
                 <th scope="col">Country</th>

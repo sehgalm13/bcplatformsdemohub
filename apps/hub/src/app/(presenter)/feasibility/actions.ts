@@ -14,7 +14,7 @@ import { FIT_ITEMS, FIT_RATINGS, candidateFromInstitution, candidateFromRecord, 
 import { runPublicSearch } from "@/lib/feasibility-public";
 import { draftReports } from "@/lib/feasibility-report";
 import { codeKey } from "@/lib/feasibility-settle-model";
-import { customerStrings } from "@/lib/feasibility-report-model";
+import { customerStrings, sameReport, type PublicFeasibility } from "@/lib/feasibility-report-model";
 import { lintCustomerText, lintPublicAssessment, parseNextSteps } from "@/lib/feasibility-text";
 import { ProtocolAiError, aiConfigured, citeSections, explainCodes, readProtocol, suggestSettle } from "@/lib/protocol-ai";
 import { ExtractError, JOB_STALE_MS, extractConfigured, extractPdf } from "@/lib/protocol-extract";
@@ -372,11 +372,13 @@ export async function decideProposal(f: FormData) {
     await logStudy(id, by, "accepted a proposed item", key);
   } else if (decision === "drop") {
     const s = await db.feasibilityStudy.findUniqueOrThrow({ where: { id }, select: { reading: true } });
-    const reading = s.reading as unknown as StoredReading;
-    const p = reading.proposals.find((x) => x.key === key);
-    if (p && p.status === "pending") p.status = "dropped";
+    // A reading replaced or removed in another tab: nothing to drop (a stale form, not an error page).
+    const reading = s.reading as unknown as StoredReading | null;
+    const p = reading?.proposals.find((x) => x.key === key);
+    if (!reading || !p || p.status !== "pending") redirect(`${back(id, "protocol", msg("That proposal was already settled."))}#proposals`);
+    p.status = "dropped";
     await db.feasibilityStudy.update({ where: { id }, data: { reading: reading as object } });
-    await logStudy(id, by, "dropped a proposed item", p?.wording ?? key);
+    await logStudy(id, by, "dropped a proposed item", p.wording);
   }
   revalidatePath(`/feasibility/${id}`);
   redirect(`${back(id, "protocol")}#proposals`);
@@ -403,7 +405,7 @@ function itemFields(f: FormData) {
   return values;
 }
 
-const VIEWS = ["settle", "look", "codes", "questions"] as const;
+const VIEWS = ["clear", "settle", "look", "codes", "questions"] as const;
 /** The Criteria page with its view kept (`view=settle` etc.). */
 const criteria = (id: string, view: string, q: string) => back(id, "criteria", `${(VIEWS as readonly string[]).includes(view) ? `view=${view}&` : ""}${q}`);
 
@@ -510,7 +512,7 @@ export async function deleteItem(f: FormData) {
     await logStudy(id, by, "item removed", it.wording);
   }
   revalidatePath(`/feasibility/${id}`);
-  redirect(back(id, "criteria", msg("Item removed.")));
+  redirect(criteria(id, str(f, "view"), msg(it ? `Item removed: ${it.wording}` : "That item was already removed.")));
 }
 
 /** Move an item one place up or down (the order is also the attrition order). */
@@ -532,16 +534,24 @@ export async function moveItem(f: FormData) {
     await logStudy(id, by, "item moved", dir < 0 ? "up" : "down");
   }
   revalidatePath(`/feasibility/${id}`);
-  redirect(`${back(id, "criteria")}#item-${str(f, "itemId")}`);
+  redirect(`${criteria(id, str(f, "view"), "")}#item-${str(f, "itemId")}`);
+}
+
+/** The condition and countries of the public search, saved (and logged) only when they changed. */
+async function storeScope(id: string, by: string, f: FormData) {
+  const condition = str(f, "condition").slice(0, 120);
+  const countries = f.getAll("countries").map(String).filter((c) => ALL_COUNTRIES.includes(c));
+  const now = await db.feasibilityStudy.findUniqueOrThrow({ where: { id }, select: { condition: true, countries: true } });
+  if (now.condition === condition && now.countries.join() === countries.join()) return;
+  await db.feasibilityStudy.update({ where: { id }, data: { condition, countries } });
+  await logStudy(id, by, "search scope saved", `${condition}; ${countries.join(", ")}`);
 }
 
 export async function saveSearchScope(f: FormData) {
   const by = await requirePresenter();
   const id = str(f, "id");
   await editable(id);
-  const countries = f.getAll("countries").map(String).filter((c) => ALL_COUNTRIES.includes(c));
-  await db.feasibilityStudy.update({ where: { id }, data: { condition: str(f, "condition").slice(0, 120), countries } });
-  await logStudy(id, by, "search scope saved", `${str(f, "condition")}; ${countries.join(", ")}`);
+  await storeScope(id, by, f);
   revalidatePath(`/feasibility/${id}`);
   redirect(back(id, str(f, "tab") || "criteria", msg("Saved.")));
 }
@@ -553,6 +563,8 @@ export async function runPublic(f: FormData) {
   const by = await requirePresenter();
   const id = str(f, "id");
   await editable(id);
+  // The condition and countries as typed in the same form are saved first, so the run uses what is shown.
+  if (f.has("condition")) await storeScope(id, by, f);
   const s = await db.feasibilityStudy.findUniqueOrThrow({ where: { id }, select: { condition: true, countries: true, items: { where: { kind: "period" }, select: { values: true, wording: true } } } });
   if (s.condition.trim().length < 3) redirect(back(id, "public", err("Set the condition first (3 characters or more).")));
   const period = s.items.find((i) => (i.values as { from?: string }).from);
@@ -823,11 +835,12 @@ export async function issueReport(f: FormData) {
   const by = await requirePresenter();
   const id = str(f, "id");
   await editable(id);
-  const last = await db.feasibilityReport.findFirst({ where: { studyId: id }, orderBy: { version: "desc" }, select: { version: true } });
+  const last = await db.feasibilityReport.findFirst({ where: { studyId: id }, orderBy: { version: "desc" }, select: { version: true, customer: true } });
   const version = (last?.version ?? 0) + 1;
   const d = await draftReports(id, version, new Date().toISOString());
   if (!d) redirect("/feasibility");
   if (d.blockers.length) redirect(back(id, "report", err(`Not issued: ${d.blockers[0]}`)));
+  if (last && sameReport(d.customer, last.customer as unknown as PublicFeasibility)) redirect(back(id, "report", err(`Not issued: nothing has changed since v${last.version}, so the customer would get the same report.`)));
   const issues = await lintCustomerText(customerStrings(d.customer), d.l.study.accountId);
   if (issues.length) redirect(back(id, "report", err(`Not issued: ${issues.slice(0, 3).join(" · ")}`)));
   await db.feasibilityReport.create({ data: { studyId: id, version, kind: d.customer.kind, customer: d.customer as object, internal: d.internal as object, issuedBy: by } });
@@ -1072,16 +1085,18 @@ export async function addPoint(f: FormData) {
   const point = str(f, "point").slice(0, POINT_MAX);
   const askedOf = asAskedOf(str(f, "askedOf"));
   const here = (q: string) => `${criteria(id, "settle", q)}#add-point`;
-  if (point.length < 3) redirect(here(err("Write the point to settle (3 characters or more).")));
-  if (!target) redirect(here(err("Choose what the point is about: the whole study or one item.")));
+  // A refused point reopens the form (folded otherwise) on what it was about; the text is kept by KeepDraft.
+  const refused = (m: string) => here(`point=${encodeURIComponent(target || "study")}&${err(m)}`);
+  if (point.length < 3) redirect(refused("Write the point to settle (3 characters or more)."));
+  if (!target) redirect(refused("Choose what the point is about: the whole study or one item."));
   if (target === "study") {
     const last = await db.feasibilityQuestion.findFirst({ where: { studyId: id }, orderBy: { order: "desc" }, select: { order: true } });
     await db.feasibilityQuestion.create({ data: { studyId: id, order: (last?.order ?? 0) + 1, question: point, askedOf, createdBy: by } });
     await logStudy(id, by, "point added", `About the study as a whole (${who(askedOf)}): ${point}`);
   } else {
     const it = await db.feasibilityItem.findFirst({ where: { id: target, studyId: id } });
-    if (!it) redirect(here(err("That item no longer exists.")));
-    if (it.decision.trim()) redirect(here(err(`"${it.wording}" already has an open point: ${it.decision}. Settle it first, or add this one to the whole study.`)));
+    if (!it) redirect(refused("That item no longer exists."));
+    if (it.decision.trim()) redirect(refused(`"${it.wording}" already has an open point: ${it.decision}. Settle it first, or add this one to the whole study.`));
     await db.feasibilityItem.update({ where: { id: it.id }, data: { decision: point, decisionFor: askedOf } });
     await logStudy(id, by, "point added", `${it.wording} (${who(askedOf)}): ${point}`);
   }

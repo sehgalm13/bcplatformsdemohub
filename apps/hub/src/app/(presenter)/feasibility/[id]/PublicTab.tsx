@@ -31,7 +31,7 @@ export function PublicTab({
       </p>
       <section className="card" data-testid="fz-scope">
         <h2>What to search</h2>
-        <form action={saveSearchScope} className="fz-form">
+        <form action={runPublic} className="fz-form">
           <input type="hidden" name="id" value={study.id} />
           <input type="hidden" name="tab" value="public" />
           <label>
@@ -56,20 +56,19 @@ export function PublicTab({
             ))}
           </details>
           {!readonly && (
-            <div>
-              <button type="submit" className="secondary">
-                Save
-              </button>
-            </div>
+            <>
+              <div className="fz-inline fz-run">
+                <BusyButton label={runs.length ? "Run the public search again" : "Run the public search"} busyLabel="Searching every registry and catalogue…" hint="This can take a minute or more." testid="fz-run" />
+                <button type="submit" formAction={saveSearchScope} className="secondary" data-testid="fz-scope-save">
+                  Save without searching
+                </button>
+              </div>
+              <p className="small muted">
+                The search uses the condition and countries above (saved with it): the trial registries (ClinicalTrials.gov, EU CTIS, ISRCTN, DRKS) and every real-world data source in Site Intelligence. Each run is kept as a dated copy.
+              </p>
+            </>
           )}
         </form>
-        {!readonly && (
-          <form action={runPublic} className="fz-inline fz-run">
-            <input type="hidden" name="id" value={study.id} />
-            <BusyButton label={runs.length ? "Run the public search again" : "Run the public search"} busyLabel="Searching every registry and catalogue…" hint="This can take a minute or more." testid="fz-run" />
-            <span className="small muted">Trial registries (ClinicalTrials.gov, EU CTIS, ISRCTN, DRKS) and every real-world data source in Site Intelligence. Each run is kept as a dated copy.</span>
-          </form>
-        )}
       </section>
 
       {snap && current && (
@@ -122,7 +121,7 @@ export function PublicTab({
               </div>
               {strong.length ? (
                 <div className="table-scroll">
-                  <table data-testid="fz-records">
+                  <table className="fz-records" data-testid="fz-records">
                     <thead>
                       <tr>
                         <th scope="col">Keep</th>
@@ -177,7 +176,7 @@ export function PublicTab({
               </h2>
               {snap.registries.institutions.length ? (
                 <div className="table-scroll">
-                  <table data-testid="fz-institutions">
+                  <table className="fz-insts" data-testid="fz-institutions">
                     <thead>
                       <tr>
                         <th scope="col">Keep</th>

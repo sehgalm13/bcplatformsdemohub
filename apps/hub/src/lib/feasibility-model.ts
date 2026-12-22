@@ -242,7 +242,8 @@ export function coverageCell(facet: Facet | null, meta: RecordMeta, ctx: { count
       const to = ctx.item?.values.to ? year(ctx.item.values.to) : NaN;
       // Ends before the study period starts, or starts after it ends: no overlap.
       if ((Number.isFinite(from) && year(meta.periodTo) < from) || (Number.isFinite(to) && year(meta.periodFrom) > to)) return { state: "declared-no", text: `${span} (outside the study period)` };
-      if (Number.isFinite(from) && year(meta.periodFrom) > from) return { state: "declared", text: `${span} (covers part of the period)` };
+      // Starts after the study period starts, or ends before it ends: only part of it.
+      if ((Number.isFinite(from) && year(meta.periodFrom) > from) || (Number.isFinite(to) && year(meta.periodTo) < to)) return { state: "declared", text: `${span} (covers part of the period)` };
       return { state: "declared", text: span };
     }
     case "age": {

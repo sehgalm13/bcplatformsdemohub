@@ -3,6 +3,7 @@ import { feasibilityGuidance, type LoadedStudy } from "@/lib/feasibility";
 import { codeHelpFor, itemGaps, needFixes, playbookFor, type CodeHelp, type Gap, type GapField } from "@/lib/feasibility-guidance-model";
 import { attentionSummary, attentionText, customerQuestions, inView, itemAttention, mainFields, nextToSettle, teamPoints, type Attention, type FormField } from "@/lib/feasibility-settle-model";
 import { CodeEditor, type EditorCode } from "@/components/feasibility/CodeEditor";
+import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
 import { KeepDraft } from "@/components/feasibility/KeepDraft";
 import { QuestionsActions } from "@/components/feasibility/QuestionsActions";
 import { emlDraft } from "@/lib/leave-behind-email";
@@ -31,7 +32,7 @@ function AskedOfChoice({ name = "askedOf", value = "customer", disabled, testId 
       <legend className="small">Who settles it</legend>
       {(["customer", "team"] as const).map((a) => (
         <label key={a} className="fz-check small">
-          <input type="radio" name={name} value={a} defaultChecked={value === a} disabled={disabled} data-testid={testId ? `${testId}-${a}` : undefined} /> {ASKED[a].label}{" "}
+          <input type="radio" name={name} value={a} defaultChecked={value === a} disabled={disabled} data-testid={testId ? `${testId}-${a}` : undefined} /> <span className="fz-asked-label">{ASKED[a].label}</span>{" "}
           <span className="muted">({ASKED[a].hint})</span>
         </label>
       ))}
@@ -257,11 +258,13 @@ function ItemStatus({ a }: { a: Attention }) {
 }
 
 /** Attention labels in the item's head: what it still needs, in plain words. */
-function AttentionTags({ a, decision, codesHref }: { a: Attention; decision: string; codesHref?: string }) {
-  if (!a.reasons.length) return null;
+function AttentionTags({ a, decision, codesHref, gapsShown }: { a: Attention; decision: string; codesHref?: string; gapsShown?: boolean }) {
+  // "To complete: …" repeats the "Still to fill" placeholders when they are shown on the item.
+  const labels = gapsShown ? a.labels.filter((t) => !t.startsWith("To complete")) : a.labels;
+  if (!labels.length) return null;
   return (
     <span className="fz-att-tags">
-      {a.labels.map((t) => (
+      {labels.map((t) => (
         codesHref && t.includes("AI-suggested") ? (
           <a key={t} className="fz-att" href={codesHref} title="Check them in the list of AI-suggested codes">
             {t}
@@ -486,16 +489,17 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, focus,
                     <form action={deleteItem} className="fz-delete">
                       <input type="hidden" name="id" value={s.id} />
                       <input type="hidden" name="itemId" value={it.id} />
-                      <button type="submit" className="secondary">
+                      {view && <input type="hidden" name="view" value={view} />}
+                      <ConfirmButton className="secondary" confirm={`Remove "${it.wording}" from the criteria?`}>
                         Remove this item
-                      </button>
+                      </ConfirmButton>
                     </form>
                   );
                   return (
                     <li key={it.id} id={`item-${it.id}`} className={`fz-item ${open ? "fz-item-open" : "fz-item-compact"}`} data-testid="fz-item" data-needs={needs ? "1" : "0"}>
                       <div className="fz-item-main">
                         <p className="fz-item-wording">
-                          <strong>{it.wording}</strong> <AttentionTags a={att} decision={it.decision} codesHref={readonly ? undefined : viewHref("codes")} />
+                          <strong>{it.wording}</strong> <AttentionTags a={att} decision={it.decision} codesHref={readonly ? undefined : viewHref("codes")} gapsShown={!readonly && gaps.length > 0} />
                           {it.decision.trim() && (
                             <span className={`fz-who fz-who-${it.decisionFor ?? "customer"}`} data-testid="fz-item-who" title={ASKED[it.decisionFor ?? "customer"].hint}>
                               {ASKED[it.decisionFor ?? "customer"].tag}
@@ -821,9 +825,9 @@ function StudyPoints({ studyId, points, readonly, view }: { studyId: string; poi
                           <button type="submit" data-testid="fz-point-save">
                             Save
                           </button>
-                          <button type="submit" name="op" value="delete" className="secondary" formNoValidate data-testid="fz-point-delete">
+                          <ConfirmButton name="op" value="delete" className="secondary" formNoValidate testid="fz-point-delete" confirm={`Delete the point "${p.question}"?`}>
                             Delete this point
-                          </button>
+                          </ConfirmButton>
                         </div>
                         <KeepDraft formId={formId} />
                       </form>
@@ -862,12 +866,15 @@ function StudyPoints({ studyId, points, readonly, view }: { studyId: string; poi
 function AddPoint({ studyId, items, preselect, view }: { studyId: string; items: StudyItem[]; preselect?: string; view: CriteriaView }) {
   const free = items.filter((it) => !it.decision.trim());
   const chosen = preselect && free.some((it) => it.id === preselect) ? preselect : "study";
+  // Folded to one line until asked for ("+ point to settle" on an item, or a refused save, open it).
   return (
-    <section className="card" id="add-point" data-testid="fz-add-point">
-      <h2>Add a point to settle</h2>
+    <details className="card fz-add-point" id="add-point" data-testid="fz-add-point" open={!!preselect}>
+      <summary data-testid="fz-add-point-open">
+        <span className="fz-add-point-title">+ Add a point to settle</span>{" "}
+        <span className="small muted">something the protocol leaves open that the reading did not raise</span>
+      </summary>
       <p className="small muted">
-        Something the protocol leaves open that the reading did not raise. It blocks the criteria until it is settled. Asked of the customer, it goes into the questions for the customer and
-        their email; settled by us, it never does.
+        It blocks the criteria until it is settled. Asked of the customer, it goes into the questions for the customer and their email; settled by us, it never does.
       </p>
       <form action={addPoint} className="fz-form" id="fz-add-point-form">
         <input type="hidden" name="id" value={studyId} />
@@ -905,6 +912,6 @@ function AddPoint({ studyId, items, preselect, view }: { studyId: string; items:
         <KeepDraft formId="fz-add-point-form" />
       </form>
       {items.length > free.length && <p className="small muted">Items that already have an open point are not listed: settle that point first, or add this one to the whole study.</p>}
-    </section>
+    </details>
   );
 }

@@ -1,3 +1,4 @@
+import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
 import Link from "next/link";
 import type { StudyItem } from "@/lib/feasibility-model";
 import { T } from "@/components/feasibility/Term";
@@ -180,9 +181,9 @@ export function CandidatesTab({
               <form action={removeCandidate} className="fz-delete">
                 <input type="hidden" name="id" value={studyId} />
                 <input type="hidden" name="candidateId" value={c.id} />
-                <button type="submit" className="secondary">
+                <ConfirmButton className="secondary" confirm={`Remove "${c.name}" from the candidates? Its ratings and notes are removed with it.`}>
                   Remove from candidates
-                </button>
+                </ConfirmButton>
               </form>
             )}
             <p className="small muted">Source: {c.data.sourceLine}</p>

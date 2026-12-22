@@ -280,6 +280,16 @@ export const FIT_HELP: Record<FitItemId, string> = {
 export const NO_META_HINT = "An institution, not a described data source: rate from what the team knows.";
 
 /** A hint per fit item from the source's metadata: a suggested rating and why. Unknown when the metadata is silent. */
+/** Data period and updates: from the study period's coverage cell when the criteria have a period. */
+function currencyHint(m: PublicMeta, period: Cell | undefined): { rating: FitRating; why: string } {
+  if (!m.periodFrom && !m.periodTo) return { rating: "unknown", why: "Period not stated." };
+  const span = `${m.periodFrom?.slice(0, 4) ?? "?"}–${m.periodTo?.slice(0, 4) ?? "ongoing"}`;
+  if (!period) return { rating: "unknown", why: `Data period ${span}; the criteria have no study period to compare.` };
+  if (period.state === "declared-no") return { rating: "no", why: `Data period ${span}: outside the study period.` };
+  if (/part of the period/.test(period.text)) return { rating: "partly", why: `Data period ${span}: covers part of the study period.` };
+  return { rating: "yes", why: `Data period ${span} covers the study period; check that it is still updated.` };
+}
+
 export function fitHints(data: CandidateData, matrix: { columns: MatrixColumn[] }, countries: string[]): Record<FitItemId, { rating: FitRating; why: string }> {
   const m = data.meta;
   const unknown = (why: string) => ({ rating: "unknown" as const, why });
@@ -304,7 +314,7 @@ export function fitHints(data: CandidateData, matrix: { columns: MatrixColumn[] 
           : { rating: declared ? "partly" : "unknown", why: `${declared} of ${itemCells.length} checkable criteria declared; the rest not stated.` },
     size: m.size ? unknown(`Declared: ${m.size} (the whole source, not the eligible patients).`) : unknown("Size not stated."),
     dataModel: m.dataModel ? { rating: /omop/i.test(m.dataModel) ? "yes" : "partly", why: m.dataModel } : unknown("Data model not stated."),
-    currency: m.periodFrom || m.periodTo ? unknown(`Data period ${m.periodFrom?.slice(0, 4) ?? "?"}–${m.periodTo?.slice(0, 4) ?? "ongoing"}.`) : unknown("Period not stated."),
+    currency: currencyHint(m, cells.find((c) => c.col.facet === "period")?.cell),
     provenance: data.holder ? { rating: "yes", why: `Holder: ${data.holder}.` } : unknown("No holder named."),
   };
 }

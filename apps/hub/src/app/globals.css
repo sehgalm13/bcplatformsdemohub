@@ -2631,3 +2631,21 @@ a.fz-att { text-decoration: none; } a.fz-att:hover, a.fz-att:focus-visible { bac
 .fz-form .fz-asked label.fz-check, .fz-asked label.fz-check { display: inline-flex; align-items: baseline; gap: 6px; font-weight: 400; }
 .fz-asked input[type="radio"] { width: auto; margin: 0; flex: none; }
 #add-point .fz-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+
+/* Feasibility review (December 2026): tidier rows, folded "add a point", columns that keep their width */
+.fz-move { flex-direction: row; }
+.fz-add-point-link { opacity: 0; transition: opacity 0.15s; }
+@media (hover: none) { .fz-add-point-link { opacity: 1; } }
+.fz-item:hover .fz-add-point-link, .fz-item:focus-within .fz-add-point-link, .fz-add-point-link:focus-visible { opacity: 1; }
+.fz-asked-label { white-space: nowrap; }
+details.fz-add-point > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+details.fz-add-point > summary::-webkit-details-marker { display: none; }
+.fz-add-point-title { font-weight: 600; color: var(--bc-color-brand); }
+details.fz-add-point[open] > summary { margin-bottom: var(--bc-space-2); }
+details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
+.fz-nowrap { white-space: nowrap; }
+.fz-studies td:first-child { min-width: 14rem; }
+.fz-records td:nth-child(3), .fz-records th:nth-child(3) { min-width: 16rem; }
+.fz-landscape th:nth-child(5), .fz-landscape td:nth-child(5) { min-width: 14rem; }
+.fz-mark-item { background: color-mix(in srgb, var(--bc-color-brand) 18%, transparent); }
+.fz-open-check a, .fz-open-block a { white-space: nowrap; }
