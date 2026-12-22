@@ -67,21 +67,32 @@ export interface SnapStudy {
 }
 
 /** Studies listed per institution in a snapshot (the counts stay complete). */
-/** How many weaker data-source matches the public search step lists (and "Keep all" keeps). */
+/** How many weaker data-source matches the public search step lists (each with its tick box). */
 export const WEAK_LISTED = 200;
-export type KeepAll = "rec" | "weak" | "inst";
+
+/** A tick box's value ("rec:<record key>", "inst:<institution key>") as the candidate key it stands for. */
+export const candidateKeyOf = (pick: string) => (pick.startsWith("rec:") ? pick.slice(4) : pick);
+
+/** Every tick box the public search step shows for a run: data sources naming the condition, the weaker matches listed, institutions. */
+export function shownPicks(snap: PublicSnapshot): string[] {
+  return [
+    ...snap.rwd.records.filter((r) => r.strong).map((r) => `rec:${r.key}`),
+    ...snap.rwd.records.filter((r) => !r.strong).slice(0, WEAK_LISTED).map((r) => `rec:${r.key}`),
+    ...snap.registries.institutions.map((i) => `inst:${i.key}`),
+  ];
+}
 
 /**
- * The pick keys to keep: the rows ticked one by one plus every row of each group asked for with "Keep all"
- * ("rec" the data sources naming the condition, "weak" the weaker matches listed, "inst" the institutions).
- * Each key once, in page order after the ticked ones.
+ * Saving the selection: every row shown has a tick box, ticked when it is a candidate. Ticked rows not yet
+ * kept are added; kept rows of this run left unticked are removed. Candidates kept from other runs, not
+ * shown here, are never touched. Ticks for rows the run does not show are ignored.
  */
-export function keysToKeep(snap: PublicSnapshot, picks: string[], all: string[]): string[] {
-  const keys = new Set(picks);
-  if (all.includes("rec")) for (const r of snap.rwd.records.filter((x) => x.strong)) keys.add(`rec:${r.key}`);
-  if (all.includes("weak")) for (const r of snap.rwd.records.filter((x) => !x.strong).slice(0, WEAK_LISTED)) keys.add(`rec:${r.key}`);
-  if (all.includes("inst")) for (const i of snap.registries.institutions) keys.add(`inst:${i.key}`);
-  return [...keys];
+export function selectionChanges(shown: string[], ticked: string[], kept: Set<string>): { add: string[]; remove: string[] } {
+  const on = new Set(ticked);
+  return {
+    add: shown.filter((k) => on.has(k) && !kept.has(candidateKeyOf(k))),
+    remove: shown.filter((k) => !on.has(k) && kept.has(candidateKeyOf(k))),
+  };
 }
 
 export const SNAP_STUDIES_PER_SITE = 60;

@@ -1,5 +1,6 @@
 import { BusyButton } from "@/components/feasibility/BusyButton";
 import { SelectAll } from "@/components/feasibility/SelectAll";
+import { SelectionBar } from "@/components/feasibility/SelectionBar";
 import { T } from "@/components/feasibility/Term";
 import { SNAP_STUDIES_PER_SITE, WEAK_LISTED, changeCount, rorUrl, runChanges, studiesFor, type PublicSnapshot, type SnapInstitution, type SnapStudy, type StudyFilter } from "@/lib/feasibility-public-model";
 import { COUNTRY_GROUPS } from "@/lib/site-intel-model";
@@ -62,6 +63,16 @@ function StudyCount({ id, n, inst, index, filter, recentFrom }: { id: string; n:
         </ul>
       </div>
     </>
+  );
+}
+
+/** A row's tick box: ticked when the row is a candidate; untick and save to remove it. */
+function PickBox({ value, kept, name, readonly }: { value: string; kept: boolean; name: string; readonly: boolean }) {
+  return (
+    <label className={`fz-pick${kept ? " fz-pick-on" : ""}`}>
+      <input type="checkbox" name="pick" value={value} defaultChecked={kept} aria-label={`Candidate: ${name}`} disabled={readonly} />
+      {kept && <span className="fz-kept">Candidate</span>}
+    </label>
   );
 }
 
@@ -174,26 +185,14 @@ export function PublicTab({
                 <h2>
                   Data sources naming the condition <span className="muted small">{strong.length}</span>
                 </h2>
-                {!readonly && (
-                  <span className="fz-keepall">
-                    {strong.some((r) => !candidateKeys.has(r.key)) && (
-                      <button type="submit" name="all" value="rec" className="secondary" data-testid="fz-keep-all-records">
-                        Keep all {strong.filter((r) => !candidateKeys.has(r.key)).length} not yet kept
-                      </button>
-                    )}
-                    <button type="submit" data-testid="fz-keep">
-                      Keep the ticked ones as candidates
-                    </button>
-                  </span>
-                )}
               </div>
               {strong.length ? (
                 <div className="table-scroll">
-                  <table className="fz-records" data-testid="fz-records" data-pick-group>
+                  <table className="fz-records" data-testid="fz-records" data-pick-group="rec">
                     <thead>
                       <tr>
                         <th scope="col">
-                          Keep {!readonly && <SelectAll label="Tick all data sources naming the condition" testId="fz-records-all" open={strong.filter((r) => !candidateKeys.has(r.key)).length} />}
+                          Candidate {!readonly && <SelectAll label="Tick all data sources naming the condition" testId="fz-records-all" group="rec" allOn={strong.every((r) => candidateKeys.has(r.key))} />}
                         </th>
                         <th scope="col">Source</th>
                         <th scope="col">Data source</th>
@@ -208,7 +207,9 @@ export function PublicTab({
                     <tbody>
                       {strong.map((r) => (
                         <tr key={r.key} data-testid="fz-record">
-                          <td>{candidateKeys.has(r.key) ? <span className="fz-kept">Candidate</span> : <input type="checkbox" name="pick" value={`rec:${r.key}`} aria-label={`Keep ${r.title}`} disabled={readonly} />}</td>
+                          <td>
+                            <PickBox value={`rec:${r.key}`} kept={candidateKeys.has(r.key)} name={r.title} readonly={readonly} />
+                          </td>
                           <td className="small">{r.sourceLabel}</td>
                           <td>{r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.title}</a> : r.title}</td>
                           <td className="small">{r.holder || "–"}</td>
@@ -226,23 +227,13 @@ export function PublicTab({
                 <p className="muted">No data source names the condition in the chosen countries.</p>
               )}
               {weak.length > 0 && (
-                <details className="fz-weak" data-pick-group>
+                <details className="fz-weak" data-pick-group="weak">
                   <summary className="small">{weak.length} weaker matches (description only, general sources, broad registries or collections)</summary>
-                  {!readonly && (
-                    <p className="fz-keepall small">
-                      <SelectAll label="Tick all weaker matches listed" testId="fz-weak-all" open={weakListed.filter((r) => !candidateKeys.has(r.key)).length} />
-                      {weakListed.some((r) => !candidateKeys.has(r.key)) && (
-                        <button type="submit" name="all" value="weak" className="secondary small" data-testid="fz-keep-all-weak">
-                          Keep all {weakListed.filter((r) => !candidateKeys.has(r.key)).length} not yet kept
-                        </button>
-                      )}
-                      {weak.length > WEAK_LISTED && <span className="muted">The first {WEAK_LISTED} are listed.</span>}
-                    </p>
-                  )}
+                  {weak.length > WEAK_LISTED && <p className="small muted">The first {WEAK_LISTED} are listed.</p>}
                   <ul className="small">
                     {weakListed.map((r) => (
                       <li key={r.key}>
-                        {!candidateKeys.has(r.key) && <input type="checkbox" name="pick" value={`rec:${r.key}`} aria-label={`Keep ${r.title}`} disabled={readonly} />} {r.sourceLabel}:{" "}
+                        <PickBox value={`rec:${r.key}`} kept={candidateKeys.has(r.key)} name={r.title} readonly={readonly} /> {r.sourceLabel}:{" "}
                         {r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.title}</a> : r.title} <span className="muted">({r.matchLabel}{r.size ? `, ${r.size}` : ""})</span>
                       </li>
                     ))}
@@ -267,11 +258,11 @@ export function PublicTab({
               )}
               {snap.registries.institutions.length ? (
                 <div className="table-scroll">
-                  <table className="fz-insts" data-testid="fz-institutions" data-pick-group>
+                  <table className="fz-insts" data-testid="fz-institutions" data-pick-group="inst">
                     <thead>
                       <tr>
                         <th scope="col">
-                          Keep {!readonly && <SelectAll label="Tick all institutions" testId="fz-institutions-all" open={snap.registries.institutions.filter((i) => !candidateKeys.has(`inst:${i.key}`)).length} />}
+                          Candidate {!readonly && <SelectAll label="Tick all institutions" testId="fz-institutions-all" group="inst" allOn={snap.registries.institutions.every((i) => candidateKeys.has(`inst:${i.key}`))} />}
                         </th>
                         <th scope="col">Institution</th>
                         <th scope="col">Place</th>
@@ -286,7 +277,9 @@ export function PublicTab({
                     <tbody>
                       {snap.registries.institutions.map((i, row) => (
                         <tr key={i.key}>
-                          <td>{candidateKeys.has(`inst:${i.key}`) ? <span className="fz-kept">Candidate</span> : <input type="checkbox" name="pick" value={`inst:${i.key}`} aria-label={`Keep ${i.name}`} disabled={readonly} />}</td>
+                          <td>
+                            <PickBox value={`inst:${i.key}`} kept={candidateKeys.has(`inst:${i.key}`)} name={i.name} readonly={readonly} />
+                          </td>
                           <td>{i.ror ? <a href={rorUrl(i.ror)} target="_blank" rel="noreferrer" title="Open this institution in the Research Organization Registry (ROR)">{i.name}</a> : i.name}</td>
                           <td className="small">{[i.city, i.country].filter(Boolean).join(", ")}</td>
                           <td>
@@ -319,18 +312,17 @@ export function PublicTab({
               ) : (
                 <p className="muted">No institutions found in the trial registries.</p>
               )}
-              {!readonly && (
-                <p className="fz-keepall">
-                  <button type="submit">Keep the ticked ones as candidates</button>
-                  {snap.registries.institutions.some((i) => !candidateKeys.has(`inst:${i.key}`)) && (
-                    <button type="submit" name="all" value="inst" className="secondary" data-testid="fz-keep-all-institutions">
-                      Keep all {snap.registries.institutions.filter((i) => !candidateKeys.has(`inst:${i.key}`)).length} institutions not yet kept
-                    </button>
-                  )}
-                  <span className="small muted">Tick boxes, or the &quot;All&quot; box in the table&apos;s header, then keep them; already kept rows show &quot;Candidate&quot;.</span>
-                </p>
-              )}
             </section>
+            {!readonly && (
+              <SelectionBar
+                testId="fz-selbar"
+                groups={[
+                  { id: "rec", label: "Naming the condition" },
+                  { id: "weak", label: "Weaker matches" },
+                  { id: "inst", label: "Institutions" },
+                ]}
+              />
+            )}
           </form>
 
           <section className="card small" data-testid="fz-source-lines">

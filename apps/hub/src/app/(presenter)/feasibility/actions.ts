@@ -10,7 +10,7 @@ import { feasibilityGuidance, feasibilityTerms, loadStudy, logStudy, storedCodes
 import { checkSuggestion, type PlaybookItem } from "@/lib/feasibility-guidance-model";
 import { STUDY_TYPES, asAskedOf, nextStepsFromRows, parseCodeLines, type StudyType } from "@/lib/feasibility-model";
 import { freezeItems, packMetrics, parseCountCell, parsePasted, type Metric } from "@/lib/feasibility-partner-model";
-import { FIT_ITEMS, FIT_RATINGS, candidateFromInstitution, candidateFromRecord, keysToKeep, type PublicSnapshot } from "@/lib/feasibility-public-model";
+import { FIT_ITEMS, FIT_RATINGS, candidateFromInstitution, candidateFromRecord, candidateKeyOf, selectionChanges, shownPicks, type PublicSnapshot } from "@/lib/feasibility-public-model";
 import { runPublicSearch } from "@/lib/feasibility-public";
 import { draftReports } from "@/lib/feasibility-report";
 import { codeKey, customerQuestions, parseView, questionKey, type QuestionsSent } from "@/lib/feasibility-settle-model";
@@ -657,6 +657,10 @@ export async function runPublic(f: FormData) {
   redirect(`${back(id, "public", `run=${run.id}&${msg(named || inst ? `${found} Tick the ones worth approaching below, then keep them as candidates.` : `${found} Check the condition's spelling or widen the countries.`)}`)}#fz-results`);
 }
 
+/**
+ * The public search step's selection: every row has a tick box, ticked when it is a candidate.
+ * Saving adds the ticked rows not yet kept and removes this run's kept rows left unticked.
+ */
 export async function keepCandidates(f: FormData) {
   const by = await requirePresenter();
   const id = str(f, "id");
@@ -664,18 +668,17 @@ export async function keepCandidates(f: FormData) {
   const run = await db.feasibilityPublicRun.findFirst({ where: { id: str(f, "runId"), studyId: id } });
   if (!run) redirect(back(id, "public", err("That search is no longer there: run it again.")));
   const snap = run.snapshot as unknown as PublicSnapshot;
-  const kept = new Set((await db.feasibilityCandidate.findMany({ where: { studyId: id }, select: { key: true } })).map((c) => c.key));
-  // "Keep all" adds every row of its group; rows already kept are left as they are.
-  const keys = keysToKeep(snap, f.getAll("pick").map(String), f.getAll("all").map(String)).filter((k) => !kept.has(k.startsWith("rec:") ? k.slice(4) : k));
-  if (!keys.length) redirect(back(id, "public", err(f.getAll("all").length ? "Every one of those is already a candidate." : "Tick at least one source or institution.")));
+  const kept = await db.feasibilityCandidate.findMany({ where: { studyId: id }, select: { id: true, key: true } });
+  const { add, remove } = selectionChanges(shownPicks(snap), f.getAll("pick").map(String), new Set(kept.map((c) => c.key)));
+  if (!add.length && !remove.length) redirect(back(id, "public", msg("Nothing changed: the ticked rows are already the candidates.")));
   // Written ten at a time: "All" can tick 150 institutions, and one by one that is slow on the free server.
   const writes: (() => Promise<unknown>)[] = [];
-  for (const k of keys) {
+  for (const k of add) {
     const rec = k.startsWith("rec:") ? snap.rwd.records.find((r) => r.key === k.slice(4)) : null;
     const inst = k.startsWith("inst:") ? snap.registries.institutions.find((i) => i.key === k.slice(5)) : null;
     if (!rec && !inst) continue;
     const data = rec ? candidateFromRecord(rec, snap.rwd.sourceLines) : candidateFromInstitution(inst!, snap.registries.sourceLines);
-    const key = rec ? rec.key : `inst:${inst!.key}`;
+    const key = candidateKeyOf(k);
     writes.push(() =>
       db.feasibilityCandidate.upsert({
         where: { studyId_key: { studyId: id, key } },
@@ -685,10 +688,13 @@ export async function keepCandidates(f: FormData) {
     );
   }
   for (let i = 0; i < writes.length; i += 10) await Promise.all(writes.slice(i, i + 10).map((w) => w()));
-  const n = writes.length;
-  await logStudy(id, by, "candidates kept", String(n));
+  const removeKeys = remove.map(candidateKeyOf);
+  if (removeKeys.length) await db.feasibilityCandidate.deleteMany({ where: { studyId: id, key: { in: removeKeys } } });
+  const total = kept.length + writes.length - removeKeys.length;
+  await logStudy(id, by, "candidates selected", `${writes.length} added, ${removeKeys.length} removed`);
   revalidatePath(`/feasibility/${id}`);
-  redirect(back(id, "candidates", msg(`${n} candidate${n === 1 ? "" : "s"} kept.`)));
+  const parts = [writes.length ? `${writes.length} added` : "", removeKeys.length ? `${removeKeys.length} removed` : ""].filter(Boolean).join(", ");
+  redirect(back(id, "candidates", msg(`Selection saved: ${parts}. ${total} candidate${total === 1 ? "" : "s"} in all.`)));
 }
 
 export async function removeCandidate(f: FormData) {

@@ -631,7 +631,7 @@ test.describe("feasibility workflow", () => {
     await recs.nth(1).check();
     await page.getByTestId("fz-institutions").locator('tbody input[name="pick"]').first().check();
     await page.getByTestId("fz-keep").click();
-    await expect(page.getByTestId("fz-msg")).toHaveText("3 candidates kept.");
+    await expect(page.getByTestId("fz-msg")).toHaveText("Selection saved: 3 added. 3 candidates in all.");
     await expect(page.getByTestId("fz-candidate")).toHaveCount(3);
     await expect(page.getByTestId("fz-matrix-row")).toHaveCount(2);
     await expect(page.getByTestId("fz-matrix")).toContainText("Not stated");
@@ -648,7 +648,10 @@ test.describe("feasibility workflow", () => {
 
     // Kept items are marked on the search page
     await page.getByTestId("fz-step-public").click();
-    await expect(page.getByTestId("fz-records").getByText("Candidate")).toHaveCount(2);
+    await expect(page.getByTestId("fz-records").locator(".fz-kept")).toHaveCount(2);
+    // Kept rows stay ticked; the bottom bar counts each list
+    await expect(page.getByTestId("fz-records").locator('tbody input[name="pick"]:checked')).toHaveCount(2);
+    await expect(page.getByTestId("fz-sel-inst")).toContainText("1 of");
 
     // Assessment: the landscape, the limits, and customer text checked for pricing
     await page.getByTestId("fz-step-assessment").click();
@@ -671,19 +674,26 @@ test.describe("feasibility workflow", () => {
     await page.getByTestId("fz-step-overview").click();
     await expect(page.getByTestId("fz-step-assessment")).toHaveAttribute("data-done", "1");
 
-    // "Keep all" keeps every row not yet kept in one click; with none left, the header says so
+    // The bar's "All" ticks every institution; saving adds only those not yet kept
     await page.getByTestId("fz-step-public").click();
-    await expect(page.getByTestId("fz-keep-all-institutions")).toBeVisible();
-    const instLeft = await page.getByTestId("fz-institutions").locator('tbody input[name="pick"]').count();
-    await page.getByTestId("fz-keep-all-institutions").click();
-    await expect(page.getByTestId("fz-msg")).toHaveText(`${instLeft} candidate${instLeft === 1 ? "" : "s"} kept.`);
+    await expect(page.getByTestId("fz-sel-inst")).toContainText("1 of");
+    const insts = page.getByTestId("fz-institutions").locator('tbody input[name="pick"]');
+    const nInst = await insts.count();
+    await page.getByTestId("fz-sel-inst-all").click();
+    await expect(page.getByTestId("fz-sel-inst")).toContainText(`${nInst} of ${nInst}`);
+    await expect(page.getByTestId("fz-institutions-all")).toBeChecked();
+    await expect(page.getByTestId("fz-sel-change")).toHaveText(`${nInst - 1} to add`);
+    await page.getByTestId("fz-keep").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText(`Selection saved: ${nInst - 1} added. ${nInst + 2} candidates in all.`);
+    // Unticking kept rows and saving removes them (asked once)
     await page.getByTestId("fz-step-public").click();
-    await expect(page.getByTestId("fz-institutions-all-none")).toHaveText("all kept");
-    await expect(page.getByTestId("fz-keep-all-institutions")).toHaveCount(0);
-    await page.getByTestId("fz-keep-all-records").click();
-    await expect(page.getByTestId("fz-msg")).toContainText("kept.");
-    await page.getByTestId("fz-step-public").click();
-    await expect(page.getByTestId("fz-records-all-none")).toHaveText("all kept");
+    await expect(page.getByTestId("fz-institutions-all")).toBeChecked();
+    await page.getByTestId("fz-sel-inst-none").click();
+    await expect(page.getByTestId("fz-sel-change")).toHaveText(`${nInst} to remove`);
+    page.once("dialog", (d) => d.accept());
+    await page.getByTestId("fz-keep").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText(`Selection saved: ${nInst} removed. 2 candidates in all.`);
+    await expect(page.getByTestId("fz-candidate")).toHaveCount(2);
   });
 
   test("report: issued versions are frozen, the customer version is an allowlist, and it goes on the private page", async ({ page, context }) => {

@@ -584,15 +584,23 @@ test("institution links: ROR ids stored as full addresses are not prefixed twice
   assert.equal(pm.fixLink("https://catalogues.ema.europa.eu/node/1"), "https://catalogues.ema.europa.eu/node/1");
 });
 
-test("keep all: every row of the groups asked for, ticked rows kept, each key once", async () => {
+test("candidate selection: ticked rows added, unticked kept rows removed, other runs' candidates untouched", async () => {
   const pm = await import("../src/lib/feasibility-public-model");
   const rec = (key: string, strong: boolean) => ({ key, strong }) as unknown as import("../src/lib/feasibility-public-model").PublicSnapshot["rwd"]["records"][number];
   const snap = {
-    rwd: { records: [rec("a", true), rec("b", false), rec("c", true)] },
+    rwd: { records: [rec("ema:a", true), rec("ema:b", false), rec("ema:c", true)] },
     registries: { institutions: [{ key: "x" }, { key: "y" }] },
   } as unknown as import("../src/lib/feasibility-public-model").PublicSnapshot;
-  assert.deepEqual(pm.keysToKeep(snap, ["rec:b"], []), ["rec:b"]);
-  assert.deepEqual(pm.keysToKeep(snap, ["inst:x"], ["inst"]), ["inst:x", "inst:y"]);
-  assert.deepEqual(pm.keysToKeep(snap, [], ["rec"]), ["rec:a", "rec:c"]);
-  assert.deepEqual(pm.keysToKeep(snap, [], ["weak", "rec"]), ["rec:a", "rec:c", "rec:b"]);
+  const shown = pm.shownPicks(snap);
+  assert.deepEqual(shown, ["rec:ema:a", "rec:ema:c", "rec:ema:b", "inst:x", "inst:y"]);
+  // kept: ema:a and inst:x from this run, ema:old from an earlier run (not shown)
+  const kept = new Set(["ema:a", "inst:x", "ema:old"]);
+  // all ticked: add the rest, remove nothing
+  assert.deepEqual(pm.selectionChanges(shown, shown, kept), { add: ["rec:ema:c", "rec:ema:b", "inst:y"], remove: [] });
+  // nothing ticked: remove only this run's kept rows
+  assert.deepEqual(pm.selectionChanges(shown, [], kept), { add: [], remove: ["rec:ema:a", "inst:x"] });
+  // unchanged ticks: no change; a tick for a row not shown is ignored
+  assert.deepEqual(pm.selectionChanges(shown, ["rec:ema:a", "inst:x", "rec:ema:zzz"], kept), { add: [], remove: [] });
+  assert.equal(pm.candidateKeyOf("rec:ema:a"), "ema:a");
+  assert.equal(pm.candidateKeyOf("inst:x"), "inst:x");
 });
