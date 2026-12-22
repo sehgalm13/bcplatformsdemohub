@@ -2774,3 +2774,12 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .fz-fix-fields label { display: grid; gap: 4px; font-size: 0.85rem; font-weight: 600; }
 .fz-fix-fields label .muted { font-weight: 400; }
 .fz-fix-or { margin: 4px 0 6px; font-weight: 600; }
+
+/* Feasibility: a count in the institutions table opens the studies behind it (native popover, top layer) */
+.fz-countbtn { all: unset; cursor: pointer; color: var(--bc-color-brand); text-decoration: underline; text-underline-offset: 2px; font-weight: 600; padding: 0 4px; border-radius: 4px; }
+.fz-countbtn:hover, .fz-countbtn:focus-visible { background: var(--bc-color-brand-50); outline: 2px solid var(--bc-color-brand); outline-offset: 1px; }
+.fz-studypop { width: min(720px, 92vw); max-height: min(70vh, 640px); overflow: auto; padding: 14px 18px; border: 1px solid var(--bc-color-border-soft); border-radius: var(--bc-radius-lg); box-shadow: var(--bc-shadow-lg); background: var(--bc-color-surface); color: inherit; font-weight: 400; text-align: left; }
+.fz-studypop::backdrop { background: color-mix(in srgb, var(--bc-color-brand-ink) 18%, transparent); }
+.fz-studypop-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.fz-studypop ul { margin: 8px 0 0; padding-left: 18px; }
+.fz-studypop li { margin: 6px 0; line-height: 1.45; }

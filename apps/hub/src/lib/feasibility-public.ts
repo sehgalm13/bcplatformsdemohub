@@ -1,11 +1,11 @@
 import "server-only";
 import { searchClaims } from "./claims";
 import { parseClaimsQuery } from "./claims-model";
-import { SNAP_INSTITUTIONS, type PublicSnapshot, type SnapCard, type SnapRecord } from "./feasibility-public-model";
+import { SNAP_INSTITUTIONS, SNAP_STUDIES_PER_SITE, type PublicSnapshot, type SnapCard, type SnapRecord, type SnapStudy } from "./feasibility-public-model";
 import { runOverview } from "./rwd-overview";
 import { overviewSummary, sourceDef, type OverviewRecord } from "./rwd-overview-model";
 import { runSiteSearch, sourceLines } from "./site-intel";
-import { REGISTRIES, REGISTRY_ORDER, type SiteQuery } from "./site-intel-model";
+import { REGISTRIES, REGISTRY_ORDER, openalexWorksUrl, shownTitle, studyLinks, type SiteQuery, type SiteStudy } from "./site-intel-model";
 
 /**
  * Version 1's public search: the trial registries (as Site Intelligence's registry mode) and every
@@ -40,12 +40,26 @@ export async function runPublicSearch(p: { condition: string; countries: string[
     searchClaims(parseClaimsQuery({ countries: p.countries })).catch(() => null),
   ]);
 
+  const studyIndex: Record<string, SnapStudy> = {};
+  const indexStudy = (st: SiteStudy) => {
+    studyIndex[st.key] ??= {
+      title: shownTitle(st),
+      observational: st.type === "OBSERVATIONAL",
+      type: [st.type === "OBSERVATIONAL" ? (st.patientRegistry ? "observational, registry" : "observational") : st.type.toLowerCase() || "type not given", st.phase].filter(Boolean).join(", "),
+      start: st.start,
+      sponsor: st.sponsor,
+      links: studyLinks(st),
+    };
+    return { key: st.key, here: st.recruitingHere };
+  };
   const registries: PublicSnapshot["registries"] =
     "error" in reg
       ? { studies: 0, institutions: [], shown: 0, notes: [], sourceLines: [], error: reg.error }
       : {
           studies: reg.result.studies,
           shown: Math.min(reg.result.sites.length, SNAP_INSTITUTIONS),
+          studyIndex,
+          recentFrom: reg.recentFrom,
           institutions: reg.result.sites.slice(0, SNAP_INSTITUTIONS).map((s) => ({
             key: s.ror ? `ror:${s.ror.id}` : s.key,
             name: s.ror?.name ?? s.name,
@@ -60,6 +74,8 @@ export async function runPublicSearch(p: { condition: string; countries: string[
             papers: s.papers ?? null,
             registries: s.registries.map((r) => REGISTRIES[r].short),
             sponsors: s.sponsors.slice(0, 5).map((x) => x.name),
+            studyRefs: s.studies.slice(0, SNAP_STUDIES_PER_SITE).map(indexStudy),
+            ...(s.papers != null && s.openalexId ? { papersUrl: openalexWorksUrl(condition, reg.papers.from, reg.papers.to, s.openalexId) } : {}),
           })),
           notes: reg.fetched.notes.map((n) => `${REGISTRIES[n.registry].label}: ${n.message}`),
           sourceLines: sourceLines(reg.fetched),

@@ -36,6 +36,41 @@ export interface SnapInstitution {
   registries: string[];
   /** Lead sponsors: internal only (they may be other prospects); never in the customer report. */
   sponsors: string[];
+  /**
+   * The studies behind the counts (latest first, at most `SNAP_STUDIES_PER_SITE`): keys into
+   * `registries.studyIndex`, and whether the study recruits at this institution. Runs before December 2026 have none.
+   */
+  studyRefs?: { key: string; here: boolean }[];
+  /** The institution's real-world papers in OpenAlex (the count's search). */
+  papersUrl?: string;
+}
+
+/** One registry study as the snapshot keeps it, for the links behind the institution counts. */
+export interface SnapStudy {
+  /** The title as shown (a DRKS title that may not be shown says so). */
+  title: string;
+  observational: boolean;
+  /** "observational", "observational, registry", "interventional, PHASE3"… */
+  type: string;
+  start: string;
+  sponsor: string;
+  links: { label: string; href: string }[];
+}
+
+/** Studies listed per institution in a snapshot (the counts stay complete). */
+export const SNAP_STUDIES_PER_SITE = 60;
+
+export type StudyFilter = "all" | "observational" | "recruiting" | "recent";
+
+/** The studies behind one of an institution's counts, as far as the snapshot lists them. */
+export function studiesFor(i: SnapInstitution, index: Record<string, SnapStudy>, filter: StudyFilter, recentFrom: number): { key: string; study: SnapStudy }[] {
+  return (i.studyRefs ?? [])
+    .filter((r) => index[r.key])
+    .map((r) => ({ key: r.key, here: r.here, study: index[r.key] }))
+    .filter((r) =>
+      filter === "observational" ? r.study.observational : filter === "recruiting" ? r.here : filter === "recent" ? !!r.study.start && Number(r.study.start.slice(0, 4)) >= recentFrom : true,
+    )
+    .map(({ key, study }) => ({ key, study }));
 }
 
 export interface SnapRwdInstitution {
@@ -63,7 +98,18 @@ export interface SnapCard {
 export interface PublicSnapshot {
   ranAt: string;
   params: { condition: string; countries: string[]; since: number | null; sinceFrom: string };
-  registries: { studies: number; institutions: SnapInstitution[]; shown: number; notes: string[]; sourceLines: string[]; error?: string };
+  registries: {
+    studies: number;
+    institutions: SnapInstitution[];
+    shown: number;
+    notes: string[];
+    sourceLines: string[];
+    error?: string;
+    /** The studies the institutions' `studyRefs` point to. */
+    studyIndex?: Record<string, SnapStudy>;
+    /** "Recent starts" counts starts from this year on. */
+    recentFrom?: number;
+  };
   rwd: { cards: SnapCard[]; records: SnapRecord[]; institutions: SnapRwdInstitution[]; summary: { headline: string; points: string[] }; sourceLines: string[]; error?: string };
   /** Claims and administrative databases by country (a reference list: not described by condition). */
   claims: { title: string; country: string; holder: string; url: string }[];

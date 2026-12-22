@@ -1,10 +1,68 @@
 import { BusyButton } from "@/components/feasibility/BusyButton";
 import { T } from "@/components/feasibility/Term";
-import { changeCount, runChanges, type PublicSnapshot } from "@/lib/feasibility-public-model";
+import { SNAP_STUDIES_PER_SITE, changeCount, runChanges, studiesFor, type PublicSnapshot, type SnapInstitution, type SnapStudy, type StudyFilter } from "@/lib/feasibility-public-model";
 import { COUNTRY_GROUPS } from "@/lib/site-intel-model";
 import { keepCandidates, runPublic, saveSearchScope } from "../actions";
 
 const nf = (n: number) => n.toLocaleString("en-GB");
+
+const FILTER_WORDS: Record<StudyFilter, string> = {
+  all: "studies",
+  observational: "observational studies",
+  recruiting: "studies recruiting here now",
+  recent: "studies with a recent start",
+};
+
+/**
+ * A count in the institutions table that opens the studies behind it, each with its registry links.
+ * Runs saved before the studies were kept show the number only.
+ */
+function StudyCount({ id, n, inst, index, filter, recentFrom }: { id: string; n: number; inst: SnapInstitution; index?: Record<string, SnapStudy>; filter: StudyFilter; recentFrom: number }) {
+  if (!n || !index || !inst.studyRefs) return <>{n}</>;
+  const list = studiesFor(inst, index, filter, recentFrom);
+  if (!list.length) return <>{n}</>;
+  return (
+    <>
+      <button type="button" className="fz-countbtn" popoverTarget={id} title={`Open the ${FILTER_WORDS[filter]}`} data-testid={`fz-studies-${filter}`}>
+        {n}
+      </button>
+      <div id={id} popover="auto" className="fz-studypop" data-testid="fz-studypop">
+        <div className="fz-studypop-head">
+          <strong>
+            {inst.name}: {nf(n)} {FILTER_WORDS[filter]}
+          </strong>
+          <button type="button" className="secondary small" popoverTarget={id} popoverTargetAction="hide">
+            Close
+          </button>
+        </div>
+        {list.length < n && (
+          <p className="small muted">
+            {list.length} listed: the search keeps the {SNAP_STUDIES_PER_SITE} latest studies of each institution.
+          </p>
+        )}
+        <ul>
+          {list.map(({ key, study }) => (
+            <li key={key}>
+              {study.links.map((l, k) => (
+                <span key={l.label}>
+                  {k > 0 && " · "}
+                  <a href={l.href} target="_blank" rel="noreferrer">
+                    {l.label}
+                  </a>
+                </span>
+              ))}{" "}
+              {study.title}{" "}
+              <span className="muted small">
+                ({study.type}; start {study.start || "not given"}
+                {study.sponsor ? `; ${study.sponsor}` : ""})
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
+  );
+}
 
 export function PublicTab({
   study,
@@ -20,6 +78,7 @@ export function PublicTab({
   readonly: boolean;
 }) {
   const snap = current?.snapshot ?? null;
+  const recentFrom = snap?.registries.recentFrom ?? new Date().getFullYear() - 4;
   const prev = current ? runs[runs.findIndex((r) => r.id === current.id) + 1] : undefined;
   const changes = snap && prev ? runChanges(prev.snapshot, snap) : null;
   const strong = snap?.rwd.records.filter((r) => r.strong) ?? [];
@@ -172,8 +231,18 @@ export function PublicTab({
 
             <section className="card">
               <h2>
-                Institutions with trial experience in the condition <span className="muted small">{snap.registries.institutions.length} shown of {nf(snap.registries.studies)} studies</span>
+                Institutions with trial experience in the condition{" "}
+                <span className="muted small">
+                  {nf(snap.registries.institutions.length)} institutions shown, from {nf(snap.registries.studies)} {snap.registries.studies === 1 ? "study" : "studies"}
+                </span>
               </h2>
+              {snap.registries.institutions.length > 0 && (
+                <p className="small muted" data-testid="fz-studies-hint">
+                  {snap.registries.studyIndex
+                    ? `Click a number to see the studies behind it, with links to each registry entry. Recent starts: from ${recentFrom} on (planned dates count). Real-world papers open in OpenAlex.`
+                    : "This run was saved before the studies behind each number were kept: run the search again to open them from the table."}
+                </p>
+              )}
               {snap.registries.institutions.length ? (
                 <div className="table-scroll">
                   <table className="fz-insts" data-testid="fz-institutions">
@@ -191,16 +260,32 @@ export function PublicTab({
                       </tr>
                     </thead>
                     <tbody>
-                      {snap.registries.institutions.map((i) => (
+                      {snap.registries.institutions.map((i, row) => (
                         <tr key={i.key}>
                           <td>{candidateKeys.has(`inst:${i.key}`) ? <span className="fz-kept">Candidate</span> : <input type="checkbox" name="pick" value={`inst:${i.key}`} aria-label={`Keep ${i.name}`} disabled={readonly} />}</td>
                           <td>{i.ror ? <a href={`https://ror.org/${i.ror}`} target="_blank" rel="noreferrer">{i.name}</a> : i.name}</td>
                           <td className="small">{[i.city, i.country].filter(Boolean).join(", ")}</td>
-                          <td>{i.studies}</td>
-                          <td>{i.observational}</td>
-                          <td>{i.recruiting}</td>
-                          <td>{i.recent}</td>
-                          <td>{i.papers ?? "–"}</td>
+                          <td>
+                            <StudyCount id={`fz-sp-${row}-all`} n={i.studies} inst={i} index={snap.registries.studyIndex} filter="all" recentFrom={recentFrom} />
+                          </td>
+                          <td>
+                            <StudyCount id={`fz-sp-${row}-observational`} n={i.observational} inst={i} index={snap.registries.studyIndex} filter="observational" recentFrom={recentFrom} />
+                          </td>
+                          <td>
+                            <StudyCount id={`fz-sp-${row}-recruiting`} n={i.recruiting} inst={i} index={snap.registries.studyIndex} filter="recruiting" recentFrom={recentFrom} />
+                          </td>
+                          <td>
+                            <StudyCount id={`fz-sp-${row}-recent`} n={i.recent} inst={i} index={snap.registries.studyIndex} filter="recent" recentFrom={recentFrom} />
+                          </td>
+                          <td>
+                            {i.papers != null && i.papersUrl ? (
+                              <a href={i.papersUrl} target="_blank" rel="noreferrer" title="Open these papers in OpenAlex" data-testid="fz-papers-link">
+                                {i.papers}
+                              </a>
+                            ) : (
+                              (i.papers ?? "–")
+                            )}
+                          </td>
                           <td className="small muted">{i.sponsors.join("; ")}</td>
                         </tr>
                       ))}

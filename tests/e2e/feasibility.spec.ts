@@ -606,6 +606,14 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-record")).not.toHaveCount(0);
     // Lead sponsors are shown here, internally
     await expect(page.getByTestId("fz-institutions")).toContainText("Lead sponsors (internal)");
+    // Each count opens the studies behind it, with links to the registry entries
+    await expect(page.getByTestId("fz-studies-hint")).toContainText("Click a number to see the studies behind it");
+    await page.getByTestId("fz-studies-all").first().click();
+    const pop = page.locator(".fz-studypop:popover-open");
+    await expect(pop).toBeVisible();
+    await expect(pop.locator('a[href^="https://"]').first()).toBeVisible();
+    await pop.getByRole("button", { name: "Close" }).click();
+    await expect(page.locator(".fz-studypop:popover-open")).toHaveCount(0);
 
     // Keep two data sources and one institution
     const recs = page.getByTestId("fz-records").locator('input[type="checkbox"]');

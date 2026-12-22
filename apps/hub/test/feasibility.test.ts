@@ -548,3 +548,29 @@ test("text cited from a PDF gets its wrapped lines joined; headings, lists and s
   assert.ok(findQuote(out, "diagnosis of rheumatoid arthritis according to the 2010 ACR/EULAR criteria"));
   assert.ok(findQuote(out, "routine clinical practice of the participating sites"));
 });
+
+test("public snapshot: the studies behind each institution count, with their registry links", async () => {
+  const pm = await import("../src/lib/feasibility-public-model");
+  const st = (observational: boolean, start: string, nct: string): import("../src/lib/feasibility-public-model").SnapStudy => ({
+    title: `Fictional study ${nct}`,
+    observational,
+    type: observational ? "observational" : "interventional, PHASE3",
+    start,
+    sponsor: "Example Pharma (fictional)",
+    links: [{ label: nct, href: `https://clinicaltrials.gov/study/${nct}` }],
+  });
+  const index = { A: st(true, "2024-03", "NCT00000001"), B: st(false, "2015-01", "NCT00000002"), C: st(false, "", "NCT00000003") };
+  const inst = {
+    key: "k", name: "Example Hospital (fictional)", city: "", country: "Finland", ror: null, studies: 3, observational: 1, recruiting: 1, recent: 1,
+    latestStart: "2024-03", papers: null, registries: ["CT.gov"], sponsors: [],
+    studyRefs: [{ key: "A", here: false }, { key: "B", here: true }, { key: "C", here: false }, { key: "gone", here: true }],
+  };
+  const keys = (f: import("../src/lib/feasibility-public-model").StudyFilter) => pm.studiesFor(inst, index, f, 2022).map((x) => x.key);
+  assert.deepEqual(keys("all"), ["A", "B", "C"]);
+  assert.deepEqual(keys("observational"), ["A"]);
+  assert.deepEqual(keys("recruiting"), ["B"]);
+  assert.deepEqual(keys("recent"), ["A"]);
+  // A run saved before the studies were kept lists nothing
+  assert.deepEqual(pm.studiesFor({ ...inst, studyRefs: undefined }, index, "all", 2022), []);
+  assert.equal(pm.studiesFor(inst, index, "all", 2022)[0].study.links[0].href, "https://clinicaltrials.gov/study/NCT00000001");
+});
