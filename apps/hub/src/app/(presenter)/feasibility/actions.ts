@@ -666,20 +666,24 @@ export async function keepCandidates(f: FormData) {
   const snap = run.snapshot as unknown as PublicSnapshot;
   const keys = f.getAll("pick").map(String);
   if (!keys.length) redirect(back(id, "public", err("Tick at least one source or institution.")));
-  let n = 0;
-  for (const k of keys) {
+  // Written ten at a time: "All" can tick 150 institutions, and one by one that is slow on the free server.
+  const writes: (() => Promise<unknown>)[] = [];
+  for (const k of new Set(keys)) {
     const rec = k.startsWith("rec:") ? snap.rwd.records.find((r) => r.key === k.slice(4)) : null;
     const inst = k.startsWith("inst:") ? snap.registries.institutions.find((i) => i.key === k.slice(5)) : null;
     if (!rec && !inst) continue;
     const data = rec ? candidateFromRecord(rec, snap.rwd.sourceLines) : candidateFromInstitution(inst!, snap.registries.sourceLines);
     const key = rec ? rec.key : `inst:${inst!.key}`;
-    await db.feasibilityCandidate.upsert({
-      where: { studyId_key: { studyId: id, key } },
-      update: { data: data as object, runId: run.id },
-      create: { studyId: id, runId: run.id, key, name: data.title.slice(0, 300), source: rec ? rec.sourceLabel : "Trial registries", country: rec ? rec.meta.countries.join(", ") : inst!.country, data: data as object, addedBy: by },
-    });
-    n++;
+    writes.push(() =>
+      db.feasibilityCandidate.upsert({
+        where: { studyId_key: { studyId: id, key } },
+        update: { data: data as object, runId: run.id },
+        create: { studyId: id, runId: run.id, key, name: data.title.slice(0, 300), source: rec ? rec.sourceLabel : "Trial registries", country: rec ? rec.meta.countries.join(", ") : inst!.country, data: data as object, addedBy: by },
+      }),
+    );
   }
+  for (let i = 0; i < writes.length; i += 10) await Promise.all(writes.slice(i, i + 10).map((w) => w()));
+  const n = writes.length;
   await logStudy(id, by, "candidates kept", String(n));
   revalidatePath(`/feasibility/${id}`);
   redirect(back(id, "candidates", msg(`${n} candidate${n === 1 ? "" : "s"} kept.`)));

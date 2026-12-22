@@ -66,7 +66,7 @@ async function v1Ready(page: Page, title: string, customer?: string): Promise<st
   await page.goto(`${base}?tab=public`);
   await page.getByTestId("fz-run").click();
   await expect(page.getByTestId("fz-msg")).toContainText("Public search done:");
-  await page.getByTestId("fz-records").locator('input[type="checkbox"]').first().check();
+  await page.getByTestId("fz-records").locator('tbody input[name="pick"]').first().check();
   await page.getByTestId("fz-keep").click();
   await expect(page.getByTestId("fz-msg")).toContainText("candidate");
   await page.goto(`${base}?tab=assessment`);
@@ -615,11 +615,21 @@ test.describe("feasibility workflow", () => {
     await pop.getByRole("button", { name: "Close" }).click();
     await expect(page.locator(".fz-studypop:popover-open")).toHaveCount(0);
 
+    // Institution names open their ROR record (one prefix, never doubled)
+    const rorLinks = page.getByTestId("fz-institutions").locator('a[href*="ror.org"]');
+    if (await rorLinks.count()) await expect(rorLinks.first()).toHaveAttribute("href", /^https:\/\/ror\.org\/(?!https)/);
+    // "All" ticks every institution, and clears them again
+    const instBoxes = page.getByTestId("fz-institutions").locator('tbody input[name="pick"]');
+    await page.getByTestId("fz-institutions-all").check();
+    for (const b of await instBoxes.all()) await expect(b).toBeChecked();
+    await page.getByTestId("fz-institutions-all").uncheck();
+    for (const b of await instBoxes.all()) await expect(b).not.toBeChecked();
+
     // Keep two data sources and one institution
-    const recs = page.getByTestId("fz-records").locator('input[type="checkbox"]');
+    const recs = page.getByTestId("fz-records").locator('tbody input[name="pick"]');
     await recs.nth(0).check();
     await recs.nth(1).check();
-    await page.getByTestId("fz-institutions").locator('input[type="checkbox"]').first().check();
+    await page.getByTestId("fz-institutions").locator('tbody input[name="pick"]').first().check();
     await page.getByTestId("fz-keep").click();
     await expect(page.getByTestId("fz-msg")).toHaveText("3 candidates kept.");
     await expect(page.getByTestId("fz-candidate")).toHaveCount(3);
@@ -677,8 +687,8 @@ test.describe("feasibility workflow", () => {
     await page.goto(`${base}?tab=public`);
     await page.getByTestId("fz-run").click();
     await expect(page.getByTestId("fz-msg")).toContainText("Public search done:");
-    await page.getByTestId("fz-records").locator('input[type="checkbox"]').first().check();
-    await page.getByTestId("fz-institutions").locator('input[type="checkbox"]').first().check();
+    await page.getByTestId("fz-records").locator('tbody input[name="pick"]').first().check();
+    await page.getByTestId("fz-institutions").locator('tbody input[name="pick"]').first().check();
     await page.getByTestId("fz-keep").click();
     await page.getByTestId("fz-candidate").first().getByTestId("fz-rate").click();
     await page.getByTestId("fz-step-assessment").click();

@@ -2,7 +2,7 @@ import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
 import Link from "next/link";
 import type { StudyItem } from "@/lib/feasibility-model";
 import { T } from "@/components/feasibility/Term";
-import { FIT_HELP, FIT_ITEMS, FIT_RATINGS, coverageMatrix, fitHints, type CandidateData } from "@/lib/feasibility-public-model";
+import { FIT_HELP, FIT_ITEMS, FIT_RATINGS, coverageMatrix, fitHints, fixLink, type CandidateData } from "@/lib/feasibility-public-model";
 import { rateCandidate, removeCandidate } from "../actions";
 
 const STATE_TEXT = { declared: "Declared", "declared-no": "Declared as not", "not-stated": "Not stated", "not-checkable": "Not checkable" } as const;
@@ -99,7 +99,7 @@ export function CandidatesTab({
             <div className="fz-head">
               <h2>
                 {c.data.url ? (
-                  <a href={c.data.url} target="_blank" rel="noreferrer">
+                  <a href={fixLink(c.data.url)} target="_blank" rel="noreferrer">
                     {c.name}
                   </a>
                 ) : (

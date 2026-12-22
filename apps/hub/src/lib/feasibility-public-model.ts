@@ -45,6 +45,15 @@ export interface SnapInstitution {
   papersUrl?: string;
 }
 
+/** An institution's ROR page. ROR ids are stored as full addresses ("https://ror.org/0abc12345"); a bare id also works. */
+export const rorUrl = (id: string) => (/^https?:\/\//.test(id) ? id : `https://ror.org/${id}`);
+
+/**
+ * Repairs a link saved before December 2026, when institution links were written as
+ * "https://ror.org/https://ror.org/<id>" (a page that does not exist). Other links are returned unchanged.
+ */
+export const fixLink = (url: string) => url.replace(/^(https:\/\/ror\.org\/)+(?=https:\/\/ror\.org\/)/, "");
+
 /** One registry study as the snapshot keeps it, for the links behind the institution counts. */
 export interface SnapStudy {
   /** The title as shown (a DRKS title that may not be shown says so). */
@@ -260,7 +269,7 @@ export function candidateFromInstitution(i: SnapInstitution, sourceLines: string
     i.recent ? `${i.recent} started in the last five years` : "",
     i.papers !== null ? `${i.papers} real-world paper${i.papers === 1 ? "" : "s"} (OpenAlex)` : "",
   ].filter(Boolean);
-  return { kind: "institution", title: i.name, holder: [i.city, i.country].filter(Boolean).join(", "), url: i.ror ? `https://ror.org/${i.ror}` : "", size: "", sourceLabel: i.registries.join(", "), matchLabel: "Trial experience", meta: null, evidence: ev, sourceLine: i.registries.map((r) => lineFor(r, sourceLines)).filter((x, n, a) => a.indexOf(x) === n).join(" ") };
+  return { kind: "institution", title: i.name, holder: [i.city, i.country].filter(Boolean).join(", "), url: i.ror ? rorUrl(i.ror) : "", size: "", sourceLabel: i.registries.join(", "), matchLabel: "Trial experience", meta: null, evidence: ev, sourceLine: i.registries.map((r) => lineFor(r, sourceLines)).filter((x, n, a) => a.indexOf(x) === n).join(" ") };
 }
 
 // ---------- the coverage matrix ----------

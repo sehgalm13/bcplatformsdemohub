@@ -1,6 +1,7 @@
 import { BusyButton } from "@/components/feasibility/BusyButton";
+import { SelectAll } from "@/components/feasibility/SelectAll";
 import { T } from "@/components/feasibility/Term";
-import { SNAP_STUDIES_PER_SITE, changeCount, runChanges, studiesFor, type PublicSnapshot, type SnapInstitution, type SnapStudy, type StudyFilter } from "@/lib/feasibility-public-model";
+import { SNAP_STUDIES_PER_SITE, changeCount, rorUrl, runChanges, studiesFor, type PublicSnapshot, type SnapInstitution, type SnapStudy, type StudyFilter } from "@/lib/feasibility-public-model";
 import { COUNTRY_GROUPS } from "@/lib/site-intel-model";
 import { keepCandidates, runPublic, saveSearchScope } from "../actions";
 
@@ -183,7 +184,9 @@ export function PublicTab({
                   <table className="fz-records" data-testid="fz-records">
                     <thead>
                       <tr>
-                        <th scope="col">Keep</th>
+                        <th scope="col">
+                          Keep <SelectAll label="Tick all data sources" testId="fz-records-all" />
+                        </th>
                         <th scope="col">Source</th>
                         <th scope="col">Data source</th>
                         <th scope="col">Holder</th>
@@ -248,7 +251,9 @@ export function PublicTab({
                   <table className="fz-insts" data-testid="fz-institutions">
                     <thead>
                       <tr>
-                        <th scope="col">Keep</th>
+                        <th scope="col">
+                          Keep <SelectAll label="Tick all institutions" testId="fz-institutions-all" />
+                        </th>
                         <th scope="col">Institution</th>
                         <th scope="col">Place</th>
                         <th scope="col">Studies</th>
@@ -263,7 +268,7 @@ export function PublicTab({
                       {snap.registries.institutions.map((i, row) => (
                         <tr key={i.key}>
                           <td>{candidateKeys.has(`inst:${i.key}`) ? <span className="fz-kept">Candidate</span> : <input type="checkbox" name="pick" value={`inst:${i.key}`} aria-label={`Keep ${i.name}`} disabled={readonly} />}</td>
-                          <td>{i.ror ? <a href={`https://ror.org/${i.ror}`} target="_blank" rel="noreferrer">{i.name}</a> : i.name}</td>
+                          <td>{i.ror ? <a href={rorUrl(i.ror)} target="_blank" rel="noreferrer" title="Open this institution in the Research Organization Registry (ROR)">{i.name}</a> : i.name}</td>
                           <td className="small">{[i.city, i.country].filter(Boolean).join(", ")}</td>
                           <td>
                             <StudyCount id={`fz-sp-${row}-all`} n={i.studies} inst={i} index={snap.registries.studyIndex} filter="all" recentFrom={recentFrom} />

@@ -574,3 +574,12 @@ test("public snapshot: the studies behind each institution count, with their reg
   assert.deepEqual(pm.studiesFor({ ...inst, studyRefs: undefined }, index, "all", 2022), []);
   assert.equal(pm.studiesFor(inst, index, "all", 2022)[0].study.links[0].href, "https://clinicaltrials.gov/study/NCT00000001");
 });
+
+test("institution links: ROR ids stored as full addresses are not prefixed twice, and old doubled links are repaired", async () => {
+  const pm = await import("../src/lib/feasibility-public-model");
+  assert.equal(pm.rorUrl("https://ror.org/040af2s02"), "https://ror.org/040af2s02");
+  assert.equal(pm.rorUrl("040af2s02"), "https://ror.org/040af2s02");
+  assert.equal(pm.fixLink("https://ror.org/https://ror.org/040af2s02"), "https://ror.org/040af2s02");
+  assert.equal(pm.fixLink("https://ror.org/https://ror.org/https://ror.org/040af2s02"), "https://ror.org/040af2s02");
+  assert.equal(pm.fixLink("https://catalogues.ema.europa.eu/node/1"), "https://catalogues.ema.europa.eu/node/1");
+});

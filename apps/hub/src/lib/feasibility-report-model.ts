@@ -6,6 +6,7 @@
 import { KIND_LABEL, KIND_ORDER, codeLines, valuesText, type Issue, type StudyItem } from "./feasibility-model";
 import {
   FIT_ITEMS,
+  fixLink,
   coverageMatrix,
   landscape,
   publicLimits,
@@ -187,7 +188,7 @@ export function buildPublicReport(input: ReportInput, meta: { version: number; i
             type: c.data.kind === "source" ? c.data.sourceLabel : "Institution with trial experience",
             holder: c.data.holder,
             size: c.data.size,
-            url: c.data.url,
+            url: fixLink(c.data.url),
             evidence: c.data.evidence,
             fit: FIT_ITEMS.filter((f) => c.fit[f.id]).map((f) => ({ label: f.label, rating: RATING[c.fit[f.id]] ?? "Unknown" })),
           })),
