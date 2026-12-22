@@ -349,5 +349,165 @@
   },
   "explain": {
     "LOINC 21667-1": "EGFR gene mutation test, contact someone@example.org"
+  },
+  "summary": {
+    "overview": [
+      {
+        "topic": "question",
+        "text": "Do real-world outcomes of first-line treatment differ between two groups of EGFR inhibitors in advanced EGFR-mutated non-small cell lung cancer?",
+        "quote": "Real-world outcomes of first-line treatment in EGFR-mutated advanced non-small cell lung cancer"
+      },
+      {
+        "topic": "design",
+        "text": "A retrospective cohort study comparing two first-line treatment groups.",
+        "quote": "a retrospective cohort study comparing two first-line treatment groups."
+      },
+      {
+        "topic": "population",
+        "text": "Adults with stage IIIB or IV non-small cell lung cancer and an EGFR mutation.",
+        "quote": "Adults aged 18 years or older at diagnosis of non-small cell lung cancer, stage IIIB or IV."
+      },
+      {
+        "topic": "data",
+        "text": "Data come from national cancer registries.",
+        "quote": "Data come from national cancer registries in three countries."
+      },
+      {
+        "topic": "outcome",
+        "text": "Overall survival from the index date.",
+        "quote": "Outcome: overall survival, from the index date to death from any cause."
+      },
+      {
+        "topic": "period",
+        "text": "Patients diagnosed between 2016 and 2023 in Germany, France and Finland.",
+        "quote": "Study period: patients diagnosed between 2016 and 2023 in Germany, France and Finland."
+      }
+    ],
+    "drugs": [
+      {
+        "name": "third-generation EGFR inhibitor",
+        "role": "exposure",
+        "drug_class": "EGFR tyrosine kinase inhibitor",
+        "mechanism": "Blocks the EGFR tyrosine kinase, including the T790M resistance mutation, and so stops growth signals in tumour cells.",
+        "quote": "patients starting a third-generation EGFR inhibitor"
+      },
+      {
+        "name": "first- or second-generation EGFR inhibitor",
+        "role": "comparator",
+        "drug_class": "EGFR tyrosine kinase inhibitor",
+        "mechanism": "Blocks the EGFR tyrosine kinase that drives growth of EGFR-mutated tumour cells.",
+        "quote": "patients starting a first- or second-generation EGFR inhibitor"
+      },
+      {
+        "name": "osimertinib",
+        "role": "exposure",
+        "drug_class": "EGFR tyrosine kinase inhibitor",
+        "mechanism": "Irreversibly blocks mutant EGFR.",
+        "quote": ""
+      }
+    ],
+    "gaps": [
+      {
+        "topic": "Censoring",
+        "gap": "The protocol does not say when follow-up ends for patients who are alive.",
+        "why": "Without an end of data or loss to follow-up rule, survival cannot be estimated consistently across countries.",
+        "question": "When does follow-up end for patients who are still alive: the end of data, the last contact, or another date?",
+        "quote": "Outcome: overall survival, from the index date to death from any cause."
+      },
+      {
+        "topic": "Exposure definition",
+        "gap": "\"Starting\" a treatment is not defined (first prescription, first dispensing or first administration).",
+        "why": "Each definition can set a different index date and assign patients differently.",
+        "question": "What record marks the start of first-line treatment: the first prescription, dispensing or administration?",
+        "quote": ""
+      }
+    ],
+    "design": {
+      "shape": "comparative_cohort",
+      "source": {
+        "text": "",
+        "quote": ""
+      },
+      "index": {
+        "text": "Start of first-line systemic treatment",
+        "quote": "Index date: the start of first-line systemic treatment."
+      },
+      "groups": [
+        {
+          "name": "Third-generation EGFR inhibitor",
+          "role": "exposure",
+          "definition": "Patients starting a third-generation EGFR inhibitor",
+          "quote": "patients starting a third-generation EGFR inhibitor"
+        },
+        {
+          "name": "First- or second-generation EGFR inhibitor",
+          "role": "comparator",
+          "definition": "Patients starting a first- or second-generation EGFR inhibitor",
+          "quote": "patients starting a first- or second-generation EGFR inhibitor"
+        }
+      ],
+      "windows": [
+        {
+          "label": "Other malignancy look-back",
+          "kind": "lookback",
+          "start": -5,
+          "end": 0,
+          "unit": "years",
+          "start_open": false,
+          "end_open": false,
+          "relative_to": "index date",
+          "text": "within 5 years before the index date",
+          "quote": "Any other primary malignancy within 5 years before the index date."
+        },
+        {
+          "label": "Baseline covariates",
+          "kind": "lookback",
+          "start": -12,
+          "end": 0,
+          "unit": "months",
+          "start_open": false,
+          "end_open": false,
+          "relative_to": "index date",
+          "text": "12 months before the index date",
+          "quote": "Covariates: age, sex, stage at diagnosis, ECOG performance status and brain metastases at baseline."
+        },
+        {
+          "label": "Follow-up",
+          "kind": "follow_up",
+          "start": 0,
+          "end": null,
+          "unit": "months",
+          "start_open": false,
+          "end_open": true,
+          "relative_to": "index date",
+          "text": "from the index date to death from any cause",
+          "quote": "Outcome: overall survival, from the index date to death from any cause."
+        },
+        {
+          "label": "Minimum follow-up",
+          "kind": "follow_up",
+          "start": 0,
+          "end": 6,
+          "unit": "months",
+          "start_open": false,
+          "end_open": false,
+          "relative_to": "index date",
+          "text": "at least 6 months after the index date",
+          "quote": "At least 6 months of follow-up after the index date, unless the patient died earlier."
+        }
+      ],
+      "period": {
+        "from": "2016",
+        "to": "2023",
+        "quote": "Study period: patients diagnosed between 2016 and 2023 in Germany, France and Finland."
+      },
+      "outcomes": [
+        {
+          "name": "Overall survival",
+          "quote": "Outcome: overall survival, from the index date to death from any cause."
+        }
+      ]
+    },
+    "note": "The protocol does not name the data sources."
   }
 }

@@ -24,6 +24,7 @@ import { READING_GROUPS, groupLabel, groupOfKind, isGroupId, mergeProposals, ord
 import type { ReadingGroupId } from "@demo-hub/content";
 import { ALL_COUNTRIES } from "@/lib/site-intel-model";
 import { requirePresenter } from "@/lib/session";
+import { startSummary, summaryJob, summaryOf } from "@/lib/study-summary";
 
 /** The longest protocol text kept (about 250 pages). */
 const MAX_TEXT = 1_000_000;
@@ -39,7 +40,7 @@ const nextStepsOf = (f: FormData) =>
 
 /** Studies other than the fictional sample can be changed. */
 async function editable(id: string) {
-  const s = await db.feasibilityStudy.findUnique({ where: { id }, select: { id: true, sample: true, protocolText: true, aiAllowed: true, reading: true, protocolPages: true, protocolExtract: true } });
+  const s = await db.feasibilityStudy.findUnique({ where: { id }, select: { id: true, sample: true, protocolText: true, aiAllowed: true, reading: true, protocolPages: true, protocolExtract: true, summary: true } });
   if (!s) redirect("/feasibility?error=missing");
   if (s.sample) redirect(back(id, "overview", err("The sample study is view-only.")));
   return s;
@@ -301,10 +302,58 @@ export async function readWithAi(f: FormData) {
     partial ? `read again by AI (${groupLabel(only)})` : "read by AI",
     `${sent.length} characters sent; ${stored.model}, rules v${reading.promptVersion}: ${parts}; ${dropped.length} dropped, ${merged.repeated} already decided or confirmed; ${runs.reduce((n, r) => n + r.inputTokens, 0)} in (${runs.reduce((n, r) => n + r.cacheReadTokens, 0)} from cache) / ${runs.reduce((n, r) => n + r.outputTokens, 0)} out`,
   );
+  // the study at a glance is written in the background after a full reading (not after one part read again)
+  let summaryMsg = "";
+  if (!partial) {
+    const startedAt = await startSummary(id);
+    after(() => summaryJob(id, by, startedAt));
+    summaryMsg = " Claude is now writing the study at a glance (about half a minute).";
+  }
   const droppedMsg = dropped.length ? ` ${dropped.length} suggestion${dropped.length === 1 ? "" : "s"} dropped: quote not found.` : "";
   const failedMsg = failed.length ? ` Not read: ${failed.map((r) => groupLabel(r.id)).join(", ")} (read ${failed.length === 1 ? "it" : "them"} again below).` : "";
   revalidatePath(`/feasibility/${id}`);
-  redirect(back(id, "protocol", msg(`${newCount} item${newCount === 1 ? "" : "s"} proposed. Accept, edit or drop each.${droppedMsg}${failedMsg}`)));
+  redirect(back(id, "protocol", msg(`${newCount} item${newCount === 1 ? "" : "s"} proposed. Accept, edit or drop each.${droppedMsg}${failedMsg}${summaryMsg}`)));
+}
+
+const GLANCE_TABS = ["overview", "protocol"] as const;
+const glance = (id: string, tab: string, q: string) => `${back(id, (GLANCE_TABS as readonly string[]).includes(tab) ? tab : "overview", q)}#glance`;
+
+/** Write the study at a glance (again), in the background. */
+export async function summariseWithAi(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  const s = await editable(id);
+  const tab = str(f, "tab");
+  if (s.aiAllowed !== true) redirect(glance(id, tab, err("Record first that the customer allows sending the protocol to an AI service.")));
+  if (s.protocolText.trim().length < 40) redirect(glance(id, tab, err("Paste the protocol text (or upload the PDF) first.")));
+  if (!aiConfigured()) redirect(glance(id, tab, err("Reading by AI is off: the hub has no Anthropic API key.")));
+  if (summaryOf(s.summary)?.status === "running") redirect(glance(id, tab, msg("The summary is already being written.")));
+  const startedAt = await startSummary(id);
+  after(() => summaryJob(id, by, startedAt));
+  await logStudy(id, by, "study summary requested");
+  revalidatePath(`/feasibility/${id}`);
+  redirect(glance(id, tab, msg("Claude is writing the study at a glance (about half a minute). This page updates by itself.")));
+}
+
+/** A gap the summary found becomes a point to settle about the study as a whole (asked of the customer). */
+export async function addGapAsPoint(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  const s = await editable(id);
+  const tab = str(f, "tab");
+  const sum = summaryOf(s.summary);
+  const i = Number(str(f, "gap"));
+  const gap = sum?.gaps?.[i];
+  if (!sum || !gap) redirect(glance(id, tab, err("That gap is no longer in the summary.")));
+  if (gap.added) redirect(glance(id, tab, msg("That gap is already a point to settle.")));
+  const point = (gap.question || gap.gap).slice(0, POINT_MAX);
+  const last = await db.feasibilityQuestion.findFirst({ where: { studyId: id }, orderBy: { order: "desc" }, select: { order: true } });
+  await db.feasibilityQuestion.create({ data: { studyId: id, order: (last?.order ?? 0) + 1, question: point, askedOf: "customer", createdBy: by } });
+  const gaps = sum.gaps!.map((g, j) => (j === i ? { ...g, added: true } : g));
+  await db.feasibilityStudy.update({ where: { id }, data: { summary: { ...sum, gaps } as object } });
+  await logStudy(id, by, "point added", `About the study as a whole (from the summary's gaps, the customer): ${point}`);
+  revalidatePath(`/feasibility/${id}`);
+  redirect(glance(id, tab, msg("Added as a point to settle about the study as a whole. It is in the questions for the customer.")));
 }
 
 async function nextOrder(studyId: string) {

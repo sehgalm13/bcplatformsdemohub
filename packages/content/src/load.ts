@@ -158,6 +158,10 @@ export function loadSuggestPrompt(root = findRepoRoot()): { version: string; tex
 export function loadExplainPrompt(root = findRepoRoot()): { version: string; text: string } {
   return versionedPrompt(root, "explain-prompt.md");
 }
+/** The instructions Claude writes the study at a glance with (summary, medicines, gaps, design parts). */
+export function loadSummaryPrompt(root = findRepoRoot()): { version: string; text: string } {
+  return versionedPrompt(root, "summary-prompt.md");
+}
 
 export function loadCatalyst(root = findRepoRoot()): CatalystFile {
   return CatalystFileSchema.parse(readYaml(contentPath(root, "catalyst", "catalyst.yaml")));

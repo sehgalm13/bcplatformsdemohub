@@ -2,11 +2,12 @@ import "server-only";
 import { readFileSync } from "node:fs";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { loadExplainPrompt, loadReadingPrompts, loadSuggestPrompt, type ReadingGroupId } from "@demo-hub/content";
+import { loadExplainPrompt, loadReadingPrompts, loadSuggestPrompt, loadSummaryPrompt, type ReadingGroupId } from "@demo-hub/content";
 import { z } from "zod";
 import { CODE_SYSTEMS, ITEM_DOMAINS, ITEM_KINDS, type ItemValues, type ProposedItem, reflowPdfText } from "./protocol-check";
 import { STUDY_TYPES, type StudyType } from "./feasibility-model";
 import { READING_GROUPS } from "./protocol-reading";
+import { DESIGN_SHAPES, DRUG_ROLES, GROUP_ROLES, OVERVIEW_TOPICS, UNITS, WINDOW_KINDS, type RawSummary } from "./study-summary-model";
 
 /**
  * Claude reads the protocol (Anthropic API). Two calls, each started by a consultant:
@@ -43,6 +44,10 @@ interface Fixture {
   suggestion?: z.infer<typeof SuggestionSchema>;
   /** Meanings for "Explain the codes", keyed "<system> <code>" */
   explain?: Record<string, string>;
+  /** The study at a glance (sixth request) */
+  summary?: RawSummary;
+  /** Makes the summary fail in the fixture */
+  failSummary?: boolean;
 }
 const fixture = (): Fixture | null => (process.env.PROTOCOL_AI_FIXTURE ? (JSON.parse(readFileSync(process.env.PROTOCOL_AI_FIXTURE, "utf8")) as Fixture) : null);
 
@@ -350,6 +355,92 @@ export async function explainCodes(items: ExplainItem[]): Promise<{ meanings: { 
     if (msg.stop_reason === "refusal") throw new ProtocolAiError("The AI service declined to explain these codes. Look them up in the code system's browser.");
     if (msg.stop_reason === "max_tokens" || !msg.parsed_output) throw new ProtocolAiError("The AI service's answer could not be read. Try again.");
     return { meanings: msg.parsed_output.codes, usage: { model: msg.model, inputTokens: msg.usage.input_tokens, outputTokens: msg.usage.output_tokens }, promptVersion: prompt.version };
+  } catch (e) {
+    throw explain(e);
+  }
+}
+
+// ---------- the study at a glance (sixth request) ----------
+
+const q = z.string();
+const SummarySchema = z.object({
+  overview: z.array(z.object({ topic: z.enum(OVERVIEW_TOPICS), text: z.string(), quote: q })),
+  drugs: z.array(z.object({ name: z.string(), role: z.enum(DRUG_ROLES), drug_class: z.string(), mechanism: z.string(), quote: q })),
+  gaps: z.array(z.object({ topic: z.string(), gap: z.string(), why: z.string(), question: z.string(), quote: q })),
+  design: z.object({
+    shape: z.enum(DESIGN_SHAPES),
+    source: z.object({ text: z.string(), quote: q }),
+    index: z.object({ text: z.string(), quote: q }),
+    groups: z.array(z.object({ name: z.string(), role: z.enum(GROUP_ROLES), definition: z.string(), quote: q })),
+    windows: z.array(
+      z.object({
+        label: z.string(),
+        kind: z.enum(WINDOW_KINDS),
+        start: n,
+        end: n,
+        unit: z.enum(UNITS),
+        start_open: z.boolean(),
+        end_open: z.boolean(),
+        relative_to: z.string(),
+        text: z.string(),
+        quote: q,
+      }),
+    ),
+    period: z.object({ from: z.string(), to: z.string(), quote: q }),
+    outcomes: z.array(z.object({ name: z.string(), quote: q })),
+  }),
+  note: z.string(),
+});
+
+export interface SummaryRun {
+  output: RawSummary;
+  usage: Usage & { cacheReadTokens: number; cacheWriteTokens: number };
+  seconds: number;
+  promptVersion: string;
+}
+
+/**
+ * The study at a glance: a plain summary, the medicines named (with a mechanism of action from Claude's own
+ * knowledge), major gaps and the design as parts, from the same text the readers read, with what they found
+ * (wordings, windows and the decisions they raised) so it stays consistent with them. Checked by the caller
+ * (`checkSummary`) before anyone sees it.
+ */
+export async function summariseProtocol(text: string, readersFound: string): Promise<SummaryRun> {
+  const prompt = loadSummaryPrompt();
+  const fx = fixture();
+  if (fx) {
+    if (fx.failSummary || !fx.summary) throw new ProtocolAiError("The AI service could not write the summary (fixture).");
+    return { output: fx.summary, usage: { ...NO_USAGE, model: "fixture" }, seconds: 0, promptVersion: prompt.version };
+  }
+  const t0 = Date.now();
+  try {
+    const stream = api().beta.messages.stream({
+      model: MODEL,
+      max_tokens: 16000,
+      betas: [FALLBACK_BETA],
+      fallbacks: "default",
+      system: prompt.text,
+      output_config: { effort: "high", format: betaZodOutputFormat(SummarySchema) },
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: `The protocol text follows between the markers.\n<protocol>\n${text}\n</protocol>`, cache_control: { type: "ephemeral" } },
+            { type: "text", text: `What the five readers found follows between the markers (kind, wording, window, and any decision they raised).\n<readers>\n${readersFound || "(nothing)"}\n</readers>` },
+          ],
+        },
+      ],
+    });
+    const msg = await stream.finalMessage();
+    if (msg.stop_reason === "refusal") throw new ProtocolAiError("The AI service declined to write the summary. The criteria are not affected.");
+    if (msg.stop_reason === "max_tokens" || !msg.parsed_output) throw new ProtocolAiError("The AI service's summary could not be read. Write it again.");
+    const u = msg.usage;
+    return {
+      output: msg.parsed_output as RawSummary,
+      usage: { model: msg.model, inputTokens: u.input_tokens, outputTokens: u.output_tokens, cacheReadTokens: u.cache_read_input_tokens ?? 0, cacheWriteTokens: u.cache_creation_input_tokens ?? 0 },
+      seconds: (Date.now() - t0) / 1000,
+      promptVersion: prompt.version,
+    };
   } catch (e) {
     throw explain(e);
   }

@@ -361,6 +361,9 @@ model FeasibilityStudy {
   aiAllowed    Boolean?
   /// The last AI reading: model, prompt version, tokens, who and when, proposals awaiting a decision, drops
   reading      Json?
+  /// The study at a glance (sixth AI request, after the reading): {status: running|done|failed, startedAt,
+  /// at, by, model, promptVersion, tokens, seconds, error, overview, drugs, gaps, design, note, dropped, itemsKey}
+  summary      Json?
   /// For the public search
   condition    String   @default("")
   countries    String[]

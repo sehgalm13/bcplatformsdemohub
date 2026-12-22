@@ -6,6 +6,7 @@ import { itemGaps } from "@/lib/feasibility-guidance-model";
 import { attentionSummary, itemAttention } from "@/lib/feasibility-settle-model";
 import type { Tab } from "@/lib/feasibility-model";
 import { aiConfigured } from "@/lib/protocol-ai";
+import { StudyGlance } from "./StudyGlance";
 import { extractConfigured, warmExtractor } from "@/lib/protocol-extract";
 import { requirePresenter } from "@/lib/session";
 import { coverageMatrix, type CandidateData, type PublicSnapshot } from "@/lib/feasibility-public-model";
@@ -176,6 +177,7 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
               </ul>
             </section>
           )}
+          <StudyGlance l={l} tab="overview" aiOn={aiConfigured()} readonly={readonly} />
           <section className="card">
             <h2>The study</h2>
             <dl className="fz-facts">
@@ -223,7 +225,12 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
         </>
       )}
       {tab === "terms" && <TermsTab />}
-      {tab === "protocol" && <ProtocolTab l={l} types={studyTypeDefs()} aiOn={aiConfigured()} extractOn={extractConfigured()} readonly={readonly} />}
+      {tab === "protocol" && (
+        <>
+          <ProtocolTab l={l} types={studyTypeDefs()} aiOn={aiConfigured()} extractOn={extractConfigured()} readonly={readonly} />
+          <StudyGlance l={l} tab="protocol" aiOn={aiConfigured()} readonly={readonly} />
+        </>
+      )}
       {tab === "criteria" && <CriteriaTab l={l} biomarkerWords={terms.biomarker_words} readonly={readonly} prefill={q.new?.slice(0, 500)} edit={q.edit} focus={q.focus} aiOn={aiConfigured()} view={q.view} point={q.point} />}
       {tab === "public" && (
         <PublicTab study={{ id: s.id, condition: s.condition, countries: s.countries }} runs={runs} current={currentRun} candidateKeys={new Set(candidates.map((c) => c.key))} readonly={readonly} />

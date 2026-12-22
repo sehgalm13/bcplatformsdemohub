@@ -318,6 +318,66 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-log")).toContainText("point settled");
   });
 
+  test("study at a glance: Claude's summary checked, medicines with mechanisms, gaps to settle and the hub's schematic", async ({ page }) => {
+    await signIn(page);
+    await newStudy(page, `E2E glance ${Date.now()}`);
+    // Before any reading there is nothing to show
+    await expect(page.getByTestId("fz-glance")).toHaveCount(0);
+    await page.getByTestId("fz-ai-yes").click();
+    await page.getByTestId("fz-protocol-text").fill(FX.protocol);
+    await page.getByTestId("fz-save-protocol").click();
+    await page.getByTestId("fz-read").click();
+    // The five readers' items show at once; the summary is written after them, in the background
+    await expect(page.getByTestId("fz-msg")).toContainText("writing the study at a glance");
+    const glance = page.getByTestId("fz-glance");
+    await expect(glance.getByTestId("fz-glance-points")).toBeVisible({ timeout: 20_000 });
+    await expect(glance).toContainText("Written by Claude · AI-suggested, check");
+    // A point whose quote is not in the protocol is dropped, so is a medicine the protocol does not name
+    await expect(glance.getByTestId("fz-glance-points").locator("dt")).toHaveCount(5);
+    await expect(glance.getByTestId("fz-glance-points")).toContainText("A retrospective cohort study comparing two first-line treatment groups.");
+    await expect(glance.getByTestId("fz-glance-points")).not.toContainText("national cancer registries");
+    await expect(glance.getByTestId("fz-glance-drugs").locator("tbody tr")).toHaveCount(2);
+    await expect(glance.getByTestId("fz-glance-drugs")).toContainText("third-generation EGFR inhibitor");
+    await expect(glance.getByTestId("fz-glance-drugs")).toContainText("Blocks the EGFR tyrosine kinase");
+    await expect(glance.getByTestId("fz-glance-drugs")).not.toContainText("osimertinib");
+    await glance.getByTestId("fz-glance-dropped").locator("summary").click();
+    await expect(glance.getByTestId("fz-glance-dropped")).toContainText("osimertinib (not named in the protocol)");
+    await expect(glance.getByTestId("fz-glance-dropped")).toContainText("national cancer registries");
+    // The schematic: two groups, the missing data source drawn as missing, four windows on the timeline
+    await expect(glance.getByTestId("fz-flow-groups").locator(".fz-flow-group")).toHaveCount(2);
+    await expect(glance.getByTestId("fz-flow-missing")).toContainText("Data");
+    await expect(glance.getByTestId("fz-flow")).toContainText("Start of first-line systemic treatment");
+    await expect(glance.getByTestId("fz-flow")).toContainText("2016 to 2023");
+    await expect(glance.getByTestId("fz-timeline-row")).toHaveCount(4);
+    // A window number not in its quote is removed and shown as not stated
+    await expect(glance.getByTestId("fz-timeline")).toContainText("not stated → index");
+    await expect(glance).toContainText("Baseline covariates: start -12 months (not in the quote)");
+    await expect(glance.getByTestId("fz-schematic-missing")).toContainText("Baseline covariates: its start is not stated.");
+    await glance.getByTestId("fz-schematic-table").locator("summary").click();
+    await expect(glance.getByTestId("fz-schematic-table")).toContainText("5 years before");
+    // A gap becomes a point to settle about the study, asked of the customer
+    await expect(glance.getByTestId("fz-glance-gap")).toHaveCount(2);
+    await glance.getByTestId("fz-glance-gap").first().getByTestId("fz-gap-add").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("Added as a point to settle");
+    await expect(page.getByTestId("fz-glance-gap").first()).toContainText("A point to settle");
+    await expect(page.getByTestId("fz-glance-gap").first().getByTestId("fz-gap-add")).toHaveCount(0);
+    const base = page.url().split("?")[0];
+    // On the Overview too
+    await page.goto(`${base}?tab=overview`);
+    await expect(page.getByTestId("fz-glance").getByTestId("fz-flow")).toBeVisible();
+    await page.goto(`${base}?tab=criteria&view=questions`);
+    await expect(page.locator("main")).toContainText("When does follow-up end for patients who are still alive");
+    // Accepting a proposal unchanged is not a change to the criteria; dropping one is
+    await page.goto(`${base}?tab=protocol`);
+    const before = await page.getByTestId("fz-proposal").count();
+    await page.getByTestId("fz-proposal").first().getByTestId("fz-accept").click();
+    await expect(page.getByTestId("fz-proposal")).toHaveCount(before - 1);
+    await expect(page.getByTestId("fz-glance-changed")).toHaveCount(0);
+    await page.getByTestId("fz-proposal").first().getByTestId("fz-drop").click();
+    await page.goto(`${base}?tab=overview`);
+    await expect(page.getByTestId("fz-glance-changed")).toBeVisible();
+  });
+
   test("protocol PDF: extracted without AI, with sections to choose, pages on quotes and the protocol's own codes", async ({ page }) => {
     test.setTimeout(90_000);
     await signIn(page);
