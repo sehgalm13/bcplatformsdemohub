@@ -85,7 +85,9 @@ export function StudyGlance({ l, tab, aiOn, readonly }: { l: LoadedStudy; tab: "
             </dl>
           </div>
           <div>
-            <h3>Medicines named</h3>
+            <h3>
+              Medicines named <span className="fz-ai-tag">Class and how it works: AI-suggested, check</span>
+            </h3>
             {sum.drugs && sum.drugs.length > 0 ? (
               <div className="table-scroll">
                 <table className="fz-glance-drugs" data-testid="fz-glance-drugs">
@@ -94,9 +96,7 @@ export function StudyGlance({ l, tab, aiOn, readonly }: { l: LoadedStudy; tab: "
                       <th>Medicine</th>
                       <th>Role</th>
                       <th>Class</th>
-                      <th>
-                        How it works <span className="fz-ai-tag">AI-suggested, check</span>
-                      </th>
+                      <th>How it works</th>
                     </tr>
                   </thead>
                   <tbody>

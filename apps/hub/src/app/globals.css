@@ -2705,8 +2705,8 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
   .fz-glance form { display: none; }
 }
 .fz-glance-drugs { table-layout: fixed; width: 100%; }
-.fz-glance-drugs th:nth-child(1) { width: 24%; }
-.fz-glance-drugs th:nth-child(2) { width: 16%; }
+.fz-glance-drugs th:nth-child(1) { width: 23%; }
+.fz-glance-drugs th:nth-child(2) { width: 19%; }
 .fz-glance-drugs th:nth-child(3) { width: 22%; }
-.fz-glance-drugs td { overflow-wrap: anywhere; }
+.fz-glance-drugs td { overflow-wrap: break-word; hyphens: auto; }
 .fz-timeline svg { font-family: var(--bc-font-sans); }
