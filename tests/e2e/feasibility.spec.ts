@@ -795,8 +795,11 @@ test.describe("feasibility workflow", () => {
     await page.getByTestId("fz-upgrade-button").click();
     await expect(page.getByTestId("fz-version")).toContainText("Version 2");
     await expect(page.getByTestId("fz-step-counts")).toBeVisible();
+    // Presenters get the link to the network list; only admins upload it
+    await expect(page.getByTestId("fz-network-link")).toHaveAttribute("href", "https://unify-dpp.lovable.app/rwd-ops/data-partners");
+    await expect(page.getByTestId("fz-network-upload")).toHaveCount(0);
     for (const [name, country] of [[A, "Finland"], [B, "Germany"]]) {
-      await page.getByTestId("fz-add-partner").locator("summary").click();
+      await page.getByTestId("fz-add-partner").locator("summary", { hasText: "Or a partner" }).click();
       await page.getByTestId("fz-partner-name").fill(name);
       await page.getByTestId("fz-partner-country").fill(country);
       await page.getByTestId("fz-add-partner-button").click();
@@ -911,6 +914,46 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-report-partners")).toContainText(A);
     await expect(page.getByTestId("fz-report")).toContainText("Public data and data partners' counts");
     await expect(page.getByTestId("fz-report")).not.toContainText("partner email");
+  });
+
+  test("partner lists: an admin uploads direct data partners and data networks separately; people's columns are never read", async ({ page }) => {
+    test.setTimeout(120_000);
+    await signIn(page, "admin");
+    await newStudy(page, `E2E network ${Date.now()}`);
+    const base = page.url().split("?")[0];
+    await page.goto(`${base}?tab=partners`);
+    await page.getByTestId("fz-upgrade-button").click();
+    await expect(page.getByTestId("fz-network-link")).toBeVisible();
+    const tag = Date.now().toString(36);
+    const upload = async (list: "direct" | "network", name: string, csv: string) => {
+      await page.getByTestId("fz-network-upload").locator("summary").click();
+      await page.getByTestId(`fz-network-file-${list}`).setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(csv) });
+      await page.getByTestId(`fz-network-submit-${list}`).click();
+    };
+    const hospital = `E2E Direct Hospital ${tag} (fictional)`;
+    await upload(
+      "direct",
+      "direct.csv",
+      ["Data Partner Name;Country;Type;OMOP status;Contact person;Contact email", `${hospital};Finland;University hospital;OMOP 5.4;E2E Person Sentinel;sentinel@example.org`, `E2E Direct Registry ${tag} (fictional);Sweden;Registry;;;`].join("\n"),
+    );
+    await expect(page.getByTestId("fz-msg")).toContainText("Direct data partners updated from direct.csv: 2 in the list (2 new, 0 updated).");
+    await expect(page.getByTestId("fz-msg")).toContainText("Not read (about people): Contact person, Contact email.");
+    await expect(page.getByTestId("fz-network-meta-direct")).toContainText("Direct data partners: 2, uploaded on");
+    const network = `E2E Data Network ${tag} (fictional)`;
+    await upload("network", "networks.csv", `Network name,Countries\n"${network}","Finland, Sweden"\n`);
+    await expect(page.getByTestId("fz-msg")).toContainText("Data networks updated from networks.csv: 1 in the list (1 new, 0 updated).");
+    // Each list keeps its own entries, shown apart in the picker
+    await expect(page.getByTestId("fz-network-meta-direct")).toContainText("Direct data partners: 2,");
+    await expect(page.getByTestId("fz-network-meta-network")).toContainText("Data networks: 1,");
+    const pick = page.getByTestId("fz-partner-pick");
+    await expect(pick.locator("optgroup", { hasText: hospital })).toHaveAttribute("label", /^Direct data partners \(Unify list, uploaded /);
+    await expect(pick.locator("optgroup", { hasText: network })).toHaveAttribute("label", /^Data networks \(Unify list, uploaded /);
+    await expect(pick.locator("optgroup", { hasText: network }).locator("option", { hasText: hospital })).toHaveCount(0);
+    await expect(page.locator("body")).not.toContainText("E2E Person Sentinel");
+    await expect(page.locator("body")).not.toContainText("sentinel@example.org");
+    // A file without a name column is refused in words
+    await upload("network", "bad.csv", "Country,Type\nFinland,x\n");
+    await expect(page.getByTestId("fz-error")).toContainText("No column for the partner's name was found.");
   });
 
   test("the sample study: fictional, finished, view-only", async ({ page }) => {

@@ -23,7 +23,9 @@ import { CODE_SYSTEMS, ITEM_DOMAINS, ITEM_KINDS, checkCodes, cleanMeaning, codeP
 import { READING_GROUPS, groupLabel, groupOfKind, isGroupId, mergeProposals, orderProposals, type GroupRun } from "@/lib/protocol-reading";
 import type { ReadingGroupId } from "@demo-hub/content";
 import { ALL_COUNTRIES } from "@/lib/site-intel-model";
-import { requirePresenter } from "@/lib/session";
+import { requireAdmin, requirePresenter } from "@/lib/session";
+import { NETWORK_FILE_MAX, importNetworkList } from "@/lib/partner-network";
+import { PartnerImportError, importMessage, isPartnerList } from "@/lib/partner-import-model";
 import { startSummary, summaryJob, summaryOf } from "@/lib/study-summary";
 
 /** The longest protocol text kept (about 250 pages). */
@@ -999,6 +1001,30 @@ export async function upgradeToPartners(f: FormData) {
   await logStudy(id, by, "upgraded to Version 2 (data partners)");
   revalidatePath(`/feasibility/${id}`);
   redirect(back(id, "partners", msg("Version 2: choose the data partners to ask.")));
+}
+
+/** Admins: update one of BC Platforms' partner lists (direct data partners, data networks) from its export of the Unify data partner app. */
+export async function uploadPartnerNetwork(f: FormData) {
+  const admin = await requireAdmin();
+  const id = str(f, "id");
+  const to = (q: string) => (id ? back(id, "partners", q) : `/feasibility?${q}`);
+  const list = str(f, "list");
+  if (!isPartnerList(list)) redirect(to(err("Choose which list the file is: direct data partners or data networks.")));
+  const file = f.get("file");
+  if (!(file instanceof File) || !file.size) redirect(to(err("Choose the exported file first (.csv or .xlsx).")));
+  if (file.size > NETWORK_FILE_MAX) redirect(to(err("That file is over 5 MB: export the partner list only.")));
+  let text: string;
+  try {
+    const { meta, imp } = await importNetworkList(list, file.name, Buffer.from(await file.arrayBuffer()), admin.username);
+    text = importMessage(meta, imp);
+  } catch (e) {
+    if (e instanceof PartnerImportError) redirect(to(err(e.message)));
+    console.error("partner network import failed", e instanceof Error ? e.message : e);
+    redirect(to(err("The file could not be read. Export it again as .csv or .xlsx and upload it.")));
+  }
+  if (id) await logStudy(id, admin.username, "partner list updated", text.slice(0, 200));
+  revalidatePath("/feasibility", "layout");
+  redirect(to(msg(text)));
 }
 
 export async function attachPartner(f: FormData) {

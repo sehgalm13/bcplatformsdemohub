@@ -1,14 +1,16 @@
 import "server-only";
 import { db } from "./db";
+import { networkMeta } from "./partner-network";
 import type { CountValue } from "./feasibility-model";
 import { countProblems, missingRequired, pooledTable, staleKeys, type Metric, type PackItem } from "./feasibility-partner-model";
 
 /** Version 2's data for a study: packs, the current pack's counts per partner, checks and pooling. */
 export async function loadPartners(studyId: string) {
-  const [packs, partners, shared] = await Promise.all([
+  const [packs, partners, shared, network] = await Promise.all([
     db.feasibilityPack.findMany({ where: { studyId }, orderBy: { version: "desc" } }),
     db.feasibilityStudyPartner.findMany({ where: { studyId }, orderBy: { createdAt: "asc" }, include: { partner: true, counts: true } }),
     db.dataPartner.findMany({ orderBy: { name: "asc" } }),
+    networkMeta(),
   ]);
   const current = packs[0] ?? null;
   const metrics = (current?.metrics ?? []) as unknown as Metric[];
@@ -32,7 +34,7 @@ export async function loadPartners(studyId: string) {
     metrics,
     answered.map((r) => new Map([...r.counts].filter(([k]) => !r.stale.has(k)))),
   );
-  return { packs, current, metrics, rows, answered, pooled, shared };
+  return { packs, current, metrics, rows, answered, pooled, shared, network };
 }
 export type PartnerData = Awaited<ReturnType<typeof loadPartners>>;
 

@@ -503,6 +503,9 @@ model DataPartner {
   refresh     String   @default("")
   accessRoute String   @default("")
   notes       String   @default("")
+  /// The BC Platforms list it is in, from the latest upload of that list (exports of the Unify data partner app):
+  /// "direct" (direct data partners) | "network" (data networks) | "" (added by hand, or no longer in its list).
+  list        String   @default("")
   createdBy   String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
