@@ -1,6 +1,7 @@
 import { BusyButton } from "@/components/feasibility/BusyButton";
 import { SelectAll } from "@/components/feasibility/SelectAll";
 import { SelectionBar } from "@/components/feasibility/SelectionBar";
+import { GroupButtons } from "@/components/feasibility/GroupButtons";
 import { T } from "@/components/feasibility/Term";
 import { SNAP_STUDIES_PER_SITE, WEAK_LISTED, changeCount, rorUrl, runChanges, studiesFor, type PublicSnapshot, type SnapInstitution, type SnapStudy, type StudyFilter } from "@/lib/feasibility-public-model";
 import { COUNTRY_GROUPS } from "@/lib/site-intel-model";
@@ -229,6 +230,12 @@ export function PublicTab({
               {weak.length > 0 && (
                 <details className="fz-weak" data-pick-group="weak">
                   <summary className="small">{weak.length} weaker matches (description only, general sources, broad registries or collections)</summary>
+                  {!readonly && (
+                    <p className="fz-weak-tools">
+                      <GroupButtons group="weak" testId="fz-weak-all" />
+                      <span className="small muted">Ticked rows become candidates when you save the selection (bar at the bottom).</span>
+                    </p>
+                  )}
                   {weak.length > WEAK_LISTED && <p className="small muted">The first {WEAK_LISTED} are listed.</p>}
                   <ul className="small">
                     {weakListed.map((r) => (

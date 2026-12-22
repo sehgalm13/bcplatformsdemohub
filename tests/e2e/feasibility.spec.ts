@@ -674,6 +674,19 @@ test.describe("feasibility workflow", () => {
     await page.getByTestId("fz-step-overview").click();
     await expect(page.getByTestId("fz-step-assessment")).toHaveAttribute("data-done", "1");
 
+    // The weaker matches have their own Select all and Deselect all
+    await page.getByTestId("fz-step-public").click();
+    await page.locator(".fz-weak summary").click();
+    const weakBoxes = page.locator('.fz-weak input[name="pick"]');
+    await expect(page.getByTestId("fz-weak-all-count")).toContainText("ticked");
+    const nWeak = await weakBoxes.count();
+    expect(nWeak).toBeGreaterThan(0);
+    await page.getByTestId("fz-weak-all-select").click();
+    await expect(page.getByTestId("fz-weak-all-count")).toHaveText(`${nWeak} of ${nWeak} ticked`);
+    await expect(page.getByTestId("fz-sel-weak")).toContainText(`${nWeak} of ${nWeak}`);
+    await page.getByTestId("fz-weak-all-deselect").click();
+    await expect(page.getByTestId("fz-weak-all-count")).toHaveText(`0 of ${nWeak} ticked`);
+
     // The bar's "All" ticks every institution; saving adds only those not yet kept
     await page.getByTestId("fz-step-public").click();
     await expect(page.getByTestId("fz-sel-inst")).toContainText("1 of");
