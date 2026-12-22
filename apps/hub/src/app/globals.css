@@ -2901,3 +2901,5 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .fzr .fz-matrix th[scope="row"] { min-width: 9em; }
 .fzr .fz-matrix thead th { vertical-align: bottom; }
 @media print { .fzr .fz-matrix { font-size: 7.5pt; } .fzr-table { font-size: 8.5pt; } }
+.fz-keepall { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.fz-weak .fz-keepall { margin: 8px 0; }

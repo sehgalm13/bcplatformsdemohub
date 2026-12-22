@@ -1,7 +1,7 @@
 import { BusyButton } from "@/components/feasibility/BusyButton";
 import { SelectAll } from "@/components/feasibility/SelectAll";
 import { T } from "@/components/feasibility/Term";
-import { SNAP_STUDIES_PER_SITE, changeCount, rorUrl, runChanges, studiesFor, type PublicSnapshot, type SnapInstitution, type SnapStudy, type StudyFilter } from "@/lib/feasibility-public-model";
+import { SNAP_STUDIES_PER_SITE, WEAK_LISTED, changeCount, rorUrl, runChanges, studiesFor, type PublicSnapshot, type SnapInstitution, type SnapStudy, type StudyFilter } from "@/lib/feasibility-public-model";
 import { COUNTRY_GROUPS } from "@/lib/site-intel-model";
 import { keepCandidates, runPublic, saveSearchScope } from "../actions";
 
@@ -84,6 +84,7 @@ export function PublicTab({
   const changes = snap && prev ? runChanges(prev.snapshot, snap) : null;
   const strong = snap?.rwd.records.filter((r) => r.strong) ?? [];
   const weak = snap?.rwd.records.filter((r) => !r.strong) ?? [];
+  const weakListed = weak.slice(0, WEAK_LISTED);
   return (
     <>
       <p className="fz-intro small muted">
@@ -174,18 +175,25 @@ export function PublicTab({
                   Data sources naming the condition <span className="muted small">{strong.length}</span>
                 </h2>
                 {!readonly && (
-                  <button type="submit" data-testid="fz-keep">
-                    Keep the ticked ones as candidates
-                  </button>
+                  <span className="fz-keepall">
+                    {strong.some((r) => !candidateKeys.has(r.key)) && (
+                      <button type="submit" name="all" value="rec" className="secondary" data-testid="fz-keep-all-records">
+                        Keep all {strong.filter((r) => !candidateKeys.has(r.key)).length} not yet kept
+                      </button>
+                    )}
+                    <button type="submit" data-testid="fz-keep">
+                      Keep the ticked ones as candidates
+                    </button>
+                  </span>
                 )}
               </div>
               {strong.length ? (
                 <div className="table-scroll">
-                  <table className="fz-records" data-testid="fz-records">
+                  <table className="fz-records" data-testid="fz-records" data-pick-group>
                     <thead>
                       <tr>
                         <th scope="col">
-                          Keep <SelectAll label="Tick all data sources" testId="fz-records-all" />
+                          Keep {!readonly && <SelectAll label="Tick all data sources naming the condition" testId="fz-records-all" open={strong.filter((r) => !candidateKeys.has(r.key)).length} />}
                         </th>
                         <th scope="col">Source</th>
                         <th scope="col">Data source</th>
@@ -218,10 +226,21 @@ export function PublicTab({
                 <p className="muted">No data source names the condition in the chosen countries.</p>
               )}
               {weak.length > 0 && (
-                <details className="fz-weak">
+                <details className="fz-weak" data-pick-group>
                   <summary className="small">{weak.length} weaker matches (description only, general sources, broad registries or collections)</summary>
+                  {!readonly && (
+                    <p className="fz-keepall small">
+                      <SelectAll label="Tick all weaker matches listed" testId="fz-weak-all" open={weakListed.filter((r) => !candidateKeys.has(r.key)).length} />
+                      {weakListed.some((r) => !candidateKeys.has(r.key)) && (
+                        <button type="submit" name="all" value="weak" className="secondary small" data-testid="fz-keep-all-weak">
+                          Keep all {weakListed.filter((r) => !candidateKeys.has(r.key)).length} not yet kept
+                        </button>
+                      )}
+                      {weak.length > WEAK_LISTED && <span className="muted">The first {WEAK_LISTED} are listed.</span>}
+                    </p>
+                  )}
                   <ul className="small">
-                    {weak.slice(0, 200).map((r) => (
+                    {weakListed.map((r) => (
                       <li key={r.key}>
                         {!candidateKeys.has(r.key) && <input type="checkbox" name="pick" value={`rec:${r.key}`} aria-label={`Keep ${r.title}`} disabled={readonly} />} {r.sourceLabel}:{" "}
                         {r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.title}</a> : r.title} <span className="muted">({r.matchLabel}{r.size ? `, ${r.size}` : ""})</span>
@@ -248,11 +267,11 @@ export function PublicTab({
               )}
               {snap.registries.institutions.length ? (
                 <div className="table-scroll">
-                  <table className="fz-insts" data-testid="fz-institutions">
+                  <table className="fz-insts" data-testid="fz-institutions" data-pick-group>
                     <thead>
                       <tr>
                         <th scope="col">
-                          Keep <SelectAll label="Tick all institutions" testId="fz-institutions-all" />
+                          Keep {!readonly && <SelectAll label="Tick all institutions" testId="fz-institutions-all" open={snap.registries.institutions.filter((i) => !candidateKeys.has(`inst:${i.key}`)).length} />}
                         </th>
                         <th scope="col">Institution</th>
                         <th scope="col">Place</th>
@@ -301,8 +320,14 @@ export function PublicTab({
                 <p className="muted">No institutions found in the trial registries.</p>
               )}
               {!readonly && (
-                <p>
+                <p className="fz-keepall">
                   <button type="submit">Keep the ticked ones as candidates</button>
+                  {snap.registries.institutions.some((i) => !candidateKeys.has(`inst:${i.key}`)) && (
+                    <button type="submit" name="all" value="inst" className="secondary" data-testid="fz-keep-all-institutions">
+                      Keep all {snap.registries.institutions.filter((i) => !candidateKeys.has(`inst:${i.key}`)).length} institutions not yet kept
+                    </button>
+                  )}
+                  <span className="small muted">Tick boxes, or the &quot;All&quot; box in the table&apos;s header, then keep them; already kept rows show &quot;Candidate&quot;.</span>
                 </p>
               )}
             </section>

@@ -67,6 +67,23 @@ export interface SnapStudy {
 }
 
 /** Studies listed per institution in a snapshot (the counts stay complete). */
+/** How many weaker data-source matches the public search step lists (and "Keep all" keeps). */
+export const WEAK_LISTED = 200;
+export type KeepAll = "rec" | "weak" | "inst";
+
+/**
+ * The pick keys to keep: the rows ticked one by one plus every row of each group asked for with "Keep all"
+ * ("rec" the data sources naming the condition, "weak" the weaker matches listed, "inst" the institutions).
+ * Each key once, in page order after the ticked ones.
+ */
+export function keysToKeep(snap: PublicSnapshot, picks: string[], all: string[]): string[] {
+  const keys = new Set(picks);
+  if (all.includes("rec")) for (const r of snap.rwd.records.filter((x) => x.strong)) keys.add(`rec:${r.key}`);
+  if (all.includes("weak")) for (const r of snap.rwd.records.filter((x) => !x.strong).slice(0, WEAK_LISTED)) keys.add(`rec:${r.key}`);
+  if (all.includes("inst")) for (const i of snap.registries.institutions) keys.add(`inst:${i.key}`);
+  return [...keys];
+}
+
 export const SNAP_STUDIES_PER_SITE = 60;
 
 export type StudyFilter = "all" | "observational" | "recruiting" | "recent";

@@ -670,6 +670,20 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-msg")).toHaveText("Assessment saved.");
     await page.getByTestId("fz-step-overview").click();
     await expect(page.getByTestId("fz-step-assessment")).toHaveAttribute("data-done", "1");
+
+    // "Keep all" keeps every row not yet kept in one click; with none left, the header says so
+    await page.getByTestId("fz-step-public").click();
+    await expect(page.getByTestId("fz-keep-all-institutions")).toBeVisible();
+    const instLeft = await page.getByTestId("fz-institutions").locator('tbody input[name="pick"]').count();
+    await page.getByTestId("fz-keep-all-institutions").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText(`${instLeft} candidate${instLeft === 1 ? "" : "s"} kept.`);
+    await page.getByTestId("fz-step-public").click();
+    await expect(page.getByTestId("fz-institutions-all-none")).toHaveText("all kept");
+    await expect(page.getByTestId("fz-keep-all-institutions")).toHaveCount(0);
+    await page.getByTestId("fz-keep-all-records").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("kept.");
+    await page.getByTestId("fz-step-public").click();
+    await expect(page.getByTestId("fz-records-all-none")).toHaveText("all kept");
   });
 
   test("report: issued versions are frozen, the customer version is an allowlist, and it goes on the private page", async ({ page, context }) => {

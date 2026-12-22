@@ -10,7 +10,7 @@ import { feasibilityGuidance, feasibilityTerms, loadStudy, logStudy, storedCodes
 import { checkSuggestion, type PlaybookItem } from "@/lib/feasibility-guidance-model";
 import { STUDY_TYPES, asAskedOf, nextStepsFromRows, parseCodeLines, type StudyType } from "@/lib/feasibility-model";
 import { freezeItems, packMetrics, parseCountCell, parsePasted, type Metric } from "@/lib/feasibility-partner-model";
-import { FIT_ITEMS, FIT_RATINGS, candidateFromInstitution, candidateFromRecord, type PublicSnapshot } from "@/lib/feasibility-public-model";
+import { FIT_ITEMS, FIT_RATINGS, candidateFromInstitution, candidateFromRecord, keysToKeep, type PublicSnapshot } from "@/lib/feasibility-public-model";
 import { runPublicSearch } from "@/lib/feasibility-public";
 import { draftReports } from "@/lib/feasibility-report";
 import { codeKey, customerQuestions, parseView, questionKey, type QuestionsSent } from "@/lib/feasibility-settle-model";
@@ -664,11 +664,13 @@ export async function keepCandidates(f: FormData) {
   const run = await db.feasibilityPublicRun.findFirst({ where: { id: str(f, "runId"), studyId: id } });
   if (!run) redirect(back(id, "public", err("That search is no longer there: run it again.")));
   const snap = run.snapshot as unknown as PublicSnapshot;
-  const keys = f.getAll("pick").map(String);
-  if (!keys.length) redirect(back(id, "public", err("Tick at least one source or institution.")));
+  const kept = new Set((await db.feasibilityCandidate.findMany({ where: { studyId: id }, select: { key: true } })).map((c) => c.key));
+  // "Keep all" adds every row of its group; rows already kept are left as they are.
+  const keys = keysToKeep(snap, f.getAll("pick").map(String), f.getAll("all").map(String)).filter((k) => !kept.has(k.startsWith("rec:") ? k.slice(4) : k));
+  if (!keys.length) redirect(back(id, "public", err(f.getAll("all").length ? "Every one of those is already a candidate." : "Tick at least one source or institution.")));
   // Written ten at a time: "All" can tick 150 institutions, and one by one that is slow on the free server.
   const writes: (() => Promise<unknown>)[] = [];
-  for (const k of new Set(keys)) {
+  for (const k of keys) {
     const rec = k.startsWith("rec:") ? snap.rwd.records.find((r) => r.key === k.slice(4)) : null;
     const inst = k.startsWith("inst:") ? snap.registries.institutions.find((i) => i.key === k.slice(5)) : null;
     if (!rec && !inst) continue;
