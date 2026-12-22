@@ -1,3 +1,4 @@
+import { Flash } from "@/components/feasibility/Flash";
 import Link from "next/link";
 import { PageBand } from "@/components/brand/PageBand";
 import { db } from "@/lib/db";
@@ -9,9 +10,9 @@ import { createStudy } from "./actions";
 export const dynamic = "force-dynamic";
 
 /** Feasibility studies: the list (stage reached, next step) and a three-field start form. */
-export default async function FeasibilityPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function FeasibilityPage({ searchParams }: { searchParams: Promise<{ error?: string; msg?: string }> }) {
   await requirePresenter();
-  const { error } = await searchParams;
+  const { error, msg } = await searchParams;
   await ensureSampleStudy();
   const [studies, accounts] = await Promise.all([
     db.feasibilityStudy.findMany({ orderBy: [{ sample: "desc" }, { updatedAt: "desc" }], select: { id: true } }),
@@ -42,6 +43,7 @@ export default async function FeasibilityPage({ searchParams }: { searchParams: 
         </p>
       )}
       {error && <p className="issue-error">{error}</p>}
+      {msg && <Flash kind="ok">{msg}</Flash>}
       <section className="card" data-testid="fz-studies">
         <h2>Studies</h2>
         {real.length ? (

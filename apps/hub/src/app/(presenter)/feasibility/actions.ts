@@ -46,6 +46,19 @@ async function editable(id: string) {
   return s;
 }
 
+/** Deletes a study and everything in it (items, points, runs, candidates, packs, partners, counts, reports, log). */
+export async function deleteStudy(f: FormData) {
+  const by = await requirePresenter();
+  const id = str(f, "id");
+  const s = await db.feasibilityStudy.findUnique({ where: { id }, select: { title: true, sample: true } });
+  if (!s) redirect("/feasibility");
+  if (s.sample) redirect(back(id, "overview", err("The sample study cannot be deleted.")));
+  await db.feasibilityStudy.delete({ where: { id } });
+  console.log(`[feasibility] study ${id} deleted by ${by}`);
+  revalidatePath("/feasibility");
+  redirect(`/feasibility?${msg(`Deleted: ${s.title.slice(0, 120)}.`)}`);
+}
+
 export async function createStudy(f: FormData) {
   const by = await requirePresenter();
   const input = z

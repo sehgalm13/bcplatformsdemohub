@@ -871,4 +871,22 @@ test.describe("feasibility workflow", () => {
     await page.goto("/feasibility");
     expect(await page.getByTestId("fz-row").count()).toBeGreaterThanOrEqual(0);
   });
+
+  test("deleting a study removes it for everyone; the sample cannot be deleted", async ({ page }) => {
+    await signIn(page);
+    await newStudy(page, "E2E study to delete");
+    const base = page.url().split("?")[0];
+    await page.goto(`${base}?tab=overview`);
+    page.once("dialog", (d) => d.accept());
+    await page.getByTestId("fz-delete-study-button").click();
+    await expect(page).toHaveURL(/\/feasibility\?msg=/);
+    await expect(page.getByTestId("fz-msg")).toContainText("Deleted: E2E study to delete.");
+    await expect(page.getByText("E2E study to delete", { exact: true })).toHaveCount(0);
+    expect((await page.goto(base))?.status()).toBe(404);
+    // The sample has no delete button
+    await page.goto("/feasibility");
+    await page.getByTestId("fz-sample-strip").getByRole("link").click();
+    await expect(page.getByTestId("fz-sample-note")).toBeVisible();
+    await expect(page.getByTestId("fz-delete-study")).toHaveCount(0);
+  });
 });

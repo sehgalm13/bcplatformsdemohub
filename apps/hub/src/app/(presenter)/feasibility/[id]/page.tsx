@@ -19,7 +19,8 @@ import { CountsTab } from "./CountsTab";
 import { PartnerAssessmentTab } from "./PartnerAssessmentTab";
 import { PartnersTab } from "./PartnersTab";
 import { loadPartners } from "@/lib/feasibility-partners";
-import { upgradeToPartners } from "../actions";
+import { deleteStudy, upgradeToPartners } from "../actions";
+import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
 import type { StudyType } from "@/lib/feasibility-model";
 import { reportInput } from "@/lib/feasibility-report";
 import { buildPublicReport, sameReport, type PublicFeasibility } from "@/lib/feasibility-report-model";
@@ -210,6 +211,20 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
                   </li>
                 ))}
               </ul>
+            </section>
+          )}
+          {!readonly && (
+            <section className="card fz-delete-study" data-testid="fz-delete-study">
+              <h2>Delete this study</h2>
+              <p className="small muted">
+                Removes the study with its protocol text, items, searches, partners, counts, reports and activity, for everyone. It cannot be undone. A report on an account page is taken off it.
+              </p>
+              <form action={deleteStudy}>
+                <input type="hidden" name="id" value={s.id} />
+                <ConfirmButton className="secondary" testid="fz-delete-study-button" confirm={`Delete "${s.title}" for everyone? Its protocol, items, searches, counts and reports are removed. This cannot be undone.`}>
+                  Delete this study
+                </ConfirmButton>
+              </form>
             </section>
           )}
         </>
