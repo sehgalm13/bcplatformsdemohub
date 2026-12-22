@@ -1,3 +1,4 @@
+import { Flash } from "@/components/feasibility/Flash";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -129,16 +130,8 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
       nextTab={l.next.tab}
       sample={s.sample}
     >
-      {q.msg && (
-        <p className="ok-text fz-flash" role="status" data-testid="fz-msg">
-          {q.msg}
-        </p>
-      )}
-      {q.error && (
-        <p className="issue-error fz-flash" role="alert" data-testid="fz-error">
-          {q.error}
-        </p>
-      )}
+      {q.msg && <Flash kind="ok">{q.msg}</Flash>}
+      {q.error && <Flash kind="error">{q.error}</Flash>}
 
       {tab === "overview" && (
         <>

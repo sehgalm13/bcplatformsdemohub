@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { feasibilityGuidance, type LoadedStudy } from "@/lib/feasibility";
 import { codeHelpFor, itemGaps, needFixes, playbookFor, type CodeHelp, type Gap, type GapField } from "@/lib/feasibility-guidance-model";
-import { STAGES, customerQuestions, detailGaps, firstStage, itemAttention, itemStatus, mainFields, parseView, stageCounts, stageLine, stageOpen, teamPoints, type CriteriaView, type FormField, type ItemStatusKind, type Stage, type StageCounts } from "@/lib/feasibility-settle-model";
+import { STAGES, customerQuestions, detailGaps, firstStage, itemAsk, itemAttention, itemStatus, mainFields, parseView, stageCounts, stageLine, stageOpen, teamPoints, type CriteriaView, type FormField, type ItemStatusKind, type Stage, type StageCounts } from "@/lib/feasibility-settle-model";
 import { CodeEditor, type EditorCode } from "@/components/feasibility/CodeEditor";
 import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
 import { KeepDraft } from "@/components/feasibility/KeepDraft";
@@ -11,7 +11,7 @@ import { QUESTION_KIND, questionsEmail } from "@/lib/questions-email";
 import { T } from "@/components/feasibility/Term";
 import { CODE_TAG, DOMAIN_LABEL, FACET_LABEL, KIND_ASK, KIND_HELP, KIND_LABEL, KIND_ORDER, codeLookupUrl, itemFacet, valuesText, type AskedOf, type StudyItem, type StudyQuestion } from "@/lib/feasibility-model";
 import type React from "react";
-import { ITEM_DOMAINS, ITEM_KINDS, findQuote, foldWithMap } from "@/lib/protocol-check";
+import { CODE_SYSTEMS, ITEM_DOMAINS, ITEM_KINDS, findQuote, foldWithMap } from "@/lib/protocol-check";
 import { whereLabel, type Layout } from "@/lib/protocol-layout";
 import { codeChip } from "./ProtocolTab";
 import { addPoint, confirmCodeList, deleteItem, explainAiCodes, fillDetails, moveItem, removeCode, saveItem, deleteStudyPoint, settleDecision } from "../actions";
@@ -66,6 +66,7 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], codes, 
   };
   const codeGap = gap("codes");
   const domainHelp = item ? codeHelpFor(item.domain, help) : undefined;
+  const k = item?.kind;
 
   const kind = (
     <label>
@@ -81,7 +82,7 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], codes, 
   );
   const domain = (
     <label>
-      Domain
+      Domain <span className="muted small">the type of record that holds it</span>
       <select name="domain" defaultValue={item?.domain ?? "condition"} disabled={readonly}>
         {ITEM_DOMAINS.map((d) => (
           <option key={d} value={d}>
@@ -93,7 +94,8 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], codes, 
   );
   const arm = (
     <label>
-      Arm <span className="muted small">(comparative studies)</span>
+      {k === "arm" ? "Arm or cohort name" : "Arm"}{" "}
+      <span className="muted small">{k === "arm" ? "short, e.g. Treatment A" : "only when this item applies to one arm: its name; empty when it applies to all"}</span>
       <input name="arm" defaultValue={item?.arm ?? ""} maxLength={120} disabled={readonly} {...need("arm")} />
     </label>
   );
@@ -103,43 +105,58 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], codes, 
       <input name={k} type="number" step="any" defaultValue={v[k] ?? ""} disabled={readonly} {...(k === "minAge" || k === "months" ? need(k) : {})} />
     </label>
   );
-  const ages = [num("minAge", "Age from"), num("maxAge", "Age to")];
-  const duration = [num("days", "Days"), num("months", "Months"), num("years", "Years")];
+  const ages = [num("minAge", "Age from (years)"), num("maxAge", "Age to (years)")];
+  const duration = [
+    <p key="dur-help" className="fz-field-help small">
+      <strong>{k === "outcome" ? "Follow-up for this outcome" : "Time this item states"}</strong>{" "}
+      <span className="muted">{k === "outcome" ? "how long patients are followed for it, e.g. 5 years; fill one box" : "e.g. 6 for \"at least 6 months of follow-up\"; fill one box, the others stay empty"}</span>
+    </p>,
+    num("days", "Days"),
+    num("months", "Months"),
+    num("years", "Years"),
+  ];
   const period = [
     <label key="from">
-      From
-      <input name="from" defaultValue={v.from ?? ""} disabled={readonly} {...need("from", "2015 or 2015-01-01")} />
+      From <span className="muted small">first year or date of the data</span>
+      <input name="from" defaultValue={v.from ?? ""} disabled={readonly} {...need("from", "e.g. 2015 or 2015-01-01")} />
     </label>,
     <label key="to">
-      To
-      <input name="to" defaultValue={v.to ?? ""} disabled={readonly} {...need("to")} />
+      To <span className="muted small">last year or date</span>
+      <input name="to" defaultValue={v.to ?? ""} disabled={readonly} {...need("to", "e.g. 2023 or 2023-12-31")} />
     </label>,
   ];
   const codeField = (
     <div className="fz-field">
       <span className="fz-field-label">
-        Codes <span className="muted small">choose the system, type the code, Add</span>
+        Codes <span className="muted small">the codes that find it in the data: choose the system, type the code, then &ldquo;Add code&rdquo;</span>
       </span>
       <CodeEditor
         key={codes.map((c) => `${c.system} ${c.code} ${c.origin}`).join("|")}
         codes={codes}
         defaultSystem={domainHelp?.system ?? codes[0]?.system ?? "ICD-10"}
         disabled={readonly}
-        need={codeGap ? { placeholder: `${codeGap.label} (${codeGap.hint}${codeGap.example ? `, e.g. ${codeGap.example}` : ""})` } : undefined}
+        need={codeGap ? { placeholder: `${codeGap.label} (${codeGap.hint})` } : undefined}
         find={domainHelp ? { title: domainHelp.find_title, url: domainHelp.find_url } : undefined}
       />
     </div>
   );
   const windowField = (
     <label>
-      Window <span className="muted small">time around the index date, e.g. within 90 days before</span>
-      <input name="window" defaultValue={item?.window ?? ""} maxLength={300} disabled={readonly} {...need("window", "e.g. within 90 days before index")} />
+      Window{" "}
+      <span className="muted small">
+        {k === "outcome"
+          ? "when it counts, relative to the index date, e.g. from index to 5 years after"
+          : k === "index"
+            ? "rarely needed: the index event is the date windows count from"
+            : "when it must be found, relative to the index date; empty when the protocol sets no limit"}
+      </span>
+      <input name="window" defaultValue={item?.window ?? ""} maxLength={300} disabled={readonly} {...need("window", k === "outcome" ? "e.g. up to 5 years after index" : "e.g. within 365 days before index")} />
     </label>
   );
   const openDecision = (
     <div className="fz-field">
       <label>
-        Open decision <span className="muted small">(a point the protocol leaves unclear, to settle later)</span>
+        Open decision <span className="muted small">optional: a point the protocol leaves unclear, as a question; it then waits in the Decisions stage</span>
         <input name="decision" defaultValue="" maxLength={500} disabled={readonly} />
       </label>
       <AskedOfChoice name="decisionFor" value={item?.decisionFor ?? "customer"} disabled={readonly} />
@@ -177,7 +194,7 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], codes, 
       ) : null}
       {item && (
         <p className="fz-form-ask small" data-testid="fz-form-ask">
-          <strong>What to give here:</strong> {KIND_ASK[item.kind]}
+          <strong>What to give here:</strong> {itemAsk(item)}
         </p>
       )}
       {!item && <div className="fz-row">{kind}{domain}{arm}</div>}
@@ -288,7 +305,7 @@ const STAGE_LABEL: Record<Stage, { title: string; need: string; intro: string }>
   details: {
     title: "Details",
     need: "Recommended",
-    intro: "Fields the criteria still lack, and only those. Fill what you know. If a field does not apply to the item, say so and it is not asked for again.",
+    intro: "Fields the criteria still lack, and only those. Fill what you know and save each item. If a field is not needed for an item, say so and it is not asked for again.",
   },
 };
 
@@ -545,6 +562,20 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, aiOn, 
             <section className="card" id="add" data-testid="fz-add">
               <h2>Add an item</h2>
               {prefill && <p className="small muted">From the protocol: “{prefill}”. Shorten the wording; the protocol&apos;s words are kept as its quote.</p>}
+              <p className="small">
+                Choose its kind first, write it in a few words, then fill only what applies to that kind; every other field stays empty. You can complete it later in the Details stage.
+              </p>
+              <details className="fz-kind-asks small" data-testid="fz-kind-asks">
+                <summary>What each kind needs</summary>
+                <dl>
+                  {ITEM_KINDS.map((k) => (
+                    <div key={k}>
+                      <dt>{KIND_LABEL[k]}</dt>
+                      <dd>{KIND_ASK[k]}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
               <ItemForm studyId={s.id} readonly={readonly} prefill={prefill} formId="fz-add-form" codes={[]} help={guidance.code_help} />
             </section>
           )}
@@ -792,7 +823,7 @@ function DetailsStage({ studyId, items, gapsOf, readonly, quoteWhere, viewHref, 
                     <div key={g.field} className="fz-det-field" data-testid="fz-det-field" data-field={g.field}>
                       <DetailInput g={g} />
                       <button type="submit" name="skip" value={g.field} className="linklike small" formNoValidate data-testid="fz-det-skip">
-                        {gapName(g)} does not apply
+                        {gapName(g)}: not needed for this item
                       </button>
                     </div>
                   ))}
@@ -814,20 +845,32 @@ function DetailsStage({ studyId, items, gapsOf, readonly, quoteWhere, viewHref, 
 function DetailInput({ g }: { g: Gap }) {
   const hint = `${g.hint.replace(/^please /, "").replace(/^./, (c) => c.toUpperCase())}${g.example ? ` (e.g. ${g.example})` : ""}.`;
   if (g.field === "codes") {
-    const sys = g.label.replace(/:\s*—$/, "");
-    // The example already names its system ("ICD-10: C34").
-    const eg = g.example ?? (sys === "Codes" ? "ICD-10: C34" : `${sys}: …`);
+    const named = g.label.replace(/:\s*—$/, "");
+    const sys = (CODE_SYSTEMS as readonly string[]).includes(named) ? named : "ICD-10";
+    // The example names its system ("ICD-10: C34"): the box takes the codes only
+    const eg = (g.example ?? "").replace(/^[^:]*:\s*/, "");
     return (
-      <label>
-        {gapName(g)}{" "}
-        {g.find && (
-          <a href={g.find.url} target="_blank" rel="noreferrer noopener" className="small">
-            {g.find.title} ↗
-          </a>
-        )}
-        <input name="codes" placeholder={eg} data-testid="fz-det-input" />
-        <span className="small muted">Write the system, a colon and the codes, one system per line (e.g. &ldquo;{eg}&rdquo;). Typed codes count as Manually entered.</span>
-      </label>
+      <div className="fz-det-codes">
+        <span className="fz-field-label">
+          {gapName(g)}{" "}
+          {g.find && (
+            <a href={g.find.url} target="_blank" rel="noreferrer noopener" className="small">
+              {g.find.title} ↗
+            </a>
+          )}
+        </span>
+        <div className="fz-inline">
+          <select name="codeSystem" defaultValue={sys} aria-label="Code system">
+            {CODE_SYSTEMS.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+          <input name="codes" placeholder="the codes for this item, separated by commas" aria-label="Codes" data-testid="fz-det-input" />
+        </div>
+        <span className="small muted">
+          Look the codes up with the link above and type them{eg ? ` in this format: ${eg}` : ""}. Typed codes count as Manually entered.
+        </span>
+      </div>
     );
   }
   if (g.field === "months")

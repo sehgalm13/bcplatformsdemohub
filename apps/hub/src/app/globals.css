@@ -2332,7 +2332,9 @@ main :where(p, li, dd, blockquote, figcaption) { max-width: 140ch; }
 .fz-steps a[data-done="1"] .fz-step-mark { background: var(--bc-color-brand); color: var(--bc-color-brand-ink); border-color: var(--bc-color-brand); }
 .fz-steps a.fz-step-next .fz-step-mark { border: 2px solid var(--bc-color-brand); color: var(--bc-color-brand-700); background: var(--bc-color-paper); }
 .fz-steps a .muted { display: block; font-size: 0.8em; }
-.fz-flash { margin: 0 0 16px; padding: 8px 12px; border-radius: var(--bc-radius-md); background: var(--bc-color-paper); border: 1px solid var(--bc-color-border-soft); }
+.fz-flash { position: sticky; top: 8px; z-index: 20; display: flex; gap: 12px; align-items: flex-start; margin: 0 0 16px; padding: 8px 12px; border-radius: var(--bc-radius-md); background: var(--bc-color-paper); border: 1px solid var(--bc-color-border-soft); box-shadow: var(--bc-shadow-md); }
+.fz-flash-x { margin-left: auto; flex: none; width: 24px; height: 24px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 18px; line-height: 1; }
+.fz-flash-x::before { content: "×"; }
 .fz-next { border-left: 4px solid var(--bc-color-brand); }
 .fz-next-label { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--bc-color-brand-700); }
 .fz-next-text { font-size: 1.15em; margin: 6px 0 14px; max-width: 90ch; }
@@ -2725,7 +2727,7 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .fz-missing h3 { margin-top: 0; }
 .fz-det-form { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .fz-det-field { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; max-width: 760px; }
-.fz-det-field > label, .fz-det-field > .fz-row { width: 100%; }
+.fz-det-field > label, .fz-det-field > .fz-row, .fz-det-field > .fz-det-codes { width: 100%; }
 .fz-det-field label > .muted { font-weight: 400; }
 .fz-det-field button.linklike { font-size: 0.85em; }
 .fz-det-field label { display: flex; flex-direction: column; gap: 4px; }
@@ -2740,3 +2742,23 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .fz-edit-more { margin-top: 8px; gap: 16px; align-items: center; }
 @media (max-width: 1100px) { .fz-stages { grid-template-columns: 1fr; } }
 .fz-form-ask { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--bc-color-brand); background: var(--bc-color-brand-50); border-radius: var(--bc-radius-sm); color: var(--bc-color-ink); }
+/* Feasibility: ideas for a decision, ticked then settled once */
+.fz-pick-intro { margin: 0 0 6px; padding: 8px 12px; background: var(--bc-color-brand-50); border-left: 3px solid var(--bc-color-brand); border-radius: var(--bc-radius-sm); }
+.fz-options:has(.fz-pick) { list-style: none; padding-left: 0; }
+.fz-pick { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--bc-color-border-soft); border-radius: var(--bc-radius-sm); }
+.fz-pick:has(input[type="checkbox"]:checked) { border-color: var(--bc-color-brand); background: var(--bc-color-brand-50); }
+.fz-pick-label { display: flex; gap: 8px; align-items: baseline; cursor: pointer; font-weight: 400; }
+.fz-pick-label input[type="checkbox"] { flex: none; transform: translateY(2px); }
+.fz-pick > p, .fz-pick > details { margin-left: 24px; }
+.fz-pick-fill { display: grid; gap: 4px; margin-left: 24px; max-width: 40em; font-weight: 400; }
+.fz-pick-bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 10px; padding: 10px 0; background: var(--bc-color-paper); border-top: 1px solid var(--bc-color-border-soft); }
+.fz-field-help { grid-column: 1 / -1; margin: 0; }
+.fz-kind-asks { margin: 0 0 12px; }
+.fz-kind-asks dl { display: grid; gap: 4px; margin: 6px 0 0; }
+.fz-kind-asks dl > div { display: grid; grid-template-columns: 11em 1fr; gap: 12px; }
+.fz-kind-asks dt { font-weight: 600; }
+.fz-kind-asks dd { margin: 0; }
+.fz-det-codes { display: grid; gap: 6px; }
+.fz-det-codes .fz-inline { flex-wrap: nowrap; }
+.fz-det-codes .fz-inline select { flex: none; width: auto; }
+.fz-det-codes .fz-inline input { flex: 1; min-width: 0; }

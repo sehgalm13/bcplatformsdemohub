@@ -126,11 +126,11 @@ export function AssessmentTab({
             <textarea name="rationale" rows={4} defaultValue={saved?.rationale ?? ""} disabled={readonly} required />
           </label>
           <label>
-            Data sources and countries to approach
+            Data sources and countries to approach <span className="muted small">(which sources to ask for counts next, by name and country; shown to the customer)</span>
             <textarea name="approach" rows={3} defaultValue={approach} disabled={readonly} />
           </label>
           <label>
-            Limits to add <span className="muted small">(the list above is included in the report)</span>
+            Limits to add <span className="muted small">(optional: anything else public data cannot tell; the list above is already in the report)</span>
             <textarea name="limits" rows={3} defaultValue={saved?.limits ?? ""} disabled={readonly} />
           </label>
           <NextStepRows saved={saved?.nextSteps ?? []} readonly={readonly} />

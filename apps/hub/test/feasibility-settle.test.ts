@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { StudyItem } from "../src/lib/feasibility-model";
 import { itemGaps, type CodeHelp } from "../src/lib/feasibility-guidance-model";
-import { codeKey, customerQuestions, detailGaps, firstStage, itemAttention, itemStatus, mainFields, parseView, stageLine, stageOpen, stagesFor, teamPoints } from "../src/lib/feasibility-settle-model";
+import { codeKey, customerQuestions, detailGaps, firstStage, itemAsk, itemAttention, itemStatus, mainFields, parseView, stageLine, stageOpen, stagesFor, teamPoints } from "../src/lib/feasibility-settle-model";
 
 const item = (over: Partial<StudyItem>): StudyItem => ({ id: "i1", order: 0, kind: "exclusion", arm: "", wording: "Recent cardiovascular event", domain: "condition", codes: [], values: {}, window: "", notes: "", quote: "had a recent cardiovascular event.", origin: "ai", decision: "", ...over });
 const help: CodeHelp[] = [{ domain: "condition", system: "ICD-10", what: "", find_title: "WHO ICD-10 browser", find_url: "https://icd.who.int/browse10/2019/en", example: "ICD-10: C34" }];
@@ -114,4 +114,16 @@ test("customer questions: study points first, then item decisions; points the te
 
 test("code keys are system and upper-case code", () => {
   assert.equal(codeKey("ICD-10", " c34.1 "), "ICD-10 C34.1");
+});
+
+test("each item's form says what it wants, from the fields it takes", () => {
+  assert.match(itemAsk(item({ kind: "index", domain: "condition" })), /No date goes here/);
+  assert.match(itemAsk(item({ kind: "period", domain: "other" })), /first and last year/);
+  assert.equal(itemAsk(item({ kind: "inclusion", domain: "condition" })), "Give the codes that find it in the data and a window only if the protocol limits when it counts. Leave the other fields empty.");
+  // A follow-up criterion asks for the time it states, not only for codes
+  assert.match(itemAsk(item({ kind: "inclusion", domain: "other", values: { months: 6 } })), /the time it states/);
+  assert.doesNotMatch(itemAsk(item({ kind: "inclusion", domain: "other", values: { months: 6 } })), /codes/);
+  assert.match(itemAsk(item({ kind: "outcome", domain: "death" })), /how long patients are followed for it/);
+  assert.match(itemAsk(item({ kind: "arm", domain: "drug" })), /^Give a short name for the group and the codes that put a patient in it/);
+  assert.match(itemAsk(item({ kind: "inclusion", domain: "demographic" })), /the age limits/);
 });

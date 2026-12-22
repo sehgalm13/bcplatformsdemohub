@@ -36,7 +36,11 @@ function References({ ids, guidance }: { ids: string[]; guidance: Guidance }) {
   );
 }
 
-/** Ways to settle an open decision: the team's researched playbook and Claude's checked options. */
+/**
+ * Ideas for settling an open decision: the team's researched playbook and Claude's checked options.
+ * Options are tick boxes of one form (inputs tied to it by the `form` attribute, so Claude's
+ * other forms can sit beside them): tick one or more, from any set, then settle the point once.
+ */
 export function SettleSuggestions({
   studyId,
   item,
@@ -54,75 +58,103 @@ export function SettleSuggestions({
   readonly: boolean;
   ai: { allowed: boolean | null; on: boolean };
 }) {
+  const formId = `pick-${item.id}`;
+  const aiOptions = suggestion?.options.length ?? 0;
+  const total = entries.reduce((n, e) => n + e.options.length, 0) + aiOptions;
+  const sets = entries.length + (aiOptions ? 1 : 0);
   return (
     <div className="fz-decision fz-settle-help" data-testid="fz-decision">
+      {total > 0 && (
+        <p className="fz-pick-intro small" data-testid="fz-pick-intro">
+          {sets > 1 ? `${sets} sets of ideas match this point. They are ideas for this one decision, not further decisions. ` : "These are ideas for this decision. "}
+          <strong>Tick every option that answers it{sets > 1 ? ", from one set or several" : ""}, then &ldquo;Settle this point with the ticked options&rdquo;</strong> at the end. Nothing changes until you do.
+        </p>
+      )}
       {entries.map((e) => (
         <div key={e.id} className="fz-playbook" data-testid="fz-playbook">
           <p className="fz-playbook-title">
-            Suggestions: {e.title} <span className="fz-chip-team">researched by the team</span>
+            Ideas: {e.title} <span className="fz-chip-team">researched by the team</span>
           </p>
           <p className="small">{e.advice}</p>
-          <ol className="fz-options">
+          <ul className="fz-options">
             {e.options.map((o) => (
               <li key={o.id} data-testid="fz-option">
-                <form action={applySuggestion} className="fz-option-form">
-                  <input type="hidden" name="id" value={studyId} />
-                  <input type="hidden" name="itemId" value={item.id} />
-                  <input type="hidden" name="source" value="playbook" />
-                  <input type="hidden" name="entry" value={e.id} />
-                  <input type="hidden" name="option" value={o.id} />
-                  <p>
-                    <strong>{o.label}</strong>
-                    {o.add_items?.length ? <span className="muted small"> · adds {o.add_items.length} item{o.add_items.length === 1 ? "" : "s"}</span> : null}
-                  </p>
-                  {o.why && <p className="small muted">{o.why}</p>}
-                  {o.placeholder && !readonly && <p className="small fz-fill-hint">To fill before using it: {o.placeholder}</p>}
-                  {o.add_items && o.add_items.length > 0 && (
-                    <details className="small">
-                      <summary>What it adds</summary>
-                      <ul className="fz-adds">
-                        {o.add_items.map((a) => (
-                          <li key={a.wording}>
-                            {KIND_LABEL[a.kind]} · {DOMAIN_LABEL[a.domain]}: {a.wording}
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
-                  )}
-                  {!readonly && (
-                    <div className="fz-inline">
-                      {o.placeholder && <input name="how" maxLength={300} required className="fz-need" placeholder="— please fill (see above)" aria-label={o.placeholder} />}
-                      <button type="submit" className="secondary" data-testid="fz-use-option">
-                        Use this
-                      </button>
-                    </div>
-                  )}
-                </form>
+                <PickOption
+                  form={formId}
+                  value={`pb:${e.id}:${o.id}`}
+                  label={o.label}
+                  why={o.why}
+                  adds={(o.add_items ?? []).map((a) => `${KIND_LABEL[a.kind]} · ${DOMAIN_LABEL[a.domain]}: ${a.wording}`)}
+                  placeholder={o.placeholder}
+                  readonly={readonly}
+                />
               </li>
             ))}
-          </ol>
+          </ul>
           <References ids={e.references} guidance={guidance} />
         </div>
       ))}
       {!entries.length && (
         <p className="small muted" data-testid="fz-no-playbook">
-          The team has no researched suggestion for this point yet. The customer wrote the protocol: ask them (see &ldquo;Questions for the customer&rdquo;), then write the decision above
+          The team has no researched ideas for this point yet. The customer wrote the protocol: ask them, or write the decision above
           {ai.allowed === true && ai.on ? ", or ask Claude for options below." : "."}
         </p>
       )}
-      <AiBlock studyId={studyId} item={item} suggestion={suggestion} guidance={guidance} readonly={readonly} ai={ai} />
+      <AiBlock studyId={studyId} item={item} suggestion={suggestion} guidance={guidance} readonly={readonly} ai={ai} pickForm={formId} />
+      {total > 0 && !readonly && (
+        <form id={formId} action={applySuggestion} className="fz-pick-bar" data-testid="fz-pick-bar">
+          <input type="hidden" name="id" value={studyId} />
+          <input type="hidden" name="itemId" value={item.id} />
+          <button type="submit" data-testid="fz-pick-settle">
+            Settle this point with the ticked options
+          </button>
+          <span className="small muted">The ticked options become the decision (kept in the item&apos;s notes); the items they add appear under All items, codes still to fill.</span>
+        </form>
+      )}
     </div>
   );
 }
 
-/** Claude's stored suggestions (checked) and the button to ask. */
-export function AiBlock({ studyId, item, suggestion, guidance, readonly, ai, compact }: { studyId: string; item: StudyItem; suggestion?: StoredSuggestion; guidance: Guidance; readonly: boolean; ai: { allowed: boolean | null; on: boolean }; compact?: boolean }) {
+/** One option to tick: its label, why, what it adds and the field it needs filled. */
+function PickOption({ form, value, label, why, adds, placeholder, readonly, aiCodes }: { form: string; value: string; label: string; why?: string; adds: string[]; placeholder?: string; readonly: boolean; aiCodes?: boolean }) {
+  return (
+    <div className="fz-pick">
+      <label className="fz-pick-label">
+        {!readonly && <input type="checkbox" name="pick" value={value} form={form} data-testid="fz-pick" />}
+        <span>
+          <strong>{label}</strong>
+          {adds.length ? <span className="muted small"> · adds {adds.length} item{adds.length === 1 ? "" : "s"}</span> : null}
+        </span>
+      </label>
+      {why && <p className="small muted">{why}</p>}
+      {adds.length > 0 && (
+        <details className="small">
+          <summary>What it adds{aiCodes ? " (with AI-suggested codes to check)" : ""}</summary>
+          <ul className="fz-adds">
+            {adds.map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {placeholder && !readonly && (
+        <label className="fz-pick-fill small">
+          If you tick it, fill: {placeholder}
+          <input name={`how:${value}`} form={form} maxLength={300} placeholder="— please fill" data-testid="fz-pick-how" />
+        </label>
+      )}
+    </div>
+  );
+}
+
+/** Claude's stored suggestions (checked) and the button to ask. With `pickForm`, its options are tick boxes of that form. */
+export function AiBlock({ studyId, item, suggestion, guidance, readonly, ai, compact, pickForm }: { studyId: string; item: StudyItem; suggestion?: StoredSuggestion; guidance: Guidance; readonly: boolean; ai: { allowed: boolean | null; on: boolean }; compact?: boolean; pickForm?: string }) {
   const canAsk = !readonly && ai.allowed === true && ai.on;
   if (!suggestion && !canAsk) {
     if (compact || readonly) return null;
     return (
       <p className="small muted fz-ai-off">
-        {ai.allowed !== true ? "Asking Claude for suggestions needs the customer's permission for AI reading (Protocol step 1)." : "Asking Claude is off: the hub has no Anthropic API key."}
+        {ai.allowed !== true ? "Asking Claude for ideas needs the customer's permission for AI reading (Protocol step 1)." : "Asking Claude is off: the hub has no Anthropic API key."}
       </p>
     );
   }
@@ -131,45 +163,39 @@ export function AiBlock({ studyId, item, suggestion, guidance, readonly, ai, com
       {suggestion && (
         <>
           <p className="fz-playbook-title">
-            Suggested by Claude (AI) <span className="fz-chip-ai">AI-suggested</span>
+            Ideas from Claude (AI) <span className="fz-chip-ai">AI-suggested</span>
           </p>
           <p className="small">{suggestion.summary}</p>
           {suggestion.options.length > 0 && (
-            <ol className="fz-options">
+            <ul className="fz-options">
               {suggestion.options.map((o, n) => (
                 <li key={n} data-testid="fz-ai-option">
-                  <form action={applySuggestion} className="fz-option-form">
-                    <input type="hidden" name="id" value={studyId} />
-                    <input type="hidden" name="itemId" value={item.id} />
-                    <input type="hidden" name="source" value="ai" />
-                    <input type="hidden" name="option" value={n} />
-                    <p>
-                      <strong>{o.label}</strong>
-                      {o.items.length ? <span className="muted small"> · adds {o.items.length} item{o.items.length === 1 ? "" : "s"}</span> : null}
-                    </p>
-                    <p className="small muted">{o.why}</p>
-                    {o.items.length > 0 && (
-                      <details className="small">
-                        <summary>What it adds</summary>
-                        <ul className="fz-adds">
-                          {o.items.map((a, k) => (
-                            <li key={k}>
-                              {KIND_LABEL[a.kind]} · {DOMAIN_LABEL[a.domain]}: {a.wording}
-                              {a.codes && <code className="fz-adds-codes"> {a.codes}</code>}
-                            </li>
-                          ))}
-                        </ul>
-                      </details>
-                    )}
-                    {!readonly && item.decision && (
-                      <button type="submit" className="secondary" data-testid="fz-use-ai-option">
-                        Use this
-                      </button>
-                    )}
-                  </form>
+                  {pickForm ? (
+                    <PickOption
+                      form={pickForm}
+                      value={`ai:${n}`}
+                      label={o.label}
+                      why={o.why}
+                      adds={o.items.map((a) => `${KIND_LABEL[a.kind]} · ${DOMAIN_LABEL[a.domain]}: ${a.wording}${a.codes ? ` (${a.codes})` : ""}`)}
+                      readonly={readonly}
+                      aiCodes={o.items.some((a) => a.codes)}
+                    />
+                  ) : (
+                    <>
+                      <p>
+                        <strong>{o.label}</strong>
+                      </p>
+                      <p className="small muted">{o.why}</p>
+                    </>
+                  )}
                 </li>
               ))}
-            </ol>
+            </ul>
+          )}
+          {!pickForm && item.decision && suggestion.options.length > 0 && (
+            <p className="small">
+              <a href={`?tab=criteria&view=decisions#dec-${item.id}`}>Settle the open decision with these in the Decisions stage →</a>
+            </p>
           )}
           {suggestion.codes.length > 0 && (
             <form action={addSuggestedCodes} className="fz-inline small" data-testid="fz-ai-codes">
@@ -177,7 +203,7 @@ export function AiBlock({ studyId, item, suggestion, guidance, readonly, ai, com
               <input type="hidden" name="itemId" value={item.id} />
               <input type="hidden" name="source" value="ai" />
               <input type="hidden" name="codes" value={[...new Set(suggestion.codes.map((c) => c.system))].map((s) => `${s}: ${suggestion.codes.filter((c) => c.system === s).map((c) => c.code).join(", ")}`).join("\n")} />
-              <span>Codes:</span>
+              <span>Codes for this item:</span>
               {suggestion.codes.map((c) => {
                 const url = codeLookupUrl(c.system, c.code);
                 return (
@@ -196,7 +222,7 @@ export function AiBlock({ studyId, item, suggestion, guidance, readonly, ai, com
               })}
               {!readonly && (
                 <button type="submit" className="secondary">
-                  Add these codes
+                  Add these codes to the item
                 </button>
               )}
             </form>

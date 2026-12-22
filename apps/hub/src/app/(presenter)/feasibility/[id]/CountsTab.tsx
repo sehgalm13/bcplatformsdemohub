@@ -72,7 +72,7 @@ export function CountsTab({ studyId, pd, active, readonly }: { studyId: string; 
               <input name="countSource" defaultValue={row.sp.countSource} maxLength={300} placeholder="e.g. BC Mosaic query, partner email of 12 January" disabled={readonly} />
             </label>
             <label>
-              Data as of
+              Data as of <span className="muted small">the date the partner&apos;s data runs to</span>
               <input name="dataAsOf" defaultValue={row.sp.dataAsOf} maxLength={40} placeholder="e.g. 2026-11-30" disabled={readonly} />
             </label>
           </div>

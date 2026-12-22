@@ -44,6 +44,34 @@ export function itemAttention(it: Pick<StudyItem, "decision" | "codes">, gaps: G
 export type FormField = "domain" | "codes" | "window" | "ages" | "duration" | "period" | "arm";
 
 /**
+ * What an item's form asks for, in one plain sentence, built from the fields its kind and domain need
+ * (`mainFields`), so it never asks for something the item does not take.
+ */
+export function itemAsk(it: Pick<StudyItem, "kind" | "domain" | "codes" | "window" | "values" | "arm">): string {
+  if (it.kind === "period") return "Fill the first and last year (or date) of the data the study needs.";
+  if (it.kind === "index")
+    return "Give the codes that find this event in the data. No date goes here: each patient's index date is the date of their own event, and the study period sets the years.";
+  const f = mainFields(it);
+  const parts: string[] = [];
+  if (it.kind === "arm") parts.push("a short name for the group");
+  if (f.has("codes"))
+    parts.push(it.kind === "arm" ? "the codes that put a patient in it (e.g. the medicine)" : `the codes that find it in the data${it.domain === "observation" ? " (if it is recorded with a code)" : ""}`);
+  if (f.has("ages")) parts.push("the age limits");
+  if (f.has("duration")) parts.push(it.kind === "outcome" ? "how long patients are followed for it" : 'the time it states (e.g. 6 months for "at least 6 months")');
+  if (f.has("window"))
+    parts.push(
+      it.kind === "outcome"
+        ? "when it counts, if the protocol says"
+        : it.kind === "covariate"
+          ? "the window in which it is looked for (usually before the index date)"
+          : "a window only if the protocol limits when it counts",
+    );
+  if (!parts.length) return "Check the wording; nothing else is needed for this item.";
+  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  return `Give ${list}. Leave the other fields empty.`;
+}
+
+/**
  * The fields an item's form shows first, by kind and domain; the others sit under "More fields".
  * A field that already holds a value is always shown first, so nothing filled is hidden.
  */

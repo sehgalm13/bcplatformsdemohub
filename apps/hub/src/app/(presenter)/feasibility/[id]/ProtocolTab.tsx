@@ -203,6 +203,11 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
           {!readonly && <span className="fz-stepno">2</span>} The protocol
         </h2>
         {!readonly && (extractOn || canRead) && (
+          <p className="small" data-testid="fz-protocol-either">
+            Do one of the two: upload the PDF (its text then appears in the box below), or paste the text into the box and save it.
+          </p>
+        )}
+        {!readonly && (extractOn || canRead) && (
           <form action={uploadProtocolPdf} className="fz-inline fz-upload">
             <input type="hidden" name="id" value={s.id} />
             <label>

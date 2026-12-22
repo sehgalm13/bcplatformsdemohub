@@ -743,34 +743,45 @@ export async function applySuggestion(f: FormData) {
   await editable(id);
   const it = await db.feasibilityItem.findFirst({ where: { id: str(f, "itemId"), studyId: id } });
   if (!it) redirect(back(id, "criteria", err("That item no longer exists.")));
-  const how = str(f, "how").slice(0, 500);
-  let settle = "";
-  let items: PlaybookItem[] = [];
+  const here = (m: string) => `${criteria(id, "decisions", err(m))}#dec-${it.id}`;
+  if (!it.decision) redirect(back(id, "criteria", err("That point is already settled.")));
+  // One or more ticked options, from the team's sets ("pb:<entry>:<option>") or Claude's ("ai:<n>")
+  const picks = [...new Set(f.getAll("pick").map(String))].slice(0, 20);
+  if (!picks.length) redirect(here("Tick at least one option first, then settle the point."));
+  const sg = it.suggestion as unknown as StoredSuggestion | null;
+  const playbook = feasibilityGuidance().playbook;
+  const settles: string[] = [];
+  const items: PlaybookItem[] = [];
   let fromAi = false;
-  let meanings: Record<string, string> = {};
-  if (str(f, "source") === "ai") {
-    const sg = it.suggestion as unknown as StoredSuggestion | null;
-    const o = sg?.options[Number(str(f, "option"))];
-    if (!o) redirect(await itemAnchor(id, it.id, "That suggestion is no longer there; ask again."));
-    settle = o.settle;
-    items = o.items;
-    fromAi = true;
-    meanings = sg?.meanings ?? {};
-  } else {
-    const entry = feasibilityGuidance().playbook.find((p) => p.id === str(f, "entry"));
-    const o = entry?.options.find((x) => x.id === str(f, "option"));
-    if (!o) redirect(back(id, "criteria", err("That suggestion is no longer in the playbook.")));
-    if (o.placeholder && !how) redirect(`${criteria(id, "decisions", err(`Please fill the empty field first: ${o.placeholder}`))}#dec-${it.id}`);
-    settle = o.settle;
-    items = o.add_items ?? [];
+  for (const pk of picks) {
+    const how = str(f, `how:${pk}`).slice(0, 300);
+    if (pk.startsWith("ai:")) {
+      const o = sg?.options[Number(pk.slice(3))];
+      if (!o) redirect(here("Claude's ideas changed since the page was opened; tick again."));
+      settles.push(o.settle);
+      items.push(...o.items);
+      fromAi = true;
+    } else {
+      const [, entryId, optionId] = pk.split(":");
+      const o = playbook.find((p) => p.id === entryId)?.options.find((x) => x.id === optionId);
+      if (!o) redirect(here("That idea is no longer in the playbook; tick again."));
+      if (o.placeholder && !how) redirect(here(`"${o.label}" needs its field filled first: ${o.placeholder}`));
+      settles.push(`${o.settle}${how ? ` ${how}` : ""}`);
+      items.push(...(o.add_items ?? []));
+    }
   }
-  const line = settleLine(by, it.decision || it.wording, `${settle}${how ? ` ${how}` : ""}`);
+  // An item two options both add is added once
+  const unique = items.filter((x, i) => items.findIndex((y) => y.wording.toLowerCase() === x.wording.toLowerCase() && y.kind === x.kind) === i);
+  const settle = settles.map((x) => x.trim().replace(/[.;]+$/, "")).join("; ");
+  const line = settleLine(by, it.decision || it.wording, settle);
   await db.feasibilityItem.update({ where: { id: it.id }, data: { decision: "", notes: (it.notes ? `${it.notes}\n${line}` : line).slice(0, 2000), confirmedBy: by, confirmedAt: new Date() } });
-  if (items.length) await addItems(id, by, items, meanings);
+  if (unique.length) await addItems(id, by, unique, fromAi ? (sg?.meanings ?? {}) : {});
   await logStudy(id, by, fromAi ? "suggestion used (AI)" : "suggestion used", `${it.wording}: ${settle}`);
   revalidatePath(`/feasibility/${id}`);
-  const added = items.length ? ` ${items.length} item${items.length === 1 ? "" : "s"} added${fromAi && items.some((i) => i.codes) ? " (AI-suggested codes: check them)" : ""}.` : "";
-  redirect(await itemAnchor(id, it.id, `Decision settled: ${settle}${added}`));
+  const added = unique.length
+    ? ` ${unique.length} item${unique.length === 1 ? "" : "s"} added under All items${unique.some((i) => i.codes) ? " (AI-suggested codes: check them in Codes)" : ", their codes to fill in Details"}.`
+    : "";
+  redirect(criteria(id, "decisions", msg(`Settled "${it.wording}" with: ${settle}.${added}`)));
 }
 
 /** Add the codes of Claude's stored suggestion to an item, as AI-suggested. */
@@ -1236,7 +1247,7 @@ export async function fillDetails(f: FormData) {
     await db.feasibilityItem.update({ where: { id: it.id }, data: { values: values as object } });
     await logStudy(id, by, "field marked as not applying", `${it.wording}: ${skipField}`);
     revalidatePath(`/feasibility/${id}`);
-    redirect(`${criteria(id, "details", msg("Marked as not applying to this item."))}`);
+    redirect(`${criteria(id, "details", msg("Marked as not needed for this item."))}`);
   }
   const typed = itemFields(f);
   const data: { values?: object; window?: string; arm?: string; codes?: object } = {};
@@ -1252,7 +1263,10 @@ export async function fillDetails(f: FormData) {
     changed = true;
   }
   if (f.has("codes") && str(f, "codes")) {
-    const parsed = parseCodeLines(str(f, "codes"));
+    // Codes typed without their system ("C34, C34.1") take the system chosen beside the box
+    const typed = str(f, "codes");
+    const sys = str(f, "codeSystem");
+    const parsed = parseCodeLines(typed.includes(":") || !sys ? typed : `${sys}: ${typed}`);
     if (parsed.errors.length) redirect(here(err(parsed.errors[0])));
     const prior = storedCodes(it.codes);
     const added = checkCodes(parsed.codes.filter((c) => (CODE_SYSTEMS as readonly string[]).includes(c.system) && !prior.some((p) => p.system === c.system && p.code === c.code)), "user");
@@ -1261,7 +1275,7 @@ export async function fillDetails(f: FormData) {
       changed = true;
     }
   }
-  if (!changed) redirect(here(err("Fill at least one field, or say which one does not apply.")));
+  if (!changed) redirect(here(err("Fill at least one field, or mark one as not needed for this item.")));
   await db.feasibilityItem.update({ where: { id: it.id }, data: { ...data, confirmedBy: by, confirmedAt: new Date() } });
   await logStudy(id, by, "item completed", it.wording);
   revalidatePath(`/feasibility/${id}`);

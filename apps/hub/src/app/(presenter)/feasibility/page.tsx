@@ -101,7 +101,7 @@ export default async function FeasibilityPage({ searchParams }: { searchParams: 
             <input name="title" required minLength={3} maxLength={200} placeholder="e.g. EGFR-mutated NSCLC external comparator" />
           </label>
           <label>
-            Lead
+            Lead <span className="muted small">who at BC Platforms runs the study, e.g. your name</span>
             <input name="lead" required maxLength={120} />
           </label>
           <button type="submit" data-testid="fz-create">

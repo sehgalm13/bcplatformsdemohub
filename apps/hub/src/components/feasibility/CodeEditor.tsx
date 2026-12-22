@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { codeLabel, codeLines, codeLookupUrl } from "@/lib/feasibility-model";
 import { CODE_SYSTEMS, codeProblem, type CodeSystem } from "@/lib/protocol-check";
+
+/** An example per code system, for the input's placeholder. */
+const CODE_EXAMPLE: Record<string, string> = { "ICD-10": "C34, C34.1", "ICD-10-CM": "C34.90", ATC: "L01EB02", LOINC: "21667-1", "SNOMED CT": "a SNOMED CT concept ID (digits)", OMOP: "an OMOP concept ID (digits)" };
 import { codeKey } from "@/lib/feasibility-settle-model";
 
 export interface EditorCode {
@@ -147,10 +150,10 @@ export function CodeEditor({ codes, defaultSystem, disabled, need, find }: { cod
             }}
             aria-label="Code"
             className={need && !rows.length ? "fz-need" : ""}
-            placeholder={need && !rows.length ? need.placeholder : "e.g. C34, C34.1 (several with commas)"}
+            placeholder={need && !rows.length ? need.placeholder : `e.g. ${CODE_EXAMPLE[system] ?? "a code"} (several with commas)`}
           />
           <button type="button" className="secondary" onClick={add} data-testid="fz-code-add">
-            Add
+            Add code
           </button>
           {find && (
             <a href={find.url} target="_blank" rel="noreferrer noopener" className="small" data-testid="fz-gap-find">

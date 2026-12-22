@@ -162,11 +162,11 @@ export function PartnerAssessmentTab({ studyId, studyTypes, pd, saved, readonly 
             <textarea name="rationale" rows={4} defaultValue={saved?.rationale ?? ""} disabled={readonly} required />
           </label>
           <label>
-            Conditions or partners to start with
+            Conditions or partners to start with <span className="muted small">(what the verdict depends on, or which partners to start with; shown to the customer)</span>
             <textarea name="approach" rows={2} defaultValue={saved?.approach ?? ""} disabled={readonly} />
           </label>
           <label>
-            Limits to add <span className="muted small">(the list above is included in the report)</span>
+            Limits to add <span className="muted small">(optional: anything else the counts cannot tell; the list above is already in the report)</span>
             <textarea name="limits" rows={3} defaultValue={saved?.limits ?? ""} disabled={readonly} />
           </label>
           <NextStepRows saved={saved?.nextSteps ?? []} readonly={readonly} />

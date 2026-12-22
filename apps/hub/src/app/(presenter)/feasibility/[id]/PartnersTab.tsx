@@ -102,8 +102,9 @@ export function PartnersTab({ studyId, pd, criteriaReady, candidates, readonly }
                     <input name="reason" defaultValue={sp.reason} maxLength={500} disabled={readonly} />
                   </label>
                   <label>
-                    Governance steps, as the partner states them: step | duration <span className="muted small">(one per line; never estimated by the hub)</span>
-                    <textarea name="governance" rows={2} defaultValue={((sp.governance ?? []) as { step: string; duration: string }[]).map((g) => `${g.step} | ${g.duration}`).join("\n")} disabled={readonly} />
+                    Governance steps{" "}
+                    <span className="muted small">the approvals the partner says the study needs, one per line: the step, a | sign, then the time the partner gives for it (never estimated by the hub)</span>
+                    <textarea name="governance" rows={2} placeholder={"e.g. Ethics committee approval | 8 weeks\nData access committee | 4 weeks"} defaultValue={((sp.governance ?? []) as { step: string; duration: string }[]).map((g) => `${g.step} | ${g.duration}`).join("\n")} disabled={readonly} />
                   </label>
                   <label>
                     Notes <span className="muted small">(internal)</span>
@@ -151,7 +152,7 @@ export function PartnersTab({ studyId, pd, criteriaReady, candidates, readonly }
               </select>
             </label>
             <details>
-              <summary>Or a partner not on the list yet</summary>
+              <summary>Or a partner not on the list yet (fill at least Name and Country)</summary>
               <div className="fz-row">
                 <label>
                   Name
@@ -164,7 +165,7 @@ export function PartnersTab({ studyId, pd, criteriaReady, candidates, readonly }
                 </label>
                 <label>
                   Country
-                  <input name="country" maxLength={80} data-testid="fz-partner-country" />
+                  <input name="country" maxLength={80} placeholder="e.g. Finland" data-testid="fz-partner-country" />
                 </label>
                 <label>
                   Setting <span className="muted small">e.g. university hospital, registry</span>

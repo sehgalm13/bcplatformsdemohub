@@ -254,13 +254,13 @@ test.describe("feasibility workflow", () => {
     const nFields = await page.getByTestId("fz-det-field").count();
     if (nFields > 0) {
       await page.getByTestId("fz-det-field").first().getByTestId("fz-det-skip").click();
-      await expect(page.getByTestId("fz-msg")).toHaveText("Marked as not applying to this item.");
+      await expect(page.getByTestId("fz-msg")).toHaveText("Marked as not needed for this item.");
       await expect(page.getByTestId("fz-det-field")).toHaveCount(nFields - 1);
     }
     // Saving nothing is refused in plain words
     if (nFields > 1) {
       await page.getByTestId("fz-detail").first().getByTestId("fz-det-save").click();
-      await expect(page.getByTestId("fz-error")).toContainText("Fill at least one field, or say which one does not apply.");
+      await expect(page.getByTestId("fz-error")).toContainText("Fill at least one field, or mark one as not needed for this item.");
     }
 
     // Points added by hand: one about the whole study (asked of the customer), one on an item that the team settles
@@ -482,9 +482,15 @@ test.describe("feasibility workflow", () => {
     await expect(trial().getByTestId("fz-ai-suggest")).toContainText("AI-suggested");
     await expect(trial().getByTestId("fz-ai-suggest")).toContainText("Question for the customer");
     await expect(trial().getByTestId("fz-ai-option")).toHaveCount(2);
-    await trial().getByTestId("fz-use-ai-option").nth(1).click();
-    await expect(page.getByTestId("fz-msg")).toContainText("Decision settled: Trial participation: partners report a flag");
-    await expect(page.getByTestId("fz-msg")).toContainText("1 item added (AI-suggested codes: check them)");
+    // Ideas are tick boxes: nothing is settled until "Settle this point with the ticked options"
+    await trial().getByTestId("fz-pick-settle").click();
+    await expect(page.getByTestId("fz-error")).toContainText("Tick at least one option first");
+    await trial().getByTestId("fz-ideas-open").click();
+    await trial().getByTestId("fz-ai-option").nth(1).getByTestId("fz-pick").check();
+    await trial().getByTestId("fz-pick-settle").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("with: Trial participation: partners report a flag");
+    await expect(page.getByTestId("fz-msg")).toContainText("1 item added under All items (AI-suggested codes: check them in Codes)");
+    await expect(page).toHaveURL(/view=decisions/);
     await page.goto(`${base}?tab=criteria&view=all`);
     await expect(page.getByTestId("fz-group-covariate")).toContainText("ICD-10 Z00.6");
     await expect(page.getByTestId("fz-group-covariate")).not.toContainText("ZZ9");
@@ -512,7 +518,7 @@ test.describe("feasibility workflow", () => {
     await expect(miDet().locator('[data-field="window"]')).toBeVisible();
     // A window that does not apply is not asked for again
     await miDet().getByTestId("fz-det-skip").click();
-    await expect(page.getByTestId("fz-msg")).toHaveText("Marked as not applying to this item.");
+    await expect(page.getByTestId("fz-msg")).toHaveText("Marked as not needed for this item.");
     await expect(miDet()).toHaveCount(0);
     await page.goto(`${base}?tab=criteria&view=all`);
     await expect(mi()).toContainText("ICD-10 I21 · Manually entered");
@@ -532,8 +538,13 @@ test.describe("feasibility workflow", () => {
     await expect(como().getByTestId("fz-playbook").first()).toContainText("Which comorbidities to collect");
     await como().getByTestId("fz-playbook").first().locator("summary", { hasText: "Sources" }).click();
     await expect(como().getByTestId("fz-ref").first()).toHaveAttribute("href", /^https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\//);
-    await como().getByTestId("fz-option").filter({ hasText: "The 17 Charlson conditions" }).getByTestId("fz-use-option").click();
-    await expect(page.getByTestId("fz-msg")).toContainText("17 items added.");
+    // Two sets of ideas match: tick one option from each, then settle the point once
+    await expect(como().getByTestId("fz-pick-intro")).toContainText("2 sets of ideas match this point");
+    await como().getByTestId("fz-option").filter({ hasText: "The 17 Charlson conditions" }).getByTestId("fz-pick").check();
+    await como().getByTestId("fz-option").filter({ hasText: "Core set" }).getByTestId("fz-pick").check();
+    await como().getByTestId("fz-pick-settle").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("21 items added under All items, their codes to fill in Details.");
+    await expect(como()).toHaveCount(0);
     await page.goto(`${base}?tab=criteria&view=details`);
     const chf = page.getByTestId("fz-detail").filter({ hasText: "Congestive heart failure (Charlson)" });
     await expect(chf.locator('[data-field="codes"]')).toContainText("ICD-10 codes");
