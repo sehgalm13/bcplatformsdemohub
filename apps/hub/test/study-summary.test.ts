@@ -40,7 +40,7 @@ test("window numbers not in their quote are removed, open ends kept", () => {
   assert.deepEqual([malig.start, malig.end, malig.unit], [-5, 0, "years"]);
   assert.equal(cov.start, null);
   assert.equal(cov.startOpen, false);
-  assert.deepEqual(cov.removed, ["start -12 months (not in the quote)"]);
+  assert.deepEqual(cov.removed, ["start −12 months (not in the quote)"]);
   assert.equal(fu.end, null);
   assert.equal(fu.endOpen, true);
   assert.deepEqual([minFu.start, minFu.end], [0, 6]);

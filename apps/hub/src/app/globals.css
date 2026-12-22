@@ -2668,7 +2668,6 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .fz-glance-points dt { font-weight: 600; color: var(--bc-color-muted); }
 .fz-glance-points dd { margin: 0; max-width: 90ch; }
 .fz-glance-drugs th, .fz-glance-drugs td { vertical-align: top; }
-.fz-glance-drugs td:last-child { min-width: 16rem; }
 .fz-schematic { margin-top: 16px; border-top: 1px solid var(--bc-color-border-soft); padding-top: 4px; }
 .fz-schematic h4 { margin: 10px 0 8px; font-size: 1rem; }
 .fz-schematic-grid { display: grid; grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.4fr); gap: 20px 32px; align-items: start; }
@@ -2705,5 +2704,9 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 @media print {
   .fz-glance form { display: none; }
 }
-.fz-glance-drugs td:first-child { min-width: 9rem; }
+.fz-glance-drugs { table-layout: fixed; width: 100%; }
+.fz-glance-drugs th:nth-child(1) { width: 24%; }
+.fz-glance-drugs th:nth-child(2) { width: 16%; }
+.fz-glance-drugs th:nth-child(3) { width: 22%; }
+.fz-glance-drugs td { overflow-wrap: anywhere; }
 .fz-timeline svg { font-family: var(--bc-font-sans); }

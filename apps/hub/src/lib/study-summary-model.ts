@@ -110,6 +110,7 @@ export function line(s: unknown, max = 300): string {
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 }
 
+const unitWord = (n: number, u: Unit) => `${n} ${Math.abs(n) === 1 ? u.replace(/s$/, "") : u}`;
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Does the protocol name this medicine or class (whole words, folded case and spacing)? */
@@ -188,7 +189,7 @@ export function checkSummary(text: string, raw: RawSummary): CheckedSummary {
     const keep = (v: number | null, which: string) => {
       if (v === null || v === undefined || !Number.isFinite(v)) return null;
       if (v === 0 || have.has(Math.abs(v))) return v;
-      removed.push(`${which} ${v} ${w.unit} (not in the quote)`);
+      removed.push(`${which} ${v < 0 ? "−" : ""}${unitWord(Math.abs(v), w.unit)} (not in the quote)`);
       return null;
     };
     const start = keep(w.start, "start");
@@ -274,7 +275,6 @@ export interface Schematic {
 }
 
 const DAYS: Record<Unit, number> = { days: 1, weeks: 7, months: 30.44, years: 365.25 };
-const unitWord = (n: number, u: Unit) => `${n} ${Math.abs(n) === 1 ? u.replace(/s$/, "") : u}`;
 
 /** A window bound as days (for placing it) and a label in the protocol's own unit (for reading it). */
 export function bound(v: number | null, open: boolean, unit: Unit, side: "start" | "end"): Bound {

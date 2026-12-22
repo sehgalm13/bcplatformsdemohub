@@ -351,7 +351,7 @@ test.describe("feasibility workflow", () => {
     await expect(glance.getByTestId("fz-timeline-row")).toHaveCount(4);
     // A window number not in its quote is removed and shown as not stated
     await expect(glance.getByTestId("fz-timeline")).toContainText("not stated → index");
-    await expect(glance).toContainText("Baseline covariates: start -12 months (not in the quote)");
+    await expect(glance).toContainText("Baseline covariates: start −12 months (not in the quote)");
     await expect(glance.getByTestId("fz-schematic-missing")).toContainText("Baseline covariates: its start is not stated.");
     await glance.getByTestId("fz-schematic-table").locator("summary").click();
     await expect(glance.getByTestId("fz-schematic-table")).toContainText("5 years before");
