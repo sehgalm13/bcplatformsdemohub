@@ -31,6 +31,17 @@ export const KIND_HELP: Record<ItemKind, string> = {
   covariate: "Characteristics the analysis takes into account. They do not decide who is in, but the data must hold them.",
 };
 
+/** What an item's form asks for, by kind, in plain words: shown at the top of the form. */
+export const KIND_ASK: Record<ItemKind, string> = {
+  period: "Fill the first and last year (or date) of the data the study needs.",
+  inclusion: "Give the codes that find this in the data, and a window only if the protocol limits when it must happen.",
+  exclusion: "Give the codes that find this in the data, and a window only if the protocol limits when it counts (e.g. within 365 days before index).",
+  index: "Give the codes that find this event in the data. No date goes here: each patient's index date is the date of their own event, and the study period sets the years.",
+  arm: "Give the group a short name, and the codes that put a patient in it (e.g. the medicine).",
+  outcome: "Give the codes that find the outcome in the data, and how long patients are followed for it.",
+  covariate: "Give the codes that find this in the data, and the window in which it is looked for (usually before index).",
+};
+
 /** Where a code came from, as every page says it. */
 export const CODE_TAG: Record<CodeOrigin, string> = {
   ai: "AI-suggested",

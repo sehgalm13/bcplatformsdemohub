@@ -79,6 +79,8 @@ test("form fields by kind: what each item shows first; a field with a value is n
   assert.deepEqual([...mainFields(item({ kind: "period", domain: "other" }))].sort(), ["period"]);
   assert.deepEqual([...mainFields(item({ kind: "outcome", domain: "death" }))].sort(), ["domain", "duration", "window"]);
   assert.deepEqual([...mainFields(item({ kind: "arm", domain: "drug" }))].sort(), ["arm", "codes", "domain"]);
+  assert.deepEqual([...mainFields(item({ kind: "index", domain: "condition" }))].sort(), ["codes", "domain"]);
+  assert.ok(mainFields(item({ kind: "index", domain: "condition", window: "within 30 days" })).has("window"));
   // An "other" registration criterion with a value already set shows it
   assert.ok(mainFields(item({ kind: "inclusion", domain: "other", values: { years: 1 } })).has("duration"));
   assert.ok(!mainFields(item({ kind: "inclusion", domain: "other" })).has("codes"));

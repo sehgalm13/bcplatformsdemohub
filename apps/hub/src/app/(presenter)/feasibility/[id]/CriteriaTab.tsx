@@ -9,7 +9,7 @@ import { QuestionsActions } from "@/components/feasibility/QuestionsActions";
 import { emlDraft } from "@/lib/leave-behind-email";
 import { QUESTION_KIND, questionsEmail } from "@/lib/questions-email";
 import { T } from "@/components/feasibility/Term";
-import { CODE_TAG, DOMAIN_LABEL, FACET_LABEL, KIND_HELP, KIND_LABEL, KIND_ORDER, codeLookupUrl, itemFacet, valuesText, type AskedOf, type StudyItem, type StudyQuestion } from "@/lib/feasibility-model";
+import { CODE_TAG, DOMAIN_LABEL, FACET_LABEL, KIND_ASK, KIND_HELP, KIND_LABEL, KIND_ORDER, codeLookupUrl, itemFacet, valuesText, type AskedOf, type StudyItem, type StudyQuestion } from "@/lib/feasibility-model";
 import type React from "react";
 import { ITEM_DOMAINS, ITEM_KINDS, findQuote, foldWithMap } from "@/lib/protocol-check";
 import { whereLabel, type Layout } from "@/lib/protocol-layout";
@@ -175,6 +175,11 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], codes, 
           </label>
         </div>
       ) : null}
+      {item && (
+        <p className="fz-form-ask small" data-testid="fz-form-ask">
+          <strong>What to give here:</strong> {KIND_ASK[item.kind]}
+        </p>
+      )}
       {!item && <div className="fz-row">{kind}{domain}{arm}</div>}
       <div className={item ? "fz-row fz-row-wd" : ""}>
         <label>

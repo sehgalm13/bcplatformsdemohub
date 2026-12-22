@@ -52,7 +52,8 @@ export function mainFields(it: Pick<StudyItem, "kind" | "domain" | "codes" | "wi
   const v = it.values;
   if (it.kind !== "period") f.add("domain");
   if (CODED_DOMAINS.includes(it.domain) || it.domain === "observation" || it.codes.length) f.add("codes");
-  if (["inclusion", "exclusion", "covariate", "outcome", "index"].includes(it.kind) || it.window.trim()) f.add("window");
+  // The index event is the time zero windows count from, so it rarely has a window of its own (under "More fields").
+  if (["inclusion", "exclusion", "covariate", "outcome"].includes(it.kind) || it.window.trim()) f.add("window");
   if (it.domain === "demographic" || v.minAge !== undefined || v.maxAge !== undefined) f.add("ages");
   if (it.kind === "outcome" || v.days !== undefined || v.months !== undefined || v.years !== undefined) f.add("duration");
   if (it.kind === "period" || v.from !== undefined || v.to !== undefined) f.add("period");

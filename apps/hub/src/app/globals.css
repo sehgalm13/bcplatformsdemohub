@@ -2739,3 +2739,4 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .fz-status.fz-status-customer { background: color-mix(in srgb, var(--bc-color-roadmap) 7%, var(--bc-color-paper)); color: var(--bc-color-roadmap); border-color: color-mix(in srgb, var(--bc-color-roadmap) 45%, var(--bc-color-paper)); }
 .fz-edit-more { margin-top: 8px; gap: 16px; align-items: center; }
 @media (max-width: 1100px) { .fz-stages { grid-template-columns: 1fr; } }
+.fz-form-ask { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--bc-color-brand); background: var(--bc-color-brand-50); border-radius: var(--bc-radius-sm); color: var(--bc-color-ink); }
