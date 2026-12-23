@@ -1584,47 +1584,6 @@ export function sitesSearchHref(condition: string, countryNames: string[]): stri
   return `/sites?${p.toString()}`;
 }
 
-/** One institution on the map: the registry's coordinates, else the ROR organisation's place. */
-export interface MapPoint {
-  key: string;
-  name: string;
-  city: string;
-  country: string;
-  lat: number;
-  lon: number;
-  studies: number;
-  recruiting: number;
-  /** "site": the registry's own coordinates; "city": the organisation's city (ROR). */
-  precision: "site" | "city";
-  /** On BC Platforms' partner lists (internal; set by the page, not by `mapPoints`). */
-  partner?: boolean;
-}
-
-export function mapPoints(sites: Site[], limit: number): { points: MapPoint[]; withoutPlace: number } {
-  const points: MapPoint[] = [];
-  let withoutPlace = 0;
-  for (const s of sites.slice(0, limit)) {
-    const geo = s.geo ?? (s.ror?.lat !== undefined && s.ror?.lon !== undefined ? { lat: s.ror.lat, lon: s.ror.lon } : null);
-    if (!geo) {
-      withoutPlace++;
-      continue;
-    }
-    points.push({
-      key: s.key,
-      name: s.name,
-      city: s.city,
-      country: s.country,
-      lat: geo.lat,
-      lon: geo.lon,
-      studies: s.studies.length,
-      recruiting: s.recruitingHere,
-      precision: s.geo ? "site" : "city",
-    });
-  }
-  return { points, withoutPlace };
-}
-
-
 // ---------- shortlists ----------
 
 export const SHORTLIST_STATUS = {

@@ -937,3 +937,63 @@ test("Site Intelligence marks our direct data partners and network members, filt
   await page.getByTestId("si-partner-all").click();
   await expect(rows).toHaveCount(4);
 });
+
+test("the institutions map: lenses, category buttons, country totals, regions, the list and a card", async ({ page }) => {
+  await signIn(page);
+  await page.goto(SEARCH);
+  const map = page.getByTestId("si-map");
+  const points = map.getByTestId("si-map-point");
+  await expect(points).toHaveCount(2);
+  await expect(map.locator(".pm-loading")).toHaveCount(0); // the map has loaded, so the page is interactive
+
+  // Colour by recruiting: the category buttons count the two institutions and switch groups off and on.
+  await map.getByTestId("sm-colour").selectOption("recruiting");
+  await expect(map.locator('[data-testid="sm-cat-yes"], [data-testid="sm-cat-no"]').first()).toBeVisible();
+  await expect(map.getByTestId("sm-cat-none")).toHaveCount(0);
+  const cats = map.locator(".sm-cats .pm-layer");
+  const counts = (await cats.locator("span").allTextContents()).map(Number);
+  expect(counts.reduce((a, b) => a + b, 0)).toBe(2);
+  const first = cats.first();
+  const firstId = ((await first.getAttribute("data-testid")) ?? "").replace("sm-cat-", "");
+  await first.click();
+  await expect(points).toHaveCount(2 - counts[0]);
+  await expect(map.getByTestId("sm-count")).toContainText(`${2 - counts[0]} institution`);
+  await map.getByTestId("sm-cats-all").click();
+  await expect(points).toHaveCount(2);
+  await expect(points.first()).toHaveAttribute("data-cat", /yes|no/);
+  expect(["yes", "no"]).toContain(firstId);
+
+  // Size by real-world papers; a dot opens its card with the numbers and a link to the table.
+  await map.getByTestId("sm-size").selectOption("papers");
+  await points.first().click({ force: true });
+  const card = map.getByTestId("sm-card");
+  await expect(card).toContainText("Studies");
+  await expect(card).toContainText("RW papers");
+  await expect(card.getByTestId("sm-card-find")).toHaveAttribute("href", /find=/);
+
+  // Country totals: one bubble per country; a region keeps the institutions in it.
+  await map.getByTestId("sm-show-countries").click();
+  await expect(map.getByTestId("sm-country").first()).toBeVisible();
+  await expect(points).toHaveCount(0);
+  await map.getByTestId("sm-show-institutions").click();
+  await map.getByTestId("sm-preset-europe").click();
+  await expect(map.getByTestId("sm-count")).toContainText("in Europe");
+  await map.getByTestId("sm-preset-americas").click();
+  await expect(points).toHaveCount(0);
+  await map.getByTestId("sm-preset-results").click();
+  await expect(points).toHaveCount(2);
+
+  // The list beside the map hides and shows institutions.
+  await map.getByTestId("sm-hide-all").click();
+  await expect(points).toHaveCount(0);
+  await expect(map.getByTestId("sm-panel")).toContainText("0 of 2 shown");
+  await map.getByTestId("sm-show-all").click();
+  await expect(points).toHaveCount(2);
+
+  // The lens is kept in the browser.
+  await page.reload();
+  await expect(page.locator(".pm-loading")).toHaveCount(0);
+  await expect(page.getByTestId("sm-colour")).toHaveValue("recruiting");
+  await expect(page.getByTestId("sm-size")).toHaveValue("papers");
+  await page.evaluate(() => localStorage.removeItem("bc-site-map-lens-v1"));
+});

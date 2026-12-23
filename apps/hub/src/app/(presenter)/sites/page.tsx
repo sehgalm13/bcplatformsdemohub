@@ -5,7 +5,8 @@ import { ISRCTN_CAP } from "@/lib/isrctn";
 import { runSiteSearch, siteTopicGroups, sourceLines, type RegistriesFetch } from "@/lib/site-intel";
 import type { RorInfo } from "@/lib/ror";
 import type { PapersInfo } from "@/lib/openalex";
-import { RealSitesMap } from "@/components/sites/RealSitesMap";
+import { SiteMap } from "@/components/sites/SiteMap";
+import { siteMapPoints, strongestMark } from "@/lib/site-map-model";
 import { db } from "@/lib/db";
 import { addToShortlist } from "./shortlists/actions";
 import { RwdMode } from "./RwdMode";
@@ -31,7 +32,6 @@ import {
   ctgovSearchUrl,
   EU27,
   openalexWorksUrl,
-  mapPoints,
   parseSiteQuery,
   shortlistKey,
   filterSites,
@@ -66,7 +66,7 @@ import { TickAll, TickCount } from "@/components/sites/TickAll";
 export const dynamic = "force-dynamic";
 
 /** Institutions on the map (in table order). */
-const MAP_TOP = 300;
+const MAP_TOP = 1000;
 /** Rows shown on the page; the CSV has every site. */
 const SHOWN = 150;
 /** Studies listed under a row (the latest first); the CSV has every registry number. Listing all made big searches send 12 MB. */
@@ -573,14 +573,40 @@ function Results({
           <details open data-testid="si-map-section">
             <summary>
               <h2 id="si-map-h" className="si-inline-h">
-                Map of the first {nf(Math.min(MAP_TOP, sites.length))} institutions{filtering ? " shown" : ""}
+                {sites.length > MAP_TOP ? `Map of the first ${nf(MAP_TOP)} institutions` : "Map of the institutions"}{filtering ? " shown" : ""}
               </h2>{" "}
               <span className="si-source">Real data · not the partner network</span>
             </summary>
-            <p className="chart-sub">In the order of the table below. Real public registry data, not synthetic and not the BC Platforms partner network.</p>
+            <p className="chart-sub">
+              The institutions of the table below{sites.length > MAP_TOP ? ", in its order" : ""}. Colour and size them by what matters for the study; pick a region, zoom, or show
+              country totals.
+            </p>
             {(() => {
-              const m = mapPoints(sites, MAP_TOP);
-              return <RealSitesMap points={m.points.map((p) => ({ ...p, partner: onLists(marks.get(p.key) ?? []) }))} withoutPlace={m.withoutPlace} />;
+              const m = siteMapPoints(sites, MAP_TOP, (s) => {
+                const id = s.ror?.id;
+                const rwd = id
+                  ? [
+                      holders.has(id) && "EMA data sources",
+                      emaStudies.has(id) && "EMA studies",
+                      hdrHolders.has(id) && "HDR UK",
+                      hdhHolders.has(id) && "French catalogue",
+                      hri.has(id) && "Health-RI",
+                      bbmri.has(id) && "BBMRI-ERIC",
+                      erdri.has(id) && "ERDRI",
+                      ern.has(id) && "ERN",
+                      (ehden.get(id)?.length ?? 0) > 0 && "EHDEN",
+                    ].filter((x): x is string => !!x)
+                  : [];
+                return { ...strongestMark(marks.get(s.key) ?? []), rwd };
+              });
+              return (
+                <SiteMap
+                  points={m.points}
+                  withoutPlace={m.withoutPlace}
+                  findHref={`/sites?${withParams(sp, { find: undefined, page: undefined })}&find=`}
+                  partnersKnown={!!partnerIdx}
+                />
+              );
             })()}
           </details>
         </section>
