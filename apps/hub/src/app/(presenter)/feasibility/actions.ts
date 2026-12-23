@@ -24,7 +24,8 @@ import { READING_GROUPS, groupLabel, groupOfKind, isGroupId, mergeProposals, ord
 import type { ReadingGroupId } from "@demo-hub/content";
 import { ALL_COUNTRIES } from "@/lib/site-intel-model";
 import { requireAdmin, requirePresenter } from "@/lib/session";
-import { NETWORK_FILE_MAX, importNetworkList } from "@/lib/partner-network";
+import { NETWORK_FILE_MAX, importNetworkList, importNetworkMembers } from "@/lib/partner-network";
+import { MembersImportError, membersMessage } from "@/lib/partner-match-model";
 import { PartnerImportError, importMessage, isPartnerList } from "@/lib/partner-import-model";
 import { startSummary, summaryJob, summaryOf } from "@/lib/study-summary";
 
@@ -1007,7 +1008,8 @@ export async function upgradeToPartners(f: FormData) {
 export async function uploadPartnerNetwork(f: FormData) {
   const admin = await requireAdmin();
   const id = str(f, "id");
-  const to = (q: string) => (id ? back(id, "partners", q) : `/feasibility?${q}`);
+  const tab = str(f, "tab") === "public" ? "public" : "partners";
+  const to = (q: string) => (id ? back(id, tab, q) : `/feasibility?${q}`);
   const list = str(f, "list");
   if (!isPartnerList(list)) redirect(to(err("Choose which list the file is: direct data partners or data networks.")));
   const file = f.get("file");
@@ -1023,6 +1025,28 @@ export async function uploadPartnerNetwork(f: FormData) {
     redirect(to(err("The file could not be read. Export it again as .csv or .xlsx and upload it.")));
   }
   if (id) await logStudy(id, admin.username, "partner list updated", text.slice(0, 200));
+  revalidatePath("/feasibility", "layout");
+  redirect(to(msg(text)));
+}
+
+/** The data networks' member hospitals: a file the team builds from each network's public pages (admins). */
+export async function uploadNetworkMembers(f: FormData) {
+  const admin = await requireAdmin();
+  const id = str(f, "id");
+  const tab = str(f, "tab") === "public" ? "public" : "partners";
+  const to = (q: string) => (id ? back(id, tab, q) : `/feasibility?${q}`);
+  const file = f.get("file");
+  if (!(file instanceof File) || !file.size) redirect(to(err("Choose the members file first (.csv or .xlsx).")));
+  if (file.size > NETWORK_FILE_MAX) redirect(to(err("That file is over 5 MB.")));
+  let text: string;
+  try {
+    text = membersMessage(await importNetworkMembers(file.name, Buffer.from(await file.arrayBuffer()), admin.username));
+  } catch (e) {
+    if (e instanceof MembersImportError) redirect(to(err(e.message)));
+    console.error("network members import failed", e instanceof Error ? e.message : e);
+    redirect(to(err("The file could not be read. Save it again as .csv or .xlsx and upload it.")));
+  }
+  if (id) await logStudy(id, admin.username, "network members updated", text.slice(0, 200));
   revalidatePath("/feasibility", "layout");
   redirect(to(msg(text)));
 }

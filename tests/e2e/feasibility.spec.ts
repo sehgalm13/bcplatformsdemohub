@@ -956,6 +956,53 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-error")).toContainText("No column for the partner's name was found.");
   });
 
+  test("partner marks: public search rows on our lists or networks are marked, internally", async ({ page }) => {
+    test.setTimeout(150_000);
+    await signIn(page, "admin");
+    const base = await studyWithCriteria(page, `E2E marks ${Date.now()}`);
+    await page.goto(`${base}?tab=public`);
+    await page.getByTestId("fz-run").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("Public search done:");
+    await expect(page.getByTestId("fz-partner-summary")).toBeVisible();
+    // The members file (fictional): one hospital by name and town, one data holder by name only, one network without members
+    await page.getByTestId("fz-partner-summary").locator(".fz-partner-lists > summary").click();
+    await page.getByTestId("fz-network-upload").locator("summary").click();
+    const csv = [
+      "Network,Member as named by the source,Town,Country,Kind (as the source says),Source page,Read on",
+      "E2E Care Group (fictional),Klinik Muster Musterburg (fictional),Musterburg,Germany,Hospital,https://care.example/musterburg,2026-12-23",
+      "E2E Care Group (fictional),Beispielstadt University Hospital (fictional),,Germany,Hospital,https://care.example/beispielstadt,2026-12-23",
+      "E2E Care Group (fictional),Klinik Muster Musterburg (fictional),Elsewhere,Austria,Hospital,https://care.example/elsewhere,2026-12-23",
+      "Musterland Health,,,Germany,No public member list,,2026-12-23",
+      "E2E Care Group (fictional),Reach me at someone@example.org,Musterburg,Germany,Hospital,,2026-12-23",
+    ].join("\n");
+    await page.getByTestId("fz-network-file-members").setInputFiles({ name: "members.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    await page.getByTestId("fz-network-submit-members").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("Network members updated from members.csv: 3 named members of 2 networks.");
+    await expect(page).toHaveURL(/tab=public/);
+    // Marks: the institution (name and town), the data source's holder (name, unique in its country), the network named in a holder
+    await expect(page.getByTestId("fz-institutions").getByTestId("fz-pmark-member").first()).toContainText("Member of E2E Care Group (fictional)");
+    await expect(page.getByTestId("fz-records").getByTestId("fz-pmark-member").first()).toBeVisible();
+    await expect(page.getByTestId("fz-partner-count")).toContainText("on, or linked to, our lists");
+    await expect(page.getByTestId("fz-partner-summary").getByTestId("fz-pmark-member").first()).toHaveAttribute("title", /per care\.example, read 2026-12-23\. Membership of the network does not show/);
+    await expect(page.locator("body")).not.toContainText("someone@example.org");
+    // Kept as candidates, they carry the marks there too
+    await page.getByTestId("fz-institutions").locator("tr", { has: page.getByTestId("fz-pmark-member") }).locator('input[name="pick"]').first().check();
+    await page.getByTestId("fz-keep").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("Selection saved: 1 added.");
+    await page.goto(`${base}?tab=candidates`);
+    await expect(page.getByTestId("fz-candidate").getByTestId("fz-pmark-member")).toHaveCount(1);
+    // Never in the customer report's draft
+    await page.goto(`${base}?tab=report`);
+    await expect(page.locator("body")).not.toContainText("E2E Care Group");
+    // A file without the columns is refused in words
+    await page.goto(`${base}?tab=public`);
+    await page.getByTestId("fz-partner-summary").locator(".fz-partner-lists > summary").click();
+    await page.getByTestId("fz-network-upload").locator("summary").click();
+    await page.getByTestId("fz-network-file-members").setInputFiles({ name: "bad.csv", mimeType: "text/csv", buffer: Buffer.from("Name,Country\nX,Germany\n") });
+    await page.getByTestId("fz-network-submit-members").click();
+    await expect(page.getByTestId("fz-error")).toContainText('"Network" and "Member" at least');
+  });
+
   test("the sample study: fictional, finished, view-only", async ({ page }) => {
     await signIn(page);
     await page.goto("/feasibility");

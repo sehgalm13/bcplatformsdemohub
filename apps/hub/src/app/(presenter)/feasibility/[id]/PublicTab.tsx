@@ -6,6 +6,10 @@ import { T } from "@/components/feasibility/Term";
 import { SNAP_STUDIES_PER_SITE, WEAK_LISTED, changeCount, rorUrl, runChanges, studiesFor, type PublicSnapshot, type SnapInstitution, type SnapStudy, type StudyFilter } from "@/lib/feasibility-public-model";
 import { COUNTRY_GROUPS } from "@/lib/site-intel-model";
 import { keepCandidates, runPublic, saveSearchScope } from "../actions";
+import { partnerMarks, sortMarks, type PartnerIndex, type PartnerMark, type MembersMeta } from "@/lib/partner-match-model";
+import type { NetworkMeta, PartnerList } from "@/lib/partner-import-model";
+import { NetworkList } from "./NetworkList";
+import { PartnerBadges } from "./PartnerBadges";
 
 const nf = (n: number) => n.toLocaleString("en-GB");
 
@@ -83,12 +87,15 @@ export function PublicTab({
   current,
   candidateKeys,
   readonly,
+  partners,
 }: {
   study: { id: string; condition: string; countries: string[] };
   runs: { id: string; ranAt: Date; ranBy: string; snapshot: PublicSnapshot }[];
   current: { id: string; ranAt: Date; ranBy: string; snapshot: PublicSnapshot } | null;
   candidateKeys: Set<string>;
   readonly: boolean;
+  /** BC Platforms' partner lists, for the marks (internal) and the lists' state. */
+  partners: { index: PartnerIndex | null; meta: Record<PartnerList, NetworkMeta | null>; members: MembersMeta | null; isAdmin: boolean };
 }) {
   const snap = current?.snapshot ?? null;
   const recentFrom = snap?.registries.recentFrom ?? new Date().getFullYear() - 4;
@@ -97,6 +104,17 @@ export function PublicTab({
   const strong = snap?.rwd.records.filter((r) => r.strong) ?? [];
   const weak = snap?.rwd.records.filter((r) => !r.strong) ?? [];
   const weakListed = weak.slice(0, WEAK_LISTED);
+  // Marks against our partner lists, computed now from the current lists (older runs get them too)
+  const recMarks = new Map<string, PartnerMark[]>();
+  for (const r of [...strong, ...weakListed]) recMarks.set(r.key, sortMarks(partnerMarks(partners.index, { names: [r.title, r.holder], countries: r.meta.countries })));
+  const instMarks = new Map<string, PartnerMark[]>();
+  for (const i of snap?.registries.institutions ?? []) instMarks.set(i.key, sortMarks(partnerMarks(partners.index, { names: [i.name], city: i.city, countries: i.country ? [i.country] : [] })));
+  const marked = {
+    strong: strong.filter((r) => recMarks.get(r.key)?.length),
+    weak: weakListed.filter((r) => recMarks.get(r.key)?.length),
+    inst: (snap?.registries.institutions ?? []).filter((i) => instMarks.get(i.key)?.length),
+  };
+  const markedCount = marked.strong.length + marked.weak.length + marked.inst.length;
   return (
     <>
       <p className="fz-intro small muted">
@@ -178,6 +196,55 @@ export function PublicTab({
             ))}
           </section>
 
+          <section className="card fz-partner-card" data-testid="fz-partner-summary">
+            <h2>
+              On our partner lists <span className="muted small">internal: never in the customer report</span>
+            </h2>
+            {!partners.index ? (
+              <p className="muted small" data-testid="fz-partner-none">
+                Nothing to compare with yet: neither the Unify lists (direct data partners, data networks) nor the networks&apos; members are uploaded to the hub.
+              </p>
+            ) : markedCount ? (
+              <>
+                <p data-testid="fz-partner-count">
+                  {[
+                    marked.inst.length && `${marked.inst.length} institution${marked.inst.length === 1 ? "" : "s"}`,
+                    marked.strong.length && `${marked.strong.length} data source${marked.strong.length === 1 ? "" : "s"} naming the condition`,
+                    marked.weak.length && `${marked.weak.length} weaker match${marked.weak.length === 1 ? "" : "es"}`,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}{" "}
+                  {markedCount === 1 ? "is" : "are"} on, or linked to, our lists. Marked in the tables below.
+                </p>
+                <ul className="fz-partner-list small">
+                  {marked.inst.map((i) => (
+                    <li key={`i-${i.key}`}>
+                      {i.name} <span className="muted">({[i.city, i.country].filter(Boolean).join(", ")})</span> <PartnerBadges marks={instMarks.get(i.key)!} />
+                    </li>
+                  ))}
+                  {[...marked.strong, ...marked.weak].map((r) => (
+                    <li key={`r-${r.key}`}>
+                      {r.title} <span className="muted">({r.sourceLabel}{r.holder ? `, ${r.holder}` : ""})</span> <PartnerBadges marks={recMarks.get(r.key)!} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="small" data-testid="fz-partner-count">
+                None of the institutions or data sources found is on our lists.
+              </p>
+            )}
+            {partners.index && (
+              <p className="small muted">
+                Compared with {partners.index.counts.direct} direct data partner{partners.index.counts.direct === 1 ? "" : "s"}, {partners.index.counts.networks} data network{partners.index.counts.networks === 1 ? "" : "s"} and {partners.index.counts.members} named network member{partners.index.counts.members === 1 ? "" : "s"}. A match needs the same name (spelling evened out) and the same country, and the same town when both give one; a part of a name never matches. &quot;Name includes&quot; only suggests a link. Being a network member does not show that the member&apos;s data is in the network.
+              </p>
+            )}
+            <details className="fz-partner-lists">
+              <summary className="small">Our partner lists</summary>
+              <NetworkList studyId={study.id} meta={partners.meta} members={partners.members} isAdmin={partners.isAdmin && !readonly} tab="public" />
+            </details>
+          </section>
+
           <form action={keepCandidates} data-testid="fz-pick">
             <input type="hidden" name="id" value={study.id} />
             <input type="hidden" name="runId" value={current.id} />
@@ -212,7 +279,10 @@ export function PublicTab({
                             <PickBox value={`rec:${r.key}`} kept={candidateKeys.has(r.key)} name={r.title} readonly={readonly} />
                           </td>
                           <td className="small">{r.sourceLabel}</td>
-                          <td>{r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.title}</a> : r.title}</td>
+                          <td>
+                            {r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.title}</a> : r.title}
+                            <PartnerBadges marks={recMarks.get(r.key)} block />
+                          </td>
                           <td className="small">{r.holder || "–"}</td>
                           <td className="small">{r.meta.countries.join(", ") || "not stated"}</td>
                           <td className="small">{r.size || "not stated"}</td>
@@ -241,7 +311,7 @@ export function PublicTab({
                     {weakListed.map((r) => (
                       <li key={r.key}>
                         <PickBox value={`rec:${r.key}`} kept={candidateKeys.has(r.key)} name={r.title} readonly={readonly} /> {r.sourceLabel}:{" "}
-                        {r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.title}</a> : r.title} <span className="muted">({r.matchLabel}{r.size ? `, ${r.size}` : ""})</span>
+                        {r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.title}</a> : r.title} <span className="muted">({r.matchLabel}{r.size ? `, ${r.size}` : ""})</span> <PartnerBadges marks={recMarks.get(r.key)} />
                       </li>
                     ))}
                   </ul>
@@ -287,7 +357,10 @@ export function PublicTab({
                           <td>
                             <PickBox value={`inst:${i.key}`} kept={candidateKeys.has(`inst:${i.key}`)} name={i.name} readonly={readonly} />
                           </td>
-                          <td>{i.ror ? <a href={rorUrl(i.ror)} target="_blank" rel="noreferrer" title="Open this institution in the Research Organization Registry (ROR)">{i.name}</a> : i.name}</td>
+                          <td>
+                            {i.ror ? <a href={rorUrl(i.ror)} target="_blank" rel="noreferrer" title="Open this institution in the Research Organization Registry (ROR)">{i.name}</a> : i.name}
+                            <PartnerBadges marks={instMarks.get(i.key)} block />
+                          </td>
                           <td className="small">{[i.city, i.country].filter(Boolean).join(", ")}</td>
                           <td>
                             <StudyCount id={`fz-sp-${row}-all`} n={i.studies} inst={i} index={snap.registries.studyIndex} filter="all" recentFrom={recentFrom} />

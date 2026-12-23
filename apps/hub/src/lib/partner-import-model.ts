@@ -50,9 +50,19 @@ export const headerKey = (h: string) => h.toLowerCase().normalize("NFKD").replac
 const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 const PHONE = /(?:\+|00)\d[\d\s().-]{6,}\d|\b\d{3}[\s.-]\d{3,4}[\s.-]\d{3,4}\b/;
 
+/**
+ * Text saved as UTF-8 but read as Latin-1 somewhere on its way ("KOOPERATIVNÃ\u008d" for "KOOPERATIVNÍ"):
+ * decoded again when every such pair decodes cleanly; other text is returned unchanged.
+ */
+export function repairMojibake(s: string): string {
+  if (!/[\u00c2-\u00df][\u0080-\u00bf]/.test(s) || /[^\u0000-\u00ff]/.test(s)) return s;
+  const fixed = new TextDecoder("utf-8").decode(Uint8Array.from(s, (c) => c.charCodeAt(0)));
+  return fixed.includes("\ufffd") ? s : fixed;
+}
+
 /** A cell's text, or "" when it holds an email address or a phone number. */
 export function cleanCell(v: string, field: PartnerField): string {
-  const t = (v ?? "").replace(/\s+/g, " ").trim();
+  const t = repairMojibake(v ?? "").replace(/\s+/g, " ").trim();
   if (!t || EMAIL.test(t) || PHONE.test(t)) return "";
   return t.slice(0, MAX[field]);
 }

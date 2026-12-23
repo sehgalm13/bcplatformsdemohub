@@ -25,6 +25,7 @@ import type { StudyType } from "@/lib/feasibility-model";
 import { reportInput } from "@/lib/feasibility-report";
 import { buildPublicReport, sameReport, type PublicFeasibility } from "@/lib/feasibility-report-model";
 import { FzShell, type StepLink } from "./FzShell";
+import { loadPartnerIndex, membersMeta, networkMeta } from "@/lib/partner-network";
 import { ProtocolTab } from "./ProtocolTab";
 import { HowItWorks } from "./HowItWorks";
 import { TermsTab } from "./TermsTab";
@@ -106,6 +107,10 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
         }))
       : [];
   const terms = feasibilityTerms();
+  const partnerLists =
+    tab === "public" || tab === "candidates"
+      ? await Promise.all([loadPartnerIndex(), networkMeta(), membersMeta()]).then(([index, meta, members]) => ({ index, meta, members, isAdmin }))
+      : null;
   const pd = s.withPartners && (tab === "partners" || tab === "counts" || tab === "partner-assessment") ? await loadPartners(id) : null;
   const reportData = tab === "report" ? await reportState(id) : null;
   const notCheckable = coverageMatrix(l.items, [], s.countries, terms.biomarker_words).notCheckable;
@@ -239,9 +244,9 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
       )}
       {tab === "criteria" && <CriteriaTab l={l} biomarkerWords={terms.biomarker_words} readonly={readonly} prefill={q.new?.slice(0, 500)} edit={q.edit} aiOn={aiConfigured()} view={q.view} point={q.point} />}
       {tab === "public" && (
-        <PublicTab study={{ id: s.id, condition: s.condition, countries: s.countries }} runs={runs} current={currentRun} candidateKeys={new Set(candidates.map((c) => c.key))} readonly={readonly} />
+        <PublicTab study={{ id: s.id, condition: s.condition, countries: s.countries }} runs={runs} current={currentRun} candidateKeys={new Set(candidates.map((c) => c.key))} readonly={readonly} partners={partnerLists!} />
       )}
-      {tab === "candidates" && <CandidatesTab studyId={s.id} items={l.items} countries={s.countries} biomarkerWords={terms.biomarker_words} candidates={candidates} readonly={readonly} />}
+      {tab === "candidates" && <CandidatesTab studyId={s.id} items={l.items} countries={s.countries} biomarkerWords={terms.biomarker_words} candidates={candidates} readonly={readonly} partnerIndex={partnerLists?.index ?? null} />}
       {tab === "partners" && !s.withPartners && (
         <section className="card fz-next" data-testid="fz-upgrade">
           <p className="fz-next-label">Version 2</p>

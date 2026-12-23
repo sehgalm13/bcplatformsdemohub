@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { PARTNER_LISTS, PartnerImportError, importPartners, parseDelimited, type NetworkMeta, type PartnerImport, type PartnerList } from "./partner-import-model";
 import { readXlsx } from "./xlsx-lite";
+import { MembersImportError, buildPartnerIndex, importMembers, type MembersMeta, type NetworkMember, type PartnerIndex } from "./partner-match-model";
 
 const sourceOf = (list: PartnerList) => `partner-list-${list}`;
 export const NETWORK_FILE_MAX = 5 * 1024 * 1024;
@@ -73,4 +74,62 @@ export async function networkMeta(): Promise<Record<PartnerList, NetworkMeta | n
     }
   };
   return { direct: read("direct"), network: read("network") };
+}
+
+// ---------- the data networks' members (a file the team builds from each network's public pages) ----------
+
+const MEMBERS_SOURCE = "partner-network-members";
+
+/** Reads the members file and replaces the stored copy. The file itself is not kept. */
+export async function importNetworkMembers(file: string, buf: Buffer, by: string): Promise<MembersMeta> {
+  let imp: ReturnType<typeof importMembers> | null = null;
+  let firstError: unknown = null;
+  const sheets = /\.xlsx$/i.test(file) ? [...readXlsx(buf).values()] : /\.(csv|tsv|txt)$/i.test(file) ? [parseDelimited(buf.toString("utf8"))] : null;
+  if (!sheets) throw new MembersImportError("Upload the members file as .csv or .xlsx.");
+  for (const rows of sheets) {
+    try {
+      imp = importMembers(rows);
+      break;
+    } catch (e) {
+      firstError ??= e;
+    }
+  }
+  if (!imp) throw firstError instanceof MembersImportError ? firstError : new MembersImportError("The file could not be read.");
+  const meta: MembersMeta = {
+    at: new Date().toISOString(),
+    by,
+    file: file.slice(0, 120),
+    members: imp.members.length,
+    networks: [...new Set(imp.members.map((m) => m.network))],
+    unnamed: imp.unnamed,
+    used: imp.used,
+    ignored: imp.ignored,
+  };
+  const data = Buffer.from(JSON.stringify({ meta, members: imp.members }));
+  await db.registrySnapshot.upsert({ where: { source: MEMBERS_SOURCE }, update: { fetchedAt: new Date(), records: meta.members, data }, create: { source: MEMBERS_SOURCE, fetchedAt: new Date(), records: meta.members, data } });
+  return meta;
+}
+
+async function readMembers(): Promise<{ meta: MembersMeta; members: NetworkMember[] } | null> {
+  const s = await db.registrySnapshot.findUnique({ where: { source: MEMBERS_SOURCE } });
+  if (!s) return null;
+  try {
+    return JSON.parse(Buffer.from(s.data).toString("utf8")) as { meta: MembersMeta; members: NetworkMember[] };
+  } catch {
+    return null;
+  }
+}
+
+export async function membersMeta(): Promise<MembersMeta | null> {
+  return (await readMembers())?.meta ?? null;
+}
+
+/** The index the public search's marks are computed with: the two Unify lists and the members file. Null when none is uploaded. */
+export async function loadPartnerIndex(): Promise<PartnerIndex | null> {
+  const [partners, m] = await Promise.all([db.dataPartner.findMany({ where: { list: { in: ["direct", "network"] } }, select: { name: true, country: true, list: true } }), readMembers()]);
+  if (!partners.length && !m?.members.length) return null;
+  return buildPartnerIndex(
+    partners.map((p) => ({ name: p.name, country: p.country, list: p.list as "direct" | "network" })),
+    m?.members ?? [],
+  );
 }

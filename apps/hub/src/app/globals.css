@@ -2917,6 +2917,17 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .fz-network { margin: 0 0 12px; padding: 10px 14px; background: var(--bc-color-brand-50); border-left: 3px solid var(--bc-color-brand); border-radius: var(--bc-radius-sm); }
 .fz-network p { margin: 2px 0; }
 .fz-network-upload { margin-top: 6px; }
+/* Marks against BC Platforms' partner lists (internal) */
+.fz-pmarks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.fz-pmarks-inline { display: inline-flex; margin: 0 0 0 4px; vertical-align: middle; }
+.fz-pmark { display: inline-block; padding: 1px 8px; border-radius: var(--bc-radius-pill); font-size: 0.78rem; line-height: 1.5; border: 1px solid var(--bc-color-brand); background: var(--bc-color-brand-50); color: var(--bc-color-ink); cursor: help; }
+.fz-pmark-direct { background: var(--bc-color-brand); color: var(--bc-color-paper); }
+.fz-pmark-named { border-style: dashed; background: transparent; color: var(--bc-color-ink); }
+.fz-partner-card h2 .small { font-weight: 400; margin-left: 6px; }
+.fz-partner-list { margin: 6px 0 8px; padding-left: 18px; }
+.fz-partner-list li { margin: 3px 0; }
+.fz-partner-lists { margin-top: 8px; }
+.fz-partner-lists > summary { cursor: pointer; }
 .fz-network-upload ol { margin: 6px 0; padding-left: 20px; }
 .fz-network-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--bc-color-border-soft); }
 .fz-network-form label { display: flex; flex-direction: column; gap: 4px; }

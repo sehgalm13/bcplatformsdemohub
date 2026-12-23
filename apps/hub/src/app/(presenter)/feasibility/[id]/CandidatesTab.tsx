@@ -4,6 +4,8 @@ import type { StudyItem } from "@/lib/feasibility-model";
 import { T } from "@/components/feasibility/Term";
 import { FIT_HELP, FIT_ITEMS, FIT_RATINGS, coverageMatrix, fitHints, fixLink, type CandidateData } from "@/lib/feasibility-public-model";
 import { rateCandidate, removeCandidate } from "../actions";
+import { partnerMarks, sortMarks, type PartnerIndex } from "@/lib/partner-match-model";
+import { PartnerBadges } from "./PartnerBadges";
 
 const STATE_TEXT = { declared: "Declared", "declared-no": "Declared as not", "not-stated": "Not stated", "not-checkable": "Not checkable" } as const;
 const STATE_HELP = {
@@ -21,13 +23,16 @@ export function CandidatesTab({
   biomarkerWords,
   candidates,
   readonly,
+  partnerIndex,
 }: {
   studyId: string;
   items: StudyItem[];
   countries: string[];
   biomarkerWords: string[];
-  candidates: { id: string; name: string; source: string; data: CandidateData; fit: Record<string, string>; notes: string }[];
+  candidates: { id: string; name: string; source: string; country: string; data: CandidateData; fit: Record<string, string>; notes: string }[];
   readonly: boolean;
+  /** BC Platforms' partner lists, for the internal marks. */
+  partnerIndex: PartnerIndex | null;
 }) {
   const mx = coverageMatrix(items, candidates.map((c) => ({ id: c.id, title: c.name, data: c.data })), countries, biomarkerWords);
   if (!candidates.length)
@@ -108,6 +113,14 @@ export function CandidatesTab({
               </h2>
               <span className="fz-kind">{c.data.kind === "source" ? c.data.sourceLabel : "Institution (trial registries)"}</span>
             </div>
+            <PartnerBadges
+              block
+              marks={sortMarks(
+                c.data.kind === "source"
+                  ? partnerMarks(partnerIndex, { names: [c.name, c.data.holder], countries: c.data.meta?.countries ?? (c.country ? [c.country] : []) })
+                  : partnerMarks(partnerIndex, { names: [c.name], city: c.data.holder.includes(",") ? c.data.holder.slice(0, c.data.holder.lastIndexOf(",")).trim() : "", countries: c.country ? [c.country] : [] }),
+              )}
+            />
             <p className="small muted">
               {[c.data.holder, c.data.size, c.data.matchLabel].filter(Boolean).join(" · ")}
               {c.data.evidence.length > 0 && ` · ${c.data.evidence.join(" · ")}`}

@@ -2,76 +2,14 @@ import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
 import Link from "next/link";
 import { T } from "@/components/feasibility/Term";
 import type { PartnerData } from "@/lib/feasibility-partners";
-import { FIELD_LABEL, LIST_LABEL, PARTNER_LISTS, PARTNER_NETWORK_URL, type PartnerField, type PartnerList } from "@/lib/partner-import-model";
-import { attachPartner, createPack, detachPartner, updateRequest, uploadPartnerNetwork } from "../actions";
+import { LIST_LABEL, PARTNER_LISTS, type PartnerList } from "@/lib/partner-import-model";
+import { NetworkList } from "./NetworkList";
+import { attachPartner, createPack, detachPartner, updateRequest } from "../actions";
 
 const STATUS_TEXT: Record<string, string> = { not_sent: "Not sent", sent: "Sent", received: "Received", declined: "Declined", excluded: "Excluded" };
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
 
-const FIELDS = Object.keys(FIELD_LABEL) as PartnerField[];
 
-/** BC Platforms' two partner lists: the link to them in Unify, each list's last upload, and (admins) one upload per list. */
-function NetworkList({ studyId, meta, isAdmin }: { studyId: string; meta: PartnerData["network"]; isAdmin: boolean }) {
-  const line = (l: PartnerList) => {
-    const m = meta[l];
-    return m ? `${LIST_LABEL[l]}: ${m.partners}, uploaded on ${m.at.slice(0, 10)} by ${m.by} (${m.file}).` : `${LIST_LABEL[l]}: not uploaded to the hub yet.`;
-  };
-  return (
-    <div className="fz-network" data-testid="fz-network">
-      <p>
-        <strong>Our data partners and data networks:</strong>{" "}
-        <a href={PARTNER_NETWORK_URL} target="_blank" rel="noreferrer" data-testid="fz-network-link">
-          open the lists in Unify ↗
-        </a>{" "}
-        <span className="small muted">(BC Platforms sign-in)</span>
-      </p>
-      {PARTNER_LISTS.map((l) => (
-        <p key={l} className="small muted" data-testid={`fz-network-meta-${l}`}>
-          {line(l)}
-        </p>
-      ))}
-      {!isAdmin && PARTNER_LISTS.some((l) => !meta[l]) && <p className="small muted">An admin uploads the lists; until then the partner list below holds what is there.</p>}
-      {isAdmin && (
-        <details className="fz-network-upload" data-testid="fz-network-upload">
-          <summary>Upload or update the lists (admins)</summary>
-          <ol className="small">
-            <li>
-              Open the{" "}
-              <a href={PARTNER_NETWORK_URL} target="_blank" rel="noreferrer">
-                data partner app in Unify
-              </a>{" "}
-              and export each list as CSV: direct data partners and data networks are two files.
-            </li>
-            <li>Upload each file in its own box below. A file updates only its own list: names are matched (case ignored), new ones are added, known ones updated, none are deleted.</li>
-          </ol>
-          <p className="small muted">
-            Read from each file: {FIELDS.map((f) => FIELD_LABEL[f]).join(", ")} (columns found by their names, e.g. &quot;Partner&quot;, &quot;Network&quot; or &quot;Organisation&quot; for the name). Columns about people (contacts, emails, phones, owners, leads) are never read, and a cell holding an email address or a phone number is left out. The files themselves are not kept.
-          </p>
-          {PARTNER_LISTS.map((l) => (
-            <form key={l} action={uploadPartnerNetwork} className="fz-network-form" data-testid={`fz-network-form-${l}`}>
-              <input type="hidden" name="id" value={studyId} />
-              <input type="hidden" name="list" value={l} />
-              <label>
-                {LIST_LABEL[l]} <span className="small muted">(CSV export)</span>
-                <input type="file" name="file" accept=".csv,.tsv,.txt,.xlsx" required data-testid={`fz-network-file-${l}`} />
-              </label>
-              <button type="submit" className="secondary" data-testid={`fz-network-submit-${l}`}>
-                Upload {LIST_LABEL[l].toLowerCase()}
-              </button>
-              {meta[l] && (
-                <p className="small muted" data-testid={`fz-network-columns-${l}`}>
-                  Last upload read {Object.entries(meta[l]!.used).map(([f, h]) => `${FIELD_LABEL[f as PartnerField]} from "${h}"`).join(", ")}
-                  {meta[l]!.ignored.length ? `; not used: ${meta[l]!.ignored.join(", ")}` : ""}
-                  {meta[l]!.personal.length ? `; not read (about people): ${meta[l]!.personal.join(", ")}` : ""}.
-                </p>
-              )}
-            </form>
-          ))}
-        </details>
-      )}
-    </div>
-  );
-}
 
 export function PartnersTab({ studyId, pd, isAdmin, criteriaReady, candidates, readonly }: { studyId: string; pd: PartnerData; isAdmin: boolean; criteriaReady: boolean; candidates: { name: string; country: string }[]; readonly: boolean }) {
   const today = new Date().toISOString().slice(0, 10);
@@ -90,7 +28,7 @@ export function PartnersTab({ studyId, pd, isAdmin, criteriaReady, candidates, r
         <h2>
           {!readonly && <span className="fz-stepno">1</span>} Partners to ask
         </h2>
-        <NetworkList studyId={studyId} meta={net} isAdmin={isAdmin && !readonly} />
+        <NetworkList studyId={studyId} meta={net} members={pd.members} isAdmin={isAdmin && !readonly} tab="partners" />
         {pd.rows.length ? (
           <p data-testid="fz-partner-names">{pd.rows.map(({ sp }) => `${sp.partner.name} (${sp.partner.country})`).join("; ")}</p>
         ) : (
