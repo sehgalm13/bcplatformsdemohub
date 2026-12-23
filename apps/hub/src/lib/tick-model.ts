@@ -28,3 +28,37 @@ export function tickNote(chosen: ReadonlySet<string>, values: string[]): string 
   const n = chosen.size === 0 ? values.length : values.filter((v) => chosen.has(v)).length;
   return n >= values.length ? `all ${values.length}` : `${n} of ${values.length} ticked`;
 }
+
+// ---------- country boxes grouped by region ----------
+
+/** Regions in the order the forms show them (as on the registry search). */
+export const REGIONS = ["EU and EEA", "Rest of Europe", "Rest of the world", "Other entries"] as const;
+export type Region = (typeof REGIONS)[number];
+
+const EU_EEA = new Set([
+  "Austria", "Belgium", "Bulgaria", "Croatia", "Cyprus", "Czechia", "Czech Republic", "Denmark", "Estonia", "Finland", "France", "Germany",
+  "Greece", "Hungary", "Iceland", "Ireland", "Italy", "Latvia", "Liechtenstein", "Lithuania", "Luxembourg", "Malta", "Netherlands", "Norway",
+  "Poland", "Portugal", "Romania", "Slovakia", "Slovenia", "Spain", "Sweden",
+  // Parts of member states inside the EU (outermost regions, Åland).
+  "Åland Islands", "Réunion", "French Guiana", "Guadeloupe", "Martinique", "Mayotte", "Saint Martin", "Azores", "Madeira", "Canary Islands",
+]);
+const REST_OF_EUROPE = new Set([
+  "United Kingdom", "Switzerland", "Turkey (Türkiye)", "Turkey", "Türkiye", "Albania", "Andorra", "Armenia", "Azerbaijan", "Belarus",
+  "Bosnia and Herzegovina", "Faroe Islands", "Georgia", "Gibraltar", "Guernsey", "Holy See", "Isle of Man", "Jersey", "Kosovo", "Moldova",
+  "Moldova, Republic of", "Monaco", "Montenegro", "North Macedonia", "Russia", "Russian Federation", "San Marino", "Serbia", "Ukraine",
+]);
+/** Entries in country lists that are not a country ("European Union", "Other"). */
+const NOT_A_COUNTRY = new Set(["European Union", "Other", "Not stated", "Unknown"]);
+
+/** The region a country name falls in, for grouping the boxes only (never used to filter). */
+export function regionOfCountry(name: string): Region {
+  if (EU_EEA.has(name)) return "EU and EEA";
+  if (REST_OF_EUROPE.has(name)) return "Rest of Europe";
+  if (NOT_A_COUNTRY.has(name)) return "Other entries";
+  return "Rest of the world";
+}
+
+/** The choices grouped by region, in region order, each keeping its own order; empty regions left out. */
+export function byRegion<T extends { v: string }>(choices: T[]): { region: Region; items: T[] }[] {
+  return REGIONS.map((region) => ({ region, items: choices.filter((c) => regionOfCountry(c.v) === region) })).filter((g) => g.items.length > 0);
+}

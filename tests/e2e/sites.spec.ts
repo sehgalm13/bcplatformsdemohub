@@ -284,6 +284,9 @@ test("what is ticked is what is searched: defaults ticked, nothing ticked stops 
   await page.getByTestId("si-preset-all").click();
   await expect(ov.getByLabel("Germany", { exact: true })).toBeChecked();
   expect(await ov.getByRole("checkbox").first().evaluate((b: HTMLInputElement) => b.validationMessage)).toBe("");
+  // A tab whose countries come from its own copy groups them by region, like the registry search.
+  await page.goto("/sites?mode=rwd&cat=ern");
+  await expect(page.getByTestId("ern-countries").locator(".si-country-group p").first()).toHaveText("EU and EEA");
 });
 
 test("a topic narrows the search to studies about it; sponsor and study views of the same search", async ({ page }) => {

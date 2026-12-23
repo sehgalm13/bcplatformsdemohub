@@ -1,7 +1,8 @@
 import { EHDEN_SOURCE_LINE, searchEhden } from "@/lib/ehden";
 import { EhdenQueryError, parseEhdenQuery, type EhdenQuery } from "@/lib/ehden-model";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
-import { choicesWith, isTicked, tickNote } from "@/lib/tick-model";
+import { choicesWith, tickNote } from "@/lib/tick-model";
+import { CountryChoices } from "@/components/sites/CountryChoices";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 
@@ -55,13 +56,7 @@ export async function EhdenMode({ sp }: { sp: Params }) {
             Countries <span className="muted small">({tickNote(chosen, countryChoices.map((c) => c.v))})</span>
           </legend>
         <CountryPresets />
-          <div className="chips">
-            {countryChoices.map((c) => (
-              <label key={c.v} className="chip">
-                <input type="checkbox" name="countries" value={c.v} defaultChecked={isTicked(chosen, c.v)} /> {c.v} <span className="muted small">({c.n})</span>
-              </label>
-            ))}
-          </div>
+          <CountryChoices choices={countryChoices} chosen={chosen} />
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Show partners" />

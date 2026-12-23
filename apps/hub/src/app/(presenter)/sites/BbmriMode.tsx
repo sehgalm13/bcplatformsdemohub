@@ -6,6 +6,7 @@ import { EhdenBadge } from "./EhdenBadge";
 import { ehdenPartnersByRor } from "@/lib/ehden";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { choicesWith, isTicked, tickNote } from "@/lib/tick-model";
+import { CountryChoices } from "@/components/sites/CountryChoices";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 
@@ -117,13 +118,7 @@ export async function BbmriMode({ sp, conditions }: { sp: Params; conditions: st
             Countries <span className="muted small">({tickNote(chosen, countryChoices.map((c) => c.v))})</span>
           </legend>
         <CountryPresets />
-          <div className="chips">
-            {countryChoices.map((c) => (
-              <label key={c.v} className="chip">
-                <input type="checkbox" name="countries" value={c.v} defaultChecked={isTicked(chosen, c.v)} /> {c.v} <span className="muted small">({c.n})</span>
-              </label>
-            ))}
-          </div>
+          <CountryChoices choices={countryChoices} chosen={chosen} />
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find collections" hint={"The first search of a source can take a few seconds."} />

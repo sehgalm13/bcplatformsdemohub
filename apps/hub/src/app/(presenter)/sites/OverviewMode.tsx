@@ -103,7 +103,7 @@ export async function OverviewMode({ sp, conditions }: { sp: Params; conditions:
         <CountryPresets />
           {COUNTRY_GROUPS.map((g) => (
             <div key={g.label} className="si-country-group">
-              <p className="small muted">{g.label}</p>
+              <p className="small strong">{g.label}</p>
               <div className="chips">
                 {g.countries.map((c) => (
                   <label key={c} className="chip">
