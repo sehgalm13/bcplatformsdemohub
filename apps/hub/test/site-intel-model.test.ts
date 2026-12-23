@@ -933,3 +933,24 @@ test("matchByRorNames joins other spellings to organisations matched in the same
   const amb = matchByRorNames([row("Voorbeeld University Hospital"), row("Ziekenhuis Voorbeeld"), row("General Hospital Voorbeeld")], new Map([["Voorbeeld University Hospital", umc], ["Ziekenhuis Voorbeeld", twin]]));
   assert.equal(amb.get("General Hospital Voorbeeld"), undefined);
 });
+
+test("cleanCity drops postcodes registries put in the city", async () => {
+  const { cleanCity, aggregateSites } = await import("../src/lib/site-intel-model");
+  assert.equal(cleanCity("GE Rotterdam", "Netherlands"), "Rotterdam");
+  assert.equal(cleanCity("3015 GE Rotterdam", "Netherlands"), "Rotterdam");
+  assert.equal(cleanCity("81675 München", "Germany"), "München");
+  assert.equal(cleanCity("D-81675 München", "Germany"), "München");
+  assert.equal(cleanCity("00-927 Warszawa", "Poland"), "Warszawa");
+  assert.equal(cleanCity("Paris Cedex 13", "France"), "Paris");
+  assert.equal(cleanCity("Lyon 69008", "France"), "Lyon");
+  // Only Dutch cities lose two leading capitals; real names are kept.
+  assert.equal(cleanCity("LA Jolla", "United States"), "LA Jolla");
+  assert.equal(cleanCity("Den Haag", "Netherlands"), "Den Haag");
+  assert.equal(cleanCity("Rotterdam", "Netherlands"), "Rotterdam");
+  assert.equal(cleanCity("12345", "Germany"), "12345");
+  // Records with and without the postcode letters become one institution.
+  const study = (key: string, city: string) => ({ key, title: "t", registries: ["ctgov"], type: "INTERVENTIONAL", patientRegistry: false, phase: "", status: "Recruiting", start: "2024-01", sponsor: "Voorbeeld", sponsorClass: "OTHER", sites: [{ name: "Voorbeeld Medisch Centrum", city, country: "Netherlands", status: "Recruiting", recruiting: true, scope: "site", registry: "ctgov" }] }) as unknown as Parameters<typeof aggregateSites>[0][number];
+  const r = aggregateSites([study("a", "Voorbeeldstad"), study("b", "GE Voorbeeldstad")], ["Netherlands"], 2020);
+  assert.equal(r.sites.length, 1);
+  assert.equal(r.sites[0].city, "Voorbeeldstad");
+});

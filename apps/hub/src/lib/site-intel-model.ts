@@ -236,6 +236,23 @@ function normaliseNameUncached(name: string): string {
     .trim();
 }
 /** A city key: as the name key, without a bracketed addition ("Halle (Saale)" = "Halle"). */
+/**
+ * A registry's city without the postcode some records carry: "GE Rotterdam" (the letters of a Dutch
+ * postcode, "3015 GE Rotterdam"), "3015 GE Rotterdam", "81675 München", "D-81675 München", "00-927 Warszawa",
+ * "Paris Cedex 13", "Lyon 69008". Other cities are returned as they are.
+ */
+export function cleanCity(city: string, country?: string): string {
+  let c = city.trim().replace(/\s+/g, " ");
+  c = c.replace(/^\d{4}\s?[A-Z]{2}\s+(?=\p{L})/u, "");
+  if (country && /netherlands/i.test(country)) c = c.replace(/^[A-Z]{2}\s+(?=\p{Lu}\p{Ll})/u, "");
+  c = c
+    .replace(/^(?:[A-Z]{1,2}-)?\d{4,6}\s+(?=\p{L})/u, "")
+    .replace(/^\d{2}-\d{3}\s+(?=\p{L})/u, "")
+    .replace(/\s+cedex(?:\s+\d{1,2})?$/i, "")
+    .replace(/\s+\d{4,6}$/, "")
+    .trim();
+  return c || city.trim();
+}
 const cityKey = (c: string | undefined) => normaliseName((c ?? "").replace(/\(.*?\)/g, " "));
 
 /**
@@ -757,8 +774,9 @@ export function aggregateSites(studies: RegStudy[], countries: string[], recentF
   let unnamedRecords = 0;
   for (const s of studies) {
     const { sites: locs, ...base } = s;
-    for (const l of locs) {
-      if (!inScope(l.country)) continue;
+    for (const l0 of locs) {
+      if (!inScope(l0.country)) continue;
+      const l = l0.city ? { ...l0, city: cleanCity(l0.city, l0.country) } : l0;
       siteRecords++;
       if (isPlaceholder(l.name)) {
         unnamedRecords++;
