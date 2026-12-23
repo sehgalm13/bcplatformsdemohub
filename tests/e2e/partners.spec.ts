@@ -13,3 +13,35 @@ test("data partners: a country chip sets the country dropdown, one spelling per 
   await expect(page.getByTestId("dp-direct-table")).not.toContainText("E2E Exampla Clinic");
   await expect(page.locator('[data-testid="dp-country"] option', { hasText: /^germany$/i })).toHaveCount(1);
 });
+
+test("data partners: the map places partners by country and hides the ones unticked", async ({ page }) => {
+  await signIn(page, "admin");
+  await page.goto("/partners");
+  await page.evaluate(() => localStorage.removeItem("bc-partner-map-hidden-v1"));
+  await page.setInputFiles('[data-testid="dp-file-direct"]', {
+    name: "d.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("partner_name,country\nE2E Map Klinik A,GERMANY\nE2E Map Klinik B,GERMANY\nE2E Map Clinic,FINLAND\nE2E Map Nowhere,Atlantis\n"),
+  });
+  await page.getByTestId("dp-submit-direct").click();
+  await page.waitForURL(/\/partners\?/);
+  const map = page.getByTestId("dp-map");
+  const shown = async () => Number((await map.getByTestId("pm-count").innerText()).match(/\d+/)![0]);
+  await expect(map.locator('[data-testid="pm-bubble"][data-country="Finland"]')).toHaveCount(1);
+  await expect(map).toContainText("1 without a recognised country");
+  const before = await shown();
+  await map.locator('[data-testid="pm-bubble"][data-country="Germany"]').click();
+  const dot = (name: string) => map.locator(`[data-testid="pm-dot"][data-name="${name}"]`);
+  await expect(dot("E2E Map Klinik A")).toHaveCount(1);
+  await expect(dot("E2E Map Klinik B")).toHaveCount(1);
+  const germany = map.getByTestId("pm-group").filter({ hasText: "E2E Map Klinik A" });
+  await germany.locator("summary").click();
+  await germany.getByRole("checkbox", { name: "E2E Map Klinik A", exact: true }).uncheck();
+  await expect(dot("E2E Map Klinik A")).toHaveCount(0);
+  await expect(dot("E2E Map Klinik B")).toHaveCount(1);
+  expect(await shown()).toBe(before - 1);
+  await page.reload();
+  await expect(map.getByTestId("pm-count")).toContainText(`${before - 1} on the map`);
+  await map.getByTestId("pm-show-all").click();
+  await expect(map.getByTestId("pm-count")).toContainText(`${before} on the map`);
+});

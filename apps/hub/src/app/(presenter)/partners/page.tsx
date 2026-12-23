@@ -7,6 +7,8 @@ import { loadDirectory } from "@/lib/partner-network";
 import { countryKey } from "@/lib/partner-match-model";
 import { currentPresenter, requirePresenter } from "@/lib/session";
 import { PartnerUploads } from "@/components/partners/PartnerUploads";
+import { PartnerMap } from "@/components/partners/PartnerMap";
+import { mapItems } from "@/lib/partner-map-model";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +38,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
   const nothing = !d.totals.direct && !d.totals.networks && !d.totals.hand;
   const countries = byCountry(partners.filter((p) => p.list === "direct"));
   const spell = countryNames(d.countries);
+  const mapSpell = countryNames([...partners.map((p) => p.country), ...members.map((m) => m.country)].flatMap((c) => c.split(/[,;/|]/).map((x) => x.trim())).filter(Boolean));
   const shown = (c: string) => c.split(/[,;/|]/).map((x) => x.trim()).filter(Boolean).map((x) => spell.get(countryKey(x)) ?? x).join(", ");
 
   const partnerTable = (rows: DirectoryPartner[], testid: string) => (
@@ -130,6 +133,11 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
               <dd>in studies, not in the lists</dd>
             </div>
           </dl>
+
+          <section className="card dp-map" data-testid="dp-map">
+            <h2>Partner map</h2>
+            <PartnerMap items={mapItems(partners, members, (k) => mapSpell.get(k) ?? k)} />
+          </section>
 
           <form key={JSON.stringify(q)} className="card dp-form" method="get" action="/partners" data-testid="dp-form">
             <label>
