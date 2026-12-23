@@ -870,3 +870,17 @@ institutions:
       - UMC Groeningen*
       - UMCG*
       - Groningen University Hospital
+  - name: Erasmus MC
+    country: Netherlands
+    city: Rotterdam
+    ror: "018906e22"
+    spellings:
+      - Erasmus MC*
+      - Erasmus Medical Center*
+      - Erasmus Medical Centre*
+      - Erasmus University Medical Center*
+      - Erasmus University Medical Centre*
+      - Erasmus Universitair Medisch Centrum*
+      - Daniel den Hoed*
+      - University Medical Center Rotterdam
+      - University Hospital Rotterdam
