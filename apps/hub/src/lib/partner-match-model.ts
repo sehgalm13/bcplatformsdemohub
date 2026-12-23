@@ -242,7 +242,9 @@ function nameVariants(name: string, city: string): string[] {
   if (city) {
     out.push(withoutCityPrefix(name, city));
     const m = name.match(/^(.+?)(?:\s*[-–,]\s*|\s*\()([^,()–-]+?)\)?\s*$/);
-    if (m && sameCity(m[2], city)) out.push(m[1]);
+    // Only the city itself, not a longer name starting with it ("X - Liverpool Women's Hospital" in Liverpool)
+    const words = (t: string) => normaliseName(t).split(" ").filter(Boolean).length;
+    if (m && sameCity(m[2], city) && words(m[2]) <= words(city)) out.push(m[1]);
   }
   return [...new Set(out.map(nameKey))].filter((k) => k.length >= MIN_KEY);
 }

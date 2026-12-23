@@ -62,6 +62,10 @@ test("members: town must agree; namesakes without a city are not matched; unique
   assert.equal(partnerMarks(idx, { names: ["Polyclinique Unique"], countries: ["France"] }).length, 1);
   // City in the name ("Town - Name") is set aside
   assert.equal(partnerMarks(idx, { names: ["Lacville - Clinique du Lac"], city: "Lacville", countries: ["France"] }).length, 1);
+  assert.equal(partnerMarks(idx, { names: ["Clinique du Lac, Lacville"], city: "Lacville", countries: ["France"] }).length, 1);
+  // A longer name that starts with the city is not the city
+  const trust = buildPartnerIndex([{ list: "direct", name: "Exampletown Women's Trust", country: "United Kingdom" }], []);
+  assert.equal(partnerMarks(trust, { names: ["Exampletown Women's Trust - Exampletown Women's Hospital"], city: "Exampletown", countries: ["United Kingdom"] }).length, 0);
   const mark = partnerMarks(idx, { names: ["Fakultni nemocnice Exampleov"], city: "Exampleov", countries: ["Czechia"] })[0];
   assert.equal(mark.kind, "member");
   assert.match(mark.title, /per lymphoma\.example, read 2026-12-23/);
