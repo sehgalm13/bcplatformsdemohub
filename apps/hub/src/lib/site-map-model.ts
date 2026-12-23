@@ -63,9 +63,9 @@ export const COLOUR_BY: Record<ColourBy, { label: string; cats: { id: string; la
   design: {
     label: "Study design",
     cats: [
-      { id: "mostly", label: "Mostly observational" },
-      { id: "some", label: "Some observational" },
-      { id: "none", label: "Interventional only", muted: true },
+      { id: "mostly", label: "Half or more observational" },
+      { id: "some", label: "Under half observational" },
+      { id: "none", label: "No observational studies", muted: true },
     ],
   },
   activity: {
@@ -158,14 +158,13 @@ export interface CountryTotal {
   /** Mean position of the country's institutions on the map. */
   lat: number;
   lon: number;
+  /** Its institutions (the bubble's size and label). Studies are not added up: one study at two institutions would count twice. */
   institutions: number;
-  /** Studies of its institutions, added up (the bubble's size). */
-  value: number;
   /** Institutions per category of the colour lens, in legend order. */
   cats: { id: string; n: number }[];
 }
 
-/** One total per country: institutions, their studies added up, and the colour lens's categories; largest first. */
+/** One total per country: institutions and the colour lens's categories; largest first. */
 export function countryTotals(points: SiteMapPoint[], colour: ColourBy): CountryTotal[] {
   const by = new Map<string, SiteMapPoint[]>();
   for (const p of points) by.set(p.country, [...(by.get(p.country) ?? []), p]);
@@ -179,11 +178,10 @@ export function countryTotals(points: SiteMapPoint[], colour: ColourBy): Country
         lat: list.reduce((a, p) => a + p.lat, 0) / list.length,
         lon: list.reduce((a, p) => a + p.lon, 0) / list.length,
         institutions: list.length,
-        value: list.reduce((a, p) => a + p.studies, 0),
         cats: order.filter((id) => cat.get(id)).map((id) => ({ id, n: cat.get(id)! })),
       };
     })
-    .sort((a, b) => b.value - a.value || b.institutions - a.institutions || a.country.localeCompare(b.country));
+    .sort((a, b) => b.institutions - a.institutions || a.country.localeCompare(b.country));
 }
 
 /**

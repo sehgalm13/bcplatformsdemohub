@@ -80,7 +80,7 @@ test("counts per category in legend order, and regions", () => {
   assert.equal(pointRegion({ lat: 0, lon: 20 }), "");
 });
 
-test("country totals add the studies up and count the colour lens's categories", () => {
+test("country totals count institutions and count the colour lens's categories", () => {
   const list = [
     pt({ name: "a", country: "Belgium", studies: 10, recruiting: 1, lat: 50, lon: 4 }),
     pt({ name: "b", country: "Belgium", studies: 5, lat: 51, lon: 5 }),
@@ -88,17 +88,17 @@ test("country totals add the studies up and count the colour lens's categories",
   ];
   const t = countryTotals(list, "recruiting");
   assert.deepEqual(
-    t.map((x) => [x.country, x.institutions, x.value]),
+    t.map((x) => [x.country, x.institutions]),
     [
-      ["Netherlands", 1, 30],
-      ["Belgium", 2, 15],
+      ["Belgium", 2],
+      ["Netherlands", 1],
     ],
   );
-  assert.deepEqual(t[1].cats, [
+  assert.deepEqual(t[0].cats, [
     { id: "yes", n: 1 },
     { id: "no", n: 1 },
   ]);
-  assert.equal(t[1].lat, 50.5);
+  assert.equal(t[0].lat, 50.5);
 });
 
 test("institutions that share a place are spread around it; others stay put", () => {

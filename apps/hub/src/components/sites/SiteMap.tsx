@@ -325,11 +325,11 @@ export function SiteMap({
     .sort((a, b) => b.r - a.r);
 
   const totals = show === "countries" ? countryTotals(visible, colour) : [];
-  const totalMax = Math.max(1, ...totals.map((t) => t.value));
+  const totalMax = Math.max(1, ...totals.map((t) => t.institutions));
   const rawBubbles = totals.map((t) => {
     const a = projection([t.lon, t.lat]);
     const at = a ? screen(a as [number, number]) : [0, 0];
-    return { t, x: at[0], y: at[1], r: radiusFor(t.value, totalMax, 9, 32) };
+    return { t, x: at[0], y: at[1], r: radiusFor(t.institutions, totalMax, 9, 32) };
   });
   const moved = relax(rawBubbles, 8);
   const bubbles = rawBubbles.map((b, i) => ({ ...b, at: moved[i] }));
@@ -541,10 +541,9 @@ export function SiteMap({
                           <>
                             <div className="pm-tip-title">{t.country}</div>
                             <TipRow value={nf(t.institutions)} label={t.institutions === 1 ? "institution" : "institutions"} />
-                            <TipRow value={nf(t.value)} label="studies, added up" />
                             {colour !== "none" &&
                               t.cats.map((c) => (
-                                <TipRow key={c.id} value={nf(c.n)} label={COLOUR_BY[colour].cats.find((x) => x.id === c.id)?.label ?? c.id} color={colourFor(colour, c.id)} />
+                                <TipRow key={c.id} value={`${nf(c.n)} of ${nf(t.institutions)}`} label={COLOUR_BY[colour].cats.find((x) => x.id === c.id)?.label ?? c.id} color={colourFor(colour, c.id)} />
                               ))}
                             <div className="pm-tip-hint">Click to see its institutions</div>
                           </>,
