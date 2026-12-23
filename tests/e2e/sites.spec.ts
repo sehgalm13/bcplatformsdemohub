@@ -997,8 +997,12 @@ test("the institutions map: lenses, category buttons, country totals, regions an
   await expect(map.getByTestId("sm-count")).toContainText("in Europe");
   await map.getByTestId("sm-preset-americas").click();
   await expect(points).toHaveCount(0);
-  await map.getByTestId("sm-preset-results").click();
+  await map.getByTestId("sm-preset-world").click();
   await expect(points).toHaveCount(2);
+  // Four regions only, and no separate "frame the results" button: the map opens framed on the results.
+  await expect(map.locator('[data-testid^="sm-preset-"]')).toHaveCount(4);
+  await expect(map.getByTestId("sm-preset-results")).toHaveCount(0);
+  await expect(map.getByRole("button", { name: "Frame the results" })).toHaveCount(0);
 
   // The institutions table below is the map's list and table view: the map does not repeat them.
   await expect(map.getByTestId("sm-panel")).toHaveCount(0);

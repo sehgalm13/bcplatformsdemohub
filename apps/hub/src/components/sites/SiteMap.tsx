@@ -25,17 +25,16 @@ import {
 } from "@/lib/site-map-model";
 
 type View = { k: number; x: number; y: number };
-type Preset = "results" | "world" | Region;
+type Preset = "world" | Region;
 type Show = "institutions" | "countries";
 const LENS_STORE = "bc-site-map-lens-v1";
 const PRESETS: { id: Preset; label: string; box: [[number, number], [number, number]] | null }[] = [
-  { id: "results", label: "Results", box: null },
   { id: "world", label: "World", box: null },
   { id: "europe", label: "Europe", box: [[-11, 35], [32, 70]] },
   { id: "americas", label: "Americas", box: [[-128, -40], [-32, 58]] },
   { id: "apac", label: "Asia-Pacific", box: [[66, -44], [178, 48]] },
 ];
-const WHERE: Record<Preset, string> = { results: "on the map", world: "on the map", europe: "in Europe", americas: "in the Americas", apac: "in Asia-Pacific" };
+const WHERE: Record<Preset, string> = { world: "on the map", europe: "in Europe", americas: "in the Americas", apac: "in Asia-Pacific" };
 const MUTED = "var(--bc-chart-axis)";
 const PARTNER_COLOUR: Record<string, string> = {
   direct: "var(--bc-color-brand)",
@@ -84,7 +83,8 @@ export function SiteMap({
   const H = Math.round(Math.min(680, Math.max(380, W * 0.52)));
   const [world, setWorld] = useState<FeatureCollection<Geometry> | null>(null);
   const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 });
-  const [preset, setPreset] = useState<Preset>("results");
+  // No region chosen (null): every institution, framed where they are; a region button zooms to it.
+  const [preset, setPreset] = useState<Preset | null>(null);
   const [colour, setColour] = useState<ColourBy>(points.some((p) => p.partner && p.partner !== "hint") ? "partners" : "recruiting");
   const [size, setSize] = useState<SizeBy>("studies");
   const [show, setShow] = useState<Show>("institutions");
@@ -140,7 +140,7 @@ export function SiteMap({
   }, [points, projection]);
 
   // ---- what is shown ------------------------------------------------------------------------------------------------
-  const inRegion = useCallback((p: SiteMapPoint) => preset === "results" || preset === "world" || pointRegion(p) === preset, [preset]);
+  const inRegion = useCallback((p: SiteMapPoint) => preset === null || preset === "world" || pointRegion(p) === preset, [preset]);
   const listed = useMemo(() => points.filter(inRegion), [points, inRegion]);
   const cats = useMemo(() => categoryCounts(listed, colour), [listed, colour]);
   const visible = useMemo(() => listed.filter((p) => !off.has(`${colour}:${categoryOf(p, colour)}`)), [listed, off, colour]);
@@ -210,7 +210,6 @@ export function SiteMap({
     touched.current = true;
     setPreset(id);
     setPinned(null);
-    if (id === "results") return animateTo(fitPoints(points, 40));
     const p = PRESETS.find((x) => x.id === id)!;
     if (!p.box) return animateTo({ k: 1, x: 0, y: 0 });
     const corners = [p.box[0], [p.box[1][0], p.box[0][1]], p.box[1], [p.box[0][0], p.box[1][1]]].map((c) => projection(c as [number, number])!);
@@ -221,12 +220,12 @@ export function SiteMap({
   const goCountry = (country: string) => {
     touched.current = true;
     const list = points.filter((p) => p.country === country);
-    if (list.some((p) => !inRegion(p))) setPreset("results");
+    if (list.some((p) => !inRegion(p))) setPreset(null);
     animateTo(fitPoints(list, 48));
   };
   const goPoint = (p: SiteMapPoint) => {
     touched.current = true;
-    if (!inRegion(p)) setPreset("results");
+    if (!inRegion(p)) setPreset(null);
     if (off.has(`${colour}:${categoryOf(p, colour)}`)) toggleCat(categoryOf(p, colour));
     setShow("institutions");
     const a = base.get(p.key);
@@ -358,7 +357,7 @@ export function SiteMap({
             ))}
           </div>
           <span className="pm-count" data-testid="sm-count">
-            <strong>{nf(visible.length)}</strong> {visible.length === 1 ? "institution" : "institutions"} {WHERE[preset]}
+            <strong>{nf(visible.length)}</strong> {visible.length === 1 ? "institution" : "institutions"} {preset ? WHERE[preset] : "on the map"}
             {visible.length < points.length ? ` (of ${nf(points.length)})` : ""}
           </span>
         </div>
@@ -604,9 +603,6 @@ export function SiteMap({
             </button>
             <button type="button" onClick={() => zoomBy(1 / 1.8)} aria-label="Zoom out">
               −
-            </button>
-            <button type="button" onClick={() => goPreset("results")} aria-label="Frame the results" title="Frame the results">
-              ⌂
             </button>
           </div>
           <div className={`pm-hint${hint ? " show" : ""}`} aria-hidden={!hint}>
