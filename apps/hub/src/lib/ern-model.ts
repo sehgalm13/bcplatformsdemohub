@@ -7,7 +7,7 @@
  */
 import { acceptRorForPartner } from "./ehden-model";
 import { emaCountry, sameSite } from "./rwd-model";
-import { acceptRorMatch, csvCell, distanceKm, normaliseName, ROR_NEAR_KM, sameCity, type RorCandidate, type RorMatch } from "./site-intel-model";
+import { acceptRorMatch, csvCell, distanceKm, normaliseName, ROR_NEAR_KM, sameCity, sameKind, type RorCandidate, type RorMatch } from "./site-intel-model";
 
 export interface ErnNetwork {
   code: string;
@@ -157,32 +157,7 @@ export function ernDate(s: string): string {
   return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : "";
 }
 
-/** A ROR organisation that is a department or ward, not a hospital. */
-const DEPARTMENT = /^(klinik und poliklinik|klinik f(ü|ue)r|department|dept|division|abteilung|servizio|service de|unit[eé]? )/i;
-/** Words that say a name is a hospital, and words that say it is a medical university. */
-const HOSPITAL = /(hospit|krankenh|\baoup?\b|\basst\b|\basl\b|\bausl\b|h(ô|o)pit|klinik|clinic|ziekenh|ospedal|ospital|sjukhus|sygehus|sykehus|szpital|nemocnice|bolnic|bolnišn|kórház|korhaz|universit(ä|ae|a)tsmedizin|\bchu\b|\bchr\b|\bumc\b|azienda|policlinic|kliinik|ligonin|slimnīc|ziekenhuis|medical cent(er|re)|klinikum|\bhus\b)/i;
-const MEDICAL_SCHOOL = /(medical university|medizinische universit|universit(y|é|à|at|ät) of medicine|medical school|meduni)/i;
-
-const UNIVERSITY = /(universit|college|hochschule|faculty|fakult|school of|universidad|universidade|egyetem|uniwersytet|univerzit|ülikool|yliopisto)/i;
-/** A university, college or school that does not say it is a hospital. */
-const pureUniversity = (names: string[]) => names.some((n) => UNIVERSITY.test(n)) && !names.some((n) => HOSPITAL.test(n));
-
-/**
- * The same kind of organisation: a hospital is never taken for a university that does not say it is a
- * hospital, nor the reverse ("University Hospital RWTH Aachen" is not RWTH Aachen University; "Umea
- * University Hospital" is not Umeå University); a medical university is not taken for a general one
- * ("Medical University Innsbruck" is not Universität Innsbruck); and a department or ward in ROR is never
- * taken for a hospital.
- */
-export function sameKind(name: string, rorNames: string[], display = rorNames[0] ?? ""): boolean {
-  if (DEPARTMENT.test(display) && !DEPARTMENT.test(name)) return false;
-  const oursHospital = HOSPITAL.test(name);
-  const theirsHospital = rorNames.some((n) => HOSPITAL.test(n));
-  if (oursHospital && !theirsHospital && pureUniversity(rorNames)) return false;
-  if (!oursHospital && pureUniversity([name]) && theirsHospital) return false;
-  if (MEDICAL_SCHOOL.test(name) && !oursHospital && !theirsHospital && !rorNames.some((n) => MEDICAL_SCHOOL.test(n))) return false;
-  return true;
-}
+export { sameKind };
 
 /**
  * Accepts a ROR candidate for an ERN hospital: with a city or coordinates, the registry rule

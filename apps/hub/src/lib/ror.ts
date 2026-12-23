@@ -1,6 +1,6 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { acceptRorMatch, mergeByRor, normaliseName, rorOrganisation, type RorCandidate, type RorMatch, type SiteResult } from "./site-intel-model";
+import { acceptRorMatch, matchByRorNames, mergeByRor, normaliseName, rorOrganisation, type RorCandidate, type RorMatch, type SiteResult } from "./site-intel-model";
 
 /**
  * Matches Site Intelligence institutions to ROR (Research Organization Registry, ror.org; data CC0)
@@ -172,12 +172,14 @@ export async function withRor(r: SiteResult, recentFrom: number): Promise<{ resu
     );
     if (cache.size > 20_000) for (const k of [...cache.keys()].slice(0, 5_000)) cache.delete(k);
   }
-  const result = mergeByRor(r, matches, recentFrom);
+  // Rows beyond the top ones, or that ROR did not match, by the names of organisations matched above (no requests).
+  const all = matchByRorNames(r.sites, matches);
+  const result = mergeByRor(r, all, recentFrom);
   return {
     result,
     ror: {
       checked: top.length + listed.length,
-      matched: matches.size,
+      matched: all.size,
       combined: r.sites.length - result.sites.length,
       missing,
       ...(failures > 0 && failures === top.length ? { error: "ROR could not be reached; rows are grouped by spelling only." } : {}),

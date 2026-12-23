@@ -204,7 +204,7 @@ export const isPlaceholder = (facility: string | undefined) => {
   return !f || PLACEHOLDER_RES.some((re) => re.test(f));
 };
 
-const LEGAL = /\b(aoer|koer|kdoer|ggmbh|gmbh|ag|e\s?v|inc|llc|ltd|plc|sa|sas|srl|spa|bv|nv|ab|oy|as|aps|kg|ug|s\.?l\.?|s\.?r\.?o\.?)\b/g;
+const LEGAL = /\b(aoer|koer|kdoer|ggmbh|gmbh|ag|e\s?v|inc|llc|ltd|plc|sa|sas|srl|spa|bv|nv|ab|oy|as|aps|kg|ug|stichting|s\.?l\.?|s\.?r\.?o\.?)\b/g;
 /** A grouping key for a facility name: transliterated, lower case, no punctuation or legal suffixes. */
 /**
  * Results of `normaliseName` kept per input (it is pure and called for the same names thousands of times
@@ -988,6 +988,8 @@ export interface RorMatch {
   /** The organisation's place (GeoNames city coordinates), for the map. */
   lat?: number;
   lon?: number;
+  /** Every name ROR gives it (labels, aliases, acronyms), for `matchByRorNames`. */
+  names?: string[];
 }
 
 /** Accepted when ROR chose it or scored it at least this high (and every check below passes). */
@@ -1126,7 +1128,7 @@ const GENERIC = new Set(
     "thoraxchirurgie innere internal and und et der des die das dem den am an im in de del della dei di du la le les el los las the of for fuer y e " +
     "i ii iii iv chu chru chr chi chd complejo complexo hospitalario hospitalaria hospitalar ospedaliero ospedaliera universitari universitaris " +
     "consorci consorcio fundacion fundacio foundation fondazione groupe gruppo grupo group hopitaux praxis gemeinschaftspraxis practice private privat " +
-    "medisch medische medizinisch medizinisches medico medica medicale"
+    "medisch medische medizinisch medizinisches medico medica medicale umc zorggroep"
   ).split(" "),
 );
 const tokens = (s: string) => normaliseName(s).split(" ").filter((t) => t.length >= 3 || /\d/.test(t));
@@ -1146,6 +1148,33 @@ export function distanceKm(a: { lat: number; lon: number }, b: { lat: number; lo
   return 2 * 6371 * Math.asin(Math.sqrt(h));
 }
 const tokenIn = (t: string, pool: string[]) => pool.some((p) => p === t || (t.length >= 4 && p.length >= 4 && (p.startsWith(t) || t.startsWith(p))));
+
+/** A ROR organisation that is a department or ward, not a hospital. */
+const DEPARTMENT = /^(klinik und poliklinik|klinik f(ü|ue)r|department|dept|division|abteilung|servizio|service de|unit[eé]? )/i;
+/** Words that say a name is a hospital, and words that say it is a medical university. */
+const HOSPITAL = /(hospit|krankenh|\baoup?\b|\basst\b|\basl\b|\bausl\b|h(ô|o)pit|klinik|clinic|ziekenh|ospedal|ospital|sjukhus|sygehus|sykehus|szpital|nemocnice|bolnic|bolnišn|kórház|korhaz|universit(ä|ae|a)tsmedizin|\bchu\b|\bchr\b|\bumc|medisch cent|azienda|policlinic|kliinik|ligonin|slimnīc|ziekenhuis|medical cent(er|re)|klinikum|\bhus\b)/i;
+const MEDICAL_SCHOOL = /(medical university|medizinische universit|universit(y|é|à|at|ät) of medicine|medical school|meduni)/i;
+
+const UNIVERSITY = /(universit|college|hochschule|faculty|fakult|school of|universidad|universidade|egyetem|uniwersytet|univerzit|ülikool|yliopisto)/i;
+/** A university, college or school that does not say it is a hospital. */
+const pureUniversity = (names: string[]) => names.some((n) => UNIVERSITY.test(n)) && !names.some((n) => HOSPITAL.test(n));
+
+/**
+ * The same kind of organisation: a hospital is never taken for a university that does not say it is a
+ * hospital, nor the reverse ("University Hospital RWTH Aachen" is not RWTH Aachen University; "Umea
+ * University Hospital" is not Umeå University); a medical university is not taken for a general one
+ * ("Medical University Innsbruck" is not Universität Innsbruck); and a department or ward in ROR is never
+ * taken for a hospital.
+ */
+export function sameKind(name: string, rorNames: string[], display = rorNames[0] ?? ""): boolean {
+  if (DEPARTMENT.test(display) && !DEPARTMENT.test(name)) return false;
+  const oursHospital = HOSPITAL.test(name);
+  const theirsHospital = rorNames.some((n) => HOSPITAL.test(n));
+  if (oursHospital && !theirsHospital && pureUniversity(rorNames)) return false;
+  if (!oursHospital && pureUniversity([name]) && theirsHospital) return false;
+  if (MEDICAL_SCHOOL.test(name) && !oursHospital && !theirsHospital && !rorNames.some((n) => MEDICAL_SCHOOL.test(n))) return false;
+  return true;
+}
 
 /**
  * Accepts a ROR candidate for a registry institution only when it is the same place and the same
@@ -1177,7 +1206,8 @@ export function acceptRorMatch(site: { name: string; city: string; country: stri
   const strong = c.chosen || c.score >= ROR_MIN_SCORE;
   const enough = strong || (city && allFound && want.length >= 1 && c.score >= ROR_MIN_SCORE_FULL_NAME);
   if (!enough) return null;
-  return { ...rorOrganisation(o), score: c.score };
+  const m = { ...rorOrganisation(o), score: c.score };
+  return sameKind(site.name, o.names.map((n) => n.value), m.name) ? m : null;
 }
 
 /** A ROR organisation record as a match (score 1: taken by id, from the alias list). */
@@ -1192,7 +1222,52 @@ export function rorOrganisation(o: RorCandidate["organization"]): RorMatch {
     score: 1,
     ...(parent ? { parent } : {}),
     ...(loc?.lat !== undefined && loc?.lng !== undefined ? { lat: loc.lat, lon: loc.lng } : {}),
+    names: [...new Set(o.names.map((n) => n.value))],
   };
+}
+
+/** A name compared whole: normalised, "centre" as "center". */
+const wholeName = (s: string) => normaliseName(s).replace(/\bcentre\b/g, "center");
+
+/**
+ * Rows ROR was not asked about (beyond the top rows) or did not match, matched without a request to
+ * organisations already matched in the same search: same country, same city (ROR's or a matched row's),
+ * the same kind (`sameKind`), and one of
+ * - the row's name is one of the organisation's names ("MUMC", "Academisch Ziekenhuis Maastricht");
+ * - every identifying word of the row is among the organisation's names ("Radboud UMC", "Radboudumc");
+ * - the row has no identifying word ("UMC Groningen") and the organisation has a name without one
+ *   ("Groningen University Hospital"), both hospitals.
+ * Taken only when exactly one organisation fits, so a city with two such hospitals keeps its rows apart.
+ */
+export function matchByRorNames(sites: Site[], matches: Map<string, RorMatch>): Map<string, RorMatch> {
+  const orgs = new Map<string, { m: RorMatch; country: string; cities: string[]; names: string[] }>();
+  for (const s of sites) {
+    const m = matches.get(s.key);
+    if (!m?.names?.length) continue;
+    const o = orgs.get(m.id) ?? { m, country: s.country, cities: [m.city].filter(Boolean), names: m.names };
+    if (s.city && !o.cities.some((c) => sameCity(c, s.city))) o.cities.push(s.city);
+    orgs.set(m.id, o);
+  }
+  const out = new Map(matches);
+  if (!orgs.size) return out;
+  for (const s of sites) {
+    if (out.has(s.key) || s.alias?.ror) continue;
+    const want = distinctiveTokens(s.name, s.city, s.country);
+    const whole = wholeName(s.name);
+    const here = [...orgs.values()].filter((o) => sameCountry(s.country, o.country) && !!s.city && o.cities.some((c) => sameCity(c, s.city)) && sameKind(s.name, o.names, o.m.name));
+    // The row's whole name first ("Radboudumc" is that hospital's name, though "radboud" also starts the university's).
+    let fits = here.filter((o) => o.names.some((n) => wholeName(n) === whole));
+    if (!fits.length)
+      fits = here.filter((o) => {
+        if (want.length) {
+          const pool = o.names.flatMap((n) => tokens(n));
+          return want.every((t) => tokenIn(t, pool));
+        }
+        return HOSPITAL.test(s.name) && o.names.some((n) => HOSPITAL.test(n) && !distinctiveTokens(n, s.city, s.country).length && !distinctiveTokens(n, o.m.city, s.country).length);
+      });
+    if (fits.length === 1) out.set(s.key, { ...fits[0].m, score: 0 });
+  }
+  return out;
 }
 
 /**

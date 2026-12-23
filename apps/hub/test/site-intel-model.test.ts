@@ -888,3 +888,48 @@ test("acceptRorMatch takes a Dutch institution in either language (ROR says 'The
   // A Belgian site is still not taken for a Dutch organisation.
   assert.equal(acceptRorMatch({ ...site("Voorbeeld University Medical Center"), country: "Belgium" }, items), null);
 });
+
+test("acceptRorMatch never takes a hospital for its university", () => {
+  const items = [cand("Voorbeeld University", "Voorbeeld", "Netherlands", { score: 1, chosen: false, also: ["Universiteit Voorbeeld"] })];
+  assert.equal(acceptRorMatch({ name: "Voorbeeld University Medical Center", city: "Voorbeeld", country: "Netherlands", geo: null }, items), null);
+  assert.equal(acceptRorMatch({ name: "Voorbeelds universitair medisch centrum", city: "Voorbeeld", country: "Netherlands", geo: null }, items), null);
+  assert.ok(acceptRorMatch({ name: "Universiteit Voorbeeld", city: "Voorbeeld", country: "Netherlands", geo: null }, items));
+});
+
+test("matchByRorNames joins other spellings to organisations matched in the same search, without requests", async () => {
+  const { matchByRorNames, normaliseName } = await import("../src/lib/site-intel-model");
+  const row = (name: string, city = "Voorbeeld", country = "Netherlands") => ({ key: name, name, city, country }) as unknown as Parameters<typeof matchByRorNames>[0][number];
+  const org = (id: string, name: string, names: string[], city = "Voorbeeld") => ({ id, name, city, score: 1, names: [name, ...names] });
+  const umc = org("umc", "Voorbeeld University Medical Center", ["VUMC-X", "Voorbeeldumc", "UMC St. Voorbeeld", "Academic Hospital Voorbeeld"]);
+  const uni = org("uni", "Voorbeeld University", ["Universiteit Voorbeeld"]);
+  const rows = [
+    row("Voorbeeld University Medical Center"),
+    row("Voorbeeld University"),
+    row("Voorbeeld UMC"),
+    row("Voorbeeldumc"),
+    row("VUMC-X"),
+    row("UMC Voorbeeld"),
+    row("Stichting Voorbeeld universitair medisch centrum"),
+    row("Voorbeeld Radiotherapy Clinic"),
+    row("Voorbeeld UMC", "Elders"),
+    row("Voorbeeld UMC", "Voorbeeld", "Belgium"),
+  ];
+  rows[8] = { ...rows[8], key: "elsewhere" };
+  rows[9] = { ...rows[9], key: "belgium" };
+  const out = matchByRorNames(rows, new Map([["Voorbeeld University Medical Center", umc], ["Voorbeeld University", uni]]));
+  const to = (k: string) => out.get(k)?.id;
+  assert.equal(to("Voorbeeld UMC"), "umc");
+  assert.equal(to("Voorbeeldumc"), "umc");
+  assert.equal(to("VUMC-X"), "umc");
+  assert.equal(to("UMC Voorbeeld"), "umc");
+  assert.equal(to("Stichting Voorbeeld universitair medisch centrum"), "umc");
+  assert.equal(to("Voorbeeld Radiotherapy Clinic"), undefined);
+  assert.equal(to("elsewhere"), undefined);
+  assert.equal(to("belgium"), undefined);
+  // "Stichting" (foundation) is a legal word, like gGmbH.
+  assert.equal(normaliseName("Stichting Martini Ziekenhuis"), normaliseName("Martini Ziekenhuis"));
+  // Two organisations that both fit leave the row apart.
+  const twin = org("twin", "Voorbeeld Hospital", ["Ziekenhuis Voorbeeld"]);
+  const amb = matchByRorNames([row("Voorbeeld University Hospital"), row("Ziekenhuis Voorbeeld"), row("General Hospital Voorbeeld")], new Map([["Voorbeeld University Hospital", umc], ["Ziekenhuis Voorbeeld", twin]]));
+  assert.equal(amb.get("General Hospital Voorbeeld"), undefined);
+});
