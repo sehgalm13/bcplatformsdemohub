@@ -33,24 +33,27 @@ function cleanRwdSearch(search: string) {
 /** The query string of a search, without page-only parameters. */
 function cleanSearch(search: string) {
   const p = new URLSearchParams(search);
-  for (const k of ["refresh", "sort", "map", "shortlistError"]) p.delete(k);
+  // Page-only parameters, including the institutions table's filters: the stored search is the search itself.
+  for (const k of ["refresh", "sort", "map", "shortlistError", "page", "find", "country", "recruiting", "observational", "partners", "view"]) p.delete(k);
   return p.toString();
 }
 
 /** Adds the ticked institutions of a search to an existing or new shortlist. */
 export async function addToShortlist(formData: FormData) {
   const username = await requirePresenter();
-  const search = cleanSearch(text(formData.get("search"), 2000));
+  const page = text(formData.get("search"), 2000);
+  const search = cleanSearch(page);
   const keys = formData.getAll("site").map((k) => String(k)).slice(0, 300);
-  if (!keys.length) redirect(`/sites?${search}&shortlistError=${encodeURIComponent("Tick at least one institution.")}`);
-  let shortlistId = text(formData.get("shortlist"), 40);
+  if (!keys.length) redirect(`/sites?${page}&shortlistError=${encodeURIComponent("Tick at least one institution.")}#si-sites-h`);
+  // A name typed in the box creates a new shortlist, whichever list the menu shows.
+  let shortlistId = text(formData.get("newName"), 120) ? "new" : text(formData.get("shortlist"), 40);
   if (!shortlistId || shortlistId === "new") {
     const name = text(formData.get("newName"), 120);
-    if (!name) redirect(`/sites?${search}&shortlistError=${encodeURIComponent("Give the new shortlist a name.")}`);
+    if (!name) redirect(`/sites?${page}&shortlistError=${encodeURIComponent("Give the new shortlist a name.")}`);
     const list = await db.siteShortlist.create({ data: { name, purpose: text(formData.get("purpose"), 300), search, createdBy: username } });
     shortlistId = list.id;
   } else if (!(await db.siteShortlist.findUnique({ where: { id: shortlistId } }))) {
-    redirect(`/sites?${search}&shortlistError=${encodeURIComponent("That shortlist no longer exists.")}`);
+    redirect(`/sites?${page}&shortlistError=${encodeURIComponent("That shortlist no longer exists.")}`);
   }
   const { result } = await resultFor(search);
   const chosen = result.sites.filter((s) => keys.includes(shortlistKey(s)));
@@ -75,7 +78,7 @@ export async function addRwdToShortlist(formData: FormData) {
   const back = (msg: string) => redirect(`/sites?${page}&shortlistError=${encodeURIComponent(msg)}#ov-institutions`);
   const keys = formData.getAll("inst").map((k) => String(k)).slice(0, 300);
   if (!keys.length) back("Tick at least one institution.");
-  let shortlistId = text(formData.get("shortlist"), 40);
+  let shortlistId = text(formData.get("newName"), 120) ? "new" : text(formData.get("shortlist"), 40);
   if (!shortlistId || shortlistId === "new") {
     const name = text(formData.get("newName"), 120);
     if (!name) back("Give the new shortlist a name.");

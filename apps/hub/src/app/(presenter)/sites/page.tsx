@@ -34,6 +34,10 @@ import {
   mapPoints,
   parseSiteQuery,
   shortlistKey,
+  filterSites,
+  pageOf,
+  parseSiteTableFilter,
+  tableFilterActive,
   sponsorRows,
   studyRows,
   type SponsorRow,
@@ -57,6 +61,7 @@ import {
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
+import { TickAll, TickCount } from "@/components/sites/TickAll";
 
 export const dynamic = "force-dynamic";
 
@@ -67,7 +72,13 @@ const SHOWN = 150;
 /** Studies listed under a row (the latest first); the CSV has every registry number. Listing all made big searches send 12 MB. */
 const STUDIES_LISTED = 15;
 const nf = (n: number) => n.toLocaleString("en-GB");
-const ctStudy = (id: string) => (id.startsWith("NCT") ? `https://clinicaltrials.gov/study/${id}` : `https://euclinicaltrials.eu/ctis-public/view/${id}`);
+/** A registry number as a link to its own registry (study keys are NCT, ISRCTN, DRKS or EU CT numbers). */
+const studyHref = (id: string) =>
+  studyLinks(/^NCT\d/.test(id) ? { nctId: id } : /^ISRCTN\d/.test(id) ? { isrctn: id } : /^DRKS\d/.test(id) ? { drks: id } : { euCt: id })[0].href;
+/** Rows per page of the institutions table. */
+const PAGE = SHOWN;
+/** Query parameters of the institutions table (not the search): kept when the search is edited. */
+const TABLE_KEYS = ["view", "partners", "find", "country", "recruiting", "observational", "sort"];
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -149,7 +160,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
     <SiShell sp={sp} mode="registries" title="Site Intelligence" intro={INTRO} actions={SHORTLISTS} testid="si-band">
 
       <SearchBox open={!q || !!error} summary={searchSummary(cond, [...chosen], [regs.size < 4 ? [...regs].map((r) => REGISTRIES[r as keyof typeof REGISTRIES]?.short ?? r).join(", ") : ""])}>
-      <form className="si-form" method="get" action="/sites" data-testid="si-form">
+      <form className="si-form" method="get" action="/sites" data-testid="si-form" key={withParams(sp, {})}>
         <div className="si-row">
           <label>
             Condition
@@ -236,7 +247,9 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           ))}
         </fieldset>
         <div className="si-actions">
-          <input type="hidden" name="sort" value={sort} />
+          {TABLE_KEYS.filter((k) => k !== "find" && k !== "country" && typeof sp[k] === "string" && sp[k]).map((k) => (
+            <input key={k} type="hidden" name={k} value={sp[k] as string} />
+          ))}
           <SubmitButton label="Find sites" hint={"Reading the registries; large searches can take up to a minute."} />
           <span className="muted small">Reads the registries live (results are kept for 12 hours). Large searches can take up to a minute.</span>
         </div>
@@ -338,20 +351,30 @@ function Results({
   emaStudies: Map<string, { key: string; n: number }>;
   partnerIdx: PartnerIndex | null;
 }) {
-  const allSites = sortSites(r.sites, sort);
+  const sorted = sortSites(r.sites, sort);
   // BC Platforms' partner lists (Data partners page): internal marks, matched by name and country (and town for members).
-  const marks = new Map(allSites.map((s) => [s.key, siteMarks(partnerIdx, s)]));
-  const listed = allSites.filter((s) => onLists(marks.get(s.key)!)).length;
-  const hinted = allSites.filter((s) => !onLists(marks.get(s.key)!) && marks.get(s.key)!.length > 0).length;
+  const marks = new Map(sorted.map((s) => [s.key, siteMarks(partnerIdx, s)]));
+  const listed = sorted.filter((s) => onLists(marks.get(s.key)!)).length;
+  const hinted = sorted.filter((s) => !onLists(marks.get(s.key)!) && marks.get(s.key)!.length > 0).length;
   const onlyPartners = sp.partners === "1" && !!partnerIdx;
-  const sites = onlyPartners ? allSites.filter((s) => marks.get(s.key)!.length > 0) : allSites;
+  const tf = parseSiteTableFilter(sp);
+  const filtering = tableFilterActive(tf) || onlyPartners;
+  const sites = filterSites(onlyPartners ? sorted.filter((s) => marks.get(s.key)!.length > 0) : sorted, tf);
+  const pg = pageOf(sites.length, Number(typeof sp.page === "string" ? sp.page : 1), PAGE);
   const view = sp.view === "sponsors" || sp.view === "studies" ? sp.view : "institutions";
   const studyList = studyRows(fetched.studies, q.countries);
   const sponsorList = sponsorRows(studyList, r.sites);
   const topics = topicGroups.flatMap((g) => g.topics);
   const matchAll = topicMatcher(topics);
   const topicLabel = new Map(topics.map((t) => [t.id, t.label]));
-  const query = withParams(sp, {});
+  const query = withParams(sp, { page: undefined });
+  const registryCounts = [
+    fetched.ctgov && `${nf(fetched.ctgov.studies.length)} ClinicalTrials.gov`,
+    fetched.ctis && `${nf(fetched.ctis.studies.length)} CTIS`,
+    fetched.isrctn && `${nf(fetched.isrctn.studies.length)} ISRCTN`,
+    fetched.drks && `${nf(fetched.drks.studies.length)} DRKS`,
+  ].filter(Boolean);
+  const href = (change: Params) => `/sites?${withParams(sp, { page: undefined, ...change })}`;
   return (
     <>
       <section className="card" data-testid="si-summary" aria-labelledby="si-sum-h">
@@ -361,7 +384,7 @@ function Results({
         </div>
         {fetched.notes.map((n) => (
           <p key={n.registry + n.kind} className={`small ${n.kind === "error" ? "issue-error" : "issue-warning"}`} data-testid={`si-note-${n.registry}`}>
-            {n.kind === "error" ? `${REGISTRIES[n.registry].label} could not be searched: ${n.message} The results below are from the other registry only.` : n.message}
+            {n.kind === "error" ? `${REGISTRIES[n.registry].label} could not be searched: ${n.message} The results below are from the other registries.` : n.message}
           </p>
         ))}
         <dl className="si-kpis">
@@ -369,42 +392,61 @@ function Results({
             <dt data-testid="si-studies">{nf(fetched.studies.length)}</dt>
             <dd>
               studies
-              {[fetched.ctgov, fetched.ctis, fetched.isrctn, fetched.drks].filter(Boolean).length > 1
-                ? ` (${[
-                    fetched.ctgov && `${nf(fetched.ctgov.studies.length)} ClinicalTrials.gov`,
-                    fetched.ctis && `${nf(fetched.ctis.studies.length)} CTIS`,
-                    fetched.isrctn && `${nf(fetched.isrctn.studies.length)} ISRCTN`,
-                    fetched.drks && `${nf(fetched.drks.studies.length)} DRKS`,
-                  ]
-                    .filter(Boolean)
-                    .join(", ")}; ${nf(fetched.inSeveral)} in more than one)`
-                : ""}
+              {registryCounts.length > 1 && (
+                <span className="muted si-kpi-sub">
+                  {registryCounts.join(" · ")}; {nf(fetched.inSeveral)} in more than one
+                </span>
+              )}
             </dd>
           </div>
           <div>
             <dt data-testid="si-sites">{nf(r.sites.length)}</dt>
-            <dd>named institutions</dd>
+            <dd>
+              named institutions
+              <span className="muted si-kpi-sub">in {nf(r.byCountry.length)} {r.byCountry.length === 1 ? "country" : "countries"}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>{nf(sorted.filter((s) => s.recruitingHere > 0).length)}</dt>
+            <dd>
+              recruiting now ·{" "}
+              <Link href={href({ recruiting: tf.recruiting ? undefined : "1" })} prefetch={false} data-testid="si-recruiting-kpi">
+                {tf.recruiting ? "show all" : "show only these"}
+              </Link>
+            </dd>
           </div>
           {partnerIdx && (
             <div data-testid="si-partner-kpi">
               <dt>{nf(listed)}</dt>
               <dd>
                 on our partner lists ·{" "}
-                <Link href={`/sites?${withParams(sp, { partners: onlyPartners ? undefined : "1" })}`} prefetch={false}>
+                <Link href={href({ partners: onlyPartners ? undefined : "1" })} prefetch={false}>
                   {onlyPartners ? "show all" : "show only these"}
                 </Link>
               </dd>
             </div>
           )}
           <div>
-            <dt>{nf(r.byCountry.length)}</dt>
-            <dd>countries with sites</dd>
-          </div>
-          <div>
             <dt data-testid="si-unnamed-count">{nf(r.unnamedRecords)}</dt>
             <dd>site records without an institution name</dd>
           </div>
         </dl>
+        {r.byCountry.length > 1 && (
+          <p className="small si-country-line" data-testid="si-by-country">
+            <span className="strong">By country:</span>{" "}
+            {r.byCountry.map((c, k) => (
+              <span key={c.country}>
+                {k > 0 && " · "}
+                <Link href={href({ country: tf.country === c.country ? undefined : c.country, view: undefined })} prefetch={false} aria-current={tf.country === c.country ? "true" : undefined}>
+                  {c.country}
+                </Link>{" "}
+                <span className="muted">
+                  {nf(c.sites)} institutions, {nf(c.studies)} studies{c.unnamedRecords ? `, ${nf(c.unnamedRecords)} unnamed records` : ""}
+                </span>
+              </span>
+            ))}
+          </p>
+        )}
         {fetched.ctgov?.capped && (
           <p className="issue-warning small" data-testid="si-capped">
             ClinicalTrials.gov: only the first {nf(STUDY_CAP)} of {nf(fetched.ctgov.total)} studies were read. Narrow the search (countries, study type, status or start
@@ -421,125 +463,104 @@ function Results({
             ISRCTN: only {nf(ISRCTN_CAP)} of {nf(fetched.isrctn.total)} studies were read. Narrow the search for a complete list.
           </p>
         )}
-        {fetched.drks && fetched.drks.unplaced > 0 && (
-          <p className="issue-warning small" data-testid="si-drks-unplaced">
-            DRKS: {nf(fetched.drks.unplaced)} institute {fetched.drks.unplaced === 1 ? "record" : "records"} of multi-country studies left out, because DRKS gives
-            the countries of a study, not of each institute.
-          </p>
+        {fetched.ctis && fetched.ctis.failed > 0 && (
+          <p className="issue-warning small">CTIS: {nf(fetched.ctis.failed)} trial records could not be read and are left out.</p>
         )}
-        {fetched.drks && fetched.drks.studies.some((s) => s.titleHidden) && (
-          <p className="small" data-testid="si-drks-titles">
-            DRKS titles: entries registered or last updated before 2025 may be subject to copyright (BfArM&apos;s terms), so their titles are not shown; they count
-            like any other study and open in DRKS from their number.
-          </p>
-        )}
+        {ror.error && <p className="issue-warning small">{ror.error}</p>}
+        {papers.error && <p className="issue-warning small">Real-world papers: {papers.error}</p>}
         {topic && (
           <p className="small" data-testid="si-topic-note">
             <strong>Topic: {topic.def.label}.</strong> {nf(fetched.studies.length)} of the {nf(topic.before)} studies have it in their title (
             {topic.def.keywords.join(", ")}); the counts below are for those studies. Real-world papers are counted for the condition, not the topic.{" "}
-            <Link href={`/sites?${withParams(sp, { topic: undefined })}`}>Any topic</Link>
+            <Link href={href({ topic: undefined })}>Any topic</Link>
           </p>
         )}
-        <p className="small" data-testid="si-ror-note">
-          {ror.error ? (
-            <span className="issue-warning">{ror.error}</span>
-          ) : (
-            <>
+        <div className="si-toolbar">
+          <a className="btn secondary" href={`/sites/export?${query}`} data-testid="si-csv">
+            Download CSV ({nf(filtering ? sites.length : r.sites.length)} {filtering ? "institutions shown" : "institutions"})
+          </a>
+          <a className="btn secondary" href={`/sites/export?${withParams(sp, { view: "sponsors", page: undefined })}`} data-testid="si-csv-sponsors">
+            Sponsors CSV
+          </a>
+          <a className="btn secondary" href={`/sites/export?${withParams(sp, { view: "studies", page: undefined })}`} data-testid="si-csv-studies">
+            Studies CSV
+          </a>
+          <Link className="btn secondary" href={href({ refresh: "1" })} prefetch={false} title="Results are kept for 12 hours; this reads the registries again.">
+            Read again now
+          </Link>
+        </div>
+        <details className="si-about" data-testid="si-about">
+          <summary>How these results were built</summary>
+          {fetched.drks && fetched.drks.unplaced > 0 && (
+            <p className="small" data-testid="si-drks-unplaced">
+              DRKS: {nf(fetched.drks.unplaced)} institute {fetched.drks.unplaced === 1 ? "record" : "records"} of multi-country studies left out, because DRKS gives
+              the countries of a study, not of each institute.
+            </p>
+          )}
+          {fetched.drks && fetched.drks.studies.some((s) => s.titleHidden) && (
+            <p className="small" data-testid="si-drks-titles">
+              DRKS titles: entries registered or last updated before 2025 may be subject to copyright (BfArM&apos;s terms), so their titles are not shown; they count
+              like any other study and open in DRKS from their number.
+            </p>
+          )}
+          {!ror.error && (
+            <p className="small" data-testid="si-ror-note">
               Institutions matched to ROR, the Research Organization Registry: {nf(ror.matched)} of the {nf(ror.checked)} looked up (those with the most studies, and
               those the alias list names)
               {ror.combined > 0 ? `; ${nf(ror.combined)} ${ror.combined === 1 ? "row" : "rows"} combined because ${ror.combined === 1 ? "it is" : "they are"} the same organisation as another` : ""}
               {ror.missing > 0 ? `; ${nf(ror.missing)} not looked up this time (grouped by spelling only)` : ""}. A match needs the same city (or a place within
               25 km) and the same identifying words.
-            </>
+            </p>
           )}
-        </p>
-        {r.aliased && (
-          <p className="small" data-testid="si-alias-note">
-            The team&apos;s alias list combined {nf(r.aliased.spellings)} registry spellings into {nf(r.aliased.rows)}{" "}
-            {r.aliased.rows === 1 ? "institution" : "institutions"} (marked &quot;Alias list&quot;). Anyone can add to it: <code>content/sites/aliases.yaml</code>.
+          {r.aliased && (
+            <p className="small" data-testid="si-alias-note">
+              The team&apos;s alias list combined {nf(r.aliased.spellings)} registry spellings into {nf(r.aliased.rows)}{" "}
+              {r.aliased.rows === 1 ? "institution" : "institutions"} (marked &quot;Alias list&quot;). Anyone can add to it: <code>content/sites/aliases.yaml</code>.
+            </p>
+          )}
+          <p className="small">
+            Each study counts once per institution, also when several registries list it. &quot;Recruiting now&quot; is the site&apos;s own status on ClinicalTrials.gov;
+            CTIS gives the status per country, ISRCTN per study (from its recruitment dates) and DRKS per study, not per site. &quot;Recent&quot; means a start in{" "}
+            {recentFrom} or later. Start dates of trials not yet started are planned dates (CTIS: the first start of trial notified, else the estimated recruitment
+            start).
           </p>
-        )}
-        {fetched.ctis && fetched.ctis.failed > 0 && (
-          <p className="issue-warning small">CTIS: {nf(fetched.ctis.failed)} trial records could not be read and are left out.</p>
-        )}
-        <p className="small">
-          {fetched.ctgov && (
-            <>
-              <a href={ctgovSearchUrl(q)} target="_blank" rel="noreferrer">
-                Open a similar search on ClinicalTrials.gov
-              </a>{" "}
-              ·{" "}
-            </>
+          {!papers.error && (
+            <p className="small" data-testid="si-papers-note">
+              <strong>Real-world papers</strong> ({papers.from}–{papers.to}): papers in OpenAlex with &quot;{q.condition}&quot; and one of {RWE_TERMS.join(", ")} in the
+              title or abstract, with an author at the institution (OpenAlex links authors to ROR organisations, sub-units included). Counted for the{" "}
+              {nf(papers.counted)} rows matched to ROR; &quot;–&quot; where there is no match. Each count opens its papers. Publication experience, not patient numbers.
+            </p>
           )}
-          {fetched.ctis && (
-            <>
-              <a href="https://euclinicaltrials.eu/ctis-public/search" target="_blank" rel="noreferrer">
-                Search CTIS
-              </a>{" "}
-              ·{" "}
-            </>
-          )}
-          {fetched.isrctn && (
-            <>
-              <a href="https://www.isrctn.com/" target="_blank" rel="noreferrer">
-                Search ISRCTN
-              </a>{" "}
-              ·{" "}
-            </>
-          )}
-          {fetched.drks && (
-            <>
-              <a href="https://drks.de/search/en" target="_blank" rel="noreferrer">
-                Search DRKS
-              </a>{" "}
-              ·{" "}
-            </>
-          )} <a href={`/sites/export?${query}`} data-testid="si-csv">Download CSV (all {nf(r.sites.length)} sites)</a> ·{" "}
-          <a href={`/sites/export?${withParams(sp, { view: "sponsors" })}`} data-testid="si-csv-sponsors">sponsors CSV</a> ·{" "}
-          <a href={`/sites/export?${withParams(sp, { view: "studies" })}`} data-testid="si-csv-studies">studies CSV</a> ·{" "}
-          <Link href={`/sites?${withParams(sp, { refresh: "1" })}`} prefetch={false}>
-            Read again now
-          </Link>
-        </p>
+          <p className="small">
+            Search the registries yourself:{" "}
+            {[
+              fetched.ctgov && { href: ctgovSearchUrl(q), label: "a similar search on ClinicalTrials.gov" },
+              fetched.ctis && { href: "https://euclinicaltrials.eu/ctis-public/search", label: "CTIS" },
+              fetched.isrctn && { href: "https://www.isrctn.com/", label: "ISRCTN" },
+              fetched.drks && { href: "https://drks.de/search/en", label: "DRKS" },
+            ]
+              .filter((x): x is { href: string; label: string } => !!x)
+              .map((x, k) => (
+                <span key={x.label}>
+                  {k > 0 && " · "}
+                  <a href={x.href} target="_blank" rel="noreferrer">
+                    {x.label}
+                  </a>
+                </span>
+              ))}
+          </p>
+        </details>
       </section>
-
-      {r.byCountry.length > 1 && (
-        <section className="card" aria-labelledby="si-country-h">
-          <h2 id="si-country-h">By country</h2>
-          <div className="table-scroll">
-            <table data-testid="si-by-country">
-              <thead>
-                <tr>
-                  <th scope="col">Country</th>
-                  <th scope="col">Named institutions</th>
-                  <th scope="col">Studies at them</th>
-                  <th scope="col">Records without a name</th>
-                </tr>
-              </thead>
-              <tbody>
-                {r.byCountry.map((c) => (
-                  <tr key={c.country}>
-                    <th scope="row">{c.country}</th>
-                    <td>{nf(c.sites)}</td>
-                    <td>{nf(c.studies)}</td>
-                    <td>{nf(c.unnamedRecords)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
 
       <nav className="si-views no-print" aria-label="Views" data-testid="si-views">
         {(
           [
-            ["institutions", "Institutions"],
-            ["sponsors", "Sponsors"],
-            ["studies", "Studies"],
+            ["institutions", `Institutions (${nf(r.sites.length)})`],
+            ["sponsors", `Sponsors (${nf(sponsorList.length)})`],
+            ["studies", `Studies (${nf(studyList.length)})`],
           ] as const
         ).map(([v, label]) => (
-          <Link key={v} href={`/sites?${withParams(sp, { view: v === "institutions" ? undefined : v })}`} aria-current={view === v ? "page" : undefined} prefetch={false}>
+          <Link key={v} href={href({ view: v === "institutions" ? undefined : v })} aria-current={view === v ? "page" : undefined} prefetch={false}>
             {label}
           </Link>
         ))}
@@ -552,7 +573,7 @@ function Results({
           <details open data-testid="si-map-section">
             <summary>
               <h2 id="si-map-h" className="si-inline-h">
-                Map of the first {nf(Math.min(MAP_TOP, sites.length))} institutions
+                Map of the first {nf(Math.min(MAP_TOP, sites.length))} institutions{filtering ? " shown" : ""}
               </h2>{" "}
               <span className="si-source">Real data · not the partner network</span>
             </summary>
@@ -567,39 +588,78 @@ function Results({
 
       <section className="card" aria-labelledby="si-sites-h">
         <div className="chart-head">
-          <h2 id="si-sites-h">Institutions</h2>
-          <form method="get" action="/sites" className="si-sort">
-            {Object.entries(sp).flatMap(([k, v]) =>
-              k === "sort" || k === "refresh" || v === undefined ? [] : (Array.isArray(v) ? v : [v]).map((x, i) => <input key={`${k}${i}`} type="hidden" name={k} value={x} />),
-            )}
+          <h2 id="si-sites-h">
+            Institutions{" "}
+            <span className="muted si-h-count">
+              {filtering ? `${nf(sites.length)} of ${nf(r.sites.length)}` : nf(r.sites.length)}
+            </span>
+          </h2>
+        </div>
+        <form method="get" action="/sites" className="si-refine" data-testid="si-refine" key={query /* re-drawn on every change, so a link's filter shows in the fields */}>
+          {Object.entries(sp).flatMap(([k, v]) =>
+            [...TABLE_KEYS, "page", "refresh", "shortlistError"].includes(k) || v === undefined
+              ? []
+              : (Array.isArray(v) ? v : [v]).map((x, i) => <input key={`${k}${i}`} type="hidden" name={k} value={x} />),
+          )}
+          <label className="si-refine-find">
+            Find
+            <input name="find" type="search" maxLength={80} defaultValue={tf.find} placeholder="hospital name or city" data-testid="si-find" />
+          </label>
+          {r.byCountry.length > 1 && (
             <label>
-              Sort by
-              <select name="sort" defaultValue={sort}>
-                {Object.entries(SORTS).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
+              Country
+              <select name="country" defaultValue={tf.country} data-testid="si-country">
+                <option value="">All {r.byCountry.length}</option>
+                {r.byCountry.map((c) => (
+                  <option key={c.country} value={c.country}>
+                    {c.country}
                   </option>
                 ))}
               </select>
             </label>
-            <button type="submit" className="secondary">
-              Sort
-            </button>
-          </form>
-        </div>
-        <p className="chart-sub">
-          Each study counts once per institution, also when several registries list it. &quot;Recruiting now&quot; is the site&apos;s own status on ClinicalTrials.gov;
-          CTIS gives the status per country, ISRCTN per study (from its recruitment dates) and DRKS per study, not per site. &quot;Recent&quot; means a start in {recentFrom} or later. Start dates of trials not yet started are planned dates (CTIS: the first start of trial notified, else the estimated recruitment start). Open a row for its studies.{sites.length > SHOWN ? ` The first ${SHOWN} are shown; the CSV has all ${nf(sites.length)}.` : ""}
-        </p>
+          )}
+          <label>
+            Sort by
+            <select name="sort" defaultValue={sort}>
+              {Object.entries(SORTS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="si-refine-checks">
+            <label className="chip">
+              <input type="checkbox" name="recruiting" value="1" defaultChecked={tf.recruiting} data-testid="si-only-recruiting" /> Recruiting now
+            </label>
+            <label className="chip">
+              <input type="checkbox" name="observational" value="1" defaultChecked={tf.observational} data-testid="si-only-observational" /> Observational experience
+            </label>
+            {partnerIdx && (
+              <label className="chip">
+                <input type="checkbox" name="partners" value="1" defaultChecked={onlyPartners} data-testid="si-only-partners" /> Our partners ({nf(listed + hinted)})
+              </label>
+            )}
+          </div>
+          <button type="submit" className="secondary" data-testid="si-refine-apply">
+            Apply
+          </button>
+          {filtering && (
+            <Link href={href({ find: undefined, country: undefined, recruiting: undefined, observational: undefined, partners: undefined })} prefetch={false} data-testid="si-refine-clear">
+              Clear
+            </Link>
+          )}
+        </form>
         {partnerIdx ? (
           <p className="small si-partner-line" data-testid="si-partner-filter">
             <strong>Our partners:</strong>{" "}
             {onlyPartners ? (
               <>
                 showing the {nf(sites.length)} {sites.length === 1 ? "institution" : "institutions"} on our partner lists
-                {hinted ? " or with a network's name in theirs" : ""}.{" "}
-                <Link href={`/sites?${withParams(sp, { partners: undefined })}`} prefetch={false} data-testid="si-partner-all">
-                  Show all {nf(allSites.length)}
+                {hinted ? " or with a network's name in theirs" : ""}
+                {tableFilterActive(tf) ? " that pass the other filters" : ""}.{" "}
+                <Link href={href({ partners: undefined })} prefetch={false} data-testid="si-partner-all">
+                  Show all
                 </Link>
               </>
             ) : (
@@ -607,7 +667,7 @@ function Results({
                 {nf(listed)} {listed === 1 ? "institution is a" : "institutions are"} direct data {listed === 1 ? "partner or network member" : "partners or network members"}
                 {hinted ? `; ${nf(hinted)} more ${hinted === 1 ? "has" : "have"} a network's name in theirs (a hint, dashed)` : ""}.{" "}
                 {listed + hinted > 0 && (
-                  <Link href={`/sites?${withParams(sp, { partners: "1" })}`} prefetch={false} data-testid="si-partner-only">
+                  <Link href={href({ partners: "1" })} prefetch={false} data-testid="si-partner-only">
                     Show only these
                   </Link>
                 )}
@@ -623,22 +683,17 @@ function Results({
             No partner lists are uploaded, so no institution is marked as our partner (<Link href="/partners">Data partners</Link>).
           </p>
         )}
-        <p className="small" data-testid="si-papers-note">
-          {papers.error ? (
-            <span className="issue-warning">Real-world papers: {papers.error}</span>
-          ) : (
-            <>
-              <strong>Real-world papers</strong> ({papers.from}–{papers.to}): papers in OpenAlex with &quot;{q.condition}&quot; and one of {RWE_TERMS.join(", ")} in the title or
-              abstract, with an author at the institution (OpenAlex links authors to ROR organisations, sub-units included). Counted for the {nf(papers.counted)} rows
-              matched to ROR; &quot;–&quot; where there is no match. Each count opens its papers. Publication experience, not patient numbers.
-            </>
-          )}
-        </p>
         {sites.length === 0 ? (
-          <p data-testid="si-none">{onlyPartners ? "None of these institutions is on our partner lists." : "No named institution in the selected countries for this search."}</p>
+          <p data-testid="si-none">
+            {filtering
+              ? onlyPartners && !tableFilterActive(tf)
+                ? "None of these institutions is on our partner lists."
+                : "No institution passes these filters. Clear them to see all."
+              : "No named institution in the selected countries for this search."}
+          </p>
         ) : (
           <form action={addToShortlist} data-testid="si-shortlist-form">
-            <input type="hidden" name="search" value={withParams(sp, {})} />
+            <input type="hidden" name="search" value={withParams(sp, { page: undefined, shortlistError: undefined })} />
             <div className="si-add-bar">
               <span className="small strong">Add ticked institutions to</span>
               <select name="shortlist" defaultValue={shortlists[0]?.id ?? "new"} aria-label="Shortlist">
@@ -649,10 +704,11 @@ function Results({
                   </option>
                 ))}
               </select>
-              <input name="newName" maxLength={120} placeholder="Name of a new shortlist" aria-label="Name of a new shortlist" />
+              <input name="newName" maxLength={120} placeholder="or name a new shortlist" aria-label="Name of a new shortlist" title="A name here creates a new shortlist" />
               <button type="submit" className="secondary">
                 Add to shortlist
               </button>
+              <TickCount name="site" />
               {typeof sp.shortlistError === "string" && <span className="issue-error small">{sp.shortlistError}</span>}
             </div>
           <div className="table-scroll">
@@ -660,7 +716,7 @@ function Results({
               <thead>
                 <tr>
                   <th scope="col">
-                    <span className="sr-only">Pick</span>
+                    <TickAll name="site" label="Tick every institution on this page" />
                   </th>
                   <th scope="col">#</th>
                   <th scope="col">Institution</th>
@@ -673,12 +729,18 @@ function Results({
                 </tr>
               </thead>
               <tbody>
-                {sites.slice(0, SHOWN).map((s, i) => (
+                {sites.slice(pg.from, pg.to).map((s, i) => {
+                  const tops = siteTopicsByGroup(s, topicGroups, matchAll);
+                  const facts = [
+                    s.wikidata && s.wikidata.types.length > 0 ? s.wikidata.types.slice(0, 2).join(", ") : "",
+                    s.wikidata?.beds ? `${nf(s.wikidata.beds.n)} beds (${s.wikidata.beds.year ?? "year not given"})` : "",
+                  ].filter(Boolean);
+                  return (
                   <tr key={s.key} data-testid="si-row">
                     <td>
                       <input type="checkbox" name="site" value={shortlistKey(s)} aria-label={`Pick ${s.name}`} />
                     </td>
-                    <td className="muted">{i + 1}</td>
+                    <td className="muted">{pg.from + i + 1}</td>
                     <td className="si-name">
                       <details>
                         <summary>
@@ -691,6 +753,12 @@ function Results({
                                 {REGISTRIES[reg].short}
                               </span>
                             ))}
+                            {facts.length > 0 && (
+                              <span className="si-facts" data-testid="si-wikidata">
+                                {" "}
+                                · {facts.join(" · ")}
+                              </span>
+                            )}
                           </span>
                           <PartnerBadges marks={marks.get(s.key)} block short />
                           {onShortlists.get(shortlistKey(s))?.map((l) => (
@@ -719,49 +787,52 @@ function Results({
                               ehden={ehden.get(s.ror.id)}
                             />
                           )}
+                          {tops.length > 0 && (
+                            <span className="si-place si-topics-short">
+                              {tops
+                                .slice(0, 3)
+                                .map((t) => `${topicLabel.get(t.id)} (${t.n})`)
+                                .join(" · ")}
+                              {tops.length > 3 ? ` · +${tops.length - 3} topics` : ""}
+                            </span>
+                          )}
+                        </summary>
+                        <div className="si-more">
                           {s.ror && (
-                            <span className="si-place" data-testid="si-ror">
+                            <p className="small" data-testid="si-ror">
                               ROR:{" "}
                               <a href={s.ror.id} target="_blank" rel="noreferrer">
                                 {s.ror.name}
                               </a>
                               {s.ror.parent ? ` · part of ${s.ror.parent}` : ""}
-                            </span>
+                              {s.wikidata && (
+                                <>
+                                  {" "}
+                                  ·{" "}
+                                  <a href={`https://www.wikidata.org/wiki/${s.wikidata.qid}`} target="_blank" rel="noreferrer">
+                                    Wikidata
+                                  </a>
+                                </>
+                              )}
+                            </p>
                           )}
-                          {s.wikidata && (s.wikidata.types.length > 0 || s.wikidata.beds) && (
-                            <span className="si-place" data-testid="si-wikidata">
-                              <a href={`https://www.wikidata.org/wiki/${s.wikidata.qid}`} target="_blank" rel="noreferrer">
-                                Wikidata
-                              </a>
-                              :{" "}
-                              {[
-                                s.wikidata.types.slice(0, 2).join(", "),
-                                s.wikidata.beds && `${nf(s.wikidata.beds.n)} beds (${s.wikidata.beds.year ?? "year not given"})`,
-                              ]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </span>
+                          {tops.length > 0 && (
+                            <p className="small" data-testid="si-topics">
+                              Topics:{" "}
+                              {tops.map((t, k) => (
+                                <span key={t.id}>
+                                  {k > 0 && " · "}
+                                  {topicLabel.get(t.id)} ({t.n})
+                                </span>
+                              ))}
+                            </p>
                           )}
-                          {(() => {
-                            const tops = siteTopicsByGroup(s, topicGroups, matchAll);
-                            return tops.length ? (
-                              <span className="si-place" data-testid="si-topics">
-                                Topics:{" "}
-                                {tops.map((t, k) => (
-                                  <span key={t.id}>
-                                    {k > 0 && " · "}
-                                    {topicLabel.get(t.id)} ({t.n})
-                                  </span>
-                                ))}
-                              </span>
-                            ) : null;
-                          })()}
-                          <span className="si-place">
-                            Lead sponsors: {s.sponsors.slice(0, 3).map((x) => `${x.name} (${x.n})`).join("; ")}
-                            {s.sponsors.length > 3 ? ` and ${s.sponsors.length - 3} more` : ""}
-                          </span>
-                        </summary>
-                        {s.variants.length > 0 && <p className="small muted">Also registered as: {s.variants.join("; ")}</p>}
+                          <p className="small">
+                            Lead sponsors: {s.sponsors.slice(0, 5).map((x) => `${x.name} (${x.n})`).join("; ")}
+                            {s.sponsors.length > 5 ? ` and ${s.sponsors.length - 5} more` : ""}
+                          </p>
+                          {s.variants.length > 0 && <p className="small muted">Also registered as: {s.variants.join("; ")}</p>}
+                        </div>
                         <ul className="si-studies">
                           {s.studies.slice(0, STUDIES_LISTED).map((st) => (
                             <li key={st.key}>
@@ -805,14 +876,32 @@ function Results({
                       )}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
           </form>
         )}
+        {pg.pages > 1 && (
+          <nav className="si-pager" aria-label="Pages of the institutions table" data-testid="si-pager">
+            <span className="small">
+              Rows {nf(pg.from + 1)}–{nf(pg.to)} of {nf(sites.length)}
+            </span>
+            {pg.page > 1 && (
+              <Link href={href({ page: String(pg.page - 1) }) + "#si-sites-h"} prefetch={false}>
+                ← Previous {PAGE}
+              </Link>
+            )}
+            {pg.page < pg.pages && (
+              <Link href={href({ page: String(pg.page + 1) }) + "#si-sites-h"} prefetch={false} data-testid="si-next-page">
+                Next {Math.min(PAGE, sites.length - pg.to)} →
+              </Link>
+            )}
+            <span className="small muted">Ticks are kept per page: add them to a shortlist before you turn the page.</span>
+          </nav>
+        )}
       </section>
-
       {r.unnamed.length > 0 && (
         <section className="card" aria-labelledby="si-unnamed-h">
           <details data-testid="si-unnamed">
@@ -847,7 +936,7 @@ function Results({
                         {u.studies.slice(0, 6).map((id, k) => (
                           <span key={id}>
                             {k > 0 && " "}
-                            <a href={ctStudy(id)} target="_blank" rel="noreferrer">
+                            <a href={studyHref(id)} target="_blank" rel="noreferrer">
                               {id}
                             </a>
                           </span>

@@ -25,7 +25,7 @@ import { erdriCsv, ErdriQueryError, parseErdriQuery } from "@/lib/erdri-model";
 import { runSiteSearch, siteTopicGroups, siteTopicList, sourceLines } from "@/lib/site-intel";
 import { loadPartnerIndex } from "@/lib/partner-network";
 import { siteMarks } from "@/lib/partner-match-model";
-import { siteTopicsByGroup, sponsorRows, studyRows, topicMatcher, viewCsv, RWE_TERMS, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "@/lib/site-intel-model";
+import { siteTopicsByGroup, filterSites, parseSiteTableFilter, sponsorRows, studyRows, topicMatcher, viewCsv, RWE_TERMS, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "@/lib/site-intel-model";
 
 export const dynamic = "force-dynamic";
 
@@ -80,7 +80,17 @@ export async function GET(req: Request) {
           // BC Platforms' partner lists (internal), as on the page; partners=1 keeps the marked rows only.
           const idx = await loadPartnerIndex();
           const only = sp.partners?.[0] === "1" && !!idx;
-          const rows = sortSites(r.sites, sort).filter((s) => !only || siteMarks(idx, s).length > 0);
+          const tf = parseSiteTableFilter(Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, v[0]])));
+          const rows = filterSites(
+            sortSites(r.sites, sort).filter((s) => !only || siteMarks(idx, s).length > 0),
+            tf,
+          );
+          const filters = [
+            tf.find && `name or city "${tf.find}"`,
+            tf.country && `country ${tf.country}`,
+            tf.recruiting && "recruiting now",
+            tf.observational && "with observational studies",
+          ].filter(Boolean);
           return sitesCsv(rows, {
             ...(idx
               ? {
@@ -88,7 +98,7 @@ export async function GET(req: Request) {
                   partnersNote: `BC partner lists (internal): matched by name and country (network members also by town) against the files uploaded on the Data partners page; "Name includes" is a hint only.${only ? " Only institutions with a mark are listed." : ""}`,
                 }
               : {}),
-            query: queryText,
+            query: filters.length ? `${queryText}; table filtered to ${filters.join(", ")} (${rows.length} of ${r.sites.length} institutions)` : queryText,
             sources,
             ...(papers.error ? {} : { papersLabel: `Real-world papers ${recentFrom}-${toYear} (OpenAlex)` }),
             topicsOf: (s) => siteTopicsByGroup(s, siteTopicGroups(), matchAll).map((t) => `${label.get(t.id)} (${t.n})`).join("; "),

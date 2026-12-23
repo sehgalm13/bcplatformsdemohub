@@ -816,6 +816,58 @@ export function sortSites(sites: Site[], sort: SiteSort): Site[] {
   );
 }
 
+/** Filters of the institutions table (the search itself is `SiteQuery`): the page, its CSV and the map follow them. */
+export interface SiteTableFilter {
+  /** Words that must all appear in the name, another spelling, the ROR name or the city. */
+  find: string;
+  /** One of the result's countries, or "" for all. */
+  country: string;
+  /** Only institutions with at least one study recruiting there now. */
+  recruiting: boolean;
+  /** Only institutions with at least one observational study. */
+  observational: boolean;
+}
+
+export function parseSiteTableFilter(sp: Record<string, string | string[] | undefined>): SiteTableFilter {
+  const one = (k: string) => {
+    const v = sp[k];
+    return ((Array.isArray(v) ? v[0] : v) ?? "").trim();
+  };
+  return { find: one("find").slice(0, 80), country: one("country").slice(0, 60), recruiting: one("recruiting") === "1", observational: one("observational") === "1" };
+}
+
+export const tableFilterActive = (f: SiteTableFilter) => !!(f.find || f.country || f.recruiting || f.observational);
+
+const foldText = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/** The institutions that pass the table's filters, in the order given. */
+export function filterSites(sites: Site[], f: SiteTableFilter): Site[] {
+  const words = foldText(f.find).split(" ").filter(Boolean);
+  return sites.filter((s) => {
+    if (f.country && s.country !== f.country) return false;
+    if (f.recruiting && s.recruitingHere === 0) return false;
+    if (f.observational && s.observational === 0) return false;
+    if (words.length) {
+      const hay = ` ${foldText([s.name, ...s.variants, s.ror?.name ?? "", s.city].join(" "))} `;
+      if (!words.every((w) => hay.includes(` ${w}`))) return false;
+    }
+    return true;
+  });
+}
+
+/** "Rows 151–300 of 1,263": the page of a long table (1-based; out-of-range pages fall back to the last). */
+export function pageOf(total: number, page: number, size: number) {
+  const pages = Math.max(1, Math.ceil(total / size));
+  const p = Math.min(Math.max(1, Math.floor(page) || 1), pages);
+  return { page: p, pages, from: (p - 1) * size, to: Math.min(total, p * size) };
+}
+
 export const csvCell = (v: string | number) => {
   const s = String(v);
   // Guard against spreadsheet formula injection from registry text.

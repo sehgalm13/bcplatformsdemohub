@@ -23,7 +23,7 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(page.getByTestId("si-studies")).toHaveText("4");
   // ISRCTN's one fictional record carries NCT90000002, so it joins that study: still 4 studies.
   // DRKS is matched by the tool itself; none of its fictional records is about lung cancer.
-  await expect(page.getByTestId("si-summary")).toContainText("(3 ClinicalTrials.gov, 2 CTIS, 1 ISRCTN, 0 DRKS; 1 in more than one)");
+  await expect(page.getByTestId("si-summary")).toContainText("3 ClinicalTrials.gov · 2 CTIS · 1 ISRCTN · 0 DRKS; 1 in more than one");
   await expect(page.getByTestId("si-sites")).toHaveText("4");
   await expect(page.getByTestId("si-unnamed-count")).toHaveText("2");
   const rows = page.getByTestId("si-row");
@@ -36,7 +36,7 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(uni.getByTestId("si-ror")).toContainText("University Hospital Beispielstadt (fictional)");
   await expect(uni.getByTestId("si-ror")).toContainText("part of Beispielstadt University (fictional)");
   // Wikidata facts through the ROR id: meaningful types only, beds with their year.
-  await expect(uni.getByTestId("si-wikidata")).toHaveText("Wikidata: university hospital · 1,234 beds (2022)");
+  await expect(uni.getByTestId("si-wikidata")).toHaveText("· university hospital · 1,234 beds (2022)");
   // Topics from study titles (fixture titles are made up).
   await expect(uni.getByTestId("si-topics")).toContainText("EGFR (2)");
   // Real-world papers from OpenAlex for rows matched to ROR; "–" otherwise.
@@ -182,9 +182,46 @@ test("a presenter shortlists sites, sets their status and notes, checks for chan
 
   // Delete.
   await page.getByTestId("sl-row").filter({ hasText: name }).getByRole("link").click();
+  page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Delete this shortlist" }).click();
   await page.waitForURL(/\/sites\/shortlists\?deleted=1/);
   await expect(page.getByTestId("sl-row").filter({ hasText: name })).toHaveCount(0);
+});
+
+test("the institutions table finds a name, filters by country and recruiting, ticks all, and the CSV follows", async ({ page }) => {
+  await signIn(page);
+  await page.goto(SEARCH);
+  const rows = page.getByTestId("si-row");
+  await expect(rows).toHaveCount(4);
+  // Tick all on the page, and the count follows.
+  await page.getByTestId("si-tick-all").check();
+  await expect(page.getByTestId("si-ticked")).toHaveText("4 ticked");
+  await rows.first().getByRole("checkbox").uncheck();
+  await expect(page.getByTestId("si-ticked")).toHaveText("3 ticked");
+  // Find by words of the name (accents and case ignored).
+  await page.getByTestId("si-find").fill("universitaetsklinikum");
+  await page.getByTestId("si-refine-apply").click();
+  await page.waitForURL(/find=universitaetsklinikum/);
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Beispielstadt");
+  await expect(page.locator("#si-sites-h")).toContainText("1 of 4");
+  const csv = await (await page.request.get((await page.getByTestId("si-csv").getAttribute("href"))!)).text();
+  expect(csv).toContain('table filtered to name or city "universitaetsklinikum" (1 of 4 institutions)');
+  const lines = csv.split("\n");
+  expect(lines.slice(lines.findIndex((l) => l.startsWith("Institution,")) + 1).filter(Boolean)).toHaveLength(1);
+  // Clearing, then one country through the "By country" line; editing the search keeps the view.
+  await page.getByTestId("si-refine-clear").click();
+  await expect(rows).toHaveCount(4);
+  await page.getByTestId("si-by-country").getByRole("link", { name: "France" }).click();
+  await page.waitForURL(/country=France/);
+  for (const c of await rows.locator(".si-place").first().allTextContents()) expect(c).toContain("France");
+  await expect(page.getByTestId("si-country")).toHaveValue("France");
+  // Recruiting now: the tile's link keeps only institutions with a study recruiting there.
+  await page.goto(SEARCH);
+  await page.getByTestId("si-recruiting-kpi").click();
+  await page.waitForURL(/recruiting=1/);
+  for (const n of await rows.locator("td:nth-child(6)").allTextContents()) expect(Number(n)).toBeGreaterThan(0);
+  await expect(page.getByTestId("si-only-recruiting")).toBeChecked();
 });
 
 test("a topic narrows the search to studies about it; sponsor and study views of the same search", async ({ page }) => {
@@ -214,7 +251,7 @@ test("DRKS studies join the search: titles of older entries are not shown, conta
   // The other registries' fixtures ignore the condition; DRKS is matched here, and its fictional records are about asthma.
   await page.goto("/sites?condition=asthma&countries=Germany&countries=France&status=any");
   // 3 ClinicalTrials.gov + 2 CTIS (+ the ISRCTN record, which joins NCT90000002) + 4 DRKS, one of them NCT90000003: 7 studies.
-  await expect(page.getByTestId("si-summary")).toContainText("(3 ClinicalTrials.gov, 2 CTIS, 1 ISRCTN, 4 DRKS; 2 in more than one)");
+  await expect(page.getByTestId("si-summary")).toContainText("3 ClinicalTrials.gov · 2 CTIS · 1 ISRCTN · 4 DRKS; 2 in more than one");
   await expect(page.getByTestId("si-studies")).toHaveText("7");
   const rows = page.getByTestId("si-row");
   // A practice only DRKS lists becomes a new row; its older entry shows its number and a link, not its title.

@@ -2063,6 +2063,26 @@ html[data-su-notes="on"] .su-notes { display: block; }
 .si-place { display: block; margin-left: 1.1em; color: var(--bc-color-muted); font-size: 0.85em; }
 .si-name .fz-pmarks { margin-left: 1.1em; }
 .si-partner-line { padding: 8px 12px; border-left: 3px solid var(--bc-color-brand); background: var(--bc-color-brand-50); border-radius: var(--bc-radius-sm); }
+.si-kpi-sub { display: block; font-size: 0.9em; margin-top: 2px; }
+.si-country-line { margin: 0 0 var(--bc-space-2); }
+.si-country-line a[aria-current] { font-weight: 700; }
+.si-toolbar { display: flex; flex-wrap: wrap; gap: var(--bc-space-2); margin: var(--bc-space-3) 0 var(--bc-space-2); }
+.si-toolbar .btn { padding: 6px 12px; font-size: 0.9em; }
+.si-about { margin-top: var(--bc-space-2); }
+.si-about > summary { cursor: pointer; font-size: 0.9em; color: var(--bc-color-brand); font-weight: 600; }
+.si-about[open] > summary { margin-bottom: var(--bc-space-2); }
+.si-h-count { font-size: 0.7em; font-weight: 500; }
+.si-refine { display: flex; flex-wrap: wrap; gap: var(--bc-space-2) var(--bc-space-3); align-items: end; padding: var(--bc-space-2) var(--bc-space-3); margin: 0 0 var(--bc-space-3); background: var(--bc-color-surface); border: 1px solid var(--bc-color-border-soft); border-radius: var(--bc-radius-lg); }
+.si-refine label { display: grid; gap: 2px; font-size: 0.85em; font-weight: 600; }
+.si-refine-find { flex: 1 1 220px; max-width: 360px; }
+.si-refine-find input { width: 100%; }
+.si-refine-checks { display: flex; flex-wrap: wrap; gap: var(--bc-space-2); align-self: center; }
+.si-refine-checks .chip { display: inline-flex; font-weight: 500; }
+.si-facts { color: var(--bc-color-muted); }
+.si-topics-short { font-style: normal; }
+.si-more { margin: var(--bc-space-2) 0 0 1.1em; padding: var(--bc-space-2) var(--bc-space-3); background: var(--bc-color-surface); border-radius: var(--bc-radius-sm); }
+.si-more p { margin: 2px 0; }
+.si-pager { display: flex; flex-wrap: wrap; gap: var(--bc-space-3); align-items: center; margin-top: var(--bc-space-3); }
 .si-nowrap { white-space: nowrap; }
 .si-table th { white-space: normal; vertical-align: bottom; }
 .si-studies { margin: var(--bc-space-1) 0 0; padding-left: 1.1em; font-size: 0.85em; }

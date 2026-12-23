@@ -27,6 +27,7 @@ import { EhdenBadge } from "./EhdenBadge";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
+import { TickAll, TickCount } from "@/components/sites/TickAll";
 
 type Params = Record<string, string | string[] | undefined>;
 /** Institutions shown on the page; the CSV has all. */
@@ -289,10 +290,11 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
                   </option>
                 ))}
               </select>
-              <input name="newName" maxLength={120} placeholder="Name of a new shortlist" aria-label="Name of a new shortlist" />
+              <input name="newName" maxLength={120} placeholder="or name a new shortlist" aria-label="Name of a new shortlist" title="A name here creates a new shortlist" />
               <button type="submit" className="secondary">
                 Add to shortlist
               </button>
+              <TickCount name="inst" />
               {typeof sp.shortlistError === "string" && <span className="issue-error small">{sp.shortlistError}</span>}
             </div>
           <div className="table-scroll">
@@ -300,7 +302,7 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
               <thead>
                 <tr>
                   <th>
-                    <span className="sr-only">Pick</span>
+                    <TickAll name="inst" label="Tick every institution shown" />
                   </th>
                   <th>#</th>
                   <th>Institution</th>

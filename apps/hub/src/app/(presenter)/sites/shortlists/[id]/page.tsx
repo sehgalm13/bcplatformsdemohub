@@ -10,6 +10,10 @@ import { rwdChangesFor } from "@/lib/rwd-shortlist";
 import { type RwdChange, type RwdEvidence } from "@/lib/rwd-shortlist-model";
 import { OverviewQueryError, sourceDef } from "@/lib/rwd-overview-model";
 import { STATUS_CLASS } from "../status";
+import { loadPartnerIndex } from "@/lib/partner-network";
+import { siteMarks } from "@/lib/partner-match-model";
+import { PartnerBadges } from "@/components/partners/PartnerBadges";
+import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +35,9 @@ export default async function ShortlistPage({
     include: { account: true, entries: { orderBy: [{ studies: "desc" }, { addedAt: "asc" }] } },
   });
   if (!list) notFound();
+  // BC Platforms' partner lists (internal), matched as in the search results.
+  const partnerIdx = await loadPartnerIndex();
+  const pmarks = (e: { name: string; city: string; country: string }) => siteMarks(partnerIdx, { name: e.name, city: e.city, country: e.country });
   const accounts = await db.account.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } });
 
   // "Check for changes": re-run the search and compare with what was recorded.
@@ -250,6 +257,7 @@ export default async function ShortlistPage({
                         {e.city ? `${e.city}, ` : ""}
                         {e.country}
                       </span>
+                      <PartnerBadges marks={pmarks(e)} block short />
                       {e.rorId && (
                         <span className="si-place">
                           ROR:{" "}
@@ -322,6 +330,7 @@ export default async function ShortlistPage({
                         <td className="si-name">
                           <span className="si-inst">{e.name}</span>
                           <span className="si-place">{[e.city, e.country].filter(Boolean).join(", ") || "Place not given"}</span>
+                          <PartnerBadges marks={pmarks(e)} block short />
                           {e.rorId && (
                             <span className="si-place">
                               ROR:{" "}
@@ -415,9 +424,9 @@ export default async function ShortlistPage({
         {(list.createdBy === username || me.isAdmin) && (
           <form action={deleteShortlist} style={{ marginTop: 12 }}>
             <input type="hidden" name="id" value={list.id} />
-            <button type="submit" className="secondary">
+            <ConfirmButton className="secondary" confirm={`Delete the shortlist "${list.name}" with its ${list.entries.length} sites, statuses and notes? This cannot be undone.`} testid="sl-delete">
               Delete this shortlist
-            </button>
+            </ConfirmButton>
           </form>
         )}
       </section>
