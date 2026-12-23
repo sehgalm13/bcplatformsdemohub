@@ -3,6 +3,7 @@ import { db } from "./db";
 import { PARTNER_LISTS, PartnerImportError, importPartners, parseDelimited, type NetworkMeta, type PartnerImport, type PartnerList } from "./partner-import-model";
 import { readXlsx } from "./xlsx-lite";
 import { MembersImportError, buildPartnerIndex, importMembers, type MembersMeta, type NetworkMember, type PartnerIndex } from "./partner-match-model";
+import type { DirectoryPartner } from "./partner-directory-model";
 
 const sourceOf = (list: PartnerList) => `partner-list-${list}`;
 export const NETWORK_FILE_MAX = 5 * 1024 * 1024;
@@ -132,4 +133,23 @@ export async function loadPartnerIndex(): Promise<PartnerIndex | null> {
     partners.map((p) => ({ name: p.name, country: p.country, list: p.list as "direct" | "network" })),
     m?.members ?? [],
   );
+}
+
+/** Everything the Data partners page shows: both Unify lists, partners added by hand, the members file, and each upload's record. */
+export async function loadDirectory(): Promise<{ partners: DirectoryPartner[]; members: NetworkMember[]; meta: Record<PartnerList, NetworkMeta | null>; membersMeta: MembersMeta | null }> {
+  const [rows, m, meta] = await Promise.all([
+    db.dataPartner.findMany({
+      select: {
+        id: true, name: true, country: true, setting: true, dataModel: true, dataPeriod: true, refresh: true, accessRoute: true, list: true,
+        studies: { where: { study: { sample: false } }, select: { study: { select: { id: true, title: true } } } },
+      },
+    }),
+    readMembers(),
+    networkMeta(),
+  ]);
+  const partners: DirectoryPartner[] = rows
+    // Hand-added partners that no real study asks (e.g. left by the sample) are not ours to list.
+    .filter((r) => r.list || r.studies.length)
+    .map(({ studies, ...r }) => ({ ...r, studies: studies.map((s) => s.study) }));
+  return { partners, members: m?.members ?? [], meta, membersMeta: m?.meta ?? null };
 }

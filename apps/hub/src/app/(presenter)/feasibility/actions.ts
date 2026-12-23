@@ -23,10 +23,7 @@ import { CODE_SYSTEMS, ITEM_DOMAINS, ITEM_KINDS, checkCodes, cleanMeaning, codeP
 import { READING_GROUPS, groupLabel, groupOfKind, isGroupId, mergeProposals, orderProposals, type GroupRun } from "@/lib/protocol-reading";
 import type { ReadingGroupId } from "@demo-hub/content";
 import { ALL_COUNTRIES } from "@/lib/site-intel-model";
-import { requireAdmin, requirePresenter } from "@/lib/session";
-import { NETWORK_FILE_MAX, importNetworkList, importNetworkMembers } from "@/lib/partner-network";
-import { MembersImportError, membersMessage } from "@/lib/partner-match-model";
-import { PartnerImportError, importMessage, isPartnerList } from "@/lib/partner-import-model";
+import { requirePresenter } from "@/lib/session";
 import { startSummary, summaryJob, summaryOf } from "@/lib/study-summary";
 
 /** The longest protocol text kept (about 250 pages). */
@@ -1004,70 +1001,15 @@ export async function upgradeToPartners(f: FormData) {
   redirect(back(id, "partners", msg("Version 2: choose the data partners to ask.")));
 }
 
-/** Admins: update one of BC Platforms' partner lists (direct data partners, data networks) from its export of the Unify data partner app. */
-export async function uploadPartnerNetwork(f: FormData) {
-  const admin = await requireAdmin();
-  const id = str(f, "id");
-  const tab = str(f, "tab") === "public" ? "public" : "partners";
-  const to = (q: string) => (id ? back(id, tab, q) : `/feasibility?${q}`);
-  const list = str(f, "list");
-  if (!isPartnerList(list)) redirect(to(err("Choose which list the file is: direct data partners or data networks.")));
-  const file = f.get("file");
-  if (!(file instanceof File) || !file.size) redirect(to(err("Choose the exported file first (.csv or .xlsx).")));
-  if (file.size > NETWORK_FILE_MAX) redirect(to(err("That file is over 5 MB: export the partner list only.")));
-  let text: string;
-  try {
-    const { meta, imp } = await importNetworkList(list, file.name, Buffer.from(await file.arrayBuffer()), admin.username);
-    text = importMessage(meta, imp);
-  } catch (e) {
-    if (e instanceof PartnerImportError) redirect(to(err(e.message)));
-    console.error("partner network import failed", e instanceof Error ? e.message : e);
-    redirect(to(err("The file could not be read. Export it again as .csv or .xlsx and upload it.")));
-  }
-  if (id) await logStudy(id, admin.username, "partner list updated", text.slice(0, 200));
-  revalidatePath("/feasibility", "layout");
-  redirect(to(msg(text)));
-}
-
-/** The data networks' member hospitals: a file the team builds from each network's public pages (admins). */
-export async function uploadNetworkMembers(f: FormData) {
-  const admin = await requireAdmin();
-  const id = str(f, "id");
-  const tab = str(f, "tab") === "public" ? "public" : "partners";
-  const to = (q: string) => (id ? back(id, tab, q) : `/feasibility?${q}`);
-  const file = f.get("file");
-  if (!(file instanceof File) || !file.size) redirect(to(err("Choose the members file first (.csv or .xlsx).")));
-  if (file.size > NETWORK_FILE_MAX) redirect(to(err("That file is over 5 MB.")));
-  let text: string;
-  try {
-    text = membersMessage(await importNetworkMembers(file.name, Buffer.from(await file.arrayBuffer()), admin.username));
-  } catch (e) {
-    if (e instanceof MembersImportError) redirect(to(err(e.message)));
-    console.error("network members import failed", e instanceof Error ? e.message : e);
-    redirect(to(err("The file could not be read. Save it again as .csv or .xlsx and upload it.")));
-  }
-  if (id) await logStudy(id, admin.username, "network members updated", text.slice(0, 200));
-  revalidatePath("/feasibility", "layout");
-  redirect(to(msg(text)));
-}
-
 export async function attachPartner(f: FormData) {
   const by = await requirePresenter();
   const id = str(f, "id");
   await editable(id);
-  let partnerId = str(f, "partnerId");
-  const name = str(f, "name");
-  if (!partnerId && name) {
-    const input = z.object({ name: z.string().min(2).max(160), country: z.string().min(2).max(80) }).safeParse({ name, country: str(f, "country") });
-    if (!input.success) redirect(back(id, "partners", err("A new partner needs a name and a country.")));
-    const p = await db.dataPartner.upsert({
-      where: { name: input.data.name },
-      update: {},
-      create: { name: input.data.name, country: input.data.country, setting: str(f, "setting").slice(0, 120), dataModel: str(f, "dataModel").slice(0, 120), dataPeriod: str(f, "dataPeriod").slice(0, 120), refresh: str(f, "refresh").slice(0, 120), accessRoute: str(f, "accessRoute").slice(0, 300), createdBy: by },
-    });
-    partnerId = p.id;
-  }
-  if (!partnerId) redirect(back(id, "partners", err("Choose a partner from the list, or add a new one.")));
+  const partnerId = str(f, "partnerId");
+  if (!partnerId) redirect(back(id, "partners", err("Choose a partner from BC Platforms' lists.")));
+  // The uploaded lists are the only source of partners: a partner not in them is added in Unify, exported and uploaded on the Data partners page.
+  const listed = await db.dataPartner.findFirst({ where: { id: partnerId, list: { in: ["direct", "network"] } }, select: { id: true } });
+  if (!listed) redirect(back(id, "partners", err("That partner is not in BC Platforms' lists. Add it in Unify, then upload the new export on the Data partners page.")));
   await db.feasibilityStudyPartner.upsert({ where: { studyId_partnerId: { studyId: id, partnerId } }, update: {}, create: { studyId: id, partnerId } });
   await logStudy(id, by, "partner added", partnerId);
   revalidatePath(`/feasibility/${id}`);

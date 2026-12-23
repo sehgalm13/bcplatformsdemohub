@@ -122,6 +122,8 @@ export function importMembers(input: string | string[][]): { members: NetworkMem
     const m: NetworkMember = { network: get("network"), name: get("name"), town: get("town"), country: get("country"), kind: get("kind"), source: get("source"), readOn: get("readOn") };
     if (!/^https?:\/\/\S+$/.test(m.source)) m.source = "";
     if (m.network.length < 2) continue;
+    // A member cell left empty because it held an email address or a phone number is a row about a person: dropped whole.
+    if (!m.name && col.name !== undefined && (r[col.name] ?? "").trim()) continue;
     const key = [m.network, m.name, m.town, m.country].map((x) => x.toLowerCase()).join("|");
     if (seen.has(key)) continue;
     seen.add(key);
@@ -156,11 +158,11 @@ const COUNTRY_ALIAS: Record<string, string> = {
   deutschland: "germany",
   tuerkiye: "turkey",
 };
-const countryKey = (c: string) => {
+export const countryKey = (c: string) => {
   const k = normaliseName(c);
   return COUNTRY_ALIAS[k] ?? k;
 };
-const countriesOf = (c: string) =>
+export const countriesOf = (c: string) =>
   c
     .split(/[,;/|]| and /)
     .map((x) => x.trim())
@@ -169,7 +171,7 @@ const countriesOf = (c: string) =>
 /** No country on either side, or one in common. */
 const countryOk = (theirs: string[], row: string[]) => !theirs.length || !row.length || theirs.some((c) => row.includes(c));
 
-const nameKey = (n: string) => normaliseName(repairMojibake(n));
+export const nameKey = (n: string) => normaliseName(repairMojibake(n));
 /** Keys this short ("hus", "ntt" aside) are too common to decide a match on their own. */
 const MIN_KEY = 4;
 

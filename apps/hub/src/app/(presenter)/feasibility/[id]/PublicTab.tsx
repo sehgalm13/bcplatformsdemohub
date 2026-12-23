@@ -241,7 +241,7 @@ export function PublicTab({
             )}
             <details className="fz-partner-lists">
               <summary className="small">Our partner lists</summary>
-              <NetworkList studyId={study.id} meta={partners.meta} members={partners.members} isAdmin={partners.isAdmin && !readonly} tab="public" />
+              <NetworkList meta={partners.meta} members={partners.members} />
             </details>
           </section>
 

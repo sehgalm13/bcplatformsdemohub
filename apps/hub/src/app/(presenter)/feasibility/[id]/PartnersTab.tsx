@@ -14,10 +14,8 @@ const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
 export function PartnersTab({ studyId, pd, isAdmin, criteriaReady, candidates, readonly }: { studyId: string; pd: PartnerData; isAdmin: boolean; criteriaReady: boolean; candidates: { name: string; country: string }[]; readonly: boolean }) {
   const today = new Date().toISOString().slice(0, 10);
   const attached = new Set(pd.rows.map((r) => r.sp.partnerId));
-  const suggest = candidates.filter((c) => !pd.shared.some((p) => p.name === c.name));
   const offered = pd.shared.filter((p) => !attached.has(p.id) && !p.name.endsWith("(fictional, sample)"));
   const inList = (l: PartnerList) => offered.filter((p) => p.list === l);
-  const byHand = offered.filter((p) => !p.list);
   const net = pd.network;
   return (
     <>
@@ -28,7 +26,7 @@ export function PartnersTab({ studyId, pd, isAdmin, criteriaReady, candidates, r
         <h2>
           {!readonly && <span className="fz-stepno">1</span>} Partners to ask
         </h2>
-        <NetworkList studyId={studyId} meta={net} members={pd.members} isAdmin={isAdmin && !readonly} tab="partners" />
+        <NetworkList meta={net} members={pd.members} />
         {pd.rows.length ? (
           <p data-testid="fz-partner-names">{pd.rows.map(({ sp }) => `${sp.partner.name} (${sp.partner.country})`).join("; ")}</p>
         ) : (
@@ -37,6 +35,13 @@ export function PartnersTab({ studyId, pd, isAdmin, criteriaReady, candidates, r
         {!readonly && (
           <>
             <h3>Add a partner</h3>
+            {!PARTNER_LISTS.some((l) => net[l]) ? (
+              <p className="issue-warning" data-testid="fz-partner-nolists">
+                BC Platforms&apos; partner lists are not in the hub yet. An admin uploads them on the <Link href="/partners#uploads">Data partners page</Link>.
+              </p>
+            ) : !offered.some((p) => p.list) ? (
+              <p className="muted" data-testid="fz-partner-none-left">Every partner in BC Platforms&apos; lists is already asked in this study.</p>
+            ) : (
               <form action={attachPartner} className="fz-form">
                 <input type="hidden" name="id" value={studyId} />
                 <label>
@@ -55,58 +60,18 @@ export function PartnersTab({ studyId, pd, isAdmin, criteriaReady, candidates, r
                           </optgroup>
                         ),
                     )}
-                    {byHand.length > 0 && (
-                      <optgroup label={offered.some((p) => p.list) ? "Added by hand in the hub" : "Partners in the hub"}>
-                        {byHand.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name} ({p.country})
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
                   </select>
                 </label>
-                <details>
-                  <summary>Or a partner not on the list yet (fill at least Name and Country)</summary>
-                  <div className="fz-row">
-                    <label>
-                      Name
-                      <input name="name" maxLength={160} list="fz-cand-names" data-testid="fz-partner-name" />
-                      <datalist id="fz-cand-names">
-                        {suggest.map((c) => (
-                          <option key={c.name} value={c.name} />
-                        ))}
-                      </datalist>
-                    </label>
-                    <label>
-                      Country
-                      <input name="country" maxLength={80} placeholder="e.g. Finland" data-testid="fz-partner-country" />
-                    </label>
-                    <label>
-                      Setting <span className="muted small">e.g. university hospital, registry</span>
-                      <input name="setting" maxLength={120} />
-                    </label>
-                    <label>
-                      Data model
-                      <input name="dataModel" maxLength={120} placeholder="e.g. OMOP CDM 5.4" />
-                    </label>
-                    <label>
-                      Data period
-                      <input name="dataPeriod" maxLength={120} placeholder="e.g. 2012 to now" />
-                    </label>
-                    <label>
-                      Access route
-                      <input name="accessRoute" maxLength={300} placeholder="e.g. federated through BC Mosaic" />
-                    </label>
-                  </div>
-                  <p className="small muted">Candidate sources from Version 1 are suggested as names.</p>
-                </details>
+                <p className="small muted">
+                  Only partners in BC Platforms&apos; lists can be asked. A partner that is missing is added in Unify; then upload the new export on the <Link href="/partners#uploads">Data partners page</Link>.
+                </p>
                 <div>
                   <button type="submit" data-testid="fz-add-partner-button">
                     Add partner
                   </button>
                 </div>
               </form>
+            )}
           </>
         )}
       </section>

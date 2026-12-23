@@ -16,12 +16,13 @@ const membersCsv = [
   "Exampla Health Group,Contact jane@example.org,Nordstadt,Germany,Hospital,,2026-12-23",
 ].join("\n");
 
-test("members file: columns by name, rows without a member kept but counted, emails left out", () => {
+test("members file: columns by name, rows without a member kept but counted, a row whose member is an email dropped whole", () => {
   const imp = importMembers(membersCsv);
   assert.equal(imp.used.name, "Member as named by the source");
   assert.equal(imp.used.kind, "Kind (as the source says)");
-  assert.equal(imp.members.length, 8);
-  assert.equal(imp.unnamed, 3); // two network-only rows and the email cell
+  assert.equal(imp.members.length, 7);
+  assert.equal(imp.unnamed, 2); // the town-only row and the network-only row; the email row is dropped
+  assert.ok(!imp.members.some((m) => m.network === "Exampla Health Group" && !m.name));
   assert.ok(!JSON.stringify(imp.members).includes("jane@example.org"));
   const msg = membersMessage({ at: "2026-12-23T00:00:00Z", by: "admin", file: "m.csv", members: 8, unnamed: 3, networks: ["Exampla Health Group", "Kooperativní Lymfomová Skupina", "Quiet Network"], used: {}, ignored: [] });
   assert.match(msg, /5 named members of 3 networks/);
