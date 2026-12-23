@@ -89,7 +89,7 @@ export async function GET(req: Request) {
             tf.find && `name or city "${tf.find}"`,
             tf.country && `country ${tf.country}`,
             tf.recruiting && "recruiting now",
-            tf.observational && "with observational studies",
+            tf.observational && "with at least one observational study",
           ].filter(Boolean);
           return sitesCsv(rows, {
             ...(idx

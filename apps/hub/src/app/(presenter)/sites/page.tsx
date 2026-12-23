@@ -638,7 +638,7 @@ function Results({
               <input type="checkbox" name="recruiting" value="1" defaultChecked={tf.recruiting} data-testid="si-only-recruiting" /> Only recruiting now
             </label>
             <label className="chip">
-              <input type="checkbox" name="observational" value="1" defaultChecked={tf.observational} data-testid="si-only-observational" /> Only with observational studies
+              <input type="checkbox" name="observational" value="1" defaultChecked={tf.observational} data-testid="si-only-observational" /> Only with at least one observational study
             </label>
             {partnerIdx && (
               <label className="chip">
