@@ -1,39 +1,31 @@
 import Link from "next/link";
-import { LIST_LABEL, PARTNER_LISTS, PARTNER_NETWORK_URL, type NetworkMeta, type PartnerList } from "@/lib/partner-import-model";
+import { PARTNER_LISTS, type NetworkMeta, type PartnerList } from "@/lib/partner-import-model";
 import type { MembersMeta } from "@/lib/partner-match-model";
 
+const SHORT: Record<PartnerList, string> = { direct: "direct partners", network: "data networks" };
+
 /**
- * BC Platforms' partner lists as the Feasibility module sees them: each file's last upload, read only.
- * The files are uploaded on the Data partners page (`/partners`), the single source for partners.
+ * BC Platforms' partner lists as the Feasibility module sees them, on one line: what each file holds and when it was
+ * uploaded. The files are uploaded on the Data partners page (`/partners`), the single source for partners.
  */
 export function NetworkList({ meta, members }: { meta: Record<PartnerList, NetworkMeta | null>; members: MembersMeta | null }) {
-  const line = (l: PartnerList) => {
-    const m = meta[l];
-    return m ? `${LIST_LABEL[l]}: ${m.partners}, uploaded on ${m.at.slice(0, 10)} by ${m.by} (${m.file}).` : `${LIST_LABEL[l]}: not uploaded to the hub yet.`;
-  };
   return (
-    <div className="fz-network" data-testid="fz-network">
-      <p>
-        <strong>Our data partners and data networks</strong> come from the files uploaded on the{" "}
-        <Link href="/partners" data-testid="fz-network-manage">
-          Data partners page
-        </Link>{" "}
-        (exports of the{" "}
-        <a href={PARTNER_NETWORK_URL} target="_blank" rel="noreferrer" data-testid="fz-network-link">
-          Unify data partner app ↗
-        </a>
-        ).
-      </p>
-      {PARTNER_LISTS.map((l) => (
-        <p key={l} className="small muted" data-testid={`fz-network-meta-${l}`}>
-          {line(l)}
-        </p>
-      ))}
-      <p className="small muted" data-testid="fz-network-meta-members">
-        {members
-          ? `Network members: ${members.members - members.unnamed} named members of ${members.networks.join(", ")}, uploaded on ${members.at.slice(0, 10)} by ${members.by} (${members.file}).`
-          : "Network members: not uploaded to the hub yet."}
-      </p>
-    </div>
+    <p className="small muted fz-network" data-testid="fz-network">
+      Partner lists:{" "}
+      {PARTNER_LISTS.map((l) => {
+        const m = meta[l];
+        return (
+          <span key={l} data-testid={`fz-network-meta-${l}`} title={m ? `${m.file}, uploaded by ${m.by}` : undefined}>
+            {m ? `${m.partners} ${m.partners === 1 ? SHORT[l].slice(0, -1) : SHORT[l]} (${m.at.slice(0, 10)})` : `${SHORT[l]} not uploaded`}
+            {" · "}
+          </span>
+        );
+      })}
+      <span data-testid="fz-network-meta-members">{members ? `${members.members - members.unnamed} network members (${members.at.slice(0, 10)})` : "network members not uploaded"}</span>
+      {" · "}
+      <Link href="/partners" data-testid="fz-network-manage">
+        Data partners page
+      </Link>
+    </p>
   );
 }

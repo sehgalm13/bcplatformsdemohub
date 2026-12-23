@@ -2920,7 +2920,7 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .fz-groupbtns { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .fz-groupbtns button { padding: 2px 10px; }
 .fz-weak-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 8px 0; }
-.fz-network { margin: 0 0 12px; padding: 10px 14px; background: var(--bc-color-brand-50); border-left: 3px solid var(--bc-color-brand); border-radius: var(--bc-radius-sm); }
+.fz-network { margin: 0 0 12px; }
 .fz-network p { margin: 2px 0; }
 .fz-network-upload { margin-top: 6px; }
 /* Marks against BC Platforms' partner lists (internal) */
@@ -2957,11 +2957,14 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .dp-notes { margin: 4px 0 var(--bc-space-2); padding-left: 20px; }
 .dp-tag { font-size: 0.8em; padding: 0 8px; border: 1px dashed var(--bc-color-border); border-radius: var(--bc-radius-pill); color: var(--bc-color-ink); }
 @media (max-width: 900px) { .dp-form { grid-template-columns: 1fr 1fr; } }
-.dp-upload-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--bc-space-3); margin: var(--bc-space-2) 0; }
-.dp-upload { border: 1px solid var(--bc-color-border-soft); border-top: 3px solid var(--bc-color-brand); border-radius: var(--bc-radius-sm); padding: var(--bc-space-2) var(--bc-space-3); min-width: 0; }
-.dp-upload-todo { border-top-color: var(--bc-color-roadmap); border-top-style: dashed; }
-.dp-upload h3 { margin: 0 0 4px; font-size: 1em; }
-.dp-upload p { margin: 4px 0; }
-.dp-upload-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
-.dp-upload-form input[type="file"] { max-width: 100%; min-width: 0; }
+.dp-uploads-head { display: flex; align-items: baseline; gap: var(--bc-space-3); }
+.dp-uploads-head h2 { margin: 0; }
+.dp-upload-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--bc-space-2); margin: var(--bc-space-2) 0 var(--bc-space-1); }
+.dp-upload { border: 1px solid var(--bc-color-border-soft); border-left: 3px solid var(--bc-color-brand); border-radius: var(--bc-radius-sm); padding: 8px 12px; min-width: 0; }
+.dp-upload-todo { border-left-color: var(--bc-color-roadmap); border-left-style: dashed; }
+.dp-upload-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; align-items: baseline; }
+.dp-upload-form { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.dp-upload-form input[type="file"] { flex: 1; min-width: 0; font-size: 0.85em; }
+.dp-upload-form button { padding: 4px 12px; }
+.dp-uploads-more ul { margin: 4px 0 0; padding-left: 1.2em; }
 @media (max-width: 1100px) { .dp-upload-grid { grid-template-columns: 1fr; } }

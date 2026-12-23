@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PageBand } from "@/components/brand/PageBand";
 import { Flash } from "@/components/feasibility/Flash";
-import { FIELD_LABEL, PARTNER_NETWORK_URL } from "@/lib/partner-import-model";
+import { FIELD_LABEL } from "@/lib/partner-import-model";
 import { buildDirectory, byCountry, directoryHref, parseDirectoryQuery, SHOW_LABEL, SHOWS, type DirectoryPartner } from "@/lib/partner-directory-model";
 import { loadDirectory } from "@/lib/partner-network";
 import { currentPresenter, requirePresenter } from "@/lib/session";
@@ -95,11 +95,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
         }
       >
         <p>
-          Our direct data partners and data networks, as uploaded from the{" "}
-          <a href={PARTNER_NETWORK_URL} target="_blank" rel="noreferrer">
-            Unify data partner app ↗
-          </a>
-          , and the networks&apos; members as each network publishes them. Internal: never on slides, decks, account pages or the home page.
+          Our direct data partners, data networks and their members. Internal only.
         </p>
       </PageBand>
       {error && <Flash kind="error">{error}</Flash>}
@@ -109,7 +105,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
       {nothing ? (
         <section className="card" data-testid="dp-empty">
           <h2>Nothing to show yet</h2>
-          <p>Upload the three files above, and the partners, networks and their members appear here.</p>
+          <p>Upload the files above.</p>
         </section>
       ) : (
         <>
@@ -162,7 +158,6 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
               <button type="submit">Show</button>
               {filtered && <Link href="/partners">Clear</Link>}
             </div>
-            <p className="small muted dp-form-hint">Words are looked for in the name (spelling and accents evened out) and in the other columns; a network shows when its name matches or one of its members does.</p>
           </form>
 
           {(q.show === "all" || q.show === "direct") && (
@@ -186,11 +181,9 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
           {(q.show === "all" || q.show === "networks") && (
             <section className="card" data-testid="dp-networks">
               <h2>
-                Data networks and their members <span className="muted dp-count">{filtered ? `${d.networks.length} of ${d.totals.networks}` : d.totals.networks}</span>
+                Data networks <span className="muted dp-count">{filtered ? `${d.networks.length} of ${d.totals.networks}` : d.totals.networks}</span>
               </h2>
-              <p className="small muted">
-                Members are listed as each network publishes them on its own pages, with the page and the date it was read. Being a member does not show that the member&apos;s data is in the network.
-              </p>
+              <p className="small muted">As each network publishes them. Membership does not mean the data is in the network.</p>
               {d.networks.length === 0 && <p className="muted">No data network or member matches.</p>}
               {d.networks.map((g) => {
                 const memberFilter = filtered && !g.matchedNetwork;
@@ -263,7 +256,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                                 <th scope="col">Member</th>
                                 <th scope="col">Town</th>
                                 <th scope="col">Country</th>
-                                <th scope="col">Kind (as the source says)</th>
+                                <th scope="col">Kind</th>
                                 <th scope="col">Source</th>
                               </tr>
                             </thead>
@@ -302,7 +295,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
               <h2>
                 In studies, not in the lists <span className="muted dp-count">{filtered ? `${d.hand.length} of ${d.totals.hand}` : d.totals.hand}</span>
               </h2>
-              <p className="small muted">Partners asked in a study that are not, or no longer, in either list (added by hand before the lists became the only source, or dropped from a later export). Studies keep them; new ones cannot be added.</p>
+              <p className="small muted">Asked in a study but no longer in either list.</p>
               {d.hand.length ? partnerTable(d.hand, "dp-hand-table") : <p className="muted">None matches.</p>}
             </section>
           )}

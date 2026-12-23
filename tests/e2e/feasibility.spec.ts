@@ -807,7 +807,6 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-version")).toContainText("Version 2");
     await expect(page.getByTestId("fz-step-counts")).toBeVisible();
     // The Feasibility module only shows the lists and links to where they are uploaded
-    await expect(page.getByTestId("fz-network-link")).toHaveAttribute("href", "https://unify-dpp.lovable.app/rwd-ops/data-partners");
     await expect(page.getByTestId("fz-network-manage")).toHaveAttribute("href", "/partners");
     await expect(page.locator('input[type="file"]')).toHaveCount(0);
     await expect(page.getByTestId("fz-partner-name")).toHaveCount(0);
@@ -941,7 +940,7 @@ test.describe("feasibility workflow", () => {
     );
     await expect(page.getByTestId("fz-msg")).toContainText("Direct data partners updated from direct.csv: 2 in the list (2 new, 0 updated).");
     await expect(page.getByTestId("fz-msg")).toContainText("Not read (about people): Contact person, Contact email.");
-    await expect(page.getByTestId("dp-upload-status-direct")).toContainText("2 in the list · uploaded");
+    await expect(page.getByTestId("dp-upload-status-direct")).toContainText("✓ 2 partners ·");
     const network = `E2E Data Network ${tag} (fictional)`;
     await uploadPartnerFile(page, "network", "networks.csv", `Network name,Countries\n"${network}","Finland, Sweden"\n`);
     await expect(page.getByTestId("fz-msg")).toContainText("Data networks updated from networks.csv: 1 in the list (1 new, 0 updated).");
@@ -956,8 +955,8 @@ test.describe("feasibility workflow", () => {
     const base = page.url().split("?")[0];
     await page.goto(`${base}?tab=partners`);
     await page.getByTestId("fz-upgrade-button").click();
-    await expect(page.getByTestId("fz-network-meta-direct")).toContainText("Direct data partners: 2,");
-    await expect(page.getByTestId("fz-network-meta-network")).toContainText("Data networks: 1,");
+    await expect(page.getByTestId("fz-network-meta-direct")).toContainText("2 direct partners");
+    await expect(page.getByTestId("fz-network-meta-network")).toContainText("1 data network (");
     const pick = page.getByTestId("fz-partner-pick");
     await expect(pick.locator("optgroup", { hasText: hospital })).toHaveAttribute("label", /^Direct data partners \(Unify list, uploaded /);
     await expect(pick.locator("optgroup", { hasText: network })).toHaveAttribute("label", /^Data networks \(Unify list, uploaded /);
