@@ -63,7 +63,7 @@ export interface SnapStudy {
   type: string;
   start: string;
   sponsor: string;
-  links: { label: string; href: string }[];
+  links: { label: string; href?: string; note?: string }[];
 }
 
 /** Studies listed per institution in a snapshot (the counts stay complete). */

@@ -804,3 +804,39 @@ test("the institutions table filters by words, country, recruiting and observati
   assert.deepEqual(pageOf(0, 1, 150), { page: 1, pages: 1, from: 0, to: 0 });
   assert.equal(pageOf(10, Number.NaN, 150).page, 1);
 });
+
+import { siteStudyList, sponsorRows, sponsorStudyList, studyLinks, studyRefLinks, studyRows } from "../src/lib/site-intel-model";
+
+test("studyLinks links an EU CT number to CTIS only when the trial was read from CTIS", () => {
+  const fromCtgov = studyLinks({ nctId: "NCT90000001", euCt: "2023-509999-19-00", registries: ["ctgov"] });
+  assert.equal(fromCtgov[0].href, "https://clinicaltrials.gov/study/NCT90000001");
+  assert.equal(fromCtgov[1].href, undefined);
+  assert.match(fromCtgov[1].note!, /CTIS did not return this trial/);
+  const fromCtis = studyLinks({ nctId: "NCT90000001", euCt: "2023-509999-19-00", registries: ["ctgov", "ctis"] });
+  assert.equal(fromCtis[1].href, "https://euclinicaltrials.eu/ctis-public/view/2023-509999-19-00");
+  assert.deepEqual(
+    studyLinks({ isrctn: "ISRCTN90000001", drks: "DRKS00090001", registries: ["ctgov"] }).map((l) => l.href),
+    ["https://www.isrctn.com/ISRCTN90000001", "https://drks.de/search/en/trial/DRKS00090001"],
+  );
+  // A study key that is an EU CT number belongs to a trial read from CTIS (others are keyed by NCT, ISRCTN or DRKS numbers).
+  assert.equal(studyRefLinks("2024-500001-11-00")[0].href, "https://euclinicaltrials.eu/ctis-public/view/2024-500001-11-00");
+  assert.equal(studyRefLinks("DRKS00090001")[0].href, "https://drks.de/search/en/trial/DRKS00090001");
+});
+
+test("the studies behind each count are exactly the studies it counts", () => {
+  const r = aggregateSites(studies, ["Germany"], 2021);
+  const uni = r.sites.find((s) => s.city === "Musterstadt")!;
+  assert.equal(siteStudyList(uni, "all", 2021).length, uni.studies.length);
+  assert.deepEqual(siteStudyList(uni, "observational", 2021).map((x) => x.key), ["NCT00000001"]);
+  assert.equal(siteStudyList(uni, "recruiting", 2021).length, uni.recruitingHere);
+  assert.equal(siteStudyList(uni, "recent", 2021).length, uni.recentStarts);
+  const first = siteStudyList(uni, "all", 2021)[0];
+  assert.equal(first.links[0].href, "https://clinicaltrials.gov/study/NCT00000001");
+  assert.match(first.status, /^status at this site: /);
+  const rows = studyRows(studies, ["Germany"]);
+  for (const sp of sponsorRows(rows, r.sites)) {
+    assert.equal(sponsorStudyList(rows, sp, "all").length, sp.studies);
+    assert.equal(sponsorStudyList(rows, sp, "observational").length, sp.observational);
+    assert.equal(sponsorStudyList(rows, sp, "recruiting").length, sp.recruiting);
+  }
+});

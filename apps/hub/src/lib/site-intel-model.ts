@@ -588,9 +588,27 @@ export function mergeStudies(...lists: RegStudy[][]): RegStudy[] {
 export const HIDDEN_TITLE = "Title not shown (DRKS entry from before 2025; open it in DRKS)";
 export const shownTitle = (st: { title: string; titleHidden?: boolean }) => (st.titleHidden ? HIDDEN_TITLE : st.title);
 
-export const studyLinks = (s: { nctId?: string; euCt?: string; isrctn?: string; drks?: string }) => [
+/** A study's number in one registry: a link to the registry's page, or plain text with the reason when no page can be relied on. */
+export interface StudyLink {
+  label: string;
+  href?: string;
+  note?: string;
+}
+
+/**
+ * A study's registry numbers as links to each registry's own page. CTIS publishes only some trials: an EU CT number
+ * that another registry names (ClinicalTrials.gov, ISRCTN or DRKS record them) can open an empty CTIS page, so it is
+ * linked only when the trial was read from CTIS itself (`registries` includes "ctis"), and otherwise shown as text.
+ */
+export const studyLinks = (s: { nctId?: string; euCt?: string; isrctn?: string; drks?: string; registries?: Registry[] }): StudyLink[] => [
   ...(s.nctId ? [{ label: s.nctId, href: `https://clinicaltrials.gov/study/${s.nctId}` }] : []),
-  ...(s.euCt ? [{ label: s.euCt, href: `https://euclinicaltrials.eu/ctis-public/view/${s.euCt}` }] : []),
+  ...(s.euCt
+    ? [
+        !s.registries || s.registries.includes("ctis")
+          ? { label: s.euCt, href: `https://euclinicaltrials.eu/ctis-public/view/${s.euCt}` }
+          : { label: s.euCt, note: "EU CT number named in another registry's record. CTIS did not return this trial in the search, and CTIS publishes only some trials, so it is not linked." },
+      ]
+    : []),
   ...(s.isrctn ? [{ label: s.isrctn, href: `https://www.isrctn.com/${s.isrctn}` }] : []),
   ...(s.drks ? [{ label: s.drks, href: `https://drks.de/search/en/trial/${s.drks}` }] : []),
 ];
@@ -1642,7 +1660,7 @@ export interface EntryChange {
   name: string;
   /** False when the institution is no longer in the search's result. */
   found: boolean;
-  added: { key: string; title: string; start: string; links: { label: string; href: string }[] }[];
+  added: { key: string; title: string; start: string; links: StudyLink[] }[];
   removed: string[];
   recruiting: [number, number];
   papers: [number | null, number | null];
@@ -1793,7 +1811,7 @@ export function siteTopics(site: Pick<Site, "studies">, match: (title: string) =
 
 export interface StudyRow {
   key: string;
-  links: { label: string; href: string }[];
+  links: StudyLink[];
   title: string;
   type: string;
   phase: string;
@@ -1961,3 +1979,74 @@ export function siteTopicsByGroup(
     return all.filter((t) => ids.has(t.id)).slice(0, perGroup);
   });
 }
+
+// ---------- the studies behind a count ----------
+
+/** Which studies a count stands for: every study, observational ones, those recruiting there, those started recently. */
+export type StudyWhich = "all" | "observational" | "recruiting" | "recent";
+export const STUDY_WHICH: Record<StudyWhich, string> = {
+  all: "studies",
+  observational: "observational studies",
+  recruiting: "studies recruiting now",
+  recent: "studies started recently",
+};
+export const parseStudyWhich = (v: unknown): StudyWhich => (typeof v === "string" && v in STUDY_WHICH ? (v as StudyWhich) : "all");
+
+/** One study behind a count, as the count's list shows it: its registry links, title (DRKS rules kept) and facts. */
+export interface StudyListItem {
+  key: string;
+  links: StudyLink[];
+  title: string;
+  type: string;
+  phase: string;
+  start: string;
+  sponsor: string;
+  /** The status the count used, with what it is the status of. */
+  status: string;
+}
+
+const typeWords = (st: { type: string; patientRegistry?: boolean }) =>
+  st.type === "OBSERVATIONAL" ? (st.patientRegistry ? "observational, registry" : "observational") : st.type.toLowerCase() || "type not given";
+
+/**
+ * The studies an institution's count stands for, in the table's order (latest start first): exactly the studies the
+ * Studies, Observational, Recruiting now and Recent columns count, so the list always has as many as the number shows.
+ */
+export function siteStudyList(s: Site, which: StudyWhich, recentFrom: number): StudyListItem[] {
+  return s.studies
+    .filter((st) =>
+      which === "observational" ? st.type === "OBSERVATIONAL" : which === "recruiting" ? st.recruitingHere : which === "recent" ? !!st.start && Number(st.start.slice(0, 4)) >= recentFrom : true,
+    )
+    .map((st) => ({
+      key: st.key,
+      links: studyLinks(st),
+      title: shownTitle(st),
+      type: typeWords(st),
+      phase: st.phase,
+      start: st.start,
+      sponsor: st.sponsor,
+      status: `${st.scope === "site" ? "status at this site" : st.scope === "country" ? "status in this country" : "status of the study"}: ${st.siteStatus ? st.siteStatus.toLowerCase() : "not given"}`,
+    }));
+}
+
+/** The studies a sponsor row's count stands for (Studies, Observational, Recruiting), as the sponsor view counts them. */
+export function sponsorStudyList(rows: StudyRow[], sponsor: SponsorRow, which: StudyWhich): StudyListItem[] {
+  const keys = new Set(sponsor.studyKeys);
+  return rows
+    .filter((r) => keys.has(r.key))
+    .filter((r) => (which === "observational" ? r.type === "OBSERVATIONAL" : which === "recruiting" ? r.recruitingSites > 0 : true))
+    .map((r) => ({
+      key: r.key,
+      links: r.links,
+      title: r.title,
+      type: typeWords(r),
+      phase: r.phase,
+      start: r.start,
+      sponsor: r.sponsor,
+      status: `status: ${r.status ? r.status.toLowerCase() : "not given"}${r.recruitingSites ? `; recruiting at ${r.recruitingSites} ${r.recruitingSites === 1 ? "site" : "sites"} here` : ""}`,
+    }));
+}
+
+/** A study known only by its registry number (shortlist snapshots keep NCT, EU CT, ISRCTN or DRKS numbers). */
+export const studyRefLinks = (id: string) =>
+  studyLinks(/^NCT\d/.test(id) ? { nctId: id } : /^ISRCTN\d/.test(id) ? { isrctn: id } : /^DRKS\d/.test(id) ? { drks: id } : { euCt: id });

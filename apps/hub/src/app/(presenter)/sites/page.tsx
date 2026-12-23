@@ -50,7 +50,8 @@ import {
   REGISTRY_ORDER,
   RWE_TERMS,
   SiteQueryError,
-  studyLinks,
+  studyRefLinks,
+  STUDY_WHICH,
   SORTS,
   sortSites,
   STATUS_SETS,
@@ -64,6 +65,8 @@ import { CountryPresets } from "@/components/sites/CountryPresets";
 import { isTicked, tickNote } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { TickAll, TickCount } from "@/components/sites/TickAll";
+import { StudyCount } from "@/components/sites/StudyCount";
+import { StudyLinks } from "@/components/sites/StudyLinks";
 
 export const dynamic = "force-dynamic";
 
@@ -71,12 +74,7 @@ export const dynamic = "force-dynamic";
 const MAP_TOP = 1000;
 /** Rows shown on the page; the CSV has every site. */
 const SHOWN = 150;
-/** Studies listed under a row (the latest first); the CSV has every registry number. Listing all made big searches send 12 MB. */
-const STUDIES_LISTED = 15;
 const nf = (n: number) => n.toLocaleString("en-GB");
-/** A registry number as a link to its own registry (study keys are NCT, ISRCTN, DRKS or EU CT numbers). */
-const studyHref = (id: string) =>
-  studyLinks(/^NCT\d/.test(id) ? { nctId: id } : /^ISRCTN\d/.test(id) ? { isrctn: id } : /^DRKS\d/.test(id) ? { drks: id } : { euCt: id })[0].href;
 /** Rows per page of the institutions table. */
 const PAGE = SHOWN;
 /** Query parameters of the institutions table (not the search): kept when the search is edited. */
@@ -390,7 +388,11 @@ function Results({
         ))}
         <dl className="si-kpis">
           <div>
-            <dt data-testid="si-studies">{nf(fetched.studies.length)}</dt>
+            <dt data-testid="si-studies">
+              <Link href={href({ view: "studies", page: undefined })} title="Open the studies, one row each with links to their registries">
+                {nf(fetched.studies.length)}
+              </Link>
+            </dt>
             <dd>
               studies
               {registryCounts.length > 1 && (
@@ -582,6 +584,7 @@ function Results({
                   points={m.points}
                   withoutPlace={m.withoutPlace}
                   findHref={`/sites?${withParams(sp, { find: undefined, page: undefined })}&find=`}
+                  studiesSrc={`/sites/studies?${query}`}
                   partnersKnown={!!partnerIdx}
                 />
               );
@@ -807,38 +810,21 @@ function Results({
                           </p>
                           {s.variants.length > 0 && <p className="small muted">Also registered as: {s.variants.join("; ")}</p>}
                         </div>
-                        <ul className="si-studies">
-                          {s.studies.slice(0, STUDIES_LISTED).map((st) => (
-                            <li key={st.key}>
-                              {studyLinks(st).map((l, k) => (
-                                <span key={l.label}>
-                                  {k > 0 && " · "}
-                                  <a href={l.href} target="_blank" rel="noreferrer">
-                                    {l.label}
-                                  </a>
-                                </span>
-                              ))}{" "}
-                              {st.titleHidden ? <span className="muted">{shownTitle(st)}</span> : st.title}{" "}
-                              <span className="muted small">
-                                ({st.type === "OBSERVATIONAL" ? (st.patientRegistry ? "observational, registry" : "observational") : st.type.toLowerCase() || "type not given"}
-                                {st.phase ? `, ${st.phase}` : ""}; start {st.start || "not given"}; {st.sponsor}; {st.scope === "site" ? "status at this site" : st.scope === "country" ? "status in this country" : "status of the study"}:{" "}
-                                {st.siteStatus ? st.siteStatus.toLowerCase() : "not given"})
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                        {s.studies.length > STUDIES_LISTED && (
-                          <p className="small muted" data-testid="si-more-studies">
-                            The {STUDIES_LISTED} latest of {nf(s.studies.length)} studies.{" "}
-                            <a href={`/sites/export?${query}`}>The CSV lists every study&apos;s registry number</a>.
-                          </p>
-                        )}
                       </details>
                     </td>
-                    <td className="strong">{s.studies.length}</td>
-                    <td>{s.observational}</td>
-                    <td>{s.recruitingHere}</td>
-                    <td>{s.recentStarts}</td>
+                    {(["all", "observational", "recruiting", "recent"] as const).map((w) => {
+                      const n = w === "all" ? s.studies.length : w === "observational" ? s.observational : w === "recruiting" ? s.recruitingHere : s.recentStarts;
+                      return (
+                        <td key={w} className={w === "all" ? "strong" : undefined}>
+                          <StudyCount
+                            n={n}
+                            heading={`${s.name}: ${nf(n)} ${n === 1 ? STUDY_WHICH[w].replace("studies", "study") : STUDY_WHICH[w]}`}
+                            src={`/sites/studies?${query}&site=${encodeURIComponent(s.key)}&which=${w}`}
+                            testId={`si-count-${w}`}
+                          />
+                        </td>
+                      );
+                    })}
                     <td className="si-nowrap">{s.latestStart.slice(0, 7) || "–"}</td>
                     <td data-testid="si-papers">
                       {s.papers != null && s.openalexId ? (
@@ -910,12 +896,22 @@ function Results({
                         {u.studies.slice(0, 6).map((id, k) => (
                           <span key={id}>
                             {k > 0 && " "}
-                            <a href={studyHref(id)} target="_blank" rel="noreferrer">
+                            <a href={studyRefLinks(id)[0].href} target="_blank" rel="noreferrer">
                               {id}
                             </a>
                           </span>
                         ))}
-                        {u.studies.length > 6 && ` and ${u.studies.length - 6} more`}
+                        {u.studies.length > 6 && (
+                          <>
+                            {" "}and{" "}
+                            <StudyCount
+                              n={u.studies.length - 6}
+                              heading={`${u.sponsor}, ${u.city || u.country}: ${nf(u.studies.length - 6)} more`}
+                              refs={u.studies.slice(6).map((id) => ({ key: id, links: studyRefLinks(id) }))}
+                            />{" "}
+                            more
+                          </>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -930,7 +926,7 @@ function Results({
       )}
 
       {view === "studies" && <StudyTable rows={studyList} />}
-      {view === "sponsors" && <SponsorTable rows={sponsorList} />}
+      {view === "sponsors" && <SponsorTable rows={sponsorList} query={query} />}
 
       <section className="card" aria-labelledby="si-limits-h">
         <h2 id="si-limits-h">Read before using the list</h2>
@@ -1014,14 +1010,7 @@ function StudyTable({ rows }: { rows: StudyRow[] }) {
             {rows.slice(0, VIEW_SHOWN).map((r) => (
               <tr key={r.key} data-testid="si-study-row">
                 <td className="si-name">
-                  {r.links.map((l, k) => (
-                    <span key={l.label}>
-                      {k > 0 && " · "}
-                      <a href={l.href} target="_blank" rel="noreferrer">
-                        {l.label}
-                      </a>
-                    </span>
-                  ))}
+                  <StudyLinks links={r.links} />
                   <span className="si-place">{r.title}</span>
                 </td>
                 <td className="small">
@@ -1043,7 +1032,7 @@ function StudyTable({ rows }: { rows: StudyRow[] }) {
   );
 }
 
-function SponsorTable({ rows }: { rows: SponsorRow[] }) {
+function SponsorTable({ rows, query }: { rows: SponsorRow[]; query: string }) {
   return (
     <section className="card" aria-labelledby="si-sponsors-h" data-testid="si-sponsor-view">
       <div className="chart-head">
@@ -1076,9 +1065,19 @@ function SponsorTable({ rows }: { rows: SponsorRow[] }) {
                   </span>
                   {r.variants.length > 0 && <span className="si-place">Also: {r.variants.join("; ")}</span>}
                 </td>
-                <td className="strong">{r.studies}</td>
-                <td>{r.observational}</td>
-                <td>{r.recruiting}</td>
+                {(["all", "observational", "recruiting"] as const).map((w) => {
+                  const n = w === "all" ? r.studies : w === "observational" ? r.observational : r.recruiting;
+                  return (
+                    <td key={w} className={w === "all" ? "strong" : undefined}>
+                      <StudyCount
+                        n={n}
+                        heading={`${r.name}: ${nf(n)} ${n === 1 ? STUDY_WHICH[w].replace("studies", "study") : STUDY_WHICH[w]}`}
+                        src={`/sites/studies?${query}&sponsor=${encodeURIComponent(r.key)}&which=${w}`}
+                        testId={`si-sponsor-count-${w}`}
+                      />
+                    </td>
+                  );
+                })}
                 <td className="si-nowrap">{r.latestStart.slice(0, 7) || "–"}</td>
                 <td className="small">{r.topSites.map((x) => `${x.name}, ${x.city} (${x.n})`).join("; ") || "–"}</td>
               </tr>

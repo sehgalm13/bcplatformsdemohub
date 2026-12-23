@@ -68,14 +68,25 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(uni).toContainText("ISRCTN");
   await uni.locator("summary").click({ position: { x: 4, y: 6 } });
   await expect(uni).toContainText("Also registered as");
-  await expect(uni.getByRole("link", { name: "NCT90000002" })).toHaveAttribute("href", "https://clinicaltrials.gov/study/NCT90000002");
-  await expect(uni.getByRole("link", { name: "2024-500001-11-00" })).toHaveAttribute("href", "https://euclinicaltrials.eu/ctis-public/view/2024-500001-11-00");
-  await expect(uni.getByRole("link", { name: "ISRCTN90000002" })).toHaveAttribute("href", "https://www.isrctn.com/ISRCTN90000002");
+  // The studies count opens its studies, each with a link to every registry that lists it (no list under the name).
+  await expect(uni.locator(".si-studies")).toHaveCount(0);
+  await uni.getByTestId("si-count-all").click();
+  const pop = page.locator("[data-testid=si-studypop]:popover-open");
+  await expect(pop.getByRole("link", { name: "NCT90000002" })).toHaveAttribute("href", "https://clinicaltrials.gov/study/NCT90000002");
+  await expect(pop.getByRole("link", { name: "2024-500001-11-00" })).toHaveAttribute("href", "https://euclinicaltrials.eu/ctis-public/view/2024-500001-11-00");
+  await expect(pop.getByRole("link", { name: "ISRCTN90000002" })).toHaveAttribute("href", "https://www.isrctn.com/ISRCTN90000002");
+  await expect(pop.locator("li")).toHaveCount(Number(await uni.getByTestId("si-count-all").innerText()));
+  await pop.getByRole("button", { name: "Close" }).click();
+  // Recruiting now opens only the studies recruiting there.
+  await uni.getByTestId("si-count-recruiting").click();
+  await expect(page.locator("[data-testid=si-studypop]:popover-open li")).toHaveCount(Number(await uni.getByTestId("si-count-recruiting").innerText()));
+  await page.keyboard.press("Escape");
   // A CTIS-only trial: status given for the country.
   const neu = rows.filter({ hasText: "Klinikum Neustadt" });
   await expect(neu.locator("td").nth(5)).toHaveText("1");
-  await neu.locator("summary").click();
-  await expect(neu).toContainText("status in this country: ongoing, recruiting");
+  await neu.getByTestId("si-count-all").click();
+  await expect(page.locator("[data-testid=si-studypop]:popover-open")).toContainText("status in this country: ongoing, recruiting");
+  await page.keyboard.press("Escape");
   // Investigator names and contact details in CTIS records never reach the page.
   await expect(page.locator("main")).not.toContainText("investigator@example.org");
   await expect(page.locator("main")).not.toContainText("Example Investigator");
@@ -157,6 +168,9 @@ test("a presenter shortlists sites, sets their status and notes, checks for chan
   await expect(entry).toHaveCount(1);
   await expect(entry).toContainText("Universitaetsklinikum Beispielstadt");
   await expect(entry.locator("td").nth(2)).toHaveText("3");
+  await entry.getByTestId("sl-studies").click();
+  await expect(page.locator("[data-testid=si-studypop]:popover-open").getByRole("link", { name: "NCT90000002" })).toHaveAttribute("href", "https://clinicaltrials.gov/study/NCT90000002");
+  await page.keyboard.press("Escape");
 
   // Status and internal notes.
   await entry.getByLabel(/^Status of/).selectOption("contacted");
@@ -305,6 +319,9 @@ test("a topic narrows the search to studies about it; sponsor and study views of
   await expect(page.getByTestId("si-sponsor-row")).toHaveCount(3);
   await expect(page.getByTestId("si-sponsor-row").first()).toContainText("Example Pharma");
   await expect(page.getByTestId("si-sponsor-row").first().locator("td").nth(1)).toHaveText("2");
+  await page.getByTestId("si-sponsor-row").first().getByTestId("si-sponsor-count-all").click();
+  await expect(page.locator("[data-testid=si-studypop]:popover-open li")).toHaveCount(2);
+  await page.keyboard.press("Escape");
   const csv = await page.request.get(`${SEARCH.replace("/sites", "/sites/export")}&view=sponsors`);
   const lines = (await csv.text()).trim().split("\n");
   expect(lines.find((l) => l.startsWith("Sponsor,"))).toBeTruthy();
@@ -322,24 +339,28 @@ test("DRKS studies join the search: titles of older entries are not shown, conta
   // A practice only DRKS lists becomes a new row; its older entry shows its number and a link, not its title.
   const praxis = rows.filter({ hasText: "Lungenpraxis Musterburg" });
   await expect(praxis).toContainText("DRKS");
-  await praxis.locator("summary").click();
-  await expect(praxis.getByRole("link", { name: "DRKS00090002" })).toHaveAttribute("href", "https://drks.de/search/en/trial/DRKS00090002");
-  await expect(praxis).toContainText("Title not shown (DRKS entry from before 2025");
+  await praxis.getByTestId("si-count-all").click();
+  const prPop = page.locator("[data-testid=si-studypop]:popover-open");
+  await expect(prPop.getByRole("link", { name: "DRKS00090002" })).toHaveAttribute("href", "https://drks.de/search/en/trial/DRKS00090002");
+  await expect(prPop).toContainText("Title not shown (DRKS entry from before 2025");
+  await page.keyboard.press("Escape");
   await expect(page.locator("main")).not.toContainText("hidden title");
   await expect(page.getByTestId("si-drks-titles")).toContainText("may be subject to copyright");
   // A CC BY entry shows its title; the multi-country study's Neustadt institute is placed in Germany (its city is in a German DRKS study).
   const neu = rows.filter({ hasText: "Klinikum Neustadt" });
   await expect(neu.locator("td").nth(3)).toHaveText("3");
-  await neu.locator("summary").click();
-  await expect(neu).toContainText("Fictional asthma registry at Neustadt");
-  await expect(neu).toContainText("status of the study: recruiting ongoing");
+  await neu.getByTestId("si-count-all").click();
+  await expect(page.locator("[data-testid=si-studypop]:popover-open")).toContainText("Fictional asthma registry at Neustadt");
+  await expect(page.locator("[data-testid=si-studypop]:popover-open")).toContainText("status of the study: recruiting ongoing");
+  await page.keyboard.press("Escape");
   // The Vienna institute of the two-country study has no country in DRKS and is left out, with a note.
   await expect(page.getByTestId("si-drks-unplaced")).toContainText("1 institute record");
   await expect(page.getByTestId("si-table")).not.toContainText("Klinik Beispiel Wien");
   // DRKS's study that records NCT90000003 joins that ClinicalTrials.gov study.
   const uni = rows.filter({ hasText: "Beispielstadt" });
-  await uni.locator("summary").click({ position: { x: 4, y: 6 } });
-  await expect(uni.getByRole("link", { name: "DRKS00090003" })).toBeVisible();
+  await uni.getByTestId("si-count-all").click();
+  await expect(page.locator("[data-testid=si-studypop]:popover-open").getByRole("link", { name: "DRKS00090003" })).toBeVisible();
+  await page.keyboard.press("Escape");
   // Contact people in DRKS records are never read; summaries are never read.
   await expect(page.locator("main")).not.toContainText("Musterfrau");
   await expect(page.locator("main")).not.toContainText("example.org");
@@ -1049,6 +1070,10 @@ test("the institutions map: lenses, category buttons, country totals, regions an
   await expect(card).toContainText("Studies");
   await expect(card).toContainText("RW papers");
   await expect(card.getByTestId("sm-card-find")).toHaveAttribute("href", /find=/);
+  // The card's studies count opens its studies.
+  await card.getByTestId("sm-card-all").click();
+  await expect(page.locator("[data-testid=si-studypop]:popover-open li").first()).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // Country totals: one bubble per country; a region keeps the institutions in it.
   await map.getByTestId("sm-show-countries").click();

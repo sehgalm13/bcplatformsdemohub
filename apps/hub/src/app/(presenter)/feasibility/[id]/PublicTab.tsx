@@ -10,6 +10,7 @@ import { partnerMarks, sortMarks, type PartnerIndex, type PartnerMark, type Memb
 import type { NetworkMeta, PartnerList } from "@/lib/partner-import-model";
 import { NetworkList } from "./NetworkList";
 import { PartnerBadges } from "@/components/partners/PartnerBadges";
+import { StudyLinks } from "@/components/sites/StudyLinks";
 
 const nf = (n: number) => n.toLocaleString("en-GB");
 
@@ -50,14 +51,7 @@ function StudyCount({ id, n, inst, index, filter, recentFrom }: { id: string; n:
         <ul>
           {list.map(({ key, study }) => (
             <li key={key}>
-              {study.links.map((l, k) => (
-                <span key={l.label}>
-                  {k > 0 && " · "}
-                  <a href={l.href} target="_blank" rel="noreferrer">
-                    {l.label}
-                  </a>
-                </span>
-              ))}{" "}
+              <StudyLinks links={study.links} />{" "}
               {study.title}{" "}
               <span className="muted small">
                 ({study.type}; start {study.start || "not given"}

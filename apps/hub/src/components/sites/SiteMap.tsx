@@ -6,6 +6,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import { SERIES, TipRow, useTooltip, useWidth } from "@/components/charts/common";
+import { StudyCount } from "@/components/sites/StudyCount";
+import { STUDY_WHICH } from "@/lib/site-intel-model";
 import { relax } from "@/lib/partner-map-model";
 import { countryKey } from "@/lib/partner-match-model";
 import {
@@ -64,12 +66,15 @@ export function SiteMap({
   points,
   withoutPlace,
   findHref,
+  studiesSrc,
   partnersKnown,
 }: {
   points: SiteMapPoint[];
   withoutPlace: number;
   /** The page's address up to "find=", so a card can open the institution in the table. */
   findHref: string;
+  /** The studies route with the search (`/sites/studies?<search>`): each count in a card opens its studies. */
+  studiesSrc?: string;
   /** Whether partner lists are uploaded (else the partner lens says so). */
   partnersKnown: boolean;
 }) {
@@ -619,19 +624,43 @@ export function SiteMap({
               <dl className="sm-card-stats">
                 <div>
                   <dt>Studies</dt>
-                  <dd>{nf(pinCard.studies)}</dd>
+                  <dd>
+                    {studiesSrc ? (
+                      <StudyCount n={pinCard.studies} heading={`${pinCard.name}: ${nf(pinCard.studies)} ${STUDY_WHICH.all}`} src={`${studiesSrc}&site=${encodeURIComponent(pinCard.key)}&which=all`} testId="sm-card-all" />
+                    ) : (
+                      nf(pinCard.studies)
+                    )}
+                  </dd>
                 </div>
                 <div>
                   <dt>Recruiting</dt>
-                  <dd>{nf(pinCard.recruiting)}</dd>
+                  <dd>
+                    {studiesSrc ? (
+                      <StudyCount n={pinCard.recruiting} heading={`${pinCard.name}: ${nf(pinCard.recruiting)} ${STUDY_WHICH.recruiting}`} src={`${studiesSrc}&site=${encodeURIComponent(pinCard.key)}&which=recruiting`} testId="sm-card-recruiting" />
+                    ) : (
+                      nf(pinCard.recruiting)
+                    )}
+                  </dd>
                 </div>
                 <div>
                   <dt>Observational</dt>
-                  <dd>{nf(pinCard.observational)}</dd>
+                  <dd>
+                    {studiesSrc ? (
+                      <StudyCount n={pinCard.observational} heading={`${pinCard.name}: ${nf(pinCard.observational)} ${STUDY_WHICH.observational}`} src={`${studiesSrc}&site=${encodeURIComponent(pinCard.key)}&which=observational`} testId="sm-card-observational" />
+                    ) : (
+                      nf(pinCard.observational)
+                    )}
+                  </dd>
                 </div>
                 <div>
                   <dt>Recent</dt>
-                  <dd>{nf(pinCard.recent)}</dd>
+                  <dd>
+                    {studiesSrc ? (
+                      <StudyCount n={pinCard.recent} heading={`${pinCard.name}: ${nf(pinCard.recent)} ${STUDY_WHICH.recent}`} src={`${studiesSrc}&site=${encodeURIComponent(pinCard.key)}&which=recent`} testId="sm-card-recent" />
+                    ) : (
+                      nf(pinCard.recent)
+                    )}
+                  </dd>
                 </div>
                 <div>
                   <dt>RW papers</dt>

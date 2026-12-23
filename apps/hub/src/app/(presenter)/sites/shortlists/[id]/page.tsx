@@ -4,7 +4,7 @@ import { SiShell } from "../../SiShell";
 import { db } from "@/lib/db";
 import { requirePresenter, requireSignedIn } from "@/lib/session";
 import { runSiteSearch } from "@/lib/site-intel";
-import { parseSiteQuery, SHORTLIST_STATUS, shortlistChanges, SiteQueryError, type EntryChange, type ShortlistStatus, type SiteSnapshot } from "@/lib/site-intel-model";
+import { parseSiteQuery, SHORTLIST_STATUS, studyRefLinks, shortlistChanges, SiteQueryError, type EntryChange, type ShortlistStatus, type SiteSnapshot } from "@/lib/site-intel-model";
 import { acceptChanges, deleteShortlist, removeEntry, updateEntry, updateShortlist } from "../actions";
 import { rwdChangesFor } from "@/lib/rwd-shortlist";
 import { type RwdChange, type RwdEvidence } from "@/lib/rwd-shortlist-model";
@@ -13,7 +13,9 @@ import { STATUS_CLASS } from "../status";
 import { loadPartnerIndex } from "@/lib/partner-network";
 import { siteMarks } from "@/lib/partner-match-model";
 import { PartnerBadges } from "@/components/partners/PartnerBadges";
+import { StudyCount } from "@/components/sites/StudyCount";
 import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
+import { StudyLinks } from "@/components/sites/StudyLinks";
 
 export const dynamic = "force-dynamic";
 
@@ -193,14 +195,7 @@ export default async function ShortlistPage({
                         <ul className="si-studies">
                           {c.added.map((s) => (
                             <li key={s.key}>
-                              {s.links.map((l, k) => (
-                                <span key={l.label}>
-                                  {k > 0 && " · "}
-                                  <a href={l.href} target="_blank" rel="noreferrer">
-                                    {l.label}
-                                  </a>
-                                </span>
-                              ))}{" "}
+                              <StudyLinks links={s.links} />{" "}
                               {s.title} <span className="muted small">(start {s.start || "not given"})</span>
                             </li>
                           ))}
@@ -283,7 +278,14 @@ export default async function ShortlistPage({
                         </button>
                       </form>
                     </td>
-                    <td>{e.studies}</td>
+                    <td>
+                      <StudyCount
+                        n={e.studyKeys.length}
+                        heading={`${e.name}: ${e.studyKeys.length === 1 ? "the study" : `${e.studyKeys.length} studies`} as recorded on this shortlist`}
+                        refs={e.studyKeys.map((k) => ({ key: k, links: studyRefLinks(k) }))}
+                        testId="sl-studies"
+                      />
+                    </td>
                     <td>{e.recruiting}</td>
                     <td>{e.papers ?? "–"}</td>
                     <td className="small si-nowrap">
