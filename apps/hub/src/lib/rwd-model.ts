@@ -5,7 +5,7 @@
  * Read from the catalogue's own export (uploaded by an admin): `fromEmaExport` keeps only the fields
  * listed in `EXPORT_COLUMNS` and never reads the export's contact names and emails.
  */
-import { ALL_COUNTRIES, allWordsIn, csvCell, distinctiveTokens, normaliseName, rorOrganisation, type RorCandidate, type RorMatch, type SiteAliasDef } from "./site-intel-model";
+import { ALL_COUNTRIES, allWordsIn, csvCell, distinctiveTokens, normaliseName, rorOrganisation, sameCountry, type RorCandidate, type RorMatch, type SiteAliasDef } from "./site-intel-model";
 
 /** "17/10/2024" to "2024-10-17"; anything else as given. */
 export function dmyToIso(s: string): string {
@@ -254,8 +254,8 @@ export function sameSite(a: string, b: string): boolean {
 export function acceptRorForInstitution(inst: Pick<EmaInstitution, "name" | "countries" | "website">, items: RorCandidate[]): RorMatch | null {
   for (const c of items.slice(0, 5)) {
     const o = c.organization;
-    const country = o.locations?.[0]?.geonames_details?.country_name ?? "";
-    const countryOk = inst.countries.some((k) => normaliseName(emaCountry(k)) === normaliseName(emaCountry(country)) || normaliseName(k) === normaliseName(country));
+    const loc = o.locations?.[0]?.geonames_details;
+    const countryOk = inst.countries.some((k) => sameCountry(emaCountry(k), loc?.country_name ?? "", loc?.country_code));
     if (!countryOk) continue;
     const site = (o.links ?? []).filter((l) => l.type === "website").map((l) => l.value);
     if (inst.website && site.some((s) => sameSite(s, inst.website))) return { ...rorOrganisation(o), score: c.score };
@@ -263,8 +263,8 @@ export function acceptRorForInstitution(inst: Pick<EmaInstitution, "name" | "cou
   const c = items.find((x) => x.chosen);
   if (!c || c.score < 0.95) return null;
   const o = c.organization;
-  const country = o.locations?.[0]?.geonames_details?.country_name ?? "";
-  if (!inst.countries.some((k) => normaliseName(emaCountry(k)) === normaliseName(emaCountry(country)))) return null;
+  const loc = o.locations?.[0]?.geonames_details;
+  if (!inst.countries.some((k) => sameCountry(emaCountry(k), loc?.country_name ?? "", loc?.country_code))) return null;
   if (inst.website && (o.links ?? []).some((l) => l.type === "website") && !(o.links ?? []).some((l) => l.type === "website" && sameSite(l.value, inst.website))) return null;
   const want = distinctiveTokens(inst.name.replace(/\(.*?\)/g, " "), "", inst.countries[0] ?? "");
   const pool = o.names.flatMap((n) => normaliseName(n.value).split(" "));
@@ -282,7 +282,7 @@ export function aliasRorForHolder(defs: SiteAliasDef[], holder: string, countrie
   const k = key(holder);
   const kFull = normaliseName(holder).replace(/([aou])e/g, "$1");
   for (const d of defs) {
-    if (!d.ror || !countries.some((c) => normaliseName(emaCountry(c)) === normaliseName(d.country))) continue;
+    if (!d.ror || !countries.some((c) => sameCountry(emaCountry(c), d.country))) continue;
     const names = [d.name, ...d.spellings.filter((x) => !x.trim().endsWith("*"))].map((x) => normaliseName(x).replace(/([aou])e/g, "$1"));
     if (names.includes(k) || names.includes(kFull)) return { id: `https://ror.org/${d.ror}`, name: d.name, city: d.city, score: 1 };
   }

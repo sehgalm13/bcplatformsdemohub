@@ -848,3 +848,43 @@ test("the studies behind each count are exactly the studies it counts", () => {
     assert.equal(sponsorStudyList(rows, sp, "recruiting").length, sp.recruiting);
   }
 });
+
+test("countries are compared by ISO code, whatever their spelling", async () => {
+  const { sameCountry, countryCode } = await import("../src/lib/site-intel-model");
+  // ROR writes the Netherlands as "The Netherlands" (GeoNames); the registries write "Netherlands".
+  assert.ok(sameCountry("Netherlands", "The Netherlands"));
+  assert.ok(sameCountry("Netherlands", "Netherlands (the)"));
+  assert.ok(sameCountry("Netherlands", "Whatever ROR calls it", "NL"));
+  assert.ok(sameCountry("Turkey (Türkiye)", "Türkiye"));
+  assert.ok(sameCountry("South Korea", "Korea, Republic of"));
+  assert.ok(sameCountry("Russia", "Russian Federation"));
+  assert.ok(sameCountry("Czechia", "Czech Republic"));
+  assert.ok(sameCountry("United States", "United States of America"));
+  assert.ok(sameCountry("Vietnam", "Viet Nam"));
+  assert.ok(sameCountry("Iran", "Iran, Islamic Republic of"));
+  assert.ok(sameCountry("Côte d'Ivoire", "Ivory Coast"));
+  assert.ok(sameCountry("United Kingdom", "England"));
+  assert.ok(!sameCountry("Netherlands", "Belgium"));
+  assert.ok(!sameCountry("Austria", "Australia"));
+  assert.ok(!sameCountry("Congo", "Democratic Republic of the Congo"));
+  assert.ok(!sameCountry("Netherlands", "", "BE"));
+  assert.equal(countryCode("Atlantis"), "");
+  // Unknown names still compare by spelling.
+  assert.ok(sameCountry("Atlantis", "the Atlantis"));
+});
+
+test("acceptRorMatch takes a Dutch institution in either language (ROR says 'The Netherlands')", () => {
+  const nl = (also: string[]) => {
+    const c = cand("Voorbeeld University Medical Center", "Voorbeeld", "The Netherlands", { also });
+    c.organization.locations![0].geonames_details!.country_code = "NL";
+    return c;
+  };
+  const items = [nl(["VUMC-X", "Voorbeelds Universitair Medisch Centrum"])];
+  const site = (name: string) => ({ name, city: "Voorbeeld", country: "Netherlands", geo: null });
+  const en = acceptRorMatch(site("Voorbeeld University Medical Center"), items);
+  const du = acceptRorMatch(site("Voorbeelds Universitair Medisch Centrum"), items);
+  assert.ok(en && du);
+  assert.equal(en.id, du.id);
+  // A Belgian site is still not taken for a Dutch organisation.
+  assert.equal(acceptRorMatch({ ...site("Voorbeeld University Medical Center"), country: "Belgium" }, items), null);
+});

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { loadSiteAliases } from "@demo-hub/content";
 import { db } from "./db";
 import { readJsonGz, writeJsonGz, RETRY_SMALL_MS } from "./snapshot-io";
-import { rorCandidates } from "./ror";
+import { rorCandidates, retryNoMatches, ROR_RULES } from "./ror";
 import { aliasRorForHolder } from "./rwd-model";
 import {
   acceptRorForErn,
@@ -38,6 +38,8 @@ const REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
 const UA = "site-intelligence-tool/1.0 (internal research tool)";
 
 interface ErnState {
+  /** The ROR matching rules its "no match" answers were made under (`ROR_RULES`). */
+  rorRules?: number;
   networks: ErnNetwork[];
   hospitals: ErnHospital[];
   ror: Record<string, RorMatch | null>;
@@ -61,7 +63,9 @@ let failedAt = 0;
 
 async function fromDatabase(): Promise<ErnState | null> {
   const row = await db.registrySnapshot.findUnique({ where: { source: SOURCE } });
-  return row ? (await readJsonGz<ErnState>(row.data)) : null;
+  const s = row ? await readJsonGz<ErnState>(row.data) : null;
+  if (s && retryNoMatches(s, s.ror)) void matchHospitals(s).catch((e) => console.error("ERN: ROR matching stopped:", e));
+  return s;
 }
 
 async function save(s: ErnState) {
@@ -110,7 +114,7 @@ async function refresh() {
   const prev = state ?? (await fromDatabase());
   const ror: Record<string, RorMatch | null> = {};
   for (const h of hospitals) if (prev?.ror[h.id] !== undefined) ror[h.id] = prev.ror[h.id];
-  const next: ErnState = { networks, hospitals, ror, readAt: new Date().toISOString() };
+  const next: ErnState = { rorRules: ROR_RULES, networks, hospitals, ror, readAt: new Date().toISOString() };
   state = next;
   lastError = null;
   await save(next);

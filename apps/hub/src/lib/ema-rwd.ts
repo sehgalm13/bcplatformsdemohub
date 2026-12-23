@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { loadSiteAliases } from "@demo-hub/content";
 import { db } from "./db";
 import { readJsonGz, writeJsonGz } from "./snapshot-io";
-import { rorCandidates } from "./ror";
+import { rorCandidates, retryNoMatches, ROR_RULES } from "./ror";
 import { readXlsx } from "./xlsx-lite";
 import { nameKey } from "./ema-studies-model";
 import {
@@ -39,6 +39,8 @@ interface EmaState {
   /** When the last export was uploaded, and how many human data sources it held. */
   importedAt?: string;
   imported?: number;
+  /** The ROR matching rules its "no match" answers were made under (`ROR_RULES`). */
+  rorRules?: number;
 }
 
 export interface RwdFetch {
@@ -61,10 +63,17 @@ async function loadState(): Promise<EmaState> {
   // A copy from before uploads only (read page by page) does not count: results come from an uploaded export.
   // Entries without a name are leftovers of the page-by-page reading once tried; they are not sources.
   const sources = Object.fromEntries(Object.entries(raw.sources ?? {}).filter(([, v]) => typeof (v as Partial<EmaSource>).name === "string" && (v as EmaSource).name));
-  state = raw.importedAt
-    ? { sources, institutions: raw.institutions ?? {}, importedAt: raw.importedAt, imported: raw.imported }
-    : { sources: {}, institutions: raw.institutions ?? {} };
-  return state;
+  const s: EmaState = raw.importedAt
+    ? { sources, institutions: raw.institutions ?? {}, importedAt: raw.importedAt, imported: raw.imported, rorRules: raw.rorRules }
+    : { sources: {}, institutions: raw.institutions ?? {}, rorRules: raw.rorRules };
+  state = s;
+  if (retryNoMatches(s, Object.values(s.institutions)))
+    matching ??= matchHolders()
+      .catch((e) => console.error("EMA catalogue: ROR matching stopped:", e))
+      .finally(() => {
+        matching = null;
+      });
+  return s;
 }
 
 async function saveState(s: EmaState) {
@@ -115,6 +124,7 @@ export async function importEmaExport(buf: Buffer): Promise<{ loaded: number; ad
     institutions: holders,
     importedAt: new Date().toISOString(),
     imported: sources.length,
+    rorRules: ROR_RULES,
   };
   const added = sources.filter((x) => !prev.sources[x.id]).length;
   state = next;

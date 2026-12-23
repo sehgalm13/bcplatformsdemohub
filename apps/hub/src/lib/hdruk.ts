@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { loadSiteAliases } from "@demo-hub/content";
 import { db } from "./db";
 import { readJsonGz, writeJsonGz, RETRY_AFTER_FAILURE_MS } from "./snapshot-io";
-import { rorCandidates } from "./ror";
+import { rorCandidates, retryNoMatches, ROR_RULES } from "./ror";
 import { aliasRorForHolder } from "./rwd-model";
 import { acceptRorForCustodian, compactHdr, hdrByRor, hdrChoices, hdrHolders, hdrRows, type HdrDataset, type HdrInstitution, type HdrQuery, type HdrRaw, type HdrRow } from "./hdruk-model";
 
@@ -27,6 +27,8 @@ const REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
 const UA = "site-intelligence-tool/1.0 (internal research tool)";
 
 interface HdrState {
+  /** The ROR matching rules its "no match" answers were made under (`ROR_RULES`). */
+  rorRules?: number;
   datasets: HdrDataset[];
   institutions: Record<string, HdrInstitution>;
   readAt: string;
@@ -52,7 +54,9 @@ let failedAt = 0;
 async function fromDatabase(): Promise<HdrState | null> {
   const row = await db.registrySnapshot.findUnique({ where: { source: SOURCE } });
   if (!row) return null;
-  return (await readJsonGz<HdrState>(row.data));
+  const s = await readJsonGz<HdrState>(row.data);
+  if (retryNoMatches(s, Object.values(s.institutions))) void matchHolders(s).catch((e) => console.error("HDR UK: ROR matching stopped:", e));
+  return s;
 }
 
 async function save(s: HdrState) {
@@ -119,7 +123,7 @@ async function refresh() {
   const prev = state ?? (await fromDatabase());
   const institutions = hdrHolders(datasets);
   for (const [id, inst] of Object.entries(institutions)) if (prev?.institutions[id]?.ror !== undefined) inst.ror = prev.institutions[id].ror;
-  const next: HdrState = { datasets, institutions, readAt: new Date().toISOString() };
+  const next: HdrState = { rorRules: ROR_RULES, datasets, institutions, readAt: new Date().toISOString() };
   state = next;
   lastError = null;
   await save(next);

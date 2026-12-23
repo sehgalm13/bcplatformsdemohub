@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { loadSiteAliases } from "@demo-hub/content";
 import { db } from "./db";
 import { readJsonGz, writeJsonGz, RETRY_AFTER_FAILURE_MS } from "./snapshot-io";
-import { rorCandidates } from "./ror";
+import { rorCandidates, retryNoMatches, ROR_RULES } from "./ror";
 import { aliasRorForHolder } from "./rwd-model";
 import { acceptRorForHdhHolder, compactHdh, hdhByRor, hdhHolders, hdhRows, type HdhDataset, type HdhQuery, type HdhRaw, type HdhRow } from "./hdhfr-model";
 import type { RorMatch } from "./site-intel-model";
@@ -27,6 +27,8 @@ const REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
 const UA = "site-intelligence-tool/1.0 (internal research tool)";
 
 interface HdhState {
+  /** The ROR matching rules its "no match" answers were made under (`ROR_RULES`). */
+  rorRules?: number;
   datasets: HdhDataset[];
   ror: Record<string, RorMatch | null>;
   readAt: string;
@@ -47,7 +49,9 @@ let failedAt = 0;
 
 async function fromDatabase(): Promise<HdhState | null> {
   const row = await db.registrySnapshot.findUnique({ where: { source: SOURCE } });
-  return row ? (await readJsonGz<HdhState>(row.data)) : null;
+  const s = row ? await readJsonGz<HdhState>(row.data) : null;
+  if (s && retryNoMatches(s, s.ror)) void matchHolders(s).catch((e) => console.error("French catalogue: ROR matching stopped:", e));
+  return s;
 }
 
 async function save(s: HdhState) {
@@ -122,7 +126,7 @@ async function refresh() {
   const prev = state ?? (await fromDatabase());
   const ror: Record<string, RorMatch | null> = {};
   for (const h of hdhHolders(datasets)) if (prev?.ror[h.id] !== undefined) ror[h.id] = prev.ror[h.id];
-  const next: HdhState = { datasets, ror, readAt: new Date().toISOString() };
+  const next: HdhState = { rorRules: ROR_RULES, datasets, ror, readAt: new Date().toISOString() };
   state = next;
   lastError = null;
   await save(next);

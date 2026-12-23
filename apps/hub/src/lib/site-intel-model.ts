@@ -973,7 +973,7 @@ export interface RorCandidate {
   organization: {
     id: string;
     names: { value: string; types: string[] }[];
-    locations?: { geonames_details?: { name?: string; country_name?: string; lat?: number; lng?: number } }[];
+    locations?: { geonames_details?: { name?: string; country_name?: string; country_code?: string; lat?: number; lng?: number } }[];
     relationships?: { type: string; label: string; id: string }[];
     links?: { type: string; value: string }[];
   };
@@ -1036,6 +1036,76 @@ const countryNorm = (c: string) => {
   const k = normaliseName(c);
   return COUNTRY_ALIASES[k] ?? k;
 };
+
+/** A country name folded for lookup: accents, case, punctuation and a leading or trailing "the" dropped. */
+const countryFold = (c: string) =>
+  c
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/^the /, "")
+    .replace(/ the$/, "");
+/**
+ * Spellings registries, catalogues and ROR use that the English names of `Intl.DisplayNames` do not
+ * give (ISO 3166 style "Korea, Republic of", ROR's GeoNames "The Netherlands" is covered by the fold).
+ */
+const COUNTRY_SPELLINGS: Record<string, string> = {
+  turkey: "TR", "turkey turkiye": "TR", "czech republic": "CZ", "slovak republic": "SK", holland: "NL", "netherlands kingdom of": "NL",
+  "korea republic of": "KR", "republic of korea": "KR", korea: "KR", "korea south": "KR", "korea democratic people s republic of": "KP", "north korea": "KP",
+  "russian federation": "RU", "iran islamic republic of": "IR", "viet nam": "VN", "moldova republic of": "MD", "republic of moldova": "MD",
+  macedonia: "MK", "macedonia the former yugoslav republic of": "MK", "former yugoslav republic of macedonia": "MK", "syrian arab republic": "SY",
+  "lao people s democratic republic": "LA", "tanzania united republic of": "TZ", "bolivia plurinational state of": "BO",
+  "venezuela bolivarian republic of": "VE", "congo the democratic republic of": "CD", "democratic republic of the congo": "CD",
+  "democratic republic of congo": "CD", congo: "CG", "republic of the congo": "CG", "cote d ivoire": "CI", "ivory coast": "CI",
+  "hong kong": "HK", macao: "MO", macau: "MO", "taiwan province of china": "TW", "palestine state of": "PS", palestine: "PS",
+  "palestinian territory occupied": "PS", "palestinian territory": "PS", "united states of america": "US", usa: "US", us: "US",
+  uk: "GB", "great britain": "GB", england: "GB", scotland: "GB", wales: "GB", "northern ireland": "GB", "brunei darussalam": "BN",
+  myanmar: "MM", burma: "MM", "cape verde": "CV", swaziland: "SZ", "micronesia federated states of": "FM", "kyrgyz republic": "KG",
+  "holy see vatican city state": "VA", vatican: "VA", "european union": "EU",
+};
+/** Codes `Intl.DisplayNames` also names that are not current ISO 3166 countries (SU is "Russia", BU "Burma"). */
+const NOT_ISO = new Set("AN BU CS DD DY EU EZ FX HV NH NT QO QU RH SU TP UK UN VD YD YU ZR ZZ".split(" "));
+let COUNTRY_CODES: Map<string, string> | null = null;
+/** The ISO 3166 alpha-2 code of a country name in any of the usual spellings, or "" when not known. */
+export function countryCode(name: string): string {
+  if (!COUNTRY_CODES) {
+    const m = new Map<string, string>();
+    const names = new Intl.DisplayNames(["en"], { type: "region" });
+    for (let a = 65; a <= 90; a++)
+      for (let b = 65; b <= 90; b++) {
+        const code = String.fromCharCode(a, b);
+        if (NOT_ISO.has(code) || (code[0] === "X" && code !== "XK")) continue;
+        try {
+          const n = names.of(code);
+          if (n && n !== code) {
+            if (!m.has(countryFold(n))) m.set(countryFold(n), code);
+            // "Hong Kong SAR China", "Myanmar (Burma)", "Congo - Kinshasa": the part before the qualifier too.
+            const base = countryFold(n.replace(/\s*(\(.*\)|SAR China| - .*)$/, ""));
+            if (base && !m.has(base)) m.set(base, code);
+          }
+        } catch {
+          // Not a region code.
+        }
+      }
+    for (const [k, v] of Object.entries(COUNTRY_SPELLINGS)) m.set(countryFold(k), v);
+    COUNTRY_CODES = m;
+  }
+  const f = countryFold(name);
+  return COUNTRY_CODES.get(f) ?? COUNTRY_CODES.get(countryFold(name.replace(/\s*\(.*?\)\s*/g, " "))) ?? "";
+}
+/**
+ * Two country names, or a name and ROR's ISO code, are the same country: compared by ISO code, so
+ * spellings ("The Netherlands" and "Netherlands", "Russian Federation" and "Russia") never decide;
+ * by folded name only when a code is not known.
+ */
+export function sameCountry(a: string, b: string, bCode?: string): boolean {
+  const ca = countryCode(a);
+  const cb = bCode?.toUpperCase() || countryCode(b);
+  if (ca && cb) return ca === cb;
+  return !!countryFold(a) && (countryFold(a) === countryFold(b) || countryNorm(a) === countryNorm(b));
+}
 /** Same city: equal, or one is the start of the other ("Frankfurt" and "Frankfurt am Main"). */
 export function sameCity(a: string, b: string): boolean {
   const x = cityNorm(a);
@@ -1055,7 +1125,8 @@ const GENERIC = new Set(
     "onkologie oncology oncologia oncologie oncologico haematologie hematology haematology hematologie ematologia pneumologie pneumology pulmonology " +
     "thoraxchirurgie innere internal and und et der des die das dem den am an im in de del della dei di du la le les el los las the of for fuer y e " +
     "i ii iii iv chu chru chr chi chd complejo complexo hospitalario hospitalaria hospitalar ospedaliero ospedaliera universitari universitaris " +
-    "consorci consorcio fundacion fundacio foundation fondazione groupe gruppo grupo group hopitaux praxis gemeinschaftspraxis practice private privat"
+    "consorci consorcio fundacion fundacio foundation fondazione groupe gruppo grupo group hopitaux praxis gemeinschaftspraxis practice private privat " +
+    "medisch medische medizinisch medizinisches medico medica medicale"
   ).split(" "),
 );
 const tokens = (s: string) => normaliseName(s).split(" ").filter((t) => t.length >= 3 || /\d/.test(t));
@@ -1090,7 +1161,7 @@ export function acceptRorMatch(site: { name: string; city: string; country: stri
   if (!c) return null;
   const o = c.organization;
   const loc = o.locations?.[0]?.geonames_details;
-  if (!loc?.country_name || countryNorm(loc.country_name) !== countryNorm(site.country)) return null;
+  if (!loc?.country_name || !sameCountry(site.country, loc.country_name, loc.country_code)) return null;
   const want = distinctiveTokens(site.name, site.city, site.country);
   const pool = o.names.flatMap((n) => tokens(n.value));
   const found = want.filter((t) => tokenIn(t, pool)).length;

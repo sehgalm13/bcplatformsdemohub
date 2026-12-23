@@ -849,3 +849,12 @@ institutions:
       - Vrije Universiteit Medisch Centrum*
       - VU Medical Center*
       - VU University Medical Center*
+  - name: Leiden University Medical Center
+    country: Netherlands
+    city: Leiden
+    ror: 05xvt9f17
+    spellings:
+      - Leiden University Medical Center*
+      - Leiden University Medical Centre*
+      - Leids Universitair Medisch Centrum*
+      - LUMC*

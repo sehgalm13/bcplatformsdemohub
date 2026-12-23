@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { loadSiteAliases } from "@demo-hub/content";
 import { db } from "./db";
 import { readJsonGz, writeJsonGz, RETRY_SMALL_MS } from "./snapshot-io";
-import { rorCandidates } from "./ror";
+import { rorCandidates, retryNoMatches, ROR_RULES } from "./ror";
 import { aliasRorForHolder } from "./rwd-model";
 import { acceptRorForPartner, ehdenByRor, ehdenCountries, ehdenRows, parseEhdenPartners, type EhdenPartner, type EhdenQuery, type EhdenRow } from "./ehden-model";
 import type { RorMatch } from "./site-intel-model";
@@ -25,6 +25,8 @@ const REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
 const UA = "site-intelligence-tool/1.0 (internal research tool)";
 
 interface EhdenState {
+  /** The ROR matching rules its "no match" answers were made under (`ROR_RULES`). */
+  rorRules?: number;
   partners: EhdenPartner[];
   ror: Record<string, RorMatch | null>;
   readAt: string;
@@ -46,7 +48,9 @@ let failedAt = 0;
 
 async function fromDatabase(): Promise<EhdenState | null> {
   const row = await db.registrySnapshot.findUnique({ where: { source: SOURCE } });
-  return row ? (await readJsonGz<EhdenState>(row.data)) : null;
+  const s = row ? await readJsonGz<EhdenState>(row.data) : null;
+  if (s && retryNoMatches(s, s.ror)) void matchPartners(s).catch((e) => console.error("EHDEN: ROR matching stopped:", e));
+  return s;
 }
 
 async function save(s: EhdenState) {
@@ -88,7 +92,7 @@ async function refresh() {
   const prev = state ?? (await fromDatabase());
   const ror: Record<string, RorMatch | null> = {};
   for (const p of partners) if (prev?.ror[p.id] !== undefined) ror[p.id] = prev.ror[p.id];
-  const next: EhdenState = { partners, ror, readAt: new Date().toISOString() };
+  const next: EhdenState = { rorRules: ROR_RULES, partners, ror, readAt: new Date().toISOString() };
   state = next;
   lastError = null;
   await save(next);

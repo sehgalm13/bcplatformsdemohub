@@ -4,7 +4,7 @@ import { loadSiteAliases } from "@demo-hub/content";
 import { db } from "./db";
 import { readJsonGz, writeJsonGz, RETRY_AFTER_FAILURE_MS } from "./snapshot-io";
 import { ernNetworkCodes } from "./ern";
-import { rorCandidates } from "./ror";
+import { rorCandidates, retryNoMatches, ROR_RULES } from "./ror";
 import { aliasRorForHolder } from "./rwd-model";
 import { acceptRorForErdri, compactErdri, erdriByRor, erdriChoices, erdriHolders, erdriRows, type ErdriQuery, type ErdriRegistry, type ErdriRow } from "./erdri-model";
 import type { RorMatch } from "./site-intel-model";
@@ -26,6 +26,8 @@ const REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
 const UA = "site-intelligence-tool/1.0 (internal research tool)";
 
 interface ErdriState {
+  /** The ROR matching rules its "no match" answers were made under (`ROR_RULES`). */
+  rorRules?: number;
   registries: ErdriRegistry[];
   ror: Record<string, RorMatch | null>;
   readAt: string;
@@ -48,7 +50,9 @@ let failedAt = 0;
 
 async function fromDatabase(): Promise<ErdriState | null> {
   const row = await db.registrySnapshot.findUnique({ where: { source: SOURCE } });
-  return row ? (await readJsonGz<ErdriState>(row.data)) : null;
+  const s = row ? await readJsonGz<ErdriState>(row.data) : null;
+  if (s && retryNoMatches(s, s.ror)) void matchHolders(s).catch((e) => console.error("ERDRI: ROR matching stopped:", e));
+  return s;
 }
 
 async function save(s: ErdriState) {
@@ -123,7 +127,7 @@ async function refresh() {
   const prev = state ?? (await fromDatabase());
   const ror: Record<string, RorMatch | null> = {};
   for (const h of erdriHolders(registries)) if (prev?.ror[h.holderId] !== undefined) ror[h.holderId] = prev.ror[h.holderId];
-  const next: ErdriState = { registries, ror, readAt: new Date().toISOString() };
+  const next: ErdriState = { rorRules: ROR_RULES, registries, ror, readAt: new Date().toISOString() };
   state = next;
   lastError = null;
   await save(next);

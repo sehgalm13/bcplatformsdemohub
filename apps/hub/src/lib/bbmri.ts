@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { loadSiteAliases } from "@demo-hub/content";
 import { db } from "./db";
 import { readJsonGz, writeJsonGz, RETRY_AFTER_FAILURE_MS } from "./snapshot-io";
-import { rorCandidates } from "./ror";
+import { rorCandidates, retryNoMatches, ROR_RULES } from "./ror";
 import { aliasRorForHolder } from "./rwd-model";
 import { acceptRorForBiobank, bbmriBiobanks, bbmriByRor, bbmriChoices, bbmriRows, compactBbmri, type BbmriCollection, type BbmriQuery, type BbmriRaw, type BbmriRow } from "./bbmri-model";
 import type { RorMatch } from "./site-intel-model";
@@ -33,6 +33,8 @@ const QUERY = `query($limit: Int, $offset: Int) { Collections(limit: $limit, off
   biobank { id name acronym location url juridical_person collaboration_commercial withdrawn } } }`;
 
 interface BbmriState {
+  /** The ROR matching rules its "no match" answers were made under (`ROR_RULES`). */
+  rorRules?: number;
   collections: BbmriCollection[];
   ror: Record<string, RorMatch | null>;
   readAt: string;
@@ -55,7 +57,9 @@ let failedAt = 0;
 
 async function fromDatabase(): Promise<BbmriState | null> {
   const row = await db.registrySnapshot.findUnique({ where: { source: SOURCE } });
-  return row ? (await readJsonGz<BbmriState>(row.data)) : null;
+  const s = row ? await readJsonGz<BbmriState>(row.data) : null;
+  if (s && retryNoMatches(s, s.ror)) void matchBiobanks(s).catch((e) => console.error("BBMRI-ERIC: ROR matching stopped:", e));
+  return s;
 }
 
 async function save(s: BbmriState) {
@@ -126,7 +130,7 @@ async function refresh() {
   const prev = state ?? (await fromDatabase());
   const ror: Record<string, RorMatch | null> = {};
   for (const b of bbmriBiobanks(collections)) if (prev?.ror[b.id] !== undefined) ror[b.id] = prev.ror[b.id];
-  const next: BbmriState = { collections, ror, readAt: new Date().toISOString() };
+  const next: BbmriState = { rorRules: ROR_RULES, collections, ror, readAt: new Date().toISOString() };
   state = next;
   lastError = null;
   await save(next);

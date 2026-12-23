@@ -31,6 +31,37 @@ export interface RorInfo {
   fixture: boolean;
 }
 
+/**
+ * Version of the ROR matching rules. Raise it when a rule change can turn an earlier "no match" into a
+ * match: stored "no match" answers made under an older version are then asked again (`retryNoMatches`).
+ * 2 (December 2026): countries compared by ISO code; ROR's "The Netherlands" had never equalled
+ * "Netherlands", so no Dutch institution was matched.
+ */
+export const ROR_RULES = 2;
+
+/**
+ * For a stored copy: when its "no match" answers were made under older rules, drops them so they are
+ * asked again, and marks the copy with the current rules. True when anything was dropped.
+ */
+export function retryNoMatches(s: { rorRules?: number }, ror: Record<string, RorMatch | null | undefined> | { ror?: RorMatch | null }[]): boolean {
+  if ((s.rorRules ?? 1) >= ROR_RULES) return false;
+  s.rorRules = ROR_RULES;
+  let n = 0;
+  if (Array.isArray(ror)) {
+    for (const x of ror)
+      if (x.ror === null) {
+        delete x.ror;
+        n++;
+      }
+  } else
+    for (const k of Object.keys(ror))
+      if (ror[k] === null) {
+        delete ror[k];
+        n++;
+      }
+  return n > 0;
+}
+
 const cache = new Map<string, { at: number; match: RorMatch | null }>();
 const recent: number[] = [];
 
