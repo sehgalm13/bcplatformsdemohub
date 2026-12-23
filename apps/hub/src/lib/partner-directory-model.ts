@@ -104,12 +104,28 @@ export interface Directory {
   totals: { direct: number; directCountries: number; networks: number; members: number; hand: number };
   /** Every country named anywhere, for the filter. */
   countries: string[];
+  /** The chosen country as the dropdown spells it ("" for any). */
+  country: string;
   /** Fields of the Unify lists that at least one partner fills (so empty columns are left out). */
   fields: PartnerField[];
 }
 
 const FIELDS: PartnerField[] = ["setting", "dataModel", "dataPeriod", "refresh", "accessRoute"];
 const splitCountries = (c: string) => c.split(/[,;/|]/).map((x) => x.trim()).filter((x) => x && !/^not stated$/i.test(x));
+
+/** One spelling per country: files spell it differently ("GERMANY", "Germany"); a spelling not all in capitals wins, else title case. */
+export function countryNames(spellings: string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const s of spellings) {
+    const k = countryKey(s);
+    if (!k) continue;
+    const had = out.get(k);
+    const caps = (x: string) => x === x.toUpperCase();
+    if (!had || (caps(had) && !caps(s))) out.set(k, s);
+  }
+  for (const [k, v] of out) if (v === v.toUpperCase() && v.length > 3) out.set(k, v.toLowerCase().replace(/(^|[\s-])\p{L}/gu, (x) => x.toUpperCase()));
+  return out;
+}
 
 /** Everything the page shows, filtered by the query. */
 export function buildDirectory(partners: DirectoryPartner[], members: NetworkMember[], q: DirectoryQuery): Directory {
@@ -125,24 +141,27 @@ export function buildDirectory(partners: DirectoryPartner[], members: NetworkMem
       return { ...g, shownMembers, matchedNetwork };
     })
     .filter((g) => (q.country ? g.countries.some((c) => countryKey(c) === countryKey(q.country)) : true) && (g.matchedNetwork || g.shownMembers.length > 0));
-  const countries = new Set<string>();
-  for (const p of partners) splitCountries(p.country).forEach((c) => countries.add(c));
-  for (const m of members) splitCountries(m.country).forEach((c) => countries.add(c));
+  const names = countryNames([...partners.flatMap((p) => splitCountries(p.country)), ...members.flatMap((m) => splitCountries(m.country))]);
   const directCountries = new Set(allDirect.flatMap((p) => splitCountries(p.country).map(countryKey)));
   return {
     direct: q.show === "all" || q.show === "direct" ? allDirect.filter(keep) : [],
     networks: q.show === "all" || q.show === "networks" ? networks : [],
     hand: q.show === "all" || q.show === "hand" ? allHand.filter(keep) : [],
     totals: { direct: allDirect.length, directCountries: directCountries.size, networks: groups.length, members: groups.reduce((n, g) => n + g.members.length, 0), hand: allHand.length },
-    countries: [...countries].sort((a, b) => a.localeCompare(b)),
+    countries: [...names.values()].sort((a, b) => a.localeCompare(b)),
+    country: q.country ? (names.get(countryKey(q.country)) ?? q.country) : "",
     fields: FIELDS.filter((f) => partners.some((p) => p.list && p[f])),
   };
 }
 
 /** Partners per country, most first (direct partners only). */
 export function byCountry(direct: DirectoryPartner[]): { country: string; n: number }[] {
+  const names = countryNames(direct.flatMap((p) => splitCountries(p.country)));
   const m = new Map<string, number>();
-  for (const p of direct) for (const c of splitCountries(p.country).length ? splitCountries(p.country) : ["Not stated"]) m.set(c, (m.get(c) ?? 0) + 1);
+  for (const p of direct) {
+    const cs = splitCountries(p.country).map((c) => names.get(countryKey(c)) ?? c);
+    for (const c of cs.length ? [...new Set(cs)] : ["Not stated"]) m.set(c, (m.get(c) ?? 0) + 1);
+  }
   return [...m].map(([country, n]) => ({ country, n })).sort((a, b) => b.n - a.n || a.country.localeCompare(b.country));
 }
 

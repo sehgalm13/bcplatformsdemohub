@@ -97,3 +97,17 @@ test("directoryHref keeps the search", () => {
   assert.equal(directoryHref(parseDirectoryQuery({})), "/partners");
   assert.equal(directoryHref(parseDirectoryQuery({ q: "lac" }), { show: "direct" }, "/partners/export"), "/partners/export?q=lac&show=direct");
 });
+
+test("countryNames: one spelling per country, capitals only when nothing else", async () => {
+  const { countryNames, buildDirectory } = await import("../src/lib/partner-directory-model");
+  const n = countryNames(["GERMANY", "Germany", "CZECH REPUBLIC", "UK"]);
+  assert.equal(n.size, 3);
+  assert.ok([...n.values()].includes("Germany"));
+  assert.ok([...n.values()].includes("Czech Republic"));
+  assert.ok([...n.values()].includes("UK"));
+  const p = (name: string, country: string) => ({ id: name, name, country, setting: "", dataModel: "", dataPeriod: "", refresh: "", accessRoute: "", notes: "", list: "direct", studies: [] });
+  const d = buildDirectory([p("Exampla Klinik", "GERMANY")], [{ network: "Exampla Net", name: "Exampla Haus", town: "", country: "Germany", kind: "", source: "", readOn: "" }], { q: "", country: "GERMANY", show: "all" });
+  assert.deepEqual(d.countries, ["Germany"]);
+  assert.equal(d.country, "Germany");
+  assert.equal(d.direct.length, 1);
+});

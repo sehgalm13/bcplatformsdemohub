@@ -2,8 +2,9 @@ import Link from "next/link";
 import { PageBand } from "@/components/brand/PageBand";
 import { Flash } from "@/components/feasibility/Flash";
 import { FIELD_LABEL } from "@/lib/partner-import-model";
-import { buildDirectory, byCountry, directoryHref, parseDirectoryQuery, SHOW_LABEL, SHOWS, type DirectoryPartner } from "@/lib/partner-directory-model";
+import { buildDirectory, byCountry, countryNames, directoryHref, parseDirectoryQuery, SHOW_LABEL, SHOWS, type DirectoryPartner } from "@/lib/partner-directory-model";
 import { loadDirectory } from "@/lib/partner-network";
+import { countryKey } from "@/lib/partner-match-model";
 import { currentPresenter, requirePresenter } from "@/lib/session";
 import { PartnerUploads } from "@/components/partners/PartnerUploads";
 
@@ -34,6 +35,8 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
   const filtered = !!(q.q || q.country || q.show !== "all");
   const nothing = !d.totals.direct && !d.totals.networks && !d.totals.hand;
   const countries = byCountry(partners.filter((p) => p.list === "direct"));
+  const spell = countryNames(d.countries);
+  const shown = (c: string) => c.split(/[,;/|]/).map((x) => x.trim()).filter(Boolean).map((x) => spell.get(countryKey(x)) ?? x).join(", ");
 
   const partnerTable = (rows: DirectoryPartner[], testid: string) => (
     <div className="table-scroll">
@@ -56,7 +59,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
               <td>
                 <strong>{p.name}</strong>
               </td>
-              <td>{p.country || <span className="muted">Not stated</span>}</td>
+              <td>{shown(p.country) || <span className="muted">Not stated</span>}</td>
               {d.fields.map((f) => (
                 <td key={f}>{p[f] || <span className="muted">–</span>}</td>
               ))}
@@ -128,14 +131,14 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
             </div>
           </dl>
 
-          <form className="card dp-form" method="get" action="/partners" data-testid="dp-form">
+          <form key={JSON.stringify(q)} className="card dp-form" method="get" action="/partners" data-testid="dp-form">
             <label>
               Name or words
               <input type="search" name="q" defaultValue={q.q} placeholder="e.g. Charité, oncology, OMOP" data-testid="dp-q" />
             </label>
             <label>
               Country
-              <select name="country" defaultValue={q.country} data-testid="dp-country">
+              <select name="country" defaultValue={d.country} data-testid="dp-country">
                 <option value="">Any country</option>
                 {d.countries.map((c) => (
                   <option key={c} value={c}>
