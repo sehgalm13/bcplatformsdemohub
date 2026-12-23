@@ -10,6 +10,12 @@ import { byMapCountry, COUNTRY_POINT_FIX, featureKey, networkOrder, regionOf, re
 
 type View = { k: number; x: number; y: number };
 const STORE = "bc-partner-map-hidden-v1";
+const LAYER_STORE = "bc-partner-map-layers-v1";
+const LAYERS: { kind: MapItem["kind"]; label: string; title: string }[] = [
+  { kind: "direct", label: "Direct partners", title: "Direct data partners" },
+  { kind: "network", label: "Networks", title: "Data networks whose members are not published (one mark per network)" },
+  { kind: "member", label: "Network members", title: "Named members of our data networks" },
+];
 const DIRECT = "var(--bc-color-brand)";
 const DOTS_FROM = 2; // zoom level from which each partner is its own dot
 const PRESETS: { id: Region | "world"; label: string; box: [[number, number], [number, number]] | null }[] = [
@@ -46,6 +52,7 @@ export function PartnerMap({ items }: { items: MapItem[] }) {
   const [pinned, setPinned] = useState<MapItem | null>(null);
   const [hint, setHint] = useState(false);
   const [preset, setPreset] = useState<Region | "world">("world");
+  const [off, setOff] = useState<Set<MapItem["kind"]>>(new Set());
   const anim = useRef<number | null>(null);
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -66,6 +73,8 @@ export function PartnerMap({ items }: { items: MapItem[] }) {
     try {
       const raw = localStorage.getItem(STORE);
       if (raw) setHidden(new Set(JSON.parse(raw) as string[]));
+      const layers = localStorage.getItem(LAYER_STORE);
+      if (layers) setOff(new Set(JSON.parse(layers) as MapItem["kind"][]));
     } catch {
       /* nothing kept yet */
     }
@@ -74,6 +83,9 @@ export function PartnerMap({ items }: { items: MapItem[] }) {
   useEffect(() => {
     if (loaded) localStorage.setItem(STORE, JSON.stringify([...hidden]));
   }, [hidden, loaded]);
+  useEffect(() => {
+    if (loaded) localStorage.setItem(LAYER_STORE, JSON.stringify([...off]));
+  }, [off, loaded]);
 
   const projection = useMemo(() => geoNaturalEarth1().fitExtent([[6, 6], [W - 6, H - 6]], { type: "Sphere" }), [W, H]);
   const path = useMemo(() => geoPath(projection), [projection]);
@@ -110,7 +122,17 @@ export function PartnerMap({ items }: { items: MapItem[] }) {
   }, [lonlats, projection]);
   const inRegion = useCallback((ckey: string) => preset === "world" || (lonlats.has(ckey) && regionOf(lonlats.get(ckey)!) === preset), [preset, lonlats]);
   // A region button shows that region's partners only; the world view shows all of them.
-  const visible = useMemo(() => items.filter((i) => !hidden.has(i.id) && inRegion(i.ckey)), [items, hidden, inRegion]);
+  const shownHere = useMemo(() => items.filter((i) => !hidden.has(i.id) && inRegion(i.ckey)), [items, hidden, inRegion]);
+  // The layer buttons switch a whole kind on or off, on top of the ticks per partner.
+  const visible = useMemo(() => shownHere.filter((i) => !off.has(i.kind)), [shownHere, off]);
+  const layerCount = (k: MapItem["kind"]) => shownHere.filter((i) => i.kind === k && i.ckey && anchors.has(i.ckey)).length;
+  const toggleLayer = (k: MapItem["kind"]) =>
+    setOff((o) => {
+      const n = new Set(o);
+      if (n.has(k)) n.delete(k);
+      else n.add(k);
+      return n;
+    });
   const groups = useMemo(() => byMapCountry(visible), [visible]);
 
   const unplaced = items.filter((i) => !i.ckey || (world && !anchors.has(i.ckey)));
@@ -301,6 +323,22 @@ export function PartnerMap({ items }: { items: MapItem[] }) {
             {PRESETS.map((p) => (
               <button key={p.id} type="button" className={preset === p.id ? "on" : ""} aria-pressed={preset === p.id} onClick={() => goPreset(p.id)} data-testid={`pm-preset-${p.id}`}>
                 {p.label}
+              </button>
+            ))}
+          </div>
+          <div className="pm-layers" role="group" aria-label="Show on the map">
+            {LAYERS.filter((l) => items.some((i) => i.kind === l.kind)).map((l) => (
+              <button
+                key={l.kind}
+                type="button"
+                className={`pm-layer pm-layer-${l.kind}${off.has(l.kind) ? "" : " on"}`}
+                aria-pressed={!off.has(l.kind)}
+                title={l.title}
+                onClick={() => toggleLayer(l.kind)}
+                data-testid={`pm-layer-${l.kind}`}
+              >
+                <i aria-hidden />
+                {l.label} <span>{layerCount(l.kind)}</span>
               </button>
             ))}
           </div>
@@ -513,10 +551,12 @@ export function PartnerMap({ items }: { items: MapItem[] }) {
           <div className="pm-legend">
             {dots ? (
               <>
-                <span>
-                  <i style={{ background: DIRECT }} /> Direct data partner
-                </span>
-                {networks.map((n) => (
+                {!off.has("direct") && (
+                  <span>
+                    <i style={{ background: DIRECT }} /> Direct data partner
+                  </span>
+                )}
+                {networks.filter((n) => visible.some((i) => i.network === n)).map((n) => (
                   <span key={n}>
                     <i style={{ background: SERIES[networks.indexOf(n) % SERIES.length] }} /> {n}
                   </span>
@@ -527,9 +567,11 @@ export function PartnerMap({ items }: { items: MapItem[] }) {
                 <span>
                   <i className="pm-key-bubble" /> Partners in the country
                 </span>
-                <span>
-                  <i className="pm-key-ring" /> Share that are network members
-                </span>
+                {!off.has("member") && (
+                  <span>
+                    <i className="pm-key-ring" /> Share that are network members
+                  </span>
+                )}
               </>
             )}
           </div>

@@ -17,7 +17,7 @@ test("data partners: a country chip sets the country dropdown, one spelling per 
 test("data partners: the map places partners by country and hides the ones unticked", async ({ page }) => {
   await signIn(page, "admin");
   await page.goto("/partners");
-  await page.evaluate(() => localStorage.removeItem("bc-partner-map-hidden-v1"));
+  await page.evaluate(() => (localStorage.removeItem("bc-partner-map-hidden-v1"), localStorage.removeItem("bc-partner-map-layers-v1")));
   await page.setInputFiles('[data-testid="dp-file-direct"]', {
     name: "d.csv",
     mimeType: "text/csv",
@@ -35,6 +35,16 @@ test("data partners: the map places partners by country and hides the ones untic
   await expect(map.locator('[data-testid="pm-bubble"][data-country="United States"], [data-testid="pm-cluster"][data-country="United States"]')).toHaveCount(1);
   await map.getByTestId("pm-preset-world").click();
   await expect(map.getByTestId("pm-count")).toContainText("on the map");
+  const all = await shown();
+  const directs = Number((await map.getByTestId("pm-layer-direct").innerText()).match(/\d+/)![0]);
+  await map.getByTestId("pm-layer-direct").click();
+  await expect(map.getByTestId("pm-layer-direct")).toHaveAttribute("aria-pressed", "false");
+  await expect(map.locator('[data-testid="pm-bubble"][data-country="Finland"]')).toHaveCount(0);
+  expect(await shown()).toBe(all - directs);
+  await page.reload();
+  await expect(map.getByTestId("pm-layer-direct")).toHaveAttribute("aria-pressed", "false");
+  await map.getByTestId("pm-layer-direct").click();
+  await expect(map.getByTestId("pm-count")).toContainText(`${all} on the map`);
   const before = await shown();
   await map.locator('[data-testid="pm-bubble"][data-country="Germany"]').click();
   const dot = (name: string) => map.locator(`[data-testid="pm-dot"][data-name="${name}"]`);

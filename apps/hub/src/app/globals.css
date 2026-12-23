@@ -2979,6 +2979,16 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .pm-presets button { background: transparent; color: var(--bc-color-brand-900); border: 0; border-radius: var(--bc-radius-pill); padding: 5px 14px; font-size: 0.88em; font-weight: 600; box-shadow: none; cursor: pointer; transition: background 0.2s, color 0.2s; }
 .pm-presets button:hover { background: var(--bc-color-brand-100); }
 .pm-presets button.on { background: var(--bc-color-brand); color: #fff; box-shadow: var(--bc-shadow-sm, 0 1px 2px rgba(0,0,0,0.12)); }
+.pm-layers { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.pm-layer { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: var(--bc-radius-pill); border: 1px solid var(--bc-color-brand-100); background: var(--bc-color-surface); color: var(--bc-color-text-muted, #5b6b73); font-size: 0.86em; font-weight: 600; box-shadow: none; cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s; }
+.pm-layer:hover { border-color: var(--bc-color-brand-200); background: var(--bc-color-brand-50); }
+.pm-layer.on { background: var(--bc-color-brand-50); border-color: var(--bc-color-brand-200); color: var(--bc-color-brand-900); }
+.pm-layer span { font-weight: 500; font-variant-numeric: tabular-nums; opacity: 0.75; }
+.pm-layer i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 2px solid var(--bc-color-brand-200); background: transparent; transition: background 0.2s, border-color 0.2s; }
+.pm-layer-direct.on i { background: var(--bc-color-brand); border-color: var(--bc-color-brand); }
+.pm-layer-member.on i { border: 0; width: 12px; height: 12px; background: conic-gradient(var(--bc-chart-series-1) 0 33%, var(--bc-chart-series-2) 0 66%, var(--bc-chart-series-3) 0); }
+.pm-layer-network.on i { border-style: dashed; border-color: var(--bc-color-brand-900); }
+.pm-layer:not(.on) { text-decoration: line-through; text-decoration-color: var(--bc-color-brand-200); }
 .pm-count { font-size: 0.9em; color: var(--bc-color-text-muted, #5b6b73); }
 .pm-count strong { color: var(--bc-color-brand-900); font-size: 1.15em; }
 .pm-canvas { position: relative; border-radius: var(--bc-radius-lg); overflow: hidden; border: 1px solid var(--bc-color-brand-100);
