@@ -27,6 +27,7 @@ const pt = (o: Partial<SiteMapPoint>): SiteMapPoint => ({
   studies: 4,
   recruiting: 0,
   observational: 0,
+  interventional: 0,
   recent: 0,
   papers: null,
   registries: ["ctgov"],
@@ -41,9 +42,11 @@ test("each colour lens puts an institution in one category", () => {
   assert.equal(categoryOf(pt({ partner: "member" }), "partners"), "member");
   assert.equal(categoryOf(pt({}), "partners"), "none");
   assert.equal(categoryOf(pt({ recruiting: 2 }), "recruiting"), "yes");
-  assert.equal(categoryOf(pt({ observational: 2, studies: 4 }), "design"), "mostly");
-  assert.equal(categoryOf(pt({ observational: 1, studies: 4 }), "design"), "some");
-  assert.equal(categoryOf(pt({ observational: 0 }), "design"), "none");
+  assert.equal(categoryOf(pt({ observational: 2, interventional: 0 }), "design"), "observational");
+  assert.equal(categoryOf(pt({ observational: 0, interventional: 3 }), "design"), "interventional");
+  assert.equal(categoryOf(pt({ observational: 1, interventional: 1 }), "design"), "both");
+  // Studies whose type the registry does not give are not counted.
+  assert.equal(categoryOf(pt({ observational: 0, interventional: 0, studies: 2 }), "design"), "unknown");
   assert.equal(categoryOf(pt({ recent: 1 }), "activity"), "recent");
   assert.equal(categoryOf(pt({ registries: ["ctgov", "ctis"] }), "registries"), "multi");
   assert.equal(categoryOf(pt({ registries: ["drks"] }), "registries"), "drks");
@@ -73,7 +76,7 @@ test("counts per category in legend order, and regions", () => {
     categoryCounts([pt({ name: "a", recruiting: 1 })], "recruiting").map((c) => [c.id, c.n]),
     [["yes", 1], ["no", 0]],
   );
-  assert.equal(categoryCounts([], "design").length, 3);
+  assert.equal(categoryCounts([], "design").length, 4);
   assert.equal(pointRegion({ lat: 52, lon: 5 }), "europe");
   assert.equal(pointRegion({ lat: 40, lon: -75 }), "americas");
   assert.equal(pointRegion({ lat: 35, lon: 139 }), "apac");

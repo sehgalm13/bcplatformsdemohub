@@ -848,8 +848,23 @@ export interface SiteTableFilter {
   country: string;
   /** Only institutions with at least one study recruiting there now. */
   recruiting: boolean;
-  /** Only institutions with at least one observational study. */
-  observational: boolean;
+  /** Only institutions whose studies of a known type are of this design ("" for any). */
+  design: StudyDesign | "";
+}
+
+/**
+ * An institution's study design from its studies of a known type: observational only, interventional only, or both.
+ * Studies whose type the registry does not give are not counted; "unknown" when no study has a known type.
+ */
+export type StudyDesign = "observational" | "interventional" | "both";
+export const STUDY_DESIGNS: Record<StudyDesign, string> = {
+  observational: "Observational only",
+  interventional: "Interventional only",
+  both: "Both observational and interventional",
+};
+export function studyDesign(s: { observational: number; interventional: number }): StudyDesign | "unknown" {
+  if (s.observational > 0) return s.interventional > 0 ? "both" : "observational";
+  return s.interventional > 0 ? "interventional" : "unknown";
 }
 
 export function parseSiteTableFilter(sp: Record<string, string | string[] | undefined>): SiteTableFilter {
@@ -857,10 +872,16 @@ export function parseSiteTableFilter(sp: Record<string, string | string[] | unde
     const v = sp[k];
     return ((Array.isArray(v) ? v[0] : v) ?? "").trim();
   };
-  return { find: one("find").slice(0, 80), country: one("country").slice(0, 60), recruiting: one("recruiting") === "1", observational: one("observational") === "1" };
+  const design = one("design");
+  return {
+    find: one("find").slice(0, 80),
+    country: one("country").slice(0, 60),
+    recruiting: one("recruiting") === "1",
+    design: design in STUDY_DESIGNS ? (design as StudyDesign) : "",
+  };
 }
 
-export const tableFilterActive = (f: SiteTableFilter) => !!(f.find || f.country || f.recruiting || f.observational);
+export const tableFilterActive = (f: SiteTableFilter) => !!(f.find || f.country || f.recruiting || f.design);
 
 const foldText = (s: string) =>
   s
@@ -876,7 +897,7 @@ export function filterSites(sites: Site[], f: SiteTableFilter): Site[] {
   return sites.filter((s) => {
     if (f.country && s.country !== f.country) return false;
     if (f.recruiting && s.recruitingHere === 0) return false;
-    if (f.observational && s.observational === 0) return false;
+    if (f.design && studyDesign(s) !== f.design) return false;
     if (words.length) {
       const hay = ` ${foldText([s.name, ...s.variants, s.ror?.name ?? "", s.city].join(" "))} `;
       if (!words.every((w) => hay.includes(` ${w}`))) return false;

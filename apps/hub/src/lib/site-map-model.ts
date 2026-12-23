@@ -6,7 +6,7 @@
  * partner network; partner marks are internal.
  */
 import { regionOf, sunflower, type Region } from "./partner-map-model";
-import type { Site } from "./site-intel-model";
+import { studyDesign, STUDY_DESIGNS, type Site } from "./site-intel-model";
 
 export type { Region };
 
@@ -24,6 +24,7 @@ export interface SiteMapPoint {
   studies: number;
   recruiting: number;
   observational: number;
+  interventional: number;
   recent: number;
   /** Real-world papers (OpenAlex); null when not counted (no ROR match). */
   papers: number | null;
@@ -63,9 +64,10 @@ export const COLOUR_BY: Record<ColourBy, { label: string; cats: { id: string; la
   design: {
     label: "Study design",
     cats: [
-      { id: "mostly", label: "Half or more observational" },
-      { id: "some", label: "Under half observational" },
-      { id: "none", label: "No observational studies", muted: true },
+      { id: "observational", label: STUDY_DESIGNS.observational },
+      { id: "interventional", label: STUDY_DESIGNS.interventional },
+      { id: "both", label: STUDY_DESIGNS.both },
+      { id: "unknown", label: "Study type not given", muted: true },
     ],
   },
   activity: {
@@ -128,7 +130,7 @@ export function categoryOf(p: SiteMapPoint, by: ColourBy): string {
     case "recruiting":
       return p.recruiting > 0 ? "yes" : "no";
     case "design":
-      return p.observational <= 0 ? "none" : p.studies > 0 && p.observational * 2 >= p.studies ? "mostly" : "some";
+      return studyDesign(p);
     case "activity":
       return p.recent > 0 ? "recent" : "older";
     case "registries":
@@ -244,6 +246,7 @@ export function siteMapPoints(sites: Site[], limit: number, extra: (s: Site) => 
       studies: s.studies.length,
       recruiting: s.recruitingHere,
       observational: s.observational,
+      interventional: s.interventional,
       recent: s.recentStarts,
       papers: s.papers ?? null,
       registries: [...s.registries],

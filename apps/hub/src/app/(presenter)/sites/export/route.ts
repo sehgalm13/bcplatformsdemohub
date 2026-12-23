@@ -25,7 +25,7 @@ import { erdriCsv, ErdriQueryError, parseErdriQuery } from "@/lib/erdri-model";
 import { runSiteSearch, siteTopicGroups, siteTopicList, sourceLines } from "@/lib/site-intel";
 import { loadPartnerIndex } from "@/lib/partner-network";
 import { siteMarks } from "@/lib/partner-match-model";
-import { siteTopicsByGroup, filterSites, parseSiteTableFilter, sponsorRows, studyRows, topicMatcher, viewCsv, RWE_TERMS, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "@/lib/site-intel-model";
+import { siteTopicsByGroup, filterSites, STUDY_DESIGNS, parseSiteTableFilter, sponsorRows, studyRows, topicMatcher, viewCsv, RWE_TERMS, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "@/lib/site-intel-model";
 
 export const dynamic = "force-dynamic";
 
@@ -89,7 +89,7 @@ export async function GET(req: Request) {
             tf.find && `name or city "${tf.find}"`,
             tf.country && `country ${tf.country}`,
             tf.recruiting && "recruiting now",
-            tf.observational && "with at least one observational study",
+            tf.design && `study design: ${STUDY_DESIGNS[tf.design].toLowerCase()}`,
           ].filter(Boolean);
           return sitesCsv(rows, {
             ...(idx

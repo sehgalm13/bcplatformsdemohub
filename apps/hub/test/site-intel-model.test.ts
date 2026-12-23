@@ -777,28 +777,36 @@ test("registry numbers in ClinicalTrials.gov's secondary ids merge studies acros
 
 import { filterSites, pageOf, parseSiteTableFilter, tableFilterActive, type Site } from "../src/lib/site-intel-model";
 
-test("the institutions table filters by words, country, recruiting and observational, and pages", () => {
+test("the institutions table filters by words, country, recruiting and study design, and pages", () => {
   const base = { variants: [], registries: [], geo: null, studies: [], interventional: 0, recentStarts: 0, latestStart: "", sponsors: [], industry: 0 } as const;
   const sites: Site[] = [
     { ...base, key: "a", name: "Universitätsklinikum Beispielstadt", city: "Beispielstadt", country: "Germany", observational: 2, recruitingHere: 0, variants: ["Uniklinik Beispielstadt"] },
-    { ...base, key: "b", name: "Hôpital Exemple", city: "Lyon", country: "France", observational: 0, recruitingHere: 3, ror: { id: "https://ror.org/0x", name: "Centre Hospitalier Exemple" } as Site["ror"] },
-    { ...base, key: "c", name: "Klinik Muster", city: "Musterburg", country: "Germany", observational: 1, recruitingHere: 1 },
+    { ...base, key: "b", name: "Hôpital Exemple", city: "Lyon", country: "France", observational: 0, interventional: 2, recruitingHere: 3, ror: { id: "https://ror.org/0x", name: "Centre Hospitalier Exemple" } as Site["ror"] },
+    { ...base, key: "c", name: "Klinik Muster", city: "Musterburg", country: "Germany", observational: 1, interventional: 1, recruitingHere: 1 },
+    { ...base, key: "d", name: "Praxis Ohne Typ", city: "Musterburg", country: "Germany", observational: 0, recruitingHere: 0 },
   ];
   const f = parseSiteTableFilter({ find: "  universitatsklinikum  ", country: "", recruiting: "1" });
   assert.equal(f.find, "universitatsklinikum");
   assert.equal(f.recruiting, true);
   assert.equal(tableFilterActive(parseSiteTableFilter({})), false);
-  const keys = (x: Partial<ReturnType<typeof parseSiteTableFilter>>) => filterSites(sites, { find: "", country: "", recruiting: false, observational: false, ...x }).map((s) => s.key);
-  assert.deepEqual(keys({}), ["a", "b", "c"]);
+  const keys = (x: Partial<ReturnType<typeof parseSiteTableFilter>>) => filterSites(sites, { find: "", country: "", recruiting: false, design: "", ...x }).map((s) => s.key);
+  assert.deepEqual(keys({}), ["a", "b", "c", "d"]);
   // Accents and case folded; every word must start a word somewhere (name, other spellings, ROR name, city).
   assert.deepEqual(keys({ find: "universitatsklinikum" }), ["a"]);
   assert.deepEqual(keys({ find: "uniklinik beisp" }), ["a"]);
   assert.deepEqual(keys({ find: "centre hospitalier" }), ["b"]);
   assert.deepEqual(keys({ find: "lyon" }), ["b"]);
   assert.deepEqual(keys({ find: "spital" }), []);
-  assert.deepEqual(keys({ country: "Germany" }), ["a", "c"]);
+  assert.deepEqual(keys({ country: "Germany" }), ["a", "c", "d"]);
   assert.deepEqual(keys({ recruiting: true }), ["b", "c"]);
-  assert.deepEqual(keys({ observational: true, recruiting: true }), ["c"]);
+  // Study design: observational only, interventional only, or both (studies without a type not counted).
+  assert.deepEqual(keys({ design: "observational" }), ["a"]);
+  assert.deepEqual(keys({ design: "interventional" }), ["b"]);
+  assert.deepEqual(keys({ design: "both" }), ["c"]);
+  assert.deepEqual(keys({ design: "both", recruiting: true }), ["c"]);
+  assert.equal(parseSiteTableFilter({ design: "both" }).design, "both");
+  assert.equal(parseSiteTableFilter({ design: "nonsense", observational: "1" }).design, "");
+  assert.equal(tableFilterActive(parseSiteTableFilter({ design: "interventional" })), true);
   assert.deepEqual(pageOf(1263, 2, 150), { page: 2, pages: 9, from: 150, to: 300 });
   assert.deepEqual(pageOf(1263, 99, 150), { page: 9, pages: 9, from: 1200, to: 1263 });
   assert.deepEqual(pageOf(0, 1, 150), { page: 1, pages: 1, from: 0, to: 0 });

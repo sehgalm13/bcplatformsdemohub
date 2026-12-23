@@ -253,6 +253,19 @@ test("the institutions table finds a name, filters by country and recruiting, ti
   await page.waitForURL(/recruiting=1/);
   for (const n of await rows.locator("td:nth-child(6)").allTextContents()) expect(Number(n)).toBeGreaterThan(0);
   await expect(page.getByTestId("si-only-recruiting")).toBeChecked();
+  // Study design: observational only keeps rows with observational studies; interventional only, rows with none.
+  await page.goto(SEARCH);
+  await expect(page.locator(".pm-loading")).toHaveCount(0);
+  await expect(page.getByTestId("si-design").locator("option")).toHaveText(["Any design", "Observational only", "Interventional only", "Both observational and interventional"]);
+  await page.getByTestId("si-design").selectOption("observational");
+  await page.getByTestId("si-refine-apply").click();
+  await page.waitForURL(/design=observational/);
+  for (const n of await rows.locator("td:nth-child(5)").allTextContents()) expect(Number(n)).toBeGreaterThan(0);
+  await page.getByTestId("si-design").selectOption("interventional");
+  await page.getByTestId("si-refine-apply").click();
+  await page.waitForURL(/design=interventional/);
+  for (const n of await rows.locator("td:nth-child(5)").allTextContents()) expect(Number(n)).toBe(0);
+  await expect(page.getByTestId("si-design")).toHaveValue("interventional");
 });
 
 test("what is ticked is what is searched: defaults ticked, nothing ticked stops the search, empty groups shown with 0", async ({ page }) => {
@@ -1061,9 +1074,10 @@ test("the institutions map: lenses, category buttons, country totals, regions an
   await expect(points).toHaveCount(2);
   await expect(points.first()).toHaveAttribute("data-cat", /yes|no/);
   expect(["yes", "no"]).toContain(firstId);
-  // Study design: all three groups, whatever this search holds, and their counts add up to the two institutions.
+  // Study design: observational only, interventional only, both, type not given; always all four, adding up to the two institutions.
   await map.getByTestId("sm-colour").selectOption("design");
-  await expect(map.locator(".sm-cats .pm-layer")).toHaveCount(3);
+  await expect(map.locator(".sm-cats .pm-layer")).toHaveCount(4);
+  await expect(map.getByTestId("sm-cat-both")).toBeVisible();
   expect((await map.locator(".sm-cats .pm-layer span").allTextContents()).map(Number).reduce((a, b) => a + b, 0)).toBe(2);
   await map.getByTestId("sm-colour").selectOption("recruiting");
 

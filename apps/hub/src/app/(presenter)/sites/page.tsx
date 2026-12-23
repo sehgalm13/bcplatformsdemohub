@@ -38,6 +38,7 @@ import {
   filterSites,
   pageOf,
   parseSiteTableFilter,
+  STUDY_DESIGNS,
   tableFilterActive,
   sponsorRows,
   studyRows,
@@ -78,7 +79,7 @@ const nf = (n: number) => n.toLocaleString("en-GB");
 /** Rows per page of the institutions table. */
 const PAGE = SHOWN;
 /** Query parameters of the institutions table (not the search): kept when the search is edited. */
-const TABLE_KEYS = ["view", "partners", "find", "country", "recruiting", "observational", "sort"];
+const TABLE_KEYS = ["view", "partners", "find", "country", "recruiting", "design", "sort"];
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -633,12 +634,20 @@ function Results({
               ))}
             </select>
           </label>
+          <label title="Studies whose type the registry does not give are not counted.">
+            Study design
+            <select name="design" defaultValue={tf.design} data-testid="si-design">
+              <option value="">Any design</option>
+              {Object.entries(STUDY_DESIGNS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="si-refine-checks">
             <label className="chip">
               <input type="checkbox" name="recruiting" value="1" defaultChecked={tf.recruiting} data-testid="si-only-recruiting" /> Only recruiting now
-            </label>
-            <label className="chip">
-              <input type="checkbox" name="observational" value="1" defaultChecked={tf.observational} data-testid="si-only-observational" /> Only with at least one observational study
             </label>
             {partnerIdx && (
               <label className="chip">
@@ -650,7 +659,7 @@ function Results({
             Apply
           </button>
           {filtering && (
-            <Link href={href({ find: undefined, country: undefined, recruiting: undefined, observational: undefined, partners: undefined })} prefetch={false} data-testid="si-refine-clear">
+            <Link href={href({ find: undefined, country: undefined, recruiting: undefined, design: undefined, partners: undefined })} prefetch={false} data-testid="si-refine-clear">
               Clear
             </Link>
           )}
