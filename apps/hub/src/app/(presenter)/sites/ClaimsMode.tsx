@@ -12,6 +12,7 @@ import {
 } from "@/lib/claims-model";
 import { uploadDate } from "@/lib/ema-rwd";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
+import { choicesWith, isTicked, tickNote } from "@/lib/tick-model";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 
@@ -47,6 +48,8 @@ export async function ClaimsMode({ sp }: { sp: Params }) {
   }
   const f = await searchClaims(q);
   const chosen = new Set(q.countries);
+  // Every value the copy holds (and any chosen one it does not), ticked when searched.
+  const countryChoices = choicesWith(f.countries, chosen);
   const condition = typeof sp.condition === "string" ? sp.condition.trim() : "";
 
   return (
@@ -56,15 +59,15 @@ export async function ClaimsMode({ sp }: { sp: Params }) {
           <input type="hidden" name="mode" value="rwd" />
           <input type="hidden" name="cat" value="claims" />
           {condition && <input type="hidden" name="condition" value={condition} />}
-          <fieldset className="si-countries" data-testid="claims-countries">
+          <fieldset className="si-countries" data-testid="claims-countries" data-need="country">
             <legend>
-              Countries <span className="muted small">({chosen.size ? `${chosen.size} selected` : "none ticked: all"})</span>
+              Countries <span className="muted small">({tickNote(chosen, countryChoices.map((c) => c.v))})</span>
             </legend>
             <CountryPresets />
             <div className="chips">
-              {f.countries.map((c) => (
+              {countryChoices.map((c) => (
                 <label key={c.v} className="chip">
-                  <input type="checkbox" name="countries" value={c.v} defaultChecked={chosen.has(c.v)} /> {c.v} <span className="muted small">({c.n})</span>
+                  <input type="checkbox" name="countries" value={c.v} defaultChecked={isTicked(chosen, c.v)} /> {c.v} <span className="muted small">({c.n})</span>
                 </label>
               ))}
             </div>

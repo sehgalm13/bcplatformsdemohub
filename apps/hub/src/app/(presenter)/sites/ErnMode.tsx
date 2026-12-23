@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ERN_SOURCE_LINE, searchErn } from "@/lib/ern";
 import { ERN_TOOL_URL, ErnQueryError, memberLabel, parseErnQuery, type ErnQuery } from "@/lib/ern-model";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
+import { choicesWith, isTicked, tickNote } from "@/lib/tick-model";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 
@@ -35,6 +36,8 @@ export async function ErnMode({ sp }: { sp: Params }) {
   const f = await searchErn(q);
   const chosen = new Set(q.countries);
   const nets = new Set(q.networks);
+  // Every value the copy holds (and any chosen one it does not), ticked when searched.
+  const countryChoices = choicesWith(f.countries, chosen);
   const area = new Map(f.networks.map((n) => [n.code, n.area]));
   const memberships = f.rows.reduce((s, r) => s + r.shown.length, 0);
   const one = q.hospital ? f.rows[0] : undefined;
@@ -45,14 +48,14 @@ export async function ErnMode({ sp }: { sp: Params }) {
       <form className="si-form" method="get" action="/sites" data-testid="ern-form">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="ern" />
-        <fieldset className="si-types" data-testid="ern-networks">
+        <fieldset className="si-types" data-testid="ern-networks" data-need="network">
           <legend>
-            Networks <span className="muted small">({nets.size ? `${nets.size} selected: a hospital in any of them is shown` : "none ticked: all"})</span>
+            Networks <span className="muted small">({tickNote(nets, f.networks.map((n) => n.code))}: a hospital in any of them is shown)</span>
           </legend>
           <div className="chips">
             {f.networks.map((n) => (
               <label key={n.code} className="chip" title={n.code}>
-                <input type="checkbox" name="networks" value={n.code} defaultChecked={nets.has(n.code)} /> {n.area} <span className="muted small">({n.code}, {n.n})</span>
+                <input type="checkbox" name="networks" value={n.code} defaultChecked={isTicked(nets, n.code)} /> {n.area} <span className="muted small">({n.code}, {n.n})</span>
               </label>
             ))}
           </div>
@@ -67,15 +70,15 @@ export async function ErnMode({ sp }: { sp: Params }) {
             <span className="muted small">(not associated national centres or coordination hubs)</span>
           </label>
         </div>
-        <fieldset className="si-countries" data-testid="ern-countries">
+        <fieldset className="si-countries" data-testid="ern-countries" data-need="country">
           <legend>
-            Countries <span className="muted small">({chosen.size ? `${chosen.size} selected` : "none ticked: all"})</span>
+            Countries <span className="muted small">({tickNote(chosen, countryChoices.map((c) => c.v))})</span>
           </legend>
         <CountryPresets />
           <div className="chips">
-            {f.countries.map((c) => (
+            {countryChoices.map((c) => (
               <label key={c.v} className="chip">
-                <input type="checkbox" name="countries" value={c.v} defaultChecked={chosen.has(c.v)} /> {c.v} <span className="muted small">({c.n})</span>
+                <input type="checkbox" name="countries" value={c.v} defaultChecked={isTicked(chosen, c.v)} /> {c.v} <span className="muted small">({c.n})</span>
               </label>
             ))}
           </div>

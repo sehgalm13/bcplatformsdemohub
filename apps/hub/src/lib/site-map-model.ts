@@ -174,7 +174,8 @@ export function sizeOf(p: SiteMapPoint, by: SizeBy): number {
 export function categoryCounts(points: SiteMapPoint[], by: ColourBy): { id: string; label: string; muted: boolean; n: number }[] {
   const n = new Map<string, number>();
   for (const p of points) n.set(categoryOf(p, by), (n.get(categoryOf(p, by)) ?? 0) + 1);
-  return COLOUR_BY[by].cats.filter((c) => n.get(c.id)).map((c) => ({ id: c.id, label: c.label, muted: !!c.muted, n: n.get(c.id)! }));
+  // Every group, with 0 where no institution falls in it, so the legend is the same from search to search.
+  return COLOUR_BY[by].cats.map((c) => ({ id: c.id, label: c.label, muted: !!c.muted, n: n.get(c.id) ?? 0 }));
 }
 
 /** The map region of a point (Europe, the Americas, Asia-Pacific; "" for the rest), as on the partner map. */

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { EMA_SOURCE_LINE, searchRwd, uploadDate } from "@/lib/ema-rwd";
-import { COUNTRY_GROUPS } from "@/lib/site-intel-model";
+import { ALL_COUNTRIES, COUNTRY_GROUPS } from "@/lib/site-intel-model";
 import { uploadEmaExport } from "./rwd-actions";
 import { HdrukMode } from "./HdrukMode";
 import { EhdenMode } from "./EhdenMode";
@@ -18,6 +18,7 @@ import { EhdenBadge } from "./EhdenBadge";
 import { ehdenPartnersByRor } from "@/lib/ehden";
 import { cdmLabel, emaSourceUrl, parseRwdQuery, RwdQueryError, type RwdQuery, type RwdRow } from "@/lib/rwd-model";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
+import { choicesWith, isTicked, tickNote } from "@/lib/tick-model";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 
@@ -121,6 +122,8 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
   const f = await searchRwd(q ?? parseRwdQuery({}));
   const chosen = new Set(q?.countries ?? []);
   const types = new Set(q?.types ?? []);
+  // Every value the copy holds (and any chosen one it does not), ticked when searched.
+  const typeChoices = choicesWith(f.types.map((t) => ({ v: t.type, n: t.n })), types);
 
   return (
     <>
@@ -165,33 +168,34 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
         </div>
         <div className="si-pair">
           <fieldset className="si-types">
-            <legend>Data captured</legend>
+            <legend>Narrow the list</legend>
             <label className="chip">
-              <input type="checkbox" name="genetic" value="1" defaultChecked={q?.genetic} /> Genetic data
+              <input type="checkbox" name="genetic" value="1" defaultChecked={q?.genetic} /> Only sources capturing genetic data
             </label>
             <label className="chip">
-              <input type="checkbox" name="biomarker" value="1" defaultChecked={q?.biomarker} /> Biomarker data
+              <input type="checkbox" name="biomarker" value="1" defaultChecked={q?.biomarker} /> Only sources capturing biomarker data
             </label>
             <label className="chip">
-              <input type="checkbox" name="darwin" value="1" defaultChecked={q?.darwin} /> DARWIN EU data partners only
+              <input type="checkbox" name="darwin" value="1" defaultChecked={q?.darwin} /> Only DARWIN EU data partners
             </label>
             <label className="chip">
               <input type="checkbox" name="outdated" value="0" defaultChecked={q?.outdated === false} /> Leave out outdated records
             </label>
           </fieldset>
-          <fieldset className="si-types" data-testid="rwd-types">
-            <legend>Data source type</legend>
-            {f.types.slice(0, 12).map((t) => (
-              <label key={t.type} className="chip">
-                <input type="checkbox" name="rtypes" value={t.type} defaultChecked={types.has(t.type)} /> {t.type} <span className="muted small">({t.n})</span>
+          <fieldset className="si-types" data-testid="rwd-types" data-need="data source type">
+            <legend>
+              Data source type <span className="muted small">({tickNote(types, typeChoices.map((t) => t.v))})</span>
+            </legend>
+            {typeChoices.map((t) => (
+              <label key={t.v} className="chip">
+                <input type="checkbox" name="rtypes" value={t.v} defaultChecked={isTicked(types, t.v)} /> {t.v} <span className="muted small">({t.n})</span>
               </label>
             ))}
-            <span className="muted small">None ticked: any.</span>
           </fieldset>
         </div>
-        <fieldset className="si-countries" data-testid="rwd-countries">
+        <fieldset className="si-countries" data-testid="rwd-countries" data-need="country">
           <legend>
-            Countries covered <span className="muted small">({chosen.size ? `${chosen.size} selected` : "none ticked: any"})</span>
+            Countries covered <span className="muted small">({tickNote(chosen, ALL_COUNTRIES)})</span>
           </legend>
         <CountryPresets />
           {COUNTRY_GROUPS.map((g) => (
@@ -200,7 +204,7 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
               <div className="chips">
                 {g.countries.map((c) => (
                   <label key={c} className="chip">
-                    <input type="checkbox" name="countries" value={c} defaultChecked={chosen.has(c)} /> {c}
+                    <input type="checkbox" name="countries" value={c} defaultChecked={isTicked(chosen, c)} /> {c}
                   </label>
                 ))}
               </div>

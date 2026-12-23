@@ -23,10 +23,12 @@ export const COUNTRY_PRESETS: { label: string; countries: string[] }[] = [
  */
 export function CountryPresets() {
   const ref = useRef<HTMLParagraphElement>(null);
-  const pick = (countries: string[] | null) => {
+  // "all" ticks every country box, [] none; the change event lets the search button re-check its tick groups.
+  const pick = (countries: string[] | "all") => {
     const form = ref.current?.closest("form");
     if (!form) return;
-    for (const box of form.querySelectorAll<HTMLInputElement>('input[type=checkbox][name="countries"]')) box.checked = countries ? countries.includes(box.value) : false;
+    for (const box of form.querySelectorAll<HTMLInputElement>('input[type=checkbox][name="countries"]')) box.checked = countries === "all" || countries.includes(box.value);
+    form.dispatchEvent(new Event("change", { bubbles: true }));
   };
   return (
     <p className="small si-presets" ref={ref} data-testid="si-presets">
@@ -39,7 +41,11 @@ export function CountryPresets() {
           {" · "}
         </span>
       ))}
-      <button type="button" className="linklike" onClick={() => pick(null)}>
+      <button type="button" className="linklike" onClick={() => pick("all")} data-testid="si-preset-all">
+        All
+      </button>
+      {" · "}
+      <button type="button" className="linklike" onClick={() => pick([])}>
         Clear
       </button>
       <span className="muted"> (ticks the boxes; nothing runs until you search)</span>

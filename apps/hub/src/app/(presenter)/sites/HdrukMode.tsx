@@ -4,6 +4,7 @@ import { ehdenPartnersByRor } from "@/lib/ehden";
 import { HDR_SOURCE_LINE, searchHdr } from "@/lib/hdruk";
 import { hdrDatasetUrl, hdrPeriod, hdrStandardLabel, HdrQueryError, parseHdrQuery, type HdrQuery, type HdrRow } from "@/lib/hdruk-model";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
+import { choicesWith, isTicked, tickNote } from "@/lib/tick-model";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 
@@ -43,6 +44,10 @@ export async function HdrukMode({ sp, conditions }: { sp: Params; conditions: st
   const chosen = new Set(q?.countries ?? []);
   const types = new Set(q?.types ?? []);
   const access = new Set(q?.access ?? []);
+  // Every value the copy holds (and any chosen one it does not), ticked when searched.
+  const countryChoices = choicesWith(f.choices.countries, chosen);
+  const typeChoices = choicesWith(f.choices.types, types);
+  const accessChoices = choicesWith(f.choices.access, access);
 
   return (
     <>
@@ -82,34 +87,36 @@ export async function HdrukMode({ sp, conditions }: { sp: Params; conditions: st
           </label>
         </div>
         <div className="si-pair">
-          <fieldset className="si-types" data-testid="hdr-types">
-            <legend>Dataset type</legend>
-            {f.choices.types.slice(0, 10).map((t) => (
+          <fieldset className="si-types" data-testid="hdr-types" data-need="dataset type">
+            <legend>
+              Dataset type <span className="muted small">({tickNote(types, typeChoices.map((t) => t.v))})</span>
+            </legend>
+            {typeChoices.map((t) => (
               <label key={t.v} className="chip">
-                <input type="checkbox" name="htypes" value={t.v} defaultChecked={types.has(t.v)} /> {t.v} <span className="muted small">({t.n})</span>
+                <input type="checkbox" name="htypes" value={t.v} defaultChecked={isTicked(types, t.v)} /> {t.v} <span className="muted small">({t.n})</span>
               </label>
             ))}
-            <span className="muted small">None ticked: any.</span>
           </fieldset>
-          <fieldset className="si-types" data-testid="hdr-access">
-            <legend>Access</legend>
-            {f.choices.access.map((t) => (
+          <fieldset className="si-types" data-testid="hdr-access" data-need="access category">
+            <legend>
+              Access <span className="muted small">({tickNote(access, accessChoices.map((t) => t.v))})</span>
+            </legend>
+            {accessChoices.map((t) => (
               <label key={t.v} className="chip">
-                <input type="checkbox" name="access" value={t.v} defaultChecked={access.has(t.v)} /> {t.v} <span className="muted small">({t.n})</span>
+                <input type="checkbox" name="access" value={t.v} defaultChecked={isTicked(access, t.v)} /> {t.v} <span className="muted small">({t.n})</span>
               </label>
             ))}
-            <span className="muted small">None ticked: any.</span>
           </fieldset>
         </div>
-        <fieldset className="si-countries" data-testid="hdr-countries">
+        <fieldset className="si-countries" data-testid="hdr-countries" data-need="country">
           <legend>
-            Countries covered <span className="muted small">({chosen.size ? `${chosen.size} selected` : "none ticked: any"}; datasets that name only a region are always kept)</span>
+            Countries covered <span className="muted small">({tickNote(chosen, countryChoices.map((c) => c.v))}; datasets that name only a region are always kept)</span>
           </legend>
         <CountryPresets />
           <div className="chips">
-            {f.choices.countries.slice(0, 12).map((c) => (
+            {countryChoices.map((c) => (
               <label key={c.v} className="chip">
-                <input type="checkbox" name="countries" value={c.v} defaultChecked={chosen.has(c.v)} /> {c.v} <span className="muted small">({c.n})</span>
+                <input type="checkbox" name="countries" value={c.v} defaultChecked={isTicked(chosen, c.v)} /> {c.v} <span className="muted small">({c.n})</span>
               </label>
             ))}
           </div>

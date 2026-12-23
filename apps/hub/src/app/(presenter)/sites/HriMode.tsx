@@ -7,6 +7,7 @@ import { ErnBadge } from "./ErnBadge";
 import { ehdenPartnersByRor } from "@/lib/ehden";
 import { ernMembersByRor } from "@/lib/ern";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
+import { choicesWith, isTicked, tickNote } from "@/lib/tick-model";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 
@@ -44,6 +45,8 @@ export async function HriMode({ sp, conditions }: { sp: Params; conditions: stri
   const searched = !!q && sp.go === "1";
   const f = await searchHri(q ?? parseHriQuery({}));
   const access = new Set(q?.access ?? []);
+  // Every value the copy holds (and any chosen one it does not), ticked when searched.
+  const accessChoices = choicesWith(f.access, access);
 
   return (
     <>
@@ -75,14 +78,15 @@ export async function HriMode({ sp, conditions }: { sp: Params; conditions: stri
             <input name="minpop" type="number" min={0} step={1} defaultValue={q?.minIndividuals ?? ""} placeholder="e.g. 1000" />
           </label>
         </div>
-        <fieldset className="si-types" data-testid="hri-access">
-          <legend>Access rights (as declared)</legend>
-          {f.access.map((a) => (
+        <fieldset className="si-types" data-testid="hri-access" data-need="access category">
+          <legend>
+            Access rights (as declared) <span className="muted small">({tickNote(access, accessChoices.map((a) => a.v))})</span>
+          </legend>
+          {accessChoices.map((a) => (
             <label key={a.v} className="chip">
-              <input type="checkbox" name="access" value={a.v} defaultChecked={access.has(a.v)} /> {a.v} <span className="muted small">({a.n})</span>
+              <input type="checkbox" name="access" value={a.v} defaultChecked={isTicked(access, a.v)} /> {a.v} <span className="muted small">({a.n})</span>
             </label>
           ))}
-          <span className="muted small">None ticked: any.</span>
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find datasets" hint={"The first search of a source can take a few seconds."} />

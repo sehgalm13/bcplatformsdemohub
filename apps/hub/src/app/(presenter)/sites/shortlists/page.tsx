@@ -103,9 +103,9 @@ export default async function ShortlistsPage({
                     <td>
                       {(Object.keys(SHORTLIST_STATUS) as ShortlistStatus[])
                         .map((k) => [k, l.entries.filter((e) => e.status === k).length] as const)
-                        .filter(([, n]) => n > 0)
                         .map(([k, n]) => (
-                          <span key={k} className={STATUS_CLASS[k]} style={{ marginRight: 4 }}>
+                          // Every status, with 0 where no site has it, so the columns read the same on every row.
+                          <span key={k} className={n === 0 ? "status status-zero" : STATUS_CLASS[k]} style={{ marginRight: 4 }}>
                             {n} {SHORTLIST_STATUS[k].toLowerCase()}
                           </span>
                         ))}

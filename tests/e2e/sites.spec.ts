@@ -237,6 +237,55 @@ test("the institutions table finds a name, filters by country and recruiting, ti
   await expect(page.getByTestId("si-only-recruiting")).toBeChecked();
 });
 
+test("what is ticked is what is searched: defaults ticked, nothing ticked stops the search, empty groups shown with 0", async ({ page }) => {
+  await signIn(page);
+  // A new search: every registry and both study types ticked.
+  await page.goto("/sites");
+  const types = page.getByTestId("si-types");
+  for (const box of await page.getByTestId("si-registries").getByRole("checkbox").all()) await expect(box).toBeChecked();
+  await expect(types.getByLabel("Observational")).toBeChecked();
+  await expect(types.getByLabel("Interventional")).toBeChecked();
+  await expect(page.getByTestId("si-form")).not.toContainText("None ticked");
+  // Nothing ticked in a group: the browser stops the search and says which group needs a tick.
+  await page.locator('input[name="condition"]').fill("lung cancer");
+  await types.getByLabel("Observational").uncheck();
+  await types.getByLabel("Interventional").uncheck();
+  await page.getByTestId("si-submit").click();
+  await expect(page).toHaveURL(/\/sites$/);
+  expect(await types.getByLabel("Observational").evaluate((b: HTMLInputElement) => b.validationMessage)).toBe("Tick at least one study type.");
+  // Ticked again: the search runs; groups with every box ticked are left out of the address (all of them).
+  await types.getByLabel("Observational").check();
+  await types.getByLabel("Interventional").check();
+  await page.getByTestId("si-submit").click();
+  await page.waitForURL(/condition=lung/);
+  expect(page.url()).not.toContain("types=");
+  expect(page.url()).not.toContain("registries=");
+  await expect(page.getByTestId("si-row").first()).toBeVisible();
+  await page.getByTestId("si-searchbox").locator("summary").click();
+  await expect(types.getByLabel("Observational")).toBeChecked();
+  await expect(types.getByLabel("Interventional")).toBeChecked();
+  // One type ticked is sent as it is.
+  await types.getByLabel("Interventional").uncheck();
+  await page.getByTestId("si-submit").click();
+  await page.waitForURL(/types=OBSERVATIONAL/);
+  // A searched country without institutions stays in the table's Country filter, with 0.
+  await page.goto(SEARCH + "&countries=Malta");
+  await expect(page.getByTestId("si-country").locator("option", { hasText: "Malta" })).toHaveText("Malta (0 institutions, 0 studies)");
+  await expect(page.getByTestId("si-country").locator("option", { hasText: "Malta" })).toHaveAttribute("disabled", "");
+  // Real-world data: every country ticked unless the search names some; Clear then search is stopped; All ticks them again.
+  await page.goto("/sites?mode=rwd&cat=all");
+  const ov = page.getByTestId("ov-countries");
+  await expect(ov.getByLabel("France", { exact: true })).toBeChecked();
+  await expect(ov.locator("legend")).toContainText("(all ");
+  await page.getByTestId("si-presets").getByRole("button", { name: "Clear" }).click();
+  await page.getByTestId("si-submit").click();
+  await expect(page).toHaveURL(/cat=all$/);
+  expect(await ov.getByRole("checkbox").first().evaluate((b: HTMLInputElement) => b.validationMessage)).toBe("Tick at least one country.");
+  await page.getByTestId("si-preset-all").click();
+  await expect(ov.getByLabel("Germany", { exact: true })).toBeChecked();
+  expect(await ov.getByRole("checkbox").first().evaluate((b: HTMLInputElement) => b.validationMessage)).toBe("");
+});
+
 test("a topic narrows the search to studies about it; sponsor and study views of the same search", async ({ page }) => {
   await signIn(page);
   await page.goto(`${SEARCH}&topic=egfr`);
@@ -694,6 +743,8 @@ test("All sources overview: one search, each source's own count and link, instit
   await page.goto("/sites?mode=rwd&cat=all");
   await expect(page.getByTestId("ov-intro")).toContainText("Sources searched");
   await page.getByTestId("ov-condition").fill("lung cancer");
+  // Every country starts ticked: clear them, then tick the four.
+  await page.getByTestId("si-presets").getByRole("button", { name: "Clear" }).click();
   for (const c of ["Germany", "France", "United Kingdom", "Netherlands"]) await page.getByTestId("ov-countries").getByLabel(c, { exact: true }).check();
   await page.getByRole("button", { name: "Search all sources" }).click();
   await page.waitForURL(/cat=all.*go=1/);
@@ -933,7 +984,7 @@ test("Site Intelligence marks our direct data partners and network members, filt
   await expect(rows.filter({ hasText: "Beispielstadt" }).locator(".fz-pmark")).toHaveCount(0);
   await expect(page.getByTestId("si-partner-kpi").locator("dt")).toHaveText("2");
   await expect(page.getByTestId("si-partner-note")).toContainText("matched by name and country");
-  await expect(page.getByTestId("si-only-partners").locator("..")).toContainText("Our partners (2)");
+  await expect(page.getByTestId("si-only-partners").locator("..")).toContainText("Only our partners (2)");
 
   await expect(page.locator(".pm-loading")).toHaveCount(0);
   await page.getByTestId("si-only-partners").check();
@@ -967,7 +1018,10 @@ test("the institutions map: lenses, category buttons, country totals, regions an
   await map.getByTestId("sm-colour").selectOption("recruiting");
   await expect(map.locator('[data-testid="sm-cat-yes"], [data-testid="sm-cat-no"]').first()).toBeVisible();
   await expect(map.getByTestId("sm-cat-none")).toHaveCount(0);
-  const cats = map.locator(".sm-cats .pm-layer");
+  // Both groups are always listed; a group with 0 is shown but cannot be switched.
+  await expect(map.locator(".sm-cats .pm-layer")).toHaveCount(2);
+  for (const z of await map.locator(".sm-cats .pm-layer[disabled] span").allTextContents()) expect(z).toBe("0");
+  const cats = map.locator(".sm-cats .pm-layer:not([disabled])");
   const counts = (await cats.locator("span").allTextContents()).map(Number);
   expect(counts.reduce((a, b) => a + b, 0)).toBe(2);
   const first = cats.first();
@@ -979,6 +1033,11 @@ test("the institutions map: lenses, category buttons, country totals, regions an
   await expect(points).toHaveCount(2);
   await expect(points.first()).toHaveAttribute("data-cat", /yes|no/);
   expect(["yes", "no"]).toContain(firstId);
+  // Study design: all three groups, whatever this search holds, and their counts add up to the two institutions.
+  await map.getByTestId("sm-colour").selectOption("design");
+  await expect(map.locator(".sm-cats .pm-layer")).toHaveCount(3);
+  expect((await map.locator(".sm-cats .pm-layer span").allTextContents()).map(Number).reduce((a, b) => a + b, 0)).toBe(2);
+  await map.getByTestId("sm-colour").selectOption("recruiting");
 
   // Size by real-world papers; a dot opens its card with the numbers and a link to the table.
   await map.getByTestId("sm-size").selectOption("papers");

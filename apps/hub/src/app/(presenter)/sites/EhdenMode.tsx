@@ -1,6 +1,7 @@
 import { EHDEN_SOURCE_LINE, searchEhden } from "@/lib/ehden";
 import { EhdenQueryError, parseEhdenQuery, type EhdenQuery } from "@/lib/ehden-model";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
+import { choicesWith, isTicked, tickNote } from "@/lib/tick-model";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 
@@ -33,6 +34,8 @@ export async function EhdenMode({ sp }: { sp: Params }) {
   }
   const f = await searchEhden(q);
   const chosen = new Set(q.countries);
+  // Every value the copy holds (and any chosen one it does not), ticked when searched.
+  const countryChoices = choicesWith(f.countries, chosen);
   const matched = f.rows.filter((r) => r.ror).length;
 
   return (
@@ -47,15 +50,15 @@ export async function EhdenMode({ sp }: { sp: Params }) {
             <input name="q" maxLength={120} defaultValue={q.text} placeholder="e.g. university hospital" />
           </label>
         </div>
-        <fieldset className="si-countries" data-testid="ehden-countries">
+        <fieldset className="si-countries" data-testid="ehden-countries" data-need="country">
           <legend>
-            Countries <span className="muted small">({chosen.size ? `${chosen.size} selected` : "none ticked: all"})</span>
+            Countries <span className="muted small">({tickNote(chosen, countryChoices.map((c) => c.v))})</span>
           </legend>
         <CountryPresets />
           <div className="chips">
-            {f.countries.map((c) => (
+            {countryChoices.map((c) => (
               <label key={c.v} className="chip">
-                <input type="checkbox" name="countries" value={c.v} defaultChecked={chosen.has(c.v)} /> {c.v} <span className="muted small">({c.n})</span>
+                <input type="checkbox" name="countries" value={c.v} defaultChecked={isTicked(chosen, c.v)} /> {c.v} <span className="muted small">({c.n})</span>
               </label>
             ))}
           </div>

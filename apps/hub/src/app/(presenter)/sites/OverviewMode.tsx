@@ -21,10 +21,11 @@ import {
   type OverviewQuery,
   type SourceCard,
 } from "@/lib/rwd-overview-model";
-import { COUNTRY_GROUPS } from "@/lib/site-intel-model";
+import { ALL_COUNTRIES, COUNTRY_GROUPS } from "@/lib/site-intel-model";
 import { ErnBadge } from "./ErnBadge";
 import { EhdenBadge } from "./EhdenBadge";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
+import { isTicked, tickNote } from "@/lib/tick-model";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { TickAll, TickCount } from "@/components/sites/TickAll";
@@ -95,9 +96,9 @@ export async function OverviewMode({ sp, conditions }: { sp: Params; conditions:
             </select>
           </label>
         </div>
-        <fieldset className="si-countries" data-testid="ov-countries">
+        <fieldset className="si-countries" data-testid="ov-countries" data-need="country">
           <legend>
-            Countries <span className="muted small">({chosen.size ? `${chosen.size} selected` : "none ticked: all"})</span>
+            Countries <span className="muted small">({tickNote(chosen, ALL_COUNTRIES)})</span>
           </legend>
         <CountryPresets />
           {COUNTRY_GROUPS.map((g) => (
@@ -106,7 +107,7 @@ export async function OverviewMode({ sp, conditions }: { sp: Params; conditions:
               <div className="chips">
                 {g.countries.map((c) => (
                   <label key={c} className="chip">
-                    <input type="checkbox" name="countries" value={c} defaultChecked={chosen.has(c)} /> {c}
+                    <input type="checkbox" name="countries" value={c} defaultChecked={isTicked(chosen, c)} /> {c}
                   </label>
                 ))}
               </div>
@@ -245,12 +246,16 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
               (Array.isArray(v) ? v : v ? [v] : []).map((x) => <input key={`${k}:${x}`} type="hidden" name={k} value={x} />),
             )}
             <fieldset className="si-types">
-              <legend className="small">With evidence in</legend>
-              {EVIDENCE_SOURCES.filter((src) => o.institutions.some((i) => i.sources.some((x) => x.source === src))).map((src) => (
-                <label key={src} className="chip">
-                  <input type="checkbox" name="src" value={src} defaultChecked={filter.sources.includes(src)} /> {sourceDef(src).short}
-                </label>
-              ))}
+              <legend className="small">Only institutions with evidence in every ticked source</legend>
+              {/* Every source, with the institutions that have evidence in it (0: nothing to require). */}
+              {EVIDENCE_SOURCES.map((src) => {
+                const n = o.institutions.filter((i) => i.sources.some((x) => x.source === src)).length;
+                return (
+                  <label key={src} className={`chip${n === 0 ? " muted" : ""}`}>
+                    <input type="checkbox" name="src" value={src} defaultChecked={filter.sources.includes(src)} disabled={n === 0} /> {sourceDef(src).short} ({nf(n)})
+                  </label>
+                );
+              })}
             </fieldset>
             <label>
               Name or country contains

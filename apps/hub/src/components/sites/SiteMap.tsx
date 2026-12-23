@@ -400,14 +400,16 @@ export function SiteMap({
         {colour !== "none" && (
           <div className="pm-layers sm-cats" role="group" aria-label={`Show by ${COLOUR_BY[colour].label.toLowerCase()}`}>
             {cats.map((c) => {
-              const on = !off.has(`${colour}:${c.id}`);
+              // A group with no institution is shown with 0 and cannot be switched (nothing to show or hide).
+              const on = !off.has(`${colour}:${c.id}`) && c.n > 0;
               return (
                 <button
                   key={c.id}
                   type="button"
-                  className={`pm-layer${on ? " on" : ""}`}
+                  className={`pm-layer${on ? " on" : ""}${c.n === 0 ? " zero" : ""}`}
                   aria-pressed={on}
-                  title={on ? `Hide: ${c.label} (double-click to show only these)` : `Show: ${c.label}`}
+                  disabled={c.n === 0}
+                  title={c.n === 0 ? `${c.label}: none in these results` : on ? `Hide: ${c.label} (double-click to show only these)` : `Show: ${c.label}`}
                   onClick={() => toggleCat(c.id)}
                   onDoubleClick={() => onlyCat(c.id)}
                   data-testid={`sm-cat-${c.id}`}

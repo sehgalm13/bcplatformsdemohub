@@ -3,6 +3,7 @@ import { EMA_STUDIES_SOURCE_LINE, searchEmaStudies } from "@/lib/ema-studies";
 import { emaSourceIdsByName, uploadDate } from "@/lib/ema-rwd";
 import { emaStudyUrl, nameKey, parseStudyQuery, StudyQueryError, studyLeaders, type StudyQuery, type StudyRow } from "@/lib/ema-studies-model";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
+import { choicesWith, isTicked, tickNote } from "@/lib/tick-model";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 
@@ -40,6 +41,8 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
   const searched = !!q && sp.go === "1";
   const f = await searchEmaStudies(q ?? parseStudyQuery({}));
   const chosen = new Set(q?.countries ?? []);
+  // Every value the copy holds (and any chosen one it does not), ticked when searched.
+  const countryChoices = choicesWith(f.countries, chosen);
 
   return (
     <>
@@ -90,15 +93,15 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
             <input type="checkbox" name="desc" value="0" defaultChecked={q?.description === false} /> Leave out studies that mention it only in their description
           </label>
         </fieldset>
-        <fieldset className="si-countries" data-testid="study-countries">
+        <fieldset className="si-countries" data-testid="study-countries" data-need="country">
           <legend>
-            Study countries <span className="muted small">({chosen.size ? `${chosen.size} selected` : "none ticked: any"})</span>
+            Study countries <span className="muted small">({tickNote(chosen, countryChoices.map((c) => c.v))})</span>
           </legend>
         <CountryPresets />
           <div className="chips">
-            {f.countries.slice(0, 30).map((c) => (
+            {countryChoices.map((c) => (
               <label key={c.v} className="chip">
-                <input type="checkbox" name="countries" value={c.v} defaultChecked={chosen.has(c.v)} /> {c.v} <span className="muted small">({c.n})</span>
+                <input type="checkbox" name="countries" value={c.v} defaultChecked={isTicked(chosen, c.v)} /> {c.v} <span className="muted small">({c.n})</span>
               </label>
             ))}
           </div>

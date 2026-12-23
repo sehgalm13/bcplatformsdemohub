@@ -28,6 +28,7 @@ import { PartnerBadges } from "@/components/partners/PartnerBadges";
 import { getContent } from "@/lib/content";
 import { currentPresenter, requirePresenter } from "@/lib/session";
 import {
+  ALL_COUNTRIES,
   COUNTRY_GROUPS,
   ctgovSearchUrl,
   EU27,
@@ -60,6 +61,7 @@ import {
 } from "@/lib/site-intel-model";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { CountryPresets } from "@/components/sites/CountryPresets";
+import { isTicked, tickNote } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { TickAll, TickCount } from "@/components/sites/TickAll";
 
@@ -201,7 +203,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           </select>
         </label>
         <div className="si-pair">
-        <fieldset className="si-types" data-testid="si-registries">
+        <fieldset className="si-types" data-testid="si-registries" data-need="registry">
           <legend>Registries</legend>
           {(Object.keys(REGISTRIES) as (keyof typeof REGISTRIES)[]).map((r) => (
             <label key={r} className="chip">
@@ -209,23 +211,22 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
             </label>
           ))}
           <span className="muted small">
-            None ticked: all. CTIS has EU and EEA trials of medicines only, no observational studies. DRKS is the German register (many observational studies).
+            CTIS has EU and EEA trials of medicines only, no observational studies. DRKS is the German register (many observational studies).
           </span>
         </fieldset>
-        <fieldset className="si-types">
+        <fieldset className="si-types" data-testid="si-types" data-need="study type">
           <legend>Study type</legend>
           <label className="chip">
-            <input type="checkbox" name="types" value="OBSERVATIONAL" defaultChecked={types.has("OBSERVATIONAL")} /> Observational
+            <input type="checkbox" name="types" value="OBSERVATIONAL" defaultChecked={isTicked(types, "OBSERVATIONAL")} /> Observational
           </label>
           <label className="chip">
-            <input type="checkbox" name="types" value="INTERVENTIONAL" defaultChecked={types.has("INTERVENTIONAL")} /> Interventional
+            <input type="checkbox" name="types" value="INTERVENTIONAL" defaultChecked={isTicked(types, "INTERVENTIONAL")} /> Interventional
           </label>
-          <span className="muted small">None ticked: both.</span>
         </fieldset>
         </div>
-        <fieldset className="si-countries" data-testid="si-countries">
+        <fieldset className="si-countries" data-testid="si-countries" data-need="country">
           <legend>
-            Countries <span className="muted small">({chosen.size} selected)</span>
+            Countries <span className="muted small">({tickNote(chosen, ALL_COUNTRIES)})</span>
           </legend>
         <CountryPresets />
           {COUNTRY_GROUPS.map((g) => (
@@ -234,7 +235,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
               <div className="chips">
                 {g.countries.map((c) => (
                   <label key={c} className="chip">
-                    <input type="checkbox" name="countries" value={c} defaultChecked={chosen.has(c)} /> {c}
+                    <input type="checkbox" name="countries" value={c} defaultChecked={isTicked(chosen, c)} /> {c}
                   </label>
                 ))}
               </div>
@@ -363,6 +364,11 @@ function Results({
   const matchAll = topicMatcher(topics);
   const topicLabel = new Map(topics.map((t) => [t.id, t.label]));
   const query = withParams(sp, { page: undefined });
+  // Every searched country is listed, with 0 where it has no named institution.
+  const countryOptions = [
+    ...r.byCountry,
+    ...q.countries.filter((c) => !r.byCountry.some((x) => x.country === c)).map((country) => ({ country, sites: 0, studies: 0, unnamedRecords: 0 })),
+  ];
   const registryCounts = [
     fetched.ctgov && `${nf(fetched.ctgov.studies.length)} ClinicalTrials.gov`,
     fetched.ctis && `${nf(fetched.ctis.studies.length)} CTIS`,
@@ -601,13 +607,13 @@ function Results({
             Find
             <input name="find" type="search" maxLength={80} defaultValue={tf.find} placeholder="hospital name or city" data-testid="si-find" />
           </label>
-          {r.byCountry.length > 1 && (
+          {countryOptions.length > 1 && (
             <label>
               Country
               <select name="country" defaultValue={tf.country} data-testid="si-country">
-                <option value="">All {r.byCountry.length} countries</option>
-                {r.byCountry.map((c) => (
-                  <option key={c.country} value={c.country}>
+                <option value="">All {countryOptions.length} countries</option>
+                {countryOptions.map((c) => (
+                  <option key={c.country} value={c.country} disabled={c.sites === 0}>
                     {c.country} ({nf(c.sites)} {c.sites === 1 ? "institution" : "institutions"}, {nf(c.studies)} {c.studies === 1 ? "study" : "studies"})
                   </option>
                 ))}
@@ -626,14 +632,14 @@ function Results({
           </label>
           <div className="si-refine-checks">
             <label className="chip">
-              <input type="checkbox" name="recruiting" value="1" defaultChecked={tf.recruiting} data-testid="si-only-recruiting" /> Recruiting now
+              <input type="checkbox" name="recruiting" value="1" defaultChecked={tf.recruiting} data-testid="si-only-recruiting" /> Only recruiting now
             </label>
             <label className="chip">
-              <input type="checkbox" name="observational" value="1" defaultChecked={tf.observational} data-testid="si-only-observational" /> Observational experience
+              <input type="checkbox" name="observational" value="1" defaultChecked={tf.observational} data-testid="si-only-observational" /> Only with observational studies
             </label>
             {partnerIdx && (
               <label className="chip">
-                <input type="checkbox" name="partners" value="1" defaultChecked={onlyPartners} data-testid="si-only-partners" /> Our partners ({nf(listed + hinted)})
+                <input type="checkbox" name="partners" value="1" defaultChecked={onlyPartners} data-testid="si-only-partners" /> Only our partners ({nf(listed + hinted)})
               </label>
             )}
           </div>

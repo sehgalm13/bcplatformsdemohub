@@ -71,6 +71,12 @@ test("sizes, counts per category in legend order, and regions", () => {
     { id: "yes", label: "Recruiting now", muted: false, n: 2 },
     { id: "no", label: "Not recruiting now", muted: true, n: 1 },
   ]);
+  // Every group stays in the legend, with 0 where no institution falls in it.
+  assert.deepEqual(
+    categoryCounts([pt({ name: "a", recruiting: 1 })], "recruiting").map((c) => [c.id, c.n]),
+    [["yes", 1], ["no", 0]],
+  );
+  assert.equal(categoryCounts([], "design").length, 3);
   assert.equal(pointRegion({ lat: 52, lon: 5 }), "europe");
   assert.equal(pointRegion({ lat: 40, lon: -75 }), "americas");
   assert.equal(pointRegion({ lat: 35, lon: 139 }), "apac");
