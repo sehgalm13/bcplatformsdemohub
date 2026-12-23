@@ -21,7 +21,7 @@ test("data partners: the map places partners by country and hides the ones untic
   await page.setInputFiles('[data-testid="dp-file-direct"]', {
     name: "d.csv",
     mimeType: "text/csv",
-    buffer: Buffer.from("partner_name,country\nE2E Map Klinik A,GERMANY\nE2E Map Klinik B,GERMANY\nE2E Map Clinic,FINLAND\nE2E Map Nowhere,Atlantis\n"),
+    buffer: Buffer.from("partner_name,country\nE2E Map Klinik A,GERMANY\nE2E Map Klinik B,GERMANY\nE2E Map Clinic,FINLAND\nE2E Map Hospital US,UNITED STATES\nE2E Map Nowhere,Atlantis\n"),
   });
   await page.getByTestId("dp-submit-direct").click();
   await page.waitForURL(/\/partners\?/);
@@ -29,6 +29,12 @@ test("data partners: the map places partners by country and hides the ones untic
   const shown = async () => Number((await map.getByTestId("pm-count").innerText()).match(/\d+/)![0]);
   await expect(map.locator('[data-testid="pm-bubble"][data-country="Finland"]')).toHaveCount(1);
   await expect(map).toContainText("1 without a recognised country");
+  await map.getByTestId("pm-preset-americas").click();
+  await expect(map.getByTestId("pm-count")).toContainText("in the Americas");
+  await expect(map.locator('[data-testid="pm-bubble"][data-country="Germany"], [data-testid="pm-cluster"][data-country="Germany"]')).toHaveCount(0);
+  await expect(map.locator('[data-testid="pm-bubble"][data-country="United States"], [data-testid="pm-cluster"][data-country="United States"]')).toHaveCount(1);
+  await map.getByTestId("pm-preset-world").click();
+  await expect(map.getByTestId("pm-count")).toContainText("on the map");
   const before = await shown();
   await map.locator('[data-testid="pm-bubble"][data-country="Germany"]').click();
   const dot = (name: string) => map.locator(`[data-testid="pm-dot"][data-name="${name}"]`);

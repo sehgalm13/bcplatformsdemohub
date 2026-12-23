@@ -47,3 +47,16 @@ test("relax: overlapping circles move apart, a lone one stays", async () => {
   assert.ok(Math.hypot(out[0][0] - out[1][0], out[0][1] - out[1][1]) >= 21.5);
   assert.deepEqual(out[2].map(Math.round), [400, 400]);
 });
+
+test("regionOf: the region buttons' regions from a country's centre", async () => {
+  const { regionOf } = await import("../src/lib/partner-map-model");
+  assert.equal(regionOf([-98, 39]), "americas"); // United States
+  assert.equal(regionOf([-53, -10]), "americas"); // Brazil
+  assert.equal(regionOf([10, 51]), "europe"); // Germany
+  assert.equal(regionOf([-8, 39.5]), "europe"); // Portugal
+  assert.equal(regionOf([43.5, 42]), "europe"); // Georgia
+  assert.equal(regionOf([138, 37]), "apac"); // Japan
+  assert.equal(regionOf([134, -25]), "apac"); // Australia
+  assert.equal(regionOf([79, 22]), "apac"); // India
+  assert.equal(regionOf([35, 31]), ""); // Israel: world view only
+});

@@ -6,18 +6,19 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import { SERIES, TableView, TipRow, useTooltip, useWidth } from "@/components/charts/common";
-import { byMapCountry, COUNTRY_POINT_FIX, featureKey, networkOrder, relax, sunflower, type MapItem } from "@/lib/partner-map-model";
+import { byMapCountry, COUNTRY_POINT_FIX, featureKey, networkOrder, regionOf, relax, sunflower, type MapItem, type Region } from "@/lib/partner-map-model";
 
 type View = { k: number; x: number; y: number };
 const STORE = "bc-partner-map-hidden-v1";
 const DIRECT = "var(--bc-color-brand)";
 const DOTS_FROM = 2; // zoom level from which each partner is its own dot
-const PRESETS: { id: string; label: string; box: [[number, number], [number, number]] | null }[] = [
+const PRESETS: { id: Region | "world"; label: string; box: [[number, number], [number, number]] | null }[] = [
   { id: "world", label: "World", box: null },
   { id: "europe", label: "Europe", box: [[-11, 35], [32, 70]] },
   { id: "americas", label: "Americas", box: [[-128, -40], [-32, 58]] },
   { id: "apac", label: "Asia-Pacific", box: [[66, -44], [178, 48]] },
 ];
+const REGION_NAME: Record<string, string> = { europe: "in Europe", americas: "in the Americas", apac: "in Asia-Pacific" };
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const clampK = (k: number) => Math.min(48, Math.max(1, k));
 
@@ -44,7 +45,7 @@ export function PartnerMap({ items }: { items: MapItem[] }) {
   const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 });
   const [pinned, setPinned] = useState<MapItem | null>(null);
   const [hint, setHint] = useState(false);
-  const [preset, setPreset] = useState("world");
+  const [preset, setPreset] = useState<Region | "world">("world");
   const anim = useRef<number | null>(null);
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -88,20 +89,29 @@ export function PartnerMap({ items }: { items: MapItem[] }) {
 
   const networks = useMemo(() => networkOrder(items), [items]);
   const colorOf = useCallback((it: MapItem) => (it.kind === "direct" ? DIRECT : SERIES[Math.max(0, networks.indexOf(it.network)) % SERIES.length]), [networks]);
-  const visible = useMemo(() => items.filter((i) => !hidden.has(i.id)), [items, hidden]);
-  const groups = useMemo(() => byMapCountry(visible), [visible]);
-
-  /** Each country's anchor in base (unzoomed) screen coordinates. */
-  const anchors = useMemo(() => {
+  /** Each country's centre (lon, lat): its largest land area, or a fixed point for very small countries. */
+  const lonlats = useMemo(() => {
     const out = new Map<string, [number, number]>();
     for (const ckey of new Set(items.map((i) => i.ckey).filter(Boolean))) {
       const c = countries.get(ckey);
-      const lonlat = COUNTRY_POINT_FIX[ckey] ?? (c ? geoCentroid(c.main) : null);
-      const p = lonlat ? projection(lonlat as [number, number]) : null;
+      const lonlat = COUNTRY_POINT_FIX[ckey] ?? (c ? (geoCentroid(c.main) as [number, number]) : null);
+      if (lonlat) out.set(ckey, lonlat);
+    }
+    return out;
+  }, [items, countries]);
+  /** Each country's anchor in base (unzoomed) screen coordinates. */
+  const anchors = useMemo(() => {
+    const out = new Map<string, [number, number]>();
+    for (const [ckey, lonlat] of lonlats) {
+      const p = projection(lonlat);
       if (p) out.set(ckey, p as [number, number]);
     }
     return out;
-  }, [items, countries, projection]);
+  }, [lonlats, projection]);
+  const inRegion = useCallback((ckey: string) => preset === "world" || (lonlats.has(ckey) && regionOf(lonlats.get(ckey)!) === preset), [preset, lonlats]);
+  // A region button shows that region's partners only; the world view shows all of them.
+  const visible = useMemo(() => items.filter((i) => !hidden.has(i.id) && inRegion(i.ckey)), [items, hidden, inRegion]);
+  const groups = useMemo(() => byMapCountry(visible), [visible]);
 
   const unplaced = items.filter((i) => !i.ckey || (world && !anchors.has(i.ckey)));
   const maxCount = Math.max(1, ...[...groups.values()].map((g) => g.length));
@@ -137,7 +147,7 @@ export function PartnerMap({ items }: { items: MapItem[] }) {
     [W, H],
   );
 
-  const goPreset = (id: string) => {
+  const goPreset = (id: Region | "world") => {
     setPreset(id);
     setPinned(null);
     const p = PRESETS.find((x) => x.id === id)!;
@@ -150,7 +160,7 @@ export function PartnerMap({ items }: { items: MapItem[] }) {
 
   const goCountry = useCallback(
     (ckey: string) => {
-      setPreset("");
+      if (!inRegion(ckey)) setPreset("world");
       const c = countries.get(ckey);
       const a = anchors.get(ckey);
       if (c && !COUNTRY_POINT_FIX[ckey]) {
@@ -158,14 +168,13 @@ export function PartnerMap({ items }: { items: MapItem[] }) {
         animateTo(fitBox([[x0, y0], [x1, y1]], 14));
       } else if (a) animateTo(fitBox([[a[0] - 8, a[1] - 6], [a[0] + 8, a[1] + 6]], 18));
     },
-    [countries, anchors, path, animateTo, fitBox],
+    [countries, anchors, path, animateTo, fitBox, inRegion],
   );
 
   const zoomBy = (f: number, at?: [number, number]) => {
     const v = viewRef.current;
     const [mx, my] = at ?? [W / 2, H / 2];
     const k = clampK(v.k * f);
-    setPreset("");
     animateTo({ k, x: mx - ((mx - v.x) * k) / v.k, y: my - ((my - v.y) * k) / v.k });
   };
 
@@ -188,7 +197,6 @@ export function PartnerMap({ items }: { items: MapItem[] }) {
       const my = ((e.clientY - r.top) / r.height) * H;
       const v = viewRef.current;
       const k = clampK(v.k * Math.exp(-e.deltaY * 0.004));
-      setPreset("");
       setView({ k, x: mx - ((mx - v.x) * k) / v.k, y: my - ((my - v.y) * k) / v.k });
     };
     el.addEventListener("wheel", onWheel, { passive: false });
@@ -212,7 +220,6 @@ export function PartnerMap({ items }: { items: MapItem[] }) {
       if (!d.moved && Math.hypot(dx, dy) < 4) return;
       if (!d.moved && anim.current) cancelAnimationFrame(anim.current);
       d.moved = true;
-      setPreset("");
       setView({ k: d.v.k, x: d.v.x + dx, y: d.v.y + dy });
     };
     const up = () => {
@@ -298,7 +305,7 @@ export function PartnerMap({ items }: { items: MapItem[] }) {
             ))}
           </div>
           <span className="pm-count" data-testid="pm-count">
-            <strong>{nVisible}</strong> on the map
+            <strong>{nVisible}</strong> {REGION_NAME[preset] ?? "on the map"}
           </span>
         </div>
         <div className="pm-canvas" ref={tip.ref}>

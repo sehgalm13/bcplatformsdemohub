@@ -134,3 +134,15 @@ export function relax(circles: { x: number; y: number; r: number }[], gap = 3, r
   }
   return p;
 }
+
+export type Region = "europe" | "americas" | "apac";
+/**
+ * The region a country belongs to on the map's region buttons, from its centre (lon, lat). "" for the rest (the Middle
+ * East and Africa, Russia), which only the world view shows.
+ */
+export function regionOf([lon, lat]: [number, number]): Region | "" {
+  if (lon < -25) return "americas";
+  if (lon <= 45 && lat >= 34) return "europe";
+  if (lon >= 60 && lat <= 55) return "apac";
+  return "";
+}
