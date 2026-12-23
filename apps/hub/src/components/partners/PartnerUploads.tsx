@@ -43,14 +43,21 @@ const WHAT: Record<PartnerList | "members", { title: string; from: React.ReactNo
  * The three files the hub's partner information comes from, uploaded here and nowhere else. The Feasibility module
  * (partner picker, partner marks in the public search) reads only what was uploaded here.
  */
-export function PartnerUploads({ meta, members, isAdmin }: { meta: Record<PartnerList, NetworkMeta | null>; members: MembersMeta | null; isAdmin: boolean }) {
+export function PartnerUploads({ meta, members, isAdmin, now }: { meta: Record<PartnerList, NetworkMeta | null>; members: MembersMeta | null; isAdmin: boolean; now: Record<PartnerList, number> }) {
   const status = (k: PartnerList | "members") => {
     if (k === "members")
       return members
         ? `${members.members - members.unnamed} named members of ${members.networks.length} networks · uploaded ${day(members.at)} by ${members.by} (${members.file})`
         : null;
     const m = meta[k];
-    return m ? `${m.partners} in the list · uploaded ${day(m.at)} by ${m.by} (${m.file})` : null;
+    if (!m) return null;
+    // A name in both exports belongs to the list uploaded last, so a list can now hold fewer than its file's rows.
+    const other = k === "direct" ? "network" : "direct";
+    const gone = m.partners - now[k];
+    const o = meta[other];
+    const tookThem = gone > 0 && !!o && o.at > m.at && o.moved === gone;
+    const why = gone > 0 ? (tookThem ? ` (the file had ${m.partners} rows; ${gone} ${gone === 1 ? "is" : "are"} also in the ${other === "network" ? "data networks" : "direct data partners"} file, uploaded later, and count there)` : ` (the file had ${m.partners} rows)`) : "";
+    return `${now[k]} in the list${why} · uploaded ${day(m.at)} by ${m.by} (${m.file})`;
   };
   const missing = [...PARTNER_LISTS, "members" as const].filter((k) => !status(k));
   return (

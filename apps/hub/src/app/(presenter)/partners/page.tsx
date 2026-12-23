@@ -104,7 +104,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
       </PageBand>
       {error && <Flash kind="error">{error}</Flash>}
       {msg && <Flash kind="ok">{msg}</Flash>}
-      <PartnerUploads meta={meta} members={membersMeta} isAdmin={isAdmin} />
+      <PartnerUploads meta={meta} members={membersMeta} isAdmin={isAdmin} now={{ direct: partners.filter((p) => p.list === "direct").length, network: partners.filter((p) => p.list === "network").length }} />
 
       {nothing ? (
         <section className="card" data-testid="dp-empty">
