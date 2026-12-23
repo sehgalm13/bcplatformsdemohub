@@ -380,8 +380,7 @@ function RwdResults({ q, sp, f, ehden, usage }: { q: RwdQuery; sp: Params; f: Aw
       <section className="card" aria-labelledby="rwd-tab-h">
         <h2 id="rwd-tab-h">Data sources</h2>
         <p className="small muted">
-          Sources that name the condition come first, then by population size. Population sizes, coverage and data models are as the data holders declared
-          them to EMA; &quot;≥&quot; marks a source that declared sizes by age group only (the largest group is shown, so the total is at least that). &quot;Outdated&quot; is EMA&apos;s flag for a record its holder has not reviewed in the last twelve months.
+          Sources that name the condition come first, then by population size. &quot;≥&quot; marks a source that declared sizes by age group only (the largest group is shown, so the total is at least that). &quot;Outdated&quot; is EMA&apos;s flag for a record its holder has not reviewed in the last twelve months.
           {f.rows.length > SHOWN ? ` The first ${SHOWN} are shown; the CSV has all ${nf(f.rows.length)}.` : ""}
         </p>
         <div className="table-scroll">

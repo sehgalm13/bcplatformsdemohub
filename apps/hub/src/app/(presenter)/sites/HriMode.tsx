@@ -187,8 +187,7 @@ function HriResults({ q, sp, f, ehden, ern }: { q: HriQuery; sp: Params; f: Fetc
       <section className="card" aria-labelledby="hri-tab-h">
         <h2 id="hri-tab-h">Datasets</h2>
         <p className="small muted">
-          Named datasets first, then those that mention the condition only in their description; then by number of individuals. Figures are as the data holders
-          declared them.
+          Named datasets first, then those that mention the condition only in their description; then by number of individuals.
           {f.rows.length > SHOWN ? ` First ${SHOWN} of ${nf(f.rows.length)} shown; the CSV has all.` : ""}
         </p>
         <div className="table-scroll">

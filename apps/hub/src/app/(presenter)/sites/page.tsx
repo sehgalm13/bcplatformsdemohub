@@ -91,17 +91,12 @@ function withParams(base: Params, change: Params): string {
   return p.toString();
 }
 
-/** The title bar's text and its action, the same on every Site Intelligence search page. */
+/** The title bar's text, the same on every Site Intelligence search page (Shortlists are in the sidebar). */
 const INTRO = (
   <p>
     Candidate sites and data holders for an RWE study, from public trial registries and real-world data catalogues. Real public data: not synthetic, not
     the BC Platforms partner network. Internal use only: keep it off slides and account pages.
   </p>
-);
-const SHORTLISTS = (
-  <Link className="btn" href="/sites/shortlists" data-testid="si-shortlists-link">
-    Shortlists
-  </Link>
 );
 
 export default async function SiteIntelligencePage({ searchParams }: { searchParams: Promise<Params> }) {
@@ -110,7 +105,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   const conditions = getContent().synthetic.indications.map((i) => i.name);
   if (sp.mode === "rwd")
     return (
-      <SiShell sp={sp} mode="rwd" cat={rwdCat(sp)} title="Site Intelligence" intro={INTRO} actions={SHORTLISTS} testid="si-band">
+      <SiShell sp={sp} mode="rwd" cat={rwdCat(sp)} title="Site Intelligence" intro={INTRO} testid="si-band">
         <RwdMode sp={sp} conditions={conditions} isAdmin={!!(await currentPresenter())?.isAdmin} />
       </SiShell>
     );
@@ -157,7 +152,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   const cond = q?.condition ?? (typeof sp.condition === "string" ? sp.condition : "");
 
   return (
-    <SiShell sp={sp} mode="registries" title="Site Intelligence" intro={INTRO} actions={SHORTLISTS} testid="si-band">
+    <SiShell sp={sp} mode="registries" title="Site Intelligence" intro={INTRO} testid="si-band">
 
       <SearchBox open={!q || !!error} summary={searchSummary(cond, [...chosen], [regs.size < 4 ? [...regs].map((r) => REGISTRIES[r as keyof typeof REGISTRIES]?.short ?? r).join(", ") : ""])}>
       <form className="si-form" method="get" action="/sites" data-testid="si-form" key={withParams(sp, {})}>
@@ -251,7 +246,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
             <input key={k} type="hidden" name={k} value={sp[k] as string} />
           ))}
           <SubmitButton label="Find sites" hint={"Reading the registries; large searches can take up to a minute."} />
-          <span className="muted small">Reads the registries live (results are kept for 12 hours). Large searches can take up to a minute.</span>
+          <span className="muted small">Results are kept for 12 hours.</span>
         </div>
       </form>
       </SearchBox>
@@ -408,45 +403,18 @@ function Results({
           </div>
           <div>
             <dt>{nf(sorted.filter((s) => s.recruitingHere > 0).length)}</dt>
-            <dd>
-              recruiting now ·{" "}
-              <Link href={href({ recruiting: tf.recruiting ? undefined : "1" })} prefetch={false} data-testid="si-recruiting-kpi">
-                {tf.recruiting ? "show all" : "show only these"}
-              </Link>
-            </dd>
+            <dd>recruiting now</dd>
           </div>
           {partnerIdx && (
             <div data-testid="si-partner-kpi">
               <dt>{nf(listed)}</dt>
               <dd>
-                on our partner lists ·{" "}
-                <Link href={href({ partners: onlyPartners ? undefined : "1" })} prefetch={false}>
-                  {onlyPartners ? "show all" : "show only these"}
-                </Link>
+                on our partner lists
+                {hinted > 0 && <span className="muted si-kpi-sub">and {nf(hinted)} with a network&apos;s name in theirs (a hint)</span>}
               </dd>
             </div>
           )}
-          <div>
-            <dt data-testid="si-unnamed-count">{nf(r.unnamedRecords)}</dt>
-            <dd>site records without an institution name</dd>
-          </div>
         </dl>
-        {r.byCountry.length > 1 && (
-          <p className="small si-country-line" data-testid="si-by-country">
-            <span className="strong">By country:</span>{" "}
-            {r.byCountry.map((c, k) => (
-              <span key={c.country}>
-                {k > 0 && " · "}
-                <Link href={href({ country: tf.country === c.country ? undefined : c.country, view: undefined })} prefetch={false} aria-current={tf.country === c.country ? "true" : undefined}>
-                  {c.country}
-                </Link>{" "}
-                <span className="muted">
-                  {nf(c.sites)} institutions, {nf(c.studies)} studies{c.unnamedRecords ? `, ${nf(c.unnamedRecords)} unnamed records` : ""}
-                </span>
-              </span>
-            ))}
-          </p>
-        )}
         {fetched.ctgov?.capped && (
           <p className="issue-warning small" data-testid="si-capped">
             ClinicalTrials.gov: only the first {nf(STUDY_CAP)} of {nf(fetched.ctgov.total)} studies were read. Narrow the search (countries, study type, status or start
@@ -477,13 +445,13 @@ function Results({
         )}
         <div className="si-toolbar">
           <a className="btn secondary" href={`/sites/export?${query}`} data-testid="si-csv">
-            Download CSV ({nf(filtering ? sites.length : r.sites.length)} {filtering ? "institutions shown" : "institutions"})
-          </a>
-          <a className="btn secondary" href={`/sites/export?${withParams(sp, { view: "sponsors", page: undefined })}`} data-testid="si-csv-sponsors">
-            Sponsors CSV
-          </a>
-          <a className="btn secondary" href={`/sites/export?${withParams(sp, { view: "studies", page: undefined })}`} data-testid="si-csv-studies">
-            Studies CSV
+            Download CSV (
+            {view === "sponsors"
+              ? `${nf(sponsorList.length)} sponsors`
+              : view === "studies"
+                ? `${nf(studyList.length)} studies`
+                : `${nf(filtering ? sites.length : r.sites.length)} ${filtering ? "institutions shown" : "institutions"}`}
+            )
           </a>
           <Link className="btn secondary" href={href({ refresh: "1" })} prefetch={false} title="Results are kept for 12 hours; this reads the registries again.">
             Read again now
@@ -508,8 +476,7 @@ function Results({
               Institutions matched to ROR, the Research Organization Registry: {nf(ror.matched)} of the {nf(ror.checked)} looked up (those with the most studies, and
               those the alias list names)
               {ror.combined > 0 ? `; ${nf(ror.combined)} ${ror.combined === 1 ? "row" : "rows"} combined because ${ror.combined === 1 ? "it is" : "they are"} the same organisation as another` : ""}
-              {ror.missing > 0 ? `; ${nf(ror.missing)} not looked up this time (grouped by spelling only)` : ""}. A match needs the same city (or a place within
-              25 km) and the same identifying words.
+              {ror.missing > 0 ? `; ${nf(ror.missing)} not looked up this time (grouped by spelling only)` : ""}.
             </p>
           )}
           {r.aliased && (
@@ -529,6 +496,13 @@ function Results({
               <strong>Real-world papers</strong> ({papers.from}–{papers.to}): papers in OpenAlex with &quot;{q.condition}&quot; and one of {RWE_TERMS.join(", ")} in the
               title or abstract, with an author at the institution (OpenAlex links authors to ROR organisations, sub-units included). Counted for the{" "}
               {nf(papers.counted)} rows matched to ROR; &quot;–&quot; where there is no match. Each count opens its papers. Publication experience, not patient numbers.
+            </p>
+          )}
+          {partnerIdx && (
+            <p className="small" data-testid="si-partner-note">
+              <strong>Our partners</strong> (internal): rows are matched by name and country (network members also by town) with the{" "}
+              <Link href="/partners">Data partners</Link> lists; a partner spelled differently in the registries is not marked. A dashed mark means only that a
+              network&apos;s name is part of the institution&apos;s name.
             </p>
           )}
           <p className="small">
@@ -555,9 +529,9 @@ function Results({
       <nav className="si-views no-print" aria-label="Views" data-testid="si-views">
         {(
           [
-            ["institutions", `Institutions (${nf(r.sites.length)})`],
-            ["sponsors", `Sponsors (${nf(sponsorList.length)})`],
-            ["studies", `Studies (${nf(studyList.length)})`],
+            ["institutions", "Institutions"],
+            ["sponsors", "Sponsors"],
+            ["studies", "Studies"],
           ] as const
         ).map(([v, label]) => (
           <Link key={v} href={href({ view: v === "institutions" ? undefined : v })} aria-current={view === v ? "page" : undefined} prefetch={false}>
@@ -574,12 +548,10 @@ function Results({
             <summary>
               <h2 id="si-map-h" className="si-inline-h">
                 {sites.length > MAP_TOP ? `Map of the first ${nf(MAP_TOP)} institutions` : "Map of the institutions"}{filtering ? " shown" : ""}
-              </h2>{" "}
-              <span className="si-source">Real data · not the partner network</span>
+              </h2>
             </summary>
             <p className="chart-sub">
-              The institutions of the table below{sites.length > MAP_TOP ? ", in its order" : ""}. Colour and size them by what matters for the study; pick a region, zoom, or show
-              country totals.
+              The institutions of the table below{sites.length > MAP_TOP ? ", in its order" : ""}: its filters apply here too, and it lists them all.
             </p>
             {(() => {
               const m = siteMapPoints(sites, MAP_TOP, (s) => {
@@ -615,10 +587,8 @@ function Results({
       <section className="card" aria-labelledby="si-sites-h">
         <div className="chart-head">
           <h2 id="si-sites-h">
-            Institutions{" "}
-            <span className="muted si-h-count">
-              {filtering ? `${nf(sites.length)} of ${nf(r.sites.length)}` : nf(r.sites.length)}
-            </span>
+            Institutions
+            {filtering && <span className="muted si-h-count"> {nf(sites.length)} of {nf(r.sites.length)}</span>}
           </h2>
         </div>
         <form method="get" action="/sites" className="si-refine" data-testid="si-refine" key={query /* re-drawn on every change, so a link's filter shows in the fields */}>
@@ -635,10 +605,10 @@ function Results({
             <label>
               Country
               <select name="country" defaultValue={tf.country} data-testid="si-country">
-                <option value="">All {r.byCountry.length}</option>
+                <option value="">All {r.byCountry.length} countries</option>
                 {r.byCountry.map((c) => (
                   <option key={c.country} value={c.country}>
-                    {c.country}
+                    {c.country} ({nf(c.sites)} {c.sites === 1 ? "institution" : "institutions"}, {nf(c.studies)} {c.studies === 1 ? "study" : "studies"})
                   </option>
                 ))}
               </select>
@@ -676,35 +646,7 @@ function Results({
             </Link>
           )}
         </form>
-        {partnerIdx ? (
-          <p className="small si-partner-line" data-testid="si-partner-filter">
-            <strong>Our partners:</strong>{" "}
-            {onlyPartners ? (
-              <>
-                showing the {nf(sites.length)} {sites.length === 1 ? "institution" : "institutions"} on our partner lists
-                {hinted ? " or with a network's name in theirs" : ""}
-                {tableFilterActive(tf) ? " that pass the other filters" : ""}.{" "}
-                <Link href={href({ partners: undefined })} prefetch={false} data-testid="si-partner-all">
-                  Show all
-                </Link>
-              </>
-            ) : (
-              <>
-                {nf(listed)} {listed === 1 ? "institution is a" : "institutions are"} direct data {listed === 1 ? "partner or network member" : "partners or network members"}
-                {hinted ? `; ${nf(hinted)} more ${hinted === 1 ? "has" : "have"} a network's name in theirs (a hint, dashed)` : ""}.{" "}
-                {listed + hinted > 0 && (
-                  <Link href={href({ partners: "1" })} prefetch={false} data-testid="si-partner-only">
-                    Show only these
-                  </Link>
-                )}
-              </>
-            )}{" "}
-            <span className="muted">
-              · Matched by name and country (members also by town) with the <Link href="/partners">Data partners</Link> lists; a partner spelled
-              differently in the registries is not marked. Internal.
-            </span>
-          </p>
-        ) : (
+        {!partnerIdx && (
           <p className="small muted" data-testid="si-partner-none">
             No partner lists are uploaded, so no institution is marked as our partner (<Link href="/partners">Data partners</Link>).
           </p>
@@ -842,10 +784,10 @@ function Results({
                               )}
                             </p>
                           )}
-                          {tops.length > 0 && (
+                          {tops.length > 3 && (
                             <p className="small" data-testid="si-topics">
-                              Topics:{" "}
-                              {tops.map((t, k) => (
+                              More topics:{" "}
+                              {tops.slice(3).map((t, k) => (
                                 <span key={t.id}>
                                   {k > 0 && " · "}
                                   {topicLabel.get(t.id)} ({t.n})

@@ -153,6 +153,19 @@ test("the summary is a fixed template over the numbers: strong per kind, institu
   ]);
   const none = overviewSummary(q({ condition: "" }), cards, inst);
   assert.match(none.headline, /^In Germany, the hub's copies hold /);
+  // Beside the source cards, what the cards say is not said again.
+  const beside = overviewSummary(q(), cards, inst, { withCards: true });
+  assert.equal(beside.headline, s.headline);
+  assert.deepEqual(beside.points, s.points.slice(0, 2));
+});
+
+test("beside the source cards, the per-source figures are left out of the headline", () => {
+  const two = [
+    sourceCard(sourceDef("ema"), q(), { status: "ok", records: fromEmaRows(EMA).records }),
+    sourceCard(sourceDef("hdruk"), q({ countries: [] }), { status: "ok", records: fromEmaRows(EMA).records }),
+  ];
+  assert.match(overviewSummary(q(), two, []).headline, /\(EMA data sources \d+, HDR UK \d+\)/);
+  assert.doesNotMatch(overviewSummary(q(), two, [], { withCards: true }).headline, /\(EMA data sources/);
 });
 
 test("the CSV: one row per institution with strong and weaker counts per source, badges, and source lines", () => {

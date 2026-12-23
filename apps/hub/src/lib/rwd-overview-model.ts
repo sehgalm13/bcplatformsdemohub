@@ -501,14 +501,24 @@ const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1
  * "What this means", from the numbers by a fixed template: strong matches per kind of record, the
  * institutions behind them, weaker matches counted apart, and the sources not searched or not available.
  */
-export function overviewSummary(q: OverviewQuery, cards: SourceCard[], institutions: OverviewInstitution[]): { headline: string; points: string[] } {
+/**
+ * The overview's summary in words. With `withCards` (the All sources page, where each source's card is shown beside it) the
+ * per-source figures and the points the cards already say (badges, claims, sources not searched or not available) are left
+ * out; without it (the feasibility public search, which shows no cards) everything is said here.
+ */
+export function overviewSummary(
+  q: OverviewQuery,
+  cards: SourceCard[],
+  institutions: OverviewInstitution[],
+  opts: { withCards?: boolean } = {},
+): { headline: string; points: string[] } {
   const ok = cards.filter((c) => c.status === "ok" && !c.def.attribute);
   const pick = (ids: OverviewSourceId[]) => ok.filter((c) => ids.includes(c.def.id));
   const datasets = pick(["ema", "hdruk", "hdhfr", "hri"]);
   const parts: string[] = [];
   if (datasets.length) {
     const total = datasets.reduce((a, c) => a + c.strong, 0);
-    const by = datasets.length > 1 ? ` (${datasets.map((c) => `${c.def.short} ${nf(c.strong)}`).join(", ")})` : "";
+    const by = datasets.length > 1 && !opts.withCards ? ` (${datasets.map((c) => `${c.def.short} ${nf(c.strong)}`).join(", ")})` : "";
     parts.push(`${plural(total, ["data source or dataset", "data sources and datasets"])}${by}`);
   }
   const units: Partial<Record<OverviewSourceId, [string, string]>> = { emaStudies: ["real-world study", "real-world studies"], bbmri: ["sample collection", "sample collections"], erdri: ["rare disease registry", "rare disease registries"] };
@@ -532,6 +542,7 @@ export function overviewSummary(q: OverviewQuery, cards: SourceCard[], instituti
   const weak = ok.reduce((a, c) => a + c.weak, 0);
   if (q.condition && weak)
     points.push(`${plural(weak, ["weaker match", "weaker matches"])} (general sources, description only, broad or a related ICD-10 block) ${weak === 1 ? "is" : "are"} not counted above${q.weak ? ", but counted in the institution table" : ""}.`);
+  if (opts.withCards) return { headline, points };
   const attr = cards.filter((c) => c.status === "ok" && c.def.attribute && !c.def.reference);
   if (attr.length) points.push(`${list(attr.map((c) => `${plural(c.total, c.def.unit)} (${c.def.short})`))}${where ? ` in ${where}` : ""}: shown as badges on institutions, as they say nothing about ${q.condition || "a condition"}.`);
   for (const c of cards.filter((x) => x.status === "ok" && x.def.reference))

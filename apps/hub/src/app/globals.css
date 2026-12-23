@@ -3087,6 +3087,7 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .sm-lenses { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 8px; }
 .sm-lenses label { display: inline-flex; align-items: center; gap: 8px; font-size: 0.86em; font-weight: 600; color: var(--bc-color-brand-900); margin: 0; }
 .sm-lenses select { width: auto; min-width: 0; padding: 5px 30px 5px 12px; border-radius: var(--bc-radius-pill); font-size: 0.95em; }
+.pm.sm { grid-template-columns: minmax(0, 1fr); }
 .sm-cats { margin-bottom: 10px; }
 .sm-cats .pm-layer i { border-color: var(--bc-color-brand-200); }
 .sm-reset { padding: 4px 12px; font-size: 0.84em; background: transparent; color: var(--bc-color-brand-700); border: 1px dashed var(--bc-color-brand-200); border-radius: var(--bc-radius-pill); box-shadow: none; cursor: pointer; }
@@ -3099,7 +3100,5 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .sm-card-stats dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--bc-color-brand-900); }
 .sm-card-partner { color: var(--bc-color-brand); font-weight: 600; }
 .sm-card-actions { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-.sm-card-actions .pm-card-hide { margin-top: 0; }
 .sm-legend svg { display: inline-block; }
 .sm-card-actions a { white-space: nowrap; font-size: 0.9em; }
-.sm-card-actions .pm-card-hide { white-space: nowrap; }

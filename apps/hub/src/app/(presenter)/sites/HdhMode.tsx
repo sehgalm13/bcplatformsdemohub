@@ -178,8 +178,7 @@ function HdhResults({ q, sp, f, ehden }: { q: HdhQuery; sp: Params; f: Fetch; eh
       <section className="card" aria-labelledby="hdh-tab-h">
         <h2 id="hdh-tab-h">Datasets</h2>
         <p className="small muted">
-          Named datasets first, then those that mention the condition only in their description; then by number of individuals. All figures are as the data
-          controllers declared them in the catalogue.
+          Named datasets first, then those that mention the condition only in their description; then by number of individuals.
         </p>
         <div className="table-scroll">
           <table className="si-table" data-testid="hdh-table">

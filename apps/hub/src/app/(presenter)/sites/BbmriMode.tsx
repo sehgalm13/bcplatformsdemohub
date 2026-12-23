@@ -223,8 +223,7 @@ function BbmriResults({ q, sp, f, ehden }: { q: BbmriQuery; sp: Params; f: Fetch
         <h2 id="bbmri-tab-h">Collections</h2>
         <p className="small muted">
           Collections that name the condition come first (those with it in their own name before those that list it among other diagnoses), then ICD-10 blocks,
-          broad collections (more than {BROAD_DIAGNOSES} diagnoses) and description-only matches; then by number of samples. Figures are as the biobanks declared
-          them.
+          broad collections (more than {BROAD_DIAGNOSES} diagnoses) and description-only matches; then by number of samples.
           {f.rows.length > SHOWN ? ` The first ${SHOWN} are shown; the CSV has all ${nf(f.rows.length)}.` : ""}
         </p>
         <div className="table-scroll">

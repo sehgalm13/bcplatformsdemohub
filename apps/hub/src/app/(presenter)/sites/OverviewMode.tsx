@@ -115,7 +115,6 @@ export async function OverviewMode({ sp, conditions }: { sp: Params; conditions:
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Search all sources" hint={"The first search of a source can take a few seconds."} />
-          <span className="muted small">Searches the hub&apos;s copies of every real-world data source at once. Each source keeps its own tab for its own filters.</span>
         </div>
       </form>
       </SearchBox>
@@ -177,7 +176,7 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
     onLists.set(e.siteKey, [...(onLists.get(e.siteKey) ?? []), e.shortlist]);
   const pageQ = withParams(sp, { shortlistError: undefined });
   const base = { mode: "rwd", cat: "all", go: "1", condition: q.condition, countries: q.countries, weak: q.weak ? "1" : undefined, holders: q.holdersOnly ? "1" : undefined };
-  const s = overviewSummary(q, o.cards, o.institutions);
+  const s = overviewSummary(q, o.cards, o.institutions, { withCards: true });
   const exportQ = withParams({ ...base, go: undefined }, { src: filter.sources, find: filter.find || undefined, sort: filter.sort === "sources" ? undefined : filter.sort, focus: filter.focus || undefined });
   const registriesQ = withParams({ condition: q.condition, countries: q.countries }, {});
   return (
@@ -225,9 +224,8 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
       <section className="card" id="ov-institutions" aria-labelledby="ov-inst-h" data-testid="ov-institutions">
         <h2 id="ov-inst-h">Institutions across sources</h2>
         <p className="small muted">
-          A row brings together one institution&apos;s records from every source, where the sources&apos; holders were matched to the same ROR organisation;
-          holders not matched stay one row per source (they may be the same institution as another row). Ranked by the number of sources with{" "}
-          {q.weak ? "matches (weaker ones counted)" : "strong matches"}, then by records. A study counts for every institution listed as conducting it.
+          One row per institution across the sources (holders not matched to ROR stay one row per source), ranked by the number of sources with{" "}
+          {q.weak ? "matches (weaker ones counted)" : "strong matches"}, then by records.
           {shown.length > SHOWN ? ` First ${SHOWN} of ${nf(shown.length)} shown; the CSV has all.` : ""}
         </p>
         {filter.focus && (
@@ -373,7 +371,7 @@ function Card({ c, q }: { c: SourceCard; q: OverviewQuery }) {
               ))}
             </ul>
           )}
-          <p className="small muted">Not described by condition{q.condition ? `: ${q.condition} is not checked` : ""}. Not counted as evidence below.</p>
+          <p className="small muted">{q.condition ? `${q.condition[0].toUpperCase()}${q.condition.slice(1)} is not checked; not` : "Not"} counted as evidence below.</p>
         </>
       ) : d.attribute ? (
         <>
@@ -384,7 +382,6 @@ function Card({ c, q }: { c: SourceCard; q: OverviewQuery }) {
             {c.total === 1 ? d.unit[0] : d.unit[1]}
             {q.countries.length ? " in the chosen countries" : ""}
           </p>
-          <p className="small muted">Shown as a badge on institutions below: says nothing about {q.condition || "a condition"}.</p>
         </>
       ) : (
         <>

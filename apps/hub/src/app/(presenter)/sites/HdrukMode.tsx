@@ -221,8 +221,7 @@ function HdrResults({ q, sp, f, ehden }: { q: HdrQuery; sp: Params; f: Fetch; eh
       <section className="card" aria-labelledby="hdr-tab-h">
         <h2 id="hdr-tab-h">Datasets</h2>
         <p className="small muted">
-          Datasets that name the condition come first, then those that mention it only in their description; then by population size. Population sizes,
-          coverage and standards are as the data custodians declared them on the Gateway.
+          Datasets that name the condition come first, then those that mention it only in their description; then by population size.
           {f.rows.length > SHOWN ? ` The first ${SHOWN} are shown; the CSV has all ${nf(f.rows.length)}.` : ""}
         </p>
         <div className="table-scroll">

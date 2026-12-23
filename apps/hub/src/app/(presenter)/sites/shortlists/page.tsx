@@ -41,7 +41,7 @@ export default async function ShortlistsPage({
         intro={
           <p>
             Candidate sites the team picked for a study or an account, with a status and internal notes for each. Internal records built from public
-            registry data: never shown on account pages or slides. Add sites from a Site Intelligence search.
+            data: never shown on account pages or slides.
           </p>
         }
       >

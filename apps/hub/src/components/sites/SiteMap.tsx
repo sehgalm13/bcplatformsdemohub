@@ -5,7 +5,7 @@ import type { FeatureCollection, Geometry } from "geojson";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
-import { SERIES, TableView, TipRow, useTooltip, useWidth } from "@/components/charts/common";
+import { SERIES, TipRow, useTooltip, useWidth } from "@/components/charts/common";
 import { relax } from "@/lib/partner-map-model";
 import { countryKey } from "@/lib/partner-match-model";
 import {
@@ -61,8 +61,8 @@ export function colourFor(by: ColourBy, id: string): string {
  * Candidate institutions from public registries on a world map that can be looked at through several lenses: colour by
  * partner lists, recruiting, study design, recent activity, registries, institution type or real-world data; size by
  * studies, recruiting, observational studies, recent starts or real-world papers; as institutions or as country totals.
- * Regions, zoom, a list to show or hide institutions, and a card per institution. Real public data, not synthetic and
- * not the BC Platforms partner network; partner marks are internal.
+ * Regions, zoom and a card per institution. The institutions table under the map is its table view and its filter (find,
+ * country): the map shows what the table shows, so neither is repeated here. Partner marks are internal.
  */
 export function SiteMap({
   points,
@@ -89,7 +89,6 @@ export function SiteMap({
   const [size, setSize] = useState<SizeBy>("studies");
   const [show, setShow] = useState<Show>("institutions");
   const [off, setOff] = useState<Set<string>>(new Set());
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [pinned, setPinned] = useState<SiteMapPoint | null>(null);
   const [hint, setHint] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -142,7 +141,7 @@ export function SiteMap({
 
   // ---- what is shown ------------------------------------------------------------------------------------------------
   const inRegion = useCallback((p: SiteMapPoint) => preset === "results" || preset === "world" || pointRegion(p) === preset, [preset]);
-  const listed = useMemo(() => points.filter((p) => !hidden.has(p.key) && inRegion(p)), [points, hidden, inRegion]);
+  const listed = useMemo(() => points.filter(inRegion), [points, inRegion]);
   const cats = useMemo(() => categoryCounts(listed, colour), [listed, colour]);
   const visible = useMemo(() => listed.filter((p) => !off.has(`${colour}:${categoryOf(p, colour)}`)), [listed, off, colour]);
   const toggleCat = (id: string) =>
@@ -221,7 +220,7 @@ export function SiteMap({
   };
   const goCountry = (country: string) => {
     touched.current = true;
-    const list = points.filter((p) => p.country === country && !hidden.has(p.key));
+    const list = points.filter((p) => p.country === country);
     if (list.some((p) => !inRegion(p))) setPreset("results");
     animateTo(fitPoints(list, 48));
   };
@@ -664,16 +663,6 @@ export function SiteMap({
                 <a href={`${findHref}${encodeURIComponent(pinCard.name)}#si-sites-h`} data-testid="sm-card-find">
                   Open in the table
                 </a>
-                <button
-                  type="button"
-                  className="pm-card-hide"
-                  onClick={() => {
-                    setHidden((h) => new Set(h).add(pinCard.key));
-                    setPinned(null);
-                  }}
-                >
-                  Hide from the map
-                </button>
               </div>
             </div>
           )}
@@ -704,120 +693,12 @@ export function SiteMap({
           {tip.node}
         </div>
         <p className="pm-foot small muted">
-          Real public registry data, not synthetic and not the BC Platforms partner network. Placed by the registry&apos;s coordinates (often the city&apos;s), or at the
-          city of the ROR organisation (dashed outline); institutions sharing a place are spread around it. Drag to move; click a country, double-click or Ctrl + scroll to
-          zoom; double-click a colour button to show only that group.
+          Placed by the registry&apos;s coordinates (often the city&apos;s), or at the city of the ROR organisation (dashed outline); institutions sharing a place are
+          spread around it. Drag to move; click a country, double-click or Ctrl + scroll to zoom; double-click a colour button to show only that group.
           {withoutPlace > 0 ? ` ${nf(withoutPlace)} of these rows have no place and are not on the map.` : ""}
         </p>
       </div>
 
-      <SitePanel ready={loaded} points={points} hidden={hidden} setHidden={setHidden} colourOf={(p) => colourFor(colour, categoryOf(p, colour))} onFocus={goPoint} size={size} />
-
-      {loaded && (
-      <TableView
-        caption="Institutions on the map"
-        head={["#", "Institution", "City", "Country", "Studies", "Recruiting now", "Observational", "Recent starts", "Real-world papers", `Colour: ${COLOUR_BY[colour].label}`]}
-        rows={visible.map((p) => [p.rank, p.name, p.city, p.country, p.studies, p.recruiting, p.observational, p.recent, p.papers ?? "–", catLabel(p)])}
-      />
-      )}
     </div>
-  );
-}
-
-/** The list beside the map: find institutions, show or hide them one by one or a country at a time, and zoom to one. */
-function SitePanel({
-  ready,
-  points,
-  hidden,
-  setHidden,
-  colourOf,
-  onFocus,
-  size,
-}: {
-  ready: boolean;
-  points: SiteMapPoint[];
-  hidden: Set<string>;
-  setHidden: (f: (h: Set<string>) => Set<string>) => void;
-  colourOf: (p: SiteMapPoint) => string;
-  onFocus: (p: SiteMapPoint) => void;
-  size: SizeBy;
-}) {
-  const [q, setQ] = useState("");
-  const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  const words = fold(q).split(/\s+/).filter(Boolean);
-  const hit = (p: SiteMapPoint) => words.every((w) => fold(`${p.name} ${p.city} ${p.country}`).includes(w));
-  const byCountry = new Map<string, SiteMapPoint[]>();
-  for (const p of points) byCountry.set(p.country || "No country given", [...(byCountry.get(p.country || "No country given") ?? []), p]);
-  const groups = [...byCountry].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
-  const setMany = (list: SiteMapPoint[], showIt: boolean) =>
-    setHidden((h) => {
-      const next = new Set(h);
-      for (const p of list) (showIt ? next.delete(p.key) : next.add(p.key));
-      return next;
-    });
-  const shown = points.length - points.filter((p) => hidden.has(p.key)).length;
-  const scope = words.length ? points.filter(hit) : points;
-
-  return (
-    <aside className="pm-panel" data-testid="sm-panel">
-      <div className="pm-panel-head">
-        <input type="search" placeholder="Find an institution, city or country" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find an institution, city or country" data-testid="sm-search" />
-        <div className="pm-panel-actions">
-          <span>
-            <strong>{nf(shown)}</strong> of {nf(points.length)} shown
-          </span>
-          <button type="button" onClick={() => setMany(scope, true)} data-testid="sm-show-all">
-            Show all
-          </button>
-          <button type="button" onClick={() => setMany(scope, false)} data-testid="sm-hide-all">
-            Hide all
-          </button>
-        </div>
-      </div>
-      <div className="pm-panel-body">
-        {ready && groups.map(([country, all]) => {
-          const list = words.length ? all.filter(hit) : all;
-          if (!list.length) return null;
-          const on = list.filter((p) => !hidden.has(p.key)).length;
-          return (
-            <details key={country} className="pm-group" open={words.length > 0 || groups.length === 1 || undefined} data-testid="sm-group">
-              <summary>
-                <input
-                  type="checkbox"
-                  checked={on === list.length}
-                  ref={(el) => {
-                    if (el) el.indeterminate = on > 0 && on < list.length;
-                  }}
-                  onChange={(e) => setMany(list, e.target.checked)}
-                  onClick={(e) => e.stopPropagation()}
-                  aria-label={`Show ${country} on the map`}
-                  data-testid="sm-group-box"
-                />
-                <span className="pm-group-title">{country}</span>
-                <span className="pm-group-n">{on === list.length ? nf(list.length) : `${nf(on)}/${nf(list.length)}`}</span>
-              </summary>
-              <ul>
-                {list.slice(0, 400).map((p) => (
-                  <li key={p.key}>
-                    <label>
-                      <input type="checkbox" checked={!hidden.has(p.key)} onChange={(e) => setMany([p], e.target.checked)} data-testid="sm-item-box" />
-                      <i className="pm-swatch" style={{ background: colourOf(p) }} />
-                      <span title={p.name}>{p.name}</span>
-                    </label>
-                    <span className="pm-where">{size === "equal" ? p.city : nf(sizeOf(p, size))}</span>
-                    {!hidden.has(p.key) && (
-                      <button type="button" className="pm-locate" onClick={() => onFocus(p)} aria-label={`Zoom to ${p.name}`} title="Zoom to it on the map">
-                        ⌖
-                      </button>
-                    )}
-                  </li>
-                ))}
-                {list.length > 400 && <li className="muted">and {nf(list.length - 400)} more: use Find</li>}
-              </ul>
-            </details>
-          );
-        })}
-      </div>
-    </aside>
   );
 }

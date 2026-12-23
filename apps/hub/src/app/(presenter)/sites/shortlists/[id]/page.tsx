@@ -229,9 +229,9 @@ export default async function ShortlistPage({
               ))}
           </span>
         </div>
-        <p className="chart-sub">Figures as recorded when added or last checked. Status and notes are internal.</p>
+        <p className="chart-sub">Figures as recorded when added or last checked.</p>
         {list.entries.length === 0 && <p>No sites yet.</p>}
-        {regEntries.length > 0 && <h3 className="sl-kind-h">From the clinical trial registries ({regEntries.length})</h3>}
+        {regEntries.length > 0 && <h3 className="sl-kind-h">From the clinical trial registries{rwdEntries.length > 0 ? ` (${regEntries.length})` : ""}</h3>}
         {regEntries.length === 0 ? null : (
           <div className="table-scroll">
             <table className="si-table" data-testid="sl-entries">
@@ -307,7 +307,7 @@ export default async function ShortlistPage({
         )}
         {rwdEntries.length > 0 && (
           <>
-            <h3 className="sl-kind-h">From the real-world data sources ({rwdEntries.length})</h3>
+            <h3 className="sl-kind-h">From the real-world data sources{regEntries.length > 0 ? ` (${rwdEntries.length})` : ""}</h3>
             <div className="table-scroll">
               <table className="si-table" data-testid="sl-rwd-entries">
                 <thead>
