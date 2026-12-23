@@ -93,9 +93,9 @@ test("network named inside a row's name is a hint, said apart; same network not 
 test("no lists: no marks; order direct, network, member, named", () => {
   assert.deepEqual(partnerMarks(null, { names: ["Anything"], countries: [] }), []);
   const sorted = sortMarks([
-    { kind: "named", text: "a", title: "" },
-    { kind: "direct", text: "b", title: "" },
-    { kind: "member", text: "c", title: "" },
+    { kind: "named", text: "a", short: "a", title: "" },
+    { kind: "direct", text: "b", short: "b", title: "" },
+    { kind: "member", text: "c", short: "c", title: "" },
   ]);
   assert.deepEqual(sorted.map((x) => x.kind), ["direct", "member", "named"]);
 });

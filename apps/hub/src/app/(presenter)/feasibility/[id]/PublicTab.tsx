@@ -281,7 +281,7 @@ export function PublicTab({
                           <td className="small">{r.sourceLabel}</td>
                           <td>
                             {r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.title}</a> : r.title}
-                            <PartnerBadges marks={recMarks.get(r.key)} block />
+                            <PartnerBadges marks={recMarks.get(r.key)} block short />
                           </td>
                           <td className="small">{r.holder || "–"}</td>
                           <td className="small">{r.meta.countries.join(", ") || "not stated"}</td>
@@ -311,7 +311,7 @@ export function PublicTab({
                     {weakListed.map((r) => (
                       <li key={r.key}>
                         <PickBox value={`rec:${r.key}`} kept={candidateKeys.has(r.key)} name={r.title} readonly={readonly} /> {r.sourceLabel}:{" "}
-                        {r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.title}</a> : r.title} <span className="muted">({r.matchLabel}{r.size ? `, ${r.size}` : ""})</span> <PartnerBadges marks={recMarks.get(r.key)} />
+                        {r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.title}</a> : r.title} <span className="muted">({r.matchLabel}{r.size ? `, ${r.size}` : ""})</span> <PartnerBadges marks={recMarks.get(r.key)} short />
                       </li>
                     ))}
                   </ul>
@@ -359,7 +359,7 @@ export function PublicTab({
                           </td>
                           <td>
                             {i.ror ? <a href={rorUrl(i.ror)} target="_blank" rel="noreferrer" title="Open this institution in the Research Organization Registry (ROR)">{i.name}</a> : i.name}
-                            <PartnerBadges marks={instMarks.get(i.key)} block />
+                            <PartnerBadges marks={instMarks.get(i.key)} block short />
                           </td>
                           <td className="small">{[i.city, i.country].filter(Boolean).join(", ")}</td>
                           <td>

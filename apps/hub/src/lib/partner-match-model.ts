@@ -25,6 +25,8 @@ export interface PartnerMark {
   kind: MarkKind;
   /** The badge's words. */
   text: string;
+  /** Shorter words for table rows, where the row already names the institution. */
+  short: string;
   /** What it is based on (the badge's tooltip). */
   title: string;
 }
@@ -263,6 +265,7 @@ function memberMark(m: NetworkMember): PartnerMark {
   return {
     kind: "member",
     text: `Member of ${m.network} (BC data network)`,
+    short: `Member of ${m.network}`,
     title: `${m.name}${m.town ? `, ${m.town}` : ""}: ${m.kind || "member"}${where}. Membership of the network does not show that its data is in the network.`,
   };
 }
@@ -284,9 +287,9 @@ export function partnerMarks(idx: PartnerIndex | null, row: { names: string[]; c
     for (const key of nameVariants(name, city)) {
       for (const e of idx.byName.get(key) ?? []) {
         if (!countryOk(e.countries, rowCountries)) continue;
-        if (e.kind === "direct") push({ kind: "direct", text: `BC direct data partner: ${e.name}`, title: "On BC Platforms' direct data partners list (uploaded from Unify), matched by name and country." });
+        if (e.kind === "direct") push({ kind: "direct", text: `BC direct data partner: ${e.name}`, short: "BC direct data partner", title: `On BC Platforms' direct data partners list (uploaded from Unify) as "${e.name}", matched by name and country.` });
         else if (e.kind === "network") {
-          push({ kind: "network", text: `BC data network: ${e.name}`, title: "On BC Platforms' data networks list (uploaded from Unify), matched by name and country." });
+          push({ kind: "network", text: `BC data network: ${e.name}`, short: "BC data network", title: `On BC Platforms' data networks list (uploaded from Unify) as "${e.name}", matched by name and country.` });
           memberOf.add(nameKey(e.name));
         } else if (e.member) {
           if (e.town && city) {
@@ -310,7 +313,7 @@ export function partnerMarks(idx: PartnerIndex | null, row: { names: string[]; c
       const k = ` ${nameKey(name)} `;
       return k.includes(` ${n.key} `) && k.trim() !== n.key;
     });
-    if (hit) push({ kind: "named", text: `Name includes "${n.name}" (BC data network)`, title: "The name contains the name of one of BC Platforms' data networks. That suggests, but does not show, that it belongs to the network: check." });
+    if (hit) push({ kind: "named", text: `Name includes "${n.name}" (BC data network)`, short: `Name includes "${n.name}"`, title: "The name contains the name of one of BC Platforms' data networks. That suggests, but does not show, that it belongs to the network: check." });
   }
   return marks;
 }

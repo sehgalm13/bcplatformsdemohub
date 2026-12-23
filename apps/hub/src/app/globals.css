@@ -2920,7 +2920,7 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 /* Marks against BC Platforms' partner lists (internal) */
 .fz-pmarks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .fz-pmarks-inline { display: inline-flex; margin: 0 0 0 4px; vertical-align: middle; }
-.fz-pmark { display: inline-block; padding: 1px 8px; border-radius: var(--bc-radius-pill); font-size: 0.78rem; line-height: 1.5; border: 1px solid var(--bc-color-brand); background: var(--bc-color-brand-50); color: var(--bc-color-ink); cursor: help; }
+.fz-pmark { display: inline-block; padding: 1px 8px; border-radius: var(--bc-radius-sm); font-size: 0.78rem; line-height: 1.5; border: 1px solid var(--bc-color-brand); background: var(--bc-color-brand-50); color: var(--bc-color-ink); cursor: help; }
 .fz-pmark-direct { background: var(--bc-color-brand); color: var(--bc-color-paper); }
 .fz-pmark-named { border-style: dashed; background: transparent; color: var(--bc-color-ink); }
 .fz-partner-card h2 .small { font-weight: 400; margin-left: 6px; }
