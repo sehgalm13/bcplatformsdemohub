@@ -46,6 +46,7 @@ const PARTNER_COLOUR: Record<string, string> = {
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const clampK = (k: number) => Math.min(64, Math.max(1, k));
 const nf = (n: number) => n.toLocaleString("en-GB");
+const REGISTRY_NAME: Record<string, string> = { ctgov: "ClinicalTrials.gov", ctis: "EU CTIS", isrctn: "ISRCTN", drks: "DRKS" };
 
 /** The colour of a category under a lens: grey for "nothing found", the brand teal for direct partners, else a series colour. */
 export function colourFor(by: ColourBy, id: string): string {
@@ -199,14 +200,14 @@ export function SiteMap({
   );
   // Until the user moves the map, it frames the results (also once the width is known).
   useLayoutEffect(() => {
-    if (!touched.current) setView(fitPoints(points, 14));
+    if (!touched.current) setView(fitPoints(points, 40));
   }, [fitPoints, points]);
 
   const goPreset = (id: Preset) => {
     touched.current = true;
     setPreset(id);
     setPinned(null);
-    if (id === "results") return animateTo(fitPoints(points, 14));
+    if (id === "results") return animateTo(fitPoints(points, 40));
     const p = PRESETS.find((x) => x.id === id)!;
     if (!p.box) return animateTo({ k: 1, x: 0, y: 0 });
     const corners = [p.box[0], [p.box[1][0], p.box[0][1]], p.box[1], [p.box[0][0], p.box[1][1]]].map((c) => projection(c as [number, number])!);
@@ -218,7 +219,7 @@ export function SiteMap({
     touched.current = true;
     const list = points.filter((p) => p.country === country && !hidden.has(p.key));
     if (list.some((p) => !inRegion(p))) setPreset("results");
-    animateTo(fitPoints(list, 24));
+    animateTo(fitPoints(list, 48));
   };
   const goPoint = (p: SiteMapPoint) => {
     touched.current = true;
@@ -314,7 +315,8 @@ export function SiteMap({
   const sizeMax = Math.max(1, ...visible.map((p) => sizeOf(p, size)));
   const grow = Math.min(1.5, 1 + Math.log2(k) * 0.08);
   const radii = visible.map((p) => (size === "equal" ? 4.5 : radiusFor(sizeOf(p, size), sizeMax, 2.6, 15)) * grow);
-  const spread = spreadShared(visible, radii);
+  const spreadK = Math.min(1, Math.max(0.15, k / 32));
+  const spread = spreadShared(visible, radii).map(([u, v]) => [u * spreadK, v * spreadK] as [number, number]);
   const dots = visible
     .map((p, i) => {
       const a = base.get(p.key);
@@ -332,7 +334,7 @@ export function SiteMap({
     const at = a ? screen(a as [number, number]) : [0, 0];
     return { t, x: at[0], y: at[1], r: radiusFor(t.value, totalMax, 9, 32) };
   });
-  const moved = relax(rawBubbles, 3);
+  const moved = relax(rawBubbles, 8);
   const bubbles = rawBubbles.map((b, i) => ({ ...b, at: moved[i] }));
 
   const pinCard = pinned && visible.some((p) => p.key === pinned.key) ? pinned : null;
@@ -474,7 +476,7 @@ export function SiteMap({
               </text>
             )}
 
-            {show === "institutions" && (
+            {loaded && show === "institutions" && (
               <g>
                 {dots.map(({ p, r, cx, cy }) => {
                   const fill = colourFor(colour, categoryOf(p, colour));
@@ -525,7 +527,7 @@ export function SiteMap({
               </g>
             )}
 
-            {show === "countries" && (
+            {loaded && show === "countries" && (
               <g>
                 {[...bubbles]
                   .sort((a, b) => b.r - a.r)
@@ -612,7 +614,7 @@ export function SiteMap({
             <div
               className="pm-card sm-card"
               data-testid="sm-card"
-              style={pinDot ? { left: Math.min(W - 300, Math.max(8, pinDot.cx + 16)), top: Math.max(8, Math.min(H - 260, pinDot.cy - 24)) } : { right: 60, top: 14 }}
+              style={pinDot ? { left: pinDot.cx + 316 > W - 56 ? Math.max(8, pinDot.cx - 306) : pinDot.cx + 16, top: Math.max(8, Math.min(H - 300, pinDot.cy - 24)) } : { right: 60, top: 14 }}
             >
               <button type="button" className="pm-card-x" aria-label="Close" onClick={() => setPinned(null)}>
                 ×
@@ -651,7 +653,7 @@ export function SiteMap({
                   <dd>{pinCard.papers === null ? "–" : nf(pinCard.papers)}</dd>
                 </div>
               </dl>
-              <span className="small">{pinCard.registries.join(" · ")}</span>
+              <span className="small">In {pinCard.registries.map((r) => REGISTRY_NAME[r] ?? r).join(" · ")}</span>
               {pinCard.partnerText && <span className="small sm-card-partner">{pinCard.partnerText} (internal)</span>}
               {pinCard.rwd.length > 0 && <span className="small muted">Real-world data: {pinCard.rwd.join(", ")}</span>}
               <div className="sm-card-actions">
@@ -705,19 +707,22 @@ export function SiteMap({
         </p>
       </div>
 
-      <SitePanel points={points} hidden={hidden} setHidden={setHidden} colourOf={(p) => colourFor(colour, categoryOf(p, colour))} onFocus={goPoint} size={size} />
+      <SitePanel ready={loaded} points={points} hidden={hidden} setHidden={setHidden} colourOf={(p) => colourFor(colour, categoryOf(p, colour))} onFocus={goPoint} size={size} />
 
+      {loaded && (
       <TableView
         caption="Institutions on the map"
         head={["#", "Institution", "City", "Country", "Studies", "Recruiting now", "Observational", "Recent starts", "Real-world papers", `Colour: ${COLOUR_BY[colour].label}`]}
         rows={visible.map((p) => [p.rank, p.name, p.city, p.country, p.studies, p.recruiting, p.observational, p.recent, p.papers ?? "–", catLabel(p)])}
       />
+      )}
     </div>
   );
 }
 
 /** The list beside the map: find institutions, show or hide them one by one or a country at a time, and zoom to one. */
 function SitePanel({
+  ready,
   points,
   hidden,
   setHidden,
@@ -725,6 +730,7 @@ function SitePanel({
   onFocus,
   size,
 }: {
+  ready: boolean;
   points: SiteMapPoint[];
   hidden: Set<string>;
   setHidden: (f: (h: Set<string>) => Set<string>) => void;
@@ -765,7 +771,7 @@ function SitePanel({
         </div>
       </div>
       <div className="pm-panel-body">
-        {groups.map(([country, all]) => {
+        {ready && groups.map(([country, all]) => {
           const list = words.length ? all.filter(hit) : all;
           if (!list.length) return null;
           const on = list.filter((p) => !hidden.has(p.key)).length;

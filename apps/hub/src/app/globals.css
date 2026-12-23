@@ -3101,3 +3101,5 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .sm-card-actions { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .sm-card-actions .pm-card-hide { margin-top: 0; }
 .sm-legend svg { display: inline-block; }
+.sm-card-actions a { white-space: nowrap; font-size: 0.9em; }
+.sm-card-actions .pm-card-hide { white-space: nowrap; }

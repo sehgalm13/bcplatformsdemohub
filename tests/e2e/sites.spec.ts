@@ -193,6 +193,7 @@ test("the institutions table finds a name, filters by country and recruiting, ti
   await page.goto(SEARCH);
   const rows = page.getByTestId("si-row");
   await expect(rows).toHaveCount(4);
+  await expect(page.locator(".pm-loading")).toHaveCount(0); // the map has loaded, so the page is interactive
   // Tick all on the page, and the count follows.
   await page.getByTestId("si-tick-all").check();
   await expect(page.getByTestId("si-ticked")).toHaveText("4 ticked");
