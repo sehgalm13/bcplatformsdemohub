@@ -191,9 +191,13 @@ export function SiteMap({
     (list: SiteMapPoint[], maxK = 24): View => {
       const xy = list.map((p) => base.get(p.key)).filter((v): v is [number, number] => !!v);
       if (!xy.length) return { k: 1, x: 0, y: 0 };
-      const xs = xy.map((v) => v[0]);
-      const ys = xy.map((v) => v[1]);
-      const pad = 6;
+      // The outermost 2% on each side do not decide the frame, so one odd coordinate does not shrink the map.
+      const q = (v: number[], f: number) => [...v].sort((a, b) => a - b)[Math.round((v.length - 1) * f)];
+      const cut = xy.length >= 20 ? 0.02 : 0;
+      const xs = [q(xy.map((v) => v[0]), cut), q(xy.map((v) => v[0]), 1 - cut)];
+      const ys = [q(xy.map((v) => v[1]), cut), q(xy.map((v) => v[1]), 1 - cut)];
+      // Room around the institutions in proportion to their spread (a fixed margin would grow with the zoom).
+      const pad = Math.max(0.3, 0.08 * Math.max(xs[1] - xs[0], ys[1] - ys[0]));
       return fitBox([[Math.min(...xs) - pad, Math.min(...ys) - pad], [Math.max(...xs) + pad, Math.max(...ys) + pad]], maxK);
     },
     [base, fitBox],
