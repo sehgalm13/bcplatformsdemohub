@@ -1157,7 +1157,17 @@ const acronyms = (name: string) => new Set((name.match(/\b[A-Z]{2,5}\b/g) ?? [])
 export function distinctiveTokens(name: string, city: string, country: string): string[] {
   const place = new Set([...tokens(city), ...tokens(cityNorm(city)), ...tokens(country)]);
   const acr = acronyms(name);
-  return [...new Set(tokens(name).filter((t) => !isGeneric(t) && !place.has(t) && !acr.has(t)))];
+  // A word one letter off the city is the city misspelled ("UMC Groeningen" in Groningen).
+  const isPlace = (t: string) => place.has(t) || (t.length >= 6 && [...place].some((p) => p.length >= 6 && oneEditApart(t, p)));
+  return [...new Set(tokens(name).filter((t) => !isGeneric(t) && !isPlace(t) && !acr.has(t)))];
+}
+/** Two words that differ by one letter added, dropped or changed. */
+export function oneEditApart(a: string, b: string): boolean {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
+  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
 }
 /** Great-circle distance in km. */
 export function distanceKm(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {

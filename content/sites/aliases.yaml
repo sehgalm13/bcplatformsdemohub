@@ -858,3 +858,15 @@ institutions:
       - Leiden University Medical Centre*
       - Leids Universitair Medisch Centrum*
       - LUMC*
+  - name: University Medical Center Groningen
+    country: Netherlands
+    city: Groningen
+    ror: 03cv38k47
+    spellings:
+      - University Medical Center Groningen*
+      - University Medical Centre Groningen*
+      - Universitair Medisch Centrum Groningen*
+      - UMC Groningen*
+      - UMC Groeningen*
+      - UMCG*
+      - Groningen University Hospital

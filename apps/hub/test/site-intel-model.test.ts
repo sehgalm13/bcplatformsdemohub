@@ -954,3 +954,17 @@ test("cleanCity drops postcodes registries put in the city", async () => {
   assert.equal(r.sites.length, 1);
   assert.equal(r.sites[0].city, "Voorbeeldstad");
 });
+
+test("a word one letter off the city counts as the city", async () => {
+  const { distinctiveTokens, oneEditApart, matchByRorNames } = await import("../src/lib/site-intel-model");
+  assert.ok(oneEditApart("voorbeeldstad", "voorbeelsstad"));
+  assert.ok(oneEditApart("groeningen", "groningen"));
+  assert.ok(!oneEditApart("groningen", "groningen"));
+  assert.ok(!oneEditApart("voorbeeld", "voorbeeldstad"));
+  assert.deepEqual(distinctiveTokens("UMC Voorbeeldsstad", "Voorbeeldstad", "Netherlands"), []);
+  assert.deepEqual(distinctiveTokens("Martini Ziekenhuis", "Voorbeeldstad", "Netherlands"), ["martini"]);
+  const row = (name: string) => ({ key: name, name, city: "Voorbeeldstad", country: "Netherlands" }) as unknown as Parameters<typeof matchByRorNames>[0][number];
+  const m = { id: "umc", name: "Voorbeeldstad University Hospital", city: "Voorbeeldstad", score: 1, names: ["Voorbeeldstad University Hospital", "UMC Voorbeeldstad"] };
+  const out = matchByRorNames([row("Voorbeeldstad University Hospital"), row("UMC Voorbeeldsstad")], new Map([["Voorbeeldstad University Hospital", m]]));
+  assert.equal(out.get("UMC Voorbeeldsstad")?.id, "umc");
+});
