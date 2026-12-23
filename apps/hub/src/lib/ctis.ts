@@ -106,3 +106,43 @@ export async function searchCtis(q: SiteQuery, opts: { refresh?: boolean } = {})
   if (cache.size > 50) cache.delete(cache.keys().next().value!);
   return value;
 }
+
+const publicCache = new Map<string, { at: number; public: boolean }>();
+const PUBLIC_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Whether CTIS publishes a trial: its public record (the call CTIS's own trial page makes) is empty for EU CT numbers it
+ * does not publish. Used for EU CT numbers that other registries name, so a link never opens an empty CTIS page.
+ * Answers are kept a week; a number that could not be checked is left out of the answer (and stays unlinked).
+ */
+export async function ctisPublished(ids: string[], max = 25): Promise<Map<string, boolean>> {
+  const out = new Map<string, boolean>();
+  const todo: string[] = [];
+  for (const id of [...new Set(ids)]) {
+    const c = publicCache.get(id);
+    if (c && Date.now() - c.at < PUBLIC_TTL_MS) out.set(id, c.public);
+    else todo.push(id);
+  }
+  if (process.env.CTGOV_FIXTURE) {
+    const data = JSON.parse(await readFile(process.env.CTGOV_FIXTURE, "utf8")) as { ctis?: { trials: CtisTrial[] }; ctisPublished?: string[] };
+    const known = new Set([...(data.ctis?.trials ?? []).map((t) => t.ctNumber), ...(data.ctisPublished ?? [])]);
+    for (const id of todo) out.set(id, known.has(id));
+    return out;
+  }
+  const batch = todo.slice(0, max);
+  for (let i = 0; i < batch.length; i += 4) {
+    await Promise.all(
+      batch.slice(i, i + 4).map(async (id) => {
+        try {
+          const t = (await call(`/retrieve/${encodeURIComponent(id)}`)) as Partial<CtisTrial> | null;
+          const pub = !!t && t.ctNumber === id;
+          publicCache.set(id, { at: Date.now(), public: pub });
+          out.set(id, pub);
+        } catch {
+          // Not checked: stays unlinked this time.
+        }
+      }),
+    );
+  }
+  return out;
+}

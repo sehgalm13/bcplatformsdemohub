@@ -1,6 +1,7 @@
 import { presenterOrNull } from "@/lib/session";
-import { runSiteSearch } from "@/lib/site-intel";
-import { parseSiteQuery, parseStudyWhich, siteStudyList, sponsorRows, sponsorStudyList, studyRows, SiteQueryError } from "@/lib/site-intel-model";
+import { runSiteStudies } from "@/lib/site-intel";
+import { ctisPublished } from "@/lib/ctis";
+import { parseSiteQuery, parseStudyWhich, siteStudyList, sponsorRows, sponsorStudyList, studyRows, SiteQueryError, ctisLinkFor, type StudyListItem } from "@/lib/site-intel-model";
 
 export const dynamic = "force-dynamic";
 
@@ -18,19 +19,19 @@ export async function GET(req: Request) {
   try {
     const q = parseSiteQuery(sp);
     if (!q) return Response.json({ error: "A condition is required" }, { status: 400 });
-    const { fetched, result, recentFrom } = await runSiteSearch(q);
+    const { fetched, result, recentFrom } = await runSiteStudies(q);
     const site = sp.site?.[0];
     const sponsor = sp.sponsor?.[0];
     if (site) {
       const s = result.sites.find((x) => x.key === site);
       if (!s) return Response.json({ error: "This institution is no longer in the result of the search. Run the search again." }, { status: 404 });
-      return Response.json({ studies: siteStudyList(s, which, recentFrom) }, { headers: { "Cache-Control": "private, no-store" } });
+      return Response.json({ studies: await withCtisChecked(siteStudyList(s, which, recentFrom)) }, { headers: { "Cache-Control": "private, no-store" } });
     }
     if (sponsor) {
       const rows = studyRows(fetched.studies, q.countries);
       const row = sponsorRows(rows, result.sites).find((x) => x.key === sponsor);
       if (!row) return Response.json({ error: "This sponsor is no longer in the result of the search. Run the search again." }, { status: 404 });
-      return Response.json({ studies: sponsorStudyList(rows, row, which) }, { headers: { "Cache-Control": "private, no-store" } });
+      return Response.json({ studies: await withCtisChecked(sponsorStudyList(rows, row, which)) }, { headers: { "Cache-Control": "private, no-store" } });
     }
     return Response.json({ error: "Name an institution or a sponsor" }, { status: 400 });
   } catch (e) {
@@ -38,4 +39,12 @@ export async function GET(req: Request) {
     console.error("site studies", e);
     return Response.json({ error: "The studies could not be loaded. Try again." }, { status: 500 });
   }
+}
+
+/** EU CT numbers that only another registry named are checked with CTIS: linked when CTIS publishes the trial, else said so. */
+async function withCtisChecked(list: StudyListItem[]): Promise<StudyListItem[]> {
+  const ids = list.flatMap((st) => st.links.filter((l) => !l.href && /^20\d{2}-\d{6}-\d{2}-\d{2}$/.test(l.label)).map((l) => l.label));
+  if (!ids.length) return list;
+  const pub = await ctisPublished(ids);
+  return list.map((st) => ({ ...st, links: st.links.map((l) => (!l.href && pub.has(l.label) ? ctisLinkFor(l.label, pub.get(l.label)!) : l)) }));
 }

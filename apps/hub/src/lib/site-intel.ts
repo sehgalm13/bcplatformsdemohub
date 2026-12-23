@@ -132,6 +132,21 @@ export async function runSiteSearch(
   return { fetched, result, ror, papers, wikidata, recentFrom, toYear, topic };
 }
 
+/**
+ * The search's rows as `runSiteSearch` groups them (same registries, topic, grouping and ROR merges, so the same row
+ * keys and counts) without paper counts and Wikidata facts, which a study list does not need: opening a count's
+ * studies then waits only for cached answers.
+ */
+export async function runSiteStudies(q: SiteQuery): Promise<{ fetched: RegistriesFetch; result: SiteResult; recentFrom: number }> {
+  const recentFrom = new Date().getUTCFullYear() - 4;
+  const match = q.topic ? topicMatcher(siteTopicList().filter((t) => t.id === q.topic)) : null;
+  if (q.topic && !siteTopicList().some((t) => t.id === q.topic)) throw new SiteQueryError("Unknown topic.");
+  const all = await searchRegistries(q, {});
+  const fetched = match ? { ...all, studies: all.studies.filter((st) => match(st.title).length > 0) } : all;
+  const { result } = await withRor(aggregateSites(fetched.studies, q.countries, recentFrom, siteAliases()), recentFrom);
+  return { fetched, result, recentFrom };
+}
+
 let aliasCache: { at: number; lookup: AliasLookup } | null = null;
 /** The alias list (content/sites/aliases.yaml), read again at most once a minute so edits show without a restart in development. */
 export function siteAliases(): AliasLookup {

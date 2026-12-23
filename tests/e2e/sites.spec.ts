@@ -76,6 +76,10 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(pop.getByRole("link", { name: "2024-500001-11-00" })).toHaveAttribute("href", "https://euclinicaltrials.eu/ctis-public/view/2024-500001-11-00");
   await expect(pop.getByRole("link", { name: "ISRCTN90000002" })).toHaveAttribute("href", "https://www.isrctn.com/ISRCTN90000002");
   await expect(pop.locator("li")).toHaveCount(Number(await uni.getByTestId("si-count-all").innerText()));
+  // EU CT numbers that only ClinicalTrials.gov names are checked with CTIS: linked when CTIS publishes the trial, else plain text.
+  await expect(pop.getByRole("link", { name: "2024-500091-10-00" })).toHaveAttribute("href", "https://euclinicaltrials.eu/ctis-public/view/2024-500091-10-00");
+  await expect(pop.getByRole("link", { name: "2024-500092-10-00" })).toHaveCount(0);
+  await expect(pop.getByTestId("si-unlinked").filter({ hasText: "2024-500092-10-00" })).toHaveAttribute("title", /CTIS does not publish this trial/);
   await pop.getByRole("button", { name: "Close" }).click();
   // Recruiting now opens only the studies recruiting there.
   await uni.getByTestId("si-count-recruiting").click();

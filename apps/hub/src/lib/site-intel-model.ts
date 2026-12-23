@@ -600,6 +600,12 @@ export interface StudyLink {
  * that another registry names (ClinicalTrials.gov, ISRCTN or DRKS record them) can open an empty CTIS page, so it is
  * linked only when the trial was read from CTIS itself (`registries` includes "ctis"), and otherwise shown as text.
  */
+/** An EU CT number after asking CTIS whether it publishes the trial (`ctisPublished`). */
+export const ctisLinkFor = (euCt: string, published: boolean): StudyLink =>
+  published
+    ? { label: euCt, href: `https://euclinicaltrials.eu/ctis-public/view/${euCt}` }
+    : { label: euCt, note: "EU CT number named in another registry's record. CTIS does not publish this trial (checked), so it is not linked." };
+
 export const studyLinks = (s: { nctId?: string; euCt?: string; isrctn?: string; drks?: string; registries?: Registry[] }): StudyLink[] => [
   ...(s.nctId ? [{ label: s.nctId, href: `https://clinicaltrials.gov/study/${s.nctId}` }] : []),
   ...(s.euCt
