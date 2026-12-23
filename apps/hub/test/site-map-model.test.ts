@@ -8,7 +8,6 @@ import {
   pointRegion,
   radiusFor,
   siteMapPoints,
-  sizeOf,
   spreadShared,
   strongestMark,
   type SiteMapPoint,
@@ -63,9 +62,7 @@ test("Wikidata types are read as a kind of institution; a university hospital is
   assert.equal(institutionType([]), "unknown");
 });
 
-test("sizes, counts per category in legend order, and regions", () => {
-  assert.equal(sizeOf(pt({ papers: null }), "papers"), 0);
-  assert.equal(sizeOf(pt({ studies: 7 }), "equal"), 1);
+test("counts per category in legend order, and regions", () => {
   const list = [pt({ name: "a", recruiting: 1 }), pt({ name: "b" }), pt({ name: "c", recruiting: 3 })];
   assert.deepEqual(categoryCounts(list, "recruiting"), [
     { id: "yes", label: "Recruiting now", muted: false, n: 2 },
@@ -83,13 +80,13 @@ test("sizes, counts per category in legend order, and regions", () => {
   assert.equal(pointRegion({ lat: 0, lon: 20 }), "");
 });
 
-test("country totals add the size value up and count the colour lens's categories", () => {
+test("country totals add the studies up and count the colour lens's categories", () => {
   const list = [
     pt({ name: "a", country: "Belgium", studies: 10, recruiting: 1, lat: 50, lon: 4 }),
     pt({ name: "b", country: "Belgium", studies: 5, lat: 51, lon: 5 }),
     pt({ name: "c", country: "Netherlands", studies: 30, recruiting: 2 }),
   ];
-  const t = countryTotals(list, "studies", "recruiting");
+  const t = countryTotals(list, "recruiting");
   assert.deepEqual(
     t.map((x) => [x.country, x.institutions, x.value]),
     [
@@ -102,7 +99,6 @@ test("country totals add the size value up and count the colour lens's categorie
     { id: "no", n: 1 },
   ]);
   assert.equal(t[1].lat, 50.5);
-  assert.equal(countryTotals(list, "equal", "none")[0].value, 2);
 });
 
 test("institutions that share a place are spread around it; others stay put", () => {

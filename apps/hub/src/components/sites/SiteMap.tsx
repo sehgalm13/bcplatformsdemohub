@@ -15,13 +15,10 @@ import {
   countryTotals,
   pointRegion,
   radiusFor,
-  SIZE_BY,
-  sizeOf,
   spreadShared,
   type ColourBy,
   type Region,
   type SiteMapPoint,
-  type SizeBy,
 } from "@/lib/site-map-model";
 
 type View = { k: number; x: number; y: number };
@@ -58,8 +55,8 @@ export function colourFor(by: ColourBy, id: string): string {
 
 /**
  * Candidate institutions from public registries on a world map that can be looked at through several lenses: colour by
- * partner lists, recruiting, study design, recent activity, registries, institution type or real-world data; size by
- * studies, recruiting, observational studies, recent starts or real-world papers; as institutions or as country totals.
+ * partner lists, recruiting, study design, recent activity, registries, institution type or real-world data; dots sized by
+ * their studies (no size choice: too many variables, the user's review, December 2026); as institutions or country totals.
  * Regions, zoom and a card per institution. The institutions table under the map is its table view and its filter (find,
  * country): the map shows what the table shows, so neither is repeated here. Partner marks are internal.
  */
@@ -86,7 +83,6 @@ export function SiteMap({
   // No region chosen (null): every institution, framed where they are; a region button zooms to it.
   const [preset, setPreset] = useState<Preset | null>(null);
   const [colour, setColour] = useState<ColourBy>(points.some((p) => p.partner && p.partner !== "hint") ? "partners" : "recruiting");
-  const [size, setSize] = useState<SizeBy>("studies");
   const [show, setShow] = useState<Show>("institutions");
   const [off, setOff] = useState<Set<string>>(new Set());
   const [pinned, setPinned] = useState<SiteMapPoint | null>(null);
@@ -114,9 +110,8 @@ export function SiteMap({
     try {
       const raw = localStorage.getItem(LENS_STORE);
       if (raw) {
-        const s = JSON.parse(raw) as { colour?: ColourBy; size?: SizeBy; show?: Show };
+        const s = JSON.parse(raw) as { colour?: ColourBy; show?: Show };
         if (s.colour && COLOUR_BY[s.colour]) setColour(s.colour);
-        if (s.size && SIZE_BY[s.size]) setSize(s.size);
         if (s.show === "countries" || s.show === "institutions") setShow(s.show);
       }
     } catch {
@@ -125,8 +120,8 @@ export function SiteMap({
     setLoaded(true);
   }, []);
   useEffect(() => {
-    if (loaded) localStorage.setItem(LENS_STORE, JSON.stringify({ colour, size, show }));
-  }, [colour, size, show, loaded]);
+    if (loaded) localStorage.setItem(LENS_STORE, JSON.stringify({ colour, show }));
+  }, [colour, show, loaded]);
 
   const projection = useMemo(() => geoNaturalEarth1().fitExtent([[6, 6], [W - 6, H - 6]], { type: "Sphere" }), [W, H]);
   const path = useMemo(() => geoPath(projection), [projection]);
@@ -314,9 +309,9 @@ export function SiteMap({
     [world, path],
   );
 
-  const sizeMax = Math.max(1, ...visible.map((p) => sizeOf(p, size)));
+  const sizeMax = Math.max(1, ...visible.map((p) => p.studies));
   const grow = Math.min(1.5, 1 + Math.log2(k) * 0.08);
-  const radii = visible.map((p) => (size === "equal" ? 4.5 : radiusFor(sizeOf(p, size), sizeMax, 2.6, 15)) * grow);
+  const radii = visible.map((p) => radiusFor(p.studies, sizeMax, 2.6, 15) * grow);
   const spreadK = Math.min(1, Math.max(0.15, k / 32));
   const spread = spreadShared(visible, radii).map(([u, v]) => [u * spreadK, v * spreadK] as [number, number]);
   const dots = visible
@@ -329,7 +324,7 @@ export function SiteMap({
     .filter((d): d is { p: SiteMapPoint; r: number; cx: number; cy: number } => !!d)
     .sort((a, b) => b.r - a.r);
 
-  const totals = show === "countries" ? countryTotals(visible, size, colour) : [];
+  const totals = show === "countries" ? countryTotals(visible, colour) : [];
   const totalMax = Math.max(1, ...totals.map((t) => t.value));
   const rawBubbles = totals.map((t) => {
     const a = projection([t.lon, t.lat]);
@@ -342,8 +337,8 @@ export function SiteMap({
   const pinCard = pinned && visible.some((p) => p.key === pinned.key) ? pinned : null;
   const pinDot = pinCard && show === "institutions" ? dots.find((d) => d.p.key === pinCard.key) : null;
   const catLabel = (p: SiteMapPoint) => COLOUR_BY[colour].cats.find((c) => c.id === categoryOf(p, colour))?.label ?? "";
-  const sizeWords = (n: number) => `${nf(n)} ${n === 1 ? SIZE_BY[size].one : SIZE_BY[size].many}`;
-  const legendSizes = size === "equal" ? [] : [...new Set([Math.max(1, Math.round(sizeMax / 4)), sizeMax])].filter((v) => v >= 1);
+  const sizeWords = (n: number) => `${nf(n)} ${n === 1 ? "study" : "studies"}`;
+  const legendSizes = [...new Set([Math.max(1, Math.round(sizeMax / 4)), sizeMax])].filter((v) => v >= 1);
 
   return (
     <div className="pm sm" data-testid="si-map">
@@ -369,16 +364,6 @@ export function SiteMap({
               {(Object.keys(COLOUR_BY) as ColourBy[]).map((c) => (
                 <option key={c} value={c}>
                   {COLOUR_BY[c].label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Size by
-            <select value={size} onChange={(e) => setSize(e.target.value as SizeBy)} data-testid="sm-size">
-              {(Object.keys(SIZE_BY) as SizeBy[]).map((s) => (
-                <option key={s} value={s}>
-                  {SIZE_BY[s].label}
                 </option>
               ))}
             </select>
@@ -501,7 +486,7 @@ export function SiteMap({
                         <>
                           <div className="pm-tip-title">{p.name}</div>
                           <div className="pm-tip-line muted">{[p.city, p.country].filter(Boolean).join(", ")}</div>
-                          {size !== "equal" && <TipRow value={nf(sizeOf(p, size))} label={sizeOf(p, size) === 1 ? SIZE_BY[size].one : SIZE_BY[size].many} />}
+                          <TipRow value={nf(p.studies)} label={p.studies === 1 ? "study" : "studies"} />
                           {colour !== "none" && (
                             <div className="pm-tip-line">
                               <i style={{ background: fill }} /> {catLabel(p)}
@@ -556,7 +541,7 @@ export function SiteMap({
                           <>
                             <div className="pm-tip-title">{t.country}</div>
                             <TipRow value={nf(t.institutions)} label={t.institutions === 1 ? "institution" : "institutions"} />
-                            {size !== "equal" && <TipRow value={nf(t.value)} label={`${SIZE_BY[size].many}, added up`} />}
+                            <TipRow value={nf(t.value)} label="studies, added up" />
                             {colour !== "none" &&
                               t.cats.map((c) => (
                                 <TipRow key={c.id} value={nf(c.n)} label={COLOUR_BY[colour].cats.find((x) => x.id === c.id)?.label ?? c.id} color={colourFor(colour, c.id)} />

@@ -1,7 +1,7 @@
 /**
  * The Site Intelligence map's lenses, pure and unit-tested: what each institution on the map carries, the ways to
- * colour it (partners, recruiting, study design, registries, institution type, real-world data, recent starts) and to
- * size it (studies, recruiting now, observational, recent starts, real-world papers), totals per country, and spreading
+ * colour it (partners, recruiting, study design, registries, institution type, real-world data, recent starts; dots
+ * are sized by their studies, there is no size choice: the user's review, December 2026), totals per country, and spreading
  * institutions that share one place (registries often give the city's coordinates). Real public registry data, not the
  * partner network; partner marks are internal.
  */
@@ -39,17 +39,7 @@ export interface SiteMapPoint {
   rwd: string[];
 }
 
-export type SizeBy = "studies" | "recruiting" | "observational" | "recent" | "papers" | "equal";
 export type ColourBy = "partners" | "recruiting" | "design" | "activity" | "registries" | "type" | "rwd" | "none";
-
-export const SIZE_BY: Record<SizeBy, { label: string; one: string; many: string }> = {
-  studies: { label: "Studies", one: "study", many: "studies" },
-  recruiting: { label: "Recruiting now", one: "study recruiting now", many: "studies recruiting now" },
-  observational: { label: "Observational studies", one: "observational study", many: "observational studies" },
-  recent: { label: "Recent starts (5 years)", one: "recent start", many: "recent starts" },
-  papers: { label: "Real-world papers", one: "real-world paper", many: "real-world papers" },
-  equal: { label: "Same size for all", one: "institution", many: "institutions" },
-};
 
 /** Categories per colour lens, in legend order. `muted` ones are drawn grey (nothing found, not known). */
 export const COLOUR_BY: Record<ColourBy, { label: string; cats: { id: string; label: string; muted?: boolean }[] }> = {
@@ -152,24 +142,6 @@ export function categoryOf(p: SiteMapPoint, by: ColourBy): string {
   }
 }
 
-/** The value a point is sized by (0 for missing paper counts; 1 for equal sizes). */
-export function sizeOf(p: SiteMapPoint, by: SizeBy): number {
-  switch (by) {
-    case "studies":
-      return p.studies;
-    case "recruiting":
-      return p.recruiting;
-    case "observational":
-      return p.observational;
-    case "recent":
-      return p.recent;
-    case "papers":
-      return p.papers ?? 0;
-    default:
-      return 1;
-  }
-}
-
 /** Points counted per category, in legend order (categories with none left out). */
 export function categoryCounts(points: SiteMapPoint[], by: ColourBy): { id: string; label: string; muted: boolean; n: number }[] {
   const n = new Map<string, number>();
@@ -187,14 +159,14 @@ export interface CountryTotal {
   lat: number;
   lon: number;
   institutions: number;
-  /** Sum of the size value over its institutions. */
+  /** Studies of its institutions, added up (the bubble's size). */
   value: number;
   /** Institutions per category of the colour lens, in legend order. */
   cats: { id: string; n: number }[];
 }
 
-/** One total per country: institutions, the size value summed, and the colour lens's categories; largest first. */
-export function countryTotals(points: SiteMapPoint[], size: SizeBy, colour: ColourBy): CountryTotal[] {
+/** One total per country: institutions, their studies added up, and the colour lens's categories; largest first. */
+export function countryTotals(points: SiteMapPoint[], colour: ColourBy): CountryTotal[] {
   const by = new Map<string, SiteMapPoint[]>();
   for (const p of points) by.set(p.country, [...(by.get(p.country) ?? []), p]);
   const order = COLOUR_BY[colour].cats.map((c) => c.id);
@@ -207,7 +179,7 @@ export function countryTotals(points: SiteMapPoint[], size: SizeBy, colour: Colo
         lat: list.reduce((a, p) => a + p.lat, 0) / list.length,
         lon: list.reduce((a, p) => a + p.lon, 0) / list.length,
         institutions: list.length,
-        value: size === "equal" ? list.length : list.reduce((a, p) => a + sizeOf(p, size), 0),
+        value: list.reduce((a, p) => a + p.studies, 0),
         cats: order.filter((id) => cat.get(id)).map((id) => ({ id, n: cat.get(id)! })),
       };
     })

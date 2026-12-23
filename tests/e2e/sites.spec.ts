@@ -1042,8 +1042,8 @@ test("the institutions map: lenses, category buttons, country totals, regions an
   expect((await map.locator(".sm-cats .pm-layer span").allTextContents()).map(Number).reduce((a, b) => a + b, 0)).toBe(2);
   await map.getByTestId("sm-colour").selectOption("recruiting");
 
-  // Size by real-world papers; a dot opens its card with the numbers and a link to the table.
-  await map.getByTestId("sm-size").selectOption("papers");
+  // No size choice (dots are sized by studies); a dot opens its card with the numbers and a link to the table.
+  await expect(map.getByTestId("sm-size")).toHaveCount(0);
   await points.first().click({ force: true });
   const card = map.getByTestId("sm-card");
   await expect(card).toContainText("Studies");
@@ -1074,6 +1074,5 @@ test("the institutions map: lenses, category buttons, country totals, regions an
   await page.reload();
   await expect(page.locator(".pm-loading")).toHaveCount(0);
   await expect(page.getByTestId("sm-colour")).toHaveValue("recruiting");
-  await expect(page.getByTestId("sm-size")).toHaveValue("papers");
   await page.evaluate(() => localStorage.removeItem("bc-site-map-lens-v1"));
 });
