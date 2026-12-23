@@ -23,6 +23,8 @@ import { ernCsv, ErnQueryError, parseErnQuery } from "@/lib/ern-model";
 import { ERDRI_SOURCE_LINE, searchErdri } from "@/lib/erdri";
 import { erdriCsv, ErdriQueryError, parseErdriQuery } from "@/lib/erdri-model";
 import { runSiteSearch, siteTopicGroups, siteTopicList, sourceLines } from "@/lib/site-intel";
+import { loadPartnerIndex } from "@/lib/partner-network";
+import { siteMarks } from "@/lib/partner-match-model";
 import { siteTopicsByGroup, sponsorRows, studyRows, topicMatcher, viewCsv, RWE_TERMS, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "@/lib/site-intel-model";
 
 export const dynamic = "force-dynamic";
@@ -74,13 +76,25 @@ export async function GET(req: Request) {
     const studies = studyRows(f.studies, q.countries);
     const csv = view
       ? viewCsv(view, view === "studies" ? studies : sponsorRows(studies, r.sites), { query: queryText, sources: sourceLines(f), retrieved: f.retrievedAt })
-      : sitesCsv(sortSites(r.sites, sort), {
-      query: queryText,
-      sources,
-      ...(papers.error ? {} : { papersLabel: `Real-world papers ${recentFrom}-${toYear} (OpenAlex)` }),
-      topicsOf: (s) => siteTopicsByGroup(s, siteTopicGroups(), matchAll).map((t) => `${label.get(t.id)} (${t.n})`).join("; "),
-      retrieved: f.retrievedAt,
-    });
+      : await (async () => {
+          // BC Platforms' partner lists (internal), as on the page; partners=1 keeps the marked rows only.
+          const idx = await loadPartnerIndex();
+          const only = sp.partners?.[0] === "1" && !!idx;
+          const rows = sortSites(r.sites, sort).filter((s) => !only || siteMarks(idx, s).length > 0);
+          return sitesCsv(rows, {
+            ...(idx
+              ? {
+                  partnersOf: (s) => siteMarks(idx, s).map((m) => m.text).join("; "),
+                  partnersNote: `BC partner lists (internal): matched by name and country (network members also by town) against the files uploaded on the Data partners page; "Name includes" is a hint only.${only ? " Only institutions with a mark are listed." : ""}`,
+                }
+              : {}),
+            query: queryText,
+            sources,
+            ...(papers.error ? {} : { papersLabel: `Real-world papers ${recentFrom}-${toYear} (OpenAlex)` }),
+            topicsOf: (s) => siteTopicsByGroup(s, siteTopicGroups(), matchAll).map((t) => `${label.get(t.id)} (${t.n})`).join("; "),
+            retrieved: f.retrievedAt,
+          });
+        })();
     const slug = q.condition.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
     return new Response("﻿" + csv, {
       headers: {

@@ -98,9 +98,12 @@ test("Site Intelligence CSV states the source and has every site; bad input is r
   expect(lines[4]).toContain("ROR (Research Organization Registry)");
   expect(lines[5]).toContain("Data from Wikidata (wikidata.org), CC0");
   expect(lines[6]).toContain("Data from OpenAlex (openalex.org), CC0");
-  expect(lines[10]).toMatch(/^Institution,.*Beds \(Wikidata\).*Real-world papers.*ISRCTN numbers,DRKS numbers/);
+  // A line about our partner lists comes before the header when lists are uploaded.
+  const head = lines.findIndex((l) => l.startsWith("Institution,"));
+  expect(head).toBeGreaterThanOrEqual(10);
+  expect(lines[head]).toMatch(/^Institution,.*Beds \(Wikidata\).*Real-world papers.*ISRCTN numbers,DRKS numbers/);
   expect(lines.join("\n")).toContain("university hospital,1234,2022");
-  expect(lines).toHaveLength(11 + 4);
+  expect(lines).toHaveLength(head + 1 + 4);
   expect(lines.join("\n")).not.toContain("investigator@example.org");
 
   // One registry only, and CTIS skipped for observational-only searches.
@@ -857,4 +860,43 @@ test("HMA-EMA catalogue studies: who ran real-world studies on which data, never
   const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
   await expect(uni.getByTestId("si-emastudy-xref")).toHaveText("2 EMA studies");
   await expect(uni.getByTestId("si-emastudy-xref")).toHaveAttribute("aria-label", "Conducted 2 real-world studies in the EMA catalogue");
+});
+
+test("Site Intelligence marks our direct data partners and network members, filters to them, rings them on the map and in the CSV", async ({ page }) => {
+  await signIn(page, "admin");
+  // Fictional lists: one direct partner and one network member, spelled as the registries do not quite spell them.
+  const upload = async (id: string, body: string) => {
+    await page.goto("/partners");
+    await page.setInputFiles(`[data-testid="dp-file-${id}"]`, { name: `${id}.csv`, mimeType: "text/csv", buffer: Buffer.from(body) });
+    await page.getByTestId(`dp-submit-${id}`).click();
+    await page.waitForURL(/\/partners\?/);
+  };
+  await upload("direct", "partner_name,country\nHôpital Exemple,FRANCE\n");
+  await upload("members", "Network,Member,Town,Country,Kind,Source page,Read on\nE2E SI Network,Klinik Muster,Musterburg,Germany,Hospital,https://example.org/members,2026-12-01\n");
+
+  await page.goto(SEARCH);
+  const rows = page.getByTestId("si-row");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.filter({ hasText: "Exemple" }).getByTestId("fz-pmark-direct")).toHaveText("BC direct data partner");
+  await expect(rows.filter({ hasText: "Muster" }).getByTestId("fz-pmark-member")).toHaveText("Member of E2E SI Network");
+  await expect(rows.filter({ hasText: "Beispielstadt" }).locator(".fz-pmark")).toHaveCount(0);
+  await expect(page.getByTestId("si-partner-kpi").locator("dt")).toHaveText("2");
+  await expect(page.getByTestId("si-partner-filter")).toContainText("2 institutions are direct data partners or network members");
+
+  await page.getByTestId("si-partner-only").click();
+  await page.waitForURL(/partners=1/);
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByTestId("si-partner-filter")).toContainText("showing the 2 institutions on our partner lists");
+  const rings = await page.getByTestId("si-map-partner").count();
+  expect(rings).toBe(await page.getByTestId("si-map-point").count());
+
+  const csv = (await (await page.request.get(`${SEARCH.replace("/sites", "/sites/export")}&partners=1`)).text()).trim().split("\n");
+  const head = csv.findIndex((l) => l.startsWith("Institution,"));
+  expect(csv[head]).toContain("BC partner lists (internal)");
+  expect(csv.join("\n")).toContain("Only institutions with a mark are listed.");
+  expect(csv.join("\n")).toContain("BC direct data partner: Hôpital Exemple");
+  expect(csv).toHaveLength(head + 1 + 2);
+
+  await page.getByTestId("si-partner-all").click();
+  await expect(rows).toHaveCount(4);
 });

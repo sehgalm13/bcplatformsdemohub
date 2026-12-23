@@ -21,6 +21,9 @@ import { ernMembersByRor } from "@/lib/ern";
 import { erdriHoldersByRor } from "@/lib/erdri";
 import { hriHoldersByRor } from "@/lib/hri";
 import type { ErnBadgeInfo } from "@/lib/ern-model";
+import { loadPartnerIndex } from "@/lib/partner-network";
+import { onLists, siteMarks, type PartnerIndex } from "@/lib/partner-match-model";
+import { PartnerBadges } from "@/components/partners/PartnerBadges";
 import { getContent } from "@/lib/content";
 import { currentPresenter, requirePresenter } from "@/lib/session";
 import {
@@ -129,6 +132,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   const ern = result ? await ernMembersByRor() : new Map<string, ErnBadgeInfo>();
   const erdri = result ? await erdriHoldersByRor() : new Map<string, { holderId: string; names: string[] }>();
   const hri = result ? await hriHoldersByRor() : new Map<string, { holderId: string; names: string[] }>();
+  const partnerIdx = result ? await loadPartnerIndex() : null;
   const shortlists = q ? await db.siteShortlist.findMany({ orderBy: { updatedAt: "desc" }, select: { id: true, name: true }, take: 50 }) : [];
   const onShortlists = new Map<string, { id: string; name: string }[]>();
   if (result) {
@@ -268,6 +272,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           erdri={erdri}
           hri={hri}
           emaStudies={emaStudies}
+          partnerIdx={partnerIdx}
         />
       )}
 
@@ -308,6 +313,7 @@ function Results({
   erdri,
   hri,
   emaStudies,
+  partnerIdx,
 }: {
   q: SiteQuery;
   sp: Params;
@@ -330,8 +336,15 @@ function Results({
   erdri: Map<string, { holderId: string; names: string[] }>;
   hri: Map<string, { holderId: string; names: string[] }>;
   emaStudies: Map<string, { key: string; n: number }>;
+  partnerIdx: PartnerIndex | null;
 }) {
-  const sites = sortSites(r.sites, sort);
+  const allSites = sortSites(r.sites, sort);
+  // BC Platforms' partner lists (Data partners page): internal marks, matched by name and country (and town for members).
+  const marks = new Map(allSites.map((s) => [s.key, siteMarks(partnerIdx, s)]));
+  const listed = allSites.filter((s) => onLists(marks.get(s.key)!)).length;
+  const hinted = allSites.filter((s) => !onLists(marks.get(s.key)!) && marks.get(s.key)!.length > 0).length;
+  const onlyPartners = sp.partners === "1" && !!partnerIdx;
+  const sites = onlyPartners ? allSites.filter((s) => marks.get(s.key)!.length > 0) : allSites;
   const view = sp.view === "sponsors" || sp.view === "studies" ? sp.view : "institutions";
   const studyList = studyRows(fetched.studies, q.countries);
   const sponsorList = sponsorRows(studyList, r.sites);
@@ -372,6 +385,17 @@ function Results({
             <dt data-testid="si-sites">{nf(r.sites.length)}</dt>
             <dd>named institutions</dd>
           </div>
+          {partnerIdx && (
+            <div data-testid="si-partner-kpi">
+              <dt>{nf(listed)}</dt>
+              <dd>
+                on our partner lists ·{" "}
+                <Link href={`/sites?${withParams(sp, { partners: onlyPartners ? undefined : "1" })}`} prefetch={false}>
+                  {onlyPartners ? "show all" : "show only these"}
+                </Link>
+              </dd>
+            </div>
+          )}
           <div>
             <dt>{nf(r.byCountry.length)}</dt>
             <dd>countries with sites</dd>
@@ -535,7 +559,7 @@ function Results({
             <p className="chart-sub">In the order of the table below. Real public registry data, not synthetic and not the BC Platforms partner network.</p>
             {(() => {
               const m = mapPoints(sites, MAP_TOP);
-              return <RealSitesMap points={m.points} withoutPlace={m.withoutPlace} />;
+              return <RealSitesMap points={m.points.map((p) => ({ ...p, partner: onLists(marks.get(p.key) ?? []) }))} withoutPlace={m.withoutPlace} />;
             })()}
           </details>
         </section>
@@ -567,6 +591,38 @@ function Results({
           Each study counts once per institution, also when several registries list it. &quot;Recruiting now&quot; is the site&apos;s own status on ClinicalTrials.gov;
           CTIS gives the status per country, ISRCTN per study (from its recruitment dates) and DRKS per study, not per site. &quot;Recent&quot; means a start in {recentFrom} or later. Start dates of trials not yet started are planned dates (CTIS: the first start of trial notified, else the estimated recruitment start). Open a row for its studies.{sites.length > SHOWN ? ` The first ${SHOWN} are shown; the CSV has all ${nf(sites.length)}.` : ""}
         </p>
+        {partnerIdx ? (
+          <p className="small si-partner-line" data-testid="si-partner-filter">
+            <strong>Our partners:</strong>{" "}
+            {onlyPartners ? (
+              <>
+                showing the {nf(sites.length)} {sites.length === 1 ? "institution" : "institutions"} on our partner lists
+                {hinted ? " or with a network's name in theirs" : ""}.{" "}
+                <Link href={`/sites?${withParams(sp, { partners: undefined })}`} prefetch={false} data-testid="si-partner-all">
+                  Show all {nf(allSites.length)}
+                </Link>
+              </>
+            ) : (
+              <>
+                {nf(listed)} {listed === 1 ? "institution is a" : "institutions are"} direct data {listed === 1 ? "partner or network member" : "partners or network members"}
+                {hinted ? `; ${nf(hinted)} more ${hinted === 1 ? "has" : "have"} a network's name in theirs (a hint, dashed)` : ""}.{" "}
+                {listed + hinted > 0 && (
+                  <Link href={`/sites?${withParams(sp, { partners: "1" })}`} prefetch={false} data-testid="si-partner-only">
+                    Show only these
+                  </Link>
+                )}
+              </>
+            )}{" "}
+            <span className="muted">
+              · Matched by name and country (members also by town) with the <Link href="/partners">Data partners</Link> lists; a partner spelled
+              differently in the registries is not marked. Internal.
+            </span>
+          </p>
+        ) : (
+          <p className="small muted" data-testid="si-partner-none">
+            No partner lists are uploaded, so no institution is marked as our partner (<Link href="/partners">Data partners</Link>).
+          </p>
+        )}
         <p className="small" data-testid="si-papers-note">
           {papers.error ? (
             <span className="issue-warning">Real-world papers: {papers.error}</span>
@@ -579,7 +635,7 @@ function Results({
           )}
         </p>
         {sites.length === 0 ? (
-          <p data-testid="si-none">No named institution in the selected countries for this search.</p>
+          <p data-testid="si-none">{onlyPartners ? "None of these institutions is on our partner lists." : "No named institution in the selected countries for this search."}</p>
         ) : (
           <form action={addToShortlist} data-testid="si-shortlist-form">
             <input type="hidden" name="search" value={withParams(sp, {})} />
@@ -636,6 +692,7 @@ function Results({
                               </span>
                             ))}
                           </span>
+                          <PartnerBadges marks={marks.get(s.key)} block short />
                           {onShortlists.get(shortlistKey(s))?.map((l) => (
                             <span key={l.id} className="si-place" data-testid="si-on-shortlist">
                               On shortlist: <Link href={`/sites/shortlists/${l.id}`}>{l.name}</Link>

@@ -67,10 +67,12 @@ export function RealSitesMap({ points, withoutPlace, ratio = 0.55 }: { points: M
                       <TipRow value={s.studies} label={`studies · ${s.name}`} />
                       <TipRow value={s.recruiting} label="recruiting now" />
                       <TipRow value={`${s.city}, ${s.country}`} label={s.precision === "site" ? "" : "(placed at the city)"} />
+                      {s.partner && <TipRow value="On our partner lists" label="(internal)" />}
                     </>,
                   )}
                 >
                   <circle cx={p[0]} cy={p[1]} r={Math.max(r, 8)} fill="transparent" />
+                  {s.partner && <circle cx={p[0]} cy={p[1]} r={r + 3} fill="none" stroke="var(--bc-color-brand)" strokeWidth={2.5} data-testid="si-map-partner" />}
                   <circle
                     cx={p[0]}
                     cy={p[1]}
@@ -96,6 +98,14 @@ export function RealSitesMap({ points, withoutPlace, ratio = 0.55 }: { points: M
             {v} {v === 1 ? "study" : "studies"}
           </span>
         ))}
+        {points.some((p) => p.partner) && (
+          <span className="map-legend-item">
+            <svg width={16} height={16} aria-hidden="true">
+              <circle cx={8} cy={8} r={5.5} fill="var(--bc-chart-series-1)" fillOpacity={0.6} stroke="var(--bc-color-brand)" strokeWidth={2.5} />
+            </svg>
+            On our partner lists (internal)
+          </span>
+        )}
         <span>
           Placed by the registry&apos;s coordinates, or at the city of the ROR organisation.
           {withoutPlace > 0 ? ` ${withoutPlace} of these rows have no place and are not on the map.` : ""}
@@ -104,8 +114,8 @@ export function RealSitesMap({ points, withoutPlace, ratio = 0.55 }: { points: M
       {tip.node}
       <TableView
         caption="Institutions on the map"
-        head={["Institution", "City", "Country", "Studies", "Recruiting now"]}
-        rows={points.map((p) => [p.name, p.city, p.country, p.studies, p.recruiting])}
+        head={["Institution", "City", "Country", "Studies", "Recruiting now", ...(points.some((p) => p.partner) ? ["On our partner lists"] : [])]}
+        rows={points.map((p) => [p.name, p.city, p.country, p.studies, p.recruiting, ...(points.some((x) => x.partner) ? [p.partner ? "Yes" : ""] : [])])}
       />
     </div>
   );

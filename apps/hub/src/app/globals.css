@@ -2061,6 +2061,8 @@ html[data-su-notes="on"] .su-notes { display: block; }
 .si-name summary { cursor: pointer; }
 .si-inst { font-weight: 600; }
 .si-place { display: block; margin-left: 1.1em; color: var(--bc-color-muted); font-size: 0.85em; }
+.si-name .fz-pmarks { margin-left: 1.1em; }
+.si-partner-line { padding: 8px 12px; border-left: 3px solid var(--bc-color-brand); background: var(--bc-color-brand-50); border-radius: var(--bc-radius-sm); }
 .si-nowrap { white-space: nowrap; }
 .si-table th { white-space: normal; vertical-align: bottom; }
 .si-studies { margin: var(--bc-space-1) 0 0; padding-left: 1.1em; font-size: 0.85em; }

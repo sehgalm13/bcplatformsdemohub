@@ -5,7 +5,7 @@ import { T } from "@/components/feasibility/Term";
 import { FIT_HELP, FIT_ITEMS, FIT_RATINGS, coverageMatrix, fitHints, fixLink, type CandidateData } from "@/lib/feasibility-public-model";
 import { rateCandidate, removeCandidate } from "../actions";
 import { partnerMarks, sortMarks, type PartnerIndex } from "@/lib/partner-match-model";
-import { PartnerBadges } from "./PartnerBadges";
+import { PartnerBadges } from "@/components/partners/PartnerBadges";
 
 const STATE_TEXT = { declared: "Declared", "declared-no": "Declared as not", "not-stated": "Not stated", "not-checkable": "Not checkable" } as const;
 const STATE_HELP = {

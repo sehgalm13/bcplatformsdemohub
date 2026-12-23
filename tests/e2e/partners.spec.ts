@@ -21,7 +21,7 @@ test("data partners: the map places partners by country and hides the ones untic
   await page.setInputFiles('[data-testid="dp-file-direct"]', {
     name: "d.csv",
     mimeType: "text/csv",
-    buffer: Buffer.from("partner_name,country\nE2E Map Klinik A,GERMANY\nE2E Map Klinik B,GERMANY\nE2E Map Clinic,FINLAND\nE2E Map Hospital US,UNITED STATES\nE2E Map Nowhere,Atlantis\n"),
+    buffer: Buffer.from("partner_name,country\nE2E Map Klinik A,GERMANY\nE2E Map Klinik B,GERMANY\nE2E Map Clinic,FINLAND\nE2E Map Hospital US,UNITED STATES\nE2E Map Iceland Clinic,ICELAND\nE2E Map Nowhere,Atlantis\n"),
   });
   await page.getByTestId("dp-submit-direct").click();
   await page.waitForURL(/\/partners\?/);
@@ -39,7 +39,8 @@ test("data partners: the map places partners by country and hides the ones untic
   const directs = Number((await map.getByTestId("pm-layer-direct").innerText()).match(/\d+/)![0]);
   await map.getByTestId("pm-layer-direct").click();
   await expect(map.getByTestId("pm-layer-direct")).toHaveAttribute("aria-pressed", "false");
-  await expect(map.locator('[data-testid="pm-bubble"][data-country="Finland"]')).toHaveCount(0);
+  // Iceland holds only this test's direct partner (other tests leave network members elsewhere).
+  await expect(map.locator('[data-testid="pm-bubble"][data-country="Iceland"]')).toHaveCount(0);
   expect(await shown()).toBe(all - directs);
   await page.reload();
   await expect(map.getByTestId("pm-layer-direct")).toHaveAttribute("aria-pressed", "false");

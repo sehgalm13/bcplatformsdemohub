@@ -323,3 +323,18 @@ export function partnerMarks(idx: PartnerIndex | null, row: { names: string[]; c
 /** The marks in a fixed order: direct partners, networks, members, names that include a network. */
 export const MARK_ORDER: MarkKind[] = ["direct", "network", "member", "named"];
 export const sortMarks = (m: PartnerMark[]) => [...m].sort((a, b) => MARK_ORDER.indexOf(a.kind) - MARK_ORDER.indexOf(b.kind));
+
+/**
+ * Site Intelligence: the marks for one institution of a registry search, from its name, the other spellings the
+ * registries gave, the ROR organisation's name when it was matched, its city and country.
+ */
+export function siteMarks(
+  idx: PartnerIndex | null,
+  site: { name: string; variants?: string[]; city: string; country: string; countries?: string[]; ror?: { name: string } },
+): PartnerMark[] {
+  if (!idx) return [];
+  return sortMarks(partnerMarks(idx, { names: [site.name, ...(site.variants ?? []), site.ror?.name ?? ""], city: site.city, countries: site.countries ?? [site.country].filter(Boolean) }));
+}
+
+/** On one of the lists: a direct data partner, a data network or a named member (a network's name inside the name is a hint only). */
+export const onLists = (marks: PartnerMark[]) => marks.some((m) => m.kind !== "named");

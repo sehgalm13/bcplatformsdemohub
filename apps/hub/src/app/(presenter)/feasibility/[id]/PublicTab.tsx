@@ -9,7 +9,7 @@ import { keepCandidates, runPublic, saveSearchScope } from "../actions";
 import { partnerMarks, sortMarks, type PartnerIndex, type PartnerMark, type MembersMeta } from "@/lib/partner-match-model";
 import type { NetworkMeta, PartnerList } from "@/lib/partner-import-model";
 import { NetworkList } from "./NetworkList";
-import { PartnerBadges } from "./PartnerBadges";
+import { PartnerBadges } from "@/components/partners/PartnerBadges";
 
 const nf = (n: number) => n.toLocaleString("en-GB");
 

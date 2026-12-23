@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { repairMojibake } from "../src/lib/partner-import-model";
-import { MembersImportError, buildPartnerIndex, importMembers, looseSame, membersMessage, partnerMarks, sortMarks } from "../src/lib/partner-match-model";
+import { MembersImportError, buildPartnerIndex, importMembers, looseSame, membersMessage, onLists, partnerMarks, siteMarks, sortMarks } from "../src/lib/partner-match-model";
 
 // Fictional names only.
 const membersCsv = [
@@ -99,4 +99,18 @@ test("no lists: no marks; order direct, network, member, named", () => {
     { kind: "member", text: "c", short: "c", title: "" },
   ]);
   assert.deepEqual(sorted.map((x) => x.kind), ["direct", "member", "named"]);
+});
+
+test("Site Intelligence: an institution is matched by its name, another registry spelling or its ROR name", () => {
+  const base = { city: "Helsinki", country: "Finland" };
+  assert.deepEqual(siteMarks(idx, { ...base, name: "Example Univ. Hosp." }).length, 0);
+  assert.deepEqual(siteMarks(idx, { ...base, name: "Example Univ. Hosp.", variants: ["Example University Hospital (fictional)"] }).map((m) => m.kind), ["direct"]);
+  assert.deepEqual(siteMarks(idx, { ...base, name: "EUH", ror: { name: "Example University Hospital (fictional)" } }).map((m) => m.kind), ["direct"]);
+  assert.equal(siteMarks(idx, { ...base, country: "Sweden", name: "Example University Hospital (fictional)" }).length, 0);
+  assert.deepEqual(siteMarks(idx, { name: "Exampla Klinik Nordstadt", city: "Nordstadt", country: "Germany" }).map((m) => m.kind), ["member"]);
+  assert.equal(siteMarks(null, { ...base, name: "Example University Hospital (fictional)" }).length, 0);
+  const hint = siteMarks(idx, { name: "Exampla Health Group Klinik Südstadt", city: "Südstadt", country: "Germany" });
+  assert.deepEqual(hint.map((m) => m.kind), ["named"]);
+  assert.equal(onLists(hint), false);
+  assert.equal(onLists(siteMarks(idx, { ...base, name: "Example University Hospital (fictional)" })), true);
 });

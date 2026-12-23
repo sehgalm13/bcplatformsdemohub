@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { loadPartnerIndex } from "@/lib/partner-network";
+import { onLists as onPartnerLists, siteMarks, type PartnerMark } from "@/lib/partner-match-model";
+import { PartnerBadges } from "@/components/partners/PartnerBadges";
 import { runOverview } from "@/lib/rwd-overview";
 import { db } from "@/lib/db";
 import { rwdSiteKey } from "@/lib/rwd-shortlist-model";
@@ -158,7 +161,14 @@ function Intro() {
 
 async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilter; sp: Params }) {
   const o = await runOverview(q);
-  const shown = filterInstitutions(o.institutions, filter, q);
+  // BC Platforms' partner lists (internal): the same marks as in the registry search.
+  const partnerIdx = await loadPartnerIndex();
+  const pmarks = new Map<string, PartnerMark[]>(
+    o.institutions.map((i) => [i.key, siteMarks(partnerIdx, { name: i.name, variants: i.listedAs, city: i.ror?.city ?? "", country: "", countries: i.countries, ror: i.ror ?? undefined })]),
+  );
+  const onlyPartners = sp.partners === "1" && !!partnerIdx;
+  const partnerCount = o.institutions.filter((i) => onPartnerLists(pmarks.get(i.key)!)).length;
+  const shown = filterInstitutions(o.institutions, filter, q).filter((i) => !onlyPartners || pmarks.get(i.key)!.length > 0);
   const filtered = !!(filter.sources.length || filter.find || filter.focus);
   const shortlists = await db.siteShortlist.findMany({ orderBy: { updatedAt: "desc" }, select: { id: true, name: true }, take: 50 });
   const onLists = new Map<string, { id: string; name: string }[]>();
@@ -227,6 +237,11 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
         )}
         {!filter.focus && o.institutions.length > 0 && (
           <form className="ov-filter" method="get" action="/sites" data-testid="ov-filter">
+            {partnerIdx && (
+              <label className="chip" data-testid="ov-partners-only">
+                <input type="checkbox" name="partners" value="1" defaultChecked={onlyPartners} /> Our partners only ({nf(partnerCount)})
+              </label>
+            )}
             {Object.entries(base).map(([k, v]) =>
               (Array.isArray(v) ? v : v ? [v] : []).map((x) => <input key={`${k}:${x}`} type="hidden" name={k} value={x} />),
             )}
@@ -254,7 +269,7 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
               <button type="submit" className="secondary">
                 Apply
               </button>
-              {(filtered || filter.sort !== "sources") && <Link href={`/sites?${withParams(base, {})}`}>Clear</Link>}
+              {(filtered || onlyPartners || filter.sort !== "sources") && <Link href={`/sites?${withParams(base, {})}`}>Clear</Link>}
               <span className="small muted" data-testid="ov-shown">
                 {nf(shown.length)} of {nf(o.institutions.length)} institutions
               </span>
@@ -295,7 +310,7 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
               </thead>
               <tbody>
                 {shown.slice(0, SHOWN).map((i, n) => (
-                  <Row key={i.key} i={i} n={n + 1} q={q} lists={onLists.get(rwdSiteKey(i.key))} />
+                  <Row key={i.key} i={i} n={n + 1} q={q} lists={onLists.get(rwdSiteKey(i.key))} marks={pmarks.get(i.key)} />
                 ))}
               </tbody>
             </table>
@@ -420,7 +435,7 @@ function Card({ c, q }: { c: SourceCard; q: OverviewQuery }) {
   );
 }
 
-function Row({ i, n, q, lists }: { i: OverviewInstitution; n: number; q: OverviewQuery; lists?: { id: string; name: string }[] }) {
+function Row({ i, n, q, lists, marks }: { i: OverviewInstitution; n: number; q: OverviewQuery; lists?: { id: string; name: string }[]; marks?: PartnerMark[] }) {
   return (
     <tr data-testid="ov-row">
       <td>
@@ -432,6 +447,7 @@ function Row({ i, n, q, lists }: { i: OverviewInstitution; n: number; q: Overvie
         <span className="si-place">
           {[i.ror?.city, i.countries.slice(0, 3).join(", ")].filter(Boolean).join(" · ") || "Place not given"}
         </span>
+        <PartnerBadges marks={marks} block short />
         {i.ror ? (
           <span className="si-place small" data-testid="ov-ror">
             ROR:{" "}

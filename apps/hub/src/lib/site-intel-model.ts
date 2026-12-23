@@ -826,7 +826,7 @@ export const csvCell = (v: string | number) => {
 /** CSV for the internal team, with each source, its date and our changes stated. */
 export function sitesCsv(
   sites: Site[],
-  meta: { query: string; sources: string[]; retrieved: string; papersLabel?: string; topicsOf?: (s: Site) => string },
+  meta: { query: string; sources: string[]; retrieved: string; papersLabel?: string; topicsOf?: (s: Site) => string; partnersOf?: (s: Site) => string; partnersNote?: string },
 ): string {
   const lines: (string | number)[][] = [
     ...meta.sources.map((src) => [`# Source: ${src}`]),
@@ -835,12 +835,14 @@ export function sitesCsv(
     [
       "# Changes made: facility names cleaned (site numbers removed) and grouped by name, city and country across registries; sponsor placeholders such as \"Research Site\" left out; a CTIS trial that records an NCT number is counted once with that study; rows matched to the same ROR organisation combined; CTIS status is the trial's status in the country, not at the site; no investigator names or contact details.",
     ],
-    ["Institution", "Other spellings", "City", "Country", "ROR ID", "ROR name", "Type (Wikidata)", "Beds (Wikidata)", "Beds year", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersLabel ? [meta.papersLabel] : []), ...(meta.topicsOf ? ["Topics (from study titles)"] : []), "Top sponsors", "NCT numbers", "EU CT numbers", "ISRCTN numbers", "DRKS numbers"],
+    ...(meta.partnersNote ? [[`# ${meta.partnersNote}`]] : []),
+    ["Institution", "Other spellings", "City", "Country", ...(meta.partnersOf ? ["BC partner lists (internal)"] : []), "ROR ID", "ROR name", "Type (Wikidata)", "Beds (Wikidata)", "Beds year", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersLabel ? [meta.papersLabel] : []), ...(meta.topicsOf ? ["Topics (from study titles)"] : []), "Top sponsors", "NCT numbers", "EU CT numbers", "ISRCTN numbers", "DRKS numbers"],
     ...sites.map((s) => [
       s.name,
       s.variants.join("; "),
       s.city,
       s.country,
+      ...(meta.partnersOf ? [meta.partnersOf(s)] : []),
       s.ror?.id ?? "",
       s.ror?.name ?? "",
       s.wikidata?.types.join("; ") ?? "",
@@ -1542,6 +1544,8 @@ export interface MapPoint {
   recruiting: number;
   /** "site": the registry's own coordinates; "city": the organisation's city (ROR). */
   precision: "site" | "city";
+  /** On BC Platforms' partner lists (internal; set by the page, not by `mapPoints`). */
+  partner?: boolean;
 }
 
 export function mapPoints(sites: Site[], limit: number): { points: MapPoint[]; withoutPlace: number } {
