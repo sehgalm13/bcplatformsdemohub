@@ -1063,13 +1063,20 @@ test("disease epidemiology: each source on its own card, chosen countries plus t
   await expect(page.locator('[data-testid^="epi-card-"]')).toHaveCount(1);
   const pm = page.getByTestId("epi-card-pubmed");
   const mainRows = pm.getByTestId("epi-pubmed-main").getByTestId("epi-study");
-  await expect(mainRows).toHaveCount(2);
+  await expect(mainRows).toHaveCount(3);
   // The study of a chosen country first, its sentence word for word, the study linked.
   await expect(mainRows.first()).toContainText("Germany");
   await expect(mainRows.first()).toContainText("In 2020 the incidence was 61.2 per 100 000 (95% CI 60.1–62.3).");
   await expect(mainRows.first().getByRole("link")).toHaveAttribute("href", "https://pubmed.ncbi.nlm.nih.gov/99000002/");
-  await expect(mainRows.nth(1)).toContainText("Global");
-  await expect(mainRows.nth(1)).toContainText("systematic review or meta-analysis");
+  // No figure in the abstract: the full article's Results give it, with its licence and link.
+  await expect(mainRows.nth(1)).toContainText("Lung cancer incidence in Germany was 58.4 per 100 000 in 2021 (Table 2).");
+  await expect(mainRows.nth(1)).toContainText("From the full article (CC BY)");
+  await expect(mainRows.nth(1).getByRole("link", { name: "Free full article" })).toHaveAttribute("href", "https://pmc.ncbi.nlm.nih.gov/articles/PMC88000004/");
+  await expect(mainRows.nth(2)).toContainText("Global");
+  await expect(mainRows.nth(2)).toContainText("systematic review or meta-analysis");
+  // An article without a licence for commercial reuse is linked, never quoted.
+  await pm.getByTestId("epi-pubmed-toopen").locator("summary").click();
+  await expect(pm.getByTestId("epi-pubmed-toopen").getByRole("link")).toHaveAttribute("href", "https://pmc.ncbi.nlm.nih.gov/articles/PMC88000005/");
   await expect(pm).not.toContainText("99% elsewhere");
   // What is found among its patients is kept apart, folded.
   await pm.getByTestId("epi-pubmed-among-fold").locator("summary").click();
@@ -1080,6 +1087,8 @@ test("disease epidemiology: each source on its own card, chosen countries plus t
   const pmCsv = await (await page.request.get((await page.getByTestId("epi-csv").getAttribute("href")) as string)).text();
   expect(pmCsv).toContain("61.2 per 100 000");
   expect(pmCsv).toContain("Source: PubMed");
+  expect(pmCsv).toContain("Full article (CC BY)");
+  expect(pmCsv).not.toMatch(/Neverwritten|never@example|hidden table/);
   // PubMed failing says so and links to the search itself; the statistics stay.
   await page.goto("/sites?mode=epi&condition=hypertension&countries=Germany");
   await expect(page.getByTestId("epi-failed-pubmed")).toContainText("could not be read");

@@ -3,6 +3,7 @@ import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { epiConditions, epiSourceLines, runEpiSearch, type EpiResult, type EpiSourceResult, type OrphaResult, type PubmedResult } from "@/lib/epi";
+import { pmcUrl } from "@/lib/pmc-model";
 import { pubmedUrl, type PubmedStudy } from "@/lib/pubmed-model";
 import { EPI_SOURCE_HINT, EPI_SOURCE_NAME, EPI_SOURCES, emptyCountries, EpiQueryError, epiTable, formatValue, parseEpiQuery, type EpiQuery, type EpiSource } from "@/lib/epi-model";
 import { ALL_COUNTRIES, COUNTRY_GROUPS } from "@/lib/site-intel-model";
@@ -397,6 +398,7 @@ function PubmedCard({ p }: { p: PubmedResult }) {
       {p.status === "none" && (
         <p className="small muted" data-testid="epi-none-pubmed">
           {p.message}
+          {p.articlesFailed && " Their full articles could not be read in PubMed Central; try again in a few minutes."}
         </p>
       )}
       {p.status === "ok" && (
@@ -405,22 +407,44 @@ function PubmedCard({ p }: { p: PubmedResult }) {
             <p>
               Studies of the last ten years with {p.names.map((n) => `"${n}"`).join(" or ")} and prevalence, incidence or epidemiology in the title, naming a chosen
               country (or Europe or worldwide). {p.total > p.readCount ? `PubMed's ${p.readCount} most relevant of ${p.total.toLocaleString("en-GB")} were read.` : `All ${p.readCount} were read.`}{" "}
+              {p.articlesRead > 0 && `Where the abstract gives no figure, the full article was read in PubMed Central when it is free there (${p.articlesRead} read). `}
               {p.noFigure + p.elsewhere > 0 &&
-                `Left out: ${[p.noFigure > 0 && `${p.noFigure} with no figure in the abstract`, p.elsewhere > 0 && `${p.elsewhere} of other countries only`].filter(Boolean).join(", ")}.`}
+                `Left out: ${[p.noFigure > 0 && `${p.noFigure} with no figure found`, p.elsewhere > 0 && `${p.elsewhere} of other countries only`].filter(Boolean).join(", ")}.`}
             </p>
-            <p>The sentences are quoted word for word from each abstract, picked by fixed rules (no AI): at most two per study. Studies naming a chosen country in the title come first.</p>
+            <p>The sentences are quoted word for word (without citation numbers), picked by fixed rules (no AI): at most two per study. Full articles are quoted only from their results and only when their licence allows commercial reuse. Studies naming a chosen country in the title come first.</p>
           </SourceNote>
+          {p.articlesFailed && (
+            <p className="issue-error small" role="alert" data-testid="epi-failed-pmc">
+              PubMed Central could not be read: {p.articlesFailed}. Figures from the abstracts are shown.
+            </p>
+          )}
           {p.main.length > 0 ? (
             <StudyTable title="How common the condition is" studies={p.main} testid="epi-pubmed-main" />
           ) : (
             <p className="small muted" data-testid="epi-pubmed-nomain">
-              No study of how common the condition itself is states a figure in its abstract. Try a broader name (e.g. lung cancer).
+              No study of how common the condition itself is states a figure that can be quoted here. Try a broader name (e.g. lung cancer).
             </p>
           )}
           {p.among.length > 0 && (
             <details className="si-fold epi-more" open={p.main.length === 0} data-testid="epi-pubmed-among-fold">
               <summary>Among people with the condition: biomarkers, subtypes, other illnesses ({p.among.length})</summary>
               <StudyTable studies={p.among} testid="epi-pubmed-among" />
+            </details>
+          )}
+          {p.toOpen.length > 0 && (
+            <details className="si-fold epi-more" data-testid="epi-pubmed-toopen">
+              <summary>Free full articles to open yourself ({p.toOpen.length})</summary>
+              <p className="small muted">On how common the condition is, with no figure in the abstract. They are not quoted here because they carry no licence that allows commercial reuse.</p>
+              <ul className="small">
+                {p.toOpen.map((s) => (
+                  <li key={s.pmid}>
+                    <a href={pmcUrl(s.pmcid)} target="_blank" rel="noreferrer">
+                      {s.title}
+                    </a>{" "}
+                    <span className="muted">{[s.areas.join(", "), s.journal, s.year].filter(Boolean).join(" · ")}</span>
+                  </li>
+                ))}
+              </ul>
             </details>
           )}
         </>
@@ -455,7 +479,7 @@ function StudyRows({ studies, testid }: { studies: PubmedStudy[]; testid: string
           <thead>
             <tr>
               <th>Countries named</th>
-              <th>What the abstract says</th>
+              <th>What the study says</th>
               <th>Study</th>
             </tr>
           </thead>
@@ -467,6 +491,7 @@ function StudyRows({ studies, testid }: { studies: PubmedStudy[]; testid: string
                   {s.quotes.map((q) => (
                     <p key={q}>&ldquo;{q}&rdquo;</p>
                   ))}
+                  {s.fullLicence && <div className="small muted">From the full article ({s.fullLicence})</div>}
                 </td>
                 <td className="small">
                   <a href={pubmedUrl(s.pmid)} target="_blank" rel="noreferrer">
@@ -474,6 +499,14 @@ function StudyRows({ studies, testid }: { studies: PubmedStudy[]; testid: string
                   </a>
                   <div className="muted">
                     {[s.journal, s.year, s.review ? "systematic review or meta-analysis" : ""].filter(Boolean).join(" · ")}
+                    {s.pmcid && (
+                      <>
+                        {" · "}
+                        <a href={pmcUrl(s.pmcid)} target="_blank" rel="noreferrer">
+                          Free full article
+                        </a>
+                      </>
+                    )}
                   </div>
                 </td>
               </tr>

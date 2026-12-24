@@ -28,7 +28,7 @@ const COUNTRY_WORDS: Record<string, string[]> = {
 };
 export const countryWords = (c: string): string[] => COUNTRY_WORDS[c] ?? [c];
 
-const fold = (s: string) =>
+export const foldText = (s: string) =>
   s
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -41,8 +41,8 @@ const fold = (s: string) =>
 
 /** The names a title may use for the condition: the typed one, and its group in the mapping file when it is in one. */
 export function titleNames(typed: string, groups: string[][]): string[] {
-  const t = fold(typed);
-  return groups.find((g) => g.some((n) => fold(n) === t)) ?? [typed.trim()];
+  const t = foldText(typed);
+  return groups.find((g) => g.some((n) => foldText(n) === t)) ?? [typed.trim()];
 }
 
 /** A phrase safe inside PubMed's quotes and field tags. */
@@ -69,6 +69,8 @@ export interface PubmedRecord {
   journal: string;
   year: string;
   doi: string;
+  /** The full article's number in PubMed Central, digits only ("" when it is not there). */
+  pmcid: string;
   /** Pooled evidence (systematic review or meta-analysis). */
   review: boolean;
   /** The abstract's parts with their labels ("RESULTS"), in order. */
@@ -76,7 +78,7 @@ export interface PubmedRecord {
 }
 
 const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
-const plain = (s: string) =>
+export const plain = (s: string) =>
   s
     .replace(/<[^>]+>/g, "")
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
@@ -104,6 +106,7 @@ export function parsePubmedXml(xml: string): PubmedRecord[] {
         journal: tag(a, "ISOAbbreviation") || tag(a, "Title"),
         year: /\b(?:19|20)\d\d\b/.exec(date)?.[0] ?? "",
         doi: plain(/<ArticleId IdType="doi">([^<]*)</.exec(a)?.[1] ?? ""),
+        pmcid: /<ArticleId IdType="pmc">PMC(\d+)</.exec(a)?.[1] ?? "",
         review: /<PublicationType[^>]*>(?:Systematic Review|Meta-Analysis)</.test(a),
         abstract: [...abs.matchAll(/<AbstractText([^>]*)>([\s\S]*?)<\/AbstractText>/g)].map((m) => ({ label: plain(/\bLabel="([^"]*)"/.exec(m[1])?.[1] ?? ""), text: plain(m[2]) })),
       },
@@ -134,11 +137,12 @@ export function statesFigure(sentence: string): boolean {
   return /\d/.test(s.replace(new RegExp(PER, "gi"), " ").replace(/\b(?:19|20)\d\d\b/g, " "));
 }
 
+export const splitSentences = (t: string): string[] => t.split(/(?<=[.!?])\s+(?=[A-Z(])/);
+
 /** The first sentences that state a figure, word for word: from the results or conclusions where the abstract is labelled, never its background. */
 export function figureSentences(abstract: PubmedRecord["abstract"], max = 2): string[] {
   const labelled = abstract.filter((p) => /result|finding|conclusion|interpretation/i.test(p.label));
-  const split = (t: string) => t.split(/(?<=[.!?])\s+(?=[A-Z(])/);
-  const sentences = labelled.length ? labelled.flatMap((p) => split(p.text)) : abstract.filter((p) => !/background|introduction|objective|aim|purpose|method/i.test(p.label)).flatMap((p) => split(p.text));
+  const sentences = labelled.length ? labelled.flatMap((p) => splitSentences(p.text)) : abstract.filter((p) => !/background|introduction|objective|aim|purpose|method/i.test(p.label)).flatMap((p) => splitSentences(p.text));
   const hits = sentences.map((s, i) => ({ s, i })).filter((x) => statesFigure(x.s));
   // Without labels the opening sentence is usually background from other studies.
   const own = labelled.length ? hits : hits.filter((x) => x.i > 0);
@@ -150,10 +154,10 @@ export function figureSentences(abstract: PubmedRecord["abstract"], max = 2): st
  * and not about something else among its patients ("Prevalence of depression in patients with X").
  */
 export function titleIsAbout(title: string, names: string[]): boolean {
-  const t = ` ${fold(title)} `;
+  const t = ` ${foldText(title)} `;
   const word = "(?:prevalence|prevalences|incidence|incidences|epidemiology|epidemiological|epidemiologic|burden|burdens)";
   return names.some((raw) => {
-    const n = fold(raw).replace(/ /g, "\\s");
+    const n = foldText(raw).replace(/ /g, "\\s");
     if (!n) return false;
     // "X incidence", "X: incidence and ...", "X epidemiology"
     if (new RegExp(`(?<!\\s(?:non|mutated|mutant|positive))\\s${n}\\s(?:\\S+\\s){0,1}${word}\\s(?!of\\s|and\\s(?:risk|predictors)\\sof\\s)`).test(t)) return true;
@@ -172,31 +176,41 @@ export interface PubmedStudy {
   journal: string;
   year: string;
   doi: string;
+  pmcid: string;
   review: boolean;
   /** The chosen countries the title or abstract names, else "Global" or "Europe" from the title. */
   areas: string[];
-  /** Sentences of the abstract that state a figure, word for word. */
+  /** Sentences that state a figure, word for word: the abstract's, or the full article's when the abstract has none. */
   quotes: string[];
+  /** The full article's licence, when the quotes come from it. */
+  fullLicence?: string;
+  /** Whether the study is about how common the condition itself is. */
+  about: boolean;
+  /** 0 a chosen country in the title, 1 Europe or global, 2 a chosen country in the abstract only. */
+  rank: number;
 }
 
-const has = (text: string, words: string[]) => words.some((w) => new RegExp(`(?<![\\p{L}])${w}(?![\\p{L}])`, "u").test(text));
+/** Studies named for a chosen country first, then Europe or global, then the rest; PubMed's order within each. */
+export const byRank = (l: PubmedStudy[]): PubmedStudy[] => [...l].sort((a, b) => a.rank - b.rank);
+
+export const has = (text: string, words: string[]) => words.some((w) => new RegExp(`(?<![\\p{L}])${w}(?![\\p{L}])`, "u").test(text));
 
 export interface PubmedStudies {
   /** How common the condition itself is. */
   main: PubmedStudy[];
   /** How often something occurs among people with it (biomarkers, subtypes, comorbidities, complications). */
   among: PubmedStudy[];
-  /** Studies whose abstract states no figure (counted, not listed). */
-  noFigure: number;
+  /** Studies whose abstract states no figure: their full article is looked at next, those about the condition first. */
+  noFigure: PubmedStudy[];
   /** Studies of other countries only (counted, not listed): PubMed finds them through "Global Burden of Disease". */
   elsewhere: number;
 }
 
 /** The studies whose abstract states a figure, those about the condition itself apart from those about its patients. */
 export function pubmedStudies(records: PubmedRecord[], names: string[], countries: string[]): PubmedStudies {
-  const main: (PubmedStudy & { rank: number })[] = [];
-  const among: (PubmedStudy & { rank: number })[] = [];
-  let noFigure = 0;
+  const main: PubmedStudy[] = [];
+  const among: PubmedStudy[] = [];
+  const noFigure: PubmedStudy[] = [];
   let elsewhere = 0;
   const all = countries.length >= ALL_COUNTRIES.length;
   for (const r of records) {
@@ -207,13 +221,10 @@ export function pubmedStudies(records: PubmedRecord[], names: string[], countrie
     const title = r.title.replace(/\bGlobal Burden of Diseases?\b|\bGlobal Cancer Observatory\b/gi, " ");
     const other = ALL_COUNTRIES.some((c) => !countries.includes(c) && has(title, countryWords(c)));
     const wide = /\b(?:global|globally|worldwide|international)\b/i.test(title) ? ["Global"] : /\bEurope(?:an)?\b/.test(title) && !other ? ["Europe"] : [];
-    const s: PubmedStudy = { pmid: r.pmid, title: r.title, journal: r.journal, year: r.year, doi: r.doi, review: r.review, areas: inTitle.length ? inTitle : wide.length ? wide : named, quotes: figureSentences(r.abstract) };
+    const s: PubmedStudy = { pmid: r.pmid, title: r.title, journal: r.journal, year: r.year, doi: r.doi, pmcid: r.pmcid, review: r.review, areas: inTitle.length ? inTitle : wide.length ? wide : named, quotes: figureSentences(r.abstract), about: titleIsAbout(r.title, names), rank: inTitle.length ? 0 : wide.length ? 1 : 2 };
     if (!all && !inTitle.length && !wide.length && (other || !named.length)) elsewhere++;
-    else if (!s.quotes.length) noFigure++;
-    else (titleIsAbout(r.title, names) ? main : among).push({ ...s, rank: inTitle.length ? 0 : wide.length ? 1 : 2 });
+    else (s.quotes.length ? (s.about ? main : among) : noFigure).push(s);
   }
-  // Studies named for a chosen country first, then Europe or global, then the rest; PubMed's order within each.
-  const ordered = (l: typeof main): PubmedStudy[] => l.sort((a, b) => a.rank - b.rank).map(({ rank: _rank, ...x }) => x);
-  return { main: ordered(main), among: ordered(among), noFigure, elsewhere };
+  return { main: byRank(main), among: byRank(among), noFigure: byRank(noFigure).sort((a, b) => Number(b.about) - Number(a.about)), elsewhere };
 }
 export const pubmedUrl = (pmid: string) => `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`;

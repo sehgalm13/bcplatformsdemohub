@@ -2,7 +2,8 @@ import "server-only";
 import { getDefaultAutoSelectFamilyAttemptTimeout, setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { readFile } from "node:fs/promises";
 import { loadSiteEpidemiology, type EpiCondition } from "@demo-hub/content";
-import { parsePubmedXml, PUBMED_MAX, pubmedSearchUrl, pubmedStudies, pubmedTerm, titleNames, type PubmedStudies } from "./pubmed-model";
+import { articlesToRead, parsePmcXml, PMC_BATCH, withArticles, type FullTextStudies, type PmcArticle } from "./pmc-model";
+import { parsePubmedXml, PUBMED_MAX, pubmedSearchUrl, pubmedStudies, pubmedTerm, titleNames } from "./pubmed-model";
 import { RETRY_SMALL_MS } from "./snapshot-io";
 import {
   EPI_SOURCES,
@@ -31,7 +32,8 @@ import {
  *  - WHO Global Health Observatory (ghoapi.azureedge.net, OData): the indicators the mapping names.
  *  - Orphadata (api.orphadata.com, CC BY 4.0): Orphanet's prevalence and incidence of a rare disease.
  *  - PubMed (eutils.ncbi.nlm.nih.gov, E-utilities, no key needed: at most 3 requests a second): studies of a condition's
- *    prevalence or incidence, with the abstract's own sentences that state a figure.
+ *    prevalence or incidence, with the abstract's own sentences that state a figure. Where the abstract states none,
+ *    the full article in PubMed Central (the same service) is read, when it is there.
  * Answers are kept in memory for a day; after a failure a source is not asked again for 30 minutes.
  * With CTGOV_FIXTURE set, the fixture's `epi` part (fictional figures) answers and nothing leaves the server.
  */
@@ -51,7 +53,9 @@ export const epiConditions = (): EpiCondition[] => epiFile().conditions;
 // ---------- fetching ----------
 
 const cache = new Map<string, { at: number; data: unknown }>();
-const failed = new Map<EpiSource, { at: number; message: string; wait: number }>();
+/** PubMed Central fails apart from PubMed, so the abstracts stay when the full articles cannot be read. */
+type Asked = EpiSource | "pmc";
+const failed = new Map<Asked, { at: number; message: string; wait: number }>();
 /** After a server error a source is asked again sooner than after a timeout (which would slow every page). */
 const RETRY_SERVER_ERROR_MS = 5 * 60 * 1000;
 /** PubMed counts requests per internet address, which other users of the host share: a refusal passes quickly. */
@@ -60,7 +64,7 @@ const RETRY_BUSY_MS = 60 * 1000;
 
 class NotFound extends Error {}
 
-async function getJson<T>(source: EpiSource, url: string, accept = "application/json", read: (res: Response) => Promise<unknown> = (res) => res.json()): Promise<T> {
+async function getJson<T>(source: Asked, url: string, accept = "application/json", read: (res: Response) => Promise<unknown> = (res) => res.json()): Promise<T> {
   const hit = cache.get(url);
   if (hit && Date.now() - hit.at < KEEP_MS) return hit.data as T;
   const f = failed.get(source);
@@ -73,7 +77,8 @@ async function getJson<T>(source: EpiSource, url: string, accept = "application/
       await new Promise((r) => setTimeout(r, 2500));
       res = await ask();
     }
-    if (source === "pubmed")
+    const ncbi = source === "pubmed" || source === "pmc";
+    if (ncbi)
       for (const wait of BUSY_WAITS_MS) {
         if (res.status !== 429) break;
         await new Promise((r) => setTimeout(r, wait + Math.random() * 500));
@@ -97,7 +102,7 @@ async function getJson<T>(source: EpiSource, url: string, accept = "application/
     const cause = e instanceof Error && e.cause instanceof Error ? ((e.cause as { code?: string }).code ?? e.cause.message) : "";
     const message = e instanceof Error ? (e.name === "TimeoutError" ? "the source did not answer in time" : e.message + (cause ? ` (${cause})` : "")) : String(e);
     if (!/answered/.test(message)) console.warn(`[epi] ${source}: ${message}`);
-    failed.set(source, { at: Date.now(), message, wait: source === "pubmed" && /request limit/.test(message) ? RETRY_BUSY_MS : /answered 5\d\d/.test(message) ? RETRY_SERVER_ERROR_MS : RETRY_SMALL_MS });
+    failed.set(source, { at: Date.now(), message, wait: (source === "pubmed" || source === "pmc") && /request limit/.test(message) ? RETRY_BUSY_MS : /answered 5\d\d/.test(message) ? RETRY_SERVER_ERROR_MS : RETRY_SMALL_MS });
     throw new Error(message);
   }
 }
@@ -109,9 +114,11 @@ interface EpiFixture {
   orpha?: { names?: Record<string, { ORPHAcode: number; "Preferred term": string }>; epi?: Record<string, OrphaRecord> };
   /** PubMed's XML answer and count per search (the first name, folded). */
   pubmed?: Record<string, { count: number; xml: string }>;
+  /** PubMed Central's XML answer per search, the same key. */
+  pmc?: Record<string, string>;
   /** Sources that fail, per condition (folded), so the tests can show a failure. */
-  failFor?: Record<string, EpiSource[]>;
-  fail?: EpiSource[];
+  failFor?: Record<string, Asked[]>;
+  fail?: Asked[];
 }
 async function fixture(): Promise<EpiFixture | null> {
   if (!process.env.CTGOV_FIXTURE) return null;
@@ -253,7 +260,7 @@ async function orpha(typed: string, c: EpiCondition | null, countries: string[],
 }
 
 const EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils";
-export interface PubmedResult extends PubmedStudies {
+export interface PubmedResult extends FullTextStudies {
   status: "ok" | "none" | "failed" | "skipped";
   message?: string;
   /** The names searched in titles. */
@@ -261,6 +268,9 @@ export interface PubmedResult extends PubmedStudies {
   /** Studies PubMed found, and how many of them were read (its most relevant first). */
   total: number;
   readCount: number;
+  /** Full articles read in PubMed Central, and why none could be when it failed. */
+  articlesRead: number;
+  articlesFailed?: string;
   /** The same search on PubMed's own site. */
   url: string;
   read: string;
@@ -277,10 +287,32 @@ function inTurn<T>(ask: () => Promise<T>): Promise<T> {
   return mine;
 }
 
+/** The query every NCBI request starts with. Only the tool's generic name goes along: no email address or project name. */
+function ncbiQuery(db: "pubmed" | "pmc"): string {
+  // An NCBI key (optional, a server secret) gives the hub its own allowance instead of one shared per address.
+  const key = process.env.NCBI_API_KEY ? `&api_key=${encodeURIComponent(process.env.NCBI_API_KEY)}` : "";
+  return `db=${db}&tool=site-intelligence-tool${key}`;
+}
+
+/** Full articles from PubMed Central, a batch after the other (about 2.5 MB each): only their Results paragraphs and licence are kept. */
+async function pmcArticles(ids: string[], names: string[], fx: EpiFixture | null): Promise<PmcArticle[]> {
+  if (!ids.length) return [];
+  if (fx) {
+    if (fx.fail?.includes("pmc")) throw new Error("the source answered 503");
+    return parsePmcXml(fx.pmc?.[foldText(names[0])] ?? "");
+  }
+  const out: PmcArticle[] = [];
+  for (let i = 0; i < ids.length; i += PMC_BATCH)
+    out.push(...(await inTurn(() => getJson<PmcArticle[]>("pmc", `${EUTILS}/efetch.fcgi?${ncbiQuery("pmc")}&retmode=xml&id=${ids.slice(i, i + PMC_BATCH).join(",")}`, "application/xml", async (res) => parsePmcXml(await res.text())))));
+  return out;
+}
+
+const NO_STUDIES = { main: [], among: [], toOpen: [], noFigure: 0, elsewhere: 0, total: 0, readCount: 0, articlesRead: 0 };
+
 async function pubmed(names: string[], countries: string[], fx: EpiFixture | null): Promise<PubmedResult> {
   const read = new Date().toISOString();
   const term = pubmedTerm(names, countries, new Date().getUTCFullYear());
-  const base = { names, url: pubmedSearchUrl(term), read, main: [], among: [], noFigure: 0, elsewhere: 0, total: 0, readCount: 0 };
+  const base = { names, url: pubmedSearchUrl(term), read, ...NO_STUDIES };
   try {
     let total: number;
     let records: ReturnType<typeof parsePubmedXml>;
@@ -290,25 +322,32 @@ async function pubmed(names: string[], countries: string[], fx: EpiFixture | nul
       total = f?.count ?? 0;
       records = f ? parsePubmedXml(f.xml) : [];
     } else {
-      // Only the tool's generic name goes along: no email address or project name.
-      // An NCBI key (optional, a server secret) gives the hub its own allowance instead of one shared per address.
-      const key = process.env.NCBI_API_KEY ? `&api_key=${encodeURIComponent(process.env.NCBI_API_KEY)}` : "";
-      const common = `db=pubmed&tool=site-intelligence-tool${key}`;
+      const common = ncbiQuery("pubmed");
       const found = await inTurn(() => getJson<{ esearchresult?: { count?: string; idlist?: string[] } }>("pubmed", `${EUTILS}/esearch.fcgi?${common}&retmode=json&sort=relevance&retmax=${PUBMED_MAX}&term=${encodeURIComponent(term)}`));
       const ids = (found.esearchresult?.idlist ?? []).filter((x) => /^\d+$/.test(x));
       total = Number(found.esearchresult?.count ?? 0) || 0;
       // The answer is about 2 MB of XML: only the few fields read from it are kept in memory.
       records = ids.length ? await inTurn(() => getJson<typeof records>("pubmed", `${EUTILS}/efetch.fcgi?${common}&retmode=xml&id=${ids.join(",")}`, "application/xml", async (res) => parsePubmedXml(await res.text()))) : [];
     }
-    const studies = pubmedStudies(records, names, countries);
-    const any = studies.main.length + studies.among.length > 0;
+    const fromAbstracts = pubmedStudies(records, names, countries);
+    let articles: PmcArticle[] = [];
+    let articlesFailed: string | undefined;
+    try {
+      articles = await pmcArticles(articlesToRead(fromAbstracts), names, fx);
+    } catch (e) {
+      articlesFailed = e instanceof Error ? e.message : String(e);
+    }
+    const studies = withArticles(fromAbstracts, articles, new Map(records.map((r) => [r.pmid, r.abstract.map((p) => p.text).join(" ")])), names, countries);
+    const any = studies.main.length + studies.among.length + studies.toOpen.length > 0;
     return {
       ...base,
       ...studies,
       status: any ? "ok" : "none",
-      ...(any ? {} : { message: total ? `PubMed has ${total} ${total === 1 ? "study" : "studies"} on this from the last ten years, but no abstract states a figure for the chosen countries.` : "PubMed has no study on this from the last ten years for the chosen countries." }),
+      ...(any ? {} : { message: total ? `PubMed has ${total} ${total === 1 ? "study" : "studies"} on this from the last ten years, but none states a figure for the chosen countries.` : "PubMed has no study on this from the last ten years for the chosen countries." }),
       total,
       readCount: records.length,
+      articlesRead: articles.length,
+      articlesFailed,
       read: fx?.read ?? read,
     };
   } catch (e) {
@@ -337,7 +376,7 @@ export async function runEpiSearch(q: EpiQuery): Promise<EpiResult> {
   const orphaAsk = on("orpha") ? orpha(q.condition, condition, q.countries, fx) : Promise.resolve({ status: "skipped", rows: [], elsewhere: 0, read: new Date().toISOString() } as OrphaResult);
   // PubMed is searched by name; a typed ORPHAcode takes the disease name Orphanet gives.
   const pubmedAsk = async (): Promise<PubmedResult> => {
-    const none = { names: [], url: "https://pubmed.ncbi.nlm.nih.gov/", read: new Date().toISOString(), main: [], among: [], noFigure: 0, elsewhere: 0, total: 0, readCount: 0 };
+    const none = { names: [], url: "https://pubmed.ncbi.nlm.nih.gov/", read: new Date().toISOString(), ...NO_STUDIES };
     if (!on("pubmed")) return { ...none, status: "skipped" };
     const name = orphaCodeOf(q.condition) === null ? q.condition : (await orphaAsk).disease?.term;
     if (!name) return { ...none, status: "none", message: "PubMed is searched by the disease's name: type the name instead of the code." };
@@ -368,7 +407,7 @@ export function epiSourceLines(r: EpiResult): string[] {
     lines.push(`Orphadata (orphadata.com), Orphanet epidemiological data for ${r.orpha.disease.term} (ORPHA:${r.orpha.disease.code})${r.orpha.version ? `, record of ${r.orpha.version.slice(0, 10)}` : ""}; read ${day(r.orpha.read)}. CC BY 4.0, © INSERM; selected fields (changes made).`);
   if (r.pubmed.status === "ok")
     lines.push(
-      `PubMed (pubmed.ncbi.nlm.nih.gov), U.S. National Library of Medicine; searched ${day(r.pubmed.read)}. Short quotes from abstracts, whose copyright may belong to their publishers or authors; no endorsement by NLM implied. PubMed may have newer data than shown here.`,
+      `PubMed (pubmed.ncbi.nlm.nih.gov)${r.pubmed.articlesRead ? " and PubMed Central (pmc.ncbi.nlm.nih.gov)" : ""}, U.S. National Library of Medicine; searched ${day(r.pubmed.read)}. Short quotes from abstracts, whose copyright may belong to their publishers or authors${r.pubmed.articlesRead ? ", and from full articles under licences that allow commercial reuse (CC BY and similar, or public domain; the authors are named in each linked article)" : ""}; no endorsement by NLM implied. PubMed may have newer data than shown here.`,
     );
   return r.fixture ? lines.map((l) => `${l} (offline test data, fictional figures)`) : lines;
 }

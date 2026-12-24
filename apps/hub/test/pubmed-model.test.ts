@@ -72,7 +72,7 @@ const art = (pmid: string, title: string, abstract: string) =>
 
 test("PubMed's XML: markup and entities made plain; authors, emails and cited references never read", () => {
   const [r] = parsePubmedXml(art("1", "[Prevalence of <i>X</i> disease in Germany].", '<AbstractText Label="RESULTS">It was &lt;5&#xb7;2% &amp; stable.</AbstractText>'));
-  assert.deepEqual(r, { pmid: "1", title: "Prevalence of X disease in Germany", journal: "Fict J", year: "2023", doi: "", review: false, abstract: [{ label: "RESULTS", text: "It was <5·2% & stable." }] });
+  assert.deepEqual(r, { pmid: "1", title: "Prevalence of X disease in Germany", journal: "Fict J", year: "2023", doi: "", pmcid: "", review: false, abstract: [{ label: "RESULTS", text: "It was <5·2% & stable." }] });
   assert.doesNotMatch(JSON.stringify(r), /Hidden|example|cited/);
 });
 
@@ -91,6 +91,6 @@ test("studies: a chosen country in the title first, then worldwide; those about 
   );
   assert.deepEqual(s.main.map((x) => [x.pmid, x.areas]), [["2", ["Germany"]], ["1", ["Global"]]]);
   assert.deepEqual(s.among.map((x) => [x.pmid, x.areas]), [["3", ["Germany"]]]);
-  assert.equal(s.noFigure, 1);
+  assert.equal(s.noFigure.length, 1);
   assert.equal(s.elsewhere, 1, "a data source's name does not make a study global");
 });
