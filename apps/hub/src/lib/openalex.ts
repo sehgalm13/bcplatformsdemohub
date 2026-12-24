@@ -4,8 +4,8 @@ import { openalexFilter, type SiteResult } from "./site-intel-model";
 
 /**
  * OpenAlex (openalex.org; data CC0) counts of real-world papers per institution, for the rows matched
- * to ROR. Two requests per search in the usual case: the OpenAlex ids of the ROR organisations, then
- * one grouped count. A grouped answer holds at most 200 institutions (co-authors' included), so when it
+ * to ROR with the most studies (PAPERS_TOP). A few requests per search: the OpenAlex ids of the ROR
+ * organisations, then grouped counts for 50 institutions each. A grouped answer holds at most 200 institutions (co-authors' included), so when it
  * is full, institutions missing from it are counted one by one (at most FALLBACK_MAX). An API key
  * (OPENALEX_API_KEY, a Render secret, never in the repo) gives the hub its own daily budget; without
  * one, OpenAlex shares a small budget per network. Results are cached for 12 hours. With CTGOV_FIXTURE
@@ -15,13 +15,16 @@ import { openalexFilter, type SiteResult } from "./site-intel-model";
 const API = "https://api.openalex.org";
 const TIMEOUT_MS = 20_000;
 const TTL_MS = 12 * 60 * 60 * 1000;
-const FALLBACK_MAX = 40;
-const FALLBACK_CONCURRENCY = 3;
+const FALLBACK_MAX = 60;
+const FALLBACK_CONCURRENCY = 4;
+/** Matched institutions counted per search, those with the most studies first; the others are "not counted", never 0. */
+export const PAPERS_TOP = 200;
+const COUNT_BATCH = 50;
 
 export interface PapersInfo {
   from: number;
   to: number;
-  /** Rows with a ROR match (the only ones OpenAlex can count). */
+  /** Rows with a ROR match and the most studies (the ones asked about). */
   eligible: number;
   counted: number;
   error?: string;
@@ -82,8 +85,7 @@ async function countByInstitution(ids: string[], condition: string, from: number
   if (hit && Date.now() - hit.at < TTL_MS) return hit.counts;
   const counts = new Map<string, number | null>();
   const missing: string[] = [];
-  for (let i = 0; i < ids.length; i += 100) {
-    const batch = ids.slice(i, i + 100);
+  const countBatch = async (batch: string[]) => {
     const filter = encodeURIComponent(openalexFilter(condition, from, to, batch));
     const j = await get<{ group_by?: Group[] }>(`/works?filter=${filter}&group_by=authorships.institutions.lineage&per_page=200`);
     const groups = j.group_by ?? [];
@@ -94,7 +96,10 @@ async function countByInstitution(ids: string[], condition: string, from: number
       else if (complete) counts.set(id, 0);
       else missing.push(id);
     }
-  }
+  };
+  const batches: string[][] = [];
+  for (let i = 0; i < ids.length; i += COUNT_BATCH) batches.push(ids.slice(i, i + COUNT_BATCH));
+  await Promise.all(batches.map(countBatch));
   // A full grouped answer may have cut off smaller institutions: count those one by one.
   const queue = missing.slice(0, FALLBACK_MAX);
   for (const id of missing.slice(FALLBACK_MAX)) counts.set(id, null);
@@ -120,7 +125,10 @@ async function countByInstitution(ids: string[], condition: string, from: number
 
 /** Adds `papers` (and `openalexId`) to the rows matched to ROR. */
 export async function withPapers(r: SiteResult, condition: string, from: number, to: number): Promise<{ result: SiteResult; papers: PapersInfo }> {
-  const rows = r.sites.filter((s) => s.ror);
+  const rows = r.sites
+    .filter((s) => s.ror)
+    .sort((a, b) => b.studies.length - a.studies.length || a.key.localeCompare(b.key))
+    .slice(0, PAPERS_TOP);
   const info: PapersInfo = { from, to, eligible: rows.length, counted: 0, keyed: !!process.env.OPENALEX_API_KEY, fixture: false };
   if (!rows.length) return { result: r, papers: info };
   let byRor = new Map<string, number | null>();

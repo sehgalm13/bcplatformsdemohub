@@ -58,7 +58,7 @@ export async function GET(req: Request) {
       f.isrctn && (f.isrctn.capped ? `ISRCTN: first ${f.isrctn.read} of ${f.isrctn.total} studies` : `ISRCTN: ${f.isrctn.studies.length} studies`),
       f.drks && `DRKS: ${f.drks.studies.length} studies`,
       ...f.notes.map((n) => `${REGISTRIES[n.registry].label}: ${n.message}`),
-      ror.error ?? `ROR: ${ror.matched} of the ${ror.checked} institutions with the most studies matched, ${ror.combined} rows combined`,
+      ror.error ?? `ROR: ${ror.matched} of ${ror.rows} rows recognised${ror.list ? ` (${ror.fromList} in its list of ${ror.list.hospitals} healthcare organisations, read ${ror.list.readAt.slice(0, 10)})` : ` (only the ${ror.checked} rows with the most studies checked)`}, ${ror.combined} rows combined`,
       papers.error ? `OpenAlex: ${papers.error}` : `OpenAlex: real-world papers counted for ${papers.counted} rows matched to ROR`,
     ];
     const queryText = [

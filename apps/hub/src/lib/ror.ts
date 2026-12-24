@@ -1,17 +1,22 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { acceptRorMatch, matchByRorNames, mergeByRor, normaliseName, rorOrganisation, type RorCandidate, type RorMatch, type SiteResult } from "./site-intel-model";
+import { hospitalList } from "./hospital-index";
+import { cityPlace, confirmRorMatch, hospitalAsRor, matchedOrganisations, matchHospital, prepareCountry } from "./hospital-match-model";
+import { acceptRorMatch, countryCode, distanceKm, mergeByRor, normaliseName, rorOrganisation, type RorCandidate, type RorMatch, SAME_PLACE_KM, type Site, type SiteResult } from "./site-intel-model";
+import { pause } from "./snapshot-io";
 
 /**
- * Matches Site Intelligence institutions to ROR (Research Organization Registry, ror.org; data CC0)
- * with its affiliation matching, then combines rows that are the same organisation. Only the
- * institutions with the most studies are matched; answers (including "no match") are cached for a
+ * Matches Site Intelligence institutions to ROR (Research Organization Registry, ror.org; data CC0), then
+ * combines rows that are the same organisation. Every row is compared with ROR's list of hospitals
+ * (`hospital-index.ts`, rules in `hospital-match-model.ts`, no request); of the rows not in it, those with
+ * the most studies are looked up with ROR's affiliation matching (universities, institutes, companies), and
+ * its answer must pass the same rules (`confirmRorMatch`); answers (including "no match") are cached for a
  * week. ROR allows 2,000 requests in 5 minutes per IP address; this stops well below that. With
  * CTGOV_FIXTURE set, answers come from the fixture's `ror` part and nothing leaves the server.
  */
 
 const API = "https://api.ror.org/v2/organizations";
-/** Institutions matched per search (by number of studies). */
+/** Institutions looked up at ROR per search (by number of studies). */
 export const ROR_TOP = 120;
 const CONCURRENCY = 8;
 const TIMEOUT_MS = 15_000;
@@ -20,9 +25,16 @@ const WINDOW_MS = 5 * 60 * 1000;
 const MAX_IN_WINDOW = 1500;
 
 export interface RorInfo {
-  /** Institutions looked up (the top ones by studies). */
-  checked: number;
+  /** Rows before combining. */
+  rows: number;
+  /** Rows recognised as a ROR organisation. */
   matched: number;
+  /** Of them, from ROR's list of hospitals. */
+  fromList: number;
+  /** The list used; null while the first copy is being read. */
+  list: { hospitals: number; readAt: string } | null;
+  /** Rows looked up at ROR (those not in the list, by number of studies) or named by the alias list. */
+  checked: number;
   /** Rows combined into others because they are the same ROR organisation. */
   combined: number;
   /** Lookups not made or failed (rate guard, timeouts); those rows keep spelling-only grouping. */
@@ -109,14 +121,52 @@ export async function rorById(id: string): Promise<RorMatch | null> {
   return byId(bare);
 }
 
+/** ROR's own answer, when it also passes the rules used for the list. */
+function accepted(s: Site, items: RorCandidate[]): RorMatch | null {
+  const m = acceptRorMatch(s, items);
+  return m && confirmRorMatch(s, m) ? m : null;
+}
+
+/** A row whose registry coordinates are far from its city takes the city's place instead; a row without any gets it too. */
+function placed(s: Site, city: { lat: number; lon: number } | null): Site {
+  if (!city || (s.geo && distanceKm(s.geo, city) <= SAME_PLACE_KM)) return s;
+  return { ...s, geo: null, cityGeo: city };
+}
+
+/** Lets the server answer others after every 20 ms of matching: a search can hold 10,000 rows, and the free server is slow. */
+function breather() {
+  let since = performance.now();
+  return async () => {
+    if (performance.now() - since < 20) return;
+    await pause();
+    since = performance.now();
+  };
+}
+
 export async function withRor(r: SiteResult, recentFrom: number): Promise<{ result: SiteResult; ror: RorInfo }> {
   // Rows from the alias list are never matched by name: they take the list's ROR id, or none.
   const listed = r.sites.filter((s) => s.alias?.ror);
+  const matches = new Map<string, RorMatch>();
+  const hospitals = await hospitalList();
+  const breathe = breather();
+  if (hospitals) {
+    for (const cc of new Set(r.sites.map((s) => countryCode(s.country)))) {
+      if (!cc) continue;
+      for (const _ of prepareCountry(hospitals.index, cc)) await breathe();
+    }
+    for (const s of r.sites) {
+      await breathe();
+      if (s.alias) continue;
+      const h = matchHospital(s, hospitals.index);
+      if (h) matches.set(s.key, hospitalAsRor(h));
+    }
+    r = { ...r, sites: r.sites.map((s) => placed(s, cityPlace(s, hospitals.index))) };
+  }
+  const fromList = matches.size;
   const top = r.sites
-    .filter((s) => !s.alias)
+    .filter((s) => !s.alias && !matches.has(s.key))
     .sort((a, b) => b.studies.length - a.studies.length || a.key.localeCompare(b.key))
     .slice(0, ROR_TOP);
-  const matches = new Map<string, RorMatch>();
   let missing = 0;
   let failures = 0;
   let fixture = false;
@@ -125,7 +175,7 @@ export async function withRor(r: SiteResult, recentFrom: number): Promise<{ resu
     fixture = true;
     const data = JSON.parse(await readFile(process.env.CTGOV_FIXTURE, "utf8")) as { ror?: Record<string, RorCandidate[]>; rorById?: Record<string, RorCandidate["organization"]> };
     for (const s of top) {
-      const m = acceptRorMatch(s, data.ror?.[normaliseName(s.name)] ?? []);
+      const m = accepted(s, data.ror?.[normaliseName(s.name)] ?? []);
       if (m) matches.set(s.key, m);
     }
     for (const s of listed) {
@@ -160,7 +210,7 @@ export async function withRor(r: SiteResult, recentFrom: number): Promise<{ resu
             continue;
           }
           try {
-            const m = acceptRorMatch(s, await lookup(`${s.name}, ${s.city}, ${s.country}`));
+            const m = accepted(s, await lookup(`${s.name}, ${s.city}, ${s.country}`));
             cache.set(key, { at: Date.now(), match: m });
             if (m) matches.set(s.key, m);
           } catch {
@@ -173,13 +223,22 @@ export async function withRor(r: SiteResult, recentFrom: number): Promise<{ resu
     if (cache.size > 20_000) for (const k of [...cache.keys()].slice(0, 5_000)) cache.delete(k);
   }
   // Rows beyond the top ones, or that ROR did not match, by the names of organisations matched above (no requests).
-  const all = matchByRorNames(r.sites, matches);
+  const known = matchedOrganisations(r.sites, matches);
+  const all = new Map(matches);
+  for (const s of r.sites) {
+    await breathe();
+    const m = all.has(s.key) ? null : known(s);
+    if (m) all.set(s.key, m);
+  }
   const result = mergeByRor(r, all, recentFrom);
   return {
     result,
     ror: {
-      checked: top.length + listed.length,
+      rows: r.sites.length,
       matched: all.size,
+      fromList,
+      list: hospitals ? { hospitals: hospitals.hospitals, readAt: hospitals.readAt } : null,
+      checked: top.length + listed.length,
       combined: r.sites.length - result.sites.length,
       missing,
       ...(failures > 0 && failures === top.length ? { error: "ROR could not be reached; rows are grouped by spelling only." } : {}),

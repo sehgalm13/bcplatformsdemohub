@@ -3,6 +3,7 @@ import { STUDY_CAP } from "@/lib/ctgov";
 import { CTIS_CAP } from "@/lib/ctis";
 import { ISRCTN_CAP } from "@/lib/isrctn";
 import { runSiteSearch, siteTopicGroups, sourceLines, type RegistriesFetch } from "@/lib/site-intel";
+import { PAPERS_TOP } from "@/lib/openalex";
 import type { RorInfo } from "@/lib/ror";
 import type { PapersInfo } from "@/lib/openalex";
 import { SiteMap } from "@/components/sites/SiteMap";
@@ -455,10 +456,13 @@ function Results({
           )}
           {!ror.error && (
             <p className="small" data-testid="si-ror-note">
-              Institutions matched to ROR, the Research Organization Registry: {nf(ror.matched)} of the {nf(ror.checked)} looked up (those with the most studies, and
-              those the alias list names)
+              <strong>One hospital, one row:</strong> {nf(ror.matched)} of {nf(ror.rows)} rows recognised as an organisation in ROR, the Research Organization Registry
+              {ror.list
+                ? ` (${nf(ror.fromList)} by name, city and kind of hospital in its list of ${nf(ror.list.hospitals)} healthcare organisations, read on ${ror.list.readAt.slice(0, 10)})`
+                : `. ROR's list of hospitals is being read for the first time, so only the ${nf(ror.checked)} rows with the most studies were checked; search again in a minute`}
               {ror.combined > 0 ? `; ${nf(ror.combined)} ${ror.combined === 1 ? "row" : "rows"} combined because ${ror.combined === 1 ? "it is" : "they are"} the same organisation as another` : ""}
-              {ror.missing > 0 ? `; ${nf(ror.missing)} not looked up this time (grouped by spelling only)` : ""}.
+              {ror.missing > 0 ? `; ${nf(ror.missing)} not looked up this time (grouped by spelling only)` : ""}. A doubtful match is not made, so a hospital with an
+              unusual spelling can still have a row of its own.
             </p>
           )}
           {r.aliased && (
@@ -476,8 +480,8 @@ function Results({
           {!papers.error && (
             <p className="small" data-testid="si-papers-note">
               <strong>Real-world papers</strong> ({papers.from}–{papers.to}): papers in OpenAlex with &quot;{q.condition}&quot; and one of {RWE_TERMS.join(", ")} in the
-              title or abstract, with an author at the institution (OpenAlex links authors to ROR organisations, sub-units included). Counted for the{" "}
-              {nf(papers.counted)} rows matched to ROR; &quot;–&quot; where there is no match. Each count opens its papers. Publication experience, not patient numbers.
+              title or abstract, with an author at the institution (OpenAlex links authors to ROR organisations, sub-units included). Counted for{" "}
+              {nf(papers.counted)} rows matched to ROR (the {PAPERS_TOP} with the most studies are asked about); &quot;–&quot; means not counted, not zero. Each count opens its papers. Publication experience, not patient numbers.
             </p>
           )}
           {partnerIdx && (

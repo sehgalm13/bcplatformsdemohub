@@ -39,8 +39,19 @@ async function query(rors: string[]): Promise<Map<string, WikidataFacts>> {
   return parseWikidata(j.results.bindings);
 }
 
+/** Matched institutions looked up per search, those with the most studies first. */
+const FACTS_TOP = 400;
+
 export async function withWikidata(r: SiteResult): Promise<{ result: SiteResult; wikidata: WikidataInfo }> {
-  const rors = [...new Set(r.sites.flatMap((s) => (s.ror ? [rorShort(s.ror.id)] : [])))];
+  const rors = [
+    ...new Set(
+      r.sites
+        .filter((s) => s.ror)
+        .sort((a, b) => b.studies.length - a.studies.length || a.key.localeCompare(b.key))
+        .slice(0, FACTS_TOP)
+        .map((s) => rorShort(s.ror!.id)),
+    ),
+  ];
   const info: WikidataInfo = { matched: 0, fixture: !!process.env.CTGOV_FIXTURE };
   if (!rors.length) return { result: r, wikidata: info };
   const facts = new Map<string, WikidataFacts | null>();
@@ -56,15 +67,18 @@ export async function withWikidata(r: SiteResult): Promise<{ result: SiteResult;
         if (hit && Date.now() - hit.at < TTL_MS) facts.set(ror, hit.facts);
         else todo.push(ror);
       }
-      for (let i = 0; i < todo.length; i += 100) {
-        const batch = todo.slice(i, i + 100);
+      const batches: string[][] = [];
+      for (let i = 0; i < todo.length; i += 100) batches.push(todo.slice(i, i + 100));
+      const read = async (batch: string[]) => {
         const found = await query(batch);
         for (const ror of batch) {
           const f = found.get(ror) ?? null;
           cache.set(ror, { at: Date.now(), facts: f });
           facts.set(ror, f);
         }
-      }
+      };
+      // Two at a time; Wikidata allows five.
+      for (let i = 0; i < batches.length; i += 2) await Promise.all(batches.slice(i, i + 2).map(read));
       if (cache.size > 20_000) for (const k of [...cache.keys()].slice(0, 5_000)) cache.delete(k);
     }
   } catch {

@@ -39,6 +39,8 @@ test("normaliseName folds umlauts, accents, case, punctuation and legal suffixes
   assert.equal(normaliseName("Universitätsklinikum Musterstadt"), normaliseName("Universitaetsklinikum Musterstadt"));
   assert.equal(normaliseName("Klinik Beispiel gGmbH"), normaliseName("Klinik-Beispiel"));
   assert.equal(normaliseName("Hôpital d'Exemple"), "hopital d exemple");
+  assert.equal(normaliseName("Szpital Kliniczny Łukowy, Przykładów"), "szpital kliniczny lukowy przykladow");
+  assert.equal(normaliseName("Prøvekøbing Sygehus"), "provekobing sygehus");
   assert.equal(normaliseName("Example & Partners, Inc."), "example and partners");
   assert.equal(normaliseName("Universitaetsklinikum Musterstadt AöR"), normaliseName("Universitätsklinikum Musterstadt"));
 });
@@ -610,6 +612,8 @@ test("withoutCityPrefix drops a leading city only", () => {
   assert.equal(withoutCityPrefix("Musterstadt - Centre Exemple", "Musterstadt"), "Centre Exemple");
   assert.equal(withoutCityPrefix("Rome - Ospedale Esempio", "Roma"), "Ospedale Esempio");
   assert.equal(withoutCityPrefix("Klinik Beispiel - Onkologie", "Musterstadt"), "Klinik Beispiel - Onkologie");
+  // "Musterstadt Clinic - The Cancer Center" is not "The Cancer Center": the part before the dash must be the city.
+  assert.equal(withoutCityPrefix("Musterstadt Clinic - The Cancer Center", "Musterstadt"), "Musterstadt Clinic - The Cancer Center");
 });
 
 test("aggregateSites combines alias spellings into one row named by the list; city spellings and city prefixes group too", () => {
@@ -897,7 +901,8 @@ test("acceptRorMatch never takes a hospital for its university", () => {
 });
 
 test("matchByRorNames joins other spellings to organisations matched in the same search, without requests", async () => {
-  const { matchByRorNames, normaliseName } = await import("../src/lib/site-intel-model");
+  const { normaliseName } = await import("../src/lib/site-intel-model");
+  const { matchByRorNames } = await import("../src/lib/hospital-match-model");
   const row = (name: string, city = "Voorbeeld", country = "Netherlands") => ({ key: name, name, city, country }) as unknown as Parameters<typeof matchByRorNames>[0][number];
   const org = (id: string, name: string, names: string[], city = "Voorbeeld") => ({ id, name, city, score: 1, names: [name, ...names] });
   const umc = org("umc", "Voorbeeld University Medical Center", ["VUMC-X", "Voorbeeldumc", "UMC St. Voorbeeld", "Academic Hospital Voorbeeld"]);
@@ -956,7 +961,8 @@ test("cleanCity drops postcodes registries put in the city", async () => {
 });
 
 test("a word one letter off the city counts as the city", async () => {
-  const { distinctiveTokens, oneEditApart, matchByRorNames } = await import("../src/lib/site-intel-model");
+  const { distinctiveTokens, oneEditApart } = await import("../src/lib/site-intel-model");
+  const { matchByRorNames } = await import("../src/lib/hospital-match-model");
   assert.ok(oneEditApart("voorbeeldstad", "voorbeelsstad"));
   assert.ok(oneEditApart("groeningen", "groningen"));
   assert.ok(!oneEditApart("groningen", "groningen"));

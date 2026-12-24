@@ -1,6 +1,11 @@
 {
  "_note": "Crafted test fixture: fictional study and trial records shaped like ClinicalTrials.gov API v2, CTIS public search and ISRCTN API responses DRKS export records and HMA-EMA catalogue records, and fictional ROR, OpenAlex and Wikidata answers. Not real data.",
  "ctisPublished": ["2024-500091-10-00"],
+ "hospitals": [
+  { "id": "0example01", "n": ["University Hospital Beispielstadt (fictional)", "Universitätsklinikum Beispielstadt", "Beispielstadt University Hospital"], "city": "Beispielstadt", "cc": "DE", "lat": 50.1, "lon": 8.6, "parent": "Beispielstadt University (fictional)" },
+  { "id": "0example02", "n": ["Krankenhaus Mara (fictional)"], "city": "Anderstadt", "cc": "DE", "lat": 52.1, "lon": 9.6 },
+  { "id": "0example03", "n": ["Neustadt University Hospital (fictional)"], "city": "Neustadt", "cc": "DE", "lat": 51.1, "lon": 9.1 }
+ ],
  "version": {
   "apiVersion": "2.0.5",
   "dataTimestamp": "2026-01-01T00:00:00"

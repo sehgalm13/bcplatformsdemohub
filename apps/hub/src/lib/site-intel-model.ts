@@ -220,8 +220,11 @@ export function normaliseName(name: string): string {
   NAME_CACHE.set(name, out);
   return out;
 }
+/** Letters without an accent to drop: without this, "Wrocław" became "wroc aw" and was another city than "Wroclaw". */
+const LETTERS: Record<string, string> = { ł: "l", Ł: "l", ø: "o", Ø: "o", đ: "d", Đ: "d", ı: "i", æ: "ae", Æ: "ae", œ: "oe", Œ: "oe", ð: "d", þ: "th" };
 function normaliseNameUncached(name: string): string {
   return name
+    .replace(/[łŁøØđĐıæÆœŒðþ]/g, (c) => LETTERS[c])
     .replace(/[äÄ]/g, "ae")
     .replace(/[öÖ]/g, "oe")
     .replace(/[üÜ]/g, "ue")
@@ -257,11 +260,14 @@ const cityKey = (c: string | undefined) => normaliseName((c ?? "").replace(/\(.*
 
 /**
  * A name that starts with its own city ("Caen - CHU", "Lyon - Centre Léon Bérard"), as some sponsors
- * register sites: the name without the city, for grouping. Other names are returned as they are.
+ * register sites: the name without the city, for grouping. Only when the part before the dash is the city and
+ * nothing else ("Springfield Clinic - The Cancer Center" keeps its name). Other names are returned as they are.
  */
 export function withoutCityPrefix(facility: string, city: string | undefined): string {
   const m = facility.match(/^(.+?)\s+[-–]\s+(.+)$/);
-  return m && city && sameCity(m[1], city) ? m[2].trim() : facility;
+  if (!m || !city) return facility;
+  const [before, place] = [cityNorm(m[1]), cityNorm(city)];
+  return before && (place === before || place.startsWith(`${before} `)) ? m[2].trim() : facility;
 }
 
 // ---------- alias list (content/sites/aliases.yaml): spellings of one institution ----------
@@ -653,6 +659,8 @@ export interface Site {
   country: string;
   registries: Registry[];
   geo: { lat: number; lon: number } | null;
+  /** The city's place, when the registry gives no coordinates or wrong ones (`cityPlace`). */
+  cityGeo?: { lat: number; lon: number };
   studies: SiteStudy[];
   observational: number;
   interventional: number;
@@ -790,7 +798,12 @@ export function aggregateSites(studies: RegStudy[], countries: string[], recentF
       const facility = cleanFacility(l.name!);
       const bare = withoutCityPrefix(facility, l.city);
       const aliasHit = aliases?.(bare, l.city, l.country) ?? (bare !== facility ? aliases?.(facility, l.city, l.country) : undefined);
-      const key = aliasHit ? `alias:${aliasHit.id}` : `${normaliseName(l.country!)}|${cityNorm(l.city ?? "")}|${normaliseName(bare)}`;
+      const base0 = aliasHit ? `alias:${aliasHit.id}` : `${normaliseName(l.country!)}|${cityNorm(l.city ?? "")}|${normaliseName(bare)}`;
+      // The same name in two cities called the same ("Mercy Medical Center, Springfield") stays two institutions. Only in the
+      // United States and Canada: elsewhere registries' own coordinates are sometimes wrong ("Milan", "Roma").
+      const namesakes = l.country === "United States" || l.country === "Canada";
+      let key = base0;
+      for (let i = 2; namesakes && !aliasHit && l.geo && sites.get(key)?.geo && distanceKm(sites.get(key)!.geo!, l.geo) > SAME_PLACE_KM; i++) key = `${base0}|${i}`;
       const site: SiteAcc & { aliasHit?: SiteAliasHit } =
         sites.get(key) ??
         ({
@@ -1015,7 +1028,7 @@ export interface RorMatch {
   /** The organisation's place (GeoNames city coordinates), for the map. */
   lat?: number;
   lon?: number;
-  /** Every name ROR gives it (labels, aliases, acronyms), for `matchByRorNames`. */
+  /** Every name ROR gives it (labels, aliases, acronyms), for matching by name (`hospital-match-model.ts`). */
   names?: string[];
 }
 
@@ -1025,6 +1038,9 @@ export const ROR_MIN_SCORE = 0.9;
 export const ROR_MIN_SCORE_FULL_NAME = 0.85;
 /** ROR files some hospitals under the nearby city (Bron under Lyon): accepted within this distance. */
 export const ROR_NEAR_KM = 25;
+
+/** Two places called the same are the same city within this distance; farther apart they are namesakes ("Springfield"). */
+export const SAME_PLACE_KM = 60;
 
 /** City names as registries and ROR (English GeoNames names) can differ. */
 const CITY_ALIASES: Record<string, string> = {
@@ -1061,6 +1077,8 @@ const cityNorm = (c: string) => {
   return CITY_ALIASES[k] ?? k;
 };
 const COUNTRY_ALIASES: Record<string, string> = { tuerkiye: "turkey", "turkey tuerkiye": "turkey", "czech republic": "czechia", "korea republic of": "south korea" };
+/** A city's key with its usual English spelling ("München" and "Munich" alike). */
+export const cityKeyOf = cityNorm;
 const countryNorm = (c: string) => {
   const k = normaliseName(c);
   return COUNTRY_ALIASES[k] ?? k;
@@ -1261,50 +1279,6 @@ export function rorOrganisation(o: RorCandidate["organization"]): RorMatch {
     ...(loc?.lat !== undefined && loc?.lng !== undefined ? { lat: loc.lat, lon: loc.lng } : {}),
     names: [...new Set(o.names.map((n) => n.value))],
   };
-}
-
-/** A name compared whole: normalised, "centre" as "center". */
-const wholeName = (s: string) => normaliseName(s).replace(/\bcentre\b/g, "center");
-
-/**
- * Rows ROR was not asked about (beyond the top rows) or did not match, matched without a request to
- * organisations already matched in the same search: same country, same city (ROR's or a matched row's),
- * the same kind (`sameKind`), and one of
- * - the row's name is one of the organisation's names ("MUMC", "Academisch Ziekenhuis Maastricht");
- * - every identifying word of the row is among the organisation's names ("Radboud UMC", "Radboudumc");
- * - the row has no identifying word ("UMC Groningen") and the organisation has a name without one
- *   ("Groningen University Hospital"), both hospitals.
- * Taken only when exactly one organisation fits, so a city with two such hospitals keeps its rows apart.
- */
-export function matchByRorNames(sites: Site[], matches: Map<string, RorMatch>): Map<string, RorMatch> {
-  const orgs = new Map<string, { m: RorMatch; country: string; cities: string[]; names: string[] }>();
-  for (const s of sites) {
-    const m = matches.get(s.key);
-    if (!m?.names?.length) continue;
-    const o = orgs.get(m.id) ?? { m, country: s.country, cities: [m.city].filter(Boolean), names: m.names };
-    if (s.city && !o.cities.some((c) => sameCity(c, s.city))) o.cities.push(s.city);
-    orgs.set(m.id, o);
-  }
-  const out = new Map(matches);
-  if (!orgs.size) return out;
-  for (const s of sites) {
-    if (out.has(s.key) || s.alias?.ror) continue;
-    const want = distinctiveTokens(s.name, s.city, s.country);
-    const whole = wholeName(s.name);
-    const here = [...orgs.values()].filter((o) => sameCountry(s.country, o.country) && !!s.city && o.cities.some((c) => sameCity(c, s.city)) && sameKind(s.name, o.names, o.m.name));
-    // The row's whole name first ("Radboudumc" is that hospital's name, though "radboud" also starts the university's).
-    let fits = here.filter((o) => o.names.some((n) => wholeName(n) === whole));
-    if (!fits.length)
-      fits = here.filter((o) => {
-        if (want.length) {
-          const pool = o.names.flatMap((n) => tokens(n));
-          return want.every((t) => tokenIn(t, pool));
-        }
-        return HOSPITAL.test(s.name) && o.names.some((n) => HOSPITAL.test(n) && !distinctiveTokens(n, s.city, s.country).length && !distinctiveTokens(n, o.m.city, s.country).length);
-      });
-    if (fits.length === 1) out.set(s.key, { ...fits[0].m, score: 0 });
-  }
-  return out;
 }
 
 /**

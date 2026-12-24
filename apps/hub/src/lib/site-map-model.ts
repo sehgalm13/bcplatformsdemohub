@@ -206,13 +206,13 @@ export interface SiteMapExtra {
 
 /**
  * The first `limit` sites (in the table's order) as map points: the registry's coordinates, else the ROR organisation's
- * city; rows with neither are counted, not placed.
+ * city, else the city's own place; rows with neither are counted, not placed.
  */
 export function siteMapPoints(sites: Site[], limit: number, extra: (s: Site) => SiteMapExtra): { points: SiteMapPoint[]; withoutPlace: number } {
   const points: SiteMapPoint[] = [];
   let withoutPlace = 0;
   sites.slice(0, limit).forEach((s, i) => {
-    const geo = s.geo ?? (s.ror?.lat !== undefined && s.ror?.lon !== undefined ? { lat: s.ror.lat, lon: s.ror.lon } : null);
+    const geo = s.geo ?? (s.ror?.lat !== undefined && s.ror?.lon !== undefined ? { lat: s.ror.lat, lon: s.ror.lon } : (s.cityGeo ?? null));
     if (!geo) {
       withoutPlace++;
       return;

@@ -34,6 +34,10 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   // Spellings of one hospital across both registries (a site number, an AöR) and an English name that ROR
   // matches to the same organisation: one row, each study once.
   await expect(page.getByTestId("si-ror-note")).toContainText("1 row combined");
+  // The (fictional) hospital list recognises both spellings; "Klinikum Neustadt" is not Neustadt's university hospital.
+  await expect(page.getByTestId("si-ror-note")).toContainText("2 by name, city and kind of hospital in its list of 3 healthcare organisations");
+  await expect(page.getByTestId("si-ror-note")).toContainText("A doubtful match is not made");
+  await expect(rows.filter({ hasText: "Klinikum Neustadt" }).getByTestId("si-ror")).toHaveCount(0);
   const uni = rows.filter({ hasText: "Beispielstadt" });
   await expect(uni.locator("td").nth(3)).toHaveText("3");
   await expect(uni.getByTestId("si-ror")).toContainText("University Hospital Beispielstadt (fictional)");
@@ -54,8 +58,9 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   // The page says once that this is real data: the band and the summary's label, not the map again.
   await expect(page.getByTestId("si-summary").locator(".si-source")).toContainText("Real data");
   await expect(page.getByTestId("si-map-section")).not.toContainText("partner network");
-  await expect(page.getByTestId("si-map-point")).toHaveCount(2);
-  await expect(page.getByTestId("si-map")).toContainText("2 rows have no place");
+  // "Klinikum Neustadt" has no coordinates in the registry: it stands at Neustadt's own place, from the hospital list.
+  await expect(page.getByTestId("si-map-point")).toHaveCount(3);
+  await expect(page.getByTestId("si-map")).toContainText("1 row has no place");
   // ROR's choice of a namesake in another city is not accepted; here the (fictional) alias list names the row,
   // so it is not matched by name at all.
   const muster = rows.filter({ hasText: "Klinik Muster" });
@@ -1165,10 +1170,10 @@ test("the institutions map: lenses, category buttons, country totals, regions an
   await page.goto(SEARCH);
   const map = page.getByTestId("si-map");
   const points = map.getByTestId("si-map-point");
-  await expect(points).toHaveCount(2);
+  await expect(points).toHaveCount(3);
   await expect(map.locator(".pm-loading")).toHaveCount(0); // the map has loaded, so the page is interactive
 
-  // Colour by recruiting: the category buttons count the two institutions and switch groups off and on.
+  // Colour by recruiting: the category buttons count the three institutions and switch groups off and on.
   await map.getByTestId("sm-colour").selectOption("recruiting");
   await expect(map.locator('[data-testid="sm-cat-yes"], [data-testid="sm-cat-no"]').first()).toBeVisible();
   await expect(map.getByTestId("sm-cat-none")).toHaveCount(0);
@@ -1177,21 +1182,21 @@ test("the institutions map: lenses, category buttons, country totals, regions an
   for (const z of await map.locator(".sm-cats .pm-layer[disabled] span").allTextContents()) expect(z).toBe("0");
   const cats = map.locator(".sm-cats .pm-layer:not([disabled])");
   const counts = (await cats.locator("span").allTextContents()).map(Number);
-  expect(counts.reduce((a, b) => a + b, 0)).toBe(2);
+  expect(counts.reduce((a, b) => a + b, 0)).toBe(3);
   const first = cats.first();
   const firstId = ((await first.getAttribute("data-testid")) ?? "").replace("sm-cat-", "");
   await first.click();
-  await expect(points).toHaveCount(2 - counts[0]);
-  await expect(map.getByTestId("sm-count")).toContainText(`${2 - counts[0]} institution`);
+  await expect(points).toHaveCount(3 - counts[0]);
+  await expect(map.getByTestId("sm-count")).toContainText(`${3 - counts[0]} institution`);
   await map.getByTestId("sm-cats-all").click();
-  await expect(points).toHaveCount(2);
+  await expect(points).toHaveCount(3);
   await expect(points.first()).toHaveAttribute("data-cat", /yes|no/);
   expect(["yes", "no"]).toContain(firstId);
-  // Study design: observational only, interventional only, both, type not given; always all four, adding up to the two institutions.
+  // Study design: observational only, interventional only, both, type not given; always all four, adding up to the three institutions.
   await map.getByTestId("sm-colour").selectOption("design");
   await expect(map.locator(".sm-cats .pm-layer")).toHaveCount(4);
   await expect(map.getByTestId("sm-cat-both")).toBeVisible();
-  expect((await map.locator(".sm-cats .pm-layer span").allTextContents()).map(Number).reduce((a, b) => a + b, 0)).toBe(2);
+  expect((await map.locator(".sm-cats .pm-layer span").allTextContents()).map(Number).reduce((a, b) => a + b, 0)).toBe(3);
   await map.getByTestId("sm-colour").selectOption("recruiting");
 
   // No size choice (dots are sized by studies); a dot opens its card with the numbers and a link to the table.
@@ -1216,7 +1221,7 @@ test("the institutions map: lenses, category buttons, country totals, regions an
   await map.getByTestId("sm-preset-americas").click();
   await expect(points).toHaveCount(0);
   await map.getByTestId("sm-preset-world").click();
-  await expect(points).toHaveCount(2);
+  await expect(points).toHaveCount(3);
   // Four regions only, and no separate "frame the results" button: the map opens framed on the results.
   await expect(map.locator('[data-testid^="sm-preset-"]')).toHaveCount(4);
   await expect(map.getByTestId("sm-preset-results")).toHaveCount(0);
