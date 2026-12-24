@@ -2,6 +2,8 @@ import { publishedStudiesCsv } from "@/lib/pmc-model";
 import { runStudiesSearch, studiesSourceLine } from "@/lib/pubmed";
 import { parseStudiesQuery } from "@/lib/pubmed-model";
 import { presenterOrNull } from "@/lib/session";
+import { publicationSources, PublicationsError, runPublications } from "@/lib/publications";
+import { chosenNames, countryName, PAPERS_READ, publicationsCsv, trialsOfPapers, withTrialSites } from "@/lib/publications-model";
 import { EMA_SOURCE_LINE, searchRwd } from "@/lib/ema-rwd";
 import { parseRwdQuery, rwdCsv, RwdQueryError } from "@/lib/rwd-model";
 import { HDR_SOURCE_LINE, searchHdr } from "@/lib/hdruk";
@@ -30,7 +32,7 @@ import { erdriCsv, ErdriQueryError, parseErdriQuery } from "@/lib/erdri-model";
 import { runSiteSearch, siteTopicGroups, siteTopicList, sourceLines } from "@/lib/site-intel";
 import { loadPartnerIndex } from "@/lib/partner-network";
 import { siteMarks } from "@/lib/partner-match-model";
-import { siteTopicsByGroup, filterSites, STUDY_DESIGNS, parseSiteTableFilter, sponsorRows, studyRows, topicMatcher, viewCsv, RWE_TERMS, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "@/lib/site-intel-model";
+import { siteTopicsByGroup, filterSites, STUDY_DESIGNS, parseSiteTableFilter, linkedPapers, sponsorRows, studyRows, topicMatcher, viewCsv, RWE_TERMS, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "@/lib/site-intel-model";
 
 export const dynamic = "force-dynamic";
 
@@ -80,9 +82,28 @@ export async function GET(req: Request) {
         `Data from OpenAlex (openalex.org), CC0: papers ${recentFrom}-${toYear} with the condition and one of ${RWE_TERMS.join(", ")} in the title or abstract, by author institution.`,
       ];
     const view = sp.view?.[0] === "sponsors" || sp.view?.[0] === "studies" ? sp.view[0] : null;
-    const studies = studyRows(f.studies, q.countries);
-    const csv = view
-      ? viewCsv(view, view === "studies" ? studies : sponsorRows(studies, r.sites), { query: queryText, sources: sourceLines(f), retrieved: f.retrievedAt })
+    const withPaper = view === "studies" && sp.papers?.[0] === "1";
+    const studies = studyRows(f.studies, q.countries).filter((s) => !withPaper || linkedPapers(s) > 0);
+    const papersView = sp.view?.[0] === "publications";
+    const csv = papersView
+      ? await (async () => {
+          const p = await runPublications(q, chosenNames(sp.names));
+          const idx = await loadPartnerIndex();
+          const rows = withTrialSites(p.rows, r.sites).map((x) => ({ ...x, ...(idx ? { partners: siteMarks(idx, { name: x.name, city: x.city, country: countryName(x.cc) }).map((m) => m.text).join("; ") } : {}) }));
+          return publicationsCsv(
+            {
+              query: `Papers naming ${p.names.map((n) => `"${n}"`).join(", ")}${q.terms ? ` and "${q.terms}"` : ""}; author address in ${q.countries.length ? q.countries.join("; ") : "any country"}`,
+              sources: [...publicationSources(p), ...sourceLines(f)],
+              read: `Read: ${p.readAt.slice(0, 10)}`,
+              partial: [p.complete ? "" : `Only ${PAPERS_READ} of ${p.total} papers were read: the organisations are examples, not a ranking or a total`, p.orgsFailed ? `The organisations could not be read: ${p.orgsFailed}` : ""].filter(Boolean).join(". "),
+            },
+            p.papers,
+            trialsOfPapers(f.studies, p.papers),
+            rows,
+          );
+        })()
+      : view
+      ? viewCsv(view, view === "studies" ? studies : sponsorRows(studies, r.sites), { query: withPaper ? `${queryText}; only studies with a paper` : queryText, sources: sourceLines(f), retrieved: f.retrievedAt })
       : await (async () => {
           // BC Platforms' partner lists (internal), as on the page; partners=1 keeps the marked rows only.
           const idx = await loadPartnerIndex();
@@ -116,12 +137,13 @@ export async function GET(req: Request) {
     return new Response("﻿" + csv, {
       headers: {
         "content-type": "text/csv; charset=utf-8",
-        "content-disposition": `attachment; filename="${view ?? "sites"}-${slug || "search"}-${f.retrievedAt.slice(0, 10)}.csv"`,
+        "content-disposition": `attachment; filename="${papersView ? "publications" : (view ?? "sites")}-${slug || "search"}-${f.retrievedAt.slice(0, 10)}.csv"`,
         "cache-control": "private, no-store",
       },
     });
   } catch (e) {
     if (e instanceof SiteQueryError) return new Response(e.message, { status: 400 });
+    if (e instanceof PublicationsError) return new Response(`PubMed could not be read: ${e.message}`, { status: 502 });
     throw e;
   }
 }

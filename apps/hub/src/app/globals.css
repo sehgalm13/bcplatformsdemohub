@@ -2141,6 +2141,13 @@ details.card.si-fold { padding-top: var(--bc-space-3); padding-bottom: var(--bc-
 
 /* Site Intelligence: the "All sources" overview of the real-world data mode. */
 .si-views.si-wrap { flex-wrap: wrap; row-gap: var(--bc-space-2); }
+.si-folded-rows .si-extra { display: none; }
+.si-trialsite { display: inline-block; padding: 1px 10px; border-radius: var(--bc-radius-pill); background: var(--bc-color-brand); color: var(--bc-color-brand-ink); font-size: 0.82em; font-weight: 600; white-space: nowrap; }
+.si-place.si-flush { margin-left: 0; }
+.si-folded-rows + .si-fold, .si-fold + .si-fold { margin-top: var(--bc-space-3); }
+.si-trialno { display: block; white-space: nowrap; }
+.si-change { text-decoration: underline; margin-left: 6px; }
+.si-columns { columns: 2 380px; }
 .ov-row { grid-template-columns: 2fr 1fr 1fr; }
 .ov-headline { font-size: 1.05em; font-weight: 600; margin: var(--bc-space-2) 0; }
 .ov-section-h { margin: var(--bc-space-4) 0 var(--bc-space-2); }

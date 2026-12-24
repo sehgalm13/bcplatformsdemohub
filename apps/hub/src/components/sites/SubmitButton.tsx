@@ -12,7 +12,8 @@ const boxesOf = (g: Element) => [...g.querySelectorAll<HTMLInputElement>('input[
  * It also guards the form's tick groups (`<fieldset data-need="...">`): what is ticked is what is searched,
  * so a group with nothing ticked stops the search with "Tick at least one <need>." (the browser's own
  * message, on the group's first box). A group with every box ticked is left out of the address, which
- * means all of it to the server, so the address stays short.
+ * means all of it to the server, so the address stays short (not a group marked `data-explicit`, whose
+ * absence means its default).
  */
 export function SubmitButton({ label, busyLabel = "Searching…", hint }: { label: string; busyLabel?: string; hint?: string }) {
   const ref = useRef<HTMLButtonElement>(null);
@@ -32,7 +33,7 @@ export function SubmitButton({ label, busyLabel = "Searching…", hint }: { labe
     const onSubmit = () => {
       for (const g of groups()) {
         const boxes = boxesOf(g);
-        if (boxes.length > 1 && boxes.every((b) => b.checked))
+        if (g.dataset.explicit === undefined && boxes.length > 1 && boxes.every((b) => b.checked))
           for (const b of boxes) {
             b.disabled = true;
             dropped.push(b);

@@ -989,10 +989,10 @@ test("the two modes are isolated: the registry search shows no real-world data, 
   // The mode tabs open each mode's own empty search.
   const modes = page.getByTestId("si-modes");
   await expect(modes.getByRole("link", { name: "Real-world data sources" })).toHaveAttribute("href", "/sites?mode=rwd&cat=all");
-  await expect(modes.getByRole("link", { name: "Clinical trial registries" })).toHaveAttribute("href", "/sites");
+  await expect(modes.getByRole("link", { name: "Studies and sites" })).toHaveAttribute("href", "/sites");
   await page.goto("/sites?mode=rwd&cat=all&go=1&condition=lung+cancer&countries=Germany");
   await expect(page.getByTestId("ov-registries")).toHaveCount(0);
-  await expect(page.getByTestId("si-modes").getByRole("link", { name: "Clinical trial registries" })).toHaveAttribute("href", "/sites");
+  await expect(page.getByTestId("si-modes").getByRole("link", { name: "Studies and sites" })).toHaveAttribute("href", "/sites");
   await expect(page.getByTestId("si-modes").getByRole("link", { name: "Disease epidemiology" })).toHaveAttribute("href", "/sites?mode=epi");
   await expect(page.getByTestId("si-modes").getByRole("link", { name: "Published studies" })).toHaveAttribute("href", "/sites?mode=studies");
 });
@@ -1236,4 +1236,98 @@ test("the institutions map: lenses, category buttons, country totals, regions an
   await expect(page.locator(".pm-loading")).toHaveCount(0);
   await expect(page.getByTestId("sm-colour")).toHaveValue("recruiting");
   await page.evaluate(() => localStorage.removeItem("bc-site-map-lens-v1"));
+});
+
+test("Publications: papers that name the condition, the hospitals behind them, kept apart from trial sites", async ({ page }) => {
+  await signIn(page);
+  await page.goto(SEARCH.replace("&countries=France", ""));
+  await page.getByTestId("si-views").getByRole("link", { name: "Publications" }).click();
+  await page.waitForURL(/view=publications/);
+  await expect(page.getByTestId("pub-total")).toHaveText("3");
+  await expect(page.getByTestId("pub-hospitals")).toHaveText("2");
+  await expect(page.getByTestId("pub-also")).toHaveText("1");
+  await expect(page.getByTestId("pub-orgs")).toContainText("does not show that patients were recruited there");
+
+  const rows = page.getByTestId("pub-org-row");
+  await expect(rows).toHaveCount(2);
+  const uni = rows.filter({ hasText: "University Hospital Beispielstadt" });
+  await expect(uni).toContainText("Also a trial site");
+  // Two papers whose address names it, and one OpenAlex links to it without that.
+  await expect(uni.getByTestId("pub-count")).toHaveText("2");
+  await expect(uni.getByTestId("pub-count-open")).toHaveText("1");
+  await uni.getByTestId("pub-count").click();
+  const pop = page.locator('[data-testid="si-studypop"]:popover-open');
+  await expect(pop.getByRole("listitem")).toHaveCount(2);
+  await expect(pop.getByRole("link", { name: "PubMed 97000001" })).toHaveAttribute("href", "https://pubmed.ncbi.nlm.nih.gov/97000001/");
+  await expect(pop).toContainText("Fict J Med, 2025");
+  await page.keyboard.press("Escape");
+  await uni.getByTestId("pub-site-studies").click();
+  await expect(pop.getByRole("link", { name: "NCT90000001" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  const child = rows.filter({ hasText: "Kinderklinik Beispielheim" });
+  await expect(child).toContainText("part of Klinikum Beispielheim");
+  await expect(child).toContainText("No match found");
+  // A hospital whose name is not in the author's address is never counted.
+  await expect(page.getByTestId("pub-open")).toContainText("1 more per OpenAlex, not confirmed");
+  await expect(page.getByTestId("pub-open")).toContainText("Lungenklinik Musterburg");
+  // Every kind is shown, with 0 where empty.
+  await expect(page.getByTestId("pub-kinds").getByRole("link")).toHaveText(["Hospitals and clinics (2)", "Universities (1)", "Companies (0)", "Other organisations (0)"]);
+
+  const papers = page.getByTestId("pub-paper-row");
+  await expect(papers).toHaveCount(3);
+  await expect(papers.first().getByRole("link", { name: "NCT90000001" })).toHaveAttribute("href", "https://clinicaltrials.gov/study/NCT90000001");
+  await expect(papers.nth(1)).toContainText("None recorded");
+  await expect(page.getByTestId("pub-indexed")).toContainText('1 more papers PubMed files under "Lung Neoplasms", not counted above');
+  // Never people, emails or abstracts.
+  const html = await page.content();
+  for (const never of ["Neverwritten", "never@example.org", "Neverabstract", "Hôpital Exemple, Lyon, France"]) expect(html).not.toContain(never);
+
+  const csv = await (await page.request.get("/sites/export?condition=lung+cancer&countries=Germany&view=publications")).text();
+  expect(csv).toContain("does not show that patients were recruited there");
+  expect(csv).toMatch(/University Hospital Beispielstadt,.*,2,1,3,/);
+  expect(csv).not.toContain("Neverwritten");
+
+  // The names searched are ticked; the choice is in the address.
+  await page.getByTestId("pub-names").locator("summary").click();
+  await page.getByTestId("pub-names").getByLabel("Cancer of Lung").check();
+  await page.getByTestId("pub-names").getByRole("button").click();
+  await page.waitForURL(/names=Cancer/);
+  await expect(page.getByTestId("pub-names").locator("summary")).toContainText("Cancer of Lung");
+});
+
+test("Publications: a partial read gives no totals, a failure says so, nothing found gives ways to widen", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites?condition=melanoma&countries=Germany&view=publications&since=2020");
+  await expect(page.getByTestId("pub-total")).toHaveText("1 of 900");
+  await expect(page.getByTestId("pub-partial")).toContainText("not ranked or totalled");
+  await expect(page.getByTestId("pub-hospitals")).toHaveCount(0);
+  await expect(page.getByTestId("pub-filters")).toContainText("apply to the registries, not to papers");
+  await page.goto("/sites?condition=breast+cancer&countries=Germany&view=publications");
+  await expect(page.getByTestId("pub-orgs-failed")).toContainText("OpenAlex answered 503.");
+  await expect(page.getByTestId("pub-paper-row")).toHaveCount(1);
+  await page.goto("/sites?condition=asthma&countries=Germany&view=publications");
+  await expect(page.getByTestId("pub-none")).toContainText("No study papers match this search.");
+});
+
+test("Studies view: papers of each trial by what ties them to it", async ({ page }) => {
+  await signIn(page);
+  await page.goto(`${SEARCH}&view=studies`);
+  await expect(page.getByTestId("si-study-filter")).toContainText("With a paper (1)");
+  const row = page.getByTestId("si-study-row").filter({ hasText: "NCT90000001" });
+  await expect(row.getByTestId("si-paper-count")).toHaveText("2");
+  await row.getByTestId("si-paper-count").click();
+  const pop = page.locator('[data-testid="si-studypop"]:popover-open');
+  await expect(pop).toContainText("names this study's number");
+  await expect(pop).toContainText("entered by the sponsor as a results paper");
+  await expect(pop).not.toContainText("background reading");
+  await page.keyboard.press("Escape");
+  await row.getByTestId("si-paper-background").click();
+  await expect(pop).toContainText("Fictional background reading");
+  await page.keyboard.press("Escape");
+  await page.getByTestId("si-study-filter").getByRole("link", { name: /With a paper/ }).click();
+  await expect(page.getByTestId("si-study-row")).toHaveCount(1);
+  await expect(page.getByTestId("si-csv")).toContainText("1 studies shown");
+  const csv = await (await page.request.get(`${SEARCH.replace("/sites?", "/sites/export?")}&view=studies&papers=1`)).text();
+  expect(csv).toContain("Papers that name this study");
+  expect(csv).toContain("97000005");
 });

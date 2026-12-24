@@ -1,6 +1,7 @@
 import "server-only";
 import { epiFile, epiFixture, getJson, type EpiFixture } from "./epi-fetch";
 import { day, orpha } from "./epi";
+import { EUTILS, inTurn, ncbiQuery } from "./ncbi";
 import { foldText, orphaCodeOf } from "./epi-model";
 import { articlesToRead, parsePmcXml, PMC_BATCH, withArticles, type FullTextStudies, type PmcArticle } from "./pmc-model";
 import { parsePubmedXml, PUBMED_MAX, pubmedSearchUrl, pubmedStudies, pubmedTerm, titleNames, type StudiesQuery } from "./pubmed-model";
@@ -12,7 +13,6 @@ import { parsePubmedXml, PUBMED_MAX, pubmedSearchUrl, pubmedStudies, pubmedTerm,
  * when it is there. With CTGOV_FIXTURE set, fictional records answer and nothing leaves the server.
  */
 
-const EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils";
 export interface PubmedResult extends FullTextStudies {
   status: "ok" | "none" | "failed";
   message?: string;
@@ -28,24 +28,6 @@ export interface PubmedResult extends FullTextStudies {
   url: string;
   read: string;
   fixture: boolean;
-}
-
-// PubMed allows three requests a second without a key: ours leave one after the other, 400 ms apart.
-let pubmedTurn: Promise<unknown> = Promise.resolve();
-function inTurn<T>(ask: () => Promise<T>): Promise<T> {
-  const mine = pubmedTurn.then(ask, ask);
-  pubmedTurn = mine.then(
-    () => new Promise((r) => setTimeout(r, 400)),
-    () => new Promise((r) => setTimeout(r, 400)),
-  );
-  return mine;
-}
-
-/** The query every NCBI request starts with. Only the tool's generic name goes along: no email address or project name. */
-function ncbiQuery(db: "pubmed" | "pmc"): string {
-  // An NCBI key (optional, a server secret) gives the hub its own allowance instead of one shared per address.
-  const key = process.env.NCBI_API_KEY ? `&api_key=${encodeURIComponent(process.env.NCBI_API_KEY)}` : "";
-  return `db=${db}&tool=site-intelligence-tool${key}`;
 }
 
 /** Full articles from PubMed Central, a batch after the other (about 2.5 MB each): only their Results paragraphs and licence are kept. */

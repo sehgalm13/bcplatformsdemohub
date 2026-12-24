@@ -55,7 +55,7 @@ function ModeTabs({ mode }: { mode: Mode | null }) {
     <nav className="si-views si-modes" aria-label="What to search" data-testid="si-modes">
       <Link href="/sites" className={mode === "registries" ? "active" : ""} aria-current={mode === "registries" ? "page" : undefined}>
         <Icon name="sites" size={16} />
-        Clinical trial registries
+        Studies and sites
       </Link>
       <Link href="/sites?mode=rwd&cat=all" className={mode === "rwd" ? "active" : ""} aria-current={mode === "rwd" ? "page" : undefined}>
         <Icon name="data" size={16} />

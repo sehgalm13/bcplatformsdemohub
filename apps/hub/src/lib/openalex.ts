@@ -37,7 +37,8 @@ export class OpenAlexError extends Error {}
 const idCache = new Map<string, { at: number; id: string | null }>();
 const countCache = new Map<string, { at: number; counts: Map<string, number | null> }>();
 
-async function get<T>(path: string): Promise<T> {
+/** One request to OpenAlex (also used for the authors' organisations of papers, `publications.ts`). */
+export async function openalexGet<T>(path: string): Promise<T> {
   const key = process.env.OPENALEX_API_KEY;
   let res: Response;
   try {
@@ -65,7 +66,7 @@ async function institutionIds(rors: string[]): Promise<Map<string, string | null
   }
   for (let i = 0; i < todo.length; i += 100) {
     const batch = todo.slice(i, i + 100);
-    const j = await get<{ results: { id: string; ror: string }[] }>(`/institutions?filter=ror:${batch.join("|")}&per_page=100&select=id,ror`);
+    const j = await openalexGet<{ results: { id: string; ror: string }[] }>(`/institutions?filter=ror:${batch.join("|")}&per_page=100&select=id,ror`);
     const found = new Map(j.results.map((x) => [x.ror, x.id.replace("https://openalex.org/", "")]));
     for (const r of batch) {
       const id = found.get(r) ?? null;
@@ -87,7 +88,7 @@ async function countByInstitution(ids: string[], condition: string, from: number
   const missing: string[] = [];
   const countBatch = async (batch: string[]) => {
     const filter = encodeURIComponent(openalexFilter(condition, from, to, batch));
-    const j = await get<{ group_by?: Group[] }>(`/works?filter=${filter}&group_by=authorships.institutions.lineage&per_page=200`);
+    const j = await openalexGet<{ group_by?: Group[] }>(`/works?filter=${filter}&group_by=authorships.institutions.lineage&per_page=200`);
     const groups = j.group_by ?? [];
     const got = new Map(groups.map((g) => [g.key.replace("https://openalex.org/", ""), g.count]));
     const complete = groups.length < 200;
@@ -110,7 +111,7 @@ async function countByInstitution(ids: string[], condition: string, from: number
         const id = queue[i++];
         try {
           const filter = encodeURIComponent(openalexFilter(condition, from, to, [id]));
-          const j = await get<{ meta: { count: number } }>(`/works?filter=${filter}&per_page=1&select=id`);
+          const j = await openalexGet<{ meta: { count: number } }>(`/works?filter=${filter}&per_page=1&select=id`);
           counts.set(id, j.meta.count);
         } catch {
           counts.set(id, null);

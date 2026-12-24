@@ -25,6 +25,8 @@ export const CTGOV_FIELDS = [
   "LocationCountry",
   "LocationStatus",
   "LocationGeoPoint",
+  "ReferencePMID",
+  "ReferenceType",
 ] as const;
 
 /** Countries offered, spelled as ClinicalTrials.gov returns them in location records. */
@@ -163,6 +165,7 @@ export interface CtStudy {
     sponsorCollaboratorsModule?: { leadSponsor?: { name?: string; class?: string } };
     designModule?: { studyType?: string; phases?: string[]; patientRegistry?: boolean; enrollmentInfo?: { count?: number } };
     contactsLocationsModule?: { locations?: CtLocation[] };
+    referencesModule?: { references?: { pmid?: string; type?: string }[] };
   };
 }
 
@@ -391,6 +394,30 @@ export interface RegStudy {
   sponsor: string;
   sponsorClass: string;
   sites: RegSite[];
+  /** Papers the trial's record lists by PubMed number; missing for registries that do not give them (never "none"). */
+  papers?: TrialPaper[];
+}
+/**
+ * What ties a paper to a study on ClinicalTrials.gov: "named", the paper gives the study's number in PubMed (the registry
+ * links these itself); "sponsor", the sponsor entered it as a results paper, which is sometimes earlier work of others;
+ * "background", reading the record cites.
+ */
+export type TrialPaperKind = "named" | "sponsor" | "background";
+export const PAPER_KINDS: TrialPaperKind[] = ["named", "sponsor", "background"];
+/** A paper ClinicalTrials.gov lists on a trial, by its PubMed number. */
+export interface TrialPaper {
+  pmid: string;
+  kind: TrialPaperKind;
+}
+export function trialPapers(refs: { pmid?: string; type?: string }[] | undefined): TrialPaper[] {
+  const out = new Map<string, TrialPaper>();
+  for (const r of refs ?? []) {
+    if (!r.pmid || !/^\d{1,9}$/.test(r.pmid)) continue;
+    const kind = r.type === "DERIVED" ? "named" : r.type === "RESULT" ? "sponsor" : "background";
+    const had = out.get(r.pmid);
+    if (!had || PAPER_KINDS.indexOf(kind) < PAPER_KINDS.indexOf(had.kind)) out.set(r.pmid, { pmid: r.pmid, kind });
+  }
+  return [...out.values()];
 }
 
 const CTGOV_STATUS: Record<string, string> = {
@@ -446,6 +473,7 @@ export function fromCtgov(s: CtStudy): RegStudy {
       registry: "ctgov",
       geo: l.geoPoint ? { lat: l.geoPoint.lat, lon: l.geoPoint.lon } : undefined,
     })),
+    papers: trialPapers(ps.referencesModule?.references),
   };
 }
 
@@ -597,6 +625,7 @@ export function mergeStudies(...lists: RegStudy[][]): RegStudy[] {
         }
         match.registries = REGISTRY_ORDER.filter((r) => match.registries.includes(r) || st.registries.includes(r));
         match.sites.push(...st.sites);
+        if (st.papers) match.papers = [...(match.papers ?? []), ...st.papers.filter((p) => !match.papers?.some((x) => x.pmid === p.pmid))];
         for (const i of ids(match)) byId.set(i, match);
       } else {
         const copy = { ...st, sites: [...st.sites], registries: [...st.registries] };
@@ -1072,7 +1101,7 @@ const CITY_ALIASES: Record<string, string> = {
   geneve: "geneva",
   luebeck: "lubeck",
 };
-const cityNorm = (c: string) => {
+export const cityNorm = (c: string) => {
   // "Sankt Gallen", "St. Gallen" and "Saint Gallen" alike; "København Ø" is a district of Copenhagen.
   const k = cityKey(c).replace(/^(?:sankt|st|sainte|ste) (?=\S{3})/, "saint ");
   const [, name, district] = k.match(/^(.+?)( \S{1,2})?$/) ?? [k, k, undefined];
@@ -2018,7 +2047,13 @@ export interface StudyRow {
   sites: number;
   recruitingSites: number;
   countries: string[];
+  /** PubMed numbers by what ties them to the study; missing when no registry of the study gives papers. */
+  papers?: Record<TrialPaperKind, string[]>;
 }
+
+const pmidsOf = (st: RegStudy, kind: TrialPaperKind) => (st.papers ?? []).filter((p) => p.kind === kind).map((p) => p.pmid);
+/** Papers of the study itself: those that name its number and those the sponsor gave as its results; not background reading. */
+export const linkedPapers = (r: StudyRow): number => (r.papers ? r.papers.named.length + r.papers.sponsor.length : 0);
 
 /** One row per study with at least one site in the chosen countries, latest start first. */
 export function studyRows(studies: RegStudy[], countries: string[]): StudyRow[] {
@@ -2040,6 +2075,7 @@ export function studyRows(studies: RegStudy[], countries: string[]): StudyRow[] 
         sites: here.length,
         recruitingSites: here.filter((l) => l.recruiting).length,
         countries: [...new Set(here.map((l) => l.country!))].sort(),
+        ...(st.papers ? { papers: { named: pmidsOf(st, "named"), sponsor: pmidsOf(st, "sponsor"), background: pmidsOf(st, "background") } } : {}),
       };
     })
     .filter((r) => r.sites > 0)
@@ -2123,7 +2159,7 @@ export function viewCsv(view: "studies" | "sponsors", rows: StudyRow[] | Sponsor
   const body: (string | number)[][] =
     view === "studies"
       ? [
-          ["Study", "Title", "Type", "Phase", "Status", "Start", "Lead sponsor", "Registries", "Sites in the chosen countries", "Recruiting sites", "Countries"],
+          ["Study", "Title", "Type", "Phase", "Status", "Start", "Lead sponsor", "Registries", "Sites in the chosen countries", "Recruiting sites", "Countries", "Papers that name this study (PubMed numbers, from ClinicalTrials.gov)", "Papers the sponsor entered as results", "Background papers"],
           ...(rows as StudyRow[]).map((r) => [
             r.links.map((l) => l.label).join(" "),
             r.title,
@@ -2136,6 +2172,7 @@ export function viewCsv(view: "studies" | "sponsors", rows: StudyRow[] | Sponsor
             r.sites,
             r.recruitingSites,
             r.countries.join("; "),
+            ...(r.papers ? PAPER_KINDS.map((k) => r.papers![k].join(" ") || "none listed") : PAPER_KINDS.map(() => "not given by this registry")),
           ]),
         ]
       : [
@@ -2197,6 +2234,8 @@ export interface StudyListItem {
   sponsor: string;
   /** The status the count used, with what it is the status of. */
   status: string;
+  /** For a paper: its journal and year, shown instead of a study's facts. */
+  note?: string;
 }
 
 const typeWords = (st: { type: string; patientRegistry?: boolean }) =>

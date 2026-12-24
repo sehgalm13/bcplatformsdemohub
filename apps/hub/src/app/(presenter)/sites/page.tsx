@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { STUDY_CAP } from "@/lib/ctgov";
 import { CTIS_CAP } from "@/lib/ctis";
 import { ISRCTN_CAP } from "@/lib/isrctn";
@@ -31,6 +32,7 @@ import {
   STUDY_DESIGNS,
   tableFilterActive,
   sponsorRows,
+  linkedPapers,
   studyRows,
   type SponsorRow,
   type StudyRow,
@@ -61,6 +63,7 @@ import { StudyCount } from "@/components/sites/StudyCount";
 import { StudyLinks } from "@/components/sites/StudyLinks";
 import { EpiMode } from "./EpiMode";
 import { StudiesMode } from "./StudiesMode";
+import { PublicationsLoading, PublicationsView } from "./PublicationsView";
 
 export const dynamic = "force-dynamic";
 
@@ -72,7 +75,7 @@ const nf = (n: number) => n.toLocaleString("en-GB");
 /** Rows per page of the institutions table. */
 const PAGE = SHOWN;
 /** Query parameters of the institutions table (not the search): kept when the search is edited. */
-const TABLE_KEYS = ["view", "partners", "find", "country", "recruiting", "design", "sort"];
+const TABLE_KEYS = ["view", "partners", "find", "country", "recruiting", "design", "sort", "papers"];
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -330,8 +333,9 @@ function Results({
   const filtering = tableFilterActive(tf) || onlyPartners;
   const sites = filterSites(onlyPartners ? sorted.filter((s) => marks.get(s.key)!.length > 0) : sorted, tf);
   const pg = pageOf(sites.length, Number(typeof sp.page === "string" ? sp.page : 1), PAGE);
-  const view = sp.view === "sponsors" || sp.view === "studies" ? sp.view : "institutions";
+  const view = sp.view === "sponsors" || sp.view === "studies" || sp.view === "publications" ? sp.view : "institutions";
   const studyList = studyRows(fetched.studies, q.countries);
+  const withPaper = studyList.filter((s) => linkedPapers(s) > 0);
   const sponsorList = sponsorRows(studyList, r.sites);
   const topics = topicGroups.flatMap((g) => g.topics);
   const matchAll = topicMatcher(topics);
@@ -427,15 +431,19 @@ function Results({
           </p>
         )}
         <div className="si-toolbar">
-          <a className="btn secondary" href={`/sites/export?${query}`} data-testid="si-csv">
-            Download CSV (
-            {view === "sponsors"
-              ? `${nf(sponsorList.length)} sponsors`
-              : view === "studies"
-                ? `${nf(studyList.length)} studies`
-                : `${nf(filtering ? sites.length : r.sites.length)} ${filtering ? "institutions shown" : "institutions"}`}
-            )
-          </a>
+          {view !== "publications" && (
+            <a className="btn secondary" href={`/sites/export?${query}`} data-testid="si-csv">
+              Download CSV (
+              {view === "sponsors"
+                ? `${nf(sponsorList.length)} sponsors`
+                : view === "studies"
+                  ? sp.papers === "1"
+                    ? `${nf(withPaper.length)} studies shown`
+                    : `${nf(studyList.length)} studies`
+                  : `${nf(filtering ? sites.length : r.sites.length)} ${filtering ? "institutions shown" : "institutions"}`}
+              )
+            </a>
+          )}
           <Link className="btn secondary" href={href({ refresh: "1" })} prefetch={false} title="Results are kept for 12 hours; this reads the registries again.">
             Read again now
           </Link>
@@ -516,8 +524,9 @@ function Results({
         {(
           [
             ["institutions", "Institutions"],
-            ["sponsors", "Sponsors"],
             ["studies", "Studies"],
+            ["publications", "Publications"],
+            ["sponsors", "Sponsors"],
           ] as const
         ).map(([v, label]) => (
           <Link key={v} href={href({ view: v === "institutions" ? undefined : v })} aria-current={view === v ? "page" : undefined} prefetch={false}>
@@ -876,7 +885,12 @@ function Results({
         </>
       )}
 
-      {view === "studies" && <StudyTable rows={studyList} />}
+      {view === "studies" && <StudyTable rows={sp.papers === "1" ? withPaper : studyList} all={studyList.length} withPaper={withPaper.length} only={sp.papers === "1"} href={href} />}
+      {view === "publications" && (
+        <Suspense key={query} fallback={<PublicationsLoading />}>
+          <PublicationsView q={q} sp={sp} studies={fetched.studies} sites={r.sites} partnerIdx={partnerIdx} query={query} />
+        </Suspense>
+      )}
       {view === "sponsors" && <SponsorTable rows={sponsorList} query={query} />}
 
       <section className="card">
@@ -935,16 +949,41 @@ function Attribution({ fetched }: { fetched: RegistriesFetch }) {
 
 const VIEW_SHOWN = 300;
 
-function StudyTable({ rows }: { rows: StudyRow[] }) {
+/** A study's papers on its ClinicalTrials.gov record: its own, and background reading apart; "–" when no registry of it gives papers. */
+function StudyPapers({ r }: { r: StudyRow }) {
+  if (!r.papers) return <span title="The registry of this study does not give papers">–</span>;
+  const n = linkedPapers(r);
+  const bg = r.papers.background.length;
+  return (
+    <>
+      <StudyCount n={n} noun="paper" heading={`${r.key}: ${nf(n)} ${n === 1 ? "paper" : "papers"}`} src={`/sites/publications?named=${r.papers.named.join(",")}&sponsor=${r.papers.sponsor.join(",")}`} testId="si-paper-count" />
+      {bg > 0 && (
+        <span className="si-place si-flush">
+          <StudyCount n={bg} noun="paper" heading={`${r.key}: ${nf(bg)} cited as background`} src={`/sites/publications?background=${r.papers.background.join(",")}`} testId="si-paper-background" /> background
+        </span>
+      )}
+    </>
+  );
+}
+
+function StudyTable({ rows, all, withPaper, only, href }: { rows: StudyRow[]; all: number; withPaper: number; only: boolean; href: (change: Params) => string }) {
   return (
     <section className="card" aria-labelledby="si-studies-h" data-testid="si-study-view">
       <div className="chart-head">
-        <h2 id="si-studies-h">Studies ({nf(rows.length)})</h2>
+        <h2 id="si-studies-h">Studies ({only ? `${nf(rows.length)} of ${nf(all)}` : nf(all)})</h2>
       </div>
       <p className="chart-sub">
         Every study with at least one site in the chosen countries, latest start first. Sites counts include sites without an institution name.
         {rows.length > VIEW_SHOWN ? ` The first ${VIEW_SHOWN} are shown; the studies CSV has all ${nf(rows.length)}.` : ""}
       </p>
+      <nav className="si-views si-wrap no-print" aria-label="Which studies" data-testid="si-study-filter">
+        <Link href={href({ papers: undefined })} aria-current={only ? undefined : "page"} prefetch={false} scroll={false}>
+          All studies
+        </Link>
+        <Link href={href({ papers: "1" })} aria-current={only ? "page" : undefined} prefetch={false} scroll={false}>
+          With a paper <span className="muted">({nf(withPaper)})</span>
+        </Link>
+      </nav>
       <div className="table-scroll">
         <table className="si-table" data-testid="si-study-table">
           <thead>
@@ -953,9 +992,11 @@ function StudyTable({ rows }: { rows: StudyRow[] }) {
               <th scope="col">Type</th>
               <th scope="col">Status</th>
               <th scope="col">Start</th>
-              <th scope="col">Lead sponsor</th>
+              <th scope="col">
+                Papers <InfoTip text="Papers on the study's ClinicalTrials.gov record: those that give its number, and those the sponsor entered as results. They can also describe only its design. The other registries do not give papers (–)." />
+              </th>
               <th scope="col">Sites here</th>
-              <th scope="col">Recruiting</th>
+              <th scope="col">Lead sponsor</th>
               <th scope="col">Countries</th>
             </tr>
           </thead>
@@ -972,9 +1013,14 @@ function StudyTable({ rows }: { rows: StudyRow[] }) {
                 </td>
                 <td className="small">{r.status || "–"}</td>
                 <td className="si-nowrap">{r.start.slice(0, 7) || "–"}</td>
+                <td>
+                  <StudyPapers r={r} />
+                </td>
+                <td>
+                  {r.sites}
+                  {r.recruitingSites > 0 && <span className="si-place si-flush">{r.recruitingSites} recruiting</span>}
+                </td>
                 <td className="small">{r.sponsor}</td>
-                <td>{r.sites}</td>
-                <td>{r.recruitingSites}</td>
                 <td className="small">{r.countries.join(", ")}</td>
               </tr>
             ))}

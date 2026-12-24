@@ -19,13 +19,17 @@ export function StudyCount({
   src,
   refs,
   testId,
+  noun = "study",
 }: {
   n: number;
   heading: string;
   src?: string;
   refs?: StudyRef[];
   testId?: string;
+  /** What is counted: the wording of the tooltip and messages. */
+  noun?: "study" | "paper";
 }) {
+  const many = noun === "paper" ? "papers" : "studies";
   const id = useId().replace(/:/g, "");
   // The list is drawn only once opened, so a closed count is just its number (in the page's text and its size).
   const [opened, setOpened] = useState(false);
@@ -51,7 +55,7 @@ export function StudyCount({
     fetch(src, { headers: { accept: "application/json" } })
       .then(async (res) => setData((await res.json()) as Loaded))
       .catch(() =>
-        setData({ error: "The studies could not be loaded. Try again." }),
+        setData({ error: `The ${many} could not be loaded. Try again.` }),
       );
   };
   return (
@@ -61,7 +65,7 @@ export function StudyCount({
         className="fz-countbtn"
         popoverTarget={`sc-${id}`}
         onClick={load}
-        title={`Open the ${n === 1 ? "study" : `${n} studies`}`}
+        title={`Open the ${n === 1 ? noun : `${n} ${many}`}`}
         data-testid={testId}
       >
         {n.toLocaleString("en-GB")}
@@ -86,7 +90,7 @@ export function StudyCount({
               </button>
             </div>
             {!data ? (
-              <p className="small muted">Loading the studies…</p>
+              <p className="small muted">Loading the {many}…</p>
             ) : "error" in data ? (
               <p className="small issue-warning">{data.error}</p>
             ) : (
@@ -95,6 +99,7 @@ export function StudyCount({
                   <li key={st.key}>
                     <StudyLinks links={st.links} />
                     {st.title ? ` ${st.title} ` : " "}
+                    {st.note && <span className="muted small">({st.note})</span>}
                     {st.type && (
                       <span className="muted small">
                         ({st.type}
