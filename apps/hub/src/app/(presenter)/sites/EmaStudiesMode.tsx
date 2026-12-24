@@ -1,4 +1,6 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { NO_RESULT_TIPS, NoResults, SourceNote } from "@/components/sites/SourceNote";
 import { EMA_STUDIES_SOURCE_LINE, searchEmaStudies } from "@/lib/ema-studies";
 import { emaSourceIdsByName, uploadDate } from "@/lib/ema-rwd";
 import { emaStudyUrl, nameKey, parseStudyQuery, StudyQueryError, studyLeaders, type StudyQuery, type StudyRow } from "@/lib/ema-studies-model";
@@ -119,7 +121,7 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
   );
 }
 
-export function StudyNote({ f }: { f: Pick<Fetch, "importedAt" | "read"> }) {
+function StudyNote({ f, children }: { f: Pick<Fetch, "importedAt" | "read">; children?: ReactNode }) {
   if (!f.importedAt)
     return (
       <p className="card small issue-warning" data-testid="study-data-note">
@@ -128,10 +130,13 @@ export function StudyNote({ f }: { f: Pick<Fetch, "importedAt" | "read"> }) {
       </p>
     );
   return (
-    <p className="small" data-testid="study-data-note">
-      The following results are per the last uploaded HMA-EMA catalogue study export, which was uploaded on <strong>{uploadDate(f.importedAt)}</strong> (
-      {nf(f.read)} studies). Changes in the catalogue since then are not included.
-    </p>
+    <SourceNote testid="study-data-note" stamp={`EMA study export uploaded on ${uploadDate(f.importedAt)}`}>
+      <p>
+        The following results are per the last uploaded HMA-EMA catalogue study export, which was uploaded on <strong>{uploadDate(f.importedAt)}</strong> (
+        {nf(f.read)} studies). Changes in the catalogue since then are not included.
+      </p>
+      {children}
+    </SourceNote>
   );
 }
 
@@ -164,7 +169,12 @@ function StudyResults({ q, sp, f, sources }: { q: StudyQuery; sp: Params; f: Fet
           <h2 id="study-sum-h">Real-world studies{q.condition ? ` on ${q.condition}` : ""}</h2>
           <span className="si-source">Real data · public catalogue metadata · not the partner network</span>
         </div>
-        <StudyNote f={f} />
+        <StudyNote f={f}>
+          <p>
+            Studies that name the condition come first, then those that mention it only in their description; then the latest start first (a planned start where no
+            actual start is given). As registered in the catalogue.
+          </p>
+        </StudyNote>
         {(instName || dsName) && (
           <p className="small" data-testid="study-filter-note">
             {instName ? `Studies with ${instName}. ` : ""}
@@ -226,35 +236,36 @@ function StudyResults({ q, sp, f, sources }: { q: StudyQuery; sp: Params; f: Fet
 
       <section className="card" aria-labelledby="study-tab-h">
         <h2 id="study-tab-h">Studies</h2>
-        <p className="small muted">
-          Studies that name the condition come first, then those that mention it only in their description; then the latest start first (a planned start where no
-          actual start is given). As registered in the catalogue.
-          {f.rows.length > SHOWN ? ` The first ${SHOWN} are shown; the CSV has all ${nf(f.rows.length)}.` : ""}
-        </p>
-        <div className="table-scroll">
-          <table className="si-table" data-testid="study-table">
-            <thead>
-              <tr>
-                <th>Study</th>
-                <th>Conducted by</th>
-                <th>Data sources</th>
-                <th>Countries</th>
-                <th>Design and size</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {f.rows.slice(0, SHOWN).map((r) => (
-                <Row key={r.id} r={r} link={filterLink} sources={sources} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {f.rows.length > SHOWN && <p className="small muted">The first {SHOWN} are shown; the CSV has all {nf(f.rows.length)}.</p>}
+        {f.rows.length === 0 && <NoResults testid="study-none" what="studies" tips={NO_RESULT_TIPS} />}
+        {f.rows.length > 0 && (
+          <div className="table-scroll">
+            <table className="si-table" data-testid="study-table">
+              <thead>
+                <tr>
+                  <th>Study</th>
+                  <th>Conducted by</th>
+                  <th>Data sources</th>
+                  <th>Countries</th>
+                  <th>Design and size</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {f.rows.slice(0, SHOWN).map((r) => (
+                  <Row key={r.id} r={r} link={filterLink} sources={sources} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="card">
-        <h2>Limits</h2>
-        <StudyLimits />
+        <details className="si-fold" data-testid="si-limits">
+          <summary>Limits: read before using the list</summary>
+          <StudyLimits />
+        </details>
         <p className="small muted" data-testid="study-attribution">
           Source: {EMA_STUDIES_SOURCE_LINE(f.importedAt, f.fixture)}
         </p>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { NoResults, SourceNote } from "@/components/sites/SourceNote";
 import { ERN_SOURCE_LINE, searchErn } from "@/lib/ern";
 import { ERN_TOOL_URL, ErnQueryError, memberLabel, parseErnQuery, type ErnQuery } from "@/lib/ern-model";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
@@ -98,10 +99,13 @@ export async function ErnMode({ sp }: { sp: Params }) {
               <h2 id="ern-sum-h">{one ? one.name : "ERN member hospitals"}</h2>
               <span className="si-source">Real data · public list, organisations only · not the partner network</span>
             </div>
-            <p className="small" data-testid="ern-data-note">
-              The following results are per the hub&apos;s copy of the European Commission&apos;s list of European Reference Network members, read on{" "}
-              <strong>{day(f.readAt)}</strong> ({nf(f.read)} hospitals in {nf(f.networks.length)} networks). The copy is read again once a week.
-            </p>
+            <SourceNote testid="ern-data-note" stamp={`ERN member list read on ${day(f.readAt)}`}>
+              <p>
+                The following results are per the hub&apos;s copy of the European Commission&apos;s list of European Reference Network members, read on{" "}
+                <strong>{day(f.readAt)}</strong> ({nf(f.read)} hospitals in {nf(f.networks.length)} networks). The copy is read again once a week.
+              </p>
+              {nets.size > 1 && <p>Hospitals in more of the chosen networks first.</p>}
+            </SourceNote>
             {q.hospital && (
               <p className="small" data-testid="ern-hospital-note">
                 Showing one hospital. <Link href="/sites?mode=rwd&cat=ern">Show all hospitals</Link>
@@ -138,78 +142,82 @@ export async function ErnMode({ sp }: { sp: Params }) {
 
           <section className="card" aria-labelledby="ern-tab-h">
             <h2 id="ern-tab-h">Hospitals</h2>
-            {nets.size > 1 && <p className="small muted">Hospitals in more of the chosen networks first.</p>}
-            <div className="table-scroll">
-              <table className="si-table" data-testid="ern-table">
-                <thead>
-                  <tr>
-                    <th>Hospital</th>
-                    <th>Country</th>
-                    <th>Networks</th>
-                    <th>ROR</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {f.rows.map((r) => (
-                    <tr key={r.id} data-testid="ern-row">
-                      <td>
-                        {r.website ? (
-                          <a href={r.website} target="_blank" rel="noreferrer" className="strong">
-                            {r.name}
-                          </a>
-                        ) : (
-                          <span className="strong">{r.name}</span>
-                        )}
-                        {r.consortium && <span className="si-place muted">Consortium (as listed by the ERN)</span>}
-                      </td>
-                      <td className="small">
-                        {r.city ? `${r.city}, ` : ""}
-                        {r.country}
-                      </td>
-                      <td className="small" data-testid="ern-networks-cell">
-                        {r.shown.map((m) => (
-                          <span key={m.network} className="si-place" title={area.get(m.network)}>
-                            <span className="strong">{m.network}</span> {area.get(m.network) ? `${area.get(m.network)} · ` : ""}
-                            {memberLabel(m.type)}
-                            {m.coordinator ? " · coordinates the network" : ""}
-                            {m.since ? <span className="muted"> · since {m.since.slice(0, 4)}</span> : null}
-                          </span>
-                        ))}
-                        {r.shown.length < r.members.length && (
-                          <span className="si-place muted">
-                            Also in {r.members.length - r.shown.length} other {r.members.length - r.shown.length === 1 ? "network" : "networks"}
-                          </span>
-                        )}
-                      </td>
-                      <td className="small" data-testid="ern-ror">
-                        {r.ror ? (
-                          <a href={r.ror.id} target="_blank" rel="noreferrer">
-                            {r.ror.name}
-                          </a>
-                        ) : (
-                          <span className="muted">no match</span>
-                        )}
-                      </td>
+            {f.rows.length === 0 && <NoResults testid="ern-none" what="hospitals" tips={["Tick more countries or networks.", "Clear the name or city words, or untick Full members only."]} />}
+            {f.rows.length > 0 && (
+              <div className="table-scroll">
+                <table className="si-table" data-testid="ern-table">
+                  <thead>
+                    <tr>
+                      <th>Hospital</th>
+                      <th>Country</th>
+                      <th>Networks</th>
+                      <th>ROR</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {f.rows.map((r) => (
+                      <tr key={r.id} data-testid="ern-row">
+                        <td>
+                          {r.website ? (
+                            <a href={r.website} target="_blank" rel="noreferrer" className="strong">
+                              {r.name}
+                            </a>
+                          ) : (
+                            <span className="strong">{r.name}</span>
+                          )}
+                          {r.consortium && <span className="si-place muted">Consortium (as listed by the ERN)</span>}
+                        </td>
+                        <td className="small">
+                          {r.city ? `${r.city}, ` : ""}
+                          {r.country}
+                        </td>
+                        <td className="small" data-testid="ern-networks-cell">
+                          {r.shown.map((m) => (
+                            <span key={m.network} className="si-place" title={area.get(m.network)}>
+                              <span className="strong">{m.network}</span> {area.get(m.network) ? `${area.get(m.network)} · ` : ""}
+                              {memberLabel(m.type)}
+                              {m.coordinator ? " · coordinates the network" : ""}
+                              {m.since ? <span className="muted"> · since {m.since.slice(0, 4)}</span> : null}
+                            </span>
+                          ))}
+                          {r.shown.length < r.members.length && (
+                            <span className="si-place muted">
+                              Also in {r.members.length - r.shown.length} other {r.members.length - r.shown.length === 1 ? "network" : "networks"}
+                            </span>
+                          )}
+                        </td>
+                        <td className="small" data-testid="ern-ror">
+                          {r.ror ? (
+                            <a href={r.ror.id} target="_blank" rel="noreferrer">
+                              {r.ror.name}
+                            </a>
+                          ) : (
+                            <span className="muted">no match</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
 
           <section className="card">
-            <h2>Limits</h2>
-            <ul className="small">
-              <li>
-                ERN membership says a hospital has an expert team for a group of rare or complex diseases, approved by its country and the network. It says nothing
-                about the number of patients, the data held or access, or willingness to take part in a study.
-              </li>
-              <li>Networks cover disease areas, not single conditions: a hospital in a network may not treat the study&apos;s condition.</li>
-              <li>
-                Associated national centres and national coordination hubs link countries without a full member to a network; they are listed with their type.
-              </li>
-              <li>Cities are read from the listed address where it is clear; some entries give none.</li>
-            </ul>
+            <details className="si-fold" data-testid="si-limits">
+              <summary>Limits: read before using the list</summary>
+              <ul className="small">
+                <li>
+                  ERN membership says a hospital has an expert team for a group of rare or complex diseases, approved by its country and the network. It says nothing
+                  about the number of patients, the data held or access, or willingness to take part in a study.
+                </li>
+                <li>Networks cover disease areas, not single conditions: a hospital in a network may not treat the study&apos;s condition.</li>
+                <li>
+                  Associated national centres and national coordination hubs link countries without a full member to a network; they are listed with their type.
+                </li>
+                <li>Cities are read from the listed address where it is clear; some entries give none.</li>
+              </ul>
+            </details>
             <p className="small muted" data-testid="ern-attribution">
               Source: {ERN_SOURCE_LINE(f.readAt, f.fixture)} Identifiers: ROR (Research Organization Registry), ror.org; data CC0.
             </p>

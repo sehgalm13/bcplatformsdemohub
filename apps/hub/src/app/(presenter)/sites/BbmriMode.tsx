@@ -1,4 +1,6 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { NO_RESULT_TIPS, NoResults, SourceNote } from "@/components/sites/SourceNote";
 import { BBMRI_SOURCE_LINE, searchBbmri } from "@/lib/bbmri";
 import { BROAD_DIAGNOSES, bbmriAges, bbmriBiobankUrl, bbmriCollectionUrl, bbmriMatchLabel, BbmriQueryError, parseBbmriQuery, type BbmriQuery, type BbmriRow } from "@/lib/bbmri-model";
 import { conditionIcd } from "@/lib/site-intel-model";
@@ -135,21 +137,21 @@ export async function BbmriMode({ sp, conditions }: { sp: Params; conditions: st
       {q && searched && <BbmriResults q={q} sp={sp} f={f} ehden={await ehdenPartnersByRor()} />}
       {!searched && <DataNote f={f} />}
       {!searched && !error && (
-        <section className="card">
-          <h2>How to use it</h2>
+        <details className="card si-fold" data-testid="si-howto">
+          <summary>How to use it</summary>
           <ol>
             <li>Enter the condition (or leave it empty); narrow by country, materials, data available, size or openness to commercial collaboration.</li>
             <li>Collections are matched by their name, their ICD-10 diagnoses (codes for common conditions) and keywords; broad collections are shown apart.</li>
             <li>Open a collection in the Directory for its full description, access conditions and contacts.</li>
           </ol>
           <BbmriLimits />
-        </section>
+        </details>
       )}
     </>
   );
 }
 
-function DataNote({ f }: { f: Fetch }) {
+function DataNote({ f, children }: { f: Fetch; children?: ReactNode }) {
   if (!f.readAt)
     return (
       <p className="card small issue-warning" data-testid="bbmri-data-note">
@@ -157,10 +159,13 @@ function DataNote({ f }: { f: Fetch }) {
       </p>
     );
   return (
-    <p className="small" data-testid="bbmri-data-note">
-      The following results are per the hub&apos;s copy of the BBMRI-ERIC Directory, read on <strong>{day(f.readAt)}</strong> ({nf(f.read)} active collections in{" "}
-      {nf(f.biobanks)} biobanks). The copy is read again once a week.
-    </p>
+    <SourceNote testid="bbmri-data-note" stamp={`BBMRI-ERIC Directory copy read on ${day(f.readAt)}`}>
+      <p>
+        The following results are per the hub&apos;s copy of the BBMRI-ERIC Directory, read on <strong>{day(f.readAt)}</strong> ({nf(f.read)} active collections in{" "}
+        {nf(f.biobanks)} biobanks). The copy is read again once a week.
+      </p>
+      {children}
+    </SourceNote>
   );
 }
 
@@ -175,14 +180,16 @@ function BbmriResults({ q, sp, f, ehden }: { q: BbmriQuery; sp: Params; f: Fetch
           <h2 id="bbmri-sum-h">BBMRI-ERIC collections{q.condition ? ` for ${q.condition}` : ""}</h2>
           <span className="si-source">Real data · public catalogue metadata · not the partner network</span>
         </div>
-        <DataNote f={f} />
-        {q.condition && (
-          <p className="small" data-testid="bbmri-icd">
-            {icd.length
-              ? `Also matched by ICD-10 category ${icd.join(", ")} in the collections' diagnoses.`
-              : "No ICD-10 category is known to the tool for this condition: collections are matched by words only."}
-          </p>
-        )}
+        <DataNote f={f}>
+          <p>Collections that name the condition come first (those with it in their own name before those that list it among other diagnoses), then ICD-10 blocks, broad collections (more than {BROAD_DIAGNOSES} diagnoses) and description-only matches; then by number of samples.</p>
+          {q.condition && (
+            <p data-testid="bbmri-icd">
+              {icd.length
+                ? `Also matched by ICD-10 category ${icd.join(", ")} in the collections' diagnoses.`
+                : "No ICD-10 category is known to the tool for this condition: collections are matched by words only."}
+            </p>
+          )}
+        </DataNote>
         {q.biobank && (
           <p className="small" data-testid="bbmri-biobank-note">
             Showing one biobank&apos;s collections. <Link href={`/sites?${withParams(sp, { biobank: undefined })}`}>All biobanks</Link>
@@ -223,35 +230,36 @@ function BbmriResults({ q, sp, f, ehden }: { q: BbmriQuery; sp: Params; f: Fetch
 
       <section className="card" aria-labelledby="bbmri-tab-h">
         <h2 id="bbmri-tab-h">Collections</h2>
-        <p className="small muted">
-          Collections that name the condition come first (those with it in their own name before those that list it among other diagnoses), then ICD-10 blocks,
-          broad collections (more than {BROAD_DIAGNOSES} diagnoses) and description-only matches; then by number of samples.
-          {f.rows.length > SHOWN ? ` The first ${SHOWN} are shown; the CSV has all ${nf(f.rows.length)}.` : ""}
-        </p>
-        <div className="table-scroll">
-          <table className="si-table" data-testid="bbmri-table">
-            <thead>
-              <tr>
-                <th>Collection</th>
-                <th>Biobank</th>
-                <th>Samples / donors</th>
-                <th>Diagnoses (ICD-10)</th>
-                <th>Materials and data</th>
-                <th>Commercial collaboration</th>
-              </tr>
-            </thead>
-            <tbody>
-              {f.rows.slice(0, SHOWN).map((r) => (
-                <Row key={r.id} r={r} sp={sp} ehden={r.ror ? ehden.get(r.ror.id) : undefined} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {f.rows.length > SHOWN && <p className="small muted">First {SHOWN} of {nf(f.rows.length)} shown; the CSV has all.</p>}
+        {f.rows.length === 0 && <NoResults testid="bbmri-none" what="collections" tips={NO_RESULT_TIPS} />}
+        {f.rows.length > 0 && (
+          <div className="table-scroll">
+            <table className="si-table" data-testid="bbmri-table">
+              <thead>
+                <tr>
+                  <th>Collection</th>
+                  <th>Biobank</th>
+                  <th>Samples / donors</th>
+                  <th>Diagnoses (ICD-10)</th>
+                  <th>Materials and data</th>
+                  <th>Commercial collaboration</th>
+                </tr>
+              </thead>
+              <tbody>
+                {f.rows.slice(0, SHOWN).map((r) => (
+                  <Row key={r.id} r={r} sp={sp} ehden={r.ror ? ehden.get(r.ror.id) : undefined} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="card">
-        <h2>Limits</h2>
-        <BbmriLimits />
+        <details className="si-fold" data-testid="si-limits">
+          <summary>Limits: read before using the list</summary>
+          <BbmriLimits />
+        </details>
         <p className="small muted" data-testid="bbmri-attribution">
           Source: {BBMRI_SOURCE_LINE(f.readAt, f.fixture)} Biobank identifiers: ROR (Research Organization Registry), ror.org; data CC0.
         </p>

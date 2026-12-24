@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InfoTip } from "@/components/sites/SourceNote";
 import { notFound } from "next/navigation";
 import { SiShell } from "../../SiShell";
 import { db } from "@/lib/db";
@@ -115,7 +116,12 @@ export default async function ShortlistPage({
 
       <section className="card" aria-labelledby="sl-changes-h" data-testid="sl-changes">
         <div className="chart-head">
-          <h2 id="sl-changes-h">What changed</h2>
+          <h2 id="sl-changes-h">
+            What changed{" "}
+            <InfoTip
+              text={`Compares each institution with what was recorded when it was added${list.checkedAt ? ` or at the last accepted check (${day(list.checkedAt)})` : ""}: new studies, studies no longer listed, recruiting now and real-world papers for registry institutions; records new or no longer listed per source for real-world data institutions. Re-runs the searches, which can take up to a minute.`}
+            />
+          </h2>
           {canCheck ? (
             <Link className="btn secondary" href={`/sites/shortlists/${list.id}?check=1`} prefetch={false} data-testid="sl-check">
               Check for changes
@@ -124,12 +130,6 @@ export default async function ShortlistPage({
             <span className="muted small">No search recorded: add sites from a search to compare later.</span>
           )}
         </div>
-        <p className="chart-sub">
-          Compares each institution with what was recorded when it was added
-          {list.checkedAt ? ` or at the last accepted check (${day(list.checkedAt)})` : ""}: new studies, studies no longer listed, recruiting now and real-world
-          papers for registry institutions; records new or no longer listed per source for real-world data institutions. Re-runs the searches, which can take up
-          to a minute.
-        </p>
         {checkError && <p className="issue-error">{checkError}</p>}
         {changes && changes.length === 0 && (!rwdChanges || rwdChanges.length === 0) && <p data-testid="sl-no-changes">Nothing changed for the institutions on this shortlist.</p>}
         {rwdChanges && rwdChanges.length > 0 && (

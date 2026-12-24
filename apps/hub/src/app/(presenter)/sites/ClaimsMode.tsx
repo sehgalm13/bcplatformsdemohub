@@ -1,3 +1,4 @@
+import { SourceNote } from "@/components/sites/SourceNote";
 import { claimsSourceLines, searchClaims } from "@/lib/claims";
 import {
   ABOUT_LABEL,
@@ -95,7 +96,8 @@ export async function ClaimsMode({ sp }: { sp: Params }) {
           <h2 id="claims-sum-h">Claims and administrative databases</h2>
           <span className="si-source">Real data · public information · not the partner network</span>
         </div>
-        <p className="small" data-testid="claims-data-note">
+        <SourceNote testid="claims-data-note" stamp="the condition is not checked here (claims data are not described by condition)">
+        <p>
           From two places, kept apart on every row: the <strong>HMA-EMA catalogue</strong>&apos;s sources of the type &quot;Administrative healthcare records
           (e.g., claims)&quot;{" "}
           {f.emaImportedAt ? (
@@ -109,6 +111,7 @@ export async function ClaimsMode({ sp }: { sp: Params }) {
           (read {f.curatedRead ? day(f.curatedRead) : "—"}). Claims data are not described by condition{condition ? `, so ${condition} is not checked here` : ""}:
           whether a database holds it well enough is for the study team to check.
         </p>
+        </SourceNote>
         <dl className="si-kpis">
           <div>
             <dt data-testid="claims-count">{nf(f.rows.length)}</dt>
@@ -166,19 +169,21 @@ export async function ClaimsMode({ sp }: { sp: Params }) {
       </section>
 
       <section className="card">
-        <h2>Limits</h2>
-        <ul className="small">
-          <li>Neither place is complete: many claims databases are in neither. The curated list is short on purpose (only what the holders&apos; own pages state).</li>
-          <li>
-            Claims data record what was billed or reimbursed: diagnoses, procedures, medicines and stays, usually without clinical detail such as stage or
-            biomarker results. Neither place says how well a database covers a condition.
-          </li>
-          <li>
-            Catalogue entries are declared by their holders and not checked by EMA. Curated statements are as the holders word them, on the date read; access
-            rules, fees and timelines change, so check the holder&apos;s page before advising anyone.
-          </li>
-          <li>Listed here says nothing about a holder&apos;s willingness to take part in a study, its fees or how long access takes, unless its own statement says so.</li>
-        </ul>
+        <details className="si-fold" data-testid="si-limits">
+          <summary>Limits: read before using the list</summary>
+          <ul className="small">
+            <li>Neither place is complete: many claims databases are in neither. The curated list is short on purpose (only what the holders&apos; own pages state).</li>
+            <li>
+              Claims data record what was billed or reimbursed: diagnoses, procedures, medicines and stays, usually without clinical detail such as stage or
+              biomarker results. Neither place says how well a database covers a condition.
+            </li>
+            <li>
+              Catalogue entries are declared by their holders and not checked by EMA. Curated statements are as the holders word them, on the date read; access
+              rules, fees and timelines change, so check the holder&apos;s page before advising anyone.
+            </li>
+            <li>Listed here says nothing about a holder&apos;s willingness to take part in a study, its fees or how long access takes, unless its own statement says so.</li>
+          </ul>
+        </details>
         <div className="small muted si-attribution" data-testid="claims-attribution">
           {claimsSourceLines(f).map((l) => (
             <p key={l}>Source: {l}</p>

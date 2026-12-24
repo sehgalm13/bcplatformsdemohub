@@ -1,4 +1,6 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { NO_RESULT_TIPS, NoResults, SourceNote } from "@/components/sites/SourceNote";
 import { EMA_SOURCE_LINE, searchRwd, uploadDate } from "@/lib/ema-rwd";
 import { ALL_COUNTRIES, COUNTRY_GROUPS } from "@/lib/site-intel-model";
 import { uploadEmaExport } from "./rwd-actions";
@@ -231,15 +233,15 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
       {isAdmin && <UploadBox f={f} studies={await searchEmaStudies(parseStudyQuery({})).then((x) => ({ importedAt: x.importedAt, read: x.read }))} />}
 
       {!searched && !error && (
-        <section className="card">
-          <h2>How to use it</h2>
+        <details className="card si-fold" data-testid="si-howto">
+          <summary>How to use it</summary>
           <ol>
             <li>Enter the condition (or leave it empty) and tick the countries the data should cover.</li>
             <li>Narrow by data model (OMOP), data captured, source type or population size.</li>
             <li>Open a source in the EMA catalogue for its full description, access conditions and contacts.</li>
           </ol>
           <RwdLimits />
-        </section>
+        </details>
       )}
     </>
   );
@@ -314,7 +316,7 @@ function EmaViewTabs({ sp, view }: { sp: Params; view: "sources" | "studies" }) 
 }
 
 /** Which upload the results come from (or that none has been uploaded yet). */
-function DataNote({ f, isAdmin }: { f: Awaited<ReturnType<typeof searchRwd>>; isAdmin: boolean }) {
+function DataNote({ f, children, isAdmin }: { f: Awaited<ReturnType<typeof searchRwd>>; isAdmin: boolean; children?: ReactNode }) {
   if (!f.importedAt)
     return (
       <p className="card small issue-warning" data-testid="rwd-data-note">
@@ -323,10 +325,13 @@ function DataNote({ f, isAdmin }: { f: Awaited<ReturnType<typeof searchRwd>>; is
       </p>
     );
   return (
-    <p className="small" data-testid="rwd-data-note">
-      The following results are per the last uploaded HMA-EMA catalogue export, which was uploaded on <strong>{uploadDate(f.importedAt)}</strong> (
-      {nf(f.read)} human data sources). Changes in the catalogue since then are not included{isAdmin ? "; upload a newer export below whenever you wish" : "; an admin can upload a newer export"}.
-    </p>
+    <SourceNote testid="rwd-data-note" stamp={`EMA catalogue export uploaded on ${uploadDate(f.importedAt)}`}>
+      <p>
+        The following results are per the last uploaded HMA-EMA catalogue export, which was uploaded on <strong>{uploadDate(f.importedAt)}</strong> (
+        {nf(f.read)} human data sources). Changes in the catalogue since then are not included{isAdmin ? "; upload a newer export below whenever you wish" : "; an admin can upload a newer export"}.
+      </p>
+      {children}
+    </SourceNote>
   );
 }
 
@@ -341,7 +346,9 @@ function RwdResults({ q, sp, f, ehden, usage }: { q: RwdQuery; sp: Params; f: Aw
           <h2 id="rwd-sum-h">Real-world data sources{q.condition ? ` for ${q.condition}` : ""}</h2>
           <span className="si-source">Real data · public catalogue metadata · not the partner network</span>
         </div>
-        <DataNote f={f} isAdmin={false} />
+        <DataNote f={f} isAdmin={false}>
+          <p>Sources that name the condition come first, then by population size. &quot;≥&quot; marks a source that declared sizes by age group only (the largest group is shown, so the total is at least that). &quot;Outdated&quot; is EMA&apos;s flag for a record its holder has not reviewed in the last twelve months.</p>
+        </DataNote>
         {q.source && (
           <p className="small" data-testid="rwd-source-note">
             Showing one data source. <Link href={`/sites?${withParams({ mode: "rwd", go: "1" }, {})}`}>All data sources</Link>
@@ -383,36 +390,38 @@ function RwdResults({ q, sp, f, ehden, usage }: { q: RwdQuery; sp: Params; f: Aw
 
       <section className="card" aria-labelledby="rwd-tab-h">
         <h2 id="rwd-tab-h">Data sources</h2>
-        <p className="small muted">
-          Sources that name the condition come first, then by population size. &quot;≥&quot; marks a source that declared sizes by age group only (the largest group is shown, so the total is at least that). &quot;Outdated&quot; is EMA&apos;s flag for a record its holder has not reviewed in the last twelve months.
-          {f.rows.length > SHOWN ? ` The first ${SHOWN} are shown; the CSV has all ${nf(f.rows.length)}.` : ""}
-        </p>
-        <div className="table-scroll">
-          <table className="si-table" data-testid="rwd-table">
-            <thead>
-              <tr>
-                <th>Data source</th>
-                <th>Data holder</th>
-                <th>Type and setting</th>
-                <th>Countries</th>
-                <th>Population</th>
-                <th>Data model</th>
-                <th>Genetic / biomarker</th>
-                <th>Updated</th>
-              </tr>
-            </thead>
-            <tbody>
-              {f.rows.slice(0, SHOWN).map((r) => (
-                <Row key={r.id} r={r} ehden={r.holderRor ? ehden.get(r.holderRor.id) : undefined} studies={usage.get(nameKey(r.name))} condition={q.condition} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {f.rows.length > SHOWN && <p className="small muted">First {SHOWN} of {nf(f.rows.length)} shown; the CSV has all.</p>}
+        {f.rows.length === 0 && <NoResults testid="rwd-none" what="data sources" tips={NO_RESULT_TIPS} />}
+        {f.rows.length > 0 && (
+          <div className="table-scroll">
+            <table className="si-table" data-testid="rwd-table">
+              <thead>
+                <tr>
+                  <th>Data source</th>
+                  <th>Data holder</th>
+                  <th>Type and setting</th>
+                  <th>Countries</th>
+                  <th>Population</th>
+                  <th>Data model</th>
+                  <th>Genetic / biomarker</th>
+                  <th>Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {f.rows.slice(0, SHOWN).map((r) => (
+                  <Row key={r.id} r={r} ehden={r.holderRor ? ehden.get(r.holderRor.id) : undefined} studies={usage.get(nameKey(r.name))} condition={q.condition} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="card">
-        <h2>Limits</h2>
-        <RwdLimits />
+        <details className="si-fold" data-testid="si-limits">
+          <summary>Limits: read before using the list</summary>
+          <RwdLimits />
+        </details>
         <p className="small muted" data-testid="rwd-attribution">
           Source: {EMA_SOURCE_LINE(f.importedAt, f.fixture)} Data holder identifiers: ROR (Research Organization Registry), ror.org; data CC0.
         </p>

@@ -60,6 +60,7 @@ import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { isTicked, tickNote } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
+import { InfoTip } from "@/components/sites/SourceNote";
 import { TickAll, TickCount } from "@/components/sites/TickAll";
 import { StudyCount } from "@/components/sites/StudyCount";
 import { StudyLinks } from "@/components/sites/StudyLinks";
@@ -90,8 +91,7 @@ function withParams(base: Params, change: Params): string {
 /** The title bar's text, the same on every Site Intelligence search page (Shortlists are in the sidebar). */
 const INTRO = (
   <p>
-    Candidate sites and data holders for an RWE study, from public trial registries and real-world data catalogues. Real public data: not synthetic, not
-    the BC Platforms partner network. Internal use only: keep it off slides and account pages.
+    Candidate sites and data holders for an RWE study. Real public data: not synthetic, not the BC Platforms partner network. Internal only.
   </p>
 );
 
@@ -183,7 +183,8 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           </label>
         </div>
         <label className="si-topic-pick">
-          Topic <span className="muted small">(only studies with it in their title; optional)</span>
+          Topic <span className="muted small">(optional)</span>
+          <InfoTip text="Keeps only studies with the topic in their title. Topics and their keywords are in content/sites/topics.yaml." />
           <select name="topic" defaultValue={q?.topic ?? (typeof sp.topic === "string" ? sp.topic : "")} data-testid="si-topic">
             <option value="">Any topic</option>
             {topicGroups.map((g) => (
@@ -199,15 +200,14 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
         </label>
         <div className="si-pair">
         <fieldset className="si-types" data-testid="si-registries" data-need="registry">
-          <legend>Registries</legend>
+          <legend>
+            Registries <InfoTip text="CTIS has EU and EEA trials of medicines only, no observational studies. DRKS is the German register (many observational studies)." />
+          </legend>
           {(Object.keys(REGISTRIES) as (keyof typeof REGISTRIES)[]).map((r) => (
             <label key={r} className="chip">
               <input type="checkbox" name="registries" value={r} defaultChecked={regs.has(r)} /> {REGISTRIES[r].label}
             </label>
           ))}
-          <span className="muted small">
-            CTIS has EU and EEA trials of medicines only, no observational studies. DRKS is the German register (many observational studies).
-          </span>
         </fieldset>
         <fieldset className="si-types" data-testid="si-types" data-need="study type">
           <legend>Study type</legend>
@@ -242,7 +242,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
             <input key={k} type="hidden" name={k} value={sp[k] as string} />
           ))}
           <SubmitButton label="Find sites" hint={"Reading the registries; large searches can take up to a minute."} />
-          <span className="muted small">Results are kept for 12 hours.</span>
+          <InfoTip text="Results are kept for 12 hours; Read again now, on the results, reads the registries afresh." />
         </div>
       </form>
       </SearchBox>
@@ -275,15 +275,15 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
       )}
 
       {!q && !error && (
-        <section className="card">
-          <h2>How to use it</h2>
+        <details className="card si-fold" data-testid="si-howto">
+          <summary>How to use it</summary>
           <ol>
             <li>Enter the condition of the RWE study and tick the countries in scope.</li>
             <li>Narrow by study type, status or start year if needed (observational studies show RWE experience).</li>
             <li>Read the ranked institutions, open their studies in the registry, and download the CSV for the team.</li>
           </ol>
           <Limits />
-        </section>
+        </details>
       )}
     </SiShell>
   );
@@ -537,9 +537,6 @@ function Results({
                 {sites.length > MAP_TOP ? `Map of the first ${nf(MAP_TOP)} institutions` : "Map of the institutions"}{filtering ? " shown" : ""}
               </h2>
             </summary>
-            <p className="chart-sub">
-              The institutions of the table below{sites.length > MAP_TOP ? ", in its order" : ""}: its filters apply here too, and it lists them all.
-            </p>
             {(() => {
               const m = siteMapPoints(sites, MAP_TOP, (s) => {
                 const id = s.ror?.id;
@@ -903,9 +900,11 @@ function Results({
       {view === "studies" && <StudyTable rows={studyList} />}
       {view === "sponsors" && <SponsorTable rows={sponsorList} query={query} />}
 
-      <section className="card" aria-labelledby="si-limits-h">
-        <h2 id="si-limits-h">Read before using the list</h2>
-        <Limits />
+      <section className="card">
+        <details className="si-fold" data-testid="si-limits">
+          <summary>Read before using the list</summary>
+          <Limits />
+        </details>
         <Attribution fetched={fetched} />
       </section>
     </>

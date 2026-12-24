@@ -1,4 +1,6 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { NO_RESULT_TIPS, NoResults, SourceNote } from "@/components/sites/SourceNote";
 import { ERDRI_SOURCE_LINE, searchErdri } from "@/lib/erdri";
 import { ernMembersByRor } from "@/lib/ern";
 import { BROAD_DISEASES, erdriMatchLabel, erdriRegistryUrl, ErdriQueryError, parseErdriQuery, type ErdriQuery, type ErdriRow } from "@/lib/erdri-model";
@@ -125,8 +127,8 @@ export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: st
       {q && searched && <ErdriResults q={q} sp={sp} f={f} ern={await ernMembersByRor()} />}
       {!searched && <DataNote f={f} />}
       {!searched && !error && (
-        <section className="card">
-          <h2>How to use it</h2>
+        <details className="card si-fold" data-testid="si-howto">
+          <summary>How to use it</summary>
           <ol>
             <li>Enter a rare disease (its Orphanet name, or an Orphacode such as ORPHA:586) or leave it empty; narrow by country, registry type, cases, ERN or biobank.</li>
             <li>
@@ -136,13 +138,13 @@ export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: st
             <li>Open a registry in ERDRI for its full record and how to contact it.</li>
           </ol>
           <ErdriLimits />
-        </section>
+        </details>
       )}
     </>
   );
 }
 
-function DataNote({ f }: { f: Fetch }) {
+function DataNote({ f, children }: { f: Fetch; children?: ReactNode }) {
   if (!f.readAt)
     return (
       <p className="card small issue-warning" data-testid="erdri-data-note">
@@ -150,10 +152,13 @@ function DataNote({ f }: { f: Fetch }) {
       </p>
     );
   return (
-    <p className="small" data-testid="erdri-data-note">
-      The following results are per the hub&apos;s copy of ERDRI.dor, read on <strong>{day(f.readAt)}</strong> ({nf(f.read)} registries). The copy is read again once a
-      week.
-    </p>
+    <SourceNote testid="erdri-data-note" stamp={`ERDRI copy read on ${day(f.readAt)}`}>
+      <p>
+        The following results are per the hub&apos;s copy of ERDRI.dor, read on <strong>{day(f.readAt)}</strong> ({nf(f.read)} registries). The copy is read again once a
+        week.
+      </p>
+      {children}
+    </SourceNote>
   );
 }
 
@@ -216,28 +221,33 @@ function ErdriResults({ q, sp, f, ern }: { q: ErdriQuery; sp: Params; f: Fetch; 
             First {SHOWN} of {nf(f.rows.length)} shown; the CSV has all.
           </p>
         )}
-        <div className="table-scroll">
-          <table className="si-table" data-testid="erdri-table">
-            <thead>
-              <tr>
-                <th>Registry</th>
-                <th>Data holder</th>
-                <th>Cases</th>
-                <th>Recruitment</th>
-                <th>Networks and biobanks</th>
-              </tr>
-            </thead>
-            <tbody>
-              {f.rows.slice(0, SHOWN).map((r) => (
-                <Row key={r.id} r={r} sp={sp} ern={r.holderRor ? ern.get(r.holderRor.id) : undefined} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {f.rows.length > 0 && (
+          <div className="table-scroll">
+            <table className="si-table" data-testid="erdri-table">
+              <thead>
+                <tr>
+                  <th>Registry</th>
+                  <th>Data holder</th>
+                  <th>Cases</th>
+                  <th>Recruitment</th>
+                  <th>Networks and biobanks</th>
+                </tr>
+              </thead>
+              <tbody>
+                {f.rows.slice(0, SHOWN).map((r) => (
+                  <Row key={r.id} r={r} sp={sp} ern={r.holderRor ? ern.get(r.holderRor.id) : undefined} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="card">
-        <ErdriLimits />
+        <details className="si-fold" data-testid="si-limits">
+          <summary>Limits: read before using the list</summary>
+          <ErdriLimits />
+        </details>
         <p className="small muted" data-testid="erdri-attribution">
           Source: {ERDRI_SOURCE_LINE(f.readAt, f.fixture)} Identifiers: ROR (Research Organization Registry), ror.org; data CC0.
         </p>
@@ -319,7 +329,6 @@ function Row({ r, sp, ern }: { r: ErdriRow; sp: Params; ern?: ErnBadgeInfo }) {
 function ErdriLimits() {
   return (
     <>
-      <h3>Limits</h3>
       <ul className="small">
         <li>
           Registries describe themselves in ERDRI: diseases, cases and dates are as entered and not checked here. The case count is the registry&apos;s total, not the

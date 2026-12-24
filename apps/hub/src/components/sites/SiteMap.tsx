@@ -703,11 +703,16 @@ export function SiteMap({
           )}
           {tip.node}
         </div>
-        <p className="pm-foot small muted">
-          Placed by the registry&apos;s coordinates (often the city&apos;s), or at the city of the ROR organisation (dashed outline); institutions sharing a place are
-          spread around it. Drag to move; click a country, double-click or Ctrl + scroll to zoom; double-click a colour button to show only that group.
-          {withoutPlace > 0 ? ` ${nf(withoutPlace)} of these rows have no place and are not on the map.` : ""}
-        </p>
+        <details className="si-fold pm-foot small" data-testid="si-map-about">
+          <summary>
+            About the map{withoutPlace > 0 ? ` · ${nf(withoutPlace)} ${withoutPlace === 1 ? "row has" : "rows have"} no place and ${withoutPlace === 1 ? "is" : "are"} not on it` : ""}
+          </summary>
+          <p className="muted">
+            The institutions of the table below, with its filters (the first 1,000 when there are more). Placed by the registry&apos;s coordinates (often the
+            city&apos;s), or at the city of the ROR organisation (dashed outline); institutions sharing a place are spread around it. Drag to move; click a country,
+            double-click or Ctrl + scroll to zoom; double-click a colour button to show only that group.
+          </p>
+        </details>
       </div>
 
     </div>

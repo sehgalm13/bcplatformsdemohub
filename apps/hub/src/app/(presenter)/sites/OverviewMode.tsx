@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InfoTip } from "@/components/sites/SourceNote";
 import { loadPartnerIndex } from "@/lib/partner-network";
 import { onLists as onPartnerLists, siteMarks, type PartnerMark } from "@/lib/partner-match-model";
 import { PartnerBadges } from "@/components/partners/PartnerBadges";
@@ -223,12 +224,13 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
       </section>
 
       <section className="card" id="ov-institutions" aria-labelledby="ov-inst-h" data-testid="ov-institutions">
-        <h2 id="ov-inst-h">Institutions across sources</h2>
-        <p className="small muted">
-          One row per institution across the sources (holders not matched to ROR stay one row per source), ranked by the number of sources with{" "}
-          {q.weak ? "matches (weaker ones counted)" : "strong matches"}, then by records.
-          {shown.length > SHOWN ? ` First ${SHOWN} of ${nf(shown.length)} shown; the CSV has all.` : ""}
-        </p>
+        <h2 id="ov-inst-h">
+          Institutions across sources{" "}
+          <InfoTip
+            text={`One row per institution across the sources (holders not matched to ROR stay one row per source), ranked by the number of sources with ${q.weak ? "matches (weaker ones counted)" : "strong matches"}, then by records.`}
+          />
+        </h2>
+        {shown.length > SHOWN && <p className="small muted">First {SHOWN} of {nf(shown.length)} shown; the CSV has all.</p>}
         {filter.focus && (
           <p className="small card-note" data-testid="ov-focus-note">
             Showing one institution, from a registry row (weaker matches counted).{" "}
@@ -333,7 +335,10 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
       </section>
 
       <section className="card">
-        <Limits />
+        <details className="si-fold" data-testid="si-limits">
+          <summary>Limits: read before using the list</summary>
+          <Limits />
+        </details>
         <div className="small muted si-attribution" data-testid="ov-attribution">
           {o.sourceLines.map((l) => (
             <p key={l}>Source: {l}</p>
@@ -349,8 +354,9 @@ function Card({ c, q }: { c: SourceCard; q: OverviewQuery }) {
   const d = c.def;
   return (
     <article className="ov-card" data-status={c.status} data-testid="ov-card" data-source={d.id}>
-      <h3>{d.label}</h3>
-      <p className="small muted">{d.what}</p>
+      <h3>
+        {d.label} <InfoTip text={d.what} />
+      </h3>
       {c.status !== "ok" ? (
         <p className="small" data-testid="ov-card-note">
           {c.note}
@@ -527,7 +533,6 @@ function evidence(strong: number, weak: number, unit: [string, string]): string 
 function Limits() {
   return (
     <>
-      <h3>Limits</h3>
       <ul className="small">
         <li>
           Everything here is metadata the holders declared to each catalogue or directory, not checked. It says nothing about access, costs, timelines or

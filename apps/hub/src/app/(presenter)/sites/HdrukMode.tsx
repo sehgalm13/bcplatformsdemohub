@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { EhdenBadge } from "./EhdenBadge";
 import { ehdenPartnersByRor } from "@/lib/ehden";
@@ -8,6 +9,7 @@ import { choicesWith, isTicked, tickNote } from "@/lib/tick-model";
 import { CountryChoices } from "@/components/sites/CountryChoices";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
+import { NoResults, SourceNote } from "@/components/sites/SourceNote";
 
 type Params = Record<string, string | string[] | undefined>;
 /** Rows shown on the page; the CSV has all. */
@@ -118,7 +120,6 @@ export async function HdrukMode({ sp, conditions }: { sp: Params; conditions: st
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find datasets" hint={"The first search of a source can take a few seconds."} />
-          <span className="muted small">Searches the hub&apos;s copy of the HDR UK Innovation Gateway&apos;s active datasets.</span>
         </div>
       </form>
       </SearchBox>
@@ -133,22 +134,22 @@ export async function HdrukMode({ sp, conditions }: { sp: Params; conditions: st
       {!searched && <DataNote f={f} />}
 
       {!searched && !error && (
-        <section className="card">
-          <h2>How to use it</h2>
+        <details className="card si-fold" data-testid="si-howto">
+          <summary>How to use it</summary>
           <ol>
             <li>Enter the condition (or leave it empty) and narrow by data standard (OMOP), dataset type, access or population.</li>
             <li>Datasets that name the condition in their title, keywords or disease area come first; those that mention it only in their description follow.</li>
             <li>Open a dataset on the Gateway for its full description, access conditions and contacts.</li>
           </ol>
           <HdrLimits />
-        </section>
+        </details>
       )}
     </>
   );
 }
 
 /** Which copy the results come from (or that it is being read). */
-function DataNote({ f }: { f: Fetch }) {
+function DataNote({ f, children }: { f: Fetch; children?: ReactNode }) {
   if (!f.readAt)
     return (
       <p className="card small issue-warning" data-testid="hdr-data-note">
@@ -156,10 +157,13 @@ function DataNote({ f }: { f: Fetch }) {
       </p>
     );
   return (
-    <p className="small" data-testid="hdr-data-note">
-      The following results are per the hub&apos;s copy of the HDR UK Innovation Gateway, read on <strong>{day(f.readAt)}</strong> ({nf(f.read)} active datasets). The
-      copy is read again once a week.
-    </p>
+    <SourceNote testid="hdr-data-note" stamp={`HDR UK Gateway copy read on ${day(f.readAt)}`}>
+      <p>
+        The following results are per the hub&apos;s copy of the HDR UK Innovation Gateway, read on <strong>{day(f.readAt)}</strong> ({nf(f.read)} active datasets). The
+        copy is read again once a week.
+      </p>
+      {children}
+    </SourceNote>
   );
 }
 
@@ -176,7 +180,14 @@ function HdrResults({ q, sp, f, ehden }: { q: HdrQuery; sp: Params; f: Fetch; eh
           <h2 id="hdr-sum-h">HDR UK Gateway datasets{q.condition ? ` for ${q.condition}` : ""}</h2>
           <span className="si-source">Real data · public catalogue metadata · not the partner network</span>
         </div>
-        <DataNote f={f} />
+        <DataNote f={f}>
+          <p>Datasets that name the condition come first, then those that mention it only in their description; then by population size.</p>
+          {noCountry > 0 && (
+            <p data-testid="hdr-no-country">
+              {nf(noCountry)} of these name only a region or an organisation as their coverage, not a country; they are kept whatever countries are ticked.
+            </p>
+          )}
+        </DataNote>
         {q.holder && (
           <p className="small" data-testid="hdr-holder-note">
             Showing one data custodian&apos;s datasets. <Link href={`/sites?${withParams(sp, { holder: undefined })}`}>All data custodians</Link>
@@ -204,11 +215,6 @@ function HdrResults({ q, sp, f, ehden }: { q: HdrQuery; sp: Params; f: Fetch; eh
             <dd>conform to OMOP</dd>
           </div>
         </dl>
-        {noCountry > 0 && (
-          <p className="small muted" data-testid="hdr-no-country">
-            {nf(noCountry)} of these name only a region or an organisation as their coverage, not a country; they are kept whatever countries are ticked.
-          </p>
-        )}
         <p className="small">
           <a href={`/sites/export?${withParams(sp, { go: undefined })}`} data-testid="hdr-csv">
             Download CSV (all {nf(f.rows.length)})
@@ -222,36 +228,44 @@ function HdrResults({ q, sp, f, ehden }: { q: HdrQuery; sp: Params; f: Fetch; eh
 
       <section className="card" aria-labelledby="hdr-tab-h">
         <h2 id="hdr-tab-h">Datasets</h2>
-        <p className="small muted">
-          Datasets that name the condition come first, then those that mention it only in their description; then by population size.
-          {f.rows.length > SHOWN ? ` The first ${SHOWN} are shown; the CSV has all ${nf(f.rows.length)}.` : ""}
-        </p>
-        <div className="table-scroll">
-          <table className="si-table" data-testid="hdr-table">
-            <thead>
-              <tr>
-                <th>Dataset</th>
-                <th>Data custodian</th>
-                <th>Type</th>
-                <th>Coverage</th>
-                <th>Population</th>
-                <th>Data standard</th>
-                <th>Access</th>
-                <th>Updated</th>
-              </tr>
-            </thead>
-            <tbody>
-              {f.rows.slice(0, SHOWN).map((r) => (
-                <Row key={r.id} r={r} sp={sp} ehden={r.holderRor ? ehden.get(r.holderRor.id) : undefined} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {f.rows.length > SHOWN && <p className="small muted">The first {SHOWN} are shown; the CSV has all {nf(f.rows.length)}.</p>}
+        {f.rows.length === 0 && (
+          <NoResults
+            testid="hdr-none"
+            what="datasets"
+            tips={["Check the spelling, or try a broader condition (for example lung cancer instead of a subtype).", "Clear the filters on population, type, access or data standard.", "Keep datasets that mention the condition only in their description."]}
+          />
+        )}
+        {f.rows.length > 0 && (
+          <div className="table-scroll">
+            <table className="si-table" data-testid="hdr-table">
+              <thead>
+                <tr>
+                  <th>Dataset</th>
+                  <th>Data custodian</th>
+                  <th>Type</th>
+                  <th>Coverage</th>
+                  <th>Population</th>
+                  <th>Data standard</th>
+                  <th>Access</th>
+                  <th>Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {f.rows.slice(0, SHOWN).map((r) => (
+                  <Row key={r.id} r={r} sp={sp} ehden={r.holderRor ? ehden.get(r.holderRor.id) : undefined} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="card">
-        <h2>Limits</h2>
-        <HdrLimits />
+        <details className="si-fold" data-testid="si-limits">
+          <summary>Limits: read before using the list</summary>
+          <HdrLimits />
+        </details>
         <p className="small muted" data-testid="hdr-attribution">
           Source: {HDR_SOURCE_LINE(f.readAt, f.fixture)} Data custodian identifiers: ROR (Research Organization Registry), ror.org; data CC0.
         </p>

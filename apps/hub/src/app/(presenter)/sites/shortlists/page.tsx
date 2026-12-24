@@ -40,8 +40,7 @@ export default async function ShortlistsPage({
         testid="sl-band"
         intro={
           <p>
-            Candidate sites the team picked for a study or an account, with a status and internal notes for each. Internal records built from public
-            data: never shown on account pages or slides.
+            Candidate sites picked for a study or an account, with a status and notes. Internal: never on account pages or slides.
           </p>
         }
       >

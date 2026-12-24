@@ -1,4 +1,6 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { NO_RESULT_TIPS, NoResults, SourceNote } from "@/components/sites/SourceNote";
 import { HRI_SOURCE_LINE, searchHri } from "@/lib/hri";
 import { accessLabel, dutchTerms, hriDatasetUrl, hriHolderName, hriPeriod, HriQueryError, parseHriQuery, type HriQuery, type HriRow } from "@/lib/hri-model";
 import type { ErnBadgeInfo } from "@/lib/ern-model";
@@ -103,21 +105,21 @@ export async function HriMode({ sp, conditions }: { sp: Params; conditions: stri
       {q && searched && <HriResults q={q} sp={sp} f={f} ehden={await ehdenPartnersByRor()} ern={await ernMembersByRor()} />}
       {!searched && <DataNote f={f} />}
       {!searched && !error && (
-        <section className="card">
-          <h2>How to use it</h2>
+        <details className="card si-fold" data-testid="si-howto">
+          <summary>How to use it</summary>
           <ol>
             <li>Enter the condition in English (or leave it empty). Common conditions are also searched with their Dutch spellings, which the results list.</li>
             <li>Datasets that name the condition in their title or keywords come first; those that mention it only in their description follow.</li>
             <li>Open a dataset in the Health-RI catalogue for its description, access conditions and how to request it.</li>
           </ol>
           <HriLimits />
-        </section>
+        </details>
       )}
     </>
   );
 }
 
-function DataNote({ f }: { f: Fetch }) {
+function DataNote({ f, children }: { f: Fetch; children?: ReactNode }) {
   if (!f.readAt)
     return (
       <p className="card small issue-warning" data-testid="hri-data-note">
@@ -125,10 +127,13 @@ function DataNote({ f }: { f: Fetch }) {
       </p>
     );
   return (
-    <p className="small" data-testid="hri-data-note">
-      The following results are per the hub&apos;s copy of the Health-RI national health data catalogue (the Netherlands), read on <strong>{day(f.readAt)}</strong> (
-      {nf(f.read)} datasets). The copy is read again once a week.
-    </p>
+    <SourceNote testid="hri-data-note" stamp={`Health-RI catalogue copy read on ${day(f.readAt)}`}>
+      <p>
+        The following results are per the hub&apos;s copy of the Health-RI national health data catalogue (the Netherlands), read on <strong>{day(f.readAt)}</strong> (
+        {nf(f.read)} datasets). The copy is read again once a week.
+      </p>
+      {children}
+    </SourceNote>
   );
 }
 
@@ -143,16 +148,18 @@ function HriResults({ q, sp, f, ehden, ern }: { q: HriQuery; sp: Params; f: Fetc
           <h2 id="hri-sum-h">Health-RI catalogue datasets{q.condition ? ` for ${q.condition}` : ""}</h2>
           <span className="si-source">Real data · public catalogue metadata · not the partner network</span>
         </div>
-        <DataNote f={f} />
-        {q.condition && (
-          <p className="small" data-testid="hri-dutch">
-            {nl.length ? (
-              <>Also searched in Dutch (accents and plurals ignored): {nl.map((t) => `"${t.join(" ")}"`).join(", ")}.</>
-            ) : (
-              <>No Dutch spellings are known to the tool for this condition: only the words as typed are searched, so Dutch-only records may be missed.</>
-            )}
-          </p>
-        )}
+        <DataNote f={f}>
+          <p>Named datasets first, then those that mention the condition only in their description; then by number of individuals.</p>
+          {q.condition && (
+            <p data-testid="hri-dutch">
+              {nl.length ? (
+                <>Also searched in Dutch (accents and plurals ignored): {nl.map((t) => `"${t.join(" ")}"`).join(", ")}.</>
+              ) : (
+                <>No Dutch spellings are known to the tool for this condition: only the words as typed are searched, so Dutch-only records may be missed.</>
+              )}
+            </p>
+          )}
+        </DataNote>
         {q.holder && (
           <p className="small" data-testid="hri-holder-note">
             Showing one data holder&apos;s datasets. <Link href={`/sites?${withParams(sp, { holder: undefined })}`}>All data holders</Link>
@@ -190,39 +197,41 @@ function HriResults({ q, sp, f, ehden, ern }: { q: HriQuery; sp: Params; f: Fetc
 
       <section className="card" aria-labelledby="hri-tab-h">
         <h2 id="hri-tab-h">Datasets</h2>
-        <p className="small muted">
-          Named datasets first, then those that mention the condition only in their description; then by number of individuals.
-          {f.rows.length > SHOWN ? ` First ${SHOWN} of ${nf(f.rows.length)} shown; the CSV has all.` : ""}
-        </p>
-        <div className="table-scroll">
-          <table className="si-table" data-testid="hri-table">
-            <thead>
-              <tr>
-                <th>Dataset</th>
-                <th>Data holder</th>
-                <th>Individuals</th>
-                <th>Period</th>
-                <th>Access</th>
-              </tr>
-            </thead>
-            <tbody>
-              {f.rows.slice(0, SHOWN).map((r) => (
-                <Row
-                  key={r.id}
-                  r={r}
-                  sp={sp}
-                  ehden={r.holderRor ? ehden.get(r.holderRor.id) : undefined}
-                  ern={r.holderRor ? ern.get(r.holderRor.id) : undefined}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {f.rows.length > SHOWN && <p className="small muted">First {SHOWN} of {nf(f.rows.length)} shown; the CSV has all.</p>}
+        {f.rows.length === 0 && <NoResults testid="hri-none" what="datasets" tips={NO_RESULT_TIPS} />}
+        {f.rows.length > 0 && (
+          <div className="table-scroll">
+            <table className="si-table" data-testid="hri-table">
+              <thead>
+                <tr>
+                  <th>Dataset</th>
+                  <th>Data holder</th>
+                  <th>Individuals</th>
+                  <th>Period</th>
+                  <th>Access</th>
+                </tr>
+              </thead>
+              <tbody>
+                {f.rows.slice(0, SHOWN).map((r) => (
+                  <Row
+                    key={r.id}
+                    r={r}
+                    sp={sp}
+                    ehden={r.holderRor ? ehden.get(r.holderRor.id) : undefined}
+                    ern={r.holderRor ? ern.get(r.holderRor.id) : undefined}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="card">
-        <h2>Limits</h2>
-        <HriLimits />
+        <details className="si-fold" data-testid="si-limits">
+          <summary>Limits: read before using the list</summary>
+          <HriLimits />
+        </details>
         <p className="small muted" data-testid="hri-attribution">
           Source: {HRI_SOURCE_LINE(f.readAt, f.fixture)} Data holder identifiers: ROR (Research Organization Registry), ror.org; data CC0.
         </p>

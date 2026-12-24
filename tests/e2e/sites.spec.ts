@@ -55,7 +55,7 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(page.getByTestId("si-summary").locator(".si-source")).toContainText("Real data");
   await expect(page.getByTestId("si-map-section")).not.toContainText("partner network");
   await expect(page.getByTestId("si-map-point")).toHaveCount(2);
-  await expect(page.getByTestId("si-map")).toContainText("2 of these rows have no place");
+  await expect(page.getByTestId("si-map")).toContainText("2 rows have no place");
   // ROR's choice of a namesake in another city is not accepted; here the (fictional) alias list names the row,
   // so it is not matched by name at all.
   const muster = rows.filter({ hasText: "Klinik Muster" });
@@ -469,7 +469,7 @@ test("real-world data mode also searches the HDR UK Gateway's datasets, never sh
   await expect(rows.first().getByRole("link", { name: "Beispielstadt Thoracic Oncology Registry (fictional)" })).toHaveAttribute("href", "https://healthdatagateway.org/en/dataset/900001");
   await expect(rows.nth(1).getByTestId("hdr-match")).toHaveText("In description");
   await expect(rows.nth(1)).toContainText("country not stated");
-  await expect(page.getByTestId("hdr-no-country")).toBeVisible();
+  await expect(page.getByTestId("hdr-no-country")).toBeAttached();
   await expect(page.getByTestId("hdr-table")).not.toContainText("Draft");
   await expect(page.getByTestId("hdr-attribution")).toContainText("HDR UK Innovation Gateway (healthdatagateway.org), Health Data Research UK");
   await expect(page.locator("main")).not.toContainText(/Mustermann|fictional\.person|@example/);
