@@ -2171,7 +2171,6 @@ button[aria-busy="true"] { cursor: progress; opacity: 0.8; }
 .si-rwd-chip { display: inline-block; padding: 1px 8px; border-radius: var(--bc-radius-pill); border: 1px solid var(--bc-color-brand-200); background: var(--bc-color-brand-50); color: var(--bc-color-brand-700); font-size: 0.95em; text-decoration: none; white-space: nowrap; }
 a.si-rwd-chip:hover { border-color: var(--bc-color-brand); }
 .si-rwd-badge { background: var(--bc-color-paper); border-color: var(--bc-color-border); color: var(--bc-color-ink); }
-.si-rwd-all { font-weight: 600; white-space: nowrap; }
 .si-cat-groups { display: flex; flex-wrap: wrap; gap: var(--bc-space-2) var(--bc-space-4); margin: 0 0 var(--bc-space-3); align-items: flex-start; }
 .si-cat-group { display: grid; gap: 4px; }
 .si-cat-group .si-views { margin: 0; }

@@ -36,11 +36,9 @@ export interface SiteMapPoint {
   partnerText: string;
   /** Wikidata types (generic ones already dropped). */
   types: string[];
-  /** Real-world data sources with records about the searched condition at the institution's ROR organisation (short names), plus ERN and EHDEN memberships. */
-  rwd: string[];
 }
 
-export type ColourBy = "partners" | "recruiting" | "design" | "activity" | "registries" | "type" | "rwd" | "none";
+export type ColourBy = "partners" | "recruiting" | "design" | "activity" | "registries" | "type" | "none";
 
 /** Categories per colour lens, in legend order. `muted` ones are drawn grey (nothing found, not known). */
 export const COLOUR_BY: Record<ColourBy, { label: string; cats: { id: string; label: string; muted?: boolean }[] }> = {
@@ -97,20 +95,8 @@ export const COLOUR_BY: Record<ColourBy, { label: string; cats: { id: string; la
       { id: "unknown", label: "Not in Wikidata", muted: true },
     ],
   },
-  rwd: {
-    label: "Real-world data on the condition",
-    cats: [
-      { id: "holds", label: "Holds data on it in a public catalogue" },
-      { id: "studies", label: "Conducted real-world studies of it (EMA)" },
-      { id: "badge", label: "ERN member or EHDEN partner only" },
-      { id: "none", label: "None found", muted: true },
-    ],
-  },
   none: { label: "One colour", cats: [{ id: "all", label: "Institution" }] },
 };
-
-/** Sources that describe data an institution holds (as opposed to studies it ran or network badges). */
-export const RWD_HOLDING = ["EMA data sources", "HDR UK", "French catalogue", "Health-RI", "BBMRI-ERIC", "ERDRI"];
 
 /** Wikidata types read as a kind of institution; a university hospital is a hospital. */
 export function institutionType(types: string[]): "hospital" | "university" | "research" | "other" | "unknown" {
@@ -137,8 +123,6 @@ export function categoryOf(p: SiteMapPoint, by: ColourBy): string {
       return p.registries.length > 1 ? "multi" : (p.registries[0] ?? "ctgov");
     case "type":
       return institutionType(p.types);
-    case "rwd":
-      return p.rwd.some((s) => RWD_HOLDING.includes(s)) ? "holds" : p.rwd.includes("EMA studies") ? "studies" : p.rwd.length ? "badge" : "none";
     default:
       return "all";
   }
@@ -214,11 +198,10 @@ export function radiusFor(value: number, maxValue: number, min = 3, max = 16): n
   return Math.max(min, Math.sqrt(Math.max(0, value) / maxValue) * max);
 }
 
-/** What the page knows about a site beyond the registries: its partner mark and its real-world data sources. */
+/** What the page knows about a site beyond the registries: its partner mark. */
 export interface SiteMapExtra {
   partner: SiteMapPoint["partner"];
   partnerText: string;
-  rwd: string[];
 }
 
 /**

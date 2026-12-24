@@ -47,16 +47,15 @@ const CAT_GROUPS: { label: string; tabs: { cat: Cat; name: string; hint: string;
   },
 ];
 
-/** The two modes, kept apart: clinical trial registries (institutions by study experience) or real-world data sources. */
-function ModeTabs({ sp, mode }: { sp: Params; mode: "registries" | "rwd" | null }) {
-  const keep: Params = { condition: sp.condition, countries: sp.countries };
+/** The two modes, fully isolated (the user's decision, December 2026): each opens its own empty search; nothing is carried over. */
+function ModeTabs({ mode }: { mode: "registries" | "rwd" | null }) {
   return (
     <nav className="si-views si-modes" aria-label="What to search" data-testid="si-modes">
-      <Link href={`/sites?${withParams(keep, {})}`} className={mode === "registries" ? "active" : ""} aria-current={mode === "registries" ? "page" : undefined}>
+      <Link href="/sites" className={mode === "registries" ? "active" : ""} aria-current={mode === "registries" ? "page" : undefined}>
         <Icon name="sites" size={16} />
         Clinical trial registries
       </Link>
-      <Link href={`/sites?${withParams(keep, { mode: "rwd", cat: "all" })}`} className={mode === "rwd" ? "active" : ""} aria-current={mode === "rwd" ? "page" : undefined}>
+      <Link href="/sites?mode=rwd&cat=all" className={mode === "rwd" ? "active" : ""} aria-current={mode === "rwd" ? "page" : undefined}>
         <Icon name="data" size={16} />
         Real-world data sources
       </Link>
@@ -132,7 +131,7 @@ export function SiShell({
       <div className="si-body">
         <aside className="si-side" aria-label="Site Intelligence">
           <p className="si-side-label">Search</p>
-          <ModeTabs sp={sp} mode={mode} />
+          <ModeTabs mode={mode} />
           {mode === "rwd" && cat && <CatalogueTabs sp={sp} cat={cat} />}
           <p className="si-side-label">Saved</p>
           <nav className="si-views si-side-saved" aria-label="Saved">

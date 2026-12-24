@@ -34,7 +34,6 @@ const pt = (o: Partial<SiteMapPoint>): SiteMapPoint => ({
   partner: "",
   partnerText: "",
   types: [],
-  rwd: [],
   ...o,
 });
 
@@ -50,10 +49,6 @@ test("each colour lens puts an institution in one category", () => {
   assert.equal(categoryOf(pt({ recent: 1 }), "activity"), "recent");
   assert.equal(categoryOf(pt({ registries: ["ctgov", "ctis"] }), "registries"), "multi");
   assert.equal(categoryOf(pt({ registries: ["drks"] }), "registries"), "drks");
-  assert.equal(categoryOf(pt({ rwd: ["ERN", "BBMRI-ERIC"] }), "rwd"), "holds");
-  assert.equal(categoryOf(pt({ rwd: ["EMA studies", "EHDEN"] }), "rwd"), "studies");
-  assert.equal(categoryOf(pt({ rwd: ["ERN"] }), "rwd"), "badge");
-  assert.equal(categoryOf(pt({}), "rwd"), "none");
   assert.equal(categoryOf(pt({}), "none"), "all");
 });
 
@@ -139,7 +134,7 @@ test("sites become map points in table order; rows without a place are counted",
   const r = siteMapPoints(
     [site({ key: "a", geo: { lat: 48, lon: 2 } }), site({ key: "b" }), site({ key: "c", ror: { lat: 45, lon: 4 } as Site["ror"], wikidata: { qid: "Q1", types: ["hospital"], beds: null, parents: [] } })],
     10,
-    () => ({ partner: "direct", partnerText: "BC direct data partner", rwd: ["ERN"] }),
+    () => ({ partner: "direct", partnerText: "BC direct data partner" }),
   );
   assert.equal(r.withoutPlace, 1);
   assert.deepEqual(
@@ -151,7 +146,7 @@ test("sites become map points in table order; rows without a place are counted",
   );
   assert.deepEqual(r.points[1].types, ["hospital"]);
   assert.equal(r.points[0].partner, "direct");
-  assert.equal(siteMapPoints([site({ geo: { lat: 1, lon: 1 } })], 0, () => ({ partner: "", partnerText: "", rwd: [] })).points.length, 0);
+  assert.equal(siteMapPoints([site({ geo: { lat: 1, lon: 1 } })], 0, () => ({ partner: "", partnerText: "" })).points.length, 0);
 });
 
 test("the strongest partner mark wins; a network name inside a name is only a hint", () => {

@@ -17,8 +17,6 @@ import {
   overviewSummary,
   OverviewQueryError,
   parseOverviewQuery,
-  rwdChipsByRor,
-  rwdChipText,
   sourceCard,
   sourceDef,
   tabParams,
@@ -193,26 +191,6 @@ test("the table's own filters: sources (all of them), name words, sort, one inst
   assert.deepEqual(names({ find: "uniklinik" }), ["University Hospital Example (fictional)"], "the names the sources use count");
   assert.deepEqual(names({ find: "netherlands" }), ["Example UMC (fictional)"]);
   assert.deepEqual(names({ sort: "name" }), ["Example CRO (fictional)", "Example UMC (fictional)", "University Hospital Example (fictional)"]);
-  assert.deepEqual(names({ focus: `ror:${UH.id}` }), ["University Hospital Example (fictional)"]);
-  assert.deepEqual(parseTableFilter({ src: ["bbmri", "nonsense"], sort: "bogus" }), { sources: ["bbmri"], find: "", sort: "sources", focus: "" });
-  assert.throws(() => parseTableFilter({ focus: "<script>" }), OverviewQueryError);
+  assert.deepEqual(parseTableFilter({ src: ["bbmri", "nonsense"], sort: "bogus" }), { sources: ["bbmri"], find: "", sort: "sources" });
 });
 
-test("registry rows: real-world data chips count only records naming the condition, per source, keyed by ROR", () => {
-  const ema = fromEmaRows(EMA);
-  const studies = fromStudyRows(STUDIES, { "i:uniklinik-example": UH });
-  const bbmri = fromBbmriRows(BBMRI);
-  const links = [...ema.links, ...studies.links, ...bbmri.links];
-  const records = [...ema.records, ...studies.records, ...bbmri.records];
-  const chips = rwdChipsByRor(overviewInstitutions(links, q()), records).get(UH.id)!;
-  const inst = overviewInstitutions(links, q()).find((i) => i.ror?.id === UH.id)!;
-  // Each chip equals the institution's strong records in that source; weaker matches never make a chip.
-  for (const c of chips) assert.equal(c.n, inst.sources.find((s) => s.source === c.source)!.strong);
-  assert.ok(chips.every((c) => c.n > 0));
-  assert.ok(chips.every((c) => c.href.includes("condition=lung+cancer")));
-  // Studies: s2 only mentions the condition in its description, so the chip counts s1 alone.
-  assert.equal(chips.find((c) => c.source === "emaStudies")?.n, 1);
-  const t = rwdChipText(chips.find((c) => c.source === "emaStudies")!, "lung cancer");
-  assert.equal(t.text, "1 EMA study");
-  assert.match(t.full, /^1 real-world study it conducted, in the EMA catalogue, naming lung cancer: /);
-});

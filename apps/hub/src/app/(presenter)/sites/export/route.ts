@@ -3,7 +3,7 @@ import { EMA_SOURCE_LINE, searchRwd } from "@/lib/ema-rwd";
 import { parseRwdQuery, rwdCsv, RwdQueryError } from "@/lib/rwd-model";
 import { HDR_SOURCE_LINE, searchHdr } from "@/lib/hdruk";
 import { hdrCsv, HdrQueryError, parseHdrQuery } from "@/lib/hdruk-model";
-import { EHDEN_SOURCE_LINE, ehdenPartnersByRor, searchEhden } from "@/lib/ehden";
+import { EHDEN_SOURCE_LINE, searchEhden } from "@/lib/ehden";
 import { HDH_SOURCE_LINE, searchHdh } from "@/lib/hdhfr";
 import { BBMRI_SOURCE_LINE, searchBbmri } from "@/lib/bbmri";
 import { EMA_STUDIES_SOURCE_LINE, searchEmaStudies } from "@/lib/ema-studies";
@@ -12,11 +12,11 @@ import { bbmriCsv, BbmriQueryError, parseBbmriQuery } from "@/lib/bbmri-model";
 import { conditionIcd } from "@/lib/site-intel-model";
 import { hdhCsv, HdhQueryError, parseHdhQuery, frenchTerms } from "@/lib/hdhfr-model";
 import { ehdenCsv, EhdenQueryError, parseEhdenQuery } from "@/lib/ehden-model";
-import { ERN_SOURCE_LINE, ernMembersByRor, searchErn } from "@/lib/ern";
+import { ERN_SOURCE_LINE, searchErn } from "@/lib/ern";
 import { claimsSourceLines, searchClaims } from "@/lib/claims";
 import { claimsCsv, ClaimsQueryError, parseClaimsQuery } from "@/lib/claims-model";
 import { runOverview } from "@/lib/rwd-overview";
-import { filterInstitutions, overviewCsv, OverviewQueryError, parseOverviewQuery, parseTableFilter, rwdChipsByRor, rwdChipText } from "@/lib/rwd-overview-model";
+import { filterInstitutions, overviewCsv, OverviewQueryError, parseOverviewQuery, parseTableFilter } from "@/lib/rwd-overview-model";
 import { HRI_SOURCE_LINE, searchHri } from "@/lib/hri";
 import { dutchTerms, hriCsv, HriQueryError, parseHriQuery } from "@/lib/hri-model";
 import { ernCsv, ErnQueryError, parseErnQuery } from "@/lib/ern-model";
@@ -39,8 +39,6 @@ export async function GET(req: Request) {
   try {
     const q = parseSiteQuery(sp);
     if (!q) return new Response("A condition is required", { status: 400 });
-    // Real-world data on the condition, as the rows' chips show it (the same overview search, from the sources' copies in memory).
-    const rwdRun = runOverview({ condition: q.condition, countries: q.countries, weak: false, holdersOnly: false }).catch(() => null);
     const { fetched: f, result: r, ror, papers, recentFrom, toYear, topic } = await runSiteSearch(q);
     const topics = siteTopicList();
     const matchAll = topicMatcher(topics);
@@ -93,24 +91,7 @@ export async function GET(req: Request) {
             tf.recruiting && "recruiting now",
             tf.design && `study design: ${STUDY_DESIGNS[tf.design].toLowerCase()}`,
           ].filter(Boolean);
-          const ov = await rwdRun;
-          const chips = ov ? rwdChipsByRor(ov.institutions, ov.records) : null;
-          const [ehden, ern] = await Promise.all([ehdenPartnersByRor(), ernMembersByRor()]);
           return sitesCsv(rows, {
-            ...(chips
-              ? {
-                  rwd: {
-                    label: `Real-world data on ${q.condition}`,
-                    of: (s) => (s.ror ? (chips.get(s.ror.id) ?? []).map((c) => rwdChipText(c, q.condition).text).join("; ") : ""),
-                    networksOf: (s) => {
-                      if (!s.ror) return "";
-                      const nets = (ern.get(s.ror.id)?.members ?? []).map((m) => m.network);
-                      return [nets.length ? `ERN: ${nets.join(", ")}` : "", (ehden.get(s.ror.id)?.length ?? 0) > 0 ? "EHDEN data partner" : ""].filter(Boolean).join("; ");
-                    },
-                    note: `Real-world data on ${q.condition}: records that name the condition in the public real-world data catalogues (strong matches, the countries searched), counted for institutions matched to ROR, as in the All sources overview. Networks: ERN membership and the EHDEN data partner list (not about a condition).`,
-                  },
-                }
-              : {}),
             ...(idx
               ? {
                   partnersOf: (s) => siteMarks(idx, s).map((m) => m.text).join("; "),

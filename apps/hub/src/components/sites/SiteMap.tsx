@@ -669,7 +669,6 @@ export function SiteMap({
               </dl>
               <span className="small">In {pinCard.registries.map((r) => REGISTRY_NAME[r] ?? r).join(" · ")}</span>
               {pinCard.partnerText && <span className="small sm-card-partner">{pinCard.partnerText} (internal)</span>}
-              {pinCard.rwd.length > 0 && <span className="small muted">Real-world data: {pinCard.rwd.join(", ")}</span>}
               <div className="sm-card-actions">
                 <a href={`${findHref}${encodeURIComponent(pinCard.name)}#si-sites-h`} data-testid="sm-card-find">
                   Open in the table

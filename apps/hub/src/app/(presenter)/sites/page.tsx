@@ -11,12 +11,6 @@ import { db } from "@/lib/db";
 import { addToShortlist } from "./shortlists/actions";
 import { RwdMode } from "./RwdMode";
 import { rwdCat, SiShell } from "./SiShell";
-import { ehdenPartnersByRor } from "@/lib/ehden";
-import { RwdChips } from "./RwdChips";
-import { ernMembersByRor } from "@/lib/ern";
-import { runOverview, type Overview } from "@/lib/rwd-overview";
-import { rwdChipsByRor, type EvidenceSource, type RwdChip } from "@/lib/rwd-overview-model";
-import type { ErnBadgeInfo } from "@/lib/ern-model";
 import { loadPartnerIndex } from "@/lib/partner-network";
 import { onLists, siteMarks, type PartnerIndex } from "@/lib/partner-match-model";
 import { PartnerBadges } from "@/components/partners/PartnerBadges";
@@ -95,9 +89,6 @@ const INTRO = (
   </p>
 );
 
-/** The map's real-world data lens names each source as before. */
-const RWD_LENS_NAME: Record<EvidenceSource, string> = { ema: "EMA data sources", emaStudies: "EMA studies", hdruk: "HDR UK", hdhfr: "French catalogue", hri: "Health-RI", bbmri: "BBMRI-ERIC", erdri: "ERDRI" };
-
 export default async function SiteIntelligencePage({ searchParams }: { searchParams: Promise<Params> }) {
   await requirePresenter();
   const sp = await searchParams;
@@ -119,22 +110,15 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   let papers: PapersInfo | null = null;
   let topic: { def: TopicDef; before: number } | null = null;
   const topicGroups = siteTopicGroups();
-  let rwdRun: Promise<Overview | null> | null = null;
   try {
     q = parseSiteQuery(sp);
     if (q) {
-      // Real-world data about the condition, per institution: each source's own search, as on its tab (run alongside the registries).
-      rwdRun = runOverview({ condition: q.condition, countries: q.countries, weak: false, holdersOnly: false }).catch(() => null);
       ({ fetched, result, ror, papers, topic } = await runSiteSearch(q, { refresh: sp.refresh === "1" }));
     }
   } catch (e) {
     if (e instanceof SiteQueryError) error = e.message;
     else throw e;
   }
-  const overview = result && rwdRun ? await rwdRun : null;
-  const rwd = overview ? rwdChipsByRor(overview.institutions, overview.records) : new Map<string, RwdChip[]>();
-  const ehden = result ? await ehdenPartnersByRor() : new Map<string, string[]>();
-  const ern = result ? await ernMembersByRor() : new Map<string, ErnBadgeInfo>();
   const partnerIdx = result ? await loadPartnerIndex() : null;
   const shortlists = q ? await db.siteShortlist.findMany({ orderBy: { updatedAt: "desc" }, select: { id: true, name: true }, take: 50 }) : [];
   const onShortlists = new Map<string, { id: string; name: string }[]>();
@@ -267,9 +251,6 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           onShortlists={onShortlists}
           topic={topic}
           topicGroups={topicGroups}
-          rwd={rwd}
-          ehden={ehden}
-          ern={ern}
           partnerIdx={partnerIdx}
         />
       )}
@@ -302,9 +283,6 @@ function Results({
   onShortlists,
   topic,
   topicGroups,
-  rwd,
-  ehden,
-  ern,
   partnerIdx,
 }: {
   q: SiteQuery;
@@ -319,9 +297,6 @@ function Results({
   onShortlists: Map<string, { id: string; name: string }[]>;
   topic: { def: TopicDef; before: number } | null;
   topicGroups: { label: string; topics: TopicDef[] }[];
-  rwd: Map<string, RwdChip[]>;
-  ehden: Map<string, string[]>;
-  ern: Map<string, ErnBadgeInfo>;
   partnerIdx: PartnerIndex | null;
 }) {
   const sorted = sortSites(r.sites, sort);
@@ -538,17 +513,7 @@ function Results({
               </h2>
             </summary>
             {(() => {
-              const m = siteMapPoints(sites, MAP_TOP, (s) => {
-                const id = s.ror?.id;
-                const held = id
-                  ? [
-                      ...(rwd.get(id) ?? []).map((c) => RWD_LENS_NAME[c.source]),
-                      ern.has(id) && "ERN",
-                      (ehden.get(id)?.length ?? 0) > 0 && "EHDEN",
-                    ].filter((x): x is string => !!x)
-                  : [];
-                return { ...strongestMark(marks.get(s.key) ?? []), rwd: held };
-              });
+              const m = siteMapPoints(sites, MAP_TOP, (s) => strongestMark(marks.get(s.key) ?? []));
               return (
                 <SiteMap
                   points={m.points}
@@ -725,16 +690,6 @@ function Results({
                             <span className="si-place" data-testid="si-alias" title="Registry spellings of this institution combined by content/sites/aliases.yaml">
                               Alias list: {s.variants.length + 1} spellings combined
                             </span>
-                          )}
-                          {s.ror && (
-                            <RwdChips
-                              rorId={s.ror.id}
-                              condition={q.condition}
-                              countries={q.countries}
-                              chips={rwd.get(s.ror.id)}
-                              ern={ern.get(s.ror.id)}
-                              ehden={ehden.get(s.ror.id)}
-                            />
                           )}
                           {tops.length > 0 && (
                             <span className="si-place si-topics-short">

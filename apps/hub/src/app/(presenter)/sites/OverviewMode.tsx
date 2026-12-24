@@ -53,7 +53,7 @@ function withParams(base: Params, change: Params): string {
  */
 export async function OverviewMode({ sp, conditions }: { sp: Params; conditions: string[] }) {
   let q: OverviewQuery | null = null;
-  let filter: TableFilter = { sources: [], find: "", sort: "sources", focus: "" };
+  let filter: TableFilter = { sources: [], find: "", sort: "sources" };
   let error: string | null = null;
   try {
     q = parseOverviewQuery(sp);
@@ -171,7 +171,7 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
   const onlyPartners = sp.partners === "1" && !!partnerIdx;
   const partnerCount = o.institutions.filter((i) => onPartnerLists(pmarks.get(i.key)!)).length;
   const shown = filterInstitutions(o.institutions, filter, q).filter((i) => !onlyPartners || pmarks.get(i.key)!.length > 0);
-  const filtered = !!(filter.sources.length || filter.find || filter.focus);
+  const filtered = !!(filter.sources.length || filter.find);
   const shortlists = await db.siteShortlist.findMany({ orderBy: { updatedAt: "desc" }, select: { id: true, name: true }, take: 50 });
   const onLists = new Map<string, { id: string; name: string }[]>();
   for (const e of await db.siteShortlistEntry.findMany({ where: { siteKey: { in: shown.slice(0, SHOWN).map((i) => rwdSiteKey(i.key)) } }, select: { siteKey: true, shortlist: { select: { id: true, name: true } } } }))
@@ -179,8 +179,7 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
   const pageQ = withParams(sp, { shortlistError: undefined });
   const base = { mode: "rwd", cat: "all", go: "1", condition: q.condition, countries: q.countries, weak: q.weak ? "1" : undefined, holders: q.holdersOnly ? "1" : undefined };
   const s = overviewSummary(q, o.cards, o.institutions, { withCards: true });
-  const exportQ = withParams({ ...base, go: undefined }, { src: filter.sources, find: filter.find || undefined, sort: filter.sort === "sources" ? undefined : filter.sort, focus: filter.focus || undefined });
-  const registriesQ = withParams({ condition: q.condition, countries: q.countries }, {});
+  const exportQ = withParams({ ...base, go: undefined }, { src: filter.sources, find: filter.find || undefined, sort: filter.sort === "sources" ? undefined : filter.sort });
   return (
     <>
       <section className="card" data-testid="ov-summary" aria-labelledby="ov-sum-h">
@@ -200,15 +199,6 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
           <a href={`/sites/export?${exportQ}`} data-testid="ov-csv">
             Download the institution table (CSV, {filtered ? `the ${nf(shown.length)} shown` : `all ${nf(o.institutions.length)}`})
           </a>
-          {q.condition && (
-            <>
-              {" "}
-              ·{" "}
-              <Link href={`/sites?${registriesQ}`} data-testid="ov-registries">
-                The same question in the clinical trial registries
-              </Link>
-            </>
-          )}
         </p>
       </section>
 
@@ -231,13 +221,7 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
           />
         </h2>
         {shown.length > SHOWN && <p className="small muted">First {SHOWN} of {nf(shown.length)} shown; the CSV has all.</p>}
-        {filter.focus && (
-          <p className="small card-note" data-testid="ov-focus-note">
-            Showing one institution, from a registry row (weaker matches counted).{" "}
-            <Link href={`/sites?${withParams(base, {})}`}>Show all institutions</Link>
-          </p>
-        )}
-        {!filter.focus && o.institutions.length > 0 && (
+        {o.institutions.length > 0 && (
           <form className="ov-filter" method="get" action="/sites" data-testid="ov-filter">
             {partnerIdx && (
               <label className="chip" data-testid="ov-partners-only">
@@ -325,11 +309,9 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
           </form>
         ) : (
           <p className="small" data-testid="ov-no-institutions">
-            {filter.focus
-              ? "This institution has no records for this search in the real-world data sources (it may be listed under another spelling, or not matched to ROR)."
-              : filtered
-                ? "No institution matches the table's filters."
-                : `No institution holds ${q.weak ? "a matching record" : "a record that names the condition"} in the sources searched.${!q.weak && q.condition ? " Try counting weaker matches too." : ""}`}
+            {filtered
+              ? "No institution matches the table's filters."
+              : `No institution holds ${q.weak ? "a matching record" : "a record that names the condition"} in the sources searched.${!q.weak && q.condition ? " Try counting weaker matches too." : ""}`}
           </p>
         )}
       </section>

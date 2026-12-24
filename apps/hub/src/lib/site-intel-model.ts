@@ -950,7 +950,6 @@ export function sitesCsv(
     partnersOf?: (s: Site) => string;
     partnersNote?: string;
     /** Real-world data on the condition and network memberships, as the row's chips show them. */
-    rwd?: { label: string; of: (s: Site) => string; networksOf: (s: Site) => string; note: string };
   },
 ): string {
   const lines: (string | number)[][] = [
@@ -961,15 +960,13 @@ export function sitesCsv(
       "# Changes made: facility names cleaned (site numbers removed) and grouped by name, city and country across registries; sponsor placeholders such as \"Research Site\" left out; a CTIS trial that records an NCT number is counted once with that study; rows matched to the same ROR organisation combined; CTIS status is the trial's status in the country, not at the site; no investigator names or contact details.",
     ],
     ...(meta.partnersNote ? [[`# ${meta.partnersNote}`]] : []),
-    ...(meta.rwd ? [[`# ${meta.rwd.note}`]] : []),
-    ["Institution", "Other spellings", "City", "Country", ...(meta.partnersOf ? ["BC partner lists (internal)"] : []), ...(meta.rwd ? [meta.rwd.label, "Networks (any condition)"] : []), "ROR ID", "ROR name", "Type (Wikidata)", "Beds (Wikidata)", "Beds year", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersLabel ? [meta.papersLabel] : []), ...(meta.topicsOf ? ["Topics (from study titles)"] : []), "Top sponsors", "NCT numbers", "EU CT numbers", "ISRCTN numbers", "DRKS numbers"],
+    ["Institution", "Other spellings", "City", "Country", ...(meta.partnersOf ? ["BC partner lists (internal)"] : []), "ROR ID", "ROR name", "Type (Wikidata)", "Beds (Wikidata)", "Beds year", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersLabel ? [meta.papersLabel] : []), ...(meta.topicsOf ? ["Topics (from study titles)"] : []), "Top sponsors", "NCT numbers", "EU CT numbers", "ISRCTN numbers", "DRKS numbers"],
     ...sites.map((s) => [
       s.name,
       s.variants.join("; "),
       s.city,
       s.country,
       ...(meta.partnersOf ? [meta.partnersOf(s)] : []),
-      ...(meta.rwd ? [meta.rwd.of(s), meta.rwd.networksOf(s)] : []),
       s.ror?.id ?? "",
       s.ror?.name ?? "",
       s.wikidata?.types.join("; ") ?? "",

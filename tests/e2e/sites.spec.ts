@@ -127,9 +127,8 @@ test("Site Intelligence CSV states the source and has every site; bad input is r
   expect(lines[head]).toMatch(/^Institution,.*Beds \(Wikidata\).*Real-world papers.*ISRCTN numbers,DRKS numbers/);
   expect(lines.join("\n")).toContain("university hospital,1234,2022");
   expect(lines).toHaveLength(head + 1 + 4);
-  // The real-world data chips of the page, as columns: records naming the condition, then networks.
-  expect(lines[head]).toContain("Real-world data on lung cancer,Networks (any condition)");
-  expect(lines.join("\n")).toContain("2 biobank collections");
+  // The two modes are isolated: no real-world data columns in the registry CSV.
+  expect(lines.join("\n")).not.toMatch(/Real-world data on|Networks \(any condition\)|biobank collection/);
   expect(lines.join("\n")).not.toContain("investigator@example.org");
 
   // One registry only, and CTIS skipped for observational-only searches.
@@ -413,12 +412,10 @@ test("DRKS studies join the search: titles of older entries are not shown, conta
   await expect(page.getByTestId("si-studies")).toHaveText("4");
 });
 
-test("real-world data mode lists HMA-EMA catalogue sources with their own filters, and registry rows point to their holders' sources", async ({ page }) => {
+test("real-world data mode lists HMA-EMA catalogue sources with their own filters, and one holder's sources", async ({ page }) => {
   await signIn(page);
-  await page.goto("/sites?condition=lung+cancer&countries=Germany");
-  await page.getByTestId("si-modes").getByRole("link", { name: "Real-world data sources" }).click();
-  // The mode opens on the overview of all sources, keeping the condition and countries.
-  await page.waitForURL(/mode=rwd&cat=all/);
+  // Within the mode, the source tabs keep the condition and countries.
+  await page.goto("/sites?mode=rwd&cat=all&condition=lung+cancer&countries=Germany");
   await expect(page.getByTestId("ov-condition")).toHaveValue("lung cancer");
   await page.getByTestId("rwd-catalogues").getByRole("link", { name: /HMA-EMA catalogue/ }).click();
   await page.waitForURL(/mode=rwd&condition=lung\+cancer&countries=Germany$/);
@@ -454,13 +451,8 @@ test("real-world data mode lists HMA-EMA catalogue sources with their own filter
   expect(csv).toContain("export uploaded on 30 November 2026");
   expect(csv).toContain("Beispielstadt Lung Cancer Cohort (fictional)");
   expect(csv).not.toContain("Diabetes");
-  // Registry mode: the institution whose ROR organisation holds a catalogue source links to it.
-  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&status=any");
-  const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
-  await expect(uni.getByTestId("si-rwd-xref")).toHaveText("1 EMA data source");
-  await expect(uni.getByTestId("si-rwd-xref")).toHaveAttribute("aria-label", "1 data source in the EMA catalogue naming lung cancer: Beispielstadt Lung Cancer Cohort (fictional) (BLCC)");
-  await uni.getByTestId("si-rwd-xref").click();
-  await page.waitForURL(/mode=rwd.*holder=h%3Abeispielstadt-university-hospital-fictional/);
+  // One data holder's sources (the holder filter of the tab).
+  await page.goto("/sites?mode=rwd&go=1&condition=lung+cancer&holder=h%3Abeispielstadt-university-hospital-fictional");
   await expect(page.getByTestId("rwd-holder-note")).toBeVisible();
   await expect(page.getByTestId("rwd-count")).toHaveText("1");
 });
@@ -507,17 +499,8 @@ test("real-world data mode also searches the HDR UK Gateway's datasets, never sh
   expect(csv).toContain("Source: HDR UK Innovation Gateway");
   expect(csv).toContain("Beispielstadt Thoracic Oncology Registry (fictional)");
   expect(csv).not.toMatch(/Mustermann|fictional\.person|Diabetes/);
-  // Registry mode: an institution whose ROR organisation publishes Gateway datasets on the condition links to them,
-  // only when the United Kingdom is searched (the Gateway covers the UK only).
-  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&status=any");
-  await expect(page.getByTestId("si-row").filter({ hasText: "Beispielstadt" }).getByTestId("si-rwd")).toBeVisible();
-  await expect(page.getByTestId("si-row").filter({ hasText: "Beispielstadt" }).getByTestId("si-hdr-xref")).toHaveCount(0);
-  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&countries=United+Kingdom&status=any");
-  const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
-  await expect(uni.getByTestId("si-hdr-xref")).toHaveText("1 HDR UK dataset");
-  await expect(uni.getByTestId("si-hdr-xref")).toHaveAttribute("aria-label", /^1 dataset it publishes on the HDR UK Gateway naming lung cancer: /);
-  await uni.getByTestId("si-hdr-xref").click();
-  await page.waitForURL(/cat=hdruk.*holder=h%3Abeispielstadt-university-hospital-fictional/);
+  // One custodian's datasets (the holder filter of the tab).
+  await page.goto("/sites?mode=rwd&cat=hdruk&go=1&condition=lung+cancer&holder=h%3Abeispielstadt-university-hospital-fictional");
   await expect(page.getByTestId("hdr-count")).toHaveText("1");
 });
 
@@ -544,10 +527,7 @@ test("EHDEN data partners: the list by country, and a badge where a row's ROR or
   const csv = await (await page.request.get("/sites/export?mode=rwd&cat=ehden")).text();
   expect(csv).toContain("Source: EHDEN Foundation");
   expect(csv).toContain("Beispielstadt University Hospital (fictional),Germany,Beispielland,https://uk-beispielstadt.example,https://ror.org/0example01");
-  // Badges: registry rows, EMA and HDR UK rows whose ROR organisation is on the list.
-  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&status=any");
-  await expect(page.getByTestId("si-row").filter({ hasText: "Beispielstadt" }).getByTestId("si-ehden")).toHaveText("EHDEN partner");
-  await expect(page.getByTestId("si-row").filter({ hasText: "Beispielstadt" }).getByTestId("si-ehden")).toHaveAttribute("aria-label", "EHDEN data partner: Beispielstadt University Hospital (fictional) (mapping to OMOP, per EHDEN)");
+  // Badges on EMA and HDR UK rows whose ROR organisation is on the list (within real-world data mode only).
   await page.goto("/sites?mode=rwd&go=1&condition=lung+cancer");
   await expect(page.getByTestId("rwd-row").first().getByTestId("si-ehden")).toBeVisible();
   await page.goto("/sites?mode=rwd&cat=hdruk&go=1&condition=lung+cancer");
@@ -590,11 +570,6 @@ test("the French national metadata catalogue: French spellings, holders never a 
   expect(csv).toContain("Source: Health Data Hub, Catalogue national de métadonnées");
   expect(csv).toContain("also in French: cancer poumon");
   expect(csv).not.toMatch(/Jean Exemple|example\.org|Pr Exemple/);
-  // Registry mode links an institution to its datasets in the catalogue.
-  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&status=any");
-  const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
-  await expect(uni.getByTestId("si-hdh-xref")).toHaveText("1 French catalogue dataset");
-  await expect(uni.getByTestId("si-hdh-xref")).toHaveAttribute("aria-label", /^1 dataset in the French national catalogue naming lung cancer: /);
 });
 
 test("BBMRI-ERIC Directory: collections by diagnosis code, commercial collaboration, people never shown", async ({ page }) => {
@@ -626,19 +601,13 @@ test("BBMRI-ERIC Directory: collections by diagnosis code, commercial collaborat
   expect(csv).toContain("Source: BBMRI-ERIC Directory");
   expect(csv).toContain("Lung Tumour Collection (fictional)");
   expect(csv).not.toMatch(/Malignant neoplasm|Mustermann|example\.org|Withdrawn/);
-  // Registry mode links an institution to its collections.
-  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&status=any");
-  const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
-  // Only the collections naming the condition (the Directory tab's strong matches), not every collection the biobank holds.
-  await expect(uni.getByTestId("si-bbmri-xref")).toHaveText("2 biobank collections");
-  await expect(uni.getByTestId("si-bbmri-xref")).toHaveAttribute("aria-label", /^2 sample collections in the BBMRI-ERIC Directory naming lung cancer: /);
-  await uni.getByTestId("si-bbmri-xref").click();
-  await page.waitForURL(/cat=bbmri.*biobank=bbmri-eric%3AID%3ADE_BSX/);
+  // One biobank's collections naming the condition (the biobank filter of the tab).
+  await page.goto("/sites?mode=rwd&cat=bbmri&go=1&condition=lung+cancer&biobank=bbmri-eric%3AID%3ADE_BSX");
   await expect(page.getByTestId("bbmri-biobank-note")).toBeVisible();
   await expect(page.getByTestId("bbmri-count")).toHaveText("2");
 });
 
-test("European Reference Networks: member hospitals by network, and a badge on registry rows", async ({ page }) => {
+test("European Reference Networks: member hospitals by network, one hospital, badges on ERDRI rows", async ({ page }) => {
   await signIn(page);
   await page.goto("/sites?mode=rwd");
   await page.getByTestId("rwd-catalogues").getByRole("link", { name: /European Reference Networks/ }).click();
@@ -665,13 +634,8 @@ test("European Reference Networks: member hospitals by network, and a badge on r
   expect(csv).toContain("Source: European Commission, European Reference Networks search tool");
   expect(csv).toContain("Universitätsklinikum Beispielstadt (fictional),Germany,Beispielstadt,https://www.uk-beispielstadt.example/,EURACAN (Adult Cancers),EURACAN: Full member,EURACAN,,https://ror.org/0example01");
   expect(csv).not.toMatch(/Mustermann|example\.org/);
-  // The badge on registry rows opens the hospital in the ERN tab.
-  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&status=any");
-  const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
-  await expect(uni.getByTestId("si-ern")).toHaveText("ERN: ERN-LUNG, EURACAN");
-  await expect(uni.getByTestId("si-ern")).toHaveAttribute("aria-label", "ERN member: ERN-LUNG, EURACAN (full member); coordinates EURACAN");
-  await uni.getByTestId("si-ern").click();
-  await page.waitForURL(/cat=ern&hospital=n%3A901/);
+  // One hospital (the hospital filter of the tab).
+  await page.goto("/sites?mode=rwd&cat=ern&go=1&hospital=n%3A901");
   await expect(page.getByTestId("ern-hospital-note")).toBeVisible();
   await expect(page.getByTestId("ern-count")).toHaveText("1");
 });
@@ -707,11 +671,6 @@ test("ERDRI: rare disease registries by Orphanet disease, holders and people nev
   expect(csv).toContain("Source: ERDRI.dor");
   expect(csv).toContain("ORPHA:586 Cystic fibrosis");
   expect(csv).not.toMatch(/Mustermann|example\.org|\+49|Beispielweg/);
-  // Registry mode: the institution's cystic fibrosis registry is not shown on a lung cancer search.
-  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&status=any");
-  const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
-  await expect(uni.getByTestId("si-rwd")).toBeVisible();
-  await expect(uni.getByTestId("si-erdri-xref")).toHaveCount(0);
 });
 
 test("Health-RI catalogue: Dutch spellings, organisations only, people named as publishers never shown", async ({ page }) => {
@@ -747,15 +706,8 @@ test("Health-RI catalogue: Dutch spellings, organisations only, people named as 
   expect(csv).toContain("also in Dutch: longkanker");
   expect(csv).toContain("Not named (a person is listed)");
   expect(csv).not.toMatch(/Jan Voorbeeld|Anna de Vries|example\.org|personen/);
-  // Registry mode links an institution to its datasets on the condition, when the Netherlands is searched (the catalogue covers it only).
-  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&status=any");
-  await expect(page.getByTestId("si-row").filter({ hasText: "Beispielstadt" }).getByTestId("si-hri-xref")).toHaveCount(0);
-  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&countries=Netherlands&status=any");
-  const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
-  await expect(uni.getByTestId("si-hri-xref")).toHaveText("1 Health-RI dataset");
-  await expect(uni.getByTestId("si-hri-xref")).toHaveAttribute("aria-label", /^1 dataset in the Health-RI catalogue naming lung cancer: /);
-  await uni.getByTestId("si-hri-xref").click();
-  await page.waitForURL(/cat=hri.*holder=n%3Auniversitaetsklinikum-beispielstadt-fictional/);
+  // One holder's datasets (the holder filter of the tab).
+  await page.goto("/sites?mode=rwd&cat=hri&go=1&condition=lung+cancer&holder=n%3Auniversitaetsklinikum-beispielstadt-fictional");
   await expect(page.getByTestId("hri-holder-note")).toBeVisible();
   await expect(page.getByTestId("hri-count")).toHaveText("1");
 });
@@ -849,8 +801,8 @@ test("All sources overview: one search, each source's own count and link, instit
   expect(csv).toContain("Source: Health-RI, national health data catalogue of the Netherlands");
   expect(csv).toMatch(/University Hospital Beispielstadt \(fictional\),https:\/\/ror\.org\/0example01,Beispielstadt,/);
   expect(csv).not.toMatch(/Jan Voorbeeld|Anna de Vries|Mustermann|example\.org/);
-  // The same question in the trial registries.
-  await expect(page.getByTestId("ov-registries")).toHaveAttribute("href", "/sites?condition=lung+cancer&countries=Germany&countries=France&countries=United+Kingdom&countries=Netherlands");
+  // Isolated from the registry search: no link to it.
+  await expect(page.getByTestId("ov-registries")).toHaveCount(0);
 });
 
 test("searching is quicker to read: the search folds into one line, quick picks tick boxes, grouped tabs, filters on the overview table", async ({ page }) => {
@@ -884,16 +836,6 @@ test("searching is quicker to read: the search folds into one line, quick picks 
   const csv = await (await page.request.get("/sites/export?mode=rwd&cat=all&condition=lung+cancer&countries=Germany&countries=France&countries=United+Kingdom&countries=Netherlands&find=alliance")).text();
   expect(csv).toContain("Example Cardiovascular Alliance (ECA)");
   expect(csv).not.toContain("Example CRO");
-  // A registry row's real-world data on one line; "All sources" opens the overview focused on it.
-  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&status=any");
-  const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
-  await expect(uni.getByTestId("si-rwd")).toContainText("Real-world data on lung cancer:");
-  await expect(uni.getByTestId("si-rwd-networks")).toContainText("Networks (any condition):");
-  await uni.getByTestId("si-rwd-all").click();
-  await page.waitForURL(/cat=all.*focus=ror%3Ahttps%3A%2F%2Fror\.org%2F0example01/);
-  await expect(page.getByTestId("ov-focus-note")).toBeVisible();
-  await expect(page.getByTestId("ov-row")).toHaveCount(1);
-  await expect(page.getByTestId("ov-row")).toContainText("University Hospital Beispielstadt (fictional)");
 });
 
 test("real-world data institutions go on shortlists from the overview, with their records per source and a check for changes", async ({ page }) => {
@@ -1019,12 +961,23 @@ test("HMA-EMA catalogue studies: who ran real-world studies on which data, never
   await ds.getByTestId("rwd-study-use").getByRole("link").click();
   await page.waitForURL(/view=studies.*ds=/);
   await expect(page.getByTestId("study-count")).toHaveText("2");
-  // Registry mode: an institution that conducted catalogue studies links to them.
-  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&status=any");
+});
+
+test("the two modes are isolated: the registry search shows no real-world data, and switching modes carries nothing over", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&countries=United+Kingdom&countries=Netherlands&status=any");
   const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
-  // Only the studies naming the condition (one of its two mentions lung cancer only in the description).
-  await expect(uni.getByTestId("si-emastudy-xref")).toHaveText("1 EMA study");
-  await expect(uni.getByTestId("si-emastudy-xref")).toHaveAttribute("aria-label", /^1 real-world study it conducted, in the EMA catalogue, naming lung cancer: /);
+  await expect(uni).toBeVisible();
+  // No real-world data chips or network badges on registry rows (the fixture's institution holds records in every source).
+  for (const id of ["si-rwd", "si-rwd-all", "si-ern", "si-ehden"]) await expect(page.getByTestId(id)).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText(/Real-world data on lung cancer|EMA data source|biobank collection|Networks \(any condition\)/);
+  // The mode tabs open each mode's own empty search.
+  const modes = page.getByTestId("si-modes");
+  await expect(modes.getByRole("link", { name: "Real-world data sources" })).toHaveAttribute("href", "/sites?mode=rwd&cat=all");
+  await expect(modes.getByRole("link", { name: "Clinical trial registries" })).toHaveAttribute("href", "/sites");
+  await page.goto("/sites?mode=rwd&cat=all&go=1&condition=lung+cancer&countries=Germany");
+  await expect(page.getByTestId("ov-registries")).toHaveCount(0);
+  await expect(page.getByTestId("si-modes").getByRole("link", { name: "Clinical trial registries" })).toHaveAttribute("href", "/sites");
 });
 
 test("Site Intelligence marks our direct data partners and network members, filters to them, rings them on the map and in the CSV", async ({ page }) => {
