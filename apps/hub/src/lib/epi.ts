@@ -67,7 +67,10 @@ async function getJson<T>(source: EpiSource, url: string, accept = "application/
     }
     if (res.status === 404) throw new NotFound("not found");
     if (res.status === 429) throw new Error("the source's request limit is reached for now");
-    if (!res.ok) throw new Error(`the source answered ${res.status}`);
+    if (!res.ok) {
+      console.warn(`[epi] ${source} answered ${res.status} for ${new URL(url).pathname.slice(0, 120)}: ${(await res.text().catch(() => "")).slice(0, 160).replace(/\s+/g, " ")}`);
+      throw new Error(`the source answered ${res.status}`);
+    }
     const data = (text ? await res.text() : await res.json()) as T;
     cache.set(url, { at: Date.now(), data });
     // Keep memory in check: old answers go first.
@@ -75,7 +78,10 @@ async function getJson<T>(source: EpiSource, url: string, accept = "application/
     return data;
   } catch (e) {
     if (e instanceof NotFound) throw e;
-    const message = e instanceof Error ? (e.name === "TimeoutError" ? "the source did not answer in time" : e.message) : String(e);
+    // Node's fetch says only "fetch failed"; the reason (DNS, connection, TLS) is in its cause.
+    const cause = e instanceof Error && e.cause instanceof Error ? ((e.cause as { code?: string }).code ?? e.cause.message) : "";
+    const message = e instanceof Error ? (e.name === "TimeoutError" ? "the source did not answer in time" : e.message + (cause ? ` (${cause})` : "")) : String(e);
+    if (!/answered/.test(message)) console.warn(`[epi] ${source}: ${message}`);
     failed.set(source, { at: Date.now(), message, wait: /answered 5\d\d/.test(message) ? RETRY_SERVER_ERROR_MS : RETRY_SMALL_MS });
     throw new Error(message);
   }
