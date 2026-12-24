@@ -65,7 +65,6 @@ export async function searchRegistries(q: SiteQuery, opts: { refresh?: boolean }
       message: `${c.failed} of ${n} CTIS trial records could not be read yet, so some counts are too low. ${c.readyIn ? `CTIS limits how fast it can be read; the rest are read in the background. Search again in about ${c.readyIn} minutes.` : "Search again in five minutes: only the missing ones are read then."}`,
     });
   }
-  if (i?.down) notes.push({ registry: "isrctn", kind: "partial", message: `${i.down} Its results below are from the last time this search was read, on ${i.retrievedAt.slice(0, 10)}.` });
   const merged = mergeStudies((g?.studies ?? []).map(fromCtgov), c?.studies ?? [], i?.studies ?? [], d?.studies ?? []);
   return {
     studies: merged,
