@@ -1027,6 +1027,7 @@ test("disease epidemiology: each source on its own card, chosen countries plus t
   // A source that fails says so; the others stay. A condition a source has no code for says so.
   await page.goto("/sites?mode=epi&condition=asthma&countries=Germany");
   await expect(page.getByTestId("epi-failed-oecd")).toContainText("could not be read");
+  await expect(page.getByTestId("epi-failed-link-oecd").first()).toHaveAttribute("href", /data-explorer\.oecd\.org/);
   await expect(page.getByTestId("epi-table-eurostat")).toBeVisible();
   await expect(page.getByTestId("epi-none-who")).toContainText("no indicator for this condition");
 

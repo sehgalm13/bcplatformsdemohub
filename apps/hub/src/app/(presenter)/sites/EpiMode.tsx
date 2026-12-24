@@ -194,6 +194,20 @@ function SourceCard({ res, countries }: { res: EpiSourceResult; countries: strin
       {res.status === "failed" && (
         <p className="issue-error small" role="alert" data-testid={`epi-failed-${res.source}`}>
           {EPI_SOURCE_NAME[res.source]} could not be read: {res.message}. The other sources&apos; figures are shown.
+          {res.datasets.length > 0 && (
+            <>
+              {" "}On the source&apos;s own site:{" "}
+              {res.datasets.map((d, i) => (
+                <span key={d.name}>
+                  {i > 0 && "; "}
+                  <a href={d.url} target="_blank" rel="noreferrer" data-testid={`epi-failed-link-${res.source}`}>
+                    {d.name}
+                  </a>
+                </span>
+              ))}
+              .
+            </>
+          )}
         </p>
       )}
       {res.status === "none" && (

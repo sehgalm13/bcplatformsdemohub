@@ -150,6 +150,7 @@ test("OECD SDMX CSV: known units only, ISO3 countries, both sexes; keys have one
   assert.equal(figs.find((f) => f.series === "DT|_Z")?.note, "estimated");
   assert.equal(sdmxKey(13, { 2: "A", 3: "CSEM", 8: "CICDDBTM" }), ".A.CSEM.....CICDDBTM.....");
   assert.equal(sdmxKey(13, { 2: "A", 3: "CNCR", 13: "CICDCANC" }).split(".").length, 13);
+  assert.equal(sdmxKey(13, { 1: "DEU+FRA", 2: "A" }), "DEU+FRA.A...........");
 });
 
 test("Orphanet: classes as ranges per 100 000; the mean is kept only inside its class; areas and references", () => {

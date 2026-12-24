@@ -185,8 +185,11 @@ async function oecd(c: EpiCondition | null, countries: string[], fx: EpiFixture 
   const read = new Date().toISOString();
   const asks: { df: keyof typeof OECD_TABLES; key: string }[] = [];
   // 13 dimensions: REF_AREA.FREQ.MEASURE.UNIT_MEASURE.AGE.SEX.SOCIO_ECON_STATUS.DEATH_CAUSE.CALC_METHODOLOGY.GESTATION_THRESHOLD.HEALTH_STATUS.DISEASE.CANCER_SITE
-  if (c?.oecd?.cause) asks.push({ df: "DF_COM", key: sdmxKey(13, { 2: "A", 3: "CSEM", 8: c.oecd.cause }) });
-  if (c?.oecd?.cancer_site) asks.push({ df: "DF_C", key: sdmxKey(13, { 2: "A", 3: "CNCR", 13: c.oecd.cancer_site }) });
+  // Only the chosen countries (ISO3, joined by "+"): smaller answers, and OECD refused the all-country request
+  // from the hub's server (December 2026).
+  const areas = [...new Set(countries.map((x) => ISO3[x]).filter(Boolean))].sort().join("+");
+  if (c?.oecd?.cause) asks.push({ df: "DF_COM", key: sdmxKey(13, { 1: areas, 2: "A", 3: "CSEM", 8: c.oecd.cause }) });
+  if (c?.oecd?.cancer_site) asks.push({ df: "DF_C", key: sdmxKey(13, { 1: areas, 2: "A", 3: "CNCR", 13: c.oecd.cancer_site }) });
   const datasets = asks.map((a) => ({ name: OECD_TABLES[a.df].name, url: oecdPage(a.df) }));
   if (!asks.length) return { source: "oecd", status: "none", message: "OECD Health Statistics has no statistic for this condition in the mapping.", figs: [], datasets, read };
   if (!countries.some((x) => ISO3[x])) return { source: "oecd", status: "none", message: "No chosen country.", figs: [], datasets, read };
@@ -199,8 +202,7 @@ async function oecd(c: EpiCondition | null, countries: string[], fx: EpiFixture 
         answers.push(fx.oecd?.[a.df] ?? "");
         continue;
       }
-      // Every country at once (one request per cause, kept a day): the API allows 60 requests an hour. Cancer
-      // incidence is asked for every year (its latest years are older than the mortality figures').
+      // Kept a day: the API allows 60 requests an hour. Cancer incidence is asked for every year (its latest years are older than the mortality figures').
       const url = `${OECD}/OECD.ELS.HD,DSD_HEALTH_STAT@${a.df},1.1/${a.key}?${a.df === "DF_COM" ? `startPeriod=${since()}&` : ""}dimensionAtObservation=AllDimensions`;
       answers.push(
         await oneAtATime(() =>
