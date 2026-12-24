@@ -11,7 +11,10 @@ import {
   formatValue,
   fromEurostat,
   fromGho,
-  fromOecdCsv,
+  oecdCompact,
+  oecdCoverage,
+  oecdDownloadUrl,
+  oecdFigures,
   fromOrpha,
   ghoDimLabel,
   jsonStatCells,
@@ -145,9 +148,30 @@ test("OECD SDMX CSV: known units only, ISO3 countries, both sexes; keys have one
     "x,FRA,A,CSEM,DT,_T,_T,_Z,CICDCANC,_Z,2023,30789,",
     "x,DEU,A,CSEM,ODD,_T,_T,_Z,CICDCANC,_Z,2023,1,",
   ].join("\n");
-  const figs = fromOecdCsv(csv, ["Germany"]);
+  // The table is told from its DATAFLOW column; unknown series and other codes are left out.
+  const named = csv.replace(/^x,/gm, "OECD.ELS.HD:DSD_HEALTH_STAT@DF_COM(1.1),");
+  assert.equal(oecdCompact(csv).flow, null, "no table named");
+  const c = oecdCompact(named);
+  assert.equal(c.flow, "DF_COM");
+  assert.equal(c.rows.length, 4);
+  const figs = oecdFigures(c.rows, "CICDCANC", ["Germany"]);
   assert.equal(figs.length, 2);
   assert.equal(figs.find((f) => f.series === "DT|_Z")?.note, "estimated");
+  assert.equal(oecdFigures(c.rows, "CICDDBTM", ["Germany"]).length, 0);
+  assert.deepEqual(oecdCoverage(c.rows), { countries: 2, first: "2023", last: "2023" });
+  // The labelled download (STRUCTURE_ID) and a byte-order mark read the same; cancer incidence keys on CANCER_SITE.
+  const labelled = "\uFEFFSTRUCTURE,STRUCTURE_ID,ACTION,REF_AREA,Reference area,UNIT_MEASURE,Unit,SEX,CALC_METHODOLOGY,CANCER_SITE,DEATH_CAUSE,TIME_PERIOD,OBS_VALUE\ndataflow,OECD.ELS.HD:DSD_HEALTH_STAT@DF_C(1.1),I,ITA,Italy,CS_10P5PS,per 100 000,_T,_Z,CICDMNBR,_Z,2012,99.5";
+  const inc = oecdCompact(labelled);
+  assert.equal(inc.flow, "DF_C");
+  assert.equal(oecdFigures(inc.rows, "CICDMNBR", ["Italy"])[0].value, 99.5);
+  assert.match(oecdCompact("a,b\n1,2").problems[0], /not an OECD data file/);
+  assert.match(oecdCompact(named + "\nOECD.ELS.HD:DSD_HEALTH_STAT@DF_C(1.1),DEU,A,CNCR,CS_10P5PS,_T,_T,_Z,_Z,_Z,2012,1,").problems[0], /mixes two/);
+  // The download link for the admin's browser: every country, the mapping's codes, totals.
+  assert.equal(
+    oecdDownloadUrl("DF_COM", ["CICDDBTM", "CICDCANC", "CICDCANC"], 2014),
+    "https://sdmx.oecd.org/public/rest/data/OECD.ELS.HD,DSD_HEALTH_STAT@DF_COM,1.1/.A.CSEM.._T._T..CICDCANC+CICDDBTM.....?startPeriod=2014&dimensionAtObservation=AllDimensions&format=csvfile",
+  );
+  assert.ok(!oecdDownloadUrl("DF_C", ["CICDCANC"], 2014).includes("startPeriod"));
   assert.equal(sdmxKey(13, { 2: "A", 3: "CSEM", 8: "CICDDBTM" }), ".A.CSEM.....CICDDBTM.....");
   assert.equal(sdmxKey(13, { 2: "A", 3: "CNCR", 13: "CICDCANC" }).split(".").length, 13);
   assert.equal(sdmxKey(13, { 1: "DEU+FRA", 2: "A" }), "DEU+FRA.A...........");

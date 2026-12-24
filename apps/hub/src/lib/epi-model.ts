@@ -301,36 +301,82 @@ export const OECD_SERIES: Record<string, { label: string; unit: string }> = {
   "CS_10P5PS|_Z": { label: "New cancer cases per 100 000 persons (incidence)", unit: "per 100 000" },
 };
 
-export function fromOecdCsv(text: string, countries: string[]): EpiFigure[] {
-  const it = csvRows(text);
+/** The two OECD tables the mode reads, uploaded by an admin (OECD refuses the hub's server address). */
+export type OecdFlow = "DF_COM" | "DF_C";
+export const OECD_FLOWS: OecdFlow[] = ["DF_COM", "DF_C"];
+/** One figure of an uploaded OECD table: area (ISO3), series key, cause or cancer site code, sex, year, value, status. */
+export type OecdRow = [area: string, series: string, code: string, sex: string, year: string, value: number, status: string];
+
+const OBS_NOTE: Record<string, string> = { E: "estimated", P: "provisional", B: "break in time series", D: "definition differs" };
+
+/**
+ * Reads an OECD SDMX CSV file (the Data Explorer's or the API's download, with or without labels) into compact rows.
+ * The table is told from its DATAFLOW or STRUCTURE_ID column; only the series the mode shows are kept.
+ */
+export function oecdCompact(text: string): { flow: OecdFlow | null; rows: OecdRow[]; problems: string[] } {
+  const it = csvRows(text.replace(/^\uFEFF/, ""));
   const head = it.next();
-  if (head.done) return [];
+  if (head.done) return { flow: null, rows: [], problems: ["The file is empty."] };
   const col = (name: string) => head.value.indexOf(name);
-  const [ia, iu, ic, is, it2, iv, io] = ["REF_AREA", "UNIT_MEASURE", "CALC_METHODOLOGY", "SEX", "TIME_PERIOD", "OBS_VALUE", "OBS_STATUS"].map(col);
-  if (ia < 0 || iv < 0 || it2 < 0) return [];
-  const out: EpiFigure[] = [];
+  const [iflow, isid, ia, iu, ic, is, iy, iv, io, icause, isite] = ["DATAFLOW", "STRUCTURE_ID", "REF_AREA", "UNIT_MEASURE", "CALC_METHODOLOGY", "SEX", "TIME_PERIOD", "OBS_VALUE", "OBS_STATUS", "DEATH_CAUSE", "CANCER_SITE"].map(col);
+  if (ia < 0 || iv < 0 || iy < 0 || iu < 0)
+    return { flow: null, rows: [], problems: ["This is not an OECD data file: the columns REF_AREA, UNIT_MEASURE, TIME_PERIOD and OBS_VALUE were not found. Download it again with the link on this page."] };
+  let flow: OecdFlow | null = null;
+  const rows: OecdRow[] = [];
   for (const r of it) {
+    const f = (r[iflow >= 0 ? iflow : isid] ?? "").match(/@(DF_COM|DF_C)\b/)?.[1] as OecdFlow | undefined;
+    if (f && !flow) flow = f;
+    if (f && f !== flow) return { flow: null, rows: [], problems: ["The file mixes two OECD tables: download each table on its own."] };
     const value = n(r[iv]);
-    const c = countries.find((x) => ISO3[x] === r[ia]);
-    const key = `${r[iu] ?? ""}|${r[ic] ?? "_Z"}`;
+    const key = `${r[iu] ?? ""}|${(ic >= 0 && r[ic]) || "_Z"}`;
+    if (value === null || !OECD_SERIES[key] || !r[iy] || !r[ia]) continue;
+    const code = (flow === "DF_C" ? r[isite] : r[icause]) ?? "";
+    rows.push([r[ia], key, code, (is >= 0 && r[is]) || "_T", r[iy], value, io >= 0 ? (r[io] ?? "") : ""]);
+  }
+  if (!flow) return { flow: null, rows: [], problems: ["The file is not one of the two OECD tables the mode reads (Causes of mortality, DF_COM; Cancer incidence, DF_C)."] };
+  if (!rows.length) return { flow, rows: [], problems: ["No figure in the file is one the mode shows (deaths, death rates, cancer incidence per 100 000)."] };
+  return { flow, rows, problems: [] };
+}
+
+/** The figures of an uploaded table for one cause or cancer site code and the chosen countries. */
+export function oecdFigures(rows: OecdRow[], code: string, countries: string[]): EpiFigure[] {
+  const out: EpiFigure[] = [];
+  for (const [area, key, c, sx, year, value, status] of rows) {
+    if (c !== code) continue;
+    const country = countries.find((x) => ISO3[x] === area);
     const def = OECD_SERIES[key];
-    if (value === null || !c || !def || !r[it2]) continue;
-    const sex = (r[is] === "_T" ? "T" : r[is]) as Sex;
-    const status = io >= 0 ? r[io] : "";
+    if (!country || !def) continue;
+    const sex = (sx === "_T" ? "T" : sx) as Sex;
     out.push({
       source: "oecd",
       series: key,
       label: def.label,
-      area: c,
+      area: country,
       total: false,
-      year: r[it2],
+      year,
       value,
       unit: def.unit,
       sex: ["T", "F", "M"].includes(sex) ? sex : "T",
-      ...(status === "E" ? { note: "estimated" } : status === "P" ? { note: "provisional" } : status === "B" ? { note: "break in time series" } : {}),
+      ...(OBS_NOTE[status] ? { note: OBS_NOTE[status] } : {}),
     });
   }
   return bySex(out);
+}
+
+/** The countries (ISO3) and years an uploaded table covers, for its status line. */
+export function oecdCoverage(rows: OecdRow[]): { countries: number; first: string; last: string } {
+  const years = rows.map((r) => r[4]).sort();
+  return { countries: new Set(rows.map((r) => r[0])).size, first: years[0] ?? "", last: years.at(-1) ?? "" };
+}
+
+/**
+ * The OECD API download of one table, for the admin's own browser (the hub never calls it): every country, the
+ * codes the mapping uses, totals for both sexes and all ages, mortality from 12 years back, cancer incidence every year.
+ */
+export function oecdDownloadUrl(flow: OecdFlow, codes: string[], fromYear: number): string {
+  const list = [...new Set(codes)].sort().join("+");
+  const key = flow === "DF_COM" ? sdmxKey(13, { 2: "A", 3: "CSEM", 5: "_T", 6: "_T", 8: list }) : sdmxKey(13, { 2: "A", 3: "CNCR", 5: "_T", 6: "_T", 13: list });
+  return `https://sdmx.oecd.org/public/rest/data/OECD.ELS.HD,DSD_HEALTH_STAT@${flow},1.1/${key}?${flow === "DF_COM" ? `startPeriod=${fromYear}&` : ""}dimensionAtObservation=AllDimensions&format=csvfile`;
 }
 
 /** An SDMX data key with values at given positions (1-based dimension positions, `size` dimensions). */

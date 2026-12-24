@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { NO_RESULT_TIPS, NoResults, SourceNote } from "@/components/sites/SourceNote";
 import { EMA_SOURCE_LINE, searchRwd, uploadDate } from "@/lib/ema-rwd";
 import { ALL_COUNTRIES, COUNTRY_GROUPS } from "@/lib/site-intel-model";
-import { uploadEmaExport } from "./rwd-actions";
 import { HdrukMode } from "./HdrukMode";
 import { EhdenMode } from "./EhdenMode";
 import { HdhMode } from "./HdhMode";
@@ -13,9 +12,9 @@ import { ErdriMode } from "./ErdriMode";
 import { HriMode } from "./HriMode";
 import { OverviewMode } from "./OverviewMode";
 import { ClaimsMode } from "./ClaimsMode";
-import { EmaStudiesMode, STUDIES_EXPORT_URL } from "./EmaStudiesMode";
-import { emaStudiesByDataSource, searchEmaStudies } from "@/lib/ema-studies";
-import { nameKey, parseStudyQuery } from "@/lib/ema-studies-model";
+import { EmaStudiesMode } from "./EmaStudiesMode";
+import { emaStudiesByDataSource } from "@/lib/ema-studies";
+import { nameKey } from "@/lib/ema-studies-model";
 import { EhdenBadge } from "./EhdenBadge";
 import { ehdenPartnersByRor } from "@/lib/ehden";
 import { cdmLabel, emaSourceUrl, parseRwdQuery, RwdQueryError, type RwdQuery, type RwdRow } from "@/lib/rwd-model";
@@ -43,7 +42,6 @@ function withParams(base: Params, change: Params): string {
  * sources (or, with cat=hdruk, datasets from the HDR UK Innovation Gateway), with their own filters and columns. Separate from the registry mode on purpose: a row here
  * is a data source (a database, registry or biobank and its data holder), not an institution's studies.
  */
-const EXPORT_URL = "https://catalogues.ema.europa.eu/search?f%5B0%5D=content_type%3Adarwin_data_source&f%5B1%5D=data_source_domain%3Ahuman&clean_compare=1";
 
 export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditions: string[]; isAdmin: boolean }) {
   if (sp.cat === "all")
@@ -100,18 +98,13 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
         <HdrukMode sp={sp} conditions={conditions} />
       </>
     );
-  if (sp.view === "studies") {
-    const st = await searchEmaStudies(parseStudyQuery({}));
-    const ds = await searchRwd(parseRwdQuery({}));
+  if (sp.view === "studies")
     return (
       <>
         <EmaViewTabs sp={sp} view="studies" />
-        <UploadMessage sp={sp} />
         <EmaStudiesMode sp={sp} conditions={conditions} />
-        {isAdmin && <UploadBox f={ds} studies={{ importedAt: st.importedAt, read: st.read }} />}
       </>
     );
-  }
   let q: RwdQuery | null = null;
   let error: string | null = null;
   try {
@@ -225,12 +218,9 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
           {error}
         </p>
       )}
-      <UploadMessage sp={sp} />
-
       {q && searched && <RwdResults q={q} sp={sp} f={f} ehden={await ehdenPartnersByRor()} usage={await emaStudiesByDataSource()} />}
 
       {!searched && <DataNote f={f} isAdmin={isAdmin} />}
-      {isAdmin && <UploadBox f={f} studies={await searchEmaStudies(parseStudyQuery({})).then((x) => ({ importedAt: x.importedAt, read: x.read }))} />}
 
       {!searched && !error && (
         <details className="card si-fold" data-testid="si-howto">
@@ -244,59 +234,6 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
         </details>
       )}
     </>
-  );
-}
-
-function UploadMessage({ sp }: { sp: Params }) {
-  const raw = typeof sp.upload === "string" ? sp.upload : "";
-  if (!raw) return null;
-  if (raw.startsWith("ok:")) {
-    const [, loaded, added, kind] = raw.split(":");
-    if (kind === "studies")
-      return (
-        <p className="card small" role="status" data-testid="rwd-upload-result">
-          Loaded {loaded} studies from the EMA catalogue&apos;s study export ({added} not in the previous upload). It replaces the previous study upload;
-          institutions are matched to ROR in the background.
-        </p>
-      );
-    return (
-      <p className="card small" role="status" data-testid="rwd-upload-result">
-        Loaded {loaded} human data sources from the EMA catalogue&apos;s export ({added} not in the previous upload). It replaces the previous upload; data
-        holders are matched to ROR in the background.
-      </p>
-    );
-  }
-  return (
-    <p className="card issue-error small" role="alert" data-testid="rwd-upload-result">
-      {raw.replace(/^err:/, "")}
-    </p>
-  );
-}
-
-/** Admins: load the catalogue's own exports (data sources as .xlsx, studies as .csv). */
-function UploadBox({ f, studies }: { f: Awaited<ReturnType<typeof searchRwd>>; studies: { importedAt?: string; read: number } }) {
-  return (
-    <details className="card" data-testid="rwd-upload" open={!f.importedAt || !studies.importedAt}>
-      <summary className="strong">Load the EMA catalogue&apos;s exports (admins)</summary>
-      <p className="small">
-        Results come only from the catalogue&apos;s exports uploaded here; the hub does not contact the catalogue. To refresh, open the catalogue&apos;s{" "}
-        <a href={EXPORT_URL} target="_blank" rel="noreferrer">
-          human data sources
-        </a>{" "}
-        or its{" "}
-        <a href={STUDIES_EXPORT_URL} target="_blank" rel="noreferrer">
-          studies
-        </a>
-        , click &quot;Export Results&quot;, and upload the file here: the .xlsx of data sources or the .csv of studies. Each replaces the previous upload of its
-        kind. Only the fields the tool shows are read; contact names and emails are never read, and the file is not kept.
-        {f.importedAt ? ` Data sources last uploaded: ${uploadDate(f.importedAt)} (${f.read}).` : " No data source export uploaded yet."}
-        {studies.importedAt ? ` Studies last uploaded: ${uploadDate(studies.importedAt)} (${studies.read}).` : " No study export uploaded yet."}
-      </p>
-      <form action={uploadEmaExport} className="si-row">
-        <input type="file" name="file" accept=".xlsx,.csv" required data-testid="rwd-upload-file" />
-        <button type="submit">Load the export</button>
-      </form>
-    </details>
   );
 }
 
@@ -321,14 +258,14 @@ function DataNote({ f, children, isAdmin }: { f: Awaited<ReturnType<typeof searc
     return (
       <p className="card small issue-warning" data-testid="rwd-data-note">
         No export of the HMA-EMA catalogue has been uploaded yet, so there is nothing to search.{" "}
-        {isAdmin ? "Upload the catalogue's export below." : "Ask an admin to upload the catalogue's export."}
+        {isAdmin ? <Link href="/admin/uploads#ema-sources">Upload the catalogue&apos;s export on Admin uploads.</Link> : "Ask an admin to upload the catalogue's export."}
       </p>
     );
   return (
     <SourceNote testid="rwd-data-note" stamp={`EMA catalogue export uploaded on ${uploadDate(f.importedAt)}`}>
       <p>
         The following results are per the last uploaded HMA-EMA catalogue export, which was uploaded on <strong>{uploadDate(f.importedAt)}</strong> (
-        {nf(f.read)} human data sources). Changes in the catalogue since then are not included{isAdmin ? "; upload a newer export below whenever you wish" : "; an admin can upload a newer export"}.
+        {nf(f.read)} human data sources). Changes in the catalogue since then are not included{isAdmin ? <>; upload a newer export on <Link href="/admin/uploads#ema-sources">Admin uploads</Link> whenever you wish</> : "; an admin can upload a newer export"}.
       </p>
       {children}
     </SourceNote>

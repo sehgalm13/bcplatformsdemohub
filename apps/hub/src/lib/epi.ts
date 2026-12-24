@@ -3,18 +3,20 @@ import { getDefaultAutoSelectFamilyAttemptTimeout, setDefaultAutoSelectFamilyAtt
 import { readFile } from "node:fs/promises";
 import { loadSiteEpidemiology, type EpiCondition } from "@demo-hub/content";
 import { RETRY_SMALL_MS } from "./snapshot-io";
+import { oecdCopy } from "./oecd-copy";
 import {
   EPI_SOURCES,
   eurostatGeo,
   foldText,
   fromEurostat,
   fromGho,
-  fromOecdCsv,
   fromOrpha,
   ISO3,
+  oecdCompact,
+  oecdFigures,
+  type OecdFlow,
   matchCondition,
   orphaCodeOf,
-  sdmxKey,
   type EpiFigure,
   type EpiQuery,
   type EpiSource,
@@ -25,11 +27,11 @@ import {
 } from "./epi-model";
 
 /**
- * Disease epidemiology: four open public APIs asked live, no key, nothing stored in the database.
+ * Disease epidemiology: three open public APIs asked live (no key) and OECD tables uploaded by an admin.
  *  - Eurostat (ec.europa.eu, dissemination API, JSON-stat): standardised death rates and deaths by cause,
  *    and self-reported chronic conditions from the European Health Interview Survey.
- *  - OECD (sdmx.oecd.org, Data Explorer SDMX API, at most 60 requests an hour): deaths by cause and cancer
- *    incidence, asked once per cause for every country and kept a day.
+ *  - OECD Health Statistics: deaths by cause and cancer incidence, from the two tables an admin uploads on
+ *    Admin uploads (OECD answers 500 to every request from the hub's Render address, so it is never called).
  *  - WHO Global Health Observatory (ghoapi.azureedge.net, OData): the indicators the mapping names.
  *  - Orphadata (api.orphadata.com, CC BY 4.0): Orphanet's prevalence and incidence of a rare disease.
  * Answers are kept in memory for a day; after a failure a source is not asked again for 30 minutes.
@@ -122,6 +124,9 @@ export interface EpiSourceResult {
   datasets: { name: string; url: string }[];
   /** When the answer was read (the source's own update date where it gives one). */
   read: string;
+  /** OECD: when the copy it was read from was uploaded; `upload`: none has been uploaded yet. */
+  uploaded?: string;
+  upload?: boolean;
   updated?: string;
 }
 
@@ -167,57 +172,46 @@ async function eurostat(c: EpiCondition | null, countries: string[], fx: EpiFixt
   }
 }
 
-const OECD = "https://sdmx.oecd.org/public/rest/data";
-/** OECD requests from every search go one at a time. */
-let oecdChain: Promise<unknown> = Promise.resolve();
-function oneAtATime<T>(task: () => Promise<T>): Promise<T> {
-  const run = oecdChain.then(task, task);
-  oecdChain = run.catch(() => undefined);
-  return run;
-}
 const oecdPage = (df: string) => `https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HEALTH_STAT%40${df}&df[ag]=OECD.ELS.HD`;
-export const OECD_TABLES = {
-  DF_COM: { name: "Health status: Causes of mortality (DSD_HEALTH_STAT@DF_COM)" },
-  DF_C: { name: "Health status: Cancer (incidence) (DSD_HEALTH_STAT@DF_C)" },
-} as const;
+export const OECD_TABLES: Record<OecdFlow, { name: string; short: string; url: string }> = {
+  DF_COM: { name: "Health status: Causes of mortality (DSD_HEALTH_STAT@DF_COM)", short: "Causes of mortality", url: oecdPage("DF_COM") },
+  DF_C: { name: "Health status: Cancer (incidence) (DSD_HEALTH_STAT@DF_C)", short: "Cancer incidence", url: oecdPage("DF_C") },
+};
 
+/** OECD from the copies an admin uploaded (the hub never calls OECD: it refused the hub's server address). */
 async function oecd(c: EpiCondition | null, countries: string[], fx: EpiFixture | null): Promise<EpiSourceResult> {
   const read = new Date().toISOString();
-  const asks: { df: keyof typeof OECD_TABLES; key: string }[] = [];
-  // 13 dimensions: REF_AREA.FREQ.MEASURE.UNIT_MEASURE.AGE.SEX.SOCIO_ECON_STATUS.DEATH_CAUSE.CALC_METHODOLOGY.GESTATION_THRESHOLD.HEALTH_STATUS.DISEASE.CANCER_SITE
-  // Only the chosen countries (ISO3, joined by "+"): smaller answers, and OECD refused the all-country request
-  // from the hub's server (December 2026).
-  const areas = [...new Set(countries.map((x) => ISO3[x]).filter(Boolean))].sort().join("+");
-  if (c?.oecd?.cause) asks.push({ df: "DF_COM", key: sdmxKey(13, { 1: areas, 2: "A", 3: "CSEM", 8: c.oecd.cause }) });
-  if (c?.oecd?.cancer_site) asks.push({ df: "DF_C", key: sdmxKey(13, { 1: areas, 2: "A", 3: "CNCR", 13: c.oecd.cancer_site }) });
-  const datasets = asks.map((a) => ({ name: OECD_TABLES[a.df].name, url: oecdPage(a.df) }));
+  const asks: { df: OecdFlow; code: string }[] = [];
+  if (c?.oecd?.cause) asks.push({ df: "DF_COM", code: c.oecd.cause });
+  if (c?.oecd?.cancer_site) asks.push({ df: "DF_C", code: c.oecd.cancer_site });
+  const datasets = asks.map((a) => ({ name: OECD_TABLES[a.df].name, url: OECD_TABLES[a.df].url }));
   if (!asks.length) return { source: "oecd", status: "none", message: "OECD Health Statistics has no statistic for this condition in the mapping.", figs: [], datasets, read };
   if (!countries.some((x) => ISO3[x])) return { source: "oecd", status: "none", message: "No chosen country.", figs: [], datasets, read };
-  try {
-    const answers: string[] = [];
-    // One after the other: the OECD API answers 500 to simultaneous requests (measured December 2026).
-    for (const a of asks) {
-      if (fx) {
-        if (fx.fail?.includes("oecd")) throw new Error("the source answered 503");
-        answers.push(fx.oecd?.[a.df] ?? "");
-        continue;
-      }
-      // Kept a day: the API allows 60 requests an hour. Cancer incidence is asked for every year (its latest years are older than the mortality figures').
-      const url = `${OECD}/OECD.ELS.HD,DSD_HEALTH_STAT@${a.df},1.1/${a.key}?${a.df === "DF_COM" ? `startPeriod=${since()}&` : ""}dimensionAtObservation=AllDimensions`;
-      answers.push(
-        await oneAtATime(() =>
-          getJson<string>("oecd", url, "application/vnd.sdmx.data+csv; charset=utf-8", true).catch((e) => {
-            if (e instanceof NotFound) return "";
-            throw e;
-          }),
-        ),
-      );
+  const figs: EpiFigure[] = [];
+  const missing: string[] = [];
+  const dates: string[] = [];
+  for (const a of asks) {
+    const copy = fx ? (fx.oecd?.[a.df] ? { rows: oecdCompact(fx.oecd[a.df]).rows, importedAt: fx.read ?? read } : null) : await oecdCopy(a.df);
+    if (!copy) {
+      missing.push(OECD_TABLES[a.df].short);
+      continue;
     }
-    const figs = answers.flatMap((t) => fromOecdCsv(t, countries));
-    return { source: "oecd", status: figs.length ? "ok" : "none", ...(figs.length ? {} : { message: "OECD has no figure for the chosen countries." }), figs, datasets, read: fx?.read ?? read };
-  } catch (e) {
-    return { source: "oecd", status: "failed", message: e instanceof Error ? e.message : String(e), figs: [], datasets, read };
+    dates.push(copy.importedAt);
+    figs.push(...oecdFigures(copy.rows, a.code, countries));
   }
+  const uploaded = dates.sort()[0];
+  if (!uploaded)
+    return { source: "oecd", status: "none", upload: true, message: `No OECD file has been uploaded yet (${missing.join(", ")}): an admin uploads it on Admin uploads.`, figs: [], datasets, read };
+  const note = missing.length ? ` ${missing.join(", ")}: not uploaded yet.` : "";
+  return {
+    source: "oecd",
+    status: figs.length ? "ok" : "none",
+    ...(figs.length ? (note ? { message: note.trim() } : {}) : { message: `OECD has no figure for the chosen countries in the uploaded file.${note}` }),
+    figs,
+    datasets,
+    read: uploaded,
+    uploaded,
+  };
 }
 
 const GHO = "https://ghoapi.azureedge.net/api";
@@ -341,7 +335,7 @@ export function epiSourceLines(r: EpiResult): string[] {
       `Eurostat, ${e.datasets.map((d) => d.name).join("; ")} (ec.europa.eu/eurostat), read ${day(e.read)}${e.updated ? `, updated by Eurostat ${day(e.updated)}` : ""}. Reuse authorised with the source acknowledged; selected figures, regrouped (changes made); Eurostat is not responsible for this use.`,
     );
   const o = r.sources.oecd;
-  if (o.status === "ok") lines.push(`OECD Health Statistics, ${o.datasets.map((d) => d.name).join("; ")} (data-explorer.oecd.org), read ${day(o.read)}. CC BY 4.0; selected figures, regrouped (changes made).`);
+  if (o.status === "ok") lines.push(`OECD Health Statistics, ${o.datasets.map((d) => d.name).join("; ")} (data-explorer.oecd.org), file downloaded from OECD and uploaded to the hub on ${day(o.read)}. CC BY 4.0; selected figures, regrouped (changes made).`);
   const w = r.sources.who;
   if (w.status === "ok") lines.push(`World Health Organization, Global Health Observatory (who.int/data/gho): ${w.datasets.map((d) => d.name).join("; ")}; read ${day(w.read)}. Figures as published by WHO for the countries; selected figures (changes made); no endorsement by WHO implied.`);
   if (r.orpha.status === "ok" && r.orpha.disease)

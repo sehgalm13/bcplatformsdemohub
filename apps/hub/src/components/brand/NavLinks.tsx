@@ -4,7 +4,8 @@ import { usePathname } from "next/navigation";
 
 export interface NavGroup {
   label: string;
-  links: { href: string; label: string }[];
+  /** `section`: the path prefix the link stands for, when it is not the link's own path (Admin: every /admin page). */
+  links: { href: string; label: string; section?: string }[];
 }
 
 /** Header navigation in labelled groups; the current section is marked for screen readers and styled. */
@@ -19,7 +20,7 @@ export function NavLinks({ groups }: { groups: NavGroup[] }) {
             {g.label}
           </span>
           {g.links.map((l) => (
-            <Link key={l.href} href={l.href} aria-current={current(l.href) ? "page" : undefined}>
+            <Link key={l.href} href={l.href} aria-current={current(l.section ?? l.href) ? "page" : undefined}>
               {l.label}
             </Link>
           ))}

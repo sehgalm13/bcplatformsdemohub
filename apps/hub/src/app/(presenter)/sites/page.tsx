@@ -100,7 +100,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   if (sp.mode === "epi")
     return (
       <SiShell sp={sp} mode="epi" title="Site Intelligence" intro={INTRO_EPI} testid="si-band">
-        <EpiMode sp={sp} />
+        <EpiMode sp={sp} isAdmin={!!(await currentPresenter())?.isAdmin} />
       </SiShell>
     );
   if (sp.mode === "rwd")

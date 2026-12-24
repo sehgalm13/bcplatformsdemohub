@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { signIn } from "./helpers";
+import { adminUpload, signIn } from "./helpers";
 
 // The fictional protocol and the canned AI reading (PROTOCOL_AI_FIXTURE): no request leaves the server.
 const FX = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures/protocol-ai.json"), "utf8")) as { protocol: string };
@@ -77,12 +77,9 @@ async function v1Ready(page: Page, title: string, customer?: string): Promise<st
   return base;
 }
 
-/** Uploads one of the three partner files on the Data partners page (admins). */
+/** Uploads one of the three partner files on Admin uploads (admins). */
 async function uploadPartnerFile(page: Page, kind: "direct" | "network" | "members", name: string, csv: string) {
-  await page.goto("/partners");
-  await page.getByTestId(`dp-file-${kind}`).setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(csv) });
-  await page.getByTestId(`dp-submit-${kind}`).click();
-  await page.waitForURL(/\/partners\?/);
+  await adminUpload(page, `partners-${kind}`, { name, mimeType: "text/csv", buffer: Buffer.from(csv) });
 }
 
 test.describe("feasibility workflow", () => {
@@ -799,7 +796,7 @@ test.describe("feasibility workflow", () => {
     const B = `E2E Partner B ${tag} (fictional)`;
     // Partners come only from the lists uploaded on the Data partners page
     await uploadPartnerFile(page, "direct", "direct.csv", `Name,Country\n"${A}",Finland\n"${B}",Germany\n`);
-    await expect(page.getByTestId("fz-msg")).toContainText("Direct data partners updated from direct.csv");
+    await expect(page.getByTestId("au-result-partners-direct")).toContainText("Direct data partners updated from direct.csv");
 
     // Upgrade keeps everything; the sidebar gains the partner steps
     await page.goto(`${base}?tab=partners`);
@@ -927,7 +924,7 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-report")).not.toContainText("partner email");
   });
 
-  test("partner lists: an admin uploads direct data partners and data networks separately on the Data partners page; people's columns are never read", async ({ page }) => {
+  test("partner lists: an admin uploads direct data partners and data networks separately on Admin uploads; people's columns are never read", async ({ page }) => {
     test.setTimeout(120_000);
     await signIn(page, "admin");
     const tag = Date.now().toString(36);
@@ -938,12 +935,14 @@ test.describe("feasibility workflow", () => {
       "direct.csv",
       ["Data Partner Name;Country;Type;OMOP status;Contact person;Contact email", `${hospital};Finland;University hospital;OMOP 5.4;E2E Person Sentinel;sentinel@example.org`, `E2E Direct Registry ${tag} (fictional);Sweden;Registry;;;`].join("\n"),
     );
-    await expect(page.getByTestId("fz-msg")).toContainText("Direct data partners updated from direct.csv: 2 in the list (2 new, 0 updated).");
-    await expect(page.getByTestId("fz-msg")).toContainText("Not read (about people): Contact person, Contact email.");
-    await expect(page.getByTestId("dp-upload-status-direct")).toContainText("✓ 2 partners ·");
+    await expect(page.getByTestId("au-result-partners-direct")).toContainText("Direct data partners updated from direct.csv: 2 in the list (2 new, 0 updated).");
+    await expect(page.getByTestId("au-result-partners-direct")).toContainText("Not read (about people): Contact person, Contact email.");
+    await expect(page.getByTestId("au-status-partners-direct")).toContainText("✓ 2 partners ·");
     const network = `E2E Data Network ${tag} (fictional)`;
     await uploadPartnerFile(page, "network", "networks.csv", `Network name,Countries\n"${network}","Finland, Sweden"\n`);
-    await expect(page.getByTestId("fz-msg")).toContainText("Data networks updated from networks.csv: 1 in the list (1 new, 0 updated).");
+    await expect(page.getByTestId("au-result-partners-network")).toContainText("Data networks updated from networks.csv: 1 in the list (1 new, 0 updated).");
+    await page.goto("/partners");
+    await expect(page.getByTestId("dp-upload-status-direct")).toContainText("✓ 2 partners ·");
     // The Data partners page lists them, with no one's contact details
     await expect(page.getByTestId("dp-direct-table")).toContainText(hospital);
     await expect(page.getByTestId("dp-direct-table")).toContainText("OMOP 5.4");
@@ -963,7 +962,7 @@ test.describe("feasibility workflow", () => {
     await expect(pick.locator("optgroup", { hasText: network }).locator("option", { hasText: hospital })).toHaveCount(0);
     // A file without a name column is refused in words
     await uploadPartnerFile(page, "network", "bad.csv", "Country,Type\nFinland,x\n");
-    await expect(page.getByTestId("fz-error")).toContainText("No column for the partner's name was found.");
+    await expect(page.getByTestId("au-result-partners-network")).toContainText("No column for the partner's name was found.");
   });
 
   test("partner marks: public search rows on our lists or networks are marked, internally", async ({ page }) => {
@@ -984,8 +983,9 @@ test.describe("feasibility workflow", () => {
       "E2E Care Group (fictional),Reach me at someone@example.org,Musterburg,Germany,Hospital,,2026-12-23",
     ].join("\n");
     await uploadPartnerFile(page, "members", "members.csv", csv);
-    await expect(page.getByTestId("fz-msg")).toContainText("Network members updated from members.csv: 3 named members of 2 networks.");
+    await expect(page.getByTestId("au-result-partners-members")).toContainText("Network members updated from members.csv: 3 named members of 2 networks.");
     // The Data partners page shows the network with its members and their sources
+    await page.goto("/partners");
     await page.getByTestId("dp-q").fill("Klinik Muster");
     await page.getByTestId("dp-form").getByRole("button", { name: "Show" }).click();
     await expect(page.getByTestId("dp-network").filter({ hasText: "E2E Care Group (fictional)" }).getByTestId("dp-members")).toContainText("Musterburg");
@@ -1012,7 +1012,7 @@ test.describe("feasibility workflow", () => {
     await page.goto(`${base}?tab=public`);
     await expect(page.locator('input[type="file"]')).toHaveCount(0);
     await uploadPartnerFile(page, "members", "bad.csv", "Name,Country\nX,Germany\n");
-    await expect(page.getByTestId("fz-error")).toContainText('"Network" and "Member" at least');
+    await expect(page.getByTestId("au-result-partners-members")).toContainText('"Network" and "Member" at least');
   });
 
   test("the sample study: fictional, finished, view-only", async ({ page }) => {

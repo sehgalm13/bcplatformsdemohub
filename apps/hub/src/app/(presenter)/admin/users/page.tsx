@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { setDisabled } from "./actions";
 import { CreateUserForm, ResetPasswordButton } from "./UserForms";
+import { AdminTabs } from "../AdminTabs";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,7 @@ export default async function UsersPage() {
   return (
     <>
       <h1>Users</h1>
+      <AdminTabs current="users" />
       <div className="card">
         <h2>Add a user</h2>
         <CreateUserForm />

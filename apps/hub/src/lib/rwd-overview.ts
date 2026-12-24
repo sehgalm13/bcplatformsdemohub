@@ -86,12 +86,12 @@ async function run(id: OverviewSourceId, q: OverviewQuery): Promise<Run> {
   switch (id) {
     case "ema": {
       const f = await searchRwd(parseRwdQuery(p));
-      if (!f.read) return { status: "no-upload", note: "No HMA-EMA data-source export has been uploaded yet (an admin uploads it in this tab)." };
+      if (!f.read) return { status: "no-upload", note: "No HMA-EMA data-source export has been uploaded yet (an admin uploads it on Admin uploads)." };
       return { status: "ok", asOf: f.importedAt, ...fromEmaRows(f.rows), line: EMA_SOURCE_LINE(f.importedAt, f.fixture) };
     }
     case "emaStudies": {
       const [f, ror] = await Promise.all([searchEmaStudies(parseStudyQuery(p)), emaStudiesRor()]);
-      if (!f.read) return { status: "no-upload", note: "No HMA-EMA study export has been uploaded yet (an admin uploads it in the EMA tab)." };
+      if (!f.read) return { status: "no-upload", note: "No HMA-EMA study export has been uploaded yet (an admin uploads it on Admin uploads)." };
       return { status: "ok", asOf: f.importedAt, ...fromStudyRows(f.rows, ror), line: EMA_STUDIES_SOURCE_LINE(f.importedAt, f.fixture) };
     }
     case "hdruk": {

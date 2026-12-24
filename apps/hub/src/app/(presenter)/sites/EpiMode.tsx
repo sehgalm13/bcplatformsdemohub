@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { InfoTip, SourceNote } from "@/components/sites/SourceNote";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { CountryPresets } from "@/components/sites/CountryPresets";
@@ -25,7 +26,7 @@ function withParams(base: Params, change: Params): string {
  * about a condition in the chosen countries, with the EU, WHO Europe and world totals where a source gives
  * them. One card per source; figures are never added up or compared across sources.
  */
-export async function EpiMode({ sp }: { sp: Params }) {
+export async function EpiMode({ sp, isAdmin }: { sp: Params; isAdmin: boolean }) {
   const conditions = epiConditions();
   let q: EpiQuery | null = null;
   let error: string | null = null;
@@ -94,12 +95,12 @@ export async function EpiMode({ sp }: { sp: Params }) {
         </p>
       )}
 
-      {r && <Results r={r} sp={sp} />}
+      {r && <Results r={r} sp={sp} isAdmin={isAdmin} />}
     </>
   );
 }
 
-function Results({ r, sp }: { r: EpiResult; sp: Params }) {
+function Results({ r, sp, isAdmin }: { r: EpiResult; sp: Params; isAdmin: boolean }) {
   const c = r.condition;
   const lines = epiSourceLines(r);
   const anything = EPI_SOURCES.some((s) => (s === "orpha" ? r.orpha.status === "ok" : r.sources[s].status === "ok"));
@@ -152,7 +153,7 @@ function Results({ r, sp }: { r: EpiResult; sp: Params }) {
         )}
       </section>
 
-      {(["eurostat", "oecd", "who"] as const).map((s) => (r.sources[s].status === "skipped" ? null : <SourceCard key={s} res={r.sources[s]} countries={r.q.countries} />))}
+      {(["eurostat", "oecd", "who"] as const).map((s) => (r.sources[s].status === "skipped" ? null : <SourceCard key={s} res={r.sources[s]} countries={r.q.countries} isAdmin={isAdmin} />))}
       {r.orpha.status !== "skipped" && <OrphaCard o={r.orpha} />}
 
       <section className="card">
@@ -182,7 +183,7 @@ function Results({ r, sp }: { r: EpiResult; sp: Params }) {
   );
 }
 
-function SourceCard({ res, countries }: { res: EpiSourceResult; countries: string[] }) {
+function SourceCard({ res, countries, isAdmin }: { res: EpiSourceResult; countries: string[]; isAdmin: boolean }) {
   const t = epiTable(res.figs, countries);
   const empty = new Set(emptyCountries(t));
   const rows = t.rows.filter((row) => !empty.has(row.area));
@@ -211,13 +212,21 @@ function SourceCard({ res, countries }: { res: EpiSourceResult; countries: strin
         </p>
       )}
       {res.status === "none" && (
-        <p className="small muted" data-testid={`epi-none-${res.source}`}>
+        <p className={`small ${res.upload ? "issue-warning" : "muted"}`} data-testid={`epi-none-${res.source}`}>
           {res.message}
+          {res.upload && isAdmin && (
+            <>
+              {" "}
+              <Link href="/admin/uploads#oecd-DF_COM" data-testid="epi-upload-link">
+                Open Admin uploads
+              </Link>
+            </>
+          )}
         </p>
       )}
       {res.status === "ok" && (
         <>
-          <SourceNote testid={`epi-note-${res.source}`} stamp={<>read {day(res.read)}</>}>
+          <SourceNote testid={`epi-note-${res.source}`} stamp={<>{res.uploaded ? "file uploaded" : "read"} {day(res.read)}</>}>
             <p>Asked: {res.datasets.map((d, i) => (
               <span key={d.name}>
                 {i > 0 && "; "}
@@ -226,7 +235,8 @@ function SourceCard({ res, countries }: { res: EpiSourceResult; countries: strin
                 </a>
               </span>
             ))}
-            .{res.updated ? ` Updated by the source on ${day(res.updated)}.` : ""}</p>
+            .{res.updated ? ` Updated by the source on ${day(res.updated)}.` : ""}
+            {res.uploaded ? ` From the OECD file uploaded to the hub on ${day(res.uploaded)}; figures OECD published since then are not included.${res.message ? ` ${res.message}` : ""}` : ""}</p>
             <p>Each cell is the latest year with a value; the year is under it. The chosen countries come first, then the totals the source gives.</p>
           </SourceNote>
           <div className="table-scroll">

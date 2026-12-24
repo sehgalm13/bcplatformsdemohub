@@ -105,7 +105,7 @@ export async function ClaimsMode({ sp }: { sp: Params }) {
               (per the last uploaded export, uploaded on <strong>{uploadDate(f.emaImportedAt)}</strong>)
             </>
           ) : (
-            <strong>(no export has been uploaded yet: an admin uploads it in the HMA-EMA tab)</strong>
+            <strong>(no export has been uploaded yet: an admin uploads it on Admin uploads)</strong>
           )}
           , and the team&apos;s <strong>curated list</strong> of databases the catalogues do not describe, each statement quoted from the holder&apos;s own page
           (read {f.curatedRead ? day(f.curatedRead) : "—"}). Claims data are not described by condition{condition ? `, so ${condition} is not checked here` : ""}:

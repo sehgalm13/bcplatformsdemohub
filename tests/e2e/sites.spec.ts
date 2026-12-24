@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./helpers";
+import { adminUpload, signIn } from "./helpers";
 import { fictionalEmaExport } from "../../apps/hub/test/xlsx-write";
 import { fictionalStudyCsv } from "../../apps/hub/test/study-csv-write";
 
@@ -887,31 +887,53 @@ test("real-world data institutions go on shortlists from the overview, with thei
   await expect(page.getByTestId("ov-headline")).toBeVisible();
 });
 
-test("admins load the EMA catalogue's own export; presenters do not see the upload", async ({ page }) => {
+test("Admin uploads: one page for every file; admins only; the EMA exports and OECD tables are read, wrong files refused", async ({ page }) => {
   await signIn(page);
+  await expect(page.getByRole("link", { name: "Admin", exact: true })).toHaveCount(0);
+  await page.goto("/admin/uploads");
+  await expect(page.getByTestId("au-band")).toHaveCount(0);
   await page.goto("/sites?mode=rwd");
-  await expect(page.getByTestId("rwd-upload")).toHaveCount(0);
+  await expect(page.locator('input[type="file"]')).toHaveCount(0);
   await page.context().clearCookies();
   await signIn(page, "admin");
-  await page.goto("/sites?mode=rwd");
-  const box = page.getByTestId("rwd-upload");
-  await box.locator("summary").click();
-  await expect(box).toContainText("contact names and emails are never read");
-  await box.getByTestId("rwd-upload-file").setInputFiles({ name: "rwd-catalogues-data-source-human-export-public.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: fictionalEmaExport() });
-  await box.getByRole("button", { name: "Load the export" }).click();
-  await expect(page.getByTestId("rwd-upload-result")).toContainText("Loaded 2 human data sources");
-  // Something else is refused with a reason.
-  await page.getByTestId("rwd-upload").locator("summary").click();
-  await page.getByTestId("rwd-upload-file").setInputFiles({ name: "other.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("not a workbook") });
-  await page.getByRole("button", { name: "Load the export" }).click();
-  await expect(page.getByTestId("rwd-upload-result")).toContainText("could not be read");
-  // The study export (CSV) goes in the same box and opens the studies view.
-  await page.getByTestId("rwd-upload").locator("summary").click();
+  await page.getByRole("link", { name: "Admin", exact: true }).click();
+  await page.waitForURL(/\/admin\/uploads$/);
+  await expect(page.getByTestId("admin-tabs")).toBeVisible();
+  for (const id of ["partners-direct", "partners-network", "partners-members", "ema-sources", "ema-studies", "oecd-DF_COM", "oecd-DF_C"]) await expect(page.getByTestId(`au-${id}`)).toBeVisible();
+  // The OECD download link carries the mapping's codes for every country.
+  await expect(page.getByTestId("au-link-oecd-DF_COM").first()).toHaveAttribute("href", /sdmx\.oecd\.org.*DF_COM.*CICDDBTM.*format=csvfile/);
+  await expect(page.getByTestId("au-ema-sources")).toContainText("contact name and email columns are never read");
+
+  await adminUpload(page, "ema-sources", { name: "rwd-catalogues-data-source-human-export-public.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: fictionalEmaExport() });
+  await expect(page.getByTestId("au-result-ema-sources")).toContainText("Loaded 2 human data sources");
+  await expect(page.getByTestId("au-status-ema-sources")).toContainText("✓ 2 data sources");
+  // Something else is refused with a reason, in its own card.
+  await adminUpload(page, "ema-sources", { name: "other.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("not a workbook") });
+  await expect(page.getByTestId("au-result-ema-sources")).toContainText("could not be read");
+  await adminUpload(page, "ema-sources", { name: "export.csv", mimeType: "text/csv", buffer: Buffer.from("a,b") });
+  await expect(page.getByTestId("au-result-ema-sources")).toContainText("This box takes .xlsx files");
   const csv = fictionalStudyCsv([{ Title: "Uploaded study (fictional)", "Study ID": "990001", "EU PAS number": "EUPAS990001", "Study status": "Planned" }]);
-  await page.getByTestId("rwd-upload-file").setInputFiles({ name: "export-data.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
-  await page.getByRole("button", { name: "Load the export" }).click();
-  await page.waitForURL(/view=studies/);
-  await expect(page.getByTestId("rwd-upload-result")).toContainText("Loaded 1 studies from the EMA catalogue's study export");
+  await adminUpload(page, "ema-studies", { name: "export-data.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await expect(page.getByTestId("au-result-ema-studies")).toContainText("Loaded 1 studies");
+
+  // OECD: the table is told from the file; the other table's file is refused in this box.
+  const head = "DATAFLOW,REF_AREA,FREQ,MEASURE,UNIT_MEASURE,AGE,SEX,SOCIO_ECON_STATUS,DEATH_CAUSE,CALC_METHODOLOGY,GESTATION_THRESHOLD,HEALTH_STATUS,DISEASE,CANCER_SITE,TIME_PERIOD,OBS_VALUE,DECIMALS,OBS_STATUS,OBS_STATUS2,OBS_STATUS3,UNIT_MULT";
+  const com = `${head}\nOECD.ELS.HD:DSD_HEALTH_STAT@DF_COM(1.1),DEU,A,CSEM,DT,_T,_T,_Z,CICDDBTM,_Z,_Z,_Z,_Z,_Z,2023,1234,1,,,,0\nOECD.ELS.HD:DSD_HEALTH_STAT@DF_COM(1.1),FRA,A,CSEM,DT,_T,_T,_Z,CICDDBTM,_Z,_Z,_Z,_Z,_Z,2022,999,1,,,,0`;
+  await adminUpload(page, "oecd-DF_COM", { name: "oecd-mortality.csv", mimeType: "text/csv", buffer: Buffer.from(com) });
+  await expect(page.getByTestId("au-result-oecd-DF_COM")).toContainText("2 figures, 2 countries, 2022 to 2023");
+  await adminUpload(page, "oecd-DF_C", { name: "oecd-mortality.csv", mimeType: "text/csv", buffer: Buffer.from(com) });
+  await expect(page.getByTestId("au-result-oecd-DF_C")).toContainText("causes of mortality table: upload it in its own box");
+  await adminUpload(page, "oecd-DF_C", { name: "nonsense.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2") });
+  await expect(page.getByTestId("au-result-oecd-DF_C")).toContainText("not an OECD data file");
+
+  // The other pages point here instead of uploading.
+  await page.goto("/sites?mode=rwd");
+  await expect(page.locator('input[type="file"]')).toHaveCount(0);
+  await page.goto("/partners");
+  await expect(page.locator('input[type="file"]')).toHaveCount(0);
+  await expect(page.getByTestId("dp-upload-link")).toHaveAttribute("href", /\/admin\/uploads/);
+  await page.goto("/admin/users");
+  await expect(page.getByTestId("admin-tabs").getByRole("link", { name: "Uploads" })).toBeVisible();
 });
 
 test("HMA-EMA catalogue studies: who ran real-world studies on which data, never the contacts", async ({ page }) => {
@@ -1026,9 +1048,9 @@ test("disease epidemiology: each source on its own card, chosen countries plus t
 
   // A source that fails says so; the others stay. A condition a source has no code for says so.
   await page.goto("/sites?mode=epi&condition=asthma&countries=Germany");
-  await expect(page.getByTestId("epi-failed-oecd")).toContainText("could not be read");
-  await expect(page.getByTestId("epi-failed-link-oecd").first()).toHaveAttribute("href", /data-explorer\.oecd\.org/);
-  await expect(page.getByTestId("epi-table-eurostat")).toBeVisible();
+  await expect(page.getByTestId("epi-failed-eurostat")).toContainText("could not be read");
+  await expect(page.getByTestId("epi-failed-link-eurostat").first()).toHaveAttribute("href", /ec\.europa\.eu/);
+  await expect(page.getByTestId("epi-none-oecd")).toContainText("no figure for the chosen countries in the uploaded file");
   await expect(page.getByTestId("epi-none-who")).toContainText("no indicator for this condition");
 
   // A rare disease by its exact Orphanet name: classes, a mean only inside its class, references; other countries left out.
@@ -1057,10 +1079,7 @@ test("Site Intelligence marks our direct data partners and network members, filt
   await signIn(page, "admin");
   // Fictional lists: one direct partner and one network member, spelled as the registries do not quite spell them.
   const upload = async (id: string, body: string) => {
-    await page.goto("/partners");
-    await page.setInputFiles(`[data-testid="dp-file-${id}"]`, { name: `${id}.csv`, mimeType: "text/csv", buffer: Buffer.from(body) });
-    await page.getByTestId(`dp-submit-${id}`).click();
-    await page.waitForURL(/\/partners\?/);
+    await adminUpload(page, `partners-${id}`, { name: `${id}.csv`, mimeType: "text/csv", buffer: Buffer.from(body) });
   };
   await upload("direct", "partner_name,country\nHôpital Exemple,FRANCE\n");
   await upload("members", "Network,Member,Town,Country,Kind,Source page,Read on\nE2E SI Network,Klinik Muster,Musterburg,Germany,Hospital,https://example.org/members,2026-12-01\n");

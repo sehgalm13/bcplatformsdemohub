@@ -9,14 +9,16 @@ test("wrong password is rejected with a generic message", async ({ page }) => {
 
 test("non-admins cannot open user management", async ({ page }) => {
   await signIn(page);
-  await expect(page.getByRole("link", { name: "Users" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Admin", exact: true })).toHaveCount(0);
   await page.goto("/admin/users");
   await expect(page.getByRole("heading", { name: "Welcome to the Demo Hub" })).toBeVisible();
 });
 
 test("admin adds a user, who must change the temporary password", async ({ page, browser }) => {
   await signIn(page, "admin");
-  await page.getByRole("link", { name: "Users" }).click();
+  await page.getByRole("link", { name: "Admin", exact: true }).click();
+  await page.getByTestId("admin-tabs").getByRole("link", { name: "Users" }).click();
+  await page.waitForURL(/\/admin\/users/);
   const username = `e2e-new-${Date.now().toString(36)}`;
   await page.getByLabel("Username").fill(username);
   await page.getByRole("button", { name: "Add user" }).click();

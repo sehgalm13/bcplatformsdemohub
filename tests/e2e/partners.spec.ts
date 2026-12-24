@@ -1,11 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./helpers";
+import { adminUpload, signIn } from "./helpers";
 test("data partners: a country chip sets the country dropdown, one spelling per country", async ({ page }) => {
   await signIn(page, "admin");
+  await adminUpload(page, "partners-direct", { name: "d.csv", mimeType: "text/csv", buffer: Buffer.from("partner_name,country\nE2E Exampla Klinik,GERMANY\nE2E Exampla Clinic,FINLAND\n") });
   await page.goto("/partners");
-  await page.setInputFiles('[data-testid="dp-file-direct"]', { name: "d.csv", mimeType: "text/csv", buffer: Buffer.from("partner_name,country\nE2E Exampla Klinik,GERMANY\nE2E Exampla Clinic,FINLAND\n") });
-  await page.getByTestId("dp-submit-direct").click();
-  await page.waitForURL(/\/partners\?/);
   await page.getByTestId("dp-by-country").getByRole("link", { name: /Germany/ }).click();
   await page.waitForURL(/country=/);
   await expect(page.getByTestId("dp-country")).toHaveValue("Germany");
@@ -18,13 +16,12 @@ test("data partners: the map places partners by country and hides the ones untic
   await signIn(page, "admin");
   await page.goto("/partners");
   await page.evaluate(() => (localStorage.removeItem("bc-partner-map-hidden-v1"), localStorage.removeItem("bc-partner-map-layers-v1")));
-  await page.setInputFiles('[data-testid="dp-file-direct"]', {
+  await adminUpload(page, "partners-direct", {
     name: "d.csv",
     mimeType: "text/csv",
     buffer: Buffer.from("partner_name,country\nE2E Map Klinik A,GERMANY\nE2E Map Klinik B,GERMANY\nE2E Map Clinic,FINLAND\nE2E Map Hospital US,UNITED STATES\nE2E Map Iceland Clinic,ICELAND\nE2E Map Nowhere,Atlantis\n"),
   });
-  await page.getByTestId("dp-submit-direct").click();
-  await page.waitForURL(/\/partners\?/);
+  await page.goto("/partners");
   const map = page.getByTestId("dp-map");
   const shown = async () => Number((await map.getByTestId("pm-count").innerText()).match(/\d+/)![0]);
   await expect(map.locator('[data-testid="pm-bubble"][data-country="Finland"]')).toHaveCount(1);

@@ -1,6 +1,6 @@
 import { FIELD_LABEL, PARTNER_LISTS, PARTNER_NETWORK_URL, type NetworkMeta, type PartnerField, type PartnerList } from "@/lib/partner-import-model";
 import { MEMBER_LABEL, type MembersMeta } from "@/lib/partner-match-model";
-import { uploadNetworkMembers, uploadPartnerList } from "@/app/(presenter)/partners/actions";
+import Link from "next/link";
 
 const day = (iso: string) => iso.slice(0, 10);
 const KEYS = [...PARTNER_LISTS, "members"] as const;
@@ -9,9 +9,9 @@ const TITLE: Record<Key, string> = { direct: "Direct data partners", network: "D
 const UNIT: Record<Key, string> = { direct: "partners", network: "networks", members: "members" };
 
 /**
- * The three files the hub's partner information comes from, uploaded here and nowhere else. The Feasibility module
- * (partner picker, partner marks in the public search) reads only what was uploaded here. Kept to one line per file;
- * how the files are read is folded away.
+ * The three files the hub's partner information comes from: their status, one line each. They are uploaded on
+ * Admin uploads (`/admin/uploads`) only; the Feasibility module and Site Intelligence read what was uploaded there.
+ * How the files are read is folded away.
  */
 export function PartnerUploads({ meta, members, isAdmin, now }: { meta: Record<PartnerList, NetworkMeta | null>; members: MembersMeta | null; isAdmin: boolean; now: Record<PartnerList, number> }) {
   const last = (k: Key) => (k === "members" ? members : meta[k]);
@@ -29,6 +29,11 @@ export function PartnerUploads({ meta, members, isAdmin, now }: { meta: Record<P
         <a className="small" href={PARTNER_NETWORK_URL} target="_blank" rel="noreferrer">
           Export from Unify ↗
         </a>
+        {isAdmin && (
+          <Link className="small" href="/admin/uploads#partners-direct" data-testid="dp-upload-link">
+            Upload on Admin uploads
+          </Link>
+        )}
       </div>
       <div className="dp-upload-grid">
         {KEYS.map((k) => {
@@ -41,15 +46,6 @@ export function PartnerUploads({ meta, members, isAdmin, now }: { meta: Record<P
                   {m ? `✓ ${count(k)} ${UNIT[k]} · ${day(m.at)}` : "Not uploaded"}
                 </span>
               </div>
-              {isAdmin && (
-                <form action={k === "members" ? uploadNetworkMembers : uploadPartnerList} className="dp-upload-form">
-                  {k !== "members" && <input type="hidden" name="list" value={k} />}
-                  <input type="file" name="file" accept=".csv,.tsv,.txt,.xlsx" required aria-label={`${TITLE[k]}: CSV or Excel file`} data-testid={`dp-file-${k}`} />
-                  <button type="submit" data-testid={`dp-submit-${k}`}>
-                    Upload
-                  </button>
-                </form>
-              )}
             </div>
           );
         })}
@@ -57,7 +53,7 @@ export function PartnerUploads({ meta, members, isAdmin, now }: { meta: Record<P
       <details className="small muted dp-uploads-more">
         <summary>How the files are read</summary>
         <ul>
-          <li>The Feasibility module offers and marks only partners from these files.{!isAdmin && " An admin uploads them."}</li>
+          <li>The Feasibility module offers and marks only partners from these files.{" "}An admin uploads them on Admin uploads.</li>
           <li>Unify files: names matched, new added, known updated; a name no longer in the file leaves its list.</li>
           <li>Members file: the team&apos;s list from each network&apos;s public pages ({Object.values(MEMBER_LABEL).join(", ")}); each upload replaces it.</li>
           <li>Columns about people, and cells with an email or phone number, are never read. The files are not kept.</li>

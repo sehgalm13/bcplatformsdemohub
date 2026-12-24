@@ -3122,3 +3122,21 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .sm-card-actions { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .sm-legend svg { display: inline-block; }
 .sm-card-actions a { white-space: nowrap; font-size: 0.9em; }
+
+/* Admin uploads (/admin/uploads): one card per file, grouped by where it is used. */
+.admin-tabs { margin-top: var(--bc-space-3); }
+.au-group { margin: var(--bc-space-3) 0; }
+.au-group h2 { font-size: 1.05em; margin: 0 0 var(--bc-space-2); }
+.au-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: var(--bc-space-2); }
+.au-card { margin: 0; border-left: 3px solid var(--bc-color-brand); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.au-card.au-todo { border-left-color: var(--bc-color-roadmap); border-left-style: dashed; }
+.au-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+.au-head h3 { margin: 0; font-size: 1em; }
+.au-todo .au-head span { color: var(--bc-color-roadmap-ink, var(--bc-color-ink)); font-weight: 600; }
+.au-used, .au-links, .au-ok, .au-card p.issue-error { margin: 0; }
+.au-steps { margin: 0; padding-left: 1.3em; }
+.au-ok { color: var(--bc-color-success, var(--bc-color-brand)); }
+.au-form { display: flex; gap: 8px; align-items: center; margin-top: auto; padding-top: 4px; }
+.au-form input[type="file"] { flex: 1; min-width: 0; font-size: 0.85em; }
+.au-form button { padding: 4px 14px; }
+.au-reads p { margin: 4px 0 0; }

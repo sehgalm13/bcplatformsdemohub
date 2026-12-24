@@ -28,3 +28,11 @@ export async function signIn(page: Page, as: "presenter" | "admin" = "presenter"
   await signInAs(page, `e2e-${as}`, as === "admin" ? f.adminPassword : f.presenterPassword);
   await expect(page.getByRole("heading", { name: "Welcome to the Demo Hub" })).toBeVisible();
 }
+
+/** Uploads a file on Admin uploads (signed in as an admin) and waits for the page to come back. */
+export async function adminUpload(page: Page, kind: string, file: { name: string; mimeType: string; buffer: Buffer }) {
+  await page.goto("/admin/uploads");
+  await page.getByTestId(`au-file-${kind}`).setInputFiles(file);
+  await page.getByTestId(`au-submit-${kind}`).click();
+  await page.waitForURL(new RegExp(`/admin/uploads\\?kind=${kind}`));
+}

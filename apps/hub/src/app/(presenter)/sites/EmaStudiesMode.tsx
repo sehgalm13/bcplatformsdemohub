@@ -25,7 +25,6 @@ function withParams(base: Params, change: Params): string {
 }
 
 type Fetch = Awaited<ReturnType<typeof searchEmaStudies>>;
-export const STUDIES_EXPORT_URL = "https://catalogues.ema.europa.eu/search?f%5B0%5D=content_type%3Adarwin_study";
 
 /**
  * Site Intelligence, real-world data mode, HMA-EMA catalogue, studies: real-world studies registered in
@@ -125,8 +124,8 @@ function StudyNote({ f, children }: { f: Pick<Fetch, "importedAt" | "read">; chi
   if (!f.importedAt)
     return (
       <p className="card small issue-warning" data-testid="study-data-note">
-        No study export of the HMA-EMA catalogue has been uploaded yet, so there are no studies to search. An admin can upload the catalogue&apos;s study export
-        (.csv) below.
+        No study export of the HMA-EMA catalogue has been uploaded yet, so there are no studies to search. An admin uploads the catalogue&apos;s study export
+        (.csv) on <Link href="/admin/uploads#ema-studies">Admin uploads</Link>.
       </p>
     );
   return (
