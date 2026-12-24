@@ -36,7 +36,7 @@ export interface SiteMapPoint {
   partnerText: string;
   /** Wikidata types (generic ones already dropped). */
   types: string[];
-  /** Real-world data sources where the institution's ROR organisation appears (short names). */
+  /** Real-world data sources with records about the searched condition at the institution's ROR organisation (short names), plus ERN and EHDEN memberships. */
   rwd: string[];
 }
 
@@ -98,10 +98,10 @@ export const COLOUR_BY: Record<ColourBy, { label: string; cats: { id: string; la
     ],
   },
   rwd: {
-    label: "Real-world data",
+    label: "Real-world data on the condition",
     cats: [
-      { id: "holds", label: "Holds data in a public catalogue" },
-      { id: "studies", label: "Conducted real-world studies (EMA)" },
+      { id: "holds", label: "Holds data on it in a public catalogue" },
+      { id: "studies", label: "Conducted real-world studies of it (EMA)" },
       { id: "badge", label: "ERN member or EHDEN partner only" },
       { id: "none", label: "None found", muted: true },
     ],

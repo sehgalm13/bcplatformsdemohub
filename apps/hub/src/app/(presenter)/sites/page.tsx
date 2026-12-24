@@ -11,16 +11,11 @@ import { db } from "@/lib/db";
 import { addToShortlist } from "./shortlists/actions";
 import { RwdMode } from "./RwdMode";
 import { rwdCat, SiShell } from "./SiShell";
-import { rwdHoldersByRor } from "@/lib/ema-rwd";
-import { hdrHoldersByRor } from "@/lib/hdruk";
 import { ehdenPartnersByRor } from "@/lib/ehden";
-import { hdhHoldersByRor } from "@/lib/hdhfr";
-import { bbmriBiobanksByRor } from "@/lib/bbmri";
-import { emaStudiesByRor } from "@/lib/ema-studies";
 import { RwdChips } from "./RwdChips";
 import { ernMembersByRor } from "@/lib/ern";
-import { erdriHoldersByRor } from "@/lib/erdri";
-import { hriHoldersByRor } from "@/lib/hri";
+import { runOverview, type Overview } from "@/lib/rwd-overview";
+import { rwdChipsByRor, type EvidenceSource, type RwdChip } from "@/lib/rwd-overview-model";
 import type { ErnBadgeInfo } from "@/lib/ern-model";
 import { loadPartnerIndex } from "@/lib/partner-network";
 import { onLists, siteMarks, type PartnerIndex } from "@/lib/partner-match-model";
@@ -100,6 +95,9 @@ const INTRO = (
   </p>
 );
 
+/** The map's real-world data lens names each source as before. */
+const RWD_LENS_NAME: Record<EvidenceSource, string> = { ema: "EMA data sources", emaStudies: "EMA studies", hdruk: "HDR UK", hdhfr: "French catalogue", hri: "Health-RI", bbmri: "BBMRI-ERIC", erdri: "ERDRI" };
+
 export default async function SiteIntelligencePage({ searchParams }: { searchParams: Promise<Params> }) {
   await requirePresenter();
   const sp = await searchParams;
@@ -121,24 +119,22 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   let papers: PapersInfo | null = null;
   let topic: { def: TopicDef; before: number } | null = null;
   const topicGroups = siteTopicGroups();
+  let rwdRun: Promise<Overview | null> | null = null;
   try {
     q = parseSiteQuery(sp);
     if (q) {
+      // Real-world data about the condition, per institution: each source's own search, as on its tab (run alongside the registries).
+      rwdRun = runOverview({ condition: q.condition, countries: q.countries, weak: false, holdersOnly: false }).catch(() => null);
       ({ fetched, result, ror, papers, topic } = await runSiteSearch(q, { refresh: sp.refresh === "1" }));
     }
   } catch (e) {
     if (e instanceof SiteQueryError) error = e.message;
     else throw e;
   }
-  const holders = result ? await rwdHoldersByRor() : new Map<string, { holderId: string; names: string[] }>();
-  const hdrHolders = result ? await hdrHoldersByRor() : new Map<string, { holderId: string; names: string[] }>();
+  const overview = result && rwdRun ? await rwdRun : null;
+  const rwd = overview ? rwdChipsByRor(overview.institutions, overview.records) : new Map<string, RwdChip[]>();
   const ehden = result ? await ehdenPartnersByRor() : new Map<string, string[]>();
-  const hdhHolders = result ? await hdhHoldersByRor() : new Map<string, { holderId: string; names: string[] }>();
-  const bbmri = result ? await bbmriBiobanksByRor() : new Map<string, { biobankId: string; names: string[] }>();
-  const emaStudies = result ? await emaStudiesByRor() : new Map<string, { key: string; n: number }>();
   const ern = result ? await ernMembersByRor() : new Map<string, ErnBadgeInfo>();
-  const erdri = result ? await erdriHoldersByRor() : new Map<string, { holderId: string; names: string[] }>();
-  const hri = result ? await hriHoldersByRor() : new Map<string, { holderId: string; names: string[] }>();
   const partnerIdx = result ? await loadPartnerIndex() : null;
   const shortlists = q ? await db.siteShortlist.findMany({ orderBy: { updatedAt: "desc" }, select: { id: true, name: true }, take: 50 }) : [];
   const onShortlists = new Map<string, { id: string; name: string }[]>();
@@ -271,15 +267,9 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           onShortlists={onShortlists}
           topic={topic}
           topicGroups={topicGroups}
-          holders={holders}
-          hdrHolders={hdrHolders}
+          rwd={rwd}
           ehden={ehden}
-          hdhHolders={hdhHolders}
-          bbmri={bbmri}
           ern={ern}
-          erdri={erdri}
-          hri={hri}
-          emaStudies={emaStudies}
           partnerIdx={partnerIdx}
         />
       )}
@@ -312,15 +302,9 @@ function Results({
   onShortlists,
   topic,
   topicGroups,
-  holders,
-  hdrHolders,
+  rwd,
   ehden,
-  hdhHolders,
-  bbmri,
   ern,
-  erdri,
-  hri,
-  emaStudies,
   partnerIdx,
 }: {
   q: SiteQuery;
@@ -335,15 +319,9 @@ function Results({
   onShortlists: Map<string, { id: string; name: string }[]>;
   topic: { def: TopicDef; before: number } | null;
   topicGroups: { label: string; topics: TopicDef[] }[];
-  holders: Map<string, { holderId: string; names: string[] }>;
-  hdrHolders: Map<string, { holderId: string; names: string[] }>;
+  rwd: Map<string, RwdChip[]>;
   ehden: Map<string, string[]>;
-  hdhHolders: Map<string, { holderId: string; names: string[] }>;
-  bbmri: Map<string, { biobankId: string; names: string[] }>;
   ern: Map<string, ErnBadgeInfo>;
-  erdri: Map<string, { holderId: string; names: string[] }>;
-  hri: Map<string, { holderId: string; names: string[] }>;
-  emaStudies: Map<string, { key: string; n: number }>;
   partnerIdx: PartnerIndex | null;
 }) {
   const sorted = sortSites(r.sites, sort);
@@ -565,20 +543,14 @@ function Results({
             {(() => {
               const m = siteMapPoints(sites, MAP_TOP, (s) => {
                 const id = s.ror?.id;
-                const rwd = id
+                const held = id
                   ? [
-                      holders.has(id) && "EMA data sources",
-                      emaStudies.has(id) && "EMA studies",
-                      hdrHolders.has(id) && "HDR UK",
-                      hdhHolders.has(id) && "French catalogue",
-                      hri.has(id) && "Health-RI",
-                      bbmri.has(id) && "BBMRI-ERIC",
-                      erdri.has(id) && "ERDRI",
+                      ...(rwd.get(id) ?? []).map((c) => RWD_LENS_NAME[c.source]),
                       ern.has(id) && "ERN",
                       (ehden.get(id)?.length ?? 0) > 0 && "EHDEN",
                     ].filter((x): x is string => !!x)
                   : [];
-                return { ...strongestMark(marks.get(s.key) ?? []), rwd };
+                return { ...strongestMark(marks.get(s.key) ?? []), rwd: held };
               });
               return (
                 <SiteMap
@@ -762,13 +734,7 @@ function Results({
                               rorId={s.ror.id}
                               condition={q.condition}
                               countries={q.countries}
-                              ema={holders.get(s.ror.id)}
-                              studies={emaStudies.get(s.ror.id)}
-                              hdr={hdrHolders.get(s.ror.id)}
-                              hdh={hdhHolders.get(s.ror.id)}
-                              hri={hri.get(s.ror.id)}
-                              bbmri={bbmri.get(s.ror.id)}
-                              erdri={erdri.get(s.ror.id)}
+                              chips={rwd.get(s.ror.id)}
                               ern={ern.get(s.ror.id)}
                               ehden={ehden.get(s.ror.id)}
                             />

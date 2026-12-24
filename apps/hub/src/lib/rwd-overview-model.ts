@@ -651,3 +651,52 @@ export function filterInstitutions(rows: OverviewInstitution[], f: TableFilter, 
   if (f.sort === "name") return [...out].sort((a, b) => a.name.localeCompare(b.name));
   return out;
 }
+
+// ---------- real-world data on registry rows ----------
+
+/** One source's records about the condition at one institution, for a registry row's chip. */
+export interface RwdChip {
+  source: EvidenceSource;
+  /** Records that name the condition (strong matches only). */
+  n: number;
+  /** The source's tab with the same search, filtered to the holder spelling with most records. */
+  href: string;
+  /** Their titles, for the tooltip. */
+  titles: string[];
+}
+
+/**
+ * The real-world data of each ROR organisation that is about the search's condition: per source, the
+ * records that name it (strong matches, as the source's tab and the All sources overview count them),
+ * never everything the institution holds. Keyed by ROR id.
+ */
+export function rwdChipsByRor(institutions: OverviewInstitution[], records: OverviewRecord[]): Map<string, RwdChip[]> {
+  const title = new Map(records.map((r) => [`${r.source}:${r.id}`, r.title]));
+  const out = new Map<string, RwdChip[]>();
+  for (const i of institutions) {
+    if (!i.ror) continue;
+    const chips = i.sources
+      .filter((s) => s.strong > 0)
+      .map((s) => ({ source: s.source, n: s.strong, href: s.holders[0]?.href ?? `/sites?${tabParams(s.source, { condition: "", countries: [] })}`, titles: s.ids.strong.map((id) => title.get(`${s.source}:${id}`) ?? "").filter(Boolean) }));
+    if (chips.length) out.set(i.ror.id, chips);
+  }
+  return out;
+}
+
+const CHIP_WORDS: Record<EvidenceSource, { one: string; many: string; full: [string, string] }> = {
+  ema: { one: "EMA data source", many: "EMA data sources", full: ["data source in the EMA catalogue", "data sources in the EMA catalogue"] },
+  emaStudies: { one: "EMA study", many: "EMA studies", full: ["real-world study it conducted, in the EMA catalogue,", "real-world studies it conducted, in the EMA catalogue,"] },
+  hdruk: { one: "HDR UK dataset", many: "HDR UK datasets", full: ["dataset it publishes on the HDR UK Gateway", "datasets it publishes on the HDR UK Gateway"] },
+  hdhfr: { one: "French catalogue dataset", many: "French catalogue datasets", full: ["dataset in the French national catalogue", "datasets in the French national catalogue"] },
+  hri: { one: "Health-RI dataset", many: "Health-RI datasets", full: ["dataset in the Health-RI catalogue", "datasets in the Health-RI catalogue"] },
+  bbmri: { one: "biobank collection", many: "biobank collections", full: ["sample collection in the BBMRI-ERIC Directory", "sample collections in the BBMRI-ERIC Directory"] },
+  erdri: { one: "rare disease registry", many: "rare disease registries", full: ["rare disease registry in ERDRI", "rare disease registries in ERDRI"] },
+};
+
+/** The chip's short text ("2 Health-RI datasets") and its full sentence for the tooltip. */
+export function rwdChipText(c: RwdChip, condition: string): { text: string; full: string } {
+  const w = CHIP_WORDS[c.source];
+  const about = condition ? ` naming ${condition}` : "";
+  const names = c.titles.length ? `: ${c.titles.slice(0, 3).join("; ")}${c.titles.length > 3 ? ` and ${c.titles.length - 3} more` : ""}` : "";
+  return { text: `${c.n} ${c.n === 1 ? w.one : w.many}`, full: `${c.n} ${w.full[c.n === 1 ? 0 : 1]}${about}${names}` };
+}
