@@ -140,3 +140,12 @@ test("prepared countries are let go of, oldest first, and prepared again when as
   assert.deepEqual([...ix.built.keys()], ["IT"]);
   assert.equal(matchHospital({ name: "Klinikum Musterstadt", city: "Musterstadt", country: "Germany", geo: null }, ix)?.n[0], "Klinikum Musterstadt");
 });
+
+test("a large city keeps its hospitals when ROR files one far away under its name, and local city names are places", () => {
+  const at = (n: string, lat: number) => ({ ...h("DE", "Munich", [n]), lat, lon: 11.6 });
+  const city = [...Array.from({ length: 9 }, (_, i) => at(`Klinik Beispiel${"abcdefghi"[i]}`, 48.1)), at("Klinik Fernort", 49.2)];
+  assert.equal(match(city, "Klinik Beispielc", "München", "Germany"), "Klinik Beispielc");
+  assert.equal(match(city, "Klinik Fernort", "München", "Germany"), null, "the one far away is not the city's");
+  assert.equal(match(city.slice(6), "Klinik Beispielh", "München", "Germany"), null, "few hospitals: which town is meant stays open");
+  assert.equal(match([at("München Klinik", 48.1)], "Klinikum der Universität München", "Munich", "Germany"), null, "the university's hospital is not the city's");
+});

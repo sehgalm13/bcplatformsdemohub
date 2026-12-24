@@ -1,4 +1,4 @@
-import { cityKeyOf, countryCode, distanceKm, normaliseName, oneEditApart, ROR_NEAR_KM, sameCity, SAME_PLACE_KM, type RorMatch, type Site } from "./site-intel-model";
+import { cityKeyOf, citySpellings, countryCode, distanceKm, normaliseName, oneEditApart, ROR_NEAR_KM, sameCity, SAME_PLACE_KM, type RorMatch, type Site } from "./site-intel-model";
 
 /**
  * Which hospital a registry's site record names, decided against ROR's own list of healthcare
@@ -295,7 +295,7 @@ const COUNTRY_NOISE = words("united states kingdom republic south north new the"
 const placeWords = (city: string, country: string) =>
   new Set(
     [
-      ...[city, city.replace(/\(.*?\)/g, " "), cityKeyOf(city)].flatMap((s) => normaliseName(s).split(" ")),
+      ...[city, city.replace(/\(.*?\)/g, " "), cityKeyOf(city), ...citySpellings(city)].flatMap((s) => normaliseName(s).split(" ")),
       ...normaliseName(country).split(" ").filter((t) => !COUNTRY_NOISE.has(t)),
     ]
       .map(fold)
@@ -496,10 +496,15 @@ function cityIn(city: string, country: string, cc: string, c: CountryIndex) {
 function hospitalsIn(site: SiteName, cc: string, c: CountryIndex): IndexedHospital[] {
   const { hits, ambiguous } = cityIn(site.city, site.country, cc, c);
   if (!hits.length || !ambiguous) return hits;
-  // Without coordinates, "Springfield" could be any of them unless all the hospitals listed are in one place.
+  // Without coordinates, "Springfield" could be any of them unless the hospitals listed are in one place; a large
+  // city keeps its own when ROR files a few others under its name (Vic and "Barcelona", 62 km apart).
   if (!site.geo) {
-    const g = hits.find((h) => h.rec.lat !== undefined && h.rec.lon !== undefined)?.rec;
-    return g && hits.every((h) => samePlace({ lat: g.lat!, lon: g.lon! }, h.rec)) ? hits : [];
+    const placed = hits.filter((h) => h.rec.lat !== undefined && h.rec.lon !== undefined);
+    if (!placed.length) return [];
+    const middle = (l: number[]) => l.sort((a, b) => a - b)[l.length >> 1];
+    const centre = { lat: middle(placed.map((h) => h.rec.lat!)), lon: middle(placed.map((h) => h.rec.lon!)) };
+    const there = hits.filter((h) => samePlace(centre, h.rec));
+    return there.length === hits.length || (cc !== "US" && cc !== "CA" && there.length >= 8 && there.length >= hits.length * 0.8) ? there : [];
   }
   return hits.filter((h) => samePlace(site.geo, h.rec));
 }

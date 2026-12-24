@@ -49,7 +49,7 @@ export interface RorInfo {
  * 2 (December 2026): countries compared by ISO code; ROR's "The Netherlands" had never equalled
  * "Netherlands", so no Dutch institution was matched.
  */
-export const ROR_RULES = 2;
+export const ROR_RULES = 3;
 
 /**
  * For a stored copy: when its "no match" answers were made under older rules, drops them so they are

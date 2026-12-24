@@ -232,6 +232,7 @@ institutions:
   - name: Universitätsklinikum Schleswig-Holstein, Campus Kiel
     country: Germany
     city: Kiel
+    ror: "01tvm6f46"
     spellings:
       - Universitaetsklinikum Schleswig-Holstein*
       - Universitatsklinikum Schleswig-Holstein*
@@ -431,6 +432,7 @@ institutions:
     city: Paris
     ror: 00ph8tk69
     spellings:
+      - Assistance Publique Hopitaux de Paris – Hopital Cochin*
       - Hôpital Cochin*
       - Hopitaux Universitaires Paris Centre-Hopital Cochin*
   - name: Hôpital Européen Georges-Pompidou
@@ -444,18 +446,21 @@ institutions:
     city: Paris
     ror: 03fdnmv92
     spellings:
+      - Paris - APHP Bichat*
       - Hôpital Bichat*
   - name: Hôpital Saint-Louis
     country: France
     city: Paris
     ror: 049am9t04
     spellings:
+      - Paris - Saint Louis*
       - Hopital Saint Louis*
   - name: Hôpital Paris Saint-Joseph
     country: France
     city: Paris
     ror: 046bx1082
     spellings:
+      - Hopital Saint Joseph*
       - Groupe hospitalier Paris Saint Joseph*
       - GIE Groupe hospitalier Paris Saint-Joseph*
       - Fondation Hopital Saint Joseph*
@@ -481,6 +486,7 @@ institutions:
     city: Marseille
     ror: 05jrr4320
     spellings:
+      - AP-HM - Hopital de la Timone*
       - Hopital de la Timone*
       - Hôpital La Timone*
   - name: Hôpital Européen Marseille
@@ -519,6 +525,9 @@ institutions:
   - name: CHU de Bordeaux
     country: France
     city: Bordeaux
+    # Haut-Lévêque, one of its sites, is in the adjoining town of Pessac.
+    city_spellings:
+      - Pessac
     ror: 01hq89f96
     spellings:
       - Centre Hospitalier Universitaire De Bordeaux*
@@ -578,6 +587,7 @@ institutions:
   - name: Institut de Cancérologie de l'Ouest, Angers (Paul Papin)
     country: France
     city: Angers
+    ror: "01m6as704"
     spellings:
       - Institut De Cancerologie De L Ouest*
       - Centre Paul Papin*
@@ -588,6 +598,7 @@ institutions:
     city: Dijon
     ror: 00pjqzf38
     spellings:
+      - Centr Georges Francois Leclerc*
       - Centre Georges François Leclerc*
       - Centre de Lute Contre le Cancer,Georges-Francois Leclerc*
       - Centre de Lutte Contre le Cancer Georges-François Leclerc*
@@ -611,6 +622,7 @@ institutions:
     city: Rennes
     ror: 05qec5a53
     spellings:
+      - Centre Hospitalier Universitaire (CHU) de Rennes*
       - Centre Hospitalier Universitaire De Rennes*
       - CHU Rennes*
       - CHU de Rennes*
@@ -623,6 +635,7 @@ institutions:
     city: Rennes
     ror: 01yezas83
     spellings:
+      - Centre De Lutte Contre Le Cancer Eugene Marquis*
       - Centre Eugène Marquis*
   - name: Hôpitaux Universitaires de Strasbourg
     country: France
@@ -638,7 +651,9 @@ institutions:
   - name: Institut de cancérologie Strasbourg Europe (ICANS, formerly Centre Paul Strauss)
     country: France
     city: Strasbourg
+    ror: "03k1y0r37"
     spellings:
+      - CLCC Paul Strauss*
       - Institut De Cancerologie Strasbourg Europe*
       - Centre Paul Strauss*
 
@@ -656,6 +671,8 @@ institutions:
     city: Madrid
     ror: 00qyh5r35
     spellings:
+      - Hospital Universitario Doce de Octubre*
+      - Hospital Doce de Octubre*
       - Hospital Universitario 12 de Octubre*
       - Hospital 12 de Octubre*
   - name: Hospital Universitario Fundación Jiménez Díaz
@@ -674,7 +691,19 @@ institutions:
   - name: Hospital Universitari Vall d'Hebron
     country: Spain
     city: Barcelona
+    ror: "03ba28x55"
     spellings:
+      - Hospital Univ Vall d'Hebron*
+      - Hospital Universitari Vall dHebron*
+      - Hospital Universitario Vall dHebron*
+      - Hospital Vall dHebron*
+      - H. Univ. Vall d'Hebron*
+      - H. Univ. Vall dHebron*
+      - Hospital Uniersitario Vall d'Hebron*
+      - Hospital Val d'Hebron*
+      - Val D'Hebron University Hospital*
+      - Ciutat Sanitaria i Universitaria de la Vall d'Hebron*
+      - Ciutat Sanitari de Vall d'Hebron*
       - Hospital Universitari Vall D Hebron*
       - Hospital Universitario Vall d'Hebron*
       - Hospital Vall d'Hebron*
@@ -781,6 +810,7 @@ institutions:
     city: Milan
     ror: 05dwj7825
     spellings:
+      - IRCCS Istituto Nazionale Dei Tumori*
       - Fondazione IRCCS Istituto Nazionale Dei Tumori*
       - Istituto Nazionale dei Tumori*
   - name: Istituto Europeo di Oncologia (IEO)
@@ -812,6 +842,9 @@ institutions:
     city: Rome
     ror: 04j6jb515
     spellings:
+      - IRCCS- Regina Elena*
+      - Istituto Regina Elena*
+      - Regina Elena*
       - I.F.O. Istituti Fisioterapici Ospitalieri*
       - Istituti Fisioterapici Ospitalieri*
       - Istituto Nazionale Tumori Regina Elena*
@@ -860,6 +893,8 @@ institutions:
     city: Amsterdam
     ror: 05grdyy37
     spellings:
+      - Academisch Medisch Centrum*
+      - Academic Medical Cent*
       - Amsterdam UMC*
       - Vrije Universiteit Medisch Centrum*
       - VU Medical Center*
@@ -906,6 +941,7 @@ institutions:
     city_spellings: [Solna, Huddinge]
     ror: "00m8d6786"
     spellings:
+      - Karolinska Sjukhuset*
       - Karolinska University Hospital*
       - Karolinska Institute/ Karolinska University Hospital*
       - Karolinska Institutet/Karolinska University Hospital*
@@ -981,6 +1017,10 @@ institutions:
     city: Leuven
     ror: "0424bsv16"
     spellings:
+      - U.Z. Gasthuisberg*
+      - UZ Gasthuisberg*
+      - U.Z. Leuven*
+      - Universitair Ziekenhuis Gasthuisberg*
       - Universitair Ziekenhuis Leuven*
       - Universitaire Ziekenhuizen Leuven*
       - University Hospitals Leuven*
@@ -1048,3 +1088,504 @@ institutions:
     spellings:
       - Gangnam Severance Hospital*
       - Kangnam Severance Hospital*
+  # ---------------- Split rows found in live searches, December 2026 ----------------
+  - name: ASST Papa Giovanni XXIII
+    country: Italy
+    city: Bergamo
+    ror: "01savtv33"
+    spellings:
+      - ASST Papa Giovanni XXIII*
+      - Azienda Socio Sanitaria Territoriale Papa Giovanni XXIII*
+  - name: AORN Antonio Cardarelli
+    country: Italy
+    city: Naples
+    ror: "003hhqx84"
+    spellings:
+      - Azienda Ospedaliera A. Cardarelli*
+      - Azienda Ospedaliera Di Rilievo Nazionale Antonio Cardarelli*
+      - AORN Antonio Cardarelli*
+      - Ospedale Cardarelli*
+  - name: IRCCS Azienda Ospedaliero-Universitaria di Bologna
+    country: Italy
+    city: Bologna
+    ror: "00t4vnv68"
+    spellings:
+      - IRCCS Azienda Ospedaliero-Universitaria di Bologna*
+      - Policlinico S. Orsola*
+      - Policlinico Sant'Orsola*
+      - Azienda Ospedaliera Policlinico S. Orsola Malpighi*
+      - Azienda Ospedaliero-Universitaria Di Bologna IRCCS*
+      - IRCCS Azienda Ospedaliero-Universitaria di Bologna*
+      - Azienda Ospedaliero-Universitaria S.Orsola-Malpighi*
+  - name: Spedali Civili di Brescia
+    country: Italy
+    city: Brescia
+    ror: "015rhss58"
+    spellings:
+      - Az. Osp. Spedali Civili*
+      - Azienda Socio Sanitaria Territoriale Degli Spedali Civili*
+      - ASST Spedali Civili*
+      - ASST degli Spedali Civili*
+  - name: Centro di Riferimento Oncologico di Aviano
+    country: Italy
+    city: Aviano
+    ror: "03ks1vk59"
+    spellings:
+      - Centro Di Riferimento Oncologico*
+      - IRCCS Centro Di Riferimento Oncologico*
+  - name: IRCCS Ospedale Policlinico San Martino
+    country: Italy
+    city: Genoa
+    ror: "04d7es448"
+    spellings:
+      - IRCCS Ospedale Policlinico San Martino*
+      - Ospedale Policlinico San Martino*
+      - I.R.C.C.S. A.O.U San Martino*
+      - IST San Martino*
+  - name: Istituto Clinico Humanitas
+    country: Italy
+    city: Rozzano
+    ror: "05d538656"
+    spellings:
+      - Istituto Clinico Humanitas*
+      - Humanitas Research Hospital*
+      - IRCCS Humanitas Research Hospital*
+      - Humanitas Mirasole*
+  - name: Istituto Oncologico Veneto
+    country: Italy
+    city: Padova
+    ror: "01xcjmy57"
+    spellings:
+      - Istituto Oncologico Veneto*
+      - IOV - Istituto Oncologico Veneto*
+      - Veneto Institute of Oncology*
+  - name: IRST Dino Amadori
+    country: Italy
+    city: Meldola
+    ror: "013wkc921"
+    spellings:
+      - Istituto Romagnolo Per Lo Studio*
+      - IRCCS - Istituto Romagnolo*
+      - IRCCS Istituto Romagnolo*
+      - IRST Istituto Scientifico Romagnolo*
+      - Istituto Scientifico Romagnolo*
+  - name: Ospedale San Gerardo
+    country: Italy
+    city: Monza
+    ror: "01xf83457"
+    spellings:
+      - Ospedale San Gerardo*
+      - Azienda Socio Sanitaria Territoriale di Monza*
+      - ASST Monza*
+  - name: Centro Oncológico de Galicia
+    country: Spain
+    city: A Coruña
+    ror: "00swmft88"
+    spellings:
+      - Centro Oncologico de Galicia*
+      - Centro Oncologico Gallego*
+      - Fundacion Centro Oncologico Regional De Galicia*
+  - name: Clínica Universidad de Navarra
+    country: Spain
+    city: Pamplona
+    ror: "03phm3r45"
+    spellings:
+      - Clinica Universidad de Navarra*
+      - Clinica Universitaria de Navarra*
+  - name: Hospital Universitario de Navarra
+    country: Spain
+    city: Pamplona
+    ror: "011787436"
+    spellings:
+      - Hospital Universitario De Navarra*
+      - Complejo Hospitalario de Navarra*
+      - Hospital de Navarra*
+  - name: Complejo Hospitalario de Jaén
+    country: Spain
+    city: Jaén
+    ror: "02ecxgj38"
+    spellings:
+      - Complejo Hospitalario de Jaen*
+  - name: Hospital Clínico San Carlos
+    country: Spain
+    city: Madrid
+    ror: "04d0ybj29"
+    spellings:
+      - Hospital Clinico San Carlos*
+      - Hospital Clinico Universitario San Carlos*
+      - Hospital Universitario Clinico San Carlos*
+  - name: Hospital Universitario HM Sanchinarro
+    country: Spain
+    city: Madrid
+    ror: "04jep6391"
+    spellings:
+      - Hospital Universitario HM Sanchinarro*
+      - Hospital HM Sanchinarro*
+      - HM Sanchinarro*
+      - Hospital Madrid Norte Sanchinarro*
+  - name: Hospital Universitari Arnau de Vilanova
+    country: Spain
+    city: Lleida
+    ror: "01p3tpn79"
+    spellings:
+      - Hospital Universitari Arnau De Vilanova*
+      - Hospital Universitario Arnau De Vilanova*
+      - Hospital Arnau De Vilanova*
+  - name: Hospital Universitario Basurto
+    country: Spain
+    city: Bilbao
+    ror: "00j4pze04"
+    spellings:
+      - Hospital Universitario Basurto*
+      - Hospital de Basurto*
+      - OSI Bilbao-Basurto*
+  - name: Hospital Universitario Miguel Servet
+    country: Spain
+    city: Zaragoza
+    ror: "01r13mt55"
+    spellings:
+      - Hospital Universitario Miguel Servet*
+      - Hospital Miguel Servet*
+      - Hospital Unviersitario Miguel Servet*
+  - name: Hospital Universitario Quirónsalud Madrid
+    country: Spain
+    city: Pozuelo de Alarcón
+    ror: "018q88z15"
+    spellings:
+      - Hospital Universitario Quironsalud Madrid*
+      - Hospital Quiron de Madrid*
+      - Hospital Universitario Quiron Madrid*
+  - name: Parc Taulí Hospital Universitari
+    country: Spain
+    city: Sabadell
+    ror: "02pg81z63"
+    spellings:
+      - Parc Tauli*
+      - Corporacion Sanitaria Parc Tauli*
+      - Hospital Parc Tauli*
+      - Hospital Universitari Parc Tauli*
+      - Hospital de Sabadell*
+  - name: IPO Porto
+    country: Portugal
+    city: Porto
+    ror: "027ras364"
+    spellings:
+      - Instituto Portugues De Oncologia Do Porto*
+      - IPO Porto*
+  - name: Catharina Ziekenhuis
+    country: Netherlands
+    city: Eindhoven
+    ror: "01qavk531"
+    spellings:
+      - Catharina Ziekenhuis*
+      - Catharina Hospital*
+      - NL-Eindhoven-CATHARINA*
+  - name: Isala
+    country: Netherlands
+    city: Zwolle
+    ror: "046a2wj10"
+    spellings:
+      - Isala*
+      - NL-Zwolle-ISALA*
+  - name: St. Antonius Ziekenhuis
+    country: Netherlands
+    city: Nieuwegein
+    ror: "01jvpb595"
+    spellings:
+      - St. Antonius Ziekenhuis*
+      - Sint Antonius Ziekenhuis*
+      - St. Antonius Hospital*
+      - NL-Nieuwegein-ANTONIUS*
+  - name: Prinses Máxima Centrum
+    country: Netherlands
+    city: Utrecht
+    ror: "02aj7yc53"
+    spellings:
+      - Prinses Maxima Centrum*
+      - Princess Maxima Cent*
+  - name: CHU UCL Namur, site Godinne
+    country: Belgium
+    city: Yvoir
+    ror: "00ntbvq76"
+    spellings:
+      - CHU UCL Namur*
+      - UCL Mont-Godinne*
+      - CHU Mont-Godinne*
+      - CHU Dinant Godinne*
+      - Centre Hospitalier Universitaire Dinant Godinne*
+      - Centre Hospitalier Universitaire Universite Catholique de Louvain - Site Godinne*
+  - name: Cliniques Universitaires Saint-Luc
+    country: Belgium
+    city: Brussels
+    ror: "03s4khd80"
+    spellings:
+      - Cliniques Universitaires Saint-Luc*
+      - Cliniques Universitaires Ucl Saint-Luc*
+      - Cliniques Universtaire Saint Luc*
+  - name: CHU de Liège
+    country: Belgium
+    city: Liège
+    ror: "044s61914"
+    spellings:
+      - CHU de Liege*
+      - Centre Hospitalier Universitaire de Liege*
+  - name: University College London Hospitals
+    country: United Kingdom
+    city: London
+    ror: "042fqyp44"
+    spellings:
+      - University College London Hospital*
+      - University College Hospital*
+  - name: The Clatterbridge Cancer Centre
+    country: United Kingdom
+    city: Liverpool
+    ror: "05gcq4j10"
+    spellings:
+      - Clatterbridge Cancer Centre*
+      - The Clatterbridge Cancer Centre*
+  - name: National Research Institute of Oncology, Warsaw
+    country: Poland
+    city: Warsaw
+    ror: "04qcjsm24"
+    spellings:
+      - Narodowy Instytut Onkologii*
+      - Centrum Onkologii Institut im. Marii*
+      - Centrum Onkologii Instytut im. Marii*
+      - Maria Sklodowska-Curie National Research Institute of Oncology*
+      - Maria Sklodowska-Curie Memorial Cancer Cent*
+  - name: National Research Institute of Oncology, Gliwice
+    country: Poland
+    city: Gliwice
+    spellings:
+      - Narodowy Instytut Onkologii*
+      - Centrum Onkologii Institut im. Marii*
+      - Centrum Onkologii Instytut im. Marii*
+      - Maria Sklodowska-Curie National Research Institute of Oncology*
+      - Maria Sklodowska-Curie Memorial Cancer Cent*
+  - name: Institute of Hematology and Transfusion Medicine
+    country: Poland
+    city: Warsaw
+    ror: "00csw7971"
+    spellings:
+      - Instytut Hematologii i Transfuzjologii*
+      - Institute of Hematology and Transfusion Medicine*
+  - name: Centrum Onkologii Ziemi Lubelskiej
+    country: Poland
+    city: Lublin
+    ror: "03a02sz29"
+    spellings:
+      - Centrum Onkologii Ziemi Lubelskiej*
+  - name: Świętokrzyskie Centrum Onkologii
+    country: Poland
+    city: Kielce
+    spellings:
+      - Swietokrzyskie Centrum Onkologii*
+  - name: Szpitale Pomorskie
+    country: Poland
+    city: Gdynia
+    spellings:
+      - Szpitale Pomorskie*
+  - name: Uniwersytecki Szpital Kliniczny im. Jana Mikulicza-Radeckiego
+    country: Poland
+    city: Wroclaw
+    spellings:
+      - Uniwersytecki Szpital Kliniczny*
+  - name: Uniwersyteckie Centrum Kliniczne
+    country: Poland
+    city: Gdansk
+    ror: "02kyzv273"
+    spellings:
+      - Uniwersyteckie Centrum Kliniczne*
+      - University Clinical Cent*
+  - name: Copernicus Memorial Hospital
+    country: Poland
+    city: Lodz
+    ror: "01m32d953"
+    spellings:
+      - Wojewodzkie Wielospecjalistyczne Centrum Onkologii*
+      - Wielospecjalistyczne Centrum Onkologii*
+      - Copernicus Memorial Hospital*
+  - name: Małopolskie Centrum Medyczne
+    country: Poland
+    city: Krakow
+    spellings:
+      - Malopolskie Centrum Medyczne*
+  - name: Vejle Sygehus
+    country: Denmark
+    city: Vejle
+    ror: "00e8ar137"
+    spellings:
+      - Vejle Sygehus*
+      - Vejle Hospital*
+      - Sygehus Lillebaelt*
+  - name: Institut Curie
+    country: France
+    city: Paris
+    ror: "04t0gwh46"
+    spellings:
+      - Institut Curie*
+      - Paris - Curie*
+      - INS Curie*
+  - name: Hôpital Ambroise-Paré
+    country: France
+    city: Boulogne-Billancourt
+    ror: "03j6rvb05"
+    spellings:
+      - Hopital Ambroise Pare*
+      - Boulogne - Ambroise Pare*
+  - name: Hôpital d'Instruction des Armées Bégin
+    country: France
+    city: Saint-Mandé
+    ror: "035x96431"
+    spellings:
+      - Hopital d'Instruction des Armees Begin*
+      - HIA Begin*
+  - name: Hôpital d'Instruction des Armées Sainte-Anne
+    country: France
+    city: Toulon
+    ror: "04wpkfc35"
+    spellings:
+      - Hopital d'instruction des armees sainte anne*
+      - HIA Sainte Anne*
+  - name: CHI Toulon - La Seyne-sur-Mer
+    country: France
+    city: Toulon
+    ror: "04wqvjr21"
+    spellings:
+      - Centre Hospitalier Intercommunal Toulon*
+      - Hopital Sainte Musse*
+  - name: Centre Hospitalier du Pays d'Aix
+    country: France
+    city: Aix-en-Provence
+    ror: "01txxxh71"
+    spellings:
+      - Centre Hospitalier Du Pays D Aix*
+      - CH du Pays d'Aix*
+  - name: Centre de Cancérologie du Grand Montpellier
+    country: France
+    city: Montpellier
+    spellings:
+      - Centre De Cancerologue Du Grand Montpellier*
+      - Centre De Cancerologie Du Grand Montpellier*
+  - name: CHD Vendée
+    country: France
+    city: La Roche-sur-Yon
+    ror: "05epqd940"
+    spellings:
+      - Centre Hospitalier Departemental Vendee*
+      - CHD Vendee*
+      - Centre Hospitalier Les Oudairies*
+  - name: CH de Cornouaille
+    country: France
+    city: Quimper
+    ror: "02pcvrc50"
+    spellings:
+      - Centre Hospitalier Intercommunal De Cornouaille*
+      - Centre Hospitalier de Cornouaille*
+      - CH Cornouaille*
+      - CHIC Quimper*
+  - name: CHU Grenoble Alpes
+    country: France
+    city: Grenoble
+    ror: "041rhpw39"
+    spellings:
+      - Centre Hospitalier Universitaire Grenoble*
+      - Centre Hospitalier Universitaire de Grenoble*
+      - CHU Grenoble*
+      - CHU de Grenoble*
+      - CHRU Grenoble*
+  - name: CHU de Brest
+    country: France
+    city: Brest
+    ror: "03evbwn87"
+    spellings:
+      - Centre Hospitalier Regional Et Universitaire De Brest*
+      - CHU de Brest*
+      - CHRU de Brest*
+      - Centre Hospitalier du Morvan*
+      - Hopital Morvan*
+  - name: CHRU de Tours
+    country: France
+    city: Tours
+    ror: "00jpq0w62"
+    spellings:
+      - Centre Hospitalier Regional Universitaire De Tours*
+      - CHRU de Tours*
+      - CHU de Tours*
+  - name: Institut Sainte-Catherine
+    country: France
+    city: Avignon
+    ror: "04q9mdf26"
+    spellings:
+      - Institut Sainte Catherine*
+      - Sainte Catherine Institut Du Cancer*
+  - name: Hôpitaux Universitaires de Genève
+    country: Switzerland
+    city: Geneva
+    ror: "01m1pv723"
+    spellings:
+      - Hopitaux Universitaires de Geneve*
+      - Geneva University Hospitals*
+  - name: Krankenhaus Martha-Maria Halle-Dölau
+    country: Germany
+    city: Halle
+    spellings:
+      - Krankenhaus Martha-Maria Halle*
+      - Martha-Maria Krankenhaus Halle*
+      - Städtisches Krankenhaus Martha-Maria Halle*
+  - name: Lungenfachklinik Immenhausen
+    country: Germany
+    city: Immenhausen
+    spellings:
+      - Lungenfachklinik Immenhausen*
+      - LKI Lungenfachklinik Immenhausen*
+  - name: Helios Klinikum Emil von Behring
+    country: Germany
+    city: Berlin
+    ror: "00td6v066"
+    spellings:
+      - Helios Klinikum Emil von Behring*
+  - name: Krankenhaus Bethanien Moers
+    country: Germany
+    city: Moers
+    ror: "04v5da817"
+    spellings:
+      - Bethanien Krankenhaus*
+      - Krankenhaus Bethanien*
+      - Stiftung Krankenhaus Bethanien*
+  - name: Klinik Floridsdorf
+    country: Austria
+    city: Vienna
+    spellings:
+      - Klinik Floridsdorf*
+      - Krankenhaus Nord*
+  - name: Ordensklinikum Linz Elisabethinen
+    country: Austria
+    city: Linz
+    ror: "02pes1a77"
+    spellings:
+      - Ordensklinikum Linz GmbH Elisabethinen*
+      - Ordensklinikum Linz Elisabethinen*
+      - Krankenhaus der Elisabethinen*
+  - name: Institut Català d'Oncologia, L'Hospitalet
+    country: Spain
+    city: L'Hospitalet de Llobregat
+    ror: "01j1eb875"
+    spellings:
+      - Institut Catala D'oncologia*
+      - ICO L'Hospitalet*
+      - ICO Hospitalet*
+  - name: Institut Català d'Oncologia, Badalona
+    country: Spain
+    city: Badalona
+    spellings:
+      - Institut Catala D'oncologia*
+      - ICO Badalona*
+  - name: Institut de Cancérologie de l'Ouest, Saint-Herblain (René Gauducheau)
+    country: France
+    city: Saint-Herblain
+    spellings:
+      - Institut De Cancerologie De L Ouest*
+      - Institut de Cancerologie de l'Ouest*
+      - ICO - Site Rene Gauducheau*
+      - Centre Rene Gauducheau*

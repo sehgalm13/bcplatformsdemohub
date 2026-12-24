@@ -1081,6 +1081,8 @@ const cityNorm = (c: string) => {
 const COUNTRY_ALIASES: Record<string, string> = { tuerkiye: "turkey", "turkey tuerkiye": "turkey", "czech republic": "czechia", "korea republic of": "south korea" };
 /** A city's key with its usual English spelling ("München" and "Munich" alike). */
 export const cityKeyOf = cityNorm;
+/** The local spellings of a city ("Munich": "muenchen"), as `CITY_ALIASES` knows them. */
+export const citySpellings = (city: string): string[] => Object.entries(CITY_ALIASES).flatMap(([local, en]) => (en === cityNorm(city) ? [local] : []));
 const countryNorm = (c: string) => {
   const k = normaliseName(c);
   return COUNTRY_ALIASES[k] ?? k;
