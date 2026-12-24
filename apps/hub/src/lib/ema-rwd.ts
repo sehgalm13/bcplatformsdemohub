@@ -19,6 +19,7 @@ import {
   type RwdQuery,
   type RwdRow,
 } from "./rwd-model";
+import { shared } from "./shared";
 
 /**
  * The HMA-EMA Catalogue of real-world data sources (catalogues.ema.europa.eu, European Medicines
@@ -53,11 +54,14 @@ export interface RwdFetch {
   fixture: boolean;
 }
 
-let state: EmaState | null = null;
-let matching: Promise<void> | null = null;
+/** Kept once per server (see shared.ts). */
+const mem = shared("ema-rwd", () => ({
+  state: null as EmaState | null,
+  matching: null as Promise<void> | null,
+}));
 
 async function loadState(): Promise<EmaState> {
-  if (state) return state;
+  if (mem.state) return mem.state;
   const row = await db.registrySnapshot.findUnique({ where: { source: SOURCE } });
   const raw = row ? (await readJsonGz<Partial<EmaState>>(row.data)) : {};
   // A copy from before uploads only (read page by page) does not count: results come from an uploaded export.
@@ -66,12 +70,12 @@ async function loadState(): Promise<EmaState> {
   const s: EmaState = raw.importedAt
     ? { sources, institutions: raw.institutions ?? {}, importedAt: raw.importedAt, imported: raw.imported, rorRules: raw.rorRules }
     : { sources: {}, institutions: raw.institutions ?? {}, rorRules: raw.rorRules };
-  state = s;
+  mem.state = s;
   if (retryNoMatches(s, Object.values(s.institutions)))
-    matching ??= matchHolders()
+    mem.matching ??= matchHolders()
       .catch((e) => console.error("EMA catalogue: ROR matching stopped:", e))
       .finally(() => {
-        matching = null;
+        mem.matching = null;
       });
   return s;
 }
@@ -127,12 +131,12 @@ export async function importEmaExport(buf: Buffer): Promise<{ loaded: number; ad
     rorRules: ROR_RULES,
   };
   const added = sources.filter((x) => !prev.sources[x.id]).length;
-  state = next;
+  mem.state = next;
   await saveState(next);
-  matching ??= matchHolders()
+  mem.matching ??= matchHolders()
     .catch((e) => console.error("EMA catalogue: ROR matching stopped:", e))
     .finally(() => {
-      matching = null;
+      mem.matching = null;
     });
   return { loaded: sources.length, added, problems };
 }

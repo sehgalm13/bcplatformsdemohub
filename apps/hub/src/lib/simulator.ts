@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { DuckDBInstance } from "@duckdb/node-api";
 import { biomarkerResult, col, duckdbPath, findRepoRoot, loadSyntheticConfig } from "@demo-hub/content";
 import { kaplanMeier } from "./km";
+import { shared } from "./shared";
 import {
   SIMULATOR_LABEL,
   SMALL_CELL,
@@ -23,13 +24,13 @@ export class SimulatorError extends Error {
 const SURVIVAL_MIN_GROUP = 20;
 const SURVIVAL_MAX_GROUPS = 3;
 
-let instance: Promise<DuckDBInstance> | null = null;
+const duck = shared("simulator.duckdb", () => ({ instance: null as Promise<DuckDBInstance> | null }));
 function getDb(path: string) {
-  instance ??= DuckDBInstance.create(path, { access_mode: "READ_ONLY", threads: "2", memory_limit: "192MB" });
-  return instance;
+  duck.instance ??= DuckDBInstance.create(path, { access_mode: "READ_ONLY", threads: "2", memory_limit: "192MB" });
+  return duck.instance;
 }
 
-const cache = new Map<string, SimulatorResult>();
+const cache = shared("simulator.cache", () => new Map<string, SimulatorResult>());
 
 /** Read-only query against the synthetic extract, for fixed SQL written in this codebase only. */
 export async function querySynthetic(sql: string): Promise<Record<string, unknown>[]> {

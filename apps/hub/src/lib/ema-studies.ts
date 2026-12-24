@@ -21,6 +21,7 @@ import {
 } from "./ema-studies-model";
 import type { RorMatch } from "./site-intel-model";
 import { uploadDate } from "./ema-rwd";
+import { shared } from "./shared";
 
 /**
  * Studies from the HMA-EMA Catalogue of real-world data studies, from uploads only (like the data
@@ -47,14 +48,17 @@ export interface StudyFetch {
   fixture: boolean;
 }
 
-let state: StudyState | null = null;
-let matching: Promise<void> | null = null;
+/** Kept once per server (see shared.ts). */
+const mem = shared("ema-studies", () => ({
+  state: null as StudyState | null,
+  matching: null as Promise<void> | null,
+}));
 
 async function loadState(): Promise<StudyState> {
-  if (state) return state;
+  if (mem.state) return mem.state;
   const row = await db.registrySnapshot.findUnique({ where: { source: SOURCE } });
-  state = row ? (await readJsonGz<StudyState>(row.data)) : { studies: [], ror: {} };
-  return state;
+  mem.state = row ? (await readJsonGz<StudyState>(row.data)) : { studies: [], ror: {} };
+  return mem.state;
 }
 
 async function save(s: StudyState) {
@@ -98,12 +102,12 @@ export async function importEmaStudies(text: string): Promise<{ loaded: number; 
   for (const i of studyInstitutions(studies)) if (prev.ror[i.key] !== undefined) ror[i.key] = prev.ror[i.key];
   const before = new Set(prev.studies.map((x) => x.id));
   const next: StudyState = { studies, ror, importedAt: new Date().toISOString() };
-  state = next;
+  mem.state = next;
   await save(next);
-  matching ??= matchInstitutions(next)
+  mem.matching ??= matchInstitutions(next)
     .catch((e) => console.error("EMA studies: ROR matching stopped:", e))
     .finally(() => {
-      matching = null;
+      mem.matching = null;
     });
   return { loaded: studies.length, added: studies.filter((x) => !before.has(x.id)).length, problems };
 }

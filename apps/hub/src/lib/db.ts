@@ -7,4 +7,5 @@ export const db =
   globalForPrisma.prisma ??
   new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db;
+// Kept in production too: pages and route handlers are bundled apart and would each open their own client.
+globalForPrisma.prisma = db;

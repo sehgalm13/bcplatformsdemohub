@@ -8,6 +8,7 @@ import { withRor, type RorInfo } from "./ror";
 import { withWikidata, type WikidataInfo } from "./wikidata";
 import { loadSiteAliases, loadSiteTopics } from "@demo-hub/content";
 import { aggregateSites, aliasIndex, type AliasLookup, SiteQueryError, topicMatcher, type TopicDef, COUNTRY_GROUPS, fromCtgov, mergeStudies, type RegStudy, type Registry, type SiteQuery, type SiteResult } from "./site-intel-model";
+import { shared } from "./shared";
 
 /** EU and EEA countries: the only ones CTIS covers. */
 const EEA = new Set(COUNTRY_GROUPS[0].countries);
@@ -147,11 +148,14 @@ export async function runSiteStudies(q: SiteQuery): Promise<{ fetched: Registrie
   return { fetched, result, recentFrom };
 }
 
-let aliasCache: { at: number; lookup: AliasLookup } | null = null;
+/** Kept once per server (see shared.ts). */
+const mem = shared("site-intel", () => ({
+  aliasCache: null as { at: number; lookup: AliasLookup } | null,
+}));
 /** The alias list (content/sites/aliases.yaml), read again at most once a minute so edits show without a restart in development. */
 export function siteAliases(): AliasLookup {
-  if (!aliasCache || Date.now() - aliasCache.at > 60_000) aliasCache = { at: Date.now(), lookup: aliasIndex(loadSiteAliases(undefined, process.env.SITE_ALIASES_FILE || undefined).institutions) };
-  return aliasCache.lookup;
+  if (!mem.aliasCache || Date.now() - mem.aliasCache.at > 60_000) mem.aliasCache = { at: Date.now(), lookup: aliasIndex(loadSiteAliases(undefined, process.env.SITE_ALIASES_FILE || undefined).institutions) };
+  return mem.aliasCache.lookup;
 }
 
 /** Every topic from content/sites/topics.yaml, with its group. */

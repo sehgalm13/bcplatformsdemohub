@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { loadSiteEpidemiology } from "@demo-hub/content";
 import { foldText, type EpiSource, type GhoRow, type JsonStat, type OrphaRecord } from "./epi-model";
 import { RETRY_SMALL_MS } from "./snapshot-io";
+import { shared } from "./shared";
 
 /**
  * Asking the public sources of the disease epidemiology and published studies modes: answers kept in memory for
@@ -23,10 +24,10 @@ export const epiFile = () => loadSiteEpidemiology(undefined, process.env.SITE_EP
 
 // ---------- fetching ----------
 
-const cache = new Map<string, { at: number; data: unknown }>();
+const cache = shared("epi-fetch.cache", () => new Map<string, { at: number; data: unknown }>());
 /** PubMed and PubMed Central (the published studies mode) share the cache and the failure rules; each fails apart, so the abstracts stay when the full articles cannot be read. */
 export type Asked = EpiSource | "pubmed" | "pmc";
-const failed = new Map<Asked, { at: number; message: string; wait: number }>();
+const failed = shared("epi-fetch.failed", () => new Map<Asked, { at: number; message: string; wait: number }>());
 /** After a server error a source is asked again sooner than after a timeout (which would slow every page). */
 const RETRY_SERVER_ERROR_MS = 5 * 60 * 1000;
 /** PubMed counts requests per internet address, which other users of the host share: a refusal passes quickly. */

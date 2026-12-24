@@ -1,4 +1,5 @@
 import "server-only";
+import { shared } from "./shared";
 
 /**
  * NCBI's E-utilities (PubMed, PubMed Central, the MeSH dictionary; eutils.ncbi.nlm.nih.gov, no key needed), shared by
@@ -7,11 +8,11 @@ import "server-only";
 export const EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils";
 
 // Without a key NCBI allows three requests a second: ours leave one after the other, 400 ms apart.
-let turn: Promise<unknown> = Promise.resolve();
+const queue = shared("ncbi", () => ({ turn: Promise.resolve() as Promise<unknown> }));
 export function inTurn<T>(ask: () => Promise<T>): Promise<T> {
-  const mine = turn.then(ask, ask);
+  const mine = queue.turn.then(ask, ask);
   const rest = () => new Promise((r) => setTimeout(r, 400));
-  turn = mine.then(rest, rest);
+  queue.turn = mine.then(rest, rest);
   return mine;
 }
 

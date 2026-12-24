@@ -1,6 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { ctisRowMatches, fromCtis, type CtisSearchRow, type CtisTrial, type RegStudy, type SiteQuery } from "./site-intel-model";
+import { KEEP_WEIGHT, shared, trimCache } from "./shared";
 
 /**
  * EU Clinical Trials Information System (CTIS) reader for Site Intelligence. It uses the calls the
@@ -34,7 +35,7 @@ export interface CtisFetch {
 
 export class CtisError extends Error {}
 
-const cache = new Map<string, { at: number; value: CtisFetch }>();
+const cache = shared("ctis.cache", () => new Map<string, { at: number; value: CtisFetch }>());
 
 async function call(path: string, body?: unknown): Promise<unknown> {
   let res: Response;
@@ -103,11 +104,11 @@ export async function searchCtis(q: SiteQuery, opts: { refresh?: boolean } = {})
   const value = await finish(rows, q, async (id) => (await call(`/retrieve/${encodeURIComponent(id)}`)) as CtisTrial, false);
   if (value.failed > 0 && value.read === 0) throw new CtisError("CTIS trial records could not be read.");
   cache.set(key, { at: Date.now(), value });
-  if (cache.size > 50) cache.delete(cache.keys().next().value!);
+  trimCache(cache, (c) => c.value.studies.reduce((n, s) => n + 10 + s.sites.length, 0), KEEP_WEIGHT);
   return value;
 }
 
-const publicCache = new Map<string, { at: number; public: boolean }>();
+const publicCache = shared("ctis.publicCache", () => new Map<string, { at: number; public: boolean }>());
 const PUBLIC_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**

@@ -10,6 +10,7 @@ import { createInflateRaw } from "node:zlib";
 import { db } from "./db";
 import { pause, readJsonArrayGz, RETRY_AFTER_FAILURE_MS, RETRY_SMALL_MS, writeJsonArrayGz } from "./snapshot-io";
 import { compactDrks, drksMatches, fromDrks, JsonArraySplitter, placeDrksSites, unplacedSites, type DrksRaw, type DrksRecord, type RegStudy, type SiteQuery } from "./site-intel-model";
+import { shared } from "./shared";
 
 /**
  * DRKS (German Clinical Trials Register, drks.de, run by BfArM) for Site Intelligence. DRKS has no
@@ -43,12 +44,15 @@ export class DrksError extends Error {}
 /** No copy yet: the first download has started. */
 export class DrksLoading extends DrksError {}
 
-let snapshot: { at: Date; records: DrksRecord[] } | null = null;
-let refreshing: Promise<void> | null = null;
-let lastError: string | null = null;
-let failedAt = 0;
-/** One load from the database at a time (two searches arriving together share it). */
-let loading: Promise<{ at: Date; records: DrksRecord[] } | null> | null = null;
+/** Kept once per server (see shared.ts). */
+const mem = shared("drks", () => ({
+  snapshot: null as { at: Date; records: DrksRecord[] } | null,
+  refreshing: null as Promise<void> | null,
+  lastError: null as string | null,
+  failedAt: 0,
+  /** One load from the database at a time (two searches arriving together share it). */
+  loading: null as Promise<{ at: Date; records: DrksRecord[] } | null> | null,
+}));
 
 /** The stored copy (about 63 MB of JSON), parsed in slices so the server keeps answering meanwhile. */
 async function fromDatabase(): Promise<{ at: Date; records: DrksRecord[] } | null> {
@@ -126,9 +130,9 @@ async function refresh(): Promise<void> {
       update: { fetchedAt: at, records: records.length, data },
     });
     await pause();
-    snapshot = { at, records: placeDrksSites(records) };
-    lastError = null;
-    failedAt = 0;
+    mem.snapshot = { at, records: placeDrksSites(records) };
+    mem.lastError = null;
+    mem.failedAt = 0;
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -136,15 +140,15 @@ async function refresh(): Promise<void> {
 
 /** Refreshes in the background, never twice at once, and not again for six hours after a failure (each try downloads 90 MB). */
 function startRefresh() {
-  if (failedAt && Date.now() - failedAt < (snapshot ? RETRY_AFTER_FAILURE_MS : RETRY_SMALL_MS)) return;
-  refreshing ??= refresh()
+  if (mem.failedAt && Date.now() - mem.failedAt < (mem.snapshot ? RETRY_AFTER_FAILURE_MS : RETRY_SMALL_MS)) return;
+  mem.refreshing ??= refresh()
     .catch((e) => {
-      failedAt = Date.now();
-      lastError = e instanceof Error ? e.message : String(e);
-      console.error("DRKS download failed:", lastError);
+      mem.failedAt = Date.now();
+      mem.lastError = e instanceof Error ? e.message : String(e);
+      console.error("DRKS download failed:", mem.lastError);
     })
     .finally(() => {
-      refreshing = null;
+      mem.refreshing = null;
     });
 }
 
@@ -165,22 +169,22 @@ export async function searchDrks(q: SiteQuery, opts: { refresh?: boolean } = {})
     const records = placeDrksSites((data.drks ?? []).map(compactDrks).filter((r): r is DrksRecord => !!r));
     return finish(records, q, new Date(data.version?.dataTimestamp ?? "2026-01-01T00:00:00Z"), true);
   }
-  if (!snapshot) {
-    loading ??= fromDatabase().finally(() => {
-      loading = null;
+  if (!mem.snapshot) {
+    mem.loading ??= fromDatabase().finally(() => {
+      mem.loading = null;
     });
-    snapshot = (await loading) ?? snapshot;
+    mem.snapshot = (await mem.loading) ?? mem.snapshot;
   }
-  if (!snapshot) {
+  if (!mem.snapshot) {
     startRefresh();
     throw new DrksLoading(
-      lastError
-        ? `DRKS could not be read (${lastError}). It is tried again ${failedAt ? "in about half an hour" : "on the next search"}.`
+      mem.lastError
+        ? `DRKS could not be read (${mem.lastError}). It is tried again ${mem.failedAt ? "in about half an hour" : "on the next search"}.`
         : "DRKS is being read for the first time (its full export, about 90 MB); search again in a few minutes to include it.",
     );
   }
   // A day old, or asked to read again and older than an hour: refresh in the background and use this copy now.
-  const age = Date.now() - snapshot.at.getTime();
+  const age = Date.now() - mem.snapshot.at.getTime();
   if (age > REFRESH_MS || (opts.refresh && age > 60 * 60 * 1000)) startRefresh();
-  return finish(snapshot.records, q, snapshot.at, false);
+  return finish(mem.snapshot.records, q, mem.snapshot.at, false);
 }

@@ -6,6 +6,7 @@ import { readJsonGz, writeJsonGz, RETRY_AFTER_FAILURE_MS } from "./snapshot-io";
 import { rorCandidates, retryNoMatches, ROR_RULES } from "./ror";
 import { aliasRorForHolder } from "./rwd-model";
 import { acceptRorForCustodian, compactHdr, hdrByRor, hdrChoices, hdrHolders, hdrRows, type HdrDataset, type HdrInstitution, type HdrQuery, type HdrRaw, type HdrRow } from "./hdruk-model";
+import { shared } from "./shared";
 
 /**
  * The HDR UK Innovation Gateway (healthdatagateway.org, Health Data Research UK) in Site Intelligence's
@@ -46,10 +47,13 @@ export interface HdrFetch {
   fixture: boolean;
 }
 
-let state: HdrState | null = null;
-let refreshing: Promise<void> | null = null;
-let lastError: string | null = null;
-let failedAt = 0;
+/** Kept once per server (see shared.ts). */
+const mem = shared("hdruk", () => ({
+  state: null as HdrState | null,
+  refreshing: null as Promise<void> | null,
+  lastError: null as string | null,
+  failedAt: 0,
+}));
 
 async function fromDatabase(): Promise<HdrState | null> {
   const row = await db.registrySnapshot.findUnique({ where: { source: SOURCE } });
@@ -120,27 +124,27 @@ async function refresh() {
     await sleep(1000);
   }
   if (datasets.length < 500 || datasets.length < total * 0.9) throw new Error(`only ${datasets.length} of ${total} datasets were read; the previous copy is kept`);
-  const prev = state ?? (await fromDatabase());
+  const prev = mem.state ?? (await fromDatabase());
   const institutions = hdrHolders(datasets);
   for (const [id, inst] of Object.entries(institutions)) if (prev?.institutions[id]?.ror !== undefined) inst.ror = prev.institutions[id].ror;
   const next: HdrState = { rorRules: ROR_RULES, datasets, institutions, readAt: new Date().toISOString() };
-  state = next;
-  lastError = null;
+  mem.state = next;
+  mem.lastError = null;
   await save(next);
   await matchHolders(next);
 }
 
 /** In the background, never twice at once; after a failure, not again for a while (said on the page). */
 function startRefresh() {
-  if (failedAt && Date.now() - failedAt < RETRY_AFTER_FAILURE_MS) return;
-  refreshing ??= refresh()
+  if (mem.failedAt && Date.now() - mem.failedAt < RETRY_AFTER_FAILURE_MS) return;
+  mem.refreshing ??= refresh()
     .catch((e) => {
-      failedAt = Date.now();
-      lastError = e instanceof Error ? e.message : String(e);
-      console.error("HDR UK Gateway read failed:", lastError);
+      mem.failedAt = Date.now();
+      mem.lastError = e instanceof Error ? e.message : String(e);
+      console.error("HDR UK Gateway read failed:", mem.lastError);
     })
     .finally(() => {
-      refreshing = null;
+      mem.refreshing = null;
     });
 }
 
@@ -156,9 +160,9 @@ async function fixture(): Promise<HdrState | null> {
 async function current(start: boolean): Promise<{ s: HdrState | null; fixture: boolean }> {
   const fx = await fixture();
   if (fx) return { s: fx, fixture: true };
-  state ??= await fromDatabase();
-  if (start && (!state || Date.now() - new Date(state.readAt).getTime() > REFRESH_MS)) startRefresh();
-  return { s: state, fixture: false };
+  mem.state ??= await fromDatabase();
+  if (start && (!mem.state || Date.now() - new Date(mem.state.readAt).getTime() > REFRESH_MS)) startRefresh();
+  return { s: mem.state, fixture: false };
 }
 
 export async function searchHdr(q: HdrQuery): Promise<HdrFetch> {
@@ -169,8 +173,8 @@ export async function searchHdr(q: HdrQuery): Promise<HdrFetch> {
       choices: hdrChoices([]),
       read: 0,
       fixture,
-      loading: lastError
-        ? `The HDR UK Gateway could not be read (${lastError}). It is tried again on the next search.`
+      loading: mem.lastError
+        ? `The HDR UK Gateway could not be read (${mem.lastError}). It is tried again on the next search.`
         : "The HDR UK Gateway is being read for the first time (about 1,400 datasets, a minute or two); search again shortly.",
     };
   return { rows: hdrRows(s.datasets, s.institutions, q), choices: hdrChoices(s.datasets), read: s.datasets.length, readAt: s.readAt, fixture };

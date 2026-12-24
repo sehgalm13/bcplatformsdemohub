@@ -7,6 +7,7 @@ import { openalexGet } from "./openalex";
 import { addressNames, addressParts, countryName, inCityOf, INDEXED_READ, isUnitOnly, kindOf, meshFor, nameOptions, orgRows, PAPERS_READ, parsePapers, publicationsTerm, type MeshRecord, type NameOption, type Org, type OrgRow, type Paper, type PaperOrgs } from "./publications-model";
 import { pubmedSearchUrl, titleNames } from "./pubmed-model";
 import { countryCode, type SiteQuery } from "./site-intel-model";
+import { shared } from "./shared";
 
 /**
  * The publications of a registry search: study papers in PubMed that name the condition, and the organisations their
@@ -119,7 +120,7 @@ async function dictionary(names: string[], fx: Fixture | null): Promise<MeshReco
 
 // ---------- OpenAlex ----------
 
-const orgCache = new Map<string, { at: number; org: Org }>();
+const orgCache = shared("publications.orgCache", () => new Map<string, { at: number; org: Org }>());
 const short = (id: string) => id.replace("https://openalex.org/", "");
 const toOrg = (o: OaOrg): Org => ({
   id: short(o.id),
@@ -216,13 +217,17 @@ async function organisations(pmids: string[], countries: string[], complete: boo
 
 // ---------- the whole ----------
 
-const kept = new Map<string, { at: number; value: Promise<Publications> }>();
+const kept = shared("publications.kept", () => new Map<string, { at: number; value: Promise<Publications> }>());
 
 /** The publications for a registry search and the names ticked (none: the default ones). Asked again within 12 hours, the same answer. */
 export function runPublications(q: SiteQuery, ticked: string[] | null): Promise<Publications> {
   const key = JSON.stringify([q.condition.toLowerCase(), q.terms, [...q.countries].sort(), ticked && [...ticked].sort()]);
   const hit = kept.get(key);
-  if (hit && Date.now() - hit.at < KEEP_MS) return hit.value;
+  if (hit && Date.now() - hit.at < KEEP_MS)
+    // The page and its lists are bundled apart: a failure passed from one to the other gets this bundle's error class.
+    return hit.value.catch((e: unknown) => {
+      throw e instanceof PublicationsError ? e : new PublicationsError(e instanceof Error ? e.message : String(e));
+    });
   const value = read(q, ticked);
   if (!process.env.CTGOV_FIXTURE) {
     kept.set(key, { at: Date.now(), value });

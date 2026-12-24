@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { db } from "./db";
 import { hospitalIndex, type HospitalIndex, type HospitalRecord } from "./hospital-match-model";
 import { readJsonGz, writeJsonGz, RETRY_SMALL_MS } from "./snapshot-io";
+import { shared } from "./shared";
 
 /**
  * Every healthcare organisation in ROR (about 16,300; names, city, coordinates, parent; data CC0), so that
@@ -47,10 +48,13 @@ interface OpenAlexInstitution {
   associated_institutions?: { display_name: string; relationship: string }[] | null;
 }
 
-let list: HospitalList | null = null;
-let loading: Promise<void> | null = null;
-let refreshing: Promise<void> | null = null;
-let failedAt = 0;
+/** Kept once per server (see shared.ts). */
+const mem = shared("hospital-index", () => ({
+  list: null as HospitalList | null,
+  loading: null as Promise<void> | null,
+  refreshing: null as Promise<void> | null,
+  failedAt: 0,
+}));
 
 const asList = (s: Stored): HospitalList => ({ index: hospitalIndex(s.hospitals), hospitals: s.hospitals.length, ids: new Set(s.hospitals.map((h) => h.id)), readAt: s.readAt });
 
@@ -103,18 +107,18 @@ async function refresh() {
   const data = await writeJsonGz(stored);
   const at = new Date(stored.readAt);
   await db.registrySnapshot.upsert({ where: { source: SOURCE }, create: { source: SOURCE, fetchedAt: at, records: byId.size, data }, update: { fetchedAt: at, records: byId.size, data } });
-  list = asList(stored);
+  mem.list = asList(stored);
 }
 
 function startRefresh() {
-  if (refreshing || (failedAt && Date.now() - failedAt < RETRY_SMALL_MS)) return;
-  refreshing = refresh()
+  if (mem.refreshing || (mem.failedAt && Date.now() - mem.failedAt < RETRY_SMALL_MS)) return;
+  mem.refreshing = refresh()
     .catch((e) => {
-      failedAt = Date.now();
+      mem.failedAt = Date.now();
       console.error("ROR hospital list: read failed:", e instanceof Error ? e.message : e);
     })
     .finally(() => {
-      refreshing = null;
+      mem.refreshing = null;
     });
 }
 
@@ -124,18 +128,18 @@ export async function hospitalList(): Promise<HospitalList | null> {
     const data = JSON.parse(await readFile(process.env.CTGOV_FIXTURE, "utf8")) as { hospitals?: HospitalRecord[] };
     return asList({ readAt: "2026-12-01T06:00:00.000Z", hospitals: data.hospitals ?? [] });
   }
-  if (!list) {
-    loading ??= db.registrySnapshot
+  if (!mem.list) {
+    mem.loading ??= db.registrySnapshot
       .findUnique({ where: { source: SOURCE } })
       .then(async (row) => {
-        if (row && !list) list = asList(await readJsonGz<Stored>(row.data));
+        if (row && !mem.list) mem.list = asList(await readJsonGz<Stored>(row.data));
       })
       .catch((e) => console.error("ROR hospital list: the stored copy could not be read:", e instanceof Error ? e.message : e))
       .finally(() => {
-        loading = null;
+        mem.loading = null;
       });
-    await loading;
+    await mem.loading;
   }
-  if (!list || Date.now() - new Date(list.readAt).getTime() > REFRESH_MS) startRefresh();
-  return list;
+  if (!mem.list || Date.now() - new Date(mem.list.readAt).getTime() > REFRESH_MS) startRefresh();
+  return mem.list;
 }

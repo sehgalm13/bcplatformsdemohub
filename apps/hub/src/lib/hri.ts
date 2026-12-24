@@ -7,6 +7,7 @@ import { rorById, rorCandidates, retryNoMatches, ROR_RULES } from "./ror";
 import { aliasRorForHolder } from "./rwd-model";
 import { acceptRorForHriHolder, compactHri, hriAccessChoices, hriByRor, hriHolders, hriRows, type HriDataset, type HriQuery, type HriRaw, type HriRow } from "./hri-model";
 import type { RorMatch } from "./site-intel-model";
+import { shared } from "./shared";
 
 /**
  * The Health-RI national health data catalogue of the Netherlands (catalogus.healthdata.nl) in Site
@@ -42,10 +43,13 @@ export interface HriFetch {
   fixture: boolean;
 }
 
-let state: HriState | null = null;
-let refreshing: Promise<void> | null = null;
-let lastError: string | null = null;
-let failedAt = 0;
+/** Kept once per server (see shared.ts). */
+const mem = shared("hri", () => ({
+  state: null as HriState | null,
+  refreshing: null as Promise<void> | null,
+  lastError: null as string | null,
+  failedAt: 0,
+}));
 
 async function fromDatabase(): Promise<HriState | null> {
   const row = await db.registrySnapshot.findUnique({ where: { source: SOURCE } });
@@ -121,29 +125,29 @@ async function refresh() {
   }
   const datasets = raw.map(compactHri).filter((d): d is HriDataset => !!d);
   if (datasets.length < 300 || datasets.length < count * 0.9) throw new Error(`only ${datasets.length} of ${count} datasets were read; the previous copy is kept`);
-  const prev = state ?? (await fromDatabase());
+  const prev = mem.state ?? (await fromDatabase());
   const ror: Record<string, RorMatch | null> = {};
   for (const h of hriHolders(datasets)) if (prev?.ror[h.id] !== undefined) ror[h.id] = prev.ror[h.id];
   const next: HriState = { rorRules: ROR_RULES, datasets, ror, readAt: new Date().toISOString() };
-  state = next;
-  lastError = null;
+  mem.state = next;
+  mem.lastError = null;
   await save(next);
   void matchHolders(next).catch((e) => console.error("Health-RI: ROR matching stopped:", e));
 }
 
 /** In the background, never twice at once; after a failure, not again for a while (said on the page). */
 function startRefresh(): Promise<void> {
-  if (failedAt && Date.now() - failedAt < RETRY_SMALL_MS) return refreshing ?? Promise.resolve();
-  refreshing ??= refresh()
+  if (mem.failedAt && Date.now() - mem.failedAt < RETRY_SMALL_MS) return mem.refreshing ?? Promise.resolve();
+  mem.refreshing ??= refresh()
     .catch((e) => {
-      failedAt = Date.now();
-      lastError = e instanceof Error ? e.message : String(e);
-      console.error("Health-RI read failed:", lastError);
+      mem.failedAt = Date.now();
+      mem.lastError = e instanceof Error ? e.message : String(e);
+      console.error("Health-RI read failed:", mem.lastError);
     })
     .finally(() => {
-      refreshing = null;
+      mem.refreshing = null;
     });
-  return refreshing;
+  return mem.refreshing;
 }
 
 async function fixture(): Promise<HriState | null> {
@@ -159,17 +163,17 @@ async function fixture(): Promise<HriState | null> {
 async function current(read: boolean): Promise<{ s: HriState | null; fixture: boolean }> {
   const fx = await fixture();
   if (fx) return { s: fx, fixture: true };
-  state ??= await fromDatabase();
+  mem.state ??= await fromDatabase();
   if (read) {
-    if (!state) await startRefresh();
-    else if (Date.now() - new Date(state.readAt).getTime() > REFRESH_MS) void startRefresh();
+    if (!mem.state) await startRefresh();
+    else if (Date.now() - new Date(mem.state.readAt).getTime() > REFRESH_MS) void startRefresh();
   }
-  return { s: state, fixture: false };
+  return { s: mem.state, fixture: false };
 }
 
 export async function searchHri(q: HriQuery): Promise<HriFetch> {
   const { s, fixture } = await current(true);
-  if (!s) return { rows: [], access: [], read: 0, fixture, error: `The Health-RI catalogue could not be read (${lastError ?? "unknown error"}). It is tried again on the next search.` };
+  if (!s) return { rows: [], access: [], read: 0, fixture, error: `The Health-RI catalogue could not be read (${mem.lastError ?? "unknown error"}). It is tried again on the next search.` };
   return { rows: hriRows(s.datasets, s.ror, q), access: hriAccessChoices(s.datasets), read: s.datasets.length, readAt: s.readAt, fixture };
 }
 

@@ -7,6 +7,7 @@ import { rorCandidates, retryNoMatches, ROR_RULES } from "./ror";
 import { aliasRorForHolder } from "./rwd-model";
 import { acceptRorForPartner, ehdenByRor, ehdenCountries, ehdenRows, parseEhdenPartners, type EhdenPartner, type EhdenQuery, type EhdenRow } from "./ehden-model";
 import type { RorMatch } from "./site-intel-model";
+import { shared } from "./shared";
 
 /**
  * EHDEN data partners (www.ehden.eu/datapartners/, EHDEN Foundation) in Site Intelligence's real-world
@@ -41,10 +42,13 @@ export interface EhdenFetch {
   fixture: boolean;
 }
 
-let state: EhdenState | null = null;
-let refreshing: Promise<void> | null = null;
-let lastError: string | null = null;
-let failedAt = 0;
+/** Kept once per server (see shared.ts). */
+const mem = shared("ehden", () => ({
+  state: null as EhdenState | null,
+  refreshing: null as Promise<void> | null,
+  lastError: null as string | null,
+  failedAt: 0,
+}));
 
 async function fromDatabase(): Promise<EhdenState | null> {
   const row = await db.registrySnapshot.findUnique({ where: { source: SOURCE } });
@@ -89,29 +93,29 @@ async function refresh() {
   const { partners, problems } = parseEhdenPartners(await res.text());
   if (partners.length < 100) throw new Error(`only ${partners.length} partners were found on the page; the previous copy is kept`);
   if (problems.length) console.warn("EHDEN partner page:", problems.join("; "));
-  const prev = state ?? (await fromDatabase());
+  const prev = mem.state ?? (await fromDatabase());
   const ror: Record<string, RorMatch | null> = {};
   for (const p of partners) if (prev?.ror[p.id] !== undefined) ror[p.id] = prev.ror[p.id];
   const next: EhdenState = { rorRules: ROR_RULES, partners, ror, readAt: new Date().toISOString() };
-  state = next;
-  lastError = null;
+  mem.state = next;
+  mem.lastError = null;
   await save(next);
   void matchPartners(next).catch((e) => console.error("EHDEN: ROR matching stopped:", e));
 }
 
 /** In the background, never twice at once; after a failure, not again for a while (said on the page). */
 function startRefresh(): Promise<void> {
-  if (failedAt && Date.now() - failedAt < RETRY_SMALL_MS) return refreshing ?? Promise.resolve();
-  refreshing ??= refresh()
+  if (mem.failedAt && Date.now() - mem.failedAt < RETRY_SMALL_MS) return mem.refreshing ?? Promise.resolve();
+  mem.refreshing ??= refresh()
     .catch((e) => {
-      failedAt = Date.now();
-      lastError = e instanceof Error ? e.message : String(e);
-      console.error("EHDEN read failed:", lastError);
+      mem.failedAt = Date.now();
+      mem.lastError = e instanceof Error ? e.message : String(e);
+      console.error("EHDEN read failed:", mem.lastError);
     })
     .finally(() => {
-      refreshing = null;
+      mem.refreshing = null;
     });
-  return refreshing;
+  return mem.refreshing;
 }
 
 async function fixture(): Promise<EhdenState | null> {
@@ -123,18 +127,18 @@ async function fixture(): Promise<EhdenState | null> {
 async function current(read: boolean): Promise<{ s: EhdenState | null; fixture: boolean }> {
   const fx = await fixture();
   if (fx) return { s: fx, fixture: true };
-  state ??= await fromDatabase();
+  mem.state ??= await fromDatabase();
   if (read) {
     // One request: the very first search waits for it; later ones refresh in the background.
-    if (!state) await startRefresh();
-    else if (Date.now() - new Date(state.readAt).getTime() > REFRESH_MS) void startRefresh();
+    if (!mem.state) await startRefresh();
+    else if (Date.now() - new Date(mem.state.readAt).getTime() > REFRESH_MS) void startRefresh();
   }
-  return { s: state, fixture: false };
+  return { s: mem.state, fixture: false };
 }
 
 export async function searchEhden(q: EhdenQuery): Promise<EhdenFetch> {
   const { s, fixture } = await current(true);
-  if (!s) return { rows: [], countries: [], read: 0, fixture, error: `EHDEN's data partner page could not be read (${lastError ?? "unknown error"}). It is tried again on the next search.` };
+  if (!s) return { rows: [], countries: [], read: 0, fixture, error: `EHDEN's data partner page could not be read (${mem.lastError ?? "unknown error"}). It is tried again on the next search.` };
   return { rows: ehdenRows(s.partners, s.ror, q), countries: ehdenCountries(s.partners), read: s.partners.length, readAt: s.readAt, fixture };
 }
 

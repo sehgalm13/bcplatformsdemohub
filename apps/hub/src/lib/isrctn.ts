@@ -1,6 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { fromIsrctn, isrctnMatches, isrctnQuery, parseIsrctnXml, type RegStudy, type SiteQuery } from "./site-intel-model";
+import { KEEP_WEIGHT, shared, trimCache } from "./shared";
 
 /**
  * ISRCTN registry reader for Site Intelligence (www.isrctn.com/api, XML, no key). ISRCTN's terms make
@@ -28,7 +29,7 @@ export interface IsrctnFetch {
 
 export class IsrctnError extends Error {}
 
-const cache = new Map<string, { at: number; value: IsrctnFetch }>();
+const cache = shared("isrctn.cache", () => new Map<string, { at: number; value: IsrctnFetch }>());
 
 function finish(xml: string, q: SiteQuery, fixture: boolean): IsrctnFetch {
   const today = new Date().toISOString().slice(0, 10);
@@ -66,6 +67,6 @@ export async function searchIsrctn(q: SiteQuery, opts: { refresh?: boolean } = {
   if (!res.ok) throw new IsrctnError(`ISRCTN answered ${res.status}.`);
   const value = finish(await res.text(), q, false);
   cache.set(key, { at: Date.now(), value });
-  if (cache.size > 50) cache.delete(cache.keys().next().value!);
+  trimCache(cache, (c) => c.value.studies.reduce((n, s) => n + 10 + s.sites.length, 0), KEEP_WEIGHT);
   return value;
 }

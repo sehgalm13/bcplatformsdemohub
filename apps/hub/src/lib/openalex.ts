@@ -1,6 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { openalexFilter, type SiteResult } from "./site-intel-model";
+import { shared } from "./shared";
 
 /**
  * OpenAlex (openalex.org; data CC0) counts of real-world papers per institution, for the rows matched
@@ -34,8 +35,8 @@ export interface PapersInfo {
 
 export class OpenAlexError extends Error {}
 
-const idCache = new Map<string, { at: number; id: string | null }>();
-const countCache = new Map<string, { at: number; counts: Map<string, number | null> }>();
+const idCache = shared("openalex.idCache", () => new Map<string, { at: number; id: string | null }>());
+const countCache = shared("openalex.countCache", () => new Map<string, { at: number; counts: Map<string, number | null> }>());
 
 /** One request to OpenAlex (also used for the authors' organisations of papers, `publications.ts`). */
 export async function openalexGet<T>(path: string): Promise<T> {

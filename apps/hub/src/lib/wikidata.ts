@@ -1,6 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { parseWikidata, rorShort, wikidataQuery, type SiteResult, type WikidataFacts } from "./site-intel-model";
+import { shared } from "./shared";
 
 /**
  * Wikidata (wikidata.org; structured data CC0) facts for rows matched to ROR: institution type, bed
@@ -20,7 +21,7 @@ export interface WikidataInfo {
   fixture: boolean;
 }
 
-const cache = new Map<string, { at: number; facts: WikidataFacts | null }>();
+const cache = shared("wikidata.cache", () => new Map<string, { at: number; facts: WikidataFacts | null }>());
 
 async function query(rors: string[]): Promise<Map<string, WikidataFacts>> {
   const res = await fetch(ENDPOINT, {

@@ -7,6 +7,7 @@ import { rorCandidates, retryNoMatches, ROR_RULES } from "./ror";
 import { aliasRorForHolder } from "./rwd-model";
 import { acceptRorForHdhHolder, compactHdh, hdhByRor, hdhHolders, hdhRows, type HdhDataset, type HdhQuery, type HdhRaw, type HdhRow } from "./hdhfr-model";
 import type { RorMatch } from "./site-intel-model";
+import { shared } from "./shared";
 
 /**
  * The French national health data metadata catalogue (Catalogue national de métadonnées, Health Data
@@ -42,10 +43,13 @@ export interface HdhFetch {
   fixture: boolean;
 }
 
-let state: HdhState | null = null;
-let refreshing: Promise<void> | null = null;
-let lastError: string | null = null;
-let failedAt = 0;
+/** Kept once per server (see shared.ts). */
+const mem = shared("hdhfr", () => ({
+  state: null as HdhState | null,
+  refreshing: null as Promise<void> | null,
+  lastError: null as string | null,
+  failedAt: 0,
+}));
 
 async function fromDatabase(): Promise<HdhState | null> {
   const row = await db.registrySnapshot.findUnique({ where: { source: SOURCE } });
@@ -123,27 +127,27 @@ async function refresh() {
     await sleep(1000);
   }
   if (!datasets.length || datasets.length < total * 0.8) throw new Error(`only ${datasets.length} of ${total} records were read; the previous copy is kept`);
-  const prev = state ?? (await fromDatabase());
+  const prev = mem.state ?? (await fromDatabase());
   const ror: Record<string, RorMatch | null> = {};
   for (const h of hdhHolders(datasets)) if (prev?.ror[h.id] !== undefined) ror[h.id] = prev.ror[h.id];
   const next: HdhState = { rorRules: ROR_RULES, datasets, ror, readAt: new Date().toISOString() };
-  state = next;
-  lastError = null;
+  mem.state = next;
+  mem.lastError = null;
   await save(next);
   await matchHolders(next);
 }
 
 /** In the background, never twice at once; after a failure, not again for a while (said on the page). */
 function startRefresh() {
-  if (failedAt && Date.now() - failedAt < RETRY_AFTER_FAILURE_MS) return;
-  refreshing ??= refresh()
+  if (mem.failedAt && Date.now() - mem.failedAt < RETRY_AFTER_FAILURE_MS) return;
+  mem.refreshing ??= refresh()
     .catch((e) => {
-      failedAt = Date.now();
-      lastError = e instanceof Error ? e.message : String(e);
-      console.error("French catalogue read failed:", lastError);
+      mem.failedAt = Date.now();
+      mem.lastError = e instanceof Error ? e.message : String(e);
+      console.error("French catalogue read failed:", mem.lastError);
     })
     .finally(() => {
-      refreshing = null;
+      mem.refreshing = null;
     });
 }
 
@@ -157,9 +161,9 @@ async function fixture(): Promise<HdhState | null> {
 async function current(read: boolean): Promise<{ s: HdhState | null; fixture: boolean }> {
   const fx = await fixture();
   if (fx) return { s: fx, fixture: true };
-  state ??= await fromDatabase();
-  if (read && (!state || Date.now() - new Date(state.readAt).getTime() > REFRESH_MS)) startRefresh();
-  return { s: state, fixture: false };
+  mem.state ??= await fromDatabase();
+  if (read && (!mem.state || Date.now() - new Date(mem.state.readAt).getTime() > REFRESH_MS)) startRefresh();
+  return { s: mem.state, fixture: false };
 }
 
 export async function searchHdh(q: HdhQuery): Promise<HdhFetch> {
@@ -169,8 +173,8 @@ export async function searchHdh(q: HdhQuery): Promise<HdhFetch> {
       rows: [],
       read: 0,
       fixture,
-      loading: lastError
-        ? `The French national catalogue could not be read (${lastError}). It is tried again on the next search.`
+      loading: mem.lastError
+        ? `The French national catalogue could not be read (${mem.lastError}). It is tried again on the next search.`
         : "The French national catalogue is being read for the first time (one request per dataset, a minute or two); search again shortly.",
     };
   return { rows: hdhRows(s.datasets, s.ror, q), read: s.datasets.length, readAt: s.readAt, fixture };

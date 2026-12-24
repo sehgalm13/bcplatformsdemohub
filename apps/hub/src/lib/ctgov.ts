@@ -1,6 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { ctgovParams, type CtStudy, type SiteQuery } from "./site-intel-model";
+import { KEEP_WEIGHT, shared, trimCache } from "./shared";
 
 /**
  * ClinicalTrials.gov API v2 client for Site Intelligence. Public registry, no key. Results are cached
@@ -29,7 +30,7 @@ export interface CtFetch {
 
 export class CtgovError extends Error {}
 
-const cache = new Map<string, { at: number; value: CtFetch }>();
+const cache = shared("ctgov.cache", () => new Map<string, { at: number; value: CtFetch }>());
 
 async function getJson(url: string): Promise<unknown> {
   let res: Response;
@@ -58,6 +59,13 @@ async function fromFixture(path: string): Promise<CtFetch> {
   };
 }
 
+/** Keeps a study's sites in the chosen countries only: a trial can list hundreds elsewhere, which no view uses. */
+function inCountries(s: CtStudy, countries: string[]): CtStudy {
+  const l = s.protocolSection.contactsLocationsModule;
+  if (countries.length && l?.locations) l.locations = l.locations.filter((x) => !!x.country && countries.includes(x.country));
+  return s;
+}
+
 export async function searchStudies(q: SiteQuery, opts: { refresh?: boolean } = {}): Promise<CtFetch> {
   if (process.env.CTGOV_FIXTURE) return fromFixture(process.env.CTGOV_FIXTURE);
   const params = ctgovParams(q);
@@ -77,7 +85,7 @@ export async function searchStudies(q: SiteQuery, opts: { refresh?: boolean } = 
     else p.set("countTotal", "true");
     const page = (await getJson(`${API}/studies?${p.toString()}`)) as { studies?: CtStudy[]; totalCount?: number; nextPageToken?: string };
     if (!token) total = page.totalCount ?? 0;
-    studies.push(...(page.studies ?? []));
+    for (const s of page.studies ?? []) studies.push(inCountries(s, q.countries));
     token = page.nextPageToken;
   } while (token && studies.length < STUDY_CAP);
 
@@ -91,7 +99,6 @@ export async function searchStudies(q: SiteQuery, opts: { refresh?: boolean } = 
     fixture: false,
   };
   cache.set(key, { at: Date.now(), value });
-  // Keep the cache small.
-  if (cache.size > 50) cache.delete(cache.keys().next().value!);
+  trimCache(cache, (c) => c.value.studies.reduce((n, s) => n + 10 + (s.protocolSection.contactsLocationsModule?.locations?.length ?? 0), 0), KEEP_WEIGHT);
   return value;
 }

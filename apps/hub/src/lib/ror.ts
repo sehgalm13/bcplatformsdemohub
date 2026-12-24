@@ -4,6 +4,7 @@ import { hospitalList } from "./hospital-index";
 import { cityPlace, confirmRorMatch, hospitalAsRor, matchedOrganisations, matchHospital, prepareCountry, trimIndex } from "./hospital-match-model";
 import { acceptRorMatch, countryCode, distanceKm, mergeByRor, normaliseName, rorOrganisation, rorShort, type RorCandidate, type RorMatch, SAME_PLACE_KM, type Site, type SiteResult } from "./site-intel-model";
 import { pause } from "./snapshot-io";
+import { shared } from "./shared";
 
 /**
  * Matches Site Intelligence institutions to ROR (Research Organization Registry, ror.org; data CC0), then
@@ -74,8 +75,8 @@ export function retryNoMatches(s: { rorRules?: number }, ror: Record<string, Ror
   return n > 0;
 }
 
-const cache = new Map<string, { at: number; match: RorMatch | null }>();
-const recent: number[] = [];
+const cache = shared("ror.cache", () => new Map<string, { at: number; match: RorMatch | null }>());
+const recent = shared("ror.recent", (): number[] => []);
 
 function allowRequest(): boolean {
   const now = Date.now();
@@ -112,7 +113,7 @@ async function byId(id: string): Promise<RorMatch | null> {
   idCache.set(id, { at: Date.now(), match });
   return match;
 }
-const idCache = new Map<string, { at: number; match: RorMatch }>();
+const idCache = shared("ror.idCache", () => new Map<string, { at: number; match: RorMatch }>());
 
 /** One ROR organisation by its ID ("https://ror.org/0abc12345" or "0abc12345"), within the rate guard; null when the guard says wait. */
 export async function rorById(id: string): Promise<RorMatch | null> {
