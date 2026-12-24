@@ -1017,7 +1017,8 @@ test("disease epidemiology: each source on its own card, chosen countries plus t
   await expect(de).toContainText("7.7%");
   // Prevalence only: no death figures, no OECD.
   await expect(eu).not.toContainText("Deaths");
-  await expect(page.getByTestId("epi-sources").locator("input")).toHaveCount(3);
+  await expect(page.getByTestId("epi-sources").locator("input")).toHaveCount(4);
+  await expect(page.getByTestId("epi-none-pubmed")).toContainText("no study on this");
   // WHO: countries and the world.
   await expect(page.getByTestId("epi-table-who")).toContainText("Prevalence of diabetes, age-standardized (aged 18+)");
   await expect(page.getByTestId("epi-table-who").getByTestId("epi-row").last()).toContainText("World");
@@ -1052,14 +1053,37 @@ test("disease epidemiology: each source on its own card, chosen countries plus t
   await expect(page.getByTestId("epi-none-eurostat")).toBeVisible();
   // A name that is not exact: Orphanet's closest term is offered as a link, never used.
   await page.goto("/sites?mode=epi&condition=example+rare&countries=Germany");
-  await expect(page.getByTestId("epi-unmapped")).toContainText("No prevalence or incidence figure");
+  await expect(page.getByTestId("epi-unmapped")).toContainText("No national statistic");
   await expect(page.getByTestId("epi-closest")).toHaveAttribute("href", /condition=Example\+rare\+syndrome/);
   await expect(page.getByTestId("epi-table-orpha")).toHaveCount(0);
 
-  // A condition no source here sizes (the common cancers) says so once, without empty cards.
+  // A condition without a national statistic (the common cancers) says so once, without empty cards: published studies answer.
   await page.goto("/sites?mode=epi&condition=lung+cancer&countries=Germany");
-  await expect(page.getByTestId("epi-unmapped")).toContainText("No prevalence or incidence figure for \"lung cancer\" yet");
-  await expect(page.locator('[data-testid^="epi-card-"]')).toHaveCount(0);
+  await expect(page.getByTestId("epi-unmapped")).toContainText("No national statistic for \"lung cancer\" here");
+  await expect(page.locator('[data-testid^="epi-card-"]')).toHaveCount(1);
+  const pm = page.getByTestId("epi-card-pubmed");
+  const mainRows = pm.getByTestId("epi-pubmed-main").getByTestId("epi-study");
+  await expect(mainRows).toHaveCount(2);
+  // The study of a chosen country first, its sentence word for word, the study linked.
+  await expect(mainRows.first()).toContainText("Germany");
+  await expect(mainRows.first()).toContainText("In 2020 the incidence was 61.2 per 100 000 (95% CI 60.1–62.3).");
+  await expect(mainRows.first().getByRole("link")).toHaveAttribute("href", "https://pubmed.ncbi.nlm.nih.gov/99000002/");
+  await expect(mainRows.nth(1)).toContainText("Global");
+  await expect(mainRows.nth(1)).toContainText("systematic review or meta-analysis");
+  await expect(pm).not.toContainText("99% elsewhere");
+  // What is found among its patients is kept apart, folded.
+  await pm.getByTestId("epi-pubmed-among-fold").locator("summary").click();
+  await expect(pm.getByTestId("epi-pubmed-among")).toContainText("ABC1 was 14.5%");
+  await expect(pm.getByTestId("epi-pubmed-link")).toHaveAttribute("href", /^https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/\?term=/);
+  // Author names and emails are never read.
+  expect(await page.content()).not.toMatch(/Neverwritten|never@example/);
+  const pmCsv = await (await page.request.get((await page.getByTestId("epi-csv").getAttribute("href")) as string)).text();
+  expect(pmCsv).toContain("61.2 per 100 000");
+  expect(pmCsv).toContain("Source: PubMed");
+  // PubMed failing says so and links to the search itself; the statistics stay.
+  await page.goto("/sites?mode=epi&condition=hypertension&countries=Germany");
+  await expect(page.getByTestId("epi-failed-pubmed")).toContainText("could not be read");
+  await expect(page.getByTestId("epi-card-eurostat")).toBeVisible();
 
   // Nothing ticked is refused in words; unknown values are refused by the server.
   await page.goto("/sites?mode=epi&condition=asthma&countries=Atlantis");

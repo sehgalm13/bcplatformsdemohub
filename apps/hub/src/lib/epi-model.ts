@@ -1,8 +1,9 @@
 import type { EpiCondition } from "@demo-hub/content";
+import { pubmedUrl, type PubmedStudy } from "./pubmed-model";
 import { ALL_COUNTRIES, COUNTRY_GROUPS, csvCell, sameCountry } from "./site-intel-model";
 
 /**
- * Site Intelligence, disease epidemiology mode (pure, unit-tested): what three open public sources publish
+ * Site Intelligence, disease epidemiology mode (pure, unit-tested): what open public statistics publish
  * about how many people have a condition in the chosen countries, plus the EU and world totals where a source gives them.
  * Each source keeps its own figures, definitions and years: nothing is added up, blended or compared
  * across sources. Which statistic belongs to a condition comes from the mapping file
@@ -10,18 +11,20 @@ import { ALL_COUNTRIES, COUNTRY_GROUPS, csvCell, sameCountry } from "./site-inte
  * their exact name or ORPHAcode.
  */
 
-export type EpiSource = "eurostat" | "who" | "orpha";
+export type EpiSource = "eurostat" | "who" | "orpha" | "pubmed";
 /** The order the sources are shown in. */
-export const EPI_SOURCES: EpiSource[] = ["eurostat", "who", "orpha"];
+export const EPI_SOURCES: EpiSource[] = ["eurostat", "who", "orpha", "pubmed"];
 export const EPI_SOURCE_NAME: Record<EpiSource, string> = {
   eurostat: "Eurostat",
   who: "WHO Global Health Observatory",
   orpha: "Orphanet (Orphadata)",
+  pubmed: "PubMed (published studies)",
 };
 export const EPI_SOURCE_HINT: Record<EpiSource, string> = {
   eurostat: "health survey, European countries and the EU",
   who: "countries, WHO Europe and the world",
   orpha: "rare diseases",
+  pubmed: "any condition, last ten years",
 };
 
 export interface EpiQuery {
@@ -422,7 +425,7 @@ export function formatValue(f: Pick<EpiFigure, "value" | "unit" | "low" | "high"
 
 // ---------- CSV ----------
 
-export function epiCsv(meta: { query: string; condition: string; covers: string; sourceLines: string[] }, figs: EpiFigure[], orpha: OrphaRow[]): string {
+export function epiCsv(meta: { query: string; condition: string; covers: string; sourceLines: string[] }, figs: EpiFigure[], orpha: OrphaRow[], studies: { main: PubmedStudy[]; among: PubmedStudy[] } = { main: [], among: [] }): string {
   const lines: (string | number)[][] = [
     ["Real public aggregate statistics (no patient data), not the BC Platforms partner network. Internal use only; never on slides, decks, account pages or the home page."],
     ...meta.sourceLines.map((l) => [`Source: ${l}`]),
@@ -436,6 +439,11 @@ export function epiCsv(meta: { query: string; condition: string; covers: string;
   if (orpha.length) {
     lines.push([], ["Orphanet", "Type", "Area", "Class", "Mean value per 100 000 (when inside its class)", "Qualification", "Validated", "References"]);
     for (const r of orpha) lines.push(["Orphanet", r.type, r.area, r.cls, r.per100k ?? "", r.qualification, r.validated ? "Yes" : "No", r.refs.map((x) => (x.url ? `${x.text} ${x.url}` : x.text)).join("; ")]);
+  }
+  if (studies.main.length || studies.among.length) {
+    lines.push([], ["PubMed", "About", "Countries named", "Study", "Journal", "Year", "Systematic review or meta-analysis", "What the abstract says (quoted)", "PMID", "DOI", "Link"]);
+    for (const [about, l] of [["The condition itself", studies.main], ["People with the condition", studies.among]] as const)
+      for (const s of l) lines.push(["PubMed", about, s.areas.join("; "), s.title, s.journal, s.year, s.review ? "Yes" : "No", s.quotes.join(" […] "), s.pmid, s.doi, pubmedUrl(s.pmid)]);
   }
   return lines.map((row) => (row.length === 1 ? String(row[0]) : row.map(csvCell).join(","))).join("\n") + "\n";
 }

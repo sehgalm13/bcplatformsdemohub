@@ -4,7 +4,8 @@
 #   who            WHO Global Health Observatory indicators (code and IndicatorName exactly as the GHO gives them)
 #   orpha          Orphanet ORPHAcodes (rare diseases; any other condition is looked up by its exact Orphanet name)
 # Death figures and OECD Health Statistics were removed in December 2026: they do not help size a study population.
-# A condition no source here gives prevalence or incidence for (e.g. the common cancers) has no entry.
+# A condition none of these gives prevalence or incidence for (e.g. the common cancers) has no entry: PubMed is
+# searched for any condition, by its name in the title (see title_names at the end).
 # `covers` says what the statistics count: often broader than the condition.
 # To add a condition: find each source's code on its own site, copy it exactly, and say what it covers.
 conditions:
@@ -98,3 +99,42 @@ conditions:
     spellings: [cf, mucoviscidosis]
     covers: "Orphanet's epidemiological data for cystic fibrosis (ORPHA:586)."
     orpha: [586]
+
+# Names that mean the same condition in a study's title: when one is searched, PubMed is asked for all of its group.
+# Only true equivalents (never a broader or narrower condition); any other name is searched as typed.
+title_names:
+  - [non-small cell lung cancer, non-small cell lung carcinoma, nsclc]
+  - [small cell lung cancer, small cell lung carcinoma, sclc]
+  - [lung cancer, lung carcinoma]
+  - [breast cancer, breast carcinoma]
+  - [colorectal cancer, colorectal carcinoma]
+  - [prostate cancer, prostatic cancer]
+  - [ovarian cancer, ovarian carcinoma]
+  - [gastric cancer, stomach cancer, gastric carcinoma]
+  - [pancreatic cancer, pancreatic carcinoma]
+  - [liver cancer, hepatic cancer]
+  - [hepatocellular carcinoma, hcc]
+  - [kidney cancer, renal cancer]
+  - [renal cell carcinoma, rcc]
+  - [cervical cancer, cancer of the cervix]
+  - [brain tumour, brain tumor]
+  - [leukaemia, leukemia]
+  - [oesophageal cancer, esophageal cancer]
+  - [melanoma, malignant melanoma]
+  - [non-hodgkin lymphoma, non-hodgkin's lymphoma]
+  - [parkinson's disease, parkinson disease]
+  - [alzheimer's disease, alzheimer disease]
+  - [type 2 diabetes, type 2 diabetes mellitus, t2dm]
+  - [type 1 diabetes, type 1 diabetes mellitus, t1dm]
+  - [hypertension, high blood pressure]
+  - [ischaemic heart disease, ischemic heart disease, coronary heart disease, coronary artery disease]
+  - [myocardial infarction, heart attack]
+  - [copd, chronic obstructive pulmonary disease]
+  - [chronic kidney disease, ckd]
+  - [tuberculosis, tb]
+  - [hiv, hiv infection]
+  - [hepatitis b, chronic hepatitis b, hbv]
+  - [hepatitis c, chronic hepatitis c, hcv]
+  - [systemic lupus erythematosus, sle]
+  - [inflammatory bowel disease, ibd]
+  - [atopic dermatitis, atopic eczema]

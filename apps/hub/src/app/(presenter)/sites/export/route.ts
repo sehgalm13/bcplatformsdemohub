@@ -201,10 +201,11 @@ async function epiExport(sp: Record<string, string[]>): Promise<Response> {
     const figs = [r.sources.eurostat, r.sources.who].flatMap((x) => x.figs);
     const failed = [r.sources.eurostat, r.sources.who].filter((x) => x.status === "failed").map((x) => `${EPI_SOURCE_NAME[x.source]} could not be read (${x.message})`);
     if (r.orpha.status === "failed") failed.push(`Orphadata could not be read (${r.orpha.message})`);
+    if (r.pubmed.status === "failed") failed.push(`PubMed could not be read (${r.pubmed.message})`);
     const query = [`condition "${q.condition}"`, `countries ${q.countries.join("; ")}`, `sources ${q.sources.map((s) => EPI_SOURCE_NAME[s]).join("; ")}`, ...failed].join(", ");
     const condition = r.condition?.name ?? (r.orpha.disease ? `${r.orpha.disease.term} (ORPHA:${r.orpha.disease.code})` : q.condition);
-    const covers = r.condition?.covers ?? (r.orpha.disease ? "Orphanet's epidemiological data for this rare disease." : "No source is mapped to this condition, and it is not an Orphanet disease name.");
-    return new Response("\ufeff" + epiCsv({ query, condition, covers, sourceLines: epiSourceLines(r) }, figs, r.orpha.rows), {
+    const covers = r.condition?.covers ?? (r.orpha.disease ? "Orphanet's epidemiological data for this rare disease." : "No national statistic here covers this condition; published studies only.");
+    return new Response("\ufeff" + epiCsv({ query, condition, covers, sourceLines: epiSourceLines(r) }, figs, r.orpha.rows, r.pubmed), {
       headers: {
         "content-type": "text/csv; charset=utf-8",
         "content-disposition": `attachment; filename="epidemiology.csv"`,

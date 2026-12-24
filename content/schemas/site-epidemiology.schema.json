@@ -79,6 +79,18 @@
         ],
         "additionalProperties": false
       }
+    },
+    "title_names": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "minItems": 2,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 2
+        }
+      }
     }
   },
   "required": [

@@ -483,10 +483,16 @@ export const EpiConditionSchema = z
   })
   .strict();
 export const SiteEpiFileSchema = z
-  .object({ conditions: z.array(EpiConditionSchema) })
+  .object({
+    conditions: z.array(EpiConditionSchema),
+    /** Names that mean the same condition in a study's title (PubMed is searched for all of a group). */
+    title_names: z.array(z.array(z.string().min(2)).min(2)).default([]),
+  })
   .strict()
   .superRefine((f, ctx) => {
     const fold = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const names = f.title_names.flat().map(fold);
+    for (const x of new Set(names)) if (names.filter((y) => y === x).length > 1) ctx.addIssue({ code: "custom", message: `Title name "${x}" is listed twice` });
     const ids = f.conditions.map((c) => c.id);
     for (const x of new Set(ids)) if (ids.filter((y) => y === x).length > 1) ctx.addIssue({ code: "custom", message: `Condition id "${x}" is used twice` });
     const owner = new Map<string, string>();
