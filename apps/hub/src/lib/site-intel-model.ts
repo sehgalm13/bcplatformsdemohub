@@ -553,6 +553,32 @@ export function ctisStart(row: CtisSearchRow, t: CtisTrial): string {
 
 const NCT_RE = /^NCT\d{8}$/;
 
+/** A trial record cut to the parts the tool reads (a full one is about 250 KB, with people and documents): what is kept between searches. */
+export function compactCtis(t: CtisTrial): CtisTrial {
+  const p1 = t.authorizedApplication?.authorizedPartI;
+  const nct = p1?.trialDetails?.clinicalTrialIdentifiers?.secondaryIdentifyingNumbers?.nctNumber?.number;
+  const starting = p1?.trialDetails?.trialInformation?.trialDuration?.estimatedRecruitmentStartDate;
+  const starts = (t.events?.trialEvents ?? []).flatMap((e) => e.events ?? []).filter((e) => e.notificationType === "START_OF_TRIAL" && e.date);
+  return {
+    ctNumber: t.ctNumber,
+    authorizedApplication: {
+      authorizedPartI: {
+        trialDetails: {
+          ...(nct ? { clinicalTrialIdentifiers: { secondaryIdentifyingNumbers: { nctNumber: { number: nct } } } } : {}),
+          ...(starting ? { trialInformation: { trialDuration: { estimatedRecruitmentStartDate: starting } } } : {}),
+        },
+        sponsors: p1?.sponsors?.map((s) => ({ primary: s.primary, isCommercial: s.isCommercial, organisation: { name: s.organisation?.name, type: s.organisation?.type } })),
+      },
+      authorizedPartsII: (t.authorizedApplication?.authorizedPartsII ?? []).map((part) => ({
+        trialSites: (part.trialSites ?? []).map(({ organisationAddressInfo: o }) => ({
+          organisationAddressInfo: { organisation: { name: o?.organisation?.name }, address: { city: o?.address?.city, countryName: o?.address?.countryName } },
+        })),
+      })),
+    },
+    ...(starts.length ? { events: { trialEvents: [{ events: starts.map((e) => ({ notificationType: e.notificationType, date: e.date })) }] } } : {}),
+  };
+}
+
 export function fromCtis(row: CtisSearchRow, t: CtisTrial): RegStudy {
   const p1 = t.authorizedApplication?.authorizedPartI;
   const nct = p1?.trialDetails?.clinicalTrialIdentifiers?.secondaryIdentifyingNumbers?.nctNumber?.number?.trim().toUpperCase();

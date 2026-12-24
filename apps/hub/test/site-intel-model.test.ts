@@ -6,6 +6,7 @@ import {
   ctgovParams,
   ctisRowMatches,
   fromCtgov,
+  compactCtis,
   fromCtis,
   mergeStudies,
   isPlaceholder,
@@ -973,4 +974,15 @@ test("a word one letter off the city counts as the city", async () => {
   const m = { id: "umc", name: "Voorbeeldstad University Hospital", city: "Voorbeeldstad", score: 1, names: ["Voorbeeldstad University Hospital", "UMC Voorbeeldstad"] };
   const out = matchByRorNames([row("Voorbeeldstad University Hospital"), row("UMC Voorbeeldsstad")], new Map([["Voorbeeldstad University Hospital", m]]));
   assert.equal(out.get("UMC Voorbeeldsstad")?.id, "umc");
+});
+
+test("compactCtis keeps what fromCtis reads and nothing about people", () => {
+  const row = ctisRow("2024-500001-11-00", 4, ["Germany:4"]);
+  const full = ctisTrial("2024-500001-11-00", "NCT00000002", [ctisSite("Klinikum Neu", "Neustadt", "Germany")], "2024-06-10");
+  const small = compactCtis({ ...full, contacts: "Nina Neverwritten" } as typeof full);
+  assert.deepEqual(fromCtis(row, small), fromCtis(row, full));
+  assert.ok(!JSON.stringify(small).includes("Neverwritten"));
+  assert.ok(JSON.stringify(full).includes("investigator@example.org"));
+  assert.ok(!/person|email|phone|investigator/i.test(JSON.stringify(small)));
+  assert.deepEqual(compactCtis(small), small);
 });
