@@ -451,6 +451,67 @@ export const SiteClaimsFileSchema = z
 export type SiteClaimsFile = z.infer<typeof SiteClaimsFileSchema>;
 export type ClaimsDatabase = z.infer<typeof ClaimsDatabaseSchema>;
 
+/**
+ * Site Intelligence disease epidemiology (content/sites/epidemiology.yaml): which statistic each public
+ * source publishes for a condition, by the source's own code (Eurostat cause-of-death and EHIS codes, OECD
+ * causes and cancer sites, WHO Global Health Observatory indicators, Orphanet ORPHAcodes), so nothing is
+ * guessed. `covers` says what the statistics count, which is often broader than the condition.
+ */
+export const EpiWhoIndicatorSchema = z
+  .object({
+    code: z.string().regex(/^[A-Za-z0-9_]+$/),
+    /** The indicator's name as the GHO gives it (IndicatorName), copied exactly. */
+    name: z.string().min(5),
+  })
+  .strict();
+export const EpiConditionSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9-]+$/),
+    name: z.string().min(2),
+    /** Spellings a presenter may type (case and accents ignored); the name always counts. */
+    spellings: z.array(z.string().min(2)).default([]),
+    /** What the statistics count (e.g. "all malignant neoplasms of trachea, bronchus and lung (ICD-10 C33-C34)"). */
+    covers: z.string().min(5),
+    eurostat: z
+      .object({
+        /** Code in Eurostat's causes-of-death shortlist (dimension icd10 of hlth_cd_asdr2 and hlth_cd_aro). */
+        cod: z.string().regex(/^[A-Z0-9_-]+$/).optional(),
+        /** Code in the European Health Interview Survey (dimension hlth_pb of hlth_ehis_cd1e). */
+        ehis: z.string().regex(/^[A-Z_]+$/).optional(),
+      })
+      .strict()
+      .optional(),
+    oecd: z
+      .object({
+        /** OECD cause of death (DEATH_CAUSE of DSD_HEALTH_STAT@DF_COM). */
+        cause: z.string().regex(/^CICD[A-Z]+$/).optional(),
+        /** OECD cancer site (CANCER_SITE of DSD_HEALTH_STAT@DF_C, cancer incidence). */
+        cancer_site: z.string().regex(/^CICD[A-Z]+$/).optional(),
+      })
+      .strict()
+      .optional(),
+    who: z.array(EpiWhoIndicatorSchema).default([]),
+    orpha: z.array(z.number().int().positive()).default([]),
+  })
+  .strict();
+export const SiteEpiFileSchema = z
+  .object({ conditions: z.array(EpiConditionSchema) })
+  .strict()
+  .superRefine((f, ctx) => {
+    const fold = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const ids = f.conditions.map((c) => c.id);
+    for (const x of new Set(ids)) if (ids.filter((y) => y === x).length > 1) ctx.addIssue({ code: "custom", message: `Condition id "${x}" is used twice` });
+    const owner = new Map<string, string>();
+    for (const c of f.conditions)
+      for (const sp of new Set([c.name, ...c.spellings].map(fold))) {
+        const o = owner.get(sp);
+        if (o && o !== c.id) ctx.addIssue({ code: "custom", message: `Spelling "${sp}" is claimed by ${o} and ${c.id}` });
+        owner.set(sp, c.id);
+      }
+  });
+export type SiteEpiFile = z.infer<typeof SiteEpiFileSchema>;
+export type EpiCondition = z.infer<typeof EpiConditionSchema>;
+
 
 /**
  * Feasibility workflow (content/feasibility/terms.yaml): the study types with what each needs, the

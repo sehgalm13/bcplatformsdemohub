@@ -10,6 +10,7 @@ import {
   SiteAliasesFileSchema,
   type SiteAliasesFile,
   SiteClaimsFileSchema,
+  SiteEpiFileSchema,
   FeasibilityTermsFileSchema,
   type FeasibilityTermsFile,
   FeasibilityGuidanceFileSchema,
@@ -17,6 +18,7 @@ import {
   FeasibilitySampleFileSchema,
   type FeasibilitySampleFile,
   type SiteClaimsFile,
+  type SiteEpiFile,
   PatternsFileSchema,
   UnifyFileSchema,
   PersonaFrontmatterSchema,
@@ -116,6 +118,11 @@ export function loadSiteAliases(root = findRepoRoot(), file?: string): SiteAlias
 /** The curated claims list; `file` replaces content/sites/claims.yaml (the e2e tests use a fictional one). */
 export function loadSiteClaims(root = findRepoRoot(), file?: string): SiteClaimsFile {
   return SiteClaimsFileSchema.parse(readYaml(file ?? contentPath(root, "sites", "claims.yaml")));
+}
+
+/** The disease epidemiology mapping (content/sites/epidemiology.yaml): each condition's codes in each public source. */
+export function loadSiteEpidemiology(root = findRepoRoot(), file?: string): SiteEpiFile {
+  return SiteEpiFileSchema.parse(readYaml(file ?? contentPath(root, "sites", "epidemiology.yaml")));
 }
 
 /** The feasibility workflow's code list and study types. */

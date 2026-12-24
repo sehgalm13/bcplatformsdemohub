@@ -58,6 +58,7 @@ import { InfoTip } from "@/components/sites/SourceNote";
 import { TickAll, TickCount } from "@/components/sites/TickAll";
 import { StudyCount } from "@/components/sites/StudyCount";
 import { StudyLinks } from "@/components/sites/StudyLinks";
+import { EpiMode } from "./EpiMode";
 
 export const dynamic = "force-dynamic";
 
@@ -89,10 +90,19 @@ const INTRO = (
   </p>
 );
 
+/** The disease epidemiology mode's title bar: statistics, not sites. */
+const INTRO_EPI = <p>Published statistics about a disease in the chosen countries. Real public data, no patient data. Internal only.</p>;
+
 export default async function SiteIntelligencePage({ searchParams }: { searchParams: Promise<Params> }) {
   await requirePresenter();
   const sp = await searchParams;
   const conditions = getContent().synthetic.indications.map((i) => i.name);
+  if (sp.mode === "epi")
+    return (
+      <SiShell sp={sp} mode="epi" title="Site Intelligence" intro={INTRO_EPI} testid="si-band">
+        <EpiMode sp={sp} />
+      </SiShell>
+    );
   if (sp.mode === "rwd")
     return (
       <SiShell sp={sp} mode="rwd" cat={rwdCat(sp)} title="Site Intelligence" intro={INTRO} testid="si-band">

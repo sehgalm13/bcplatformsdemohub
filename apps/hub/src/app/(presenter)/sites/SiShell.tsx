@@ -47,8 +47,10 @@ const CAT_GROUPS: { label: string; tabs: { cat: Cat; name: string; hint: string;
   },
 ];
 
-/** The two modes, fully isolated (the user's decision, December 2026): each opens its own empty search; nothing is carried over. */
-function ModeTabs({ mode }: { mode: "registries" | "rwd" | null }) {
+type Mode = "registries" | "rwd" | "epi";
+
+/** The three modes, fully isolated (the user's decision, December 2026): each opens its own empty search; nothing is carried over. */
+function ModeTabs({ mode }: { mode: Mode | null }) {
   return (
     <nav className="si-views si-modes" aria-label="What to search" data-testid="si-modes">
       <Link href="/sites" className={mode === "registries" ? "active" : ""} aria-current={mode === "registries" ? "page" : undefined}>
@@ -58,6 +60,10 @@ function ModeTabs({ mode }: { mode: "registries" | "rwd" | null }) {
       <Link href="/sites?mode=rwd&cat=all" className={mode === "rwd" ? "active" : ""} aria-current={mode === "rwd" ? "page" : undefined}>
         <Icon name="data" size={16} />
         Real-world data sources
+      </Link>
+      <Link href="/sites?mode=epi" className={mode === "epi" ? "active" : ""} aria-current={mode === "epi" ? "page" : undefined}>
+        <Icon name="research" size={16} />
+        Disease epidemiology
       </Link>
     </nav>
   );
@@ -106,7 +112,7 @@ export function SiShell({
 }: {
   sp?: Params;
   /** The mode the page belongs to; null on shortlist pages. */
-  mode: "registries" | "rwd" | null;
+  mode: Mode | null;
   cat?: Cat;
   title: ReactNode;
   crumb?: ReactNode;

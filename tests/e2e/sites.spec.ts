@@ -978,6 +978,78 @@ test("the two modes are isolated: the registry search shows no real-world data, 
   await page.goto("/sites?mode=rwd&cat=all&go=1&condition=lung+cancer&countries=Germany");
   await expect(page.getByTestId("ov-registries")).toHaveCount(0);
   await expect(page.getByTestId("si-modes").getByRole("link", { name: "Clinical trial registries" })).toHaveAttribute("href", "/sites");
+  await expect(page.getByTestId("si-modes").getByRole("link", { name: "Disease epidemiology" })).toHaveAttribute("href", "/sites?mode=epi");
+});
+
+test("disease epidemiology: each source on its own card, chosen countries plus totals, failures and rare diseases, CSV", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites");
+  await page.getByTestId("si-modes").getByRole("link", { name: "Disease epidemiology" }).click();
+  await page.waitForURL(/mode=epi$/);
+  await expect(page.getByTestId("si-band")).toContainText("Published statistics about a disease");
+  // Isolated: nothing links to the other modes' searches but the mode tabs.
+  await expect(page.locator(".si-main a[href*='mode=rwd'], .si-main a[href^='/sites?condition']")).toHaveCount(0);
+
+  const form = page.getByTestId("epi-form");
+  await form.getByLabel(/^Condition/).fill("type 2 diabetes");
+  await page.getByTestId("epi-countries").getByLabel("France").check();
+  await form.getByRole("button", { name: "Show statistics" }).click();
+  await page.waitForURL(/condition=type\+2\+diabetes/);
+
+  await expect(page.getByTestId("epi-summary")).toContainText("Type 2 diabetes");
+  await expect(page.getByTestId("epi-covers")).toContainText("No source separates type 1 and type 2");
+  // Eurostat: the chosen countries, then the EU total; each cell the latest year, flags in words.
+  const eu = page.getByTestId("epi-table-eurostat");
+  await expect(eu.getByTestId("epi-row")).toHaveCount(3);
+  await expect(eu.getByTestId("epi-row").nth(2)).toContainText("European Union (27 countries)");
+  const de = eu.getByTestId("epi-row").filter({ hasText: "Germany" });
+  await expect(de).toContainText("40.2");
+  await expect(de).toContainText("2023 · provisional");
+  await expect(de).toContainText("7.7%");
+  // OECD: countries only; WHO: countries and the world.
+  await expect(page.getByTestId("epi-table-oecd").getByTestId("epi-row")).toHaveCount(2);
+  await expect(page.getByTestId("epi-table-who")).toContainText("Prevalence of diabetes, age-standardized (aged 18+)");
+  await expect(page.getByTestId("epi-table-who").getByTestId("epi-row").last()).toContainText("World");
+  await expect(page.getByTestId("epi-table-who")).toContainText("6.1 [4–8.2]");
+  // Not a rare disease name in Orphanet: said, with no figures.
+  await expect(page.getByTestId("epi-none-orpha")).toContainText("Not a rare disease name in Orphanet");
+  await expect(page.getByTestId("epi-attribution")).toContainText("Eurostat");
+  await expect(page.getByTestId("epi-attribution")).toContainText("OECD Health Statistics");
+  await expect(page.getByTestId("epi-attribution")).toContainText("World Health Organization");
+  await expect(page.getByTestId("si-limits")).toContainText("Never add figures up or compare them across sources");
+
+  // CSV: every figure with the source lines.
+  const csv = await (await page.request.get(await page.getByTestId("epi-csv").getAttribute("href") as string)).text();
+  expect(csv).toContain("Source: Eurostat");
+  expect(csv).toContain('"Deaths per 100 000 inhabitants, standardised (Eurostat)",Germany,No,2022,41,');
+  expect(csv).toContain("never on slides");
+
+  // A source that fails says so; the others stay. A condition a source has no code for says so.
+  await page.goto("/sites?mode=epi&condition=asthma&countries=Germany");
+  await expect(page.getByTestId("epi-failed-oecd")).toContainText("could not be read");
+  await expect(page.getByTestId("epi-table-eurostat")).toBeVisible();
+  await expect(page.getByTestId("epi-none-who")).toContainText("no indicator for this condition");
+
+  // A rare disease by its exact Orphanet name: classes, a mean only inside its class, references; other countries left out.
+  await page.goto("/sites?mode=epi&condition=Example+rare+syndrome+(fictional)&countries=Germany&countries=France");
+  const orpha = page.getByTestId("epi-table-orpha");
+  await expect(orpha.getByTestId("epi-orpha-row")).toHaveCount(3);
+  const deRow = orpha.getByTestId("epi-orpha-row").filter({ hasText: "Germany" });
+  await expect(deRow).toContainText("4.4");
+  await expect(deRow.getByRole("link", { name: "PMID 11111111" })).toHaveAttribute("href", "https://pubmed.ncbi.nlm.nih.gov/11111111/");
+  // 99 per 100 000 lies outside "1-5 / 10 000": the mean is not shown.
+  await expect(orpha.getByTestId("epi-orpha-row").filter({ hasText: "France" })).toContainText("—");
+  await expect(page.getByTestId("epi-none-eurostat")).toBeVisible();
+  // A name that is not exact: Orphanet's closest term is offered as a link, never used.
+  await page.goto("/sites?mode=epi&condition=example+rare&countries=Germany");
+  await expect(page.getByTestId("epi-unmapped")).toContainText("not in the mapping list");
+  await expect(page.getByTestId("epi-closest")).toHaveAttribute("href", /condition=Example\+rare\+syndrome/);
+  await expect(page.getByTestId("epi-table-orpha")).toHaveCount(0);
+
+  // Nothing ticked is refused in words; unknown values are refused by the server.
+  await page.goto("/sites?mode=epi&condition=asthma&countries=Atlantis");
+  await expect(page.getByTestId("si-error")).toContainText("Unknown country");
+  expect((await page.request.get("/sites/export?mode=epi")).status()).toBe(400);
 });
 
 test("Site Intelligence marks our direct data partners and network members, filters to them, rings them on the map and in the CSV", async ({ page }) => {

@@ -16,6 +16,8 @@ import { ERN_SOURCE_LINE, searchErn } from "@/lib/ern";
 import { claimsSourceLines, searchClaims } from "@/lib/claims";
 import { claimsCsv, ClaimsQueryError, parseClaimsQuery } from "@/lib/claims-model";
 import { runOverview } from "@/lib/rwd-overview";
+import { epiSourceLines, runEpiSearch } from "@/lib/epi";
+import { EPI_SOURCE_NAME, epiCsv, EpiQueryError, parseEpiQuery } from "@/lib/epi-model";
 import { filterInstitutions, overviewCsv, OverviewQueryError, parseOverviewQuery, parseTableFilter } from "@/lib/rwd-overview-model";
 import { HRI_SOURCE_LINE, searchHri } from "@/lib/hri";
 import { dutchTerms, hriCsv, HriQueryError, parseHriQuery } from "@/lib/hri-model";
@@ -35,6 +37,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const sp: Record<string, string[]> = {};
   for (const [k, v] of url.searchParams) (sp[k] ??= []).push(v);
+  if (sp.mode?.[0] === "epi") return epiExport(sp);
   if (sp.mode?.[0] === "rwd") return sp.cat?.[0] === "all" ? overviewExport(sp) : sp.cat?.[0] === "claims" ? claimsExport(sp) : sp.cat?.[0] === "hri" ? hriExport(sp) : sp.cat?.[0] === "ern" ? ernExport(sp) : sp.cat?.[0] === "erdri" ? erdriExport(sp) : sp.cat?.[0] === "hdruk" ? hdrExport(sp) : sp.cat?.[0] === "ehden" ? ehdenExport(sp) : sp.cat?.[0] === "hdhfr" ? hdhExport(sp) : sp.cat?.[0] === "bbmri" ? bbmriExport(sp) : sp.view?.[0] === "studies" ? studiesExport(sp) : rwdExport(sp);
   try {
     const q = parseSiteQuery(sp);
@@ -189,6 +192,31 @@ async function hdrExport(sp: Record<string, string[]>): Promise<Response> {
 }
 
 /** Claims and administrative databases as CSV (EMA catalogue claims-type sources and the curated list, with its quoted statements). */
+/** Disease epidemiology as CSV: every year each source gives for the chosen countries and totals, with the source lines. */
+async function epiExport(sp: Record<string, string[]>): Promise<Response> {
+  try {
+    const q = parseEpiQuery(sp);
+    if (!q) return new Response("A condition is required", { status: 400 });
+    const r = await runEpiSearch(q);
+    const figs = [r.sources.eurostat, r.sources.oecd, r.sources.who].flatMap((x) => x.figs);
+    const failed = [r.sources.eurostat, r.sources.oecd, r.sources.who].filter((x) => x.status === "failed").map((x) => `${EPI_SOURCE_NAME[x.source]} could not be read (${x.message})`);
+    if (r.orpha.status === "failed") failed.push(`Orphadata could not be read (${r.orpha.message})`);
+    const query = [`condition "${q.condition}"`, `countries ${q.countries.join("; ")}`, `sources ${q.sources.map((s) => EPI_SOURCE_NAME[s]).join("; ")}`, ...failed].join(", ");
+    const condition = r.condition?.name ?? (r.orpha.disease ? `${r.orpha.disease.term} (ORPHA:${r.orpha.disease.code})` : q.condition);
+    const covers = r.condition?.covers ?? (r.orpha.disease ? "Orphanet's epidemiological data for this rare disease." : "Not in the mapping list and not an Orphanet disease name.");
+    return new Response("\ufeff" + epiCsv({ query, condition, covers, sourceLines: epiSourceLines(r) }, figs, r.orpha.rows), {
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="epidemiology.csv"`,
+        "cache-control": "private, no-store",
+      },
+    });
+  } catch (e) {
+    if (e instanceof EpiQueryError) return new Response(e.message, { status: 400 });
+    throw e;
+  }
+}
+
 async function claimsExport(sp: Record<string, string[]>): Promise<Response> {
   try {
     const q = parseClaimsQuery(sp);

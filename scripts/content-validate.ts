@@ -23,6 +23,7 @@ import {
   loadSiteTopics,
   loadSiteAliases,
   loadSiteClaims,
+  loadSiteEpidemiology,
   loadFeasibilityTerms,
   loadFeasibilityGuidance,
   loadSuggestPrompt,
@@ -165,6 +166,17 @@ attempt("content/feasibility/explain-prompt.md", () => loadExplainPrompt(root));
 attempt("content/feasibility/summary-prompt.md", () => loadSummaryPrompt(root));
 // Site Intelligence curated claims list: known countries, no email address or phone number in a quote
 // (people's contact details are never kept), and a date read that is not in the future.
+attempt("content/sites/epidemiology.yaml", () => {
+  const f = loadSiteEpidemiology(root);
+  const file = "content/sites/epidemiology.yaml";
+  for (const c of f.conditions) {
+    if (!c.eurostat?.cod && !c.eurostat?.ehis && !c.oecd?.cause && !c.oecd?.cancer_site && c.who.length === 0 && c.orpha.length === 0)
+      issues.push({ level: "error", rule: "site-epidemiology", message: `${c.id}: no source code at all; remove the entry or add one`, file });
+    for (const w of c.who)
+      if (!/^[A-Z0-9_]+$/.test(w.code)) issues.push({ level: "error", rule: "site-epidemiology", message: `${c.id}: WHO indicator code "${w.code}" is not a GHO code`, file });
+  }
+});
+
 attempt("content/sites/claims.yaml", () => {
   const f = loadSiteClaims(root);
   const file = "content/sites/claims.yaml";
