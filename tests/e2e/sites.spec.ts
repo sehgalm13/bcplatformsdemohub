@@ -127,6 +127,9 @@ test("Site Intelligence CSV states the source and has every site; bad input is r
   expect(lines[head]).toMatch(/^Institution,.*Beds \(Wikidata\).*Real-world papers.*ISRCTN numbers,DRKS numbers/);
   expect(lines.join("\n")).toContain("university hospital,1234,2022");
   expect(lines).toHaveLength(head + 1 + 4);
+  // The real-world data chips of the page, as columns: records naming the condition, then networks.
+  expect(lines[head]).toContain("Real-world data on lung cancer,Networks (any condition)");
+  expect(lines.join("\n")).toContain("2 biobank collections");
   expect(lines.join("\n")).not.toContain("investigator@example.org");
 
   // One registry only, and CTIS skipped for observational-only searches.
@@ -187,6 +190,20 @@ test("a presenter shortlists sites, sets their status and notes, checks for chan
   // Nothing changed in the (fixed) fixture registries.
   await page.getByTestId("sl-check").click();
   await expect(page.getByTestId("sl-no-changes")).toBeVisible();
+
+  // A site added from another search (France only) keeps that search; the first entry is still compared with its own,
+  // so it is not reported as "no longer in the result".
+  const listUrl = page.url().split("?")[0];
+  await page.goto("/sites?condition=lung+cancer&countries=France&status=any");
+  await page.getByTestId("si-row").first().getByRole("checkbox").check();
+  const form2 = page.getByTestId("si-shortlist-form");
+  await form2.getByLabel("Shortlist", { exact: true }).selectOption({ label: name });
+  await form2.getByRole("button", { name: "Add to shortlist" }).click();
+  await page.waitForURL(/\/sites\/shortlists\/[a-z0-9]+\?added=1/);
+  await expect(page.getByTestId("sl-entry")).toHaveCount(2);
+  await page.goto(`${listUrl}?check=1`);
+  await expect(page.getByTestId("sl-no-changes")).toBeVisible();
+  await page.goto(listUrl);
 
   // CSV with status and notes.
   const csv = await page.request.get(await page.getByTestId("sl-csv").getAttribute("href") as string);

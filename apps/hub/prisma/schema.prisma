@@ -300,6 +300,8 @@ model SiteShortlistEntry {
   shortlist   SiteShortlist @relation(fields: [shortlistId], references: [id], onDelete: Cascade)
   /// "registry" (trial registries) or "rwd" (real-world data overview)
   kind        String        @default("registry")
+  /// The search (query string) this entry was added from: its own changes are checked against it, so entries from different searches stay comparable
+  search      String        @default("")
   /// ROR id when matched, else the Site Intelligence grouping key
   siteKey     String
   name        String

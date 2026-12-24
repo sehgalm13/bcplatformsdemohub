@@ -941,7 +941,17 @@ export const csvCell = (v: string | number) => {
 /** CSV for the internal team, with each source, its date and our changes stated. */
 export function sitesCsv(
   sites: Site[],
-  meta: { query: string; sources: string[]; retrieved: string; papersLabel?: string; topicsOf?: (s: Site) => string; partnersOf?: (s: Site) => string; partnersNote?: string },
+  meta: {
+    query: string;
+    sources: string[];
+    retrieved: string;
+    papersLabel?: string;
+    topicsOf?: (s: Site) => string;
+    partnersOf?: (s: Site) => string;
+    partnersNote?: string;
+    /** Real-world data on the condition and network memberships, as the row's chips show them. */
+    rwd?: { label: string; of: (s: Site) => string; networksOf: (s: Site) => string; note: string };
+  },
 ): string {
   const lines: (string | number)[][] = [
     ...meta.sources.map((src) => [`# Source: ${src}`]),
@@ -951,13 +961,15 @@ export function sitesCsv(
       "# Changes made: facility names cleaned (site numbers removed) and grouped by name, city and country across registries; sponsor placeholders such as \"Research Site\" left out; a CTIS trial that records an NCT number is counted once with that study; rows matched to the same ROR organisation combined; CTIS status is the trial's status in the country, not at the site; no investigator names or contact details.",
     ],
     ...(meta.partnersNote ? [[`# ${meta.partnersNote}`]] : []),
-    ["Institution", "Other spellings", "City", "Country", ...(meta.partnersOf ? ["BC partner lists (internal)"] : []), "ROR ID", "ROR name", "Type (Wikidata)", "Beds (Wikidata)", "Beds year", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersLabel ? [meta.papersLabel] : []), ...(meta.topicsOf ? ["Topics (from study titles)"] : []), "Top sponsors", "NCT numbers", "EU CT numbers", "ISRCTN numbers", "DRKS numbers"],
+    ...(meta.rwd ? [[`# ${meta.rwd.note}`]] : []),
+    ["Institution", "Other spellings", "City", "Country", ...(meta.partnersOf ? ["BC partner lists (internal)"] : []), ...(meta.rwd ? [meta.rwd.label, "Networks (any condition)"] : []), "ROR ID", "ROR name", "Type (Wikidata)", "Beds (Wikidata)", "Beds year", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersLabel ? [meta.papersLabel] : []), ...(meta.topicsOf ? ["Topics (from study titles)"] : []), "Top sponsors", "NCT numbers", "EU CT numbers", "ISRCTN numbers", "DRKS numbers"],
     ...sites.map((s) => [
       s.name,
       s.variants.join("; "),
       s.city,
       s.country,
       ...(meta.partnersOf ? [meta.partnersOf(s)] : []),
+      ...(meta.rwd ? [meta.rwd.of(s), meta.rwd.networksOf(s)] : []),
       s.ror?.id ?? "",
       s.ror?.name ?? "",
       s.wikidata?.types.join("; ") ?? "",
@@ -1888,6 +1900,12 @@ export function shortlistChanges(entries: SiteSnapshot[], sites: Site[]): EntryC
   return out;
 }
 
+/** "Search: /sites?…", or "Searches: …; …" when a shortlist's entries came from several (separated by newlines in `search`). */
+export function searchesLine(search: string): string {
+  const all = search.split("\n").filter(Boolean);
+  return all.length > 1 ? `Searches: ${all.map((s) => `/sites?${s}`).join("; ")}` : `Search: /sites?${all[0] ?? ""}`;
+}
+
 /** CSV of a shortlist for the team, with the sources it came from. */
 export function shortlistCsv(
   list: { name: string; purpose: string; search: string },
@@ -1895,8 +1913,8 @@ export function shortlistCsv(
 ): string {
   const lines: (string | number)[][] = [
     [`# Site Intelligence shortlist: ${list.name}${list.purpose ? ` (${list.purpose})` : ""}. Internal record.`],
-    ["# Sources: ClinicalTrials.gov (U.S. National Library of Medicine); EU CTIS (source: European Medicines Agency); ISRCTN registry; ROR (CC0); OpenAlex (CC0)."],
-    [`# Counts are as recorded when each site was added or last checked. Search: /sites?${list.search}`],
+    ["# Sources: ClinicalTrials.gov (U.S. National Library of Medicine); EU CTIS (source: European Medicines Agency); ISRCTN registry; DRKS (German Clinical Trials Register, BfArM); ROR (CC0); OpenAlex (CC0)."],
+    [`# Counts are as recorded when each site was added or last checked. ${searchesLine(list.search)}`],
     ["Institution", "City", "Country", "ROR ID", "Status", "Notes", "Studies", "Recruiting now", "Real-world papers", "Added by", "Added on"],
     ...entries.map((e) => [
       e.name,
@@ -2251,3 +2269,27 @@ export function sponsorStudyList(rows: StudyRow[], sponsor: SponsorRow, which: S
 /** A study known only by its registry number (shortlist snapshots keep NCT, EU CT, ISRCTN or DRKS numbers). */
 export const studyRefLinks = (id: string) =>
   studyLinks(/^NCT\d/.test(id) ? { nctId: id } : /^ISRCTN\d/.test(id) ? { isrctn: id } : /^DRKS\d/.test(id) ? { drks: id } : { euCt: id });
+
+/**
+ * The search a shortlist entry is checked against: its own (since December 2026), else the shortlist's
+ * (registry entries) or overview search (real-world data entries), as stored before entries kept theirs.
+ */
+export function entrySearch(e: { kind: string; search?: string | null }, list: { search: string; rwdSearch: string }): string {
+  return e.search || (e.kind === "rwd" ? list.rwdSearch : list.search);
+}
+
+/** A shortlist's entries of one kind grouped by the search they are checked against (entries without one left out). */
+export function entriesBySearch<E extends { kind: string; search?: string | null }>(
+  entries: E[],
+  list: { search: string; rwdSearch: string },
+  kind: "registry" | "rwd",
+): Map<string, E[]> {
+  const out = new Map<string, E[]>();
+  for (const e of entries) {
+    if ((e.kind === "rwd") !== (kind === "rwd")) continue;
+    const s = entrySearch(e, list);
+    if (!s) continue;
+    out.set(s, [...(out.get(s) ?? []), e]);
+  }
+  return out;
+}

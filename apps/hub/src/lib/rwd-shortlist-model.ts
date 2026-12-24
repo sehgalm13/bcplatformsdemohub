@@ -4,8 +4,7 @@
  * records are new or no longer listed. Pure functions, unit-tested. The entry's `siteKey` is "rwd:" and
  * the overview's institution key, so the same institution can also be on the list from the registries.
  */
-import { csvCell } from "./site-intel-model";
-import { SHORTLIST_STATUS, type ShortlistStatus } from "./site-intel-model";
+import { csvCell, searchesLine, SHORTLIST_STATUS, type ShortlistStatus } from "./site-intel-model";
 import { sourceDef, type EvidenceSource, type OverviewInstitution, type OverviewQuery, type OverviewRecord } from "./rwd-overview-model";
 
 /** What an entry recorded about each source: counted records, with their titles (for "no longer listed"). */
@@ -111,7 +110,7 @@ export function evidenceLine(evidence: unknown): string {
 export function rwdShortlistCsv(entries: (RwdSnapshot & { status: string; notes: string; addedBy: string; addedAt: string })[], rwdSearch: string): string {
   const lines: (string | number)[][] = [
     ["# Real-world data institutions (from the All sources overview). Counts are records as recorded when added or last checked."],
-    [`# Search: /sites?${rwdSearch}`],
+    [`# ${searchesLine(rwdSearch)}`],
     ["Institution", "City", "Country", "ROR ID", "Status", "Notes", "Records", "Records by source", "ERN networks", "EHDEN data partner", "Added by", "Added on"],
     ...entries.map((e) => [
       e.name,

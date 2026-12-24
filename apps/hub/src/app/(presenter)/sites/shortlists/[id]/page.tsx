@@ -4,8 +4,8 @@ import { notFound } from "next/navigation";
 import { SiShell } from "../../SiShell";
 import { db } from "@/lib/db";
 import { requirePresenter, requireSignedIn } from "@/lib/session";
-import { runSiteSearch } from "@/lib/site-intel";
-import { parseSiteQuery, SHORTLIST_STATUS, studyRefLinks, shortlistChanges, SiteQueryError, type EntryChange, type ShortlistStatus, type SiteSnapshot } from "@/lib/site-intel-model";
+import { entriesBySearch, SHORTLIST_STATUS, studyRefLinks, SiteQueryError, type EntryChange, type ShortlistStatus } from "@/lib/site-intel-model";
+import { registryChangesFor } from "@/lib/shortlist-check";
 import { acceptChanges, deleteShortlist, removeEntry, updateEntry, updateShortlist } from "../actions";
 import { rwdChangesFor } from "@/lib/rwd-shortlist";
 import { type RwdChange, type RwdEvidence } from "@/lib/rwd-shortlist-model";
@@ -21,6 +21,13 @@ import { StudyLinks } from "@/components/sites/StudyLinks";
 export const dynamic = "force-dynamic";
 
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
+
+/** A stored search in words, for a link's tooltip: "lung cancer · Germany, France". */
+function searchLabel(search: string) {
+  const p = new URLSearchParams(search);
+  const countries = p.getAll("countries");
+  return [p.get("condition") || "any condition", countries.length ? countries.join(", ") : "all countries"].join(" · ");
+}
 
 export default async function ShortlistPage({
   params,
@@ -46,20 +53,15 @@ export default async function ShortlistPage({
   // "Check for changes": re-run the search and compare with what was recorded.
   const regEntries = list.entries.filter((e) => e.kind !== "rwd");
   const rwdEntries = list.entries.filter((e) => e.kind === "rwd");
-  const canCheck = (!!list.search && regEntries.length > 0) || (!!list.rwdSearch && rwdEntries.length > 0);
+  const regSearches = entriesBySearch(list.entries, list, "registry");
+  const rwdSearches = entriesBySearch(list.entries, list, "rwd");
+  const canCheck = regSearches.size > 0 || rwdSearches.size > 0;
   let changes: EntryChange[] | null = null;
   let rwdChanges: RwdChange[] | null = null;
   let checkError: string | null = null;
   if (sp.check === "1" && canCheck) {
     try {
-      changes = [];
-      if (list.search && regEntries.length) {
-        const p = new URLSearchParams(list.search);
-        const q = parseSiteQuery(Object.fromEntries([...new Set(p.keys())].map((k) => [k, p.getAll(k)])));
-        if (!q) throw new SiteQueryError("The search behind this shortlist has no condition.");
-        const { result } = await runSiteSearch(q);
-        changes = shortlistChanges(regEntries as SiteSnapshot[], result.sites);
-      }
+      changes = await registryChangesFor(list);
       rwdChanges = await rwdChangesFor(list);
       // Remember the outcome for the shortlists page.
       await db.siteShortlist.update({ where: { id: list.id }, data: { changeCount: changes.length + rwdChanges.length, changesCheckedAt: new Date() } });
@@ -83,16 +85,16 @@ export default async function ShortlistPage({
         testid="sl-detail-band"
         actions={
           <span className="si-actions">
-            {list.search && (
-              <Link className="btn secondary" href={`/sites?${list.search}`}>
-                Open the registry search
+            {(regSearches.size ? [...regSearches.keys()] : list.search ? [list.search] : []).map((s, i, all) => (
+              <Link key={s} className="btn secondary" href={`/sites?${s}`} title={searchLabel(s)}>
+                Open the registry search{all.length > 1 ? ` ${i + 1}` : ""}
               </Link>
-            )}
-            {list.rwdSearch && (
-              <Link className="btn secondary" href={`/sites?${list.rwdSearch}`} data-testid="sl-rwd-search">
-                Open the real-world data search
+            ))}
+            {(rwdSearches.size ? [...rwdSearches.keys()] : list.rwdSearch ? [list.rwdSearch] : []).map((s, i, all) => (
+              <Link key={s} className="btn secondary" href={`/sites?${s}`} data-testid="sl-rwd-search" title={searchLabel(s)}>
+                Open the real-world data search{all.length > 1 ? ` ${i + 1}` : ""}
               </Link>
-            )}
+            ))}
             <a className="btn secondary" href={`/sites/shortlists/${list.id}/export`} data-testid="sl-csv">
               Download CSV
             </a>
