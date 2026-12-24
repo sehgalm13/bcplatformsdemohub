@@ -9,7 +9,8 @@ export async function rwdResultFor(rwdSearch: string) {
   const p = new URLSearchParams(rwdSearch);
   const q = parseOverviewQuery(Object.fromEntries([...new Set(p.keys())].map((k) => [k, p.getAll(k)])));
   const o = await runOverview(q);
-  return { q, o, records: recordIndex(o.records) };
+  const unread = o.cards.filter((c) => c.status === "error" || c.status === "loading");
+  return { q, o, records: recordIndex(o.records), unread: new Set<string>(unread.map((c) => c.def.id)), incomplete: unread.map((c) => `${c.def.label}: ${c.note}`) };
 }
 
 /** Changes of a shortlist's real-world data entries, each against the overview search it was added from. */
@@ -18,10 +19,12 @@ export async function rwdChangesFor(list: {
   rwdSearch: string;
   entries: { kind: string; search?: string | null; siteKey: string; name: string; studyKeys: string[]; evidence: unknown }[];
 }) {
-  const out: RwdChange[] = [];
+  const changes: RwdChange[] = [];
+  const incomplete = new Set<string>();
   for (const [search, entries] of entriesBySearch(list.entries, list, "rwd")) {
-    const { q, o, records } = await rwdResultFor(search);
-    out.push(...rwdShortlistChanges(entries, o.institutions, q, records));
+    const r = await rwdResultFor(search);
+    changes.push(...rwdShortlistChanges(entries, r.o.institutions, r.q, r.records, r.unread));
+    for (const m of r.incomplete) incomplete.add(m);
   }
-  return out;
+  return { changes, incomplete: [...incomplete] };
 }

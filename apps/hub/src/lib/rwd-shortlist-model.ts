@@ -75,13 +75,18 @@ export interface RwdChange {
   removed: { key: string; source: string; title: string }[];
 }
 
-/** Per real-world data entry: records new since the snapshot, and records no longer listed. Only entries with a change. */
+/**
+ * Per real-world data entry: records new since the snapshot, and records no longer listed. Only entries with a change.
+ * Records of a source that could not be read (`unread`) are never reported as no longer listed.
+ */
 export function rwdShortlistChanges(
   entries: { siteKey: string; name: string; studyKeys: string[]; evidence: unknown }[],
   institutions: OverviewInstitution[],
   q: Pick<OverviewQuery, "weak">,
   records: Map<string, OverviewRecord>,
+  unread: ReadonlySet<string> = new Set(),
 ): RwdChange[] {
+  const isUnread = (k: string) => unread.has(k.split(":")[0]);
   const byKey = new Map(institutions.map((i) => [rwdSiteKey(i.key), i]));
   const out: RwdChange[] = [];
   for (const e of entries) {
@@ -89,13 +94,13 @@ export function rwdShortlistChanges(
     const titles = ((e.evidence as RwdEvidence | null)?.titles ?? {}) as Record<string, string>;
     const short = (k: string) => sourceDef(k.split(":")[0] as EvidenceSource)?.short ?? k.split(":")[0];
     if (!i) {
-      out.push({ siteKey: e.siteKey, name: e.name, found: false, added: [], removed: [] });
+      if (!e.studyKeys.some(isUnread)) out.push({ siteKey: e.siteKey, name: e.name, found: false, added: [], removed: [] });
       continue;
     }
     const now = new Set(counted(i, q).flatMap((s) => s.ids.map((id) => recordKey(s.source, id))));
     const before = new Set(e.studyKeys);
     const added = [...now].filter((k) => !before.has(k)).sort().map((k) => ({ key: k, source: short(k), title: records.get(k)?.title ?? k, url: records.get(k)?.url ?? "" }));
-    const removed = [...before].filter((k) => !now.has(k)).sort().map((k) => ({ key: k, source: short(k), title: titles[k] || k }));
+    const removed = [...before].filter((k) => !now.has(k) && !isUnread(k)).sort().map((k) => ({ key: k, source: short(k), title: titles[k] || k }));
     if (added.length || removed.length) out.push({ siteKey: e.siteKey, name: e.name, found: true, added, removed });
   }
   return out;

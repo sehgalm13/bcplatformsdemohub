@@ -7,7 +7,7 @@ import { withPapers, type PapersInfo } from "./openalex";
 import { withRor, type RorInfo } from "./ror";
 import { withWikidata, type WikidataInfo } from "./wikidata";
 import { loadSiteAliases, loadSiteTopics } from "@demo-hub/content";
-import { aggregateSites, aliasIndex, type AliasLookup, SiteQueryError, topicMatcher, type TopicDef, COUNTRY_GROUPS, fromCtgov, mergeStudies, type RegStudy, type Registry, type SiteQuery, type SiteResult } from "./site-intel-model";
+import { aggregateSites, aliasIndex, type AliasLookup, SiteQueryError, topicMatcher, type TopicDef, COUNTRY_GROUPS, fromCtgov, mergeStudies, REGISTRIES, type RegStudy, type Registry, type SiteQuery, type SiteResult } from "./site-intel-model";
 import { shared } from "./shared";
 
 /** EU and EEA countries: the only ones CTIS covers. */
@@ -20,7 +20,7 @@ export interface RegistriesFetch {
   isrctn?: IsrctnFetch;
   drks?: DrksFetch;
   /** Why a chosen registry was not searched, or why it failed. */
-  notes: { registry: Registry; kind: "skipped" | "error"; message: string }[];
+  notes: { registry: Registry; kind: "skipped" | "error" | "partial"; message: string }[];
   /** Studies found in more than one registry (matched by a registry number one of them records). */
   inSeveral: number;
   retrievedAt: string;
@@ -44,7 +44,7 @@ export async function searchRegistries(q: SiteQuery, opts: { refresh?: boolean }
     q.registries.includes("drks") ? searchDrks(q, opts) : Promise.resolve(undefined),
   ]);
   const fail = (registry: Registry, r: PromiseRejectedResult) => {
-    if (r.reason instanceof DrksLoading) notes.push({ registry, kind: "skipped", message: r.reason.message });
+    if (r.reason instanceof DrksLoading) notes.push({ registry, kind: "partial", message: r.reason.message });
     else if (r.reason instanceof CtgovError || r.reason instanceof CtisError || r.reason instanceof IsrctnError || r.reason instanceof DrksError)
       notes.push({ registry, kind: "error", message: r.reason.message });
     else throw r.reason;
@@ -57,6 +57,14 @@ export async function searchRegistries(q: SiteQuery, opts: { refresh?: boolean }
   const c = ctis.status === "fulfilled" ? ctis.value : undefined;
   const i = isrctn.status === "fulfilled" ? isrctn.value : undefined;
   const d = drks.status === "fulfilled" ? drks.value : undefined;
+  if (c?.failed) {
+    const n = c.failed + c.read;
+    notes.push({
+      registry: "ctis",
+      kind: "partial",
+      message: `${c.failed} of ${n} CTIS trial records could not be read yet, so some counts are too low. ${c.readyIn ? `CTIS limits how fast it can be read; the rest are read in the background. Search again in about ${c.readyIn} minutes.` : "Search again in five minutes: only the missing ones are read then."}`,
+    });
+  }
   const merged = mergeStudies((g?.studies ?? []).map(fromCtgov), c?.studies ?? [], i?.studies ?? [], d?.studies ?? []);
   return {
     studies: merged,
@@ -68,6 +76,11 @@ export async function searchRegistries(q: SiteQuery, opts: { refresh?: boolean }
     inSeveral: merged.filter((s) => s.registries.length > 1).length,
     retrievedAt: new Date().toISOString(),
   };
+}
+
+/** Why a result is not complete: a registry that failed or was not fully read. Nothing may be reported as gone from such a result. */
+export function incompleteReads(f: RegistriesFetch): string[] {
+  return f.notes.filter((n) => n.kind !== "skipped").map((n) => (n.kind === "error" ? `${REGISTRIES[n.registry].label}: ${n.message}` : n.message));
 }
 
 /** The source lines for the page and the CSV: one per registry that answered. */

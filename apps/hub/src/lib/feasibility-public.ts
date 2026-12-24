@@ -4,7 +4,7 @@ import { parseClaimsQuery } from "./claims-model";
 import { SNAP_INSTITUTIONS, SNAP_STUDIES_PER_SITE, type PublicSnapshot, type SnapCard, type SnapRecord, type SnapStudy } from "./feasibility-public-model";
 import { runOverview } from "./rwd-overview";
 import { overviewSummary, sourceDef, type OverviewRecord } from "./rwd-overview-model";
-import { runSiteSearch, sourceLines } from "./site-intel";
+import { incompleteReads, runSiteSearch, sourceLines } from "./site-intel";
 import { REGISTRIES, REGISTRY_ORDER, openalexWorksUrl, shownTitle, studyLinks, type SiteQuery, type SiteStudy } from "./site-intel-model";
 
 /**
@@ -78,6 +78,7 @@ export async function runPublicSearch(p: { condition: string; countries: string[
             ...(s.papers != null && s.openalexId ? { papersUrl: openalexWorksUrl(condition, reg.papers.from, reg.papers.to, s.openalexId) } : {}),
           })),
           notes: reg.fetched.notes.map((n) => `${REGISTRIES[n.registry].label}: ${n.message}`),
+          incomplete: incompleteReads(reg.fetched),
           sourceLines: sourceLines(reg.fetched),
         };
 

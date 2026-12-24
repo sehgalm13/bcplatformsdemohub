@@ -418,9 +418,6 @@ function Results({
             ISRCTN: only {nf(ISRCTN_CAP)} of {nf(fetched.isrctn.total)} studies were read. Narrow the search for a complete list.
           </p>
         )}
-        {fetched.ctis && fetched.ctis.failed > 0 && (
-          <p className="issue-warning small">CTIS: {nf(fetched.ctis.failed)} trial {fetched.ctis.failed === 1 ? "record" : "records"} could not be read and {fetched.ctis.failed === 1 ? "is" : "are"} left out, so some counts are too low. Search again in five minutes: only the missing ones are read then.</p>
-        )}
         {ror.error && <p className="issue-warning small">{ror.error}</p>}
         {papers.error && <p className="issue-warning small">Real-world papers: {papers.error}</p>}
         {topic && (
@@ -481,7 +478,7 @@ function Results({
           )}
           <p className="small">
             Each study counts once per institution, also when several registries list it. &quot;Recruiting now&quot; is the site&apos;s own status on ClinicalTrials.gov;
-            CTIS gives the status per country (its site lists are kept for up to a week; &quot;Read again now&quot; reads them anew), ISRCTN per study (from its recruitment dates) and DRKS per study, not per site. &quot;Recent&quot; means a start in{" "}
+            CTIS gives the status per country (its site lists are kept for up to a week; &quot;Read again now&quot; reads those older than a day), ISRCTN per study (from its recruitment dates) and DRKS per study, not per site. &quot;Recent&quot; means a start in{" "}
             {recentFrom} or later. Start dates of trials not yet started are planned dates (CTIS: the first start of trial notified, else the estimated recruitment
             start).
           </p>

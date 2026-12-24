@@ -59,12 +59,16 @@ export default async function ShortlistPage({
   let changes: EntryChange[] | null = null;
   let rwdChanges: RwdChange[] | null = null;
   let checkError: string | null = null;
+  let incomplete: string[] = [];
   if (sp.check === "1" && canCheck) {
     try {
-      changes = await registryChangesFor(list);
-      rwdChanges = await rwdChangesFor(list);
+      const reg = await registryChangesFor(list);
+      const rwd = await rwdChangesFor(list);
+      changes = reg.changes;
+      rwdChanges = rwd.changes;
+      incomplete = [...reg.incomplete, ...rwd.incomplete];
       // Remember the outcome for the shortlists page.
-      await db.siteShortlist.update({ where: { id: list.id }, data: { changeCount: changes.length + rwdChanges.length, changesCheckedAt: new Date() } });
+      if (!incomplete.length) await db.siteShortlist.update({ where: { id: list.id }, data: { changeCount: changes.length + rwdChanges.length, changesCheckedAt: new Date() } });
     } catch (e) {
       if (e instanceof SiteQueryError || e instanceof OverviewQueryError) checkError = e.message;
       else throw e;
@@ -133,7 +137,17 @@ export default async function ShortlistPage({
           )}
         </div>
         {checkError && <p className="issue-error">{checkError}</p>}
-        {changes && changes.length === 0 && (!rwdChanges || rwdChanges.length === 0) && <p data-testid="sl-no-changes">Nothing changed for the institutions on this shortlist.</p>}
+        {incomplete.length > 0 && (
+          <div className="issue-warning small" data-testid="sl-incomplete">
+            <p>Not every source could be read in full, so only what is new is shown, and nothing is reported as no longer listed. Check again later.</p>
+            <ul>
+              {incomplete.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {changes && changes.length === 0 && (!rwdChanges || rwdChanges.length === 0) && <p data-testid="sl-no-changes">{incomplete.length ? "Nothing new in the sources that were read." : "Nothing changed for the institutions on this shortlist."}</p>}
         {rwdChanges && rwdChanges.length > 0 && (
           <ul className="sl-change-list" data-testid="sl-rwd-changes">
             {rwdChanges.map((c) => (
@@ -167,7 +181,7 @@ export default async function ShortlistPage({
             ))}
           </ul>
         )}
-        {((changes && changes.length > 0) || (rwdChanges && rwdChanges.length > 0)) && (
+        {!incomplete.length && ((changes && changes.length > 0) || (rwdChanges && rwdChanges.length > 0)) && (
           <form action={acceptChanges}>
             <input type="hidden" name="id" value={list.id} />
             <button type="submit" data-testid="sl-accept">

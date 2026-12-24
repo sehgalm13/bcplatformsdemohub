@@ -1909,23 +1909,27 @@ export interface EntryChange {
   papers: [number | null, number | null];
 }
 
-/** What changed for each shortlisted institution since its snapshot (only entries with a change). */
-export function shortlistChanges(entries: SiteSnapshot[], sites: Site[]): EntryChange[] {
+/**
+ * What changed for each shortlisted institution since its snapshot (only entries with a change). When a registry was not
+ * fully read (`complete` false), only what is new counts: a study or site that is missing may simply not have been read.
+ */
+export function shortlistChanges(entries: SiteSnapshot[], sites: Site[], complete = true): EntryChange[] {
   const out: EntryChange[] = [];
   for (const e of entries) {
     const s = findSite(e, sites);
     if (!s) {
-      out.push({ siteKey: e.siteKey, name: e.name, found: false, added: [], removed: [], recruiting: [e.recruiting, 0], papers: [e.papers, null] });
+      if (complete) out.push({ siteKey: e.siteKey, name: e.name, found: false, added: [], removed: [], recruiting: [e.recruiting, 0], papers: [e.papers, null] });
       continue;
     }
     const before = new Set(e.studyKeys);
     const now = new Set(s.studies.map((x) => x.key));
     const added = s.studies.filter((x) => !before.has(x.key)).map((x) => ({ key: x.key, title: shownTitle(x), start: x.start, links: studyLinks(x) }));
-    const removed = e.studyKeys.filter((k) => !now.has(k));
+    const removed = complete ? e.studyKeys.filter((k) => !now.has(k)) : [];
+    const recruiting = complete ? s.recruitingHere : Math.max(s.recruitingHere, e.recruiting);
     const papersNow = s.papers ?? null;
     const papersChanged = e.papers !== null && papersNow !== null && e.papers !== papersNow;
-    if (added.length || removed.length || s.recruitingHere !== e.recruiting || papersChanged)
-      out.push({ siteKey: e.siteKey, name: e.name, found: true, added, removed, recruiting: [e.recruiting, s.recruitingHere], papers: [e.papers, papersNow] });
+    if (added.length || removed.length || recruiting !== e.recruiting || papersChanged)
+      out.push({ siteKey: e.siteKey, name: e.name, found: true, added, removed, recruiting: [e.recruiting, recruiting], papers: [e.papers, papersNow] });
   }
   return out;
 }

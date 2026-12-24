@@ -470,6 +470,11 @@ test("a shortlist snapshot finds its institution again and reports what changed"
   // Gone from the result.
   const [gone] = shortlistChanges([snap], []);
   assert.equal(gone.found, false);
+
+  // A registry was not fully read: only what is new counts, nothing is reported as gone or lower.
+  assert.deepEqual(shortlistChanges([snap], [], false), []);
+  const [part] = shortlistChanges([{ ...snap, recruiting: 9 }], now, false);
+  assert.deepEqual([part.added.map((x) => x.key), part.removed, part.recruiting], [["NCT00000004"], [], [9, 9]]);
 });
 
 test("shortlistCsv says it is internal and lists status and notes", () => {

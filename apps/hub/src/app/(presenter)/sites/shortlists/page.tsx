@@ -49,7 +49,7 @@ export default async function ShortlistsPage({
       {sp.checked && (
         <p className="card ok" data-testid="sl-checked">
           Checked {sp.checked} shortlist{sp.checked === "1" ? "" : "s"} for changes.
-          {sp.failed ? ` ${sp.failed} could not be checked (a registry did not answer); try again later.` : ""}
+          {sp.failed ? ` ${sp.failed} could not be checked in full (a source did not answer); try again later.` : ""}
         </p>
       )}
 

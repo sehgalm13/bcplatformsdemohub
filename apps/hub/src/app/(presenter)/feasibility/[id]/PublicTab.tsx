@@ -170,6 +170,7 @@ export function PublicTab({
                 {changeCount(changes)
                   ? `Since the run before (${prev!.ranAt.toISOString().slice(0, 10)}): ${changes.newRecords.length} new and ${changes.goneRecords.length} no longer listed data sources naming the condition; ${changes.newInstitutions.length} new and ${changes.goneInstitutions.length} no longer listed trial institutions; ${changes.changedInstitutions.length} with changed study or recruiting counts.`
                   : `No changes since the run before (${prev!.ranAt.toISOString().slice(0, 10)}).`}
+                {changes.notCompared.length > 0 && ` Not compared, because they could not be read in full in one of the two runs: ${changes.notCompared.join(", ")}.`}
               </p>
             )}
             <p className="fz-label-real small">Real public data · declared by holders and registries · not the partner network · not eligible-patient counts</p>

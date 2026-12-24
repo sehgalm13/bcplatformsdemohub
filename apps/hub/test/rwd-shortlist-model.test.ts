@@ -48,6 +48,8 @@ test("changes: new records with titles and links, records no longer listed with 
   assert.deepEqual(rwdShortlistChanges([before], [inst()], { weak: false }, RECORDS), []);
   // No longer in the result.
   assert.deepEqual(rwdShortlistChanges([before], [], { weak: false }, RECORDS)[0], { siteKey: before.siteKey, name: UH.name, found: false, added: [], removed: [] });
+  const sources = new Set(before.studyKeys.map((k) => k.split(":")[0]));
+  assert.deepEqual(rwdShortlistChanges([before], [], { weak: false }, RECORDS, sources), [], "nothing is gone when its source could not be read");
 });
 
 test("the CSV section for real-world data entries", () => {

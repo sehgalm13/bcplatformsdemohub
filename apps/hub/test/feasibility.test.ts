@@ -312,6 +312,13 @@ test("public snapshot: changes, landscape (sizes never summed), limits, coverage
   const ch = pm.runChanges(a, b);
   assert.deepEqual([ch.newRecords.map((r) => r.id), ch.goneRecords.map((r) => r.id).sort(), ch.newInstitutions.map((i) => i.key), ch.goneInstitutions.map((i) => i.key)], [["6"], ["2", "3", "4"], ["C"], ["B"]]);
   assert.deepEqual(ch.changedInstitutions, [{ name: "A", studies: [3, 4], recruiting: [1, 1] }]);
+  assert.deepEqual(ch.notCompared, ["BBMRI-ERIC"], "a source that failed is named, not read as empty");
+  const cut = { ...b, registries: { ...b.registries, incomplete: ["120 of 348 CTIS trial records could not be read yet"] } };
+  const chCut = pm.runChanges(a, cut);
+  assert.deepEqual([chCut.newInstitutions, chCut.goneInstitutions, chCut.changedInstitutions, chCut.notCompared], [[], [], [], ["trial institutions", "BBMRI-ERIC"]]);
+  const emaDown = { ...b, rwd: { ...b.rwd, records: [], cards: [{ source: "ema", label: "EMA data sources", status: "error", note: "", strong: 0, weak: 0, total: 0, asOf: "" }] } };
+  assert.deepEqual(pm.runChanges(a, emaDown).goneRecords.map((r) => r.source), ["emaStudies"]);
+  assert.match(pm.publicLimits(cut, []).join(" "), /may be too low/);
   const land = pm.landscape(a);
   const fi = land.find((c) => c.country === "Finland")!;
   assert.deepEqual([fi.dataSources, fi.omop, fi.genomic, fi.studies, fi.institutions, fi.recruitingInstitutions, fi.claims], [2, 1, 1, 1, 2, 1, 1]);

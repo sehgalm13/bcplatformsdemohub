@@ -48,7 +48,7 @@ export async function addToShortlist(formData: FormData) {
   } else if (!(await db.siteShortlist.findUnique({ where: { id: shortlistId } }))) {
     redirect(`/sites?${page}&shortlistError=${encodeURIComponent("That shortlist no longer exists.")}`);
   }
-  const sites = await registrySites(search).catch((e) => {
+  const { sites } = await registrySites(search).catch((e) => {
     if (e instanceof SiteQueryError) redirect(`/sites?${page}&shortlistError=${encodeURIComponent(e.message)}`);
     throw e;
   });
@@ -143,6 +143,9 @@ export async function removeEntry(formData: FormData) {
   revalidatePath(`/sites/shortlists/${entry.shortlistId}`);
 }
 
+const notRecorded = (id: string) =>
+  `/sites/shortlists/${id}?error=${encodeURIComponent("Not recorded: a source could not be read in full just now, so the figures would be too low. Check for changes again later.")}`;
+
 /** Takes the current registry figures as the new snapshot for every institution still found. */
 export async function acceptChanges(formData: FormData) {
   await requirePresenter();
@@ -150,8 +153,13 @@ export async function acceptChanges(formData: FormData) {
   const list = await db.siteShortlist.findUnique({ where: { id }, include: { entries: true } });
   if (!list) redirect("/sites/shortlists");
   // Each entry is compared with the search it was added from, as on the shortlist's page.
-  for (const [search, group] of entriesBySearch(list.entries, list, "rwd")) {
-    const { q, o, records } = await rwdResultFor(search);
+  // Every search is run first: figures from a source that could not be read in full are never recorded.
+  const rwdRuns = [];
+  for (const [search, group] of entriesBySearch(list.entries, list, "rwd")) rwdRuns.push({ group, ...(await rwdResultFor(search)) });
+  const siteRuns = [];
+  for (const [search, group] of entriesBySearch(list.entries, list, "registry")) siteRuns.push({ group, ...(await registrySites(search)) });
+  if ([...rwdRuns, ...siteRuns].some((r) => r.incomplete.length)) redirect(notRecorded(id));
+  for (const { group, q, o, records } of rwdRuns) {
     const byKey = new Map(o.institutions.map((i) => [rwdSiteKey(i.key), i]));
     for (const e of group) {
       const i = byKey.get(e.siteKey);
@@ -160,8 +168,7 @@ export async function acceptChanges(formData: FormData) {
       await db.siteShortlistEntry.update({ where: { id: e.id }, data: { studyKeys: snap.studyKeys, studies: snap.studies, evidence: JSON.parse(JSON.stringify(snap.evidence)) } });
     }
   }
-  for (const [search, group] of entriesBySearch(list.entries, list, "registry")) {
-    const sites = await registrySites(search);
+  for (const { group, sites } of siteRuns) {
     for (const e of group) {
       const s = findSite(e as SiteSnapshot, sites);
       if (!s) continue;
@@ -201,8 +208,12 @@ export async function checkAllShortlists() {
   let failed = 0;
   for (const l of lists) {
     try {
-      const changes = await registryChangesFor(l);
-      const rwd = await rwdChangesFor(l);
+      const { changes, incomplete } = await registryChangesFor(l);
+      const { changes: rwd, incomplete: rwdIncomplete } = await rwdChangesFor(l);
+      if (incomplete.length || rwdIncomplete.length) {
+        failed++;
+        continue;
+      }
       await db.siteShortlist.update({ where: { id: l.id }, data: { changeCount: changes.length + rwd.length, changesCheckedAt: new Date() } });
     } catch {
       failed++;

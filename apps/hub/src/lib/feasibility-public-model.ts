@@ -140,6 +140,8 @@ export interface PublicSnapshot {
     institutions: SnapInstitution[];
     shown: number;
     notes: string[];
+    /** Registries that failed or were not fully read (not on runs saved before 24 December 2026). */
+    incomplete?: string[];
     sourceLines: string[];
     error?: string;
     /** The studies the institutions' `studyRefs` point to. */
@@ -164,6 +166,8 @@ export interface RunChanges {
   goneInstitutions: SnapInstitution[];
   /** Institutions whose study count or recruiting count changed. */
   changedInstitutions: { name: string; studies: [number, number]; recruiting: [number, number] }[];
+  /** What could not be read in full in one of the two runs, so it is not compared. */
+  notCompared: string[];
 }
 
 export function runChanges(prev: PublicSnapshot, cur: PublicSnapshot): RunChanges {
@@ -171,9 +175,17 @@ export function runChanges(prev: PublicSnapshot, cur: PublicSnapshot): RunChange
   const cr = new Map(cur.rwd.records.map((r) => [r.key, r]));
   const pi = new Map(prev.registries.institutions.map((r) => [r.key, r]));
   const ci = new Map(cur.registries.institutions.map((r) => [r.key, r]));
+  // A source that failed in one run would make its records look new or gone.
+  const unread = new Map([...prev.rwd.cards, ...cur.rwd.cards].filter((c) => c.status === "error" || c.status === "loading").map((c) => [c.source, c.label]));
+  const partial = [prev, cur].some((s) => s.registries.error || s.registries.incomplete?.length);
+  const records = {
+    newRecords: [...cr.values()].filter((r) => r.strong && !pr.has(r.key) && !unread.has(r.source)),
+    goneRecords: [...pr.values()].filter((r) => r.strong && !cr.has(r.key) && !unread.has(r.source)),
+    notCompared: [...(partial ? ["trial institutions"] : []), ...unread.values()],
+  };
+  if (partial) return { ...records, newInstitutions: [], goneInstitutions: [], changedInstitutions: [] };
   return {
-    newRecords: [...cr.values()].filter((r) => r.strong && !pr.has(r.key)),
-    goneRecords: [...pr.values()].filter((r) => r.strong && !cr.has(r.key)),
+    ...records,
     newInstitutions: [...ci.values()].filter((r) => !pi.has(r.key)),
     goneInstitutions: [...pi.values()].filter((r) => !ci.has(r.key)),
     changedInstitutions: [...ci.values()]
@@ -251,6 +263,7 @@ export function publicLimits(s: PublicSnapshot, notCheckable: string[]): string[
   const down = s.rwd.cards.filter((c) => c.status !== "ok" && c.status !== "out-of-scope").map((c) => `${c.label} (${c.note || c.status})`);
   if (down.length) out.push(`Not searched or not available at the time of the search: ${down.join("; ")}.`);
   if (s.registries.error) out.push(`Trial registries: ${s.registries.error}`);
+  if (s.registries.incomplete?.length) out.push("Not every trial registry could be read in full at the time of the search, so the numbers of studies and trial institutions may be too low.");
   out.push("Many databases are not registered in any public catalogue.");
   return out;
 }
