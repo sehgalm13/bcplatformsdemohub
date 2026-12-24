@@ -30,29 +30,14 @@
           "eurostat": {
             "type": "object",
             "properties": {
-              "cod": {
-                "type": "string",
-                "pattern": "^[A-Z0-9_-]+$"
-              },
               "ehis": {
                 "type": "string",
                 "pattern": "^[A-Z_]+$"
               }
             },
-            "additionalProperties": false
-          },
-          "oecd": {
-            "type": "object",
-            "properties": {
-              "cause": {
-                "type": "string",
-                "pattern": "^CICD[A-Z]+$"
-              },
-              "cancer_site": {
-                "type": "string",
-                "pattern": "^CICD[A-Z]+$"
-              }
-            },
+            "required": [
+              "ehis"
+            ],
             "additionalProperties": false
           },
           "who": {

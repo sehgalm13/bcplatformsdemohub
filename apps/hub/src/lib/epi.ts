@@ -3,7 +3,6 @@ import { getDefaultAutoSelectFamilyAttemptTimeout, setDefaultAutoSelectFamilyAtt
 import { readFile } from "node:fs/promises";
 import { loadSiteEpidemiology, type EpiCondition } from "@demo-hub/content";
 import { RETRY_SMALL_MS } from "./snapshot-io";
-import { oecdCopy } from "./oecd-copy";
 import {
   EPI_SOURCES,
   eurostatGeo,
@@ -12,9 +11,6 @@ import {
   fromGho,
   fromOrpha,
   ISO3,
-  oecdCompact,
-  oecdFigures,
-  type OecdFlow,
   matchCondition,
   orphaCodeOf,
   type EpiFigure,
@@ -27,11 +23,10 @@ import {
 } from "./epi-model";
 
 /**
- * Disease epidemiology: three open public APIs asked live (no key) and OECD tables uploaded by an admin.
- *  - Eurostat (ec.europa.eu, dissemination API, JSON-stat): standardised death rates and deaths by cause,
- *    and self-reported chronic conditions from the European Health Interview Survey.
- *  - OECD Health Statistics: deaths by cause and cancer incidence, from the two tables an admin uploads on
- *    Admin uploads (OECD answers 500 to every request from the hub's Render address, so it is never called).
+ * Disease epidemiology: three open public APIs asked live (no key), for prevalence and incidence only (death
+ * figures and OECD were removed in December 2026: they do not help size a study population).
+ *  - Eurostat (ec.europa.eu, dissemination API, JSON-stat): self-reported chronic conditions from the European
+ *    Health Interview Survey.
  *  - WHO Global Health Observatory (ghoapi.azureedge.net, OData): the indicators the mapping names.
  *  - Orphadata (api.orphadata.com, CC BY 4.0): Orphanet's prevalence and incidence of a rare disease.
  * Answers are kept in memory for a day; after a failure a source is not asked again for 30 minutes.
@@ -100,7 +95,6 @@ interface EpiFixture {
   read?: string;
   gho?: Record<string, GhoRow[]>;
   eurostat?: Record<string, JsonStat>;
-  oecd?: Record<string, string>;
   orpha?: { names?: Record<string, { ORPHAcode: number; "Preferred term": string }>; epi?: Record<string, OrphaRecord> };
   /** Sources that fail, per condition (folded), so the tests can show a failure. */
   failFor?: Record<string, EpiSource[]>;
@@ -124,19 +118,12 @@ export interface EpiSourceResult {
   datasets: { name: string; url: string }[];
   /** When the answer was read (the source's own update date where it gives one). */
   read: string;
-  /** OECD: when the copy it was read from was uploaded; `upload`: none has been uploaded yet. */
-  uploaded?: string;
-  upload?: boolean;
   updated?: string;
 }
-
-const since = () => String(new Date().getUTCFullYear() - 12);
 
 const EUROSTAT = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data";
 const eurostatPage = (code: string) => `https://ec.europa.eu/eurostat/databrowser/view/${code}/default/table?lang=en`;
 export const EUROSTAT_TABLES = {
-  asdr: { code: "hlth_cd_asdr2", name: "Causes of death - standardised death rate (hlth_cd_asdr2)", label: "Deaths per 100 000 inhabitants, standardised (Eurostat)", unit: "per 100 000" },
-  deaths: { code: "hlth_cd_aro", name: "Causes of death - deaths by country of residence and occurrence (hlth_cd_aro)", label: "Deaths of residents (number)", unit: "" },
   ehis: { code: "hlth_ehis_cd1e", name: "Persons reporting a chronic disease (hlth_ehis_cd1e)", label: "People aged 15+ reporting the condition (%, self-reported)", unit: "%" },
 } as const;
 
@@ -144,13 +131,9 @@ async function eurostat(c: EpiCondition | null, countries: string[], fx: EpiFixt
   const read = new Date().toISOString();
   const asks: { t: (typeof EUROSTAT_TABLES)[keyof typeof EUROSTAT_TABLES]; params: string }[] = [];
   const geo = [...countries.map(eurostatGeo).filter((g): g is string => !!g), "EU27_2020"].map((g) => `geo=${g}`).join("&");
-  if (c?.eurostat?.cod) {
-    asks.push({ t: EUROSTAT_TABLES.asdr, params: `${geo}&icd10=${c.eurostat.cod}&sex=T&age=TOTAL&unit=RT&sinceTimePeriod=${since()}` });
-    asks.push({ t: EUROSTAT_TABLES.deaths, params: `${geo}&icd10=${c.eurostat.cod}&sex=T&age=TOTAL&resid=TOT_RESID&unit=NR&sinceTimePeriod=${since()}` });
-  }
   if (c?.eurostat?.ehis) asks.push({ t: EUROSTAT_TABLES.ehis, params: `${geo}&hlth_pb=${c.eurostat.ehis}&sex=T&age=TOTAL&isced11=TOTAL&unit=PC` });
   const datasets = asks.map((a) => ({ name: a.t.name, url: eurostatPage(a.t.code) }));
-  if (!asks.length) return { source: "eurostat", status: "none", message: "Eurostat publishes no statistic for this condition in the mapping.", figs: [], datasets, read };
+  if (!asks.length) return { source: "eurostat", status: "none", message: "No question of Eurostat's health survey is mapped to this condition.", figs: [], datasets, read };
   try {
     const answers = await Promise.all(
       asks.map(async (a) => {
@@ -172,48 +155,6 @@ async function eurostat(c: EpiCondition | null, countries: string[], fx: EpiFixt
   }
 }
 
-const oecdPage = (df: string) => `https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HEALTH_STAT%40${df}&df[ag]=OECD.ELS.HD`;
-export const OECD_TABLES: Record<OecdFlow, { name: string; short: string; url: string }> = {
-  DF_COM: { name: "Health status: Causes of mortality (DSD_HEALTH_STAT@DF_COM)", short: "Causes of mortality", url: oecdPage("DF_COM") },
-  DF_C: { name: "Health status: Cancer (incidence) (DSD_HEALTH_STAT@DF_C)", short: "Cancer incidence", url: oecdPage("DF_C") },
-};
-
-/** OECD from the copies an admin uploaded (the hub never calls OECD: it refused the hub's server address). */
-async function oecd(c: EpiCondition | null, countries: string[], fx: EpiFixture | null): Promise<EpiSourceResult> {
-  const read = new Date().toISOString();
-  const asks: { df: OecdFlow; code: string }[] = [];
-  if (c?.oecd?.cause) asks.push({ df: "DF_COM", code: c.oecd.cause });
-  if (c?.oecd?.cancer_site) asks.push({ df: "DF_C", code: c.oecd.cancer_site });
-  const datasets = asks.map((a) => ({ name: OECD_TABLES[a.df].name, url: OECD_TABLES[a.df].url }));
-  if (!asks.length) return { source: "oecd", status: "none", message: "OECD Health Statistics has no statistic for this condition in the mapping.", figs: [], datasets, read };
-  if (!countries.some((x) => ISO3[x])) return { source: "oecd", status: "none", message: "No chosen country.", figs: [], datasets, read };
-  const figs: EpiFigure[] = [];
-  const missing: string[] = [];
-  const dates: string[] = [];
-  for (const a of asks) {
-    const copy = fx ? (fx.oecd?.[a.df] ? { rows: oecdCompact(fx.oecd[a.df]).rows, importedAt: fx.read ?? read } : null) : await oecdCopy(a.df);
-    if (!copy) {
-      missing.push(OECD_TABLES[a.df].short);
-      continue;
-    }
-    dates.push(copy.importedAt);
-    figs.push(...oecdFigures(copy.rows, a.code, countries));
-  }
-  const uploaded = dates.sort()[0];
-  if (!uploaded)
-    return { source: "oecd", status: "none", upload: true, message: `No OECD file has been uploaded yet (${missing.join(", ")}): an admin uploads it on Admin uploads.`, figs: [], datasets, read };
-  const note = missing.length ? ` ${missing.join(", ")}: not uploaded yet.` : "";
-  return {
-    source: "oecd",
-    status: figs.length ? "ok" : "none",
-    ...(figs.length ? (note ? { message: note.trim() } : {}) : { message: `OECD has no figure for the chosen countries in the uploaded file.${note}` }),
-    figs,
-    datasets,
-    read: uploaded,
-    uploaded,
-  };
-}
-
 const GHO = "https://ghoapi.azureedge.net/api";
 export const WHO_PAGE = "https://www.who.int/data/gho";
 
@@ -221,7 +162,7 @@ async function who(c: EpiCondition | null, countries: string[], fx: EpiFixture |
   const read = new Date().toISOString();
   const inds = c?.who ?? [];
   const datasets = inds.map((i) => ({ name: `${i.name} (${i.code})`, url: WHO_PAGE }));
-  if (!inds.length) return { source: "who", status: "none", message: "The WHO Global Health Observatory has no indicator for this condition in the mapping.", figs: [], datasets, read };
+  if (!inds.length) return { source: "who", status: "none", message: "The WHO Global Health Observatory has no prevalence or incidence indicator for this condition in the mapping.", figs: [], datasets, read };
   const areas = [...countries.map((x) => ISO3[x]).filter(Boolean), "GLOBAL", "EUR"].map((a) => `'${a}'`).join(",");
   try {
     const answers = await Promise.all(
@@ -315,13 +256,12 @@ export async function runEpiSearch(q: EpiQuery): Promise<EpiResult> {
   const fx = fixed ? { ...fixed, fail: fixed.failFor?.[foldText(q.condition)] ?? [] } : null;
   const condition = matchCondition(q.condition, epiConditions());
   const on = (s: EpiSource) => q.sources.includes(s);
-  const [e, o, w, r] = await Promise.all([
+  const [e, w, r] = await Promise.all([
     on("eurostat") ? eurostat(condition, q.countries, fx) : skipped("eurostat"),
-    on("oecd") ? oecd(condition, q.countries, fx) : skipped("oecd"),
     on("who") ? who(condition, q.countries, fx) : skipped("who"),
     on("orpha") ? orpha(q.condition, condition, q.countries, fx) : ({ status: "skipped", rows: [], elsewhere: 0, read: new Date().toISOString() } as OrphaResult),
   ]);
-  return { q, condition, sources: { eurostat: e, oecd: o, who: w }, orpha: r, fixture: !!fx };
+  return { q, condition, sources: { eurostat: e, who: w }, orpha: r, fixture: !!fx };
 }
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -334,8 +274,6 @@ export function epiSourceLines(r: EpiResult): string[] {
     lines.push(
       `Eurostat, ${e.datasets.map((d) => d.name).join("; ")} (ec.europa.eu/eurostat), read ${day(e.read)}${e.updated ? `, updated by Eurostat ${day(e.updated)}` : ""}. Reuse authorised with the source acknowledged; selected figures, regrouped (changes made); Eurostat is not responsible for this use.`,
     );
-  const o = r.sources.oecd;
-  if (o.status === "ok") lines.push(`OECD Health Statistics, ${o.datasets.map((d) => d.name).join("; ")} (data-explorer.oecd.org), file downloaded from OECD and uploaded to the hub on ${day(o.read)}. CC BY 4.0; selected figures, regrouped (changes made).`);
   const w = r.sources.who;
   if (w.status === "ok") lines.push(`World Health Organization, Global Health Observatory (who.int/data/gho): ${w.datasets.map((d) => d.name).join("; ")}; read ${day(w.read)}. Figures as published by WHO for the countries; selected figures (changes made); no endorsement by WHO implied.`);
   if (r.orpha.status === "ok" && r.orpha.disease)

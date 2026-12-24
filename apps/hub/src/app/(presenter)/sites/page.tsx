@@ -91,7 +91,7 @@ const INTRO = (
 );
 
 /** The disease epidemiology mode's title bar: statistics, not sites. */
-const INTRO_EPI = <p>Published statistics about a disease in the chosen countries. Real public data, no patient data. Internal only.</p>;
+const INTRO_EPI = <p>How common a disease is: published prevalence and incidence in the chosen countries. Real public data, no patient data. Internal only.</p>;
 
 export default async function SiteIntelligencePage({ searchParams }: { searchParams: Promise<Params> }) {
   await requirePresenter();
@@ -100,7 +100,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   if (sp.mode === "epi")
     return (
       <SiShell sp={sp} mode="epi" title="Site Intelligence" intro={INTRO_EPI} testid="si-band">
-        <EpiMode sp={sp} isAdmin={!!(await currentPresenter())?.isAdmin} />
+        <EpiMode sp={sp} />
       </SiShell>
     );
   if (sp.mode === "rwd")

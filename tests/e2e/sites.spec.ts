@@ -887,7 +887,7 @@ test("real-world data institutions go on shortlists from the overview, with thei
   await expect(page.getByTestId("ov-headline")).toBeVisible();
 });
 
-test("Admin uploads: one page for every file; admins only; the EMA exports and OECD tables are read, wrong files refused", async ({ page }) => {
+test("Admin uploads: one page for every file; admins only; the EMA exports are read, wrong files refused", async ({ page }) => {
   await signIn(page);
   await expect(page.getByRole("link", { name: "Admin", exact: true })).toHaveCount(0);
   await page.goto("/admin/uploads");
@@ -899,9 +899,7 @@ test("Admin uploads: one page for every file; admins only; the EMA exports and O
   await page.getByRole("link", { name: "Admin", exact: true }).click();
   await page.waitForURL(/\/admin\/uploads$/);
   await expect(page.getByTestId("admin-tabs")).toBeVisible();
-  for (const id of ["partners-direct", "partners-network", "partners-members", "ema-sources", "ema-studies", "oecd-DF_COM", "oecd-DF_C"]) await expect(page.getByTestId(`au-${id}`)).toBeVisible();
-  // The OECD download link carries the mapping's codes for every country.
-  await expect(page.getByTestId("au-link-oecd-DF_COM").first()).toHaveAttribute("href", /sdmx\.oecd\.org.*DF_COM.*CICDDBTM.*format=csvfile/);
+  for (const id of ["partners-direct", "partners-network", "partners-members", "ema-sources", "ema-studies"]) await expect(page.getByTestId(`au-${id}`)).toBeVisible();
   await expect(page.getByTestId("au-ema-sources")).toContainText("contact name and email columns are never read");
 
   await adminUpload(page, "ema-sources", { name: "rwd-catalogues-data-source-human-export-public.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: fictionalEmaExport() });
@@ -915,16 +913,6 @@ test("Admin uploads: one page for every file; admins only; the EMA exports and O
   const csv = fictionalStudyCsv([{ Title: "Uploaded study (fictional)", "Study ID": "990001", "EU PAS number": "EUPAS990001", "Study status": "Planned" }]);
   await adminUpload(page, "ema-studies", { name: "export-data.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
   await expect(page.getByTestId("au-result-ema-studies")).toContainText("Loaded 1 studies");
-
-  // OECD: the table is told from the file; the other table's file is refused in this box.
-  const head = "DATAFLOW,REF_AREA,FREQ,MEASURE,UNIT_MEASURE,AGE,SEX,SOCIO_ECON_STATUS,DEATH_CAUSE,CALC_METHODOLOGY,GESTATION_THRESHOLD,HEALTH_STATUS,DISEASE,CANCER_SITE,TIME_PERIOD,OBS_VALUE,DECIMALS,OBS_STATUS,OBS_STATUS2,OBS_STATUS3,UNIT_MULT";
-  const com = `${head}\nOECD.ELS.HD:DSD_HEALTH_STAT@DF_COM(1.1),DEU,A,CSEM,DT,_T,_T,_Z,CICDDBTM,_Z,_Z,_Z,_Z,_Z,2023,1234,1,,,,0\nOECD.ELS.HD:DSD_HEALTH_STAT@DF_COM(1.1),FRA,A,CSEM,DT,_T,_T,_Z,CICDDBTM,_Z,_Z,_Z,_Z,_Z,2022,999,1,,,,0`;
-  await adminUpload(page, "oecd-DF_COM", { name: "oecd-mortality.csv", mimeType: "text/csv", buffer: Buffer.from(com) });
-  await expect(page.getByTestId("au-result-oecd-DF_COM")).toContainText("2 figures, 2 countries, 2022 to 2023");
-  await adminUpload(page, "oecd-DF_C", { name: "oecd-mortality.csv", mimeType: "text/csv", buffer: Buffer.from(com) });
-  await expect(page.getByTestId("au-result-oecd-DF_C")).toContainText("causes of mortality table: upload it in its own box");
-  await adminUpload(page, "oecd-DF_C", { name: "nonsense.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2") });
-  await expect(page.getByTestId("au-result-oecd-DF_C")).toContainText("not an OECD data file");
 
   // The other pages point here instead of uploading.
   await page.goto("/sites?mode=rwd");
@@ -1008,7 +996,7 @@ test("disease epidemiology: each source on its own card, chosen countries plus t
   await page.goto("/sites");
   await page.getByTestId("si-modes").getByRole("link", { name: "Disease epidemiology" }).click();
   await page.waitForURL(/mode=epi$/);
-  await expect(page.getByTestId("si-band")).toContainText("Published statistics about a disease");
+  await expect(page.getByTestId("si-band")).toContainText("published prevalence and incidence");
   // Isolated: nothing links to the other modes' searches but the mode tabs.
   await expect(page.locator(".si-main a[href*='mode=rwd'], .si-main a[href^='/sites?condition']")).toHaveCount(0);
 
@@ -1025,33 +1013,32 @@ test("disease epidemiology: each source on its own card, chosen countries plus t
   await expect(eu.getByTestId("epi-row")).toHaveCount(3);
   await expect(eu.getByTestId("epi-row").nth(2)).toContainText("European Union (27 countries)");
   const de = eu.getByTestId("epi-row").filter({ hasText: "Germany" });
-  await expect(de).toContainText("40.2");
-  await expect(de).toContainText("2023 · provisional");
+  await expect(de).toContainText("2019 · low reliability");
   await expect(de).toContainText("7.7%");
-  // OECD: countries only; WHO: countries and the world.
-  await expect(page.getByTestId("epi-table-oecd").getByTestId("epi-row")).toHaveCount(2);
+  // Prevalence only: no death figures, no OECD.
+  await expect(eu).not.toContainText("Deaths");
+  await expect(page.getByTestId("epi-sources").locator("input")).toHaveCount(3);
+  // WHO: countries and the world.
   await expect(page.getByTestId("epi-table-who")).toContainText("Prevalence of diabetes, age-standardized (aged 18+)");
   await expect(page.getByTestId("epi-table-who").getByTestId("epi-row").last()).toContainText("World");
   await expect(page.getByTestId("epi-table-who")).toContainText("6.1 [4–8.2]");
   // Not a rare disease name in Orphanet: said, with no figures.
   await expect(page.getByTestId("epi-none-orpha")).toContainText("Not a rare disease name in Orphanet");
   await expect(page.getByTestId("epi-attribution")).toContainText("Eurostat");
-  await expect(page.getByTestId("epi-attribution")).toContainText("OECD Health Statistics");
   await expect(page.getByTestId("epi-attribution")).toContainText("World Health Organization");
   await expect(page.getByTestId("si-limits")).toContainText("Never add figures up or compare them across sources");
 
   // CSV: every figure with the source lines.
   const csv = await (await page.request.get(await page.getByTestId("epi-csv").getAttribute("href") as string)).text();
   expect(csv).toContain("Source: Eurostat");
-  expect(csv).toContain('"Deaths per 100 000 inhabitants, standardised (Eurostat)",Germany,No,2022,41,');
+  expect(csv).toContain('"People aged 15+ reporting the condition (%, self-reported)",Germany,No,2014,7.1,%');
   expect(csv).toContain("never on slides");
 
   // A source that fails says so; the others stay. A condition a source has no code for says so.
   await page.goto("/sites?mode=epi&condition=asthma&countries=Germany");
   await expect(page.getByTestId("epi-failed-eurostat")).toContainText("could not be read");
   await expect(page.getByTestId("epi-failed-link-eurostat").first()).toHaveAttribute("href", /ec\.europa\.eu/);
-  await expect(page.getByTestId("epi-none-oecd")).toContainText("no figure for the chosen countries in the uploaded file");
-  await expect(page.getByTestId("epi-none-who")).toContainText("no indicator for this condition");
+  await expect(page.getByTestId("epi-none-who")).toContainText("no prevalence or incidence indicator");
 
   // A rare disease by its exact Orphanet name: classes, a mean only inside its class, references; other countries left out.
   await page.goto("/sites?mode=epi&condition=Example+rare+syndrome+(fictional)&countries=Germany&countries=France");
@@ -1065,9 +1052,14 @@ test("disease epidemiology: each source on its own card, chosen countries plus t
   await expect(page.getByTestId("epi-none-eurostat")).toBeVisible();
   // A name that is not exact: Orphanet's closest term is offered as a link, never used.
   await page.goto("/sites?mode=epi&condition=example+rare&countries=Germany");
-  await expect(page.getByTestId("epi-unmapped")).toContainText("not in the mapping list");
+  await expect(page.getByTestId("epi-unmapped")).toContainText("No prevalence or incidence figure");
   await expect(page.getByTestId("epi-closest")).toHaveAttribute("href", /condition=Example\+rare\+syndrome/);
   await expect(page.getByTestId("epi-table-orpha")).toHaveCount(0);
+
+  // A condition no source here sizes (the common cancers) says so once, without empty cards.
+  await page.goto("/sites?mode=epi&condition=lung+cancer&countries=Germany");
+  await expect(page.getByTestId("epi-unmapped")).toContainText("No prevalence or incidence figure for \"lung cancer\" yet");
+  await expect(page.locator('[data-testid^="epi-card-"]')).toHaveCount(0);
 
   // Nothing ticked is refused in words; unknown values are refused by the server.
   await page.goto("/sites?mode=epi&condition=asthma&countries=Atlantis");

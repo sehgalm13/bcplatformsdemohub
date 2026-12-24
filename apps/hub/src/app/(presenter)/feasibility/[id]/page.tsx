@@ -95,7 +95,7 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
   const currentRun = runs.find((r) => r.id === q.run) ?? runs[0] ?? null;
   const candidates =
     tab === "public" || tab === "candidates" || tab === "assessment" || tab === "partners"
-      ? (await db.feasibilityCandidate.findMany({ where: { studyId: id }, orderBy: { addedAt: "asc" } })).map((c) => ({
+      ? (await db.feasibilityCandidate.findMany({ where: { studyId: id }, orderBy: [{ addedAt: "asc" }, { id: "asc" }] })).map((c) => ({
           id: c.id,
           key: c.key,
           name: c.name,

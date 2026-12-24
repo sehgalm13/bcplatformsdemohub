@@ -16,7 +16,7 @@ export async function reportInput(studyId: string) {
   const s = l.study;
   const [run, cands] = await Promise.all([
     db.feasibilityPublicRun.findFirst({ where: { studyId }, orderBy: { ranAt: "desc" } }),
-    db.feasibilityCandidate.findMany({ where: { studyId }, orderBy: { addedAt: "asc" } }),
+    db.feasibilityCandidate.findMany({ where: { studyId }, orderBy: [{ addedAt: "asc" }, { id: "asc" }] }),
   ]);
   const reading = l.reading as StoredReading | null;
   const input: ReportInput = {

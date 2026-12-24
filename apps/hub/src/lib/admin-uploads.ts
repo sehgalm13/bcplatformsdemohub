@@ -6,9 +6,6 @@ import { importEmaStudies } from "./ema-studies";
 import { importNetworkList, importNetworkMembers, NETWORK_FILE_MAX } from "./partner-network";
 import { importMessage, PARTNER_NETWORK_URL, PartnerImportError } from "./partner-import-model";
 import { MembersImportError, membersMessage } from "./partner-match-model";
-import { importOecdTable, OecdImportError } from "./oecd-copy";
-import { oecdDownloadUrl, type OecdFlow } from "./epi-model";
-import { epiConditions, OECD_TABLES } from "./epi";
 
 /**
  * Admin uploads (`/admin/uploads`): every file the hub is given by hand, in one place. Each kind says where its file
@@ -47,43 +44,6 @@ export interface UploadKind {
 export class UploadError extends Error {}
 
 const MB = 1024 * 1024;
-
-function oecdKind(flow: OecdFlow): UploadKind {
-  const field = flow === "DF_COM" ? "cause" : "cancer_site";
-  const codes = epiConditions().flatMap((c) => (c.oecd?.[field] ? [c.oecd[field] as string] : []));
-  const table = OECD_TABLES[flow];
-  return {
-    id: `oecd-${flow}`,
-    group: "Site Intelligence: disease epidemiology",
-    title: `OECD ${table.short.toLowerCase()}`,
-    used: { text: "Disease epidemiology, the OECD Health Statistics card", href: "/sites?mode=epi" },
-    steps: [
-      "Click the download link: your browser saves a CSV file from OECD (every country, the conditions in the hub's mapping).",
-      "Upload that file here.",
-      "Do it again when OECD publishes new figures (about once a year).",
-    ],
-    links: [
-      { label: `Download the ${table.short.toLowerCase()} file (CSV)`, url: oecdDownloadUrl(flow, codes, new Date().getUTCFullYear() - 12) },
-      { label: "The table on OECD's Data Explorer", url: table.url },
-    ],
-    reads: `Country, year, cause${flow === "DF_C" ? " or cancer site" : ""}, sex and the figures the card shows (${flow === "DF_COM" ? "deaths, age-standardised and crude death rates" : "new cancer cases per 100 000"}). Each upload replaces the previous copy of this table.`,
-    accept: [".csv"],
-    maxBytes: 20 * MB,
-    snapshot: `oecd-${flow}`,
-    unit: "figures",
-    run: async (file, by) => {
-      try {
-        const r = await importOecdTable(file.name, await file.text(), by);
-        if (r.flow !== flow) throw new UploadError(`That file is the ${OECD_TABLES[r.flow].short.toLowerCase()} table: upload it in its own box.`);
-        const cover = `${r.rows} figures, ${r.countries} countries, ${r.first} to ${r.last}`;
-        return { message: `${table.short} loaded from ${file.name}: ${cover}. It replaces the previous copy.`, summary: cover };
-      } catch (e) {
-        if (e instanceof OecdImportError) throw new UploadError(e.message);
-        throw e;
-      }
-    },
-  };
-}
 
 function partnerList(list: "direct" | "network"): UploadKind {
   return {
@@ -174,8 +134,6 @@ export function uploadKinds(): UploadKind[] {
         return { message: `Loaded ${r.loaded} studies from ${file.name} (${r.added} not in the previous upload). It replaces the previous copy; institutions are matched to ROR in the background.`, summary: `${r.loaded} studies` };
       },
     },
-    oecdKind("DF_COM"),
-    oecdKind("DF_C"),
   ];
 }
 

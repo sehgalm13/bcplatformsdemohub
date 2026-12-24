@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { InfoTip, SourceNote } from "@/components/sites/SourceNote";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { CountryPresets } from "@/components/sites/CountryPresets";
@@ -22,11 +21,11 @@ function withParams(base: Params, change: Params): string {
 
 /**
  * Site Intelligence, disease epidemiology mode (its own mode, isolated from the registry and real-world data
- * searches): what Eurostat, OECD Health Statistics, the WHO Global Health Observatory and Orphanet publish
- * about a condition in the chosen countries, with the EU, WHO Europe and world totals where a source gives
+ * searches): how common a condition is, as Eurostat's health survey, the WHO Global Health Observatory and
+ * Orphanet publish it, in the chosen countries, with the EU, WHO Europe and world totals where a source gives
  * them. One card per source; figures are never added up or compared across sources.
  */
-export async function EpiMode({ sp, isAdmin }: { sp: Params; isAdmin: boolean }) {
+export async function EpiMode({ sp }: { sp: Params }) {
   const conditions = epiConditions();
   let q: EpiQuery | null = null;
   let error: string | null = null;
@@ -49,7 +48,7 @@ export async function EpiMode({ sp, isAdmin }: { sp: Params; isAdmin: boolean })
           <div className="si-row">
             <label>
               Condition <InfoTip text="Common conditions come from the mapping list (each source's own code, so nothing is guessed). Any other name is looked up in Orphanet as a rare disease, by its exact name or ORPHAcode (e.g. ORPHA:586)." />
-              <input name="condition" required minLength={2} maxLength={120} defaultValue={typed} list="epi-conditions" placeholder="e.g. lung cancer, type 2 diabetes, cystic fibrosis" data-testid="epi-condition" />
+              <input name="condition" required minLength={2} maxLength={120} defaultValue={typed} list="epi-conditions" placeholder="e.g. type 2 diabetes, asthma, cystic fibrosis" data-testid="epi-condition" />
               <datalist id="epi-conditions">
                 {conditions.map((c) => (
                   <option key={c.id} value={c.name} />
@@ -95,14 +94,16 @@ export async function EpiMode({ sp, isAdmin }: { sp: Params; isAdmin: boolean })
         </p>
       )}
 
-      {r && <Results r={r} sp={sp} isAdmin={isAdmin} />}
+      {r && <Results r={r} sp={sp} />}
     </>
   );
 }
 
-function Results({ r, sp, isAdmin }: { r: EpiResult; sp: Params; isAdmin: boolean }) {
+function Results({ r, sp }: { r: EpiResult; sp: Params }) {
   const c = r.condition;
   const lines = epiSourceLines(r);
+  // Nothing can answer: the summary says so once, without a card per source.
+  const unanswered = !c && !r.orpha.disease && (r.orpha.status === "none" || r.orpha.status === "skipped");
   const anything = EPI_SOURCES.some((s) => (s === "orpha" ? r.orpha.status === "ok" : r.sources[s].status === "ok"));
   return (
     <>
@@ -121,7 +122,7 @@ function Results({ r, sp, isAdmin }: { r: EpiResult; sp: Params; isAdmin: boolea
           </p>
         ) : (
           <p className="small" data-testid="epi-unmapped">
-            <strong>&quot;{r.q.condition}&quot; is not in the mapping list</strong> and is not an Orphanet disease name, so only what can be checked is shown.
+            <strong>No prevalence or incidence figure for &quot;{r.q.condition}&quot; yet.</strong> No source here is mapped to it{r.orpha.status === "none" && <>, and it is not an Orphanet disease name</>}.
             {r.orpha.closest && (
               <>
                 {" "}
@@ -131,8 +132,7 @@ function Results({ r, sp, isAdmin }: { r: EpiResult; sp: Params; isAdmin: boolea
                 </a>
                 : open it if that is what you meant.
               </>
-            )}{" "}
-            Common conditions are added to <code>content/sites/epidemiology.yaml</code> with each source&apos;s own code.
+            )}
           </p>
         )}
         {c && r.orpha.closest && !r.orpha.disease && (
@@ -153,37 +153,39 @@ function Results({ r, sp, isAdmin }: { r: EpiResult; sp: Params; isAdmin: boolea
         )}
       </section>
 
-      {(["eurostat", "oecd", "who"] as const).map((s) => (r.sources[s].status === "skipped" ? null : <SourceCard key={s} res={r.sources[s]} countries={r.q.countries} isAdmin={isAdmin} />))}
-      {r.orpha.status !== "skipped" && <OrphaCard o={r.orpha} />}
+      {(["eurostat", "who"] as const).map((s) => (unanswered || r.sources[s].status === "skipped" ? null : <SourceCard key={s} res={r.sources[s]} countries={r.q.countries} />))}
+      {!unanswered && r.orpha.status !== "skipped" && <OrphaCard o={r.orpha} />}
 
-      <section className="card">
-        <details className="si-fold" data-testid="si-limits">
-          <summary>Read before using the figures</summary>
-          <ul className="small">
-            <li>
-              Each source has its own definitions, coding, standardisation and years. Never add figures up or compare them across sources; compare countries only
-              within one statistic of one source.
-            </li>
-            <li>The statistics often count more than the condition (an organ&apos;s cancers, all types of diabetes): see &quot;What the statistics count&quot;.</li>
-            <li>Each cell is the latest year the source gives for that country; years differ between countries and statistics (the CSV has every year).</li>
-            <li>Self-reported survey figures (Eurostat EHIS) and modelled estimates (WHO) are not counts of diagnosed patients.</li>
-            <li>Orphanet&apos;s figures come from published studies per area, often as a class (e.g. 1-5 / 10 000), with their references.</li>
-            <li>National aggregates say nothing about which data sources hold these patients or whether they can be accessed.</li>
-          </ul>
-        </details>
-        {lines.length > 0 && (
-          <div className="small muted si-attribution" data-testid="epi-attribution">
-            {lines.map((l) => (
-              <p key={l}>Source: {l}</p>
-            ))}
-          </div>
-        )}
-      </section>
+      {!unanswered && (
+        <section className="card">
+          <details className="si-fold" data-testid="si-limits">
+            <summary>Read before using the figures</summary>
+            <ul className="small">
+              <li>
+                Each source has its own definitions, coding, standardisation and years. Never add figures up or compare them across sources; compare countries only
+                within one statistic of one source.
+              </li>
+              <li>The statistics often count more than the condition (e.g. all types of diabetes): see &quot;What the statistics count&quot;.</li>
+              <li>Each cell is the latest year the source gives for that country; years differ between countries and statistics (the CSV has every year).</li>
+              <li>Self-reported survey figures (Eurostat EHIS) and modelled estimates (WHO) are not counts of diagnosed patients.</li>
+              <li>Orphanet&apos;s figures come from published studies per area, often as a class (e.g. 1-5 / 10 000), with their references.</li>
+              <li>National aggregates say nothing about which data sources hold these patients or whether they can be accessed.</li>
+            </ul>
+          </details>
+          {lines.length > 0 && (
+            <div className="small muted si-attribution" data-testid="epi-attribution">
+              {lines.map((l) => (
+                <p key={l}>Source: {l}</p>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </>
   );
 }
 
-function SourceCard({ res, countries, isAdmin }: { res: EpiSourceResult; countries: string[]; isAdmin: boolean }) {
+function SourceCard({ res, countries }: { res: EpiSourceResult; countries: string[] }) {
   const t = epiTable(res.figs, countries);
   const empty = new Set(emptyCountries(t));
   const rows = t.rows.filter((row) => !empty.has(row.area));
@@ -212,21 +214,13 @@ function SourceCard({ res, countries, isAdmin }: { res: EpiSourceResult; countri
         </p>
       )}
       {res.status === "none" && (
-        <p className={`small ${res.upload ? "issue-warning" : "muted"}`} data-testid={`epi-none-${res.source}`}>
+        <p className="small muted" data-testid={`epi-none-${res.source}`}>
           {res.message}
-          {res.upload && isAdmin && (
-            <>
-              {" "}
-              <Link href="/admin/uploads#oecd-DF_COM" data-testid="epi-upload-link">
-                Open Admin uploads
-              </Link>
-            </>
-          )}
         </p>
       )}
       {res.status === "ok" && (
         <>
-          <SourceNote testid={`epi-note-${res.source}`} stamp={<>{res.uploaded ? "file uploaded" : "read"} {day(res.read)}</>}>
+          <SourceNote testid={`epi-note-${res.source}`} stamp={<>read {day(res.read)}</>}>
             <p>Asked: {res.datasets.map((d, i) => (
               <span key={d.name}>
                 {i > 0 && "; "}
@@ -235,8 +229,7 @@ function SourceCard({ res, countries, isAdmin }: { res: EpiSourceResult; countri
                 </a>
               </span>
             ))}
-            .{res.updated ? ` Updated by the source on ${day(res.updated)}.` : ""}
-            {res.uploaded ? ` From the OECD file uploaded to the hub on ${day(res.uploaded)}; figures OECD published since then are not included.${res.message ? ` ${res.message}` : ""}` : ""}</p>
+            .{res.updated ? ` Updated by the source on ${day(res.updated)}.` : ""}</p>
             <p>Each cell is the latest year with a value; the year is under it. The chosen countries come first, then the totals the source gives.</p>
           </SourceNote>
           <div className="table-scroll">

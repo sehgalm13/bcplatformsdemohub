@@ -452,10 +452,9 @@ export type SiteClaimsFile = z.infer<typeof SiteClaimsFileSchema>;
 export type ClaimsDatabase = z.infer<typeof ClaimsDatabaseSchema>;
 
 /**
- * Site Intelligence disease epidemiology (content/sites/epidemiology.yaml): which statistic each public
- * source publishes for a condition, by the source's own code (Eurostat cause-of-death and EHIS codes, OECD
- * causes and cancer sites, WHO Global Health Observatory indicators, Orphanet ORPHAcodes), so nothing is
- * guessed. `covers` says what the statistics count, which is often broader than the condition.
+ * Site Intelligence disease epidemiology (content/sites/epidemiology.yaml): which prevalence or incidence statistic
+ * each public source publishes for a condition, by the source's own code (Eurostat EHIS codes, WHO GHO indicators,
+ * Orphanet ORPHAcodes). `covers` says what the statistics count. No death figures: they do not help size a study.
  */
 export const EpiWhoIndicatorSchema = z
   .object({
@@ -470,23 +469,12 @@ export const EpiConditionSchema = z
     name: z.string().min(2),
     /** Spellings a presenter may type (case and accents ignored); the name always counts. */
     spellings: z.array(z.string().min(2)).default([]),
-    /** What the statistics count (e.g. "all malignant neoplasms of trachea, bronchus and lung (ICD-10 C33-C34)"). */
+    /** What the statistics count (e.g. "self-reported asthma (EHIS)"). */
     covers: z.string().min(5),
     eurostat: z
       .object({
-        /** Code in Eurostat's causes-of-death shortlist (dimension icd10 of hlth_cd_asdr2 and hlth_cd_aro). */
-        cod: z.string().regex(/^[A-Z0-9_-]+$/).optional(),
         /** Code in the European Health Interview Survey (dimension hlth_pb of hlth_ehis_cd1e). */
-        ehis: z.string().regex(/^[A-Z_]+$/).optional(),
-      })
-      .strict()
-      .optional(),
-    oecd: z
-      .object({
-        /** OECD cause of death (DEATH_CAUSE of DSD_HEALTH_STAT@DF_COM). */
-        cause: z.string().regex(/^CICD[A-Z]+$/).optional(),
-        /** OECD cancer site (CANCER_SITE of DSD_HEALTH_STAT@DF_C, cancer incidence). */
-        cancer_site: z.string().regex(/^CICD[A-Z]+$/).optional(),
+        ehis: z.string().regex(/^[A-Z_]+$/),
       })
       .strict()
       .optional(),

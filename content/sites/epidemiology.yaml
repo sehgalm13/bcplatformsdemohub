@@ -1,129 +1,20 @@
-# Site Intelligence, disease epidemiology: which statistic each public source publishes for a condition,
-# by the source's own code, so nothing is guessed. Checked against each source in December 2026:
-#   eurostat.cod   code in Eurostat's causes-of-death list (icd10 in hlth_cd_asdr2 and hlth_cd_aro)
+# Site Intelligence, disease epidemiology: which prevalence or incidence statistic each public source publishes for a
+# condition, by the source's own code, so nothing is guessed. Checked against each source in December 2026:
 #   eurostat.ehis  code in the European Health Interview Survey (hlth_pb in hlth_ehis_cd1e, self-reported)
-#   oecd.cause     OECD cause of death (DEATH_CAUSE in DSD_HEALTH_STAT@DF_COM)
-#   oecd.cancer_site  OECD cancer site (CANCER_SITE in DSD_HEALTH_STAT@DF_C, cancer incidence)
 #   who            WHO Global Health Observatory indicators (code and IndicatorName exactly as the GHO gives them)
 #   orpha          Orphanet ORPHAcodes (rare diseases; any other condition is looked up by its exact Orphanet name)
-# `covers` says what the statistics count: often broader than the condition (a subtype counts in its organ's figures).
+# Death figures and OECD Health Statistics were removed in December 2026: they do not help size a study population.
+# A condition no source here gives prevalence or incidence for (e.g. the common cancers) has no entry.
+# `covers` says what the statistics count: often broader than the condition.
 # To add a condition: find each source's code on its own site, copy it exactly, and say what it covers.
 conditions:
-  - id: lung-cancer
-    name: Lung cancer
-    spellings: [non-small cell lung cancer, nsclc, small cell lung cancer, sclc, lung carcinoma, bronchial carcinoma, bronchus and lung cancer]
-    covers: "All malignant neoplasms of trachea, bronchus and lung (ICD-10 C33-C34): subtypes such as NSCLC are not counted apart."
-    eurostat: { cod: C33_C34 }
-    oecd: { cause: CICDCANC, cancer_site: CICDCANC }
-  - id: breast-cancer
-    name: Breast cancer
-    spellings: [her2-positive breast cancer, her2 positive breast cancer, triple-negative breast cancer, breast carcinoma]
-    covers: "All malignant neoplasms of breast (ICD-10 C50); OECD counts female breast only. Subtypes are not counted apart."
-    eurostat: { cod: C50 }
-    oecd: { cause: CICDMNBR, cancer_site: CICDMNBR }
-  - id: colorectal-cancer
-    name: Colorectal cancer
-    spellings: [crc, colon cancer, rectal cancer, bowel cancer, colorectal carcinoma]
-    covers: "Malignant neoplasms of colon, rectosigmoid junction, rectum, anus and anal canal (ICD-10 C18-C21)."
-    eurostat: { cod: C18-C21 }
-    oecd: { cause: CICDNCRA, cancer_site: CICDNCRA }
-  - id: prostate-cancer
-    name: Prostate cancer
-    spellings: [prostate carcinoma, metastatic prostate cancer]
-    covers: "Malignant neoplasm of prostate (ICD-10 C61)."
-    eurostat: { cod: C61 }
-    oecd: { cause: CICDMNPR, cancer_site: CICDMNPR }
-  - id: melanoma
-    name: Melanoma
-    spellings: [malignant melanoma, skin melanoma, cutaneous melanoma]
-    covers: "Malignant melanoma of skin (ICD-10 C43)."
-    eurostat: { cod: C43 }
-    oecd: { cause: CICDSKIN }
-  - id: ovarian-cancer
-    name: Ovarian cancer
-    spellings: [ovarian carcinoma, cancer of the ovary]
-    covers: "Malignant neoplasm of ovary (ICD-10 C56)."
-    eurostat: { cod: C56 }
-    oecd: { cause: CICDOVRY }
-  - id: gastric-cancer
-    name: Gastric cancer
-    spellings: [stomach cancer, gastric carcinoma]
-    covers: "Malignant neoplasm of stomach (ICD-10 C16)."
-    eurostat: { cod: C16 }
-    oecd: { cause: CICDSTOM }
-  - id: pancreatic-cancer
-    name: Pancreatic cancer
-    spellings: [pancreatic carcinoma, pancreatic ductal adenocarcinoma, pdac, cancer of the pancreas]
-    covers: "Malignant neoplasm of pancreas (ICD-10 C25)."
-    eurostat: { cod: C25 }
-    oecd: { cause: CICDPANC }
-  - id: cervical-cancer
-    name: Cervical cancer
-    spellings: [cancer of the cervix, cervix cancer]
-    covers: "Malignant neoplasm of cervix uteri (ICD-10 C53)."
-    eurostat: { cod: C53 }
-    oecd: { cause: CICDCRVX, cancer_site: CICDCRVX }
-  - id: bladder-cancer
-    name: Bladder cancer
-    spellings: [urothelial carcinoma of the bladder, bladder carcinoma]
-    covers: "Malignant neoplasm of bladder (ICD-10 C67)."
-    eurostat: { cod: C67 }
-    oecd: { cause: CICDBLAD }
-  - id: kidney-cancer
-    name: Kidney cancer
-    spellings: [renal cell carcinoma, rcc, renal cancer]
-    covers: "Malignant neoplasm of kidney, except renal pelvis (ICD-10 C64)."
-    eurostat: { cod: C64 }
-  - id: liver-cancer
-    name: Liver cancer
-    spellings: [hepatocellular carcinoma, hcc]
-    covers: "Malignant neoplasm of liver and intrahepatic bile ducts (ICD-10 C22)."
-    eurostat: { cod: C22 }
-    oecd: { cause: CICDLIVR }
-  - id: leukaemia
-    name: Leukaemia
-    spellings: [leukemia, acute myeloid leukaemia, acute myeloid leukemia, aml, chronic lymphocytic leukaemia, chronic lymphocytic leukemia, cll]
-    covers: "All leukaemias (ICD-10 C91-C95): types are not counted apart."
-    eurostat: { cod: C91-C95 }
-    oecd: { cause: CICDLEUK }
-  - id: lymphoma
-    name: Lymphoma
-    spellings: [hodgkin lymphoma, non-hodgkin lymphoma, diffuse large b-cell lymphoma, dlbcl]
-    covers: "Eurostat: Hodgkin disease and lymphomas (ICD-10 C81-C86). OECD: Hodgkin's disease only."
-    eurostat: { cod: C81-C86 }
-    oecd: { cause: CICDHODG }
-  - id: brain-cancer
-    name: Brain cancer
-    spellings: [glioblastoma, glioma, brain tumour, brain tumor]
-    covers: "Malignant neoplasm of brain and central nervous system (ICD-10 C70-C72): tumour types are not counted apart."
-    eurostat: { cod: C70-C72 }
-  - id: thyroid-cancer
-    name: Thyroid cancer
-    covers: "Malignant neoplasm of thyroid gland (ICD-10 C73)."
-    eurostat: { cod: C73 }
-  - id: oesophageal-cancer
-    name: Oesophageal cancer
-    spellings: [esophageal cancer]
-    covers: "Malignant neoplasm of oesophagus (ICD-10 C15)."
-    eurostat: { cod: C15 }
-  - id: head-and-neck-cancer
-    name: Head and neck cancer
-    spellings: [oral cancer, pharyngeal cancer]
-    covers: "Malignant neoplasm of lip, oral cavity and pharynx (ICD-10 C00-C14); larynx is not included."
-    eurostat: { cod: C00-C14 }
   - id: diabetes
     name: Type 2 diabetes
     spellings: [diabetes, diabetes mellitus, t2d, t2dm, type 2 diabetes mellitus, type 1 diabetes]
-    covers: "Diabetes of all types: deaths from diabetes mellitus (ICD-10 E10-E14), self-reported diabetes and WHO's diabetes prevalence. No source separates type 1 and type 2."
-    eurostat: { cod: E10-E14, ehis: DIAB }
-    oecd: { cause: CICDDBTM }
+    covers: "Diabetes of all types: self-reported diabetes (EHIS) and WHO's diabetes prevalence. No source separates type 1 and type 2."
+    eurostat: { ehis: DIAB }
     who:
       - { code: NCD_DIABETES_PREVALENCE_AGESTD, name: "Prevalence of diabetes, age-standardized" }
-  - id: rheumatoid-arthritis
-    name: Rheumatoid arthritis
-    spellings: [ra]
-    covers: "Eurostat counts rheumatoid arthritis together with arthrosis (ICD-10 M05-M06, M15-M19); no source gives rheumatoid arthritis alone."
-    eurostat: { cod: RHEUM_ARTHRO }
   - id: hypertension
     name: Hypertension
     spellings: [high blood pressure, raised blood pressure]
@@ -134,60 +25,37 @@ conditions:
   - id: ischaemic-heart-disease
     name: Ischaemic heart disease
     spellings: [ischemic heart disease, coronary heart disease, coronary artery disease, cad, ihd]
-    covers: "Deaths from ischaemic heart diseases (ICD-10 I20-I25) and self-reported coronary heart disease or angina (EHIS)."
-    eurostat: { cod: I20-I25, ehis: CHRT_ANGPEC }
-    oecd: { cause: CICDISCH }
+    covers: "Self-reported coronary heart disease or angina (EHIS)."
+    eurostat: { ehis: CHRT_ANGPEC }
   - id: myocardial-infarction
     name: Myocardial infarction
     spellings: [heart attack, acute myocardial infarction, ami]
-    covers: "Deaths from acute myocardial infarction (ICD-10 I21-I22) and self-reported heart attack or its chronic consequences (EHIS)."
-    eurostat: { cod: I21_I22, ehis: HRT_CHR_ATK }
-    oecd: { cause: CICDMYOC }
+    covers: "Self-reported heart attack or its chronic consequences (EHIS)."
+    eurostat: { ehis: HRT_CHR_ATK }
   - id: stroke
     name: Stroke
     spellings: [cerebrovascular disease, cerebrovascular accident]
-    covers: "Deaths from cerebrovascular diseases (ICD-10 I60-I69) and self-reported stroke or its chronic consequences (EHIS)."
-    eurostat: { cod: I60-I69, ehis: STRK_CHR }
-    oecd: { cause: CICDCERV }
+    covers: "Self-reported stroke or its chronic consequences (EHIS)."
+    eurostat: { ehis: STRK_CHR }
   - id: copd
     name: COPD
     spellings: [chronic obstructive pulmonary disease, chronic bronchitis, emphysema]
-    covers: "Eurostat: other chronic lower respiratory diseases (ICD-10 J40-J44, J47) and self-reported chronic lower respiratory disease excluding asthma (EHIS). OECD: chronic obstructive pulmonary diseases."
-    eurostat: { cod: J40-J44_J47, ehis: CHR_LW_RES }
-    oecd: { cause: CICDBAEM }
+    covers: "Self-reported chronic lower respiratory disease, excluding asthma (EHIS): broader than COPD."
+    eurostat: { ehis: CHR_LW_RES }
   - id: asthma
     name: Asthma
-    covers: "Deaths from asthma and status asthmaticus (ICD-10 J45-J46) and self-reported asthma (EHIS)."
-    eurostat: { cod: J45_J46, ehis: ASTHMA }
-    oecd: { cause: CICDASMA }
-  - id: dementia
-    name: Dementia
-    covers: "Deaths from dementia (ICD-10 F01, F03); Alzheimer disease is counted apart."
-    eurostat: { cod: F01_F03 }
-    oecd: { cause: CICDDMTA }
-  - id: alzheimer
-    name: Alzheimer disease
-    spellings: [alzheimer's disease, alzheimers disease, alzheimer]
-    covers: "Deaths from Alzheimer disease (ICD-10 G30)."
-    eurostat: { cod: G30 }
-    oecd: { cause: CICDALZH }
-  - id: parkinson
-    name: Parkinson disease
-    spellings: [parkinson's disease, parkinsons disease, parkinson]
-    covers: "Deaths from Parkinson disease (ICD-10 G20)."
-    eurostat: { cod: G20 }
-    oecd: { cause: CICDPARK }
+    covers: "Self-reported asthma (EHIS)."
+    eurostat: { ehis: ASTHMA }
   - id: chronic-liver-disease
     name: Chronic liver disease
     spellings: [liver cirrhosis, cirrhosis]
-    covers: "Deaths from chronic liver disease (ICD-10 K70, K73, K74) and self-reported cirrhosis of the liver (EHIS). OECD: chronic liver diseases and cirrhosis."
-    eurostat: { cod: K70_K73_K74, ehis: CIRRHOSIS }
-    oecd: { cause: CICDCIRR }
+    covers: "Self-reported cirrhosis of the liver (EHIS): narrower than chronic liver disease."
+    eurostat: { ehis: CIRRHOSIS }
   - id: chronic-kidney-disease
     name: Chronic kidney disease
     spellings: [ckd, kidney disease]
-    covers: "Deaths from diseases of kidney and ureter (ICD-10 N00-N29) and self-reported kidney problems (EHIS): broader than chronic kidney disease."
-    eurostat: { cod: N00-N29, ehis: KIDNEY }
+    covers: "Self-reported kidney problems (EHIS): broader than chronic kidney disease."
+    eurostat: { ehis: KIDNEY }
   - id: depression
     name: Depression
     spellings: [major depressive disorder, mdd, chronic depression]
@@ -196,40 +64,30 @@ conditions:
   - id: tuberculosis
     name: Tuberculosis
     spellings: [tb]
-    covers: "Tuberculosis (ICD-10 A15-A19, B90): deaths, and WHO's incidence and deaths."
-    eurostat: { cod: A15-A19_B90 }
-    oecd: { cause: CICDTBLS }
+    covers: "WHO's estimate of new tuberculosis cases per year."
     who:
       - { code: MDG_0000000020, name: "Incidence of tuberculosis (per 100 000 population per year)" }
-      - { code: MDG_0000000017, name: "Deaths due to tuberculosis among HIV-negative people (per 100 000 population)" }
   - id: hiv
     name: HIV
     spellings: [hiv infection, hiv/aids, aids]
-    covers: "HIV disease (ICD-10 B20-B24): deaths, and WHO's estimates of people living with HIV, new infections and deaths."
-    eurostat: { cod: B20-B24 }
-    oecd: { cause: CICDHIVD }
+    covers: "WHO's estimates of people living with HIV and of new infections."
     who:
       - { code: HIV_0000000001, name: "Estimated number of people (all ages) living with HIV" }
       - { code: HIV_0000000026, name: "Number of new HIV infections" }
-      - { code: HIV_0000000006, name: "Number of people dying from HIV-related causes" }
   - id: hepatitis-b
     name: Hepatitis B
     spellings: [chronic hepatitis b, hbv]
-    covers: "Eurostat: deaths from chronic viral hepatitis B and C together (ICD-10 B18.0-B18.2). WHO: chronic hepatitis B."
-    eurostat: { cod: B180-B182 }
+    covers: "Chronic hepatitis B: WHO's prevalence and number of people living with it."
     who:
       - { code: HEPATITIS_HBV_PREVALENCE_PER100, name: "Prevalence of chronic hepatitis B (HBV) in the general population (%)" }
       - { code: HEPATITIS_HBV_LIVINGWITH_NUM, name: "People living with chronic hepatitis B (HBV) (number)" }
-      - { code: HEPATITIS_HBV_DEATHS_NUM, name: "Deaths caused by chronic hepatitis B (HBV) infection (number)" }
   - id: hepatitis-c
     name: Hepatitis C
     spellings: [chronic hepatitis c, hcv]
-    covers: "Eurostat: deaths from chronic viral hepatitis B and C together (ICD-10 B18.0-B18.2). WHO: chronic hepatitis C."
-    eurostat: { cod: B180-B182 }
+    covers: "Chronic hepatitis C: WHO's prevalence and number of people living with it."
     who:
       - { code: HEPATITIS_HCV_PREVALENCE_PER100, name: "Prevalence of chronic hepatitis C (HCV) ) in the general population (%)" }
       - { code: HEPATITIS_HCV_LIVINGWITH_NUM, name: "People living with chronic hepatitis C (HCV) (number)" }
-      - { code: HEPATITIS_HCV_DEATHS_NUM, name: "Deaths caused by chronic hepatitis C (HCV) infection (number)" }
   - id: obesity
     name: Obesity
     covers: "WHO's estimate of adults with a BMI of 30 kg/m2 or more."

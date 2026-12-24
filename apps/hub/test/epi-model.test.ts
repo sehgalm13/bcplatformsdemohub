@@ -11,10 +11,6 @@ import {
   formatValue,
   fromEurostat,
   fromGho,
-  oecdCompact,
-  oecdCoverage,
-  oecdDownloadUrl,
-  oecdFigures,
   fromOrpha,
   ghoDimLabel,
   jsonStatCells,
@@ -22,7 +18,6 @@ import {
   orphaClassRange,
   orphaCodeOf,
   parseEpiQuery,
-  sdmxKey,
   TOTALS,
   type EpiFigure,
   type JsonStat,
@@ -32,7 +27,9 @@ import {
 
 test("the mapping file loads, and every condition says what its statistics count", () => {
   const f = loadSiteEpidemiology();
-  assert.ok(f.conditions.length >= 30);
+  assert.ok(f.conditions.length >= 15);
+  // Prevalence and incidence only: no indicator counts deaths.
+  for (const c of f.conditions) for (const w of c.who) assert.doesNotMatch(w.name, /death|dying|mortality/i, c.id);
   for (const c of f.conditions) assert.ok(c.covers.length > 10, c.id);
   assert.throws(() =>
     SiteEpiFileSchema.parse({
@@ -46,9 +43,9 @@ test("the mapping file loads, and every condition says what its statistics count
 
 test("conditions are matched by name or spelling, case and accents ignored; ORPHAcodes are read", () => {
   const cs = loadSiteEpidemiology().conditions;
-  assert.equal(matchCondition("NSCLC", cs)?.id, "lung-cancer");
+  assert.equal(matchCondition("NSCLC", cs), null, "no source here gives its incidence or prevalence");
   assert.equal(matchCondition("  Type 2  Diabetes ", cs)?.id, "diabetes");
-  assert.equal(matchCondition("Alzheimer's disease", cs)?.id, "alzheimer");
+  assert.equal(matchCondition("Chronic Obstructive Pulmonary Disease", cs)?.id, "copd");
   assert.equal(matchCondition("lung", cs), null);
   assert.equal(orphaCodeOf("ORPHA:586"), 586);
   assert.equal(orphaCodeOf("orpha 586"), 586);
@@ -61,7 +58,7 @@ test("a search names a condition; absent tick groups mean all; unknown values ar
   assert.equal(parseEpiQuery({ condition: ["asthma"] })?.condition, "asthma");
   const q = parseEpiQuery({ condition: "asthma" })!;
   assert.ok(q.countries.length > 40);
-  assert.deepEqual(q.sources, ["eurostat", "oecd", "who", "orpha"]);
+  assert.deepEqual(q.sources, ["eurostat", "who", "orpha"]);
   const q2 = parseEpiQuery({ condition: "asthma", countries: ["France", "Germany"], sources: ["who"] })!;
   assert.deepEqual(q2.countries, ["France", "Germany"]);
   assert.deepEqual(q2.sources, ["who"]);
@@ -132,49 +129,11 @@ test("WHO GHO rows: ISO3 countries, WHO Europe and the world; sex kept as both s
 });
 
 test("a statistic given only by sex keeps one column per sex", () => {
-  const f = (sex: "F" | "M" | "T", series = "s"): EpiFigure => ({ source: "oecd", series, label: "Deaths", area: "Germany", total: false, year: "2023", value: 1, unit: "", sex });
+  const f = (sex: "F" | "M" | "T", series = "s"): EpiFigure => ({ source: "who", series, label: "Deaths", area: "Germany", total: false, year: "2023", value: 1, unit: "", sex });
   assert.deepEqual(bySex([f("T"), f("F"), f("M")]).map((x) => x.sex), ["T"]);
   const split = bySex([f("F", "b")]);
   assert.equal(split[0].label, "Deaths (women)");
   assert.equal(split[0].series, "b|F");
-});
-
-test("OECD SDMX CSV: known units only, ISO3 countries, both sexes; keys have one slot per dimension", () => {
-  const csv = [
-    "DATAFLOW,REF_AREA,FREQ,MEASURE,UNIT_MEASURE,AGE,SEX,SOCIO_ECON_STATUS,DEATH_CAUSE,CALC_METHODOLOGY,TIME_PERIOD,OBS_VALUE,OBS_STATUS",
-    "x,DEU,A,CSEM,DT_10P5HB,_T,_T,_Z,CICDCANC,STANDARD,2023,40.4,",
-    "x,DEU,A,CSEM,DT_10P5HB,_T,F,_Z,CICDCANC,STANDARD,2023,30.1,",
-    "x,DEU,A,CSEM,DT,_T,_T,_Z,CICDCANC,_Z,2023,45052,E",
-    "x,FRA,A,CSEM,DT,_T,_T,_Z,CICDCANC,_Z,2023,30789,",
-    "x,DEU,A,CSEM,ODD,_T,_T,_Z,CICDCANC,_Z,2023,1,",
-  ].join("\n");
-  // The table is told from its DATAFLOW column; unknown series and other codes are left out.
-  const named = csv.replace(/^x,/gm, "OECD.ELS.HD:DSD_HEALTH_STAT@DF_COM(1.1),");
-  assert.equal(oecdCompact(csv).flow, null, "no table named");
-  const c = oecdCompact(named);
-  assert.equal(c.flow, "DF_COM");
-  assert.equal(c.rows.length, 4);
-  const figs = oecdFigures(c.rows, "CICDCANC", ["Germany"]);
-  assert.equal(figs.length, 2);
-  assert.equal(figs.find((f) => f.series === "DT|_Z")?.note, "estimated");
-  assert.equal(oecdFigures(c.rows, "CICDDBTM", ["Germany"]).length, 0);
-  assert.deepEqual(oecdCoverage(c.rows), { countries: 2, first: "2023", last: "2023" });
-  // The labelled download (STRUCTURE_ID) and a byte-order mark read the same; cancer incidence keys on CANCER_SITE.
-  const labelled = "\uFEFFSTRUCTURE,STRUCTURE_ID,ACTION,REF_AREA,Reference area,UNIT_MEASURE,Unit,SEX,CALC_METHODOLOGY,CANCER_SITE,DEATH_CAUSE,TIME_PERIOD,OBS_VALUE\ndataflow,OECD.ELS.HD:DSD_HEALTH_STAT@DF_C(1.1),I,ITA,Italy,CS_10P5PS,per 100 000,_T,_Z,CICDMNBR,_Z,2012,99.5";
-  const inc = oecdCompact(labelled);
-  assert.equal(inc.flow, "DF_C");
-  assert.equal(oecdFigures(inc.rows, "CICDMNBR", ["Italy"])[0].value, 99.5);
-  assert.match(oecdCompact("a,b\n1,2").problems[0], /not an OECD data file/);
-  assert.match(oecdCompact(named + "\nOECD.ELS.HD:DSD_HEALTH_STAT@DF_C(1.1),DEU,A,CNCR,CS_10P5PS,_T,_T,_Z,_Z,_Z,2012,1,").problems[0], /mixes two/);
-  // The download link for the admin's browser: every country, the mapping's codes, totals.
-  assert.equal(
-    oecdDownloadUrl("DF_COM", ["CICDDBTM", "CICDCANC", "CICDCANC"], 2014),
-    "https://sdmx.oecd.org/public/rest/data/OECD.ELS.HD,DSD_HEALTH_STAT@DF_COM,1.1/.A.CSEM.._T._T..CICDCANC+CICDDBTM.....?startPeriod=2014&dimensionAtObservation=AllDimensions&format=csvfile",
-  );
-  assert.ok(!oecdDownloadUrl("DF_C", ["CICDCANC"], 2014).includes("startPeriod"));
-  assert.equal(sdmxKey(13, { 2: "A", 3: "CSEM", 8: "CICDDBTM" }), ".A.CSEM.....CICDDBTM.....");
-  assert.equal(sdmxKey(13, { 2: "A", 3: "CNCR", 13: "CICDCANC" }).split(".").length, 13);
-  assert.equal(sdmxKey(13, { 1: "DEU+FRA", 2: "A" }), "DEU+FRA.A...........");
 });
 
 test("Orphanet: classes as ranges per 100 000; the mean is kept only inside its class; areas and references", () => {
