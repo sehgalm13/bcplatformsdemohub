@@ -1,4 +1,5 @@
 import "server-only";
+import { getDefaultAutoSelectFamilyAttemptTimeout, setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { readFile } from "node:fs/promises";
 import { loadSiteEpidemiology, type EpiCondition } from "@demo-hub/content";
 import { RETRY_SMALL_MS } from "./snapshot-io";
@@ -39,6 +40,11 @@ const UA = "site-intelligence-tool/1.0 (internal research tool)";
 const KEEP_MS = 24 * 60 * 60 * 1000;
 const TIMEOUT_MS = 25_000;
 
+// Node gives each of a host's addresses 250 ms to connect before trying the next, and fails with ETIMEDOUT when
+// none made it: on the free instance's small CPU share, Eurostat and Orphadata failed so (December 2026). Two
+// seconds per address is still well inside the request's own timeout.
+if (getDefaultAutoSelectFamilyAttemptTimeout() < 2000) setDefaultAutoSelectFamilyAttemptTimeout(2000);
+
 export function epiConditions(): EpiCondition[] {
   return loadSiteEpidemiology(undefined, process.env.SITE_EPI_FILE || undefined).conditions;
 }
@@ -68,7 +74,8 @@ async function getJson<T>(source: EpiSource, url: string, accept = "application/
     if (res.status === 404) throw new NotFound("not found");
     if (res.status === 429) throw new Error("the source's request limit is reached for now");
     if (!res.ok) {
-      console.warn(`[epi] ${source} answered ${res.status} for ${new URL(url).pathname.slice(0, 120)}: ${(await res.text().catch(() => "")).slice(0, 160).replace(/\s+/g, " ")}`);
+      const h = ["retry-after", "server", "cf-ray", "x-server-node", "content-type"].map((k) => `${k}=${res.headers.get(k) ?? ""}`).join(" ");
+      console.warn(`[epi] ${source} answered ${res.status} for ${new URL(url).pathname.slice(0, 120)} (${h}): ${(await res.text().catch(() => "")).slice(0, 160).replace(/\s+/g, " ")}`);
       throw new Error(`the source answered ${res.status}`);
     }
     const data = (text ? await res.text() : await res.json()) as T;
