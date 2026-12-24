@@ -2073,6 +2073,7 @@ html[data-su-notes="on"] .su-notes { display: block; }
 .si-about > summary { cursor: pointer; font-size: 0.9em; color: var(--bc-color-brand); font-weight: 600; }
 .si-about[open] > summary { margin-bottom: var(--bc-space-2); }
 /* Explanations folded to one line (How to use it, Limits, About these results, map notes). */
+.si-links { display: flex; flex-wrap: wrap; gap: var(--bc-space-1) var(--bc-space-4); }
 .epi-studies-h { margin: var(--bc-space-3) 0 var(--bc-space-2); font-size: 1rem; }
 .epi-more { margin-top: var(--bc-space-3); }
 .epi-studies td { vertical-align: top; }

@@ -1,7 +1,8 @@
-import { byRank, countryWords, foldText, has, plain, splitSentences, statesFigure, type PubmedStudies, type PubmedStudy } from "./pubmed-model";
+import { csvCell } from "./site-intel-model";
+import { byRank, countryWords, foldText, has, plain, pubmedUrl, splitSentences, statesFigure, type PubmedStudies, type PubmedStudy } from "./pubmed-model";
 
 /**
- * Site Intelligence, disease epidemiology mode, full articles (pure, unit-tested): for studies whose abstract
+ * Site Intelligence, published studies mode, full articles (pure, unit-tested): for studies whose abstract
  * states no figure, the Results section of the article in PubMed Central, and the sentences there that state one,
  * quoted word for word. Only articles whose licence allows commercial reuse are quoted; the others are linked.
  * Authors, affiliations, contacts, acknowledgements and cited references are cut out before anything is read.
@@ -124,3 +125,19 @@ export function withArticles(s: PubmedStudies, articles: PmcArticle[], abstracts
   return { main: byRank([...s.main, ...found.filter((x) => x.about)]), among: byRank([...s.among, ...found.filter((x) => !x.about)]), noFigure, elsewhere: s.elsewhere, toOpen };
 }
 export const pmcUrl = (pmcid: string) => `https://pmc.ncbi.nlm.nih.gov/articles/PMC${pmcid}/`;
+
+/** The studies found as CSV: both lists, then the free articles that are linked only. */
+export function publishedStudiesCsv(meta: { query: string; sourceLine: string }, studies: Pick<FullTextStudies, "main" | "among" | "toOpen">): string {
+  const lines: string[][] = [
+    ["Real published studies (no patient data), not the BC Platforms partner network. Internal use only; never on slides, decks, account pages or the home page."],
+    [`Source: ${meta.sourceLine}`],
+    [`Search: ${meta.query}`],
+    ["Quoted word for word by fixed rules (no AI). Studies differ in population, years, case definition and design: open the study before using a figure, and do not add up or average figures."],
+    [],
+  ];
+  lines.push(["PubMed", "About", "Countries named", "Study", "Journal", "Year", "Systematic review or meta-analysis", "What the study says (quoted)", "Quoted from", "PMID", "DOI", "Link", "Free full article"]);
+  for (const [about, l] of [["The condition itself", studies.main], ["People with the condition", studies.among]] as const)
+    for (const s of l) lines.push(["PubMed", about, s.areas.join("; "), s.title, s.journal, s.year, s.review ? "Yes" : "No", s.quotes.join(" […] "), s.fullLicence ? `Full article (${s.fullLicence})` : "Abstract", s.pmid, s.doi, pubmedUrl(s.pmid), s.pmcid ? pmcUrl(s.pmcid) : ""]);
+  for (const s of studies.toOpen) lines.push(["PubMed", "The condition itself", s.areas.join("; "), s.title, s.journal, s.year, s.review ? "Yes" : "No", "", "Not quoted: no figure in the abstract, and the article carries no licence that allows commercial reuse", s.pmid, s.doi, pubmedUrl(s.pmid), s.pmcid ? pmcUrl(s.pmcid) : ""]);
+  return lines.map((row) => (row.length === 1 ? row[0] : row.map(csvCell).join(","))).join("\n") + "\n";
+}

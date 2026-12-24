@@ -989,6 +989,7 @@ test("the two modes are isolated: the registry search shows no real-world data, 
   await expect(page.getByTestId("ov-registries")).toHaveCount(0);
   await expect(page.getByTestId("si-modes").getByRole("link", { name: "Clinical trial registries" })).toHaveAttribute("href", "/sites");
   await expect(page.getByTestId("si-modes").getByRole("link", { name: "Disease epidemiology" })).toHaveAttribute("href", "/sites?mode=epi");
+  await expect(page.getByTestId("si-modes").getByRole("link", { name: "Published studies" })).toHaveAttribute("href", "/sites?mode=studies");
 });
 
 test("disease epidemiology: each source on its own card, chosen countries plus totals, failures and rare diseases, CSV", async ({ page }) => {
@@ -996,7 +997,7 @@ test("disease epidemiology: each source on its own card, chosen countries plus t
   await page.goto("/sites");
   await page.getByTestId("si-modes").getByRole("link", { name: "Disease epidemiology" }).click();
   await page.waitForURL(/mode=epi$/);
-  await expect(page.getByTestId("si-band")).toContainText("published prevalence and incidence");
+  await expect(page.getByTestId("si-band")).toContainText("official prevalence and incidence statistics");
   // Isolated: nothing links to the other modes' searches but the mode tabs.
   await expect(page.locator(".si-main a[href*='mode=rwd'], .si-main a[href^='/sites?condition']")).toHaveCount(0);
 
@@ -1017,8 +1018,7 @@ test("disease epidemiology: each source on its own card, chosen countries plus t
   await expect(de).toContainText("7.7%");
   // Prevalence only: no death figures, no OECD.
   await expect(eu).not.toContainText("Deaths");
-  await expect(page.getByTestId("epi-sources").locator("input")).toHaveCount(4);
-  await expect(page.getByTestId("epi-none-pubmed")).toContainText("no study on this");
+  await expect(page.getByTestId("epi-sources").locator("input")).toHaveCount(3);
   // WHO: countries and the world.
   await expect(page.getByTestId("epi-table-who")).toContainText("Prevalence of diabetes, age-standardized (aged 18+)");
   await expect(page.getByTestId("epi-table-who").getByTestId("epi-row").last()).toContainText("World");
@@ -1057,12 +1057,32 @@ test("disease epidemiology: each source on its own card, chosen countries plus t
   await expect(page.getByTestId("epi-closest")).toHaveAttribute("href", /condition=Example\+rare\+syndrome/);
   await expect(page.getByTestId("epi-table-orpha")).toHaveCount(0);
 
-  // A condition without a national statistic (the common cancers) says so once, without empty cards: published studies answer.
+  // A condition without a national statistic (the common cancers) says so once, without empty cards; studies are searched in their own mode.
   await page.goto("/sites?mode=epi&condition=lung+cancer&countries=Germany");
   await expect(page.getByTestId("epi-unmapped")).toContainText("No national statistic for \"lung cancer\" here");
-  await expect(page.locator('[data-testid^="epi-card-"]')).toHaveCount(1);
-  const pm = page.getByTestId("epi-card-pubmed");
-  const mainRows = pm.getByTestId("epi-pubmed-main").getByTestId("epi-study");
+  await expect(page.getByTestId("epi-unmapped")).toContainText("Published studies in the menu");
+  await expect(page.locator('[data-testid^="epi-card-"]')).toHaveCount(0);
+
+  // Nothing ticked is refused in words; unknown values are refused by the server.
+  await page.goto("/sites?mode=epi&condition=asthma&countries=Atlantis");
+  await expect(page.getByTestId("si-error")).toContainText("Unknown country");
+  expect((await page.request.get("/sites/export?mode=epi")).status()).toBe(400);
+});
+
+test("published studies: their own mode; sentences quoted from abstracts and full articles, folded lists, CSV, failures", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites");
+  await page.getByTestId("si-modes").getByRole("link", { name: "Published studies" }).click();
+  await page.waitForURL(/mode=studies$/);
+  await expect(page.getByTestId("si-band")).toContainText("PubMed Central");
+  const form = page.getByTestId("pm-form");
+  await form.getByLabel(/^Condition/).fill("lung cancer");
+  await form.getByRole("button", { name: "Find studies" }).click();
+  await page.waitForURL(/condition=lung\+cancer/);
+  // Isolated: nothing links to the other modes' searches.
+  await expect(page.locator(".si-main a[href*='mode=epi'], .si-main a[href*='mode=rwd']")).toHaveCount(0);
+  const pm = page.getByTestId("pm-summary");
+  const mainRows = pm.getByTestId("pm-main").getByTestId("pm-study");
   await expect(mainRows).toHaveCount(3);
   // The study of a chosen country first, its sentence word for word, the study linked.
   await expect(mainRows.first()).toContainText("Germany");
@@ -1075,29 +1095,30 @@ test("disease epidemiology: each source on its own card, chosen countries plus t
   await expect(mainRows.nth(2)).toContainText("Global");
   await expect(mainRows.nth(2)).toContainText("systematic review or meta-analysis");
   // An article without a licence for commercial reuse is linked, never quoted.
-  await pm.getByTestId("epi-pubmed-toopen").locator("summary").click();
-  await expect(pm.getByTestId("epi-pubmed-toopen").getByRole("link")).toHaveAttribute("href", "https://pmc.ncbi.nlm.nih.gov/articles/PMC88000005/");
+  await pm.getByTestId("pm-toopen").locator("summary").click();
+  await expect(pm.getByTestId("pm-toopen").getByRole("link")).toHaveAttribute("href", "https://pmc.ncbi.nlm.nih.gov/articles/PMC88000005/");
   await expect(pm).not.toContainText("99% elsewhere");
   // What is found among its patients is kept apart, folded.
-  await pm.getByTestId("epi-pubmed-among-fold").locator("summary").click();
-  await expect(pm.getByTestId("epi-pubmed-among")).toContainText("ABC1 was 14.5%");
-  await expect(pm.getByTestId("epi-pubmed-link")).toHaveAttribute("href", /^https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/\?term=/);
+  await pm.getByTestId("pm-among-fold").locator("summary").click();
+  await expect(pm.getByTestId("pm-among")).toContainText("ABC1 was 14.5%");
+  await expect(pm.getByTestId("pm-link")).toHaveAttribute("href", /^https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/\?term=/);
   // Author names and emails are never read.
   expect(await page.content()).not.toMatch(/Neverwritten|never@example/);
-  const pmCsv = await (await page.request.get((await page.getByTestId("epi-csv").getAttribute("href")) as string)).text();
+  const pmCsv = await (await page.request.get((await page.getByTestId("pm-csv").getAttribute("href")) as string)).text();
   expect(pmCsv).toContain("61.2 per 100 000");
   expect(pmCsv).toContain("Source: PubMed");
   expect(pmCsv).toContain("Full article (CC BY)");
   expect(pmCsv).not.toMatch(/Neverwritten|never@example|hidden table/);
-  // PubMed failing says so and links to the search itself; the statistics stay.
-  await page.goto("/sites?mode=epi&condition=hypertension&countries=Germany");
-  await expect(page.getByTestId("epi-failed-pubmed")).toContainText("could not be read");
-  await expect(page.getByTestId("epi-card-eurostat")).toBeVisible();
-
-  // Nothing ticked is refused in words; unknown values are refused by the server.
-  await page.goto("/sites?mode=epi&condition=asthma&countries=Atlantis");
+  expect(pmCsv).toContain("never on slides");
+  // No study, and PubMed failing: both said in words, the second with a link to the search itself.
+  await page.goto("/sites?mode=studies&condition=type+2+diabetes&countries=Germany");
+  await expect(page.getByTestId("pm-none")).toContainText("no study on this");
+  await page.goto("/sites?mode=studies&condition=hypertension&countries=Germany");
+  await expect(page.getByTestId("pm-failed")).toContainText("could not be read");
+  await expect(page.getByTestId("pm-failed").getByRole("link")).toHaveAttribute("href", /^https:\/\/pubmed\./);
+  await page.goto("/sites?mode=studies&condition=asthma&countries=Atlantis");
   await expect(page.getByTestId("si-error")).toContainText("Unknown country");
-  expect((await page.request.get("/sites/export?mode=epi")).status()).toBe(400);
+  expect((await page.request.get("/sites/export?mode=studies")).status()).toBe(400);
 });
 
 test("Site Intelligence marks our direct data partners and network members, filters to them, rings them on the map and in the CSV", async ({ page }) => {

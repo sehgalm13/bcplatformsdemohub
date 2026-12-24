@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { articlesToRead, parsePmcXml, resultSentences, reusable, statesLevel, withArticles } from "../src/lib/pmc-model";
+import { articlesToRead, parsePmcXml, publishedStudiesCsv, resultSentences, reusable, statesLevel, withArticles } from "../src/lib/pmc-model";
 import { parsePubmedXml, pubmedStudies } from "../src/lib/pubmed-model";
 
 // Studies and figures below are made up for the tests.
@@ -59,4 +59,8 @@ test("figures from full articles join those from abstracts; articles without a r
   assert.deepEqual(r.main.map((x) => [x.pmid, x.fullLicence, x.quotes[0]]), [["2", "CC BY", "Asthma prevalence was 8% in Germany."], ["1", undefined, "The prevalence was 5%."]]);
   assert.deepEqual(r.toOpen.map((x) => x.pmid), ["3"]);
   assert.equal(r.noFigure, 2);
+  const csv = publishedStudiesCsv({ query: "q", sourceLine: "PubMed, test" }, r);
+  assert.match(csv, /Source: PubMed, test/);
+  assert.match(csv, /Asthma prevalence was 8% in Germany\.,Full article \(CC BY\)/);
+  assert.match(csv, /carries no licence that allows commercial reuse/);
 });

@@ -4,8 +4,8 @@
 #   who            WHO Global Health Observatory indicators (code and IndicatorName exactly as the GHO gives them)
 #   orpha          Orphanet ORPHAcodes (rare diseases; any other condition is looked up by its exact Orphanet name)
 # Death figures and OECD Health Statistics were removed in December 2026: they do not help size a study population.
-# A condition none of these gives prevalence or incidence for (e.g. the common cancers) has no entry: PubMed is
-# searched for any condition, by its name in the title (see title_names at the end).
+# A condition none of these gives prevalence or incidence for (e.g. the common cancers) has no entry.
+# title_names (at the end) serves the Published studies mode: PubMed is searched for any condition, by its name in titles.
 # `covers` says what the statistics count: often broader than the condition.
 # To add a condition: find each source's code on its own site, copy it exactly, and say what it covers.
 conditions:

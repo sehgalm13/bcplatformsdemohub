@@ -58,7 +58,7 @@ test("a search names a condition; absent tick groups mean all; unknown values ar
   assert.equal(parseEpiQuery({ condition: ["asthma"] })?.condition, "asthma");
   const q = parseEpiQuery({ condition: "asthma" })!;
   assert.ok(q.countries.length > 40);
-  assert.deepEqual(q.sources, ["eurostat", "who", "orpha", "pubmed"]);
+  assert.deepEqual(q.sources, ["eurostat", "who", "orpha"]);
   const q2 = parseEpiQuery({ condition: "asthma", countries: ["France", "Germany"], sources: ["who"] })!;
   assert.deepEqual(q2.countries, ["France", "Germany"]);
   assert.deepEqual(q2.sources, ["who"]);

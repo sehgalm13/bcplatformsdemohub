@@ -1,11 +1,22 @@
+import { parseEpiQuery } from "./epi-model";
 import { ALL_COUNTRIES } from "./site-intel-model";
 
 /**
- * Site Intelligence, disease epidemiology mode, published studies (pure, unit-tested): PubMed searched for
+ * Site Intelligence, published studies mode (pure, unit-tested): PubMed searched for
  * studies of a condition's prevalence or incidence in the chosen countries, and the sentences of each abstract
  * that state a figure, quoted word for word. No AI and nothing calculated: a person reads the study.
  * Author names, addresses and emails in PubMed's records are never read.
  */
+
+export interface StudiesQuery {
+  condition: string;
+  countries: string[];
+}
+/** The search a request names, or null before a search; the same rules as the statistics' search, without its sources. */
+export function parseStudiesQuery(sp: Record<string, string | string[] | undefined>): StudiesQuery | null {
+  const q = parseEpiQuery({ condition: sp.condition, countries: sp.countries });
+  return q && { condition: q.condition, countries: q.countries };
+}
 
 /** Studies published in the last ten years. */
 export const PUBMED_YEARS = 10;

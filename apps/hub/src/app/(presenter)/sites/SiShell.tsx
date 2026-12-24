@@ -47,9 +47,9 @@ const CAT_GROUPS: { label: string; tabs: { cat: Cat; name: string; hint: string;
   },
 ];
 
-type Mode = "registries" | "rwd" | "epi";
+type Mode = "registries" | "rwd" | "epi" | "studies";
 
-/** The three modes, fully isolated (the user's decision, December 2026): each opens its own empty search; nothing is carried over. */
+/** The four modes, fully isolated (the user's decision, December 2026): each opens its own empty search; nothing is carried over. */
 function ModeTabs({ mode }: { mode: Mode | null }) {
   return (
     <nav className="si-views si-modes" aria-label="What to search" data-testid="si-modes">
@@ -64,6 +64,10 @@ function ModeTabs({ mode }: { mode: Mode | null }) {
       <Link href="/sites?mode=epi" className={mode === "epi" ? "active" : ""} aria-current={mode === "epi" ? "page" : undefined}>
         <Icon name="research" size={16} />
         Disease epidemiology
+      </Link>
+      <Link href="/sites?mode=studies" className={mode === "studies" ? "active" : ""} aria-current={mode === "studies" ? "page" : undefined}>
+        <Icon name="storylines" size={16} />
+        Published studies
       </Link>
     </nav>
   );
@@ -96,7 +100,7 @@ function CatalogueTabs({ sp, cat }: { sp: Params; cat: Cat }) {
 
 /**
  * The frame of every Site Intelligence page: a compact title bar across the full width, a sidebar with
- * the two modes and (in real-world data mode) every source in its group, and the page's content in the
+ * the modes and (in real-world data mode) every source in its group, and the page's content in the
  * remaining width. Navigation only: the links, labels and test hooks are those the pages had before.
  */
 export function SiShell({

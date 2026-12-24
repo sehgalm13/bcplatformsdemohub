@@ -2,9 +2,7 @@ import { InfoTip, SourceNote } from "@/components/sites/SourceNote";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
-import { epiConditions, epiSourceLines, runEpiSearch, type EpiResult, type EpiSourceResult, type OrphaResult, type PubmedResult } from "@/lib/epi";
-import { pmcUrl } from "@/lib/pmc-model";
-import { pubmedUrl, type PubmedStudy } from "@/lib/pubmed-model";
+import { epiConditions, epiSourceLines, runEpiSearch, type EpiResult, type EpiSourceResult, type OrphaResult } from "@/lib/epi";
 import { EPI_SOURCE_HINT, EPI_SOURCE_NAME, EPI_SOURCES, emptyCountries, EpiQueryError, epiTable, formatValue, parseEpiQuery, type EpiQuery, type EpiSource } from "@/lib/epi-model";
 import { ALL_COUNTRIES, COUNTRY_GROUPS } from "@/lib/site-intel-model";
 import { isTicked, tickNote } from "@/lib/tick-model";
@@ -23,8 +21,8 @@ function withParams(base: Params, change: Params): string {
 
 /**
  * Site Intelligence, disease epidemiology mode (its own mode, isolated from the registry and real-world data
- * searches): how common a condition is, as Eurostat's health survey, the WHO Global Health Observatory,
- * Orphanet and published studies (PubMed) give it, in the chosen countries, with the EU, WHO Europe and world totals where a source gives
+ * searches): how common a condition is, as Eurostat's health survey, the WHO Global Health Observatory
+ * and Orphanet give it, in the chosen countries, with the EU, WHO Europe and world totals where a source gives
  * them. One card per source; figures are never added up or compared across sources.
  */
 export async function EpiMode({ sp }: { sp: Params }) {
@@ -49,8 +47,8 @@ export async function EpiMode({ sp }: { sp: Params }) {
           <input type="hidden" name="mode" value="epi" />
           <div className="si-row">
             <label>
-              Condition <InfoTip text="Common conditions come from the mapping list (each source's own code, so nothing is guessed). Any other name is looked up in Orphanet as a rare disease, by its exact name or ORPHAcode (e.g. ORPHA:586). PubMed is searched for whatever you type, in study titles." />
-              <input name="condition" required minLength={2} maxLength={120} defaultValue={typed} list="epi-conditions" placeholder="e.g. type 2 diabetes, lung cancer, cystic fibrosis" data-testid="epi-condition" />
+              Condition <InfoTip text="Common conditions come from the mapping list (each source's own code, so nothing is guessed). Any other name is looked up in Orphanet as a rare disease, by its exact name or ORPHAcode (e.g. ORPHA:586)." />
+              <input name="condition" required minLength={2} maxLength={120} defaultValue={typed} list="epi-conditions" placeholder="e.g. type 2 diabetes, asthma, cystic fibrosis" data-testid="epi-condition" />
               <datalist id="epi-conditions">
                 {conditions.map((c) => (
                   <option key={c.id} value={c.name} />
@@ -106,7 +104,7 @@ function Results({ r, sp }: { r: EpiResult; sp: Params }) {
   const lines = epiSourceLines(r);
   // No national statistic or Orphanet record: the summary says so once, without an empty card per source.
   const unanswered = !c && !r.orpha.disease && (r.orpha.status === "none" || r.orpha.status === "skipped");
-  const anything = EPI_SOURCES.some((s) => (s === "orpha" || s === "pubmed" ? r[s].status === "ok" : r.sources[s].status === "ok"));
+  const anything = EPI_SOURCES.some((s) => (s === "orpha" ? r[s].status === "ok" : r.sources[s].status === "ok"));
   return (
     <>
       <section className="card" data-testid="epi-summary" aria-labelledby="epi-h">
@@ -125,7 +123,7 @@ function Results({ r, sp }: { r: EpiResult; sp: Params }) {
         ) : (
           <p className="small" data-testid="epi-unmapped">
             <strong>No national statistic for &quot;{r.q.condition}&quot; here</strong>
-            {r.orpha.status === "none" && <>, and it is not an Orphanet disease name</>}.{r.pubmed.status === "ok" && <> Published studies are listed below.</>}
+            {r.orpha.status === "none" && <>, and it is not an Orphanet disease name</>}. For studies of it, search under Published studies in the menu.
             {r.orpha.closest && (
               <>
                 {" "}
@@ -158,9 +156,8 @@ function Results({ r, sp }: { r: EpiResult; sp: Params }) {
 
       {(["eurostat", "who"] as const).map((s) => (unanswered || r.sources[s].status === "skipped" ? null : <SourceCard key={s} res={r.sources[s]} countries={r.q.countries} />))}
       {!unanswered && r.orpha.status !== "skipped" && <OrphaCard o={r.orpha} />}
-      {r.pubmed.status !== "skipped" && <PubmedCard p={r.pubmed} />}
 
-      {(!unanswered || r.pubmed.status === "ok") && (
+      {!unanswered && (
         <section className="card">
           <details className="si-fold" data-testid="si-limits">
             <summary>Read before using the figures</summary>
@@ -173,10 +170,6 @@ function Results({ r, sp }: { r: EpiResult; sp: Params }) {
               <li>Each cell is the latest year the source gives for that country; years differ between countries and statistics (the CSV has every year).</li>
               <li>Self-reported survey figures (Eurostat EHIS) and modelled estimates (WHO) are not counts of diagnosed patients.</li>
               <li>Orphanet&apos;s figures come from published studies per area, often as a class (e.g. 1-5 / 10 000), with their references.</li>
-              <li>
-                Published studies differ in population, years, case definition and design, and their quoted sentences leave that out: open the study before using a
-                figure. A quote may be of another area or group than the one you need.
-              </li>
               <li>National aggregates say nothing about which data sources hold these patients or whether they can be accessed.</li>
             </ul>
           </details>
@@ -369,150 +362,5 @@ function OrphaCard({ o }: { o: OrphaResult }) {
         </>
       )}
     </section>
-  );
-}
-
-const STUDIES_SHOWN = 10;
-
-/** Published studies: the condition itself first, then what is found among its patients (biomarkers, subtypes, comorbidities). */
-function PubmedCard({ p }: { p: PubmedResult }) {
-  return (
-    <section className="card" data-testid="epi-card-pubmed" aria-labelledby="epi-pubmed-h">
-      <div className="chart-head">
-        <h2 id="epi-pubmed-h">{EPI_SOURCE_NAME.pubmed}</h2>
-        {p.status !== "failed" && p.total > 0 && (
-          <a className="small" href={p.url} target="_blank" rel="noreferrer" data-testid="epi-pubmed-link">
-            Open this search in PubMed ({p.total.toLocaleString("en-GB")})
-          </a>
-        )}
-      </div>
-      {p.status === "failed" && (
-        <p className="issue-error small" role="alert" data-testid="epi-failed-pubmed">
-          PubMed could not be read: {p.message}. The other sources&apos; figures are shown.{" "}
-          <a href={p.url} target="_blank" rel="noreferrer">
-            Open this search in PubMed
-          </a>
-          .
-        </p>
-      )}
-      {p.status === "none" && (
-        <p className="small muted" data-testid="epi-none-pubmed">
-          {p.message}
-          {p.articlesFailed && " Their full articles could not be read in PubMed Central; try again in a few minutes."}
-        </p>
-      )}
-      {p.status === "ok" && (
-        <>
-          <SourceNote testid="epi-note-pubmed" stamp={<>searched {day(p.read)}</>}>
-            <p>
-              Studies of the last ten years with {p.names.map((n) => `"${n}"`).join(" or ")} and prevalence, incidence or epidemiology in the title, naming a chosen
-              country (or Europe or worldwide). {p.total > p.readCount ? `PubMed's ${p.readCount} most relevant of ${p.total.toLocaleString("en-GB")} were read.` : `All ${p.readCount} were read.`}{" "}
-              {p.articlesRead > 0 && `Where the abstract gives no figure, the full article was read in PubMed Central when it is free there (${p.articlesRead} read). `}
-              {p.noFigure + p.elsewhere > 0 &&
-                `Left out: ${[p.noFigure > 0 && `${p.noFigure} with no figure found`, p.elsewhere > 0 && `${p.elsewhere} of other countries only`].filter(Boolean).join(", ")}.`}
-            </p>
-            <p>The sentences are quoted word for word (without citation numbers), picked by fixed rules (no AI): at most two per study. Full articles are quoted only from their results and only when their licence allows commercial reuse. Studies naming a chosen country in the title come first.</p>
-          </SourceNote>
-          {p.articlesFailed && (
-            <p className="issue-error small" role="alert" data-testid="epi-failed-pmc">
-              PubMed Central could not be read: {p.articlesFailed}. Figures from the abstracts are shown.
-            </p>
-          )}
-          {p.main.length > 0 ? (
-            <StudyTable title="How common the condition is" studies={p.main} testid="epi-pubmed-main" />
-          ) : (
-            <p className="small muted" data-testid="epi-pubmed-nomain">
-              No study of how common the condition itself is states a figure that can be quoted here. Try a broader name (e.g. lung cancer).
-            </p>
-          )}
-          {p.among.length > 0 && (
-            <details className="si-fold epi-more" open={p.main.length === 0} data-testid="epi-pubmed-among-fold">
-              <summary>Among people with the condition: biomarkers, subtypes, other illnesses ({p.among.length})</summary>
-              <StudyTable studies={p.among} testid="epi-pubmed-among" />
-            </details>
-          )}
-          {p.toOpen.length > 0 && (
-            <details className="si-fold epi-more" data-testid="epi-pubmed-toopen">
-              <summary>Free full articles to open yourself ({p.toOpen.length})</summary>
-              <p className="small muted">On how common the condition is, with no figure in the abstract. They are not quoted here because they carry no licence that allows commercial reuse.</p>
-              <ul className="small">
-                {p.toOpen.map((s) => (
-                  <li key={s.pmid}>
-                    <a href={pmcUrl(s.pmcid)} target="_blank" rel="noreferrer">
-                      {s.title}
-                    </a>{" "}
-                    <span className="muted">{[s.areas.join(", "), s.journal, s.year].filter(Boolean).join(" · ")}</span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </>
-      )}
-    </section>
-  );
-}
-
-function StudyTable({ title, studies, testid }: { title?: string; studies: PubmedStudy[]; testid: string }) {
-  return (
-    <>
-      {title && (
-        <h3 className="epi-studies-h">
-          {title} ({studies.length})
-        </h3>
-      )}
-      <StudyRows studies={studies.slice(0, STUDIES_SHOWN)} testid={testid} />
-      {studies.length > STUDIES_SHOWN && (
-        <details className="si-fold epi-more" data-testid={`${testid}-more`}>
-          <summary>{studies.length - STUDIES_SHOWN} more</summary>
-          <StudyRows studies={studies.slice(STUDIES_SHOWN)} testid={`${testid}-rest`} />
-        </details>
-      )}
-    </>
-  );
-}
-
-function StudyRows({ studies, testid }: { studies: PubmedStudy[]; testid: string }) {
-  return (
-      <div className="table-scroll">
-        <table className="si-table epi-studies" data-testid={testid}>
-          <thead>
-            <tr>
-              <th>Countries named</th>
-              <th>What the study says</th>
-              <th>Study</th>
-            </tr>
-          </thead>
-          <tbody>
-            {studies.map((s) => (
-              <tr key={s.pmid} data-testid="epi-study">
-                <td className="strong">{s.areas.length ? s.areas.join(", ") : <span className="muted">not named</span>}</td>
-                <td>
-                  {s.quotes.map((q) => (
-                    <p key={q}>&ldquo;{q}&rdquo;</p>
-                  ))}
-                  {s.fullLicence && <div className="small muted">From the full article ({s.fullLicence})</div>}
-                </td>
-                <td className="small">
-                  <a href={pubmedUrl(s.pmid)} target="_blank" rel="noreferrer">
-                    {s.title}
-                  </a>
-                  <div className="muted">
-                    {[s.journal, s.year, s.review ? "systematic review or meta-analysis" : ""].filter(Boolean).join(" · ")}
-                    {s.pmcid && (
-                      <>
-                        {" · "}
-                        <a href={pmcUrl(s.pmcid)} target="_blank" rel="noreferrer">
-                          Free full article
-                        </a>
-                      </>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
   );
 }

@@ -59,6 +59,7 @@ import { TickAll, TickCount } from "@/components/sites/TickAll";
 import { StudyCount } from "@/components/sites/StudyCount";
 import { StudyLinks } from "@/components/sites/StudyLinks";
 import { EpiMode } from "./EpiMode";
+import { StudiesMode } from "./StudiesMode";
 
 export const dynamic = "force-dynamic";
 
@@ -91,7 +92,10 @@ const INTRO = (
 );
 
 /** The disease epidemiology mode's title bar: statistics, not sites. */
-const INTRO_EPI = <p>How common a disease is: published prevalence and incidence in the chosen countries. Real public data, no patient data. Internal only.</p>;
+const INTRO_EPI = <p>How common a disease is: official prevalence and incidence statistics for the chosen countries. Real public data, no patient data. Internal only.</p>;
+
+/** The published studies mode's title bar. */
+const INTRO_STUDIES = <p>What published studies say about how common a disease is, from PubMed and PubMed Central. Real publications, no patient data. Internal only.</p>;
 
 export default async function SiteIntelligencePage({ searchParams }: { searchParams: Promise<Params> }) {
   await requirePresenter();
@@ -101,6 +105,12 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
     return (
       <SiShell sp={sp} mode="epi" title="Site Intelligence" intro={INTRO_EPI} testid="si-band">
         <EpiMode sp={sp} />
+      </SiShell>
+    );
+  if (sp.mode === "studies")
+    return (
+      <SiShell sp={sp} mode="studies" title="Site Intelligence" intro={INTRO_STUDIES} testid="si-band">
+        <StudiesMode sp={sp} />
       </SiShell>
     );
   if (sp.mode === "rwd")
