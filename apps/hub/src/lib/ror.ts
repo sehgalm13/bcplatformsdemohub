@@ -1,8 +1,8 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { hospitalList } from "./hospital-index";
-import { cityPlace, confirmRorMatch, hospitalAsRor, matchedOrganisations, matchHospital, prepareCountry } from "./hospital-match-model";
-import { acceptRorMatch, countryCode, distanceKm, mergeByRor, normaliseName, rorOrganisation, type RorCandidate, type RorMatch, SAME_PLACE_KM, type Site, type SiteResult } from "./site-intel-model";
+import { cityPlace, confirmRorMatch, hospitalAsRor, matchedOrganisations, matchHospital, prepareCountry, trimIndex } from "./hospital-match-model";
+import { acceptRorMatch, countryCode, distanceKm, mergeByRor, normaliseName, rorOrganisation, rorShort, type RorCandidate, type RorMatch, SAME_PLACE_KM, type Site, type SiteResult } from "./site-intel-model";
 import { pause } from "./snapshot-io";
 
 /**
@@ -223,13 +223,14 @@ export async function withRor(r: SiteResult, recentFrom: number): Promise<{ resu
     if (cache.size > 20_000) for (const k of [...cache.keys()].slice(0, 5_000)) cache.delete(k);
   }
   // Rows beyond the top ones, or that ROR did not match, by the names of organisations matched above (no requests).
-  const known = matchedOrganisations(r.sites, matches);
+  const known = matchedOrganisations(r.sites, matches, hospitals ? (id) => hospitals.ids.has(rorShort(id)) : undefined);
   const all = new Map(matches);
   for (const s of r.sites) {
     await breathe();
     const m = all.has(s.key) ? null : known(s);
     if (m) all.set(s.key, m);
   }
+  if (hospitals) trimIndex(hospitals.index);
   const result = mergeByRor(r, all, recentFrom);
   return {
     result,

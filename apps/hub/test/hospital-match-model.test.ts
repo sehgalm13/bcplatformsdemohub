@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cityPlace, confirmRorMatch, hospitalAsRor, hospitalIndex, matchHospital, prepareCountry, segments, spelledOut, withoutUnit, type HospitalRecord } from "../src/lib/hospital-match-model";
+import { cityPlace, confirmRorMatch, hospitalAsRor, hospitalIndex, matchHospital, prepareCountry, segments, spelledOut, trimIndex, withoutUnit, type HospitalRecord } from "../src/lib/hospital-match-model";
 
 // Fictional hospitals. Each test is a pattern met (and once got wrong) while reading real matches by hand.
 let n = 0;
@@ -95,4 +95,48 @@ test("prepareCountry gives the server a chance to answer after every hospital, o
   const ix = hospitalIndex(german);
   assert.equal([...prepareCountry(ix, "DE")].length, 3);
   assert.equal([...prepareCountry(ix, "DE")].length, 0);
+});
+
+test("a part that names the hospital's own parent does not hide the hospital", () => {
+  const kr = [{ ...h("KR", "Yesi", ["Sample Hospital"]), parent: "Exemplary University Health System" }, h("KR", "Yesi", ["Model Hospital"])];
+  assert.equal(match(kr, "Sample Hospital, Exemplary University Health System", "Yesi", "South Korea"), "Sample Hospital");
+  assert.equal(match(kr, "Model Hospital, Exemplary University Health System", "Yesi", "South Korea"), null, "not that hospital's parent");
+  const both = [{ ...h("KR", "Yesi", ["Sample Children's Hospital"]), parent: "Model General Hospital" }, h("KR", "Yesi", ["Model General Hospital"])];
+  assert.equal(match(both, "Model General Hospital / Sample Children's Hospital", "Yesi", "South Korea"), null, "two hospitals are named");
+});
+
+test("one city under its spellings, and hospital words written as one", () => {
+  assert.equal(match([h("CH", "Saint Muster", ["Kantonsspital St. Muster"])], "Kantonsspital St. Muster", "Sankt Muster", "Switzerland"), "Kantonsspital St. Muster");
+  assert.equal(match([h("DK", "Prøveby", ["Prøveby University Hospital"])], "Prøveby Universitetshospital", "Prøveby N", "Denmark"), "Prøveby University Hospital");
+  assert.equal(match([h("JP", "Reisho", ["Reisho Mihon Cancer Center"])], "National Hospital Organization Reisho Mihon Cancer Center", "Reisho", "Japan"), "Reisho Mihon Cancer Center");
+});
+
+test("a city field with two places, and clinics listed without their hospital", () => {
+  const jp = [h("JP", "Mihono", ["Mihono Red Cross Hospital"])];
+  assert.equal(match(jp, "Reisho Red Cross Hospital", "Mihono, Reisho", "Japan"), null);
+  assert.equal(match(jp, "Mihono Red Cross Hospital Internal Medicine", "Mihono, Reisho", "Japan"), "Mihono Red Cross Hospital");
+  const de = [h("DE", "Musterstadt", ["Klinik und Poliklinik für Psychiatrie und Psychotherapie"]), h("DE", "Musterstadt", ["Universitätsklinikum Musterstadt"])];
+  assert.equal(match(de, "Klinik für Psychiatrie", "Musterstadt", "Germany"), null);
+  assert.equal(match(de, "Klinik für Psychiatrie und Psychotherapie, Universitätsklinikum Musterstadt", "Musterstadt", "Germany"), "Universitätsklinikum Musterstadt");
+  const gb = [h("GB", "Samplewich", ["Royal Samplewich Hospital"])];
+  assert.equal(match(gb, "C&W Hospital, Samplewich", "Samplewich", "United Kingdom"), null, "initials name another hospital");
+});
+
+test("the hospital that has exactly this name next door, and a record that contains another hospital's name", () => {
+  const near = (city: string, n: string[], lat: number) => ({ ...h("JP", city, n), lat, lon: 140 });
+  const jp = [near("Mihono", ["Mihono University Hospital"], 36), near("Reisho", ["Mihono Medical University Hospital"], 36.08), near("Mihono", ["St. Sample Medical Center"], 36), near("Reisho", ["St. Sample Hospital"], 36.08)];
+  assert.equal(match(jp, "Mihono Medical University Hospital", "Mihono", "Japan"), "Mihono Medical University Hospital");
+  assert.equal(match(jp, "St. Sample Hospital", "Mihono", "Japan"), null, "a common name next door stays open");
+  const kin = [h("JP", "Mihono", ["Reidai University Hospital", "Reiki Hospital"])];
+  assert.equal(match(kin, "National Reiki Central Hospital", "Mihono", "Japan"), null, "a national hospital is not the university's");
+  const kr = [h("KR", "Yesi", ["Exemplary National University Hospital"]), h("KR", "Yesi", ["Yesi Medical Center", "Bongdong General Hospital"])];
+  assert.equal(match(kr, "Exemplary National University Hospital Healthcare System Bongdong Center", "Yesi", "South Korea"), null);
+});
+
+test("prepared countries are let go of, oldest first, and prepared again when asked", () => {
+  const ix = hospitalIndex([h("DE", "Musterstadt", ["Klinikum Musterstadt"]), h("FR", "Exempleville", ["Hôpital Exemple"]), h("IT", "Esempio", ["Ospedale Prova"])]);
+  for (const cc of ["DE", "FR", "IT"]) for (const _ of prepareCountry(ix, cc)) void _;
+  trimIndex(ix, 1);
+  assert.deepEqual([...ix.built.keys()], ["IT"]);
+  assert.equal(matchHospital({ name: "Klinikum Musterstadt", city: "Musterstadt", country: "Germany", geo: null }, ix)?.n[0], "Klinikum Musterstadt");
 });

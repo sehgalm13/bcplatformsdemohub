@@ -1073,8 +1073,10 @@ const CITY_ALIASES: Record<string, string> = {
   luebeck: "lubeck",
 };
 const cityNorm = (c: string) => {
-  const k = cityKey(c);
-  return CITY_ALIASES[k] ?? k;
+  // "Sankt Gallen", "St. Gallen" and "Saint Gallen" alike; "København Ø" is a district of Copenhagen.
+  const k = cityKey(c).replace(/^(?:sankt|st|sainte|ste) (?=\S{3})/, "saint ");
+  const [, name, district] = k.match(/^(.+?)( \S{1,2})?$/) ?? [k, k, undefined];
+  return CITY_ALIASES[k] ?? (district && CITY_ALIASES[name] ? CITY_ALIASES[name] + district : k);
 };
 const COUNTRY_ALIASES: Record<string, string> = { tuerkiye: "turkey", "turkey tuerkiye": "turkey", "czech republic": "czechia", "korea republic of": "south korea" };
 /** A city's key with its usual English spelling ("München" and "Munich" alike). */

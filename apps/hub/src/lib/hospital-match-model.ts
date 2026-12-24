@@ -175,6 +175,8 @@ export function nameParts(name: string, places: Set<string>): NameParts {
   const place = new Set<string>();
   // "(CNUH)", "(BIDMC)": the hospital's own acronym in brackets says nothing new.
   const bracketed = new Set([...name.matchAll(/\(([A-Z][A-Za-z]{0,3}[A-Z]{1,4})\)/g)].map((m) => m[1].toLowerCase()));
+  // "C&W Hospital, London": initials that say which hospital, though not in words we can compare.
+  for (const m of name.matchAll(/\b([A-Z]) ?& ?([A-Z])\b/g)) ids.add(`${m[1]}&${m[2]}`.toLowerCase());
   for (const raw of plain.split(" ")) {
     if (!raw || bracketed.has(raw)) continue;
     const kind = KIND_WORDS.find(([w]) => w.has(raw))?.[1];
@@ -187,7 +189,7 @@ export function nameParts(name: string, places: Set<string>): NameParts {
       const u = UNIVERSITY_F.has(t);
       if (h) hospital = true;
       if (u) university = true;
-      if (/^uniklinik|^universitatsklini|^universitatsmedizin|^universitatsspital|^universitetss/.test(t)) hospital = university = true;
+      if (/^uniklinik|^universitatsklini|^universitatsmedizin|^universitatsspital|^universitets[sh]/.test(t)) hospital = university = true;
       if (h && !kind) kinds.add("hospital");
       if (u || /^univ/.test(t)) kinds.add("university");
       if (h || u) return;
@@ -229,7 +231,7 @@ export function nameParts(name: string, places: Set<string>): NameParts {
   return {
     ids: [...ids],
     spec,
-    unit: /\b(klinik|universit\w*klinik|abteilung|department|service) (fuer|fur|of|de|d)\b/.test(plain),
+    unit: /\b((?:poli)?klinik|universit\w*klinik|abteilung|department|service) (fuer|fur|of|de|d)\b/.test(plain),
     group: isGroup(plain),
     type: clinic && !notOnly ? "clinic" : !clinic && hospital ? "hospital" : "",
     place: [...place],
@@ -264,13 +266,17 @@ const without = (ids: string[], short: Set<string>) => {
 interface CountryIndex {
   byCity: Map<string, IndexedHospital[]>;
   /** Hospitals by whole name, for namesakes in other cities. */
-  byWhole: Map<string, Set<string>>;
+  byWhole: Map<string, Set<HospitalRecord>>;
   /** By whole degree of latitude and longitude, for the search nearby. */
   byCell: Map<string, IndexedHospital[]>;
+  /** What was found for a city's name, kept: a search asks about the same cities again and again. */
+  cities: Map<string, { hits: IndexedHospital[]; ambiguous: boolean; places: Set<string> }>;
 }
 export interface HospitalIndex {
   countries: Map<string, HospitalRecord[]>;
   built: Map<string, CountryIndex>;
+  /** Answers kept: every filter or page of a result asks for the same rows again. */
+  answers: Map<string, HospitalRecord | null>;
 }
 
 /** Groups the list by country; each country is prepared the first time a search needs it. */
@@ -281,7 +287,7 @@ export function hospitalIndex(records: HospitalRecord[]): HospitalIndex {
     if (l) l.push(r);
     else countries.set(r.cc, [r]);
   }
-  return { countries, built: new Map() };
+  return { countries, built: new Map(), answers: new Map() };
 }
 
 /** Country-name words that are not places on their own: the "United" of "United Medical Center" is not the United States. */
@@ -305,12 +311,23 @@ function countryIndex(ix: HospitalIndex, cc: string): CountryIndex {
   return ix.built.get(cc)!;
 }
 
+/** Lets go of the countries prepared first until at most `keep` hospitals stay prepared (the whole list takes about 25 MB). */
+export function trimIndex(ix: HospitalIndex, keep = 5_000): void {
+  const size = (cc: string) => ix.countries.get(cc)?.length ?? 0;
+  let total = [...ix.built.keys()].reduce((n, cc) => n + size(cc), 0);
+  for (const cc of [...ix.built.keys()]) {
+    if (total <= keep || ix.built.size === 1) return;
+    ix.built.delete(cc);
+    total -= size(cc);
+  }
+}
+
 /** Prepares a country's hospitals step by step (the United States take a while), so a server can answer others in between. */
 export function* prepareCountry(ix: HospitalIndex, cc: string): Generator<void> {
   if (ix.built.has(cc)) return;
   const byCity = new Map<string, IndexedHospital[]>();
   const byCell = new Map<string, IndexedHospital[]>();
-  const byWhole = new Map<string, Set<string>>();
+  const byWhole = new Map<string, Set<HospitalRecord>>();
   const add = (m: Map<string, IndexedHospital[]>, k: string, h: IndexedHospital) => {
     const l = m.get(k);
     if (l) l.push(h);
@@ -319,14 +336,16 @@ export function* prepareCountry(ix: HospitalIndex, cc: string): Generator<void> 
   const country = new Intl.DisplayNames(["en"], { type: "region" }).of(cc) ?? "";
   for (const rec of ix.countries.get(cc) ?? []) {
     const places = placeWords(rec.city, country);
-    const names = rec.n.map((n) => nameParts(n, places));
+    const names = rec.n.map((n) => nameParts(cc === "JP" ? spelledOut(n, cc) : n, places));
+    // "Klinik und Poliklinik für Psychiatrie und Psychotherapie": a clinic of some hospital in the city, which its name does not say.
+    if (names.every((n) => n.unit && !n.place.length)) continue;
     const h = { rec, names, short: shortNames(names) };
-    for (const n of h.names) byWhole.set(n.whole, (byWhole.get(n.whole) ?? new Set()).add(rec.id));
+    for (const n of h.names) byWhole.set(n.whole, (byWhole.get(n.whole) ?? new Set<HospitalRecord>()).add(rec));
     add(byCity, cityKeyOf(rec.city).split(" ")[0] ?? "", h);
     if (rec.lat !== undefined && rec.lon !== undefined) add(byCell, cell(rec.lat, rec.lon), h);
     yield;
   }
-  ix.built.set(cc, { byCity, byCell, byWhole });
+  ix.built.set(cc, { byCity, byCell, byWhole, cities: new Map() });
 }
 
 const UNIT_AFTER =
@@ -368,7 +387,8 @@ const levelsOf = (n: NameParts) => n.kinds.split(" ").filter((k) => LEVELS.inclu
 const runsAgree = (row: NameParts, names: NameParts[]) => {
   const levels = (n: NameParts) => levelsOf(n).length > 0;
   if (row.university && !names.some((n) => n.university)) return names.some((n) => !levels(n));
-  if (!row.university && levels(row) && names.every((n) => n.university)) return false;
+  // "National Kinki Central Hospital" is not Kindai (formerly Kinki) University Hospital, though one of its names leaves "university" out.
+  if (!row.university && levels(row) && names[0].university && !names.some((n) => levelsOf(n).some((k) => levelsOf(row).includes(k)))) return false;
   // "Fukuoka National Hospital" and "Fukuoka City Hospital".
   const own = levelsOf(row).filter((k) => k !== "central");
   return !own.length || names.some((n) => { const l = levelsOf(n).filter((k) => k !== "central"); return !l.length || l.some((k) => own.includes(k)); });
@@ -376,6 +396,15 @@ const runsAgree = (row: NameParts, names: NameParts[]) => {
 
 /** Every place word of one name is somewhere in the other ("Kaiser Permanente Downey" is not the one in Baldwin Park). */
 const placesAgree = (a: NameParts, b: NameParts) => a.place.every((p) => b.whole.split(" ").some((w) => sameWord(w, p)));
+
+const kmApart = (a: HospitalRecord, b: HospitalRecord) => (a.lat !== undefined && a.lon !== undefined && b.lat !== undefined && b.lon !== undefined ? distanceKm({ lat: a.lat, lon: a.lon }, { lat: b.lat, lon: b.lon }) : Infinity);
+
+/** Both names carry a place, and not the same one: "Suwa Red Cross Hospital" (city "Nagano, Suwa") and "Nagano Red Cross Hospital". */
+const placesDiffer = (a: NameParts, b: NameParts) => {
+  if (!a.place.length || !b.place.length) return false;
+  const keys = b.place.map(cityKeyOf);
+  return !a.place.some((p) => keys.some((k) => k === cityKeyOf(p) || k.startsWith(p) || p.startsWith(k) || sameWord(k, p)));
+};
 
 function fits(row: NameParts, h: IndexedHospital, cityHospitals: IndexedHospital[], nearby = false): "whole" | "words" | null {
   const cih = CLINIC_IS_HOSPITAL.has(h.rec.cc);
@@ -397,7 +426,7 @@ function fits(row: NameParts, h: IndexedHospital, cityHospitals: IndexedHospital
     // "Memorial Sloan Kettering" names its cancer centre: two or more identifying words, all of them, and no other kind of
     // place. "Queen Mary" or "British of Columbia" may as well be the university.
     if (!nearby && !n.university && !ids.some((t) => REGION_WORDS.has(t)) && !/^(queens?|kings?|imperial|trinity) /.test(row.whole) && !row.hospital && !row.practice && !row.research && !row.school && !row.group && ids.length >= 2 && !row.spec.size && [...n.spec].every((x) => x === "cancer") && !n.research && !n.institute && same(n)) return "words";
-    if (n.unit || !kindAgrees(row, n, cih)) continue;
+    if (n.unit || placesDiffer(row, n) || !kindAgrees(row, n, cih)) continue;
     if (nearby && !(placesAgree(row, n) && placesAgree(n, row))) continue;
     // A specialty the record names in its own (only) part must be the hospital's, unless a department follows the name.
     if (ids.length) {
@@ -440,6 +469,8 @@ export function spelledOut(name: string, cc: string): string {
       .replace(/\bC\.?\s?H\.?\s?U\.?(?=\s)/g, "Complejo Hospitalario Universitario")
       .replace(/\bC\.\s?H\.?(?=\s)/g, "Complejo Hospitalario")
       .replace(/^H\.\s?(?=\p{L})/u, "Hospital ");
+  // The organisation that runs Japan's national hospitals, before the hospital's own name.
+  if (cc === "JP") return name.replace(/^(?:National Hospital Organi[sz]ation|NHO)[\s,]+(?=\S+\s)/i, "");
   if (cc === "IT") return name.replace(/\bA\.?\s?O\.?\s?U\.?(?=\s)/g, "Azienda Ospedaliera Universitaria").replace(/\bA\.?\s?O\.?(?=\s)/g, "Azienda Ospedaliera");
   return name;
 }
@@ -451,11 +482,20 @@ function ambiguousCity(cc: string, hits: IndexedHospital[]): boolean {
   return g.some((x) => distanceKm(g[0], x) > SAME_PLACE_KM);
 }
 
+function cityIn(city: string, country: string, cc: string, c: CountryIndex) {
+  const known = c.cities.get(city);
+  if (known) return known;
+  const hits = city ? (c.byCity.get(cityKeyOf(city).split(" ")[0] ?? "") ?? []).filter((h) => sameCity(h.rec.city, city)) : [];
+  const found = { hits, ambiguous: ambiguousCity(cc, hits), places: placeWords(city, country) };
+  if (c.cities.size >= 5_000) c.cities.clear();
+  c.cities.set(city, found);
+  return found;
+}
+
 /** The hospitals of a site's city. A registry's own coordinates decide only between cities of one name (some place "Genova" elsewhere). */
 function hospitalsIn(site: SiteName, cc: string, c: CountryIndex): IndexedHospital[] {
-  if (!site.city) return [];
-  const hits = (c.byCity.get(cityKeyOf(site.city).split(" ")[0] ?? "") ?? []).filter((h) => sameCity(h.rec.city, site.city));
-  if (!ambiguousCity(cc, hits)) return hits;
+  const { hits, ambiguous } = cityIn(site.city, site.country, cc, c);
+  if (!hits.length || !ambiguous) return hits;
   // Without coordinates, "Springfield" could be any of them unless all the hospitals listed are in one place.
   if (!site.geo) {
     const g = hits.find((h) => h.rec.lat !== undefined && h.rec.lon !== undefined)?.rec;
@@ -481,21 +521,50 @@ export function cityPlace(site: SiteName, ix: HospitalIndex): { lat: number; lon
 export function matchHospital(site: SiteName, ix: HospitalIndex): HospitalRecord | null {
   const cc = countryCode(site.country);
   if (!cc || !ix.countries.has(cc)) return null;
+  const key = `${cc}|${site.city}|${site.geo ? `${site.geo.lat},${site.geo.lon}` : ""}|${site.name}`;
+  const known = ix.answers.get(key);
+  if (known !== undefined) return known;
+  if (ix.answers.size >= 20_000) ix.answers.clear();
+  const found = decide(site, cc, ix);
+  ix.answers.set(key, found);
+  return found;
+}
+
+function decide(site: SiteName, cc: string, ix: HospitalIndex): HospitalRecord | null {
   const c = countryIndex(ix, cc);
-  const places = placeWords(site.city, site.country);
   const here = hospitalsIn(site, cc, c);
+  // ROR files some hospitals under a neighbouring town: those close by.
+  let around: { h: IndexedHospital; km: number }[] | null = null;
+  const nearby = () => {
+    if (around) return around;
+    around = [];
+    if (!site.geo) return around;
+    const { lat, lon } = site.geo;
+    for (const a of [-1, 0, 1])
+      for (const b of [-1, 0, 1])
+        for (const h of c.byCell.get(cell(lat + a, lon + b)) ?? []) {
+          // A degree of latitude is 111 km: most are ruled out without measuring.
+          if (Math.abs(h.rec.lat! - lat) * 111 > ROR_NEAR_KM + 1 || here.includes(h)) continue;
+          const km = distanceKm({ lat, lon }, { lat: h.rec.lat!, lon: h.rec.lon! });
+          if (km <= ROR_NEAR_KM) around.push({ h, km });
+        }
+    return around;
+  };
+  if (!here.length && !nearby().length) return null;
+  const { places } = cityIn(site.city, site.country, cc, c);
   const name = spelledOut(site.name, cc);
+  const parsed = new Map<string, NameParts>();
+  const partsOf = (x: string) => {
+    let p = parsed.get(x);
+    if (!p) parsed.set(x, (p = nameParts(x, places)));
+    return p;
+  };
   const one = (parts: NameParts, whole = true): HospitalRecord | "several" | null => {
     let found = here.map((h) => ({ h, how: fits(parts, h, here) })).filter((x) => x.how);
     if (found.some((x) => x.how === "whole")) found = found.filter((x) => x.how === "whole");
     if (!found.length && site.geo && parts.hospital && parts.ids.length >= 2) {
-      // ROR files some hospitals under a neighbouring town: the same identifying words, close by.
-      const { lat, lon } = site.geo;
-      const near: IndexedHospital[] = [];
-      for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) near.push(...(c.byCell.get(cell(lat + a, lon + b)) ?? []));
-      found = near
-        .map((h) => ({ h, km: here.includes(h) ? Infinity : distanceKm({ lat, lon }, { lat: h.rec.lat!, lon: h.rec.lon! }) }))
-        .filter((x) => x.km <= ROR_NEAR_KM)
+      // In a neighbouring town: the same identifying words.
+      found = nearby()
         .map(({ h, km }) => ({ h, km, how: fits(parts, h, [], true) }))
         .filter((x) => x.how && (x.km <= NEXT_TOWN_KM || (whole && x.how === "whole")));
     }
@@ -510,24 +579,41 @@ export function matchHospital(site: SiteName, ix: HospitalIndex): HospitalRecord
     // "Kindai University Hospital" filed under Sakai: another hospital has exactly this name, and the one in
     // Sakai carries the city in its own. Which one is meant stays open.
     if (how === "words" && parts.ids.length && !parts.place.length && c.byWhole.has(parts.whole) && !h.names.some((n) => !n.place.length && allIn(parts.ids, n.ids) && allIn(n.ids, parts.ids))) return "several";
+    if (how === "words") {
+      // "Kanazawa Medical University Hospital" filed under Kanazawa is the one in Kahoku, not Kanazawa University Hospital.
+      // Next door and with a name of its own it is that hospital; otherwise ("St. Mary's Hospital") it stays open.
+      const namesakes = parts.hospital ? [...(c.byWhole.get(parts.whole) ?? [])].filter((x) => x !== h.rec && kmApart(x, h.rec) <= 50) : [];
+      if (namesakes.length === 1 && kmApart(namesakes[0], h.rec) <= 15 && (parts.university || parts.ids.length >= 2)) return namesakes[0];
+      if (namesakes.length) return "several";
+      // "Hawaii Cancer Care Inc-Liliha", "Seoul National University Hospital Healthcare System Gangnam Center": the record
+      // contains another hospital's whole name, and the rest does not name this one as a hospital.
+      const inside = (x: IndexedHospital) => x.names.map((n) => n.whole).filter((w) => w.length >= 12 && w.includes(" ") && ` ${parts.whole} `.includes(` ${w} `)).sort((a, b) => b.length - a.length)[0] ?? "";
+      const own = inside(h).length;
+      for (const x of here) {
+        const other = x === h ? "" : inside(x);
+        if (other.length <= own) continue;
+        const rest = partsOf(` ${parts.whole} `.replace(` ${other} `, " ").trim());
+        if (!rest.hospital || !h.names.some((n) => n.ids.length && allIn(n.ids, rest.ids))) return "several";
+      }
+    }
     return h.rec;
   };
   // "University of Southampton NHS Foundation Trust, Southampton General Hospital", "Vancouver General Hospital/UBC":
   // a part that is exactly one hospital's name says more than the trust or university beside it.
   const exact = new Set(
     segments(name)
-      .map((p) => nameParts(p, places))
+      .map(partsOf)
       .filter((p) => p.hospital && !p.group && (p.ids.length || (p.place.length && !p.university)))
       .flatMap((p) => here.filter((h) => h.names.some((n) => n.whole === p.whole && !n.group && !/\btrust\b/.test(n.whole))).map((h) => h.rec)),
   );
   for (const x of new Set([name, withoutUnit(name)])) {
-    const parts = nameParts(x, places);
+    const parts = partsOf(x);
     const direct = one(parts, segments(x).length < 2);
     if (direct === "several") return null;
     // "Healthcare System Gangnam Center, Seoul National University Hospital": the word that decided comes from a part
     // that is no hospital, beside a part that is another one.
     if (direct && parts.ids.length) {
-      const read = segments(x).map((p) => nameParts(p, places));
+      const read = segments(x).map(partsOf);
       const other = read.filter((p) => !p.ids.length && p.hospital).map((p) => one(p, false));
       if (read.filter((p) => p.ids.length).every((p) => !p.hospital) && other.some((o) => o && o !== "several" && o.id !== direct.id)) return null;
     }
@@ -536,15 +622,18 @@ export function matchHospital(site: SiteName, ix: HospitalIndex): HospitalRecord
   // "Universitätsklinikum X, Klinik für Onkologie": one part names the hospital, the others only a unit in it.
   const parts = segments(name);
   if (parts.length < 2) return null;
-  const read = parts.map((p) => nameParts(p, places));
+  const read = parts.map(partsOf);
   const hits = new Map<string, HospitalRecord>();
   for (let i = 0; i < read.length; i++) {
     const p = read[i];
     if (!p.hospital && !p.university) continue;
-    const others = read.filter((_, j) => j !== i);
     // Any other part that names something of its own leaves it open which place is meant.
-    if (others.some((o) => o.ids.length || (o.type === "hospital" && o.spec.size) || o.practice || o.research || o.institute || o.school)) continue;
+    const others = read.filter((o, j) => j !== i && (o.ids.length || (o.type === "hospital" && o.spec.size && !o.unit) || o.practice || o.research || o.institute || o.school));
     const hit = one(p, false);
+    // "Severance Hospital, Yonsei University Health System": the other part is the hospital's own parent.
+    const parent = hit && hit !== "several" && hit.parent ? folded(hit.parent) : "";
+    // Not when a slash puts it beside a parent that is no hospital group: then the record names two ("Rhode Island Hospital / Hasbro Children's Hospital").
+    if (others.length && (!parent || !others.every((o) => o.whole === parent) || (/\//.test(name) && others.some((o) => !o.group)))) continue;
     if (hit === "several") return null;
     if (hit) hits.set(hit.id, hit);
   }
@@ -583,11 +672,13 @@ export function confirmRorMatch(site: SiteName, m: RorMatch): boolean {
   const name = spelledOut(site.name, cc);
   const places = placeWords(site.city, site.country);
   for (const p of placeWords(m.city, site.country)) places.add(p);
-  const names = (m.names?.length ? m.names : [m.name]).map((n) => nameParts(n, places));
+  const names = (m.names?.length ? m.names : [m.name]).map((n) => nameParts(cc === "JP" ? spelledOut(n, cc) : n, places));
   const short = shortNames(names);
   const parts = segments(name).map((x) => nameParts(x, places));
-  // One part names the hospital and no other part names another place.
-  const named = parts.length > 1 ? parts.filter((p, i) => (p.hospital || p.institute) && p.ids.length && !parts.some((o, j) => j !== i && ((o.ids.length && (o.hospital || o.institute)) || o.practice || o.research))) : [];
+  // One part names the hospital and no other part names anything of its own: "Chi Mei Medical Center, Liouying" is a branch.
+  const named = parts.length > 1 ? parts.filter((p, i) => (p.hospital || p.institute) && p.ids.length && !parts.some((o, j) => j !== i && (o.ids.length || o.practice || o.research))) : [];
+  // "Emory University/Children's Healthcare of Atlanta": a university beside a hospital, and either may be the site.
+  if (/\//.test(name) && names.every((n) => !n.hospital) && parts.some((p) => p.university && !p.hospital) && parts.some((p) => !p.university || p.hospital) && parts.some((p) => p.hospital || (!p.university && p.spec.size && !p.unit))) return false;
   return [nameParts(name, places), nameParts(withoutUnit(name), places), ...named].some((row) => confirms(row, names, short, CLINIC_IS_HOSPITAL.has(cc)));
 }
 
@@ -608,15 +699,16 @@ function confirms(row: NameParts, names: NameParts[], short: Set<string>, clinic
 
 /**
  * Matches a row against the organisations already matched in the same search (universities and institutes are
- * not in the hospital list), by the same rules and without a request.
+ * not in the hospital list), by the same rules and without a request. `known` leaves out those every row was
+ * compared with already.
  */
-export function matchedOrganisations(sites: Site[], matches: Map<string, RorMatch>): (s: Site) => RorMatch | null {
+export function matchedOrganisations(sites: Site[], matches: Map<string, RorMatch>, known?: (id: string) => boolean): (s: Site) => RorMatch | null {
   const byId = new Map<string, RorMatch>();
   const records: HospitalRecord[] = [];
   for (const s of sites) {
     const m = matches.get(s.key);
     const cc = m && countryCode(s.country);
-    if (!m || !cc || byId.has(m.id)) continue;
+    if (!m || !cc || byId.has(m.id) || known?.(m.id)) continue;
     byId.set(m.id, m);
     records.push(orgAsHospital(m, cc));
   }

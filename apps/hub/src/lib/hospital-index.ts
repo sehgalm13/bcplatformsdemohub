@@ -29,6 +29,8 @@ const MIN_RECORDS = 12_000;
 export interface HospitalList {
   index: HospitalIndex;
   hospitals: number;
+  /** Their ROR ids, without the address. */
+  ids: Set<string>;
   readAt: string;
 }
 interface Stored {
@@ -50,7 +52,7 @@ let loading: Promise<void> | null = null;
 let refreshing: Promise<void> | null = null;
 let failedAt = 0;
 
-const asList = (s: Stored): HospitalList => ({ index: hospitalIndex(s.hospitals), hospitals: s.hospitals.length, readAt: s.readAt });
+const asList = (s: Stored): HospitalList => ({ index: hospitalIndex(s.hospitals), hospitals: s.hospitals.length, ids: new Set(s.hospitals.map((h) => h.id)), readAt: s.readAt });
 
 function compact(r: OpenAlexInstitution): HospitalRecord | null {
   const id = r.ror?.split("/").pop();

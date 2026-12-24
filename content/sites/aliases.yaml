@@ -266,6 +266,13 @@ institutions:
       - University Hospital Carl Gustav Carus*
 
   # ---------------- United Kingdom ----------------
+  - name: Great Ormond Street Hospital
+    country: United Kingdom
+    city: London
+    ror: "00zn2c847"
+    spellings:
+      - Great Ormond Street Hospital*
+      - Great Ormond St Hospital*
   - name: The Christie NHS Foundation Trust
     country: United Kingdom
     city: Manchester
@@ -636,6 +643,14 @@ institutions:
       - Centre Paul Strauss*
 
   # ---------------- Spain ----------------
+  - name: Hospital General Universitario Dr. Balmis
+    country: Spain
+    city: Alicante
+    ror: 02ybsz607
+    spellings:
+      - Hospital General Universitario Dr. Balmis*
+      - Hospital General Universitario Doctor Balmis*
+      - Hospital General Universitario de Alicante*
   - name: Hospital Universitario 12 de Octubre
     country: Spain
     city: Madrid
@@ -884,3 +899,152 @@ institutions:
       - Daniel den Hoed*
       - University Medical Center Rotterdam
       - University Hospital Rotterdam
+  # ---------------- Nordic countries ----------------
+  - name: Karolinska University Hospital
+    country: Sweden
+    city: Stockholm
+    city_spellings: [Solna, Huddinge]
+    ror: "00m8d6786"
+    spellings:
+      - Karolinska University Hospital*
+      - Karolinska Institute/ Karolinska University Hospital*
+      - Karolinska Institutet/Karolinska University Hospital*
+      - Karolinska Universitetssjukhuset*
+      - Karolinska Universitet Ssjukhuset*
+      - Karolinska US*
+  - name: Sahlgrenska University Hospital
+    country: Sweden
+    city: Gothenburg
+    city_spellings: [Goteborg, Göteborg, Mölndal]
+    ror: "04vgqjj36"
+    spellings:
+      - Sahlgrenska University Hospital*
+      - Sahlgrenska Universitetssjukhuset*
+  - name: Skåne University Hospital, Lund
+    country: Sweden
+    city: Lund
+    ror: "02z31g829"
+    spellings:
+      - Skåne University Hospital*
+      - Skane University Hospital*
+      - Skånes universitetssjukhus*
+      - Skanes universitetssjukhus*
+      - Region Skane Skanes Universitetssjukhus*
+      - Lund University Hospital*
+  - name: Skåne University Hospital, Malmö
+    country: Sweden
+    city: Malmö
+    city_spellings: [Malmo]
+    spellings:
+      - Skåne University Hospital*
+      - Skane University Hospital*
+      - Skånes universitetssjukhus*
+      - Skånes University Hospital*
+      - Skanes universitetssjukhus*
+      - Region Skane Skanes Universitetssjukhus*
+  - name: Oslo University Hospital
+    country: Norway
+    city: Oslo
+    ror: "00j9c2840"
+    spellings:
+      - Oslo University Hospital*
+      - Oslo universitetssykehus*
+      - Ullevål University Hospital*
+      - Ullevaal University Hospital*
+      - Rikshospitalet University Hospital*
+      - Rikshospitalet
+      - Radiumhospitalet
+  - name: Cancer Registry of Norway
+    country: Norway
+    city: Oslo
+    spellings:
+      - Oslo University Hospital, Cancer Registry of Norway*
+  - name: Akershus University Hospital
+    country: Norway
+    city: Lørenskog
+    city_spellings: [Loerenskog, Lorenskog, Nordbyhagen, Lillestrøm, Oslo]
+    ror: "0331wat71"
+    spellings:
+      - Akershus University Hospital*
+      - Akershus universitetssykehus*
+  - name: University Hospital of North Norway
+    country: Norway
+    city: Tromsø
+    city_spellings: [Tromsoe, Tromso]
+    ror: "030v5kp38"
+    spellings:
+      - University Hospital of North Norway*
+      - Universitetssykehuset Nord-Norge*
+  # ---------------- Belgium ----------------
+  - name: Universitair Ziekenhuis Leuven
+    country: Belgium
+    city: Leuven
+    ror: "0424bsv16"
+    spellings:
+      - Universitair Ziekenhuis Leuven*
+      - Universitaire Ziekenhuizen Leuven*
+      - University Hospitals Leuven*
+      - University Hospital Leuven*
+      - UZ Leuven*
+  - name: Antwerp University Hospital
+    country: Belgium
+    city: Edegem
+    city_spellings: [Antwerp, Antwerpen]
+    ror: "01hwamj44"
+    spellings:
+      - Antwerp University Hospital*
+      - University Hospital Antwerp*
+      - University Hospital of Antwerp*
+      - Universitair Ziekenhuis Antwerpen*
+      - UZ Antwerpen*
+      - UZA
+  - name: Universitair Ziekenhuis Brussel
+    country: Belgium
+    city: Jette
+    city_spellings: [Brussels, Brussel]
+    ror: "038f7y939"
+    spellings:
+      - Universitair Ziekenhuis Brussel*
+      - UZ Brussel*
+  # ---------------- North America ----------------
+  - name: University of Texas MD Anderson Cancer Center
+    country: United States
+    city: Houston
+    ror: "04twxam07"
+    spellings:
+      - MD Anderson Cancer Center
+      - M D Anderson Cancer Center
+      - M.D. Anderson Cancer Center
+      - University of Texas MD Anderson Cancer Center*
+      - University of Texas M D Anderson Cancer Center*
+      - The University of Texas MD Anderson Cancer Center*
+      - The University of Texas M. D. Anderson Cancer Center*
+      - UT MD Anderson Cancer Center*
+  - name: Sunnybrook Health Sciences Centre
+    country: Canada
+    city: Toronto
+    ror: "03wefcv03"
+    spellings:
+      - Sunnybrook Health Sciences Centre*
+      - Sunnybrook Health Sciences Center*
+      - Sunnybrook Health Science Centre*
+      - Sunnybrook Health Science Center*
+      - Sunnybrook Odette Cancer Centre*
+      - Odette Cancer Centre*
+  # ---------------- South Korea ----------------
+  - name: Samsung Medical Center
+    country: South Korea
+    city: Seoul
+    ror: "05a15z872"
+    spellings:
+      - Samsung Medical Center*
+      - Samsung Medical Centre*
+      - Seoul Samsung Medical Center*
+      - Samsung Seoul Hospital*
+  - name: Gangnam Severance Hospital
+    country: South Korea
+    city: Seoul
+    ror: "04ajwkn20"
+    spellings:
+      - Gangnam Severance Hospital*
+      - Kangnam Severance Hospital*
