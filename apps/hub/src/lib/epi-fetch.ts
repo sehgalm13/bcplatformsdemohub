@@ -36,7 +36,7 @@ const RETRY_BUSY_MS = 60 * 1000;
 
 export class NotFound extends Error {}
 
-export async function getJson<T>(source: Asked, url: string, accept = "application/json", read: (res: Response) => Promise<unknown> = (res) => res.json()): Promise<T> {
+export async function getJson<T>(source: Asked, url: string, accept = "application/json", read: (res: Response) => Promise<unknown> = (res) => res.json(), keep = true): Promise<T> {
   const hit = cache.get(url);
   if (hit && Date.now() - hit.at < KEEP_MS) return hit.data as T;
   const f = failed.get(source);
@@ -64,7 +64,7 @@ export async function getJson<T>(source: Asked, url: string, accept = "applicati
       throw new Error(`the source answered ${res.status}`);
     }
     const data = (await read(res)) as T;
-    cache.set(url, { at: Date.now(), data });
+    if (keep) cache.set(url, { at: Date.now(), data });
     // Keep memory in check: old answers go first.
     if (cache.size > 400) for (const k of [...cache.keys()].slice(0, 100)) cache.delete(k);
     return data;

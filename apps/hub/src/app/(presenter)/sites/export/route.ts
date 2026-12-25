@@ -95,9 +95,9 @@ export async function GET(req: Request) {
               query: `Papers naming ${p.names.map((n) => `"${n}"`).join(", ")}${q.terms ? ` and "${q.terms}"` : ""}; author address in ${q.countries.length ? q.countries.join("; ") : "any country"}`,
               sources: [...publicationSources(p), ...sourceLines(f)],
               read: `Read: ${p.readAt.slice(0, 10)}`,
-              partial: [p.complete ? "" : `Only ${p.papers.length} of ${p.lists.trial.total + p.lists.realworld.total} papers were read (${PAPERS_READ} per list): the organisations are examples, not a ranking or a total`, `Not listed: ${p.rest.total} other study papers (no trial number, no real-world design in the title)`, p.orgsFailed ? `The organisations could not be read: ${p.orgsFailed}` : ""].filter(Boolean).join(". "),
+              partial: [p.complete ? "" : `Only ${PAPERS_READ} of ${p.total} papers were read: the organisations are examples, not a ranking or a total`, p.orgsFailed ? `The organisations could not be read: ${p.orgsFailed}` : ""].filter(Boolean).join(". "),
             },
-            { trial: p.lists.trial.papers, realworld: p.lists.realworld.papers },
+            p.papers,
             trialsOfPapers(f.studies, p.papers),
             rows,
           );

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addressNames, addressParts, chosenNames, inCityOf, isUnitOnly, kindOf, meshFor, nameOptions, orgKind, orgRows, parsePapers, publicationsCsv, publicationsTerm, spellings, trialsOfPapers, trialUrl, unconfirmed, uninvert, withTrialSites, type Org, type Paper } from "../src/lib/publications-model.ts";
+import { addressNames, addressParts, chosenNames, inCityOf, isChoice, isTrial, isUnitOnly, kindOf, meshFor, nameOptions, orgKind, orgRows, paperTypes, parsePapers, publicationsCsv, publicationsTerm, spellings, trialsOfPapers, trialUrl, unconfirmed, uninvert, withTrialSites, type Org, type Paper } from "../src/lib/publications-model.ts";
 import { linkedPapers, trialPapers, type RegStudy, type StudyRow } from "../src/lib/site-intel-model.ts";
 
 const org = (o: Partial<Org>): Org => ({ id: "I1", ror: "https://ror.org/0example01", name: "Beispielstadt University Hospital", names: [], acronyms: [], city: "Beispielstadt", cc: "DE", kind: "hospital", ...o });
-const paper = (o: Partial<Paper>): Paper => ({ pmid: "1", title: "Fictional paper", journal: "Fict J", year: "2025", trials: [], ...o });
+const paper = (o: Partial<Paper>): Paper => ({ pmid: "1", title: "Fictional paper", journal: "Fict J", year: "2025", trials: [], types: ["unclear"], ...o });
 
 test("names: the typed one, spellings and dictionary names; broader ones start unticked", () => {
   assert.equal(uninvert("Thrombocytopenia, Neonatal Alloimmune"), "Neonatal Alloimmune Thrombocytopenia");
@@ -22,28 +22,45 @@ test("names: the typed one, spellings and dictionary names; broader ones start u
 
 test("the search: names in title or abstract, author address in a chosen country, no reviews", () => {
   const q = { names: ["lung cancer"], countries: ["Germany", "United Kingdom"], terms: "EGFR, registry OR MET", thisYear: 2026 };
-  const t = publicationsTerm(q, "trial");
+  const t = publicationsTerm(q);
   assert.match(t, /^\("lung cancer"\[tiab\]\)/);
   assert.match(t, /\(\("EGFR"\[tiab\] AND "registry"\[tiab\]\) OR \("MET"\[tiab\]\)\)/);
   assert.match(t, /"Germany"\[ad\] OR "United Kingdom"\[ad\] OR "UK"\[ad\]/);
   assert.match(t, /2016:3000\[dp\]/);
   assert.match(t, /NOT \(Review\[pt\]/);
-  assert.ok(!publicationsTerm({ ...q, countries: [] }, "trial").includes("[ad]"));
-  // A trial number of any registry, in the record or the abstract; real-world studies never have one and are no randomised trials.
-  assert.match(t, /"clinicaltrials.gov"\[si\].*"umin-ctr"\[si\].*NCT0\*\[tiab\]/);
-  const rw = publicationsTerm(q, "realworld");
-  assert.match(rw, /"real-world"\[ti\].*"Observational Study"\[pt\]\) NOT \("Randomized Controlled Trial"\[pt\]/);
-  assert.match(rw, /\) NOT \("clinicaltrials.gov"\[si\]/);
-  // What is left out is counted apart: study papers in neither list.
-  assert.match(publicationsTerm(q, "rest"), /cohort\[tiab\].* NOT \("clinicaltrials.gov"\[si\].* NOT \(\("real-world"\[ti\]/);
-  const h = publicationsTerm(q, "either", "Carcinoma, Non-Small-Cell Lung");
+  assert.ok(!publicationsTerm({ ...q, countries: [] }).includes("[ad]"));
+  // Every design: filed by PubMed, named in the text, or known by a trial number of any registry.
+  for (const x of ['"Clinical Trial"[pt]', '"Observational Study"[pt]', '"randomised"[tiab]', '"phase I"[tiab]', '"phase 2"[tiab]', '"real-world"[tiab]', '"umin-ctr"[si]', "NCT0*[tiab]"]) assert.ok(t.includes(x), x);
+  const h = publicationsTerm(q, "Carcinoma, Non-Small-Cell Lung");
   assert.match(h, /^"Carcinoma, Non-Small-Cell Lung"\[mh:noexp\]/);
   assert.match(h, /NOT \("lung cancer"\[tiab\]\)$/);
 });
 
 test("PubMed records: title, journal, year and trial numbers; never people or abstracts", () => {
   const xml = `<PubmedArticle><PMID Version="1">97</PMID><PubDate><Year>2024</Year></PubDate><ISOAbbreviation>Fict J</ISOAbbreviation><ArticleTitle>A fictional <i>trial</i>.</ArticleTitle><Abstract><AbstractText>Secret; registered as nct01234567 and NCT90000001.</AbstractText></Abstract><AuthorList><Author><LastName>Never</LastName></Author></AuthorList><DataBankList><DataBank><DataBankName>ClinicalTrials.gov</DataBankName><AccessionNumberList><AccessionNumber>NCT90000001,NCT90000002</AccessionNumber></AccessionNumberList></DataBank><DataBank><DataBankName>UMIN-CTR</DataBankName><AccessionNumberList><AccessionNumber>UMIN000000001</AccessionNumber></AccessionNumberList></DataBank><DataBank><DataBankName>GEO</DataBankName><AccessionNumberList><AccessionNumber>GSE1</AccessionNumber></AccessionNumberList></DataBank></DataBankList><ReferenceList><PMID>5</PMID></ReferenceList></PubmedArticle><PubmedArticle><PMID>98</PMID></PubmedArticle>`;
-  assert.deepEqual(parsePapers(xml), [{ pmid: "97", title: "A fictional trial", journal: "Fict J", year: "2024", trials: ["NCT90000001", "NCT90000002", "UMIN000000001", "NCT01234567"] }]);
+  assert.deepEqual(parsePapers(xml), [{ pmid: "97", title: "A fictional trial", journal: "Fict J", year: "2024", trials: ["NCT90000001", "NCT90000002", "UMIN000000001", "NCT01234567"], types: ["unclear"] }]);
+});
+
+test("study types: PubMed's filing, then the title, then the abstract's own design; never guessed", () => {
+  const of = (title: string, o: { pt?: string[]; mesh?: string[]; abstract?: string } = {}) => paperTypes(o.pt ?? ["Journal Article"], o.mesh ?? [], title, o.abstract ?? "");
+  assert.deepEqual(of("Drug X in lung cancer", { pt: ["Clinical Trial, Phase III", "Randomized Controlled Trial"] }), ["randomised", "phase3"]);
+  // A phase in the title goes before PubMed's filing, which is sometimes wrong.
+  assert.deepEqual(of("Drug X: a randomised, phase 3 trial", { pt: ["Clinical Trial, Phase II", "Randomized Controlled Trial"] }), ["randomised", "phase3"]);
+  assert.deepEqual(of("Drug X: a phase 1b/2a dose-escalation study"), ["phase1", "phase2"]);
+  assert.deepEqual(of("Drug X: results of the phase I/II trial"), ["phase1", "phase2"]);
+  assert.deepEqual(of("Drug X: a single-arm trial"), ["trial"]);
+  assert.deepEqual(of("Drug X in lung cancer", { abstract: "In this multicentre, open-label, phase II trial, patients received X." }), ["phase2"]);
+  assert.deepEqual(of("Drug X in lung cancer", { abstract: "Patients were randomly assigned to X or Y." }), ["randomised"]);
+  // A trial that is only wanted, planned or earlier is not this paper's design.
+  assert.deepEqual(of("A receptor in lung cancer", { abstract: "A phase 3 trial is warranted. We need randomised studies." }), ["unclear"]);
+  assert.deepEqual(of("Phases of care"), ["unclear"]);
+  assert.deepEqual(of("Drug X: a non-randomised comparison", { mesh: ["Retrospective Studies"] }), ["observational"]);
+  // Real-world studies are observational too; the title decides against a trial only mentioned in the abstract.
+  assert.deepEqual(of("Real-world use of drug X", { abstract: "In this phase 3 trial of 2015, patients were randomised." }), ["observational", "realworld"]);
+  assert.deepEqual(of("Drug X in a retrospective cohort"), ["observational"]);
+  assert.deepEqual(of("Outcomes of surgery", { abstract: "We used claims data from two insurers." }), ["observational", "realworld"]);
+  const p = paper({ types: ["randomised", "phase3"], trials: ["NCT90000001"] });
+  assert.ok(isTrial(p) && isChoice(p, "phase3") && isChoice(p, "registered") && !isChoice(p, "observational"));
 });
 
 test("an address confirms an organisation only when it names it", () => {
@@ -105,11 +122,11 @@ test("organisation rows: only the chosen countries; ranked only when every paper
   assert.deepEqual([child[0].site, child[0].parentSite?.name], [null, "Uni"]);
   assert.equal(kindOf("healthcare", ["IKK Beispiel"]), "other");
   assert.equal(kindOf("healthcare", ["BKK Klinik Beispielstadt"]), "hospital");
-  const csv = publicationsCsv({ query: "q", sources: ["PubMed"], read: "Read: 2026-12-24", partial: "" }, { trial: [paper({ title: "=1+1" })], realworld: [paper({ pmid: "2" })] }, new Map([["1", [{ label: "NCT90000001", bySponsor: true }]]]), shown);
+  const csv = publicationsCsv({ query: "q", sources: ["PubMed"], read: "Read: 2026-12-24", partial: "" }, [paper({ title: "=1+1", types: ["randomised", "phase3"] }), paper({ pmid: "2", types: ["observational", "realworld"] })], new Map([["1", [{ label: "NCT90000001", bySponsor: true }]]]), shown);
   assert.match(csv, /no match found/);
-  // Two confirmed papers: one of each list.
+  // Two confirmed papers: a trial and an observational study.
   assert.match(csv, /Beispielstadt University Hospital,.*,2,1,1,1,/);
-  assert.match(csv, /\n2,Real-world studies,/);
+  assert.match(csv, /\n2,Observational; Real-world,/);
   assert.match(csv, /NCT90000001 \(entered by the sponsor\)/);
   assert.ok(!/(^|,)"?=1\+1/m.test(csv));
 });
