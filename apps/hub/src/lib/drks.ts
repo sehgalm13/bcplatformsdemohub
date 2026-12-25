@@ -185,6 +185,7 @@ export async function searchDrks(q: SiteQuery, opts: { refresh?: boolean } = {})
   }
   // A day old, or asked to read again and older than an hour: refresh in the background and use this copy now.
   const age = Date.now() - mem.snapshot.at.getTime();
-  if (age > REFRESH_MS || (opts.refresh && age > 60 * 60 * 1000)) startRefresh();
+  // A copy made before participants were kept is read anew at once.
+  if (age > REFRESH_MS || !mem.snapshot.records.some((r) => r.planned !== undefined) || (opts.refresh && age > 60 * 60 * 1000)) startRefresh();
   return finish(mem.snapshot.records, q, mem.snapshot.at, false);
 }

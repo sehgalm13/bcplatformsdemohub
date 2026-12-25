@@ -9,7 +9,7 @@ import { parsePapers, publicationsTerm, withTrialSites, type Paper } from "../sr
 import { spellings } from "../src/lib/disease-names";
 import { runPublications } from "../src/lib/publications";
 import { runSiteStudies } from "../src/lib/site-intel";
-import { ALL_COUNTRIES, countryCode, parseSiteQuery } from "../src/lib/site-intel-model";
+import { ALL_COUNTRIES, countryCode, parseSiteQuery, studyPeople } from "../src/lib/site-intel-model";
 import { ncbiQuery, inTurn, EUTILS } from "../src/lib/ncbi";
 import { checkCtis, checkDrks, checkIsrctn, readDrks, type Report } from "./accuracy-registries";
 
@@ -47,21 +47,21 @@ const expect = (what: string, bad: unknown[], show: (x: never) => string = Strin
 
 // ---------- the sources, asked apart from the hub's own code ----------
 
-type CtRecord = { nct: string; type: string; countries: Set<string>; text: string };
+type CtRecord = { nct: string; people?: number; actual: boolean; type: string; countries: Set<string>; text: string };
 const even = (s: string) => s.replace(/&#x([0-9a-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16))).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 async function clinicalTrials(condition: string, countries: string[]): Promise<Map<string, CtRecord>> {
   const out = new Map<string, CtRecord>();
   let page = "";
   do {
-    const p = new URLSearchParams({ "query.cond": condition, pageSize: "1000", fields: "NCTId,StudyType,LocationCountry,BriefTitle,OfficialTitle,Condition,Keyword" });
+    const p = new URLSearchParams({ "query.cond": condition, pageSize: "1000", fields: "NCTId,EnrollmentCount,EnrollmentType,StudyType,LocationCountry,BriefTitle,OfficialTitle,Condition,Keyword" });
     if (countries.length) p.set("filter.advanced", countries.map((c) => `AREA[LocationCountry]"${c === "Turkey (Türkiye)" ? "Turkey" : c}"`).join(" OR "));
     if (page) p.set("pageToken", page);
     const res = await fetch(`https://clinicaltrials.gov/api/v2/studies?${p}`, { signal: AbortSignal.timeout(60_000) });
     if (!res.ok) throw new Error(`ClinicalTrials.gov answered ${res.status}`);
-    const j = (await res.json()) as { nextPageToken?: string; studies: { protocolSection: { identificationModule: { nctId: string; briefTitle?: string; officialTitle?: string }; conditionsModule?: { conditions?: string[]; keywords?: string[] }; designModule?: { studyType?: string }; contactsLocationsModule?: { locations?: { country?: string }[] } } }[] };
+    const j = (await res.json()) as { nextPageToken?: string; studies: { protocolSection: { identificationModule: { nctId: string; briefTitle?: string; officialTitle?: string }; conditionsModule?: { conditions?: string[]; keywords?: string[] }; designModule?: { studyType?: string; enrollmentInfo?: { count?: number; type?: string } }; contactsLocationsModule?: { locations?: { country?: string }[] } } }[] };
     for (const { protocolSection: s } of j.studies) {
       const at = s.contactsLocationsModule?.locations ?? [];
-      out.set(s.identificationModule.nctId, { nct: s.identificationModule.nctId, type: s.designModule?.studyType ?? "", countries: new Set(at.map((l) => countryCode(l.country ?? ""))), text: [s.identificationModule.briefTitle, s.identificationModule.officialTitle, ...(s.conditionsModule?.conditions ?? []), ...(s.conditionsModule?.keywords ?? [])].map((x) => even(x ?? "").replace(/\bnon (?=\w)/g, "non-")).join(" | ") });
+      out.set(s.identificationModule.nctId, { nct: s.identificationModule.nctId, people: s.designModule?.enrollmentInfo?.count, actual: s.designModule?.enrollmentInfo?.type === "ACTUAL", type: s.designModule?.studyType ?? "", countries: new Set(at.map((l) => countryCode(l.country ?? ""))), text: [s.identificationModule.briefTitle, s.identificationModule.officialTitle, ...(s.conditionsModule?.conditions ?? []), ...(s.conditionsModule?.keywords ?? [])].map((x) => even(x ?? "").replace(/\bnon (?=\w)/g, "non-")).join(" | ") });
     }
     page = j.nextPageToken ?? "";
   } while (page);
@@ -116,6 +116,12 @@ async function check(condition: string, countries: string[]) {
   const unsaid = [...mine.keys()].filter((n) => truth.has(n) && !says(truth.get(n)!.text)).length;
   expect(`${label}: trials the hub lists that ClinicalTrials.gov does not return`, [...mine.keys()].filter((n) => !truth.has(n)));
   expect(`${label}: study type differs from the registry`, [...mine].filter(([n, s]) => truth.has(n) && truth.get(n)!.type !== s.type).map(([n]) => n));
+  // The number of participants as the registry has it; one the hub leaves out can only be none, an empty target or a row of nines.
+  expect(`${label}: participants differ from the registry`, [...mine].filter(([n, s]) => {
+    const t = truth.get(n);
+    const p = studyPeople(s);
+    return !!t && (p?.registry === "ctgov" ? p.n !== t.people || (p.as === "actual") !== t.actual : !(t.people === undefined || (t.people === 0 && !t.actual) || /^9{4,}$/.test(String(t.people))));
+  }).map(([n]) => n));
   expect(`${label}: a study listed twice`, studies.map((s) => s.key).filter((k, i, all) => all.indexOf(k) !== i));
 
   // The answer does not depend on the spelling typed.

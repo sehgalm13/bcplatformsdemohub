@@ -29,6 +29,7 @@ import {
   filterSites,
   pageOf,
   parseSiteTableFilter,
+  peopleKind,
   STUDY_DESIGNS,
   tableFilterActive,
   sponsorRows,
@@ -1268,6 +1269,19 @@ function StudyPapers({ r }: { r: StudyRow }) {
   );
 }
 
+/** A study's participants; where its registries give different numbers, the others are behind the "i". */
+function People({ r }: { r: StudyRow }) {
+  if (!r.people) return <span className="muted">–</span>;
+  const differ = r.participants.some((p) => p.n !== r.people!.n);
+  return (
+    <>
+      {nf(r.people.n)}{" "}
+      {differ && <InfoTip title="Participants by registry" text={r.participants.map((p) => `${REGISTRIES[p.registry].label}: ${nf(p.n)}${peopleKind(p) ? ` (${peopleKind(p)})` : ""}`).join(". ")} />}
+      {peopleKind(r.people) && <span className="si-place si-flush">{peopleKind(r.people)}</span>}
+    </>
+  );
+}
+
 function StudyTable({ rows }: { rows: StudyRow[] }) {
   return (
     <section className="card" aria-labelledby="si-studies-h" data-testid="si-study-view">
@@ -1286,6 +1300,10 @@ function StudyTable({ rows }: { rows: StudyRow[] }) {
               <th scope="col">Type</th>
               <th scope="col">Status</th>
               <th scope="col">Start</th>
+              <th scope="col">
+                Participants{" "}
+                <InfoTip text="The number in the registry, for the whole study in all its countries; no registry gives it per hospital. Actual: people who took part. Planned: the target. A dash: the registry gives none, or a placeholder such as 99999999. Not to be added up: one person can be in several studies." />
+              </th>
               <th scope="col" className="si-papers-col">
                 Papers listed on study&apos;s own page on ClinicalTrials.gov <InfoTip text="Papers that give the study's number, and those the sponsor entered as results. They can also describe only its design. The other registries do not give papers (–)." />
               </th>
@@ -1307,6 +1325,9 @@ function StudyTable({ rows }: { rows: StudyRow[] }) {
                 </td>
                 <td className="small">{r.status || "–"}</td>
                 <td className="si-nowrap">{r.start.slice(0, 7) || "–"}</td>
+                <td data-testid="si-people">
+                  <People r={r} />
+                </td>
                 <td>
                   <StudyPapers r={r} />
                 </td>

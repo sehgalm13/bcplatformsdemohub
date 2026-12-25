@@ -21,7 +21,7 @@ const article = (o: { type?: string; ids?: string; title?: string; abstract?: st
 
 test("PubMed Central: only the head of an article is read, people never", () => {
   const [p] = parsePmcPapers(article({}), q.names);
-  assert.deepEqual(p, { id: "PMC90000001", title: "A cohort of rheumatoid arthritis", journal: "Fict J", year: "2024", trials: ["NCT01234567"], types: ["observational"], kind: "abstract", doi: "10.1/abc" });
+  assert.deepEqual(p, { id: "PMC90000001", title: "A cohort of rheumatoid arthritis", journal: "Fict J", year: "2024", trials: ["NCT01234567"], types: ["observational"], kind: "abstract", doi: "10.1/abc", people: { counts: [90], said: "We included 90 patients with rheumatoid arthritis, NCT01234567." } });
   assert.ok(!/Never|never/.test(JSON.stringify(parsePmcPapers(article({}) + article({ type: "research-article" }), q.names))));
   assert.equal(parsePmcPapers(article({ type: "research-article", title: "4CPS-184 Rheumatoid arthritis in clinics" }), q.names)[0].kind, "abstract");
   assert.equal(parsePmcPapers(article({ type: "research-article" }), q.names)[0].kind, undefined);

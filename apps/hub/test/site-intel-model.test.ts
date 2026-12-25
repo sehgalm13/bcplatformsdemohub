@@ -992,3 +992,30 @@ test("compactCtis keeps what fromCtis reads and nothing about people", () => {
   assert.ok(!/person|email|phone|investigator/i.test(JSON.stringify(small)));
   assert.deepEqual(compactCtis(small), small);
 });
+
+import { peopleKind, peopleOf, studyPeople } from "../src/lib/site-intel-model";
+test("participants: the registry's number with what it is; placeholders and empty targets are none", () => {
+  assert.deepEqual(peopleOf("ctgov", 183, "actual"), [{ n: 183, as: "actual", registry: "ctgov" }]);
+  assert.deepEqual(peopleOf("isrctn", "250", "planned"), [{ n: 250, as: "planned", registry: "isrctn" }]);
+  for (const none of [undefined, null, "", "about 50", -9999, 9999, 99999999, 12.5]) assert.deepEqual(peopleOf("drks", none, "planned"), []);
+  assert.deepEqual(peopleOf("ctgov", 0, "planned"), []);
+  // A withdrawn trial: nobody took part.
+  assert.equal(peopleOf("ctgov", 0, "actual")[0].n, 0);
+});
+test("participants per study: ClinicalTrials.gov's number first, a part of the study last, every registry's kept", () => {
+  const eu = peopleOf("ctis", 43, "planned", true);
+  assert.equal(peopleKind(eu[0]), "planned, EU and EEA only");
+  assert.equal(studyPeople({ participants: [...eu, ...peopleOf("drks", 100, "planned")] })!.n, 100);
+  assert.equal(studyPeople({ participants: [...peopleOf("drks", 90, "actual"), ...peopleOf("ctgov", 312, "planned")] })!.registry, "ctgov");
+  assert.equal(studyPeople({}), undefined);
+  const row = { ctNumber: "2025-500002-22-00", trialCountries: ["Germany:4"], totalNumberEnrolled: "43" };
+  const trial = { ctNumber: "2025-500002-22-00", authorizedApplication: { authorizedPartI: { rowSubjectCount: 62 } } };
+  assert.deepEqual(fromCtis(row, compactCtis(trial)).participants, [{ n: 105, as: "planned", registry: "ctis" }]);
+  assert.equal(fromCtis(row, { ctNumber: row.ctNumber }).participants![0].euOnly, true);
+  assert.deepEqual(fromDrks(compactDrks({ drksId: "DRKS00090050", recruitment: { plannedParticipants: 100, totalParticipants: 88 } })!).participants, [{ n: 88, as: "actual", registry: "drks" }]);
+  const ct = { ...fromDrks(compactDrks({ drksId: "DRKS00090051", secondaryIds: { otherPrimaryRegisterId: "NCT90000051" }, recruitment: { plannedParticipants: 60 } })!) };
+  const merged = mergeStudies([{ ...ct, drks: undefined, registries: ["ctgov"], participants: peopleOf("ctgov", 312, "actual") }], [ct]);
+  assert.equal(merged.length, 1);
+  assert.deepEqual(merged[0].participants!.map((p) => p.n), [312, 60]);
+  assert.equal(studyPeople(merged[0])!.n, 312);
+});

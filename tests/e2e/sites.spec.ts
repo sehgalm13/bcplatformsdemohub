@@ -1569,6 +1569,14 @@ test("Publications: papers that name the condition, the hospitals behind them, k
   await expect(papers.first()).toContainText("in this search");
   await expect(papers.first().getByRole("link", { name: "NCT90000001" })).toHaveAttribute("href", "https://clinicaltrials.gov/study/NCT90000001");
   await expect(page.getByTestId("pub-indexed")).toContainText('1 more papers PubMed files under "Lung Neoplasms", not counted above');
+  // Participants as the paper says them, groups side by side, with its own words behind the "i".
+  const said = (title: string) => papers.filter({ hasText: title }).getByTestId("pub-people");
+  await expect(said("first results")).toContainText("1,240");
+  await expect(said("in two hospitals")).toContainText("120 and 45");
+  await expect(said("randomised phase 2 trial")).toHaveText("–");
+  await said("first results").getByRole("button").click();
+  await expect(page.getByRole("dialog")).toContainText("We included 1,240 patients from two hospitals.");
+  await page.keyboard.press("Escape");
   // Never people, emails or abstracts.
   const html = await page.content();
   for (const never of ["Neverwritten", "never@example.org", "Neverabstract", "Neverbody", "Hôpital Exemple, Lyon, France"]) expect(html).not.toContain(never);
@@ -1614,6 +1622,13 @@ test("Studies view: papers of each trial by what ties them to it", async ({ page
   await expect(page.getByText("With a paper")).toHaveCount(0);
   await expect(page.getByTestId("si-study-table").locator("thead")).toContainText("Papers listed on study's own page on ClinicalTrials.gov");
   const row = page.getByTestId("si-study-row").filter({ hasText: "NCT90000001" });
+  // Participants: the registry's number with what it is; a placeholder is no number.
+  const people = (id: string) => page.getByTestId("si-study-row").filter({ hasText: id }).getByTestId("si-people");
+  await expect(people("NCT90000001")).toContainText("500");
+  await expect(people("NCT90000001")).toContainText("planned");
+  await expect(people("NCT90000003")).toContainText("312");
+  await expect(people("NCT90000003")).toContainText("actual");
+  await expect(people("2025-500002-22-00")).toContainText("105"); // 43 in the EU and EEA, 62 elsewhere
   await expect(row.getByTestId("si-paper-count")).toHaveText("2");
   await row.getByTestId("si-paper-count").click();
   const pop = page.locator('[data-testid="si-studypop"]:popover-open');
@@ -1629,5 +1644,7 @@ test("Studies view: papers of each trial by what ties them to it", async ({ page
   await expect(page.getByTestId("si-csv")).toContainText("4 studies");
   const csv = await (await page.request.get(`${SEARCH.replace("/sites?", "/sites/export?")}&view=studies`)).text();
   expect(csv).toContain("Papers that name this study");
+  expect(csv).toMatch(/NCT90000003.*,312,actual \(ClinicalTrials\.gov\),/);
+  expect(csv).not.toContain("99999999");
   expect(csv).toContain("97000005");
 });

@@ -25,6 +25,7 @@ export const CTGOV_FIELDS = [
   "StartDate",
   "LastUpdatePostDate",
   "EnrollmentCount",
+  "EnrollmentType",
   "LocationFacility",
   "LocationCity",
   "LocationCountry",
@@ -185,7 +186,7 @@ export interface CtStudy {
     conditionsModule?: { conditions?: string[]; keywords?: string[] };
     statusModule?: { overallStatus?: string; startDateStruct?: { date?: string }; lastUpdatePostDateStruct?: { date?: string } };
     sponsorCollaboratorsModule?: { leadSponsor?: { name?: string; class?: string } };
-    designModule?: { studyType?: string; phases?: string[]; patientRegistry?: boolean; enrollmentInfo?: { count?: number } };
+    designModule?: { studyType?: string; phases?: string[]; patientRegistry?: boolean; enrollmentInfo?: { count?: number; type?: string } };
     contactsLocationsModule?: { locations?: CtLocation[] };
     referencesModule?: { references?: { pmid?: string; type?: string }[] };
   };
@@ -418,7 +419,32 @@ export interface RegStudy {
   sites: RegSite[];
   /** Papers the trial's record lists by PubMed number; missing for registries that do not give them (never "none"). */
   papers?: TrialPaper[];
+  /** How many people it has or plans, by the registries that say so. */
+  participants?: StudyPeople[];
 }
+
+/** The number of participants a registry gives for a study: of the whole study, all countries together, never per site. */
+export interface StudyPeople {
+  n: number;
+  /** "actual": they took part; "planned": the target; "" when the registry does not say which. */
+  as: "actual" | "planned" | "";
+  registry: Registry;
+  /** Only the EU and EEA part is known (a CTIS record without its number for the rest of the world). */
+  euOnly?: true;
+}
+/** One registry's number as a list, empty when there is none: 9999, 99999999 ... stand for "unknown", and a target of 0 is none. */
+export function peopleOf(registry: Registry, n: unknown, as: StudyPeople["as"], euOnly = false): StudyPeople[] {
+  const v = typeof n === "string" && /^\d+$/.test(n.trim()) ? Number(n) : n;
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || (v === 0 && as !== "actual") || /^9{4,}$/.test(String(v))) return [];
+  return [{ n: v, as, registry, ...(euOnly ? { euOnly: true as const } : {}) }];
+}
+/** The number shown: ClinicalTrials.gov's, else CTIS's, ISRCTN's, DRKS's; the whole study's before a part of it. */
+export function studyPeople(st: { participants?: StudyPeople[] }): StudyPeople | undefined {
+  const all = [...(st.participants ?? [])].sort((a, b) => Number(!!a.euOnly) - Number(!!b.euOnly) || REGISTRY_ORDER.indexOf(a.registry) - REGISTRY_ORDER.indexOf(b.registry));
+  return all[0];
+}
+/** "actual", "planned", "planned, EU and EEA only". */
+export const peopleKind = (p: StudyPeople) => [p.as, p.euOnly ? "EU and EEA only" : ""].filter(Boolean).join(", ");
 /**
  * What ties a paper to a study on ClinicalTrials.gov: "named", the paper gives the study's number in PubMed (the registry
  * links these itself); "sponsor", the sponsor entered it as a results paper, which is sometimes earlier work of others;
@@ -496,6 +522,7 @@ export function fromCtgov(s: CtStudy): RegStudy {
       geo: l.geoPoint ? { lat: l.geoPoint.lat, lon: l.geoPoint.lon } : undefined,
     })),
     papers: trialPapers(ps.referencesModule?.references),
+    participants: peopleOf("ctgov", ps.designModule?.enrollmentInfo?.count, ps.designModule?.enrollmentInfo?.type === "ACTUAL" ? "actual" : ps.designModule?.enrollmentInfo?.type === "ESTIMATED" ? "planned" : ""),
   };
 }
 
@@ -530,6 +557,8 @@ export interface CtisSearchRow {
   trialCountries?: string[];
   trialPhase?: string;
   decisionDateOverall?: string;
+  /** The number of participants planned in the EU and EEA. */
+  totalNumberEnrolled?: string | number;
 }
 
 /**
@@ -545,6 +574,8 @@ export interface CtisTrial {
         trialInformation?: { trialDuration?: { estimatedRecruitmentStartDate?: string } };
       };
       sponsors?: { primary?: boolean; isCommercial?: boolean; organisation?: { name?: string; type?: string } }[];
+      /** Participants planned in the rest of the world. */
+      rowSubjectCount?: number;
     };
     authorizedPartsII?: {
       trialSites?: { organisationAddressInfo?: { organisation?: { name?: string }; address?: { city?: string; countryName?: string } } }[];
@@ -593,6 +624,7 @@ export function compactCtis(t: CtisTrial): CtisTrial {
           ...(starting ? { trialInformation: { trialDuration: { estimatedRecruitmentStartDate: starting } } } : {}),
         },
         sponsors: p1?.sponsors?.map((s) => ({ primary: s.primary, isCommercial: s.isCommercial, organisation: { name: s.organisation?.name, type: s.organisation?.type } })),
+        ...(typeof p1?.rowSubjectCount === "number" ? { rowSubjectCount: p1.rowSubjectCount } : {}),
       },
       authorizedPartsII: (t.authorizedApplication?.authorizedPartsII ?? []).map((part) => ({
         trialSites: (part.trialSites ?? []).map(({ organisationAddressInfo: o }) => ({
@@ -602,6 +634,13 @@ export function compactCtis(t: CtisTrial): CtisTrial {
     },
     ...(starts.length ? { events: { trialEvents: [{ events: starts.map((e) => ({ notificationType: e.notificationType, date: e.date })) }] } } : {}),
   };
+}
+
+/** CTIS gives two planned numbers: for the EU and EEA (in its search) and for the rest of the world (in the trial's record). */
+function ctisPeople(row: CtisSearchRow, elsewhere: number | undefined): StudyPeople[] {
+  const eu = peopleOf("ctis", row.totalNumberEnrolled, "planned");
+  if (!eu.length) return [];
+  return elsewhere === undefined ? [{ ...eu[0], euOnly: true }] : peopleOf("ctis", eu[0].n + Math.max(0, elsewhere), "planned");
 }
 
 export function fromCtis(row: CtisSearchRow, t: CtisTrial): RegStudy {
@@ -639,6 +678,7 @@ export function fromCtis(row: CtisSearchRow, t: CtisTrial): RegStudy {
     sponsor: sponsor?.organisation?.name ?? "",
     sponsorClass: sponsor?.isCommercial || sponsor?.organisation?.type === "Pharmaceutical company" ? "INDUSTRY" : "OTHER",
     sites,
+    participants: ctisPeople(row, p1?.rowSubjectCount),
   };
 }
 
@@ -690,6 +730,7 @@ export function mergeStudies(...lists: RegStudy[][]): RegStudy[] {
         }
         match.registries = REGISTRY_ORDER.filter((r) => match.registries.includes(r) || st.registries.includes(r));
         match.sites.push(...st.sites);
+        if (st.participants?.length) match.participants = [...(match.participants ?? []), ...st.participants.filter((p) => !match.participants?.some((x) => x.registry === p.registry))];
         if (st.papers) match.papers = [...(match.papers ?? []), ...st.papers.filter((p) => !match.papers?.some((x) => x.pmid === p.pmid))];
         remember(match);
         // CTIS lists every trial that has its number.
@@ -1478,6 +1519,9 @@ export interface IsrctnTrial {
   recruitmentEnd: string;
   overallEnd: string;
   nct: string;
+  /** Participants: the target, and the final number once it is known. */
+  target?: string;
+  final?: string;
   sponsor: string;
   sponsorCommercial: boolean;
   countries: string[];
@@ -1520,6 +1564,8 @@ export function parseIsrctnXml(xml: string): IsrctnTrial[] {
       recruitmentEnd: tag(participants, "recruitmentEnd").slice(0, 10),
       overallEnd: tag(design, "overallEndDate").slice(0, 10),
       nct: tag(refs, "clinicalTrialsGovNumber"),
+      target: tag(participants, "targetEnrolment"),
+      final: tag(participants, "totalFinalEnrolment"),
       sponsor: tag(sponsor, "organisation"),
       sponsorCommercial: /^commercial$/i.test(tag(sponsor, "commercialStatus")),
       countries: blocks(blocks(participants, "recruitmentCountries")[0] ?? "", "country").map(unxml),
@@ -1572,6 +1618,7 @@ export function fromIsrctn(t: IsrctnTrial, today: string): RegStudy {
     start: t.recruitmentStart,
     sponsor: t.sponsor,
     sponsorClass: t.sponsorCommercial ? "INDUSTRY" : "OTHER",
+    participants: [...peopleOf("isrctn", t.final, "actual"), ...peopleOf("isrctn", t.target, "planned")].slice(0, 1),
     sites: t.centres.map((c) => ({
       name: c.name,
       city: c.city,
@@ -1625,6 +1672,9 @@ export interface DrksRecord {
   countries: string[];
   /** `country` (ISO alpha-2) is set by `placeDrksSites` for institutes of multi-country studies. */
   sites: { name: string; city: string; country?: string }[];
+  /** Participants: the target, and how many took part once it is known; null when not given (missing in copies made before December 2026). */
+  planned?: number | null;
+  took?: number | null;
 }
 
 /** The parts of a raw DRKS record (JSON export, schema at drks.de/search/download/jsonschema) the tool reads. */
@@ -1641,6 +1691,8 @@ export interface DrksRaw {
     status?: string | null;
     actualStartDate?: string | null;
     scheduledStartDate?: string | null;
+    plannedParticipants?: number | null;
+    totalParticipants?: number | null;
   } | null;
   secondaryIds?: { otherPrimaryRegisterId?: string | null } | null;
   otherSecondaryIds?: { value?: string | null }[] | null;
@@ -1681,6 +1733,8 @@ export function compactDrks(r: DrksRaw): DrksRecord | null {
     sites: (r.recruitment?.institutes ?? [])
       .map((i) => ({ name: (i.name ?? "").trim(), city: (i.city ?? "").trim() }))
       .filter((i) => i.name),
+    planned: r.recruitment?.plannedParticipants ?? null,
+    took: r.recruitment?.totalParticipants ?? null,
   };
 }
 
@@ -1782,6 +1836,7 @@ export function fromDrks(r: DrksRecord): RegStudy {
     start: r.start,
     sponsor: r.sponsor,
     sponsorClass: "",
+    participants: [...peopleOf("drks", r.took, "actual"), ...peopleOf("drks", r.planned, "planned")].slice(0, 1),
     sites: r.sites
       .filter((i) => only ?? i.country)
       .map((i) => ({ name: i.name, city: i.city, country: ISO_COUNTRY[only ?? i.country!] ?? only ?? i.country!, status: st.text, recruiting: st.recruiting, scope: "study" as const, registry: "drks" as const })),
@@ -2084,6 +2139,9 @@ export interface StudyRow {
   countries: string[];
   /** PubMed numbers by what ties them to the study; missing when no registry of the study gives papers. */
   papers?: Record<TrialPaperKind, string[]>;
+  /** The participants shown (`studyPeople`), and every registry's number. */
+  people?: StudyPeople;
+  participants: StudyPeople[];
 }
 
 const pmidsOf = (st: RegStudy, kind: TrialPaperKind) => (st.papers ?? []).filter((p) => p.kind === kind).map((p) => p.pmid);
@@ -2110,6 +2168,8 @@ export function studyRows(studies: RegStudy[], countries: string[]): StudyRow[] 
         sites: here.length,
         recruitingSites: here.filter((l) => l.recruiting).length,
         countries: [...new Set(here.map((l) => l.country!))].sort(),
+        people: studyPeople(st),
+        participants: st.participants ?? [],
         ...(st.papers ? { papers: { named: pmidsOf(st, "named"), sponsor: pmidsOf(st, "sponsor"), background: pmidsOf(st, "background") } } : {}),
       };
     })
@@ -2194,7 +2254,7 @@ export function viewCsv(view: "studies" | "sponsors", rows: StudyRow[] | Sponsor
   const body: (string | number)[][] =
     view === "studies"
       ? [
-          ["Study", "Title", "Type", "Phase", "Status", "Start", "Lead sponsor", "Registries", "Sites in the chosen countries", "Recruiting sites", "Countries", "Papers that name this study (PubMed numbers, from ClinicalTrials.gov)", "Papers the sponsor entered as results", "Background papers"],
+          ["Study", "Title", "Type", "Phase", "Status", "Start", "Participants (whole study)", "Participants given as", "Lead sponsor", "Registries", "Sites in the chosen countries", "Recruiting sites", "Countries", "Papers that name this study (PubMed numbers, from ClinicalTrials.gov)", "Papers the sponsor entered as results", "Background papers"],
           ...(rows as StudyRow[]).map((r) => [
             r.links.map((l) => l.label).join(" "),
             r.title,
@@ -2202,6 +2262,8 @@ export function viewCsv(view: "studies" | "sponsors", rows: StudyRow[] | Sponsor
             r.phase,
             r.status,
             r.start,
+            r.people?.n ?? "not given",
+            r.people ? `${peopleKind(r.people) || "not said"} (${REGISTRIES[r.people.registry].label})` : "",
             r.sponsor,
             r.registries.map((x) => REGISTRIES[x].label).join("; "),
             r.sites,

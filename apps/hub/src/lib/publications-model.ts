@@ -1,4 +1,5 @@
 import { naming, spellings } from "./disease-names";
+import { abstractParts, peopleIn, type PeopleCount } from "./participants-model";
 import { countryWords, foldText, plain } from "./pubmed-model";
 import { ALL_COUNTRIES, cityNorm, citySpellings, countryCode, csvCell, distanceKm, normaliseName, type RegStudy, type StudyLink, type StudyListItem } from "./site-intel-model";
 
@@ -220,6 +221,8 @@ export interface Paper {
   pmc?: string;
   /** What it is when it is no full, peer-reviewed article. */
   kind?: PaperKind;
+  /** The people it studied, as its title or abstract says; missing when they do not say it clearly. */
+  people?: PeopleCount;
   /** It names only the opposite of the disease searched: left out. */
   other?: boolean;
 }
@@ -287,8 +290,8 @@ export function paperTypes(pts: string[], mesh: string[], title: string, abstrac
 }
 
 /**
- * PubMed's XML answer, only the fields above: authors, addresses and cited references are never read; the abstract is read for trial numbers and
- * the design, never kept. With `names`, a paper that names only the opposite of them ("non-small cell") is marked.
+ * PubMed's XML answer, only the fields above: authors, addresses and cited references are never read; the abstract is read for trial numbers,
+ * the design and the number of participants (of which the words around the number are kept), never kept itself. With `names`, a paper that names only the opposite of them ("non-small cell") is marked.
  */
 export function parsePapers(xml: string, names: string[] = []): Paper[] {
   return (xml.match(/<PubmedArticle>[\s\S]*?<\/PubmedArticle>/g) ?? []).flatMap((raw) => {
@@ -298,6 +301,7 @@ export function parsePapers(xml: string, names: string[] = []): Paper[] {
     if (!/^\d+$/.test(pmid) || !title) return [];
     const abstract = plain(/<Abstract>([\s\S]*?)<\/Abstract>/.exec(a)?.[1] ?? "");
     const other = names.length > 0 && naming(names, [title, abstract, ...[...a.matchAll(/<Keyword\b[^>]*>([\s\S]*?)<\/Keyword>/g)].map((m) => plain(m[1]))].join(" | ")) === "other";
+    const people = peopleIn(title, abstractParts(/<Abstract>([\s\S]*?)<\/Abstract>/.exec(a)?.[1] ?? "").map(plain));
     const pmc = /<ArticleId IdType="pmc">\s*(PMC\d+)/.exec(a)?.[1];
     const date = /<PubDate>([\s\S]*?)<\/PubDate>/.exec(a)?.[1] ?? "";
     return [
@@ -313,6 +317,7 @@ export function parsePapers(xml: string, names: string[] = []): Paper[] {
           title,
           abstract,
         ),
+        ...(people ? { people } : {}),
         ...(pmc ? { pmc } : {}),
         ...(other ? { other } : {}),
       },
@@ -476,6 +481,9 @@ export function countryName(cc: string): string {
 
 // ---------- trials and papers ----------
 
+/** "520", "328 and 150". */
+export const paperPeople = (p: PeopleCount, one: (n: number) => string = String) => p.counts.map(one).reduce((a, x, i, all) => (i === 0 ? x : `${a}${i === all.length - 1 ? " and " : ", "}${x}`), "");
+
 export interface PaperTrial {
   label: string;
   /** Only the sponsor's own entry ties the paper to the trial: the paper does not name its number. */
@@ -604,8 +612,8 @@ export function publicationsCsv(meta: { query: string; sources: string[]; read: 
       return [r.name, r.parent ?? "", r.city, countryName(r.cc), r.confirmed.length, count(r, isTrial), count(r, (p) => isChoice(p, "observational")), open.length, r.site?.studies ?? (r.parentSite ? `part of a trial site: ${r.parentSite.name} (${r.parentSite.studies})` : "no match found"), ...(partners ? [r.partners ?? ""] : []), r.ror, r.confirmed.join(" "), open.join(" ")];
     }),
     ["# Papers"],
-    ["Paper", "Found in", "Study type", "Kind", "Title", "Journal", "Year", "Registered studies", "Link", "Free full article"],
-    ...papers.map((p) => [p.id, DATABASES[databaseOf(p.id)], p.types.map((t) => PAPER_TYPES[t]).join("; "), p.kind ? PAPER_KIND[p.kind] : "", p.title, p.journal, p.year, (trials.get(p.id) ?? []).map((t) => t.label + (t.bySponsor ? " (entered by the sponsor)" : "")).join(" ") || "none recorded", paperUrl(p.id), p.pmc || p.id.startsWith("PMC") ? paperUrl(p.pmc ?? p.id) : ""]),
+    ["Paper", "Found in", "Study type", "Kind", "Title", "Journal", "Year", "Participants", "Participants: the paper's own words", "Registered studies", "Link", "Free full article"],
+    ...papers.map((p) => [p.id, DATABASES[databaseOf(p.id)], p.types.map((t) => PAPER_TYPES[t]).join("; "), p.kind ? PAPER_KIND[p.kind] : "", p.title, p.journal, p.year, p.people ? paperPeople(p.people) : "not stated clearly", p.people?.said ?? "", (trials.get(p.id) ?? []).map((t) => t.label + (t.bySponsor ? " (entered by the sponsor)" : "")).join(" ") || "none recorded", paperUrl(p.id), p.pmc || p.id.startsWith("PMC") ? paperUrl(p.pmc ?? p.id) : ""]),
   ];
   return lines.map((row) => (row.length === 1 ? String(row[0]) : row.map(csvCell).join(","))).join("\n") + "\n";
 }

@@ -1,5 +1,6 @@
 import { naming, spellings } from "./disease-names";
 import { foldText, plain } from "./pubmed-model";
+import { peopleIn } from "./participants-model";
 import { addressWords, any, paperTypes, phrase, PUBLICATION_YEARS, STUDY_WORDS, termsClause, trialIdsIn, wordsClause, type Paper, type PaperKind, type PublicationQuery } from "./publications-model";
 import { ALL_COUNTRIES } from "./site-intel-model";
 
@@ -74,6 +75,7 @@ const toPaper = (id: string, f: Fields, names: string[], rest: Pick<Paper, "jour
   if (!f.title || !f.abstract || !reportsStudy(f) || (kind === "abstract" && MEETING.test(f.title))) return [];
   // Nobody files these records by subject, and many mention a disease in passing: the title has to name it.
   if (naming(names, f.title) !== "named") return [];
+  const people = peopleIn(f.title, [f.abstract]);
   return [
     {
       id,
@@ -82,6 +84,7 @@ const toPaper = (id: string, f: Fields, names: string[], rest: Pick<Paper, "jour
       year: rest.year,
       trials: trialIdsIn(`${f.title} ${f.abstract}`),
       types: paperTypes([], [], f.title, f.abstract),
+      ...(people ? { people } : {}),
       ...(kind ? { kind } : {}),
       ...(rest.doi ? { doi: rest.doi.toLowerCase() } : {}),
       ...(rest.pmid ? { pmid: rest.pmid } : {}),

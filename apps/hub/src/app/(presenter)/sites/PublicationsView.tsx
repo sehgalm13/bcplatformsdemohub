@@ -6,7 +6,7 @@ import { NoResults } from "@/components/sites/SourceNote";
 import { StudyCount } from "@/components/sites/StudyCount";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { siteMarks, onLists, type PartnerIndex } from "@/lib/partner-match-model";
-import { chosenNames, countryName, DATABASES, PAPER_KIND, isChoice, isTrial, PAPER_CHOICES, PAPER_TYPES, PAPERS_READ, paperUrl, PUBLICATION_YEARS, trialsOfPapers, trialUrl, unconfirmed, withTrialSites, type OrgShown, type TrialSite, type Paper, type PaperChoice, type PaperTrial } from "@/lib/publications-model";
+import { paperPeople, chosenNames, countryName, DATABASES, PAPER_KIND, isChoice, isTrial, PAPER_CHOICES, PAPER_TYPES, PAPERS_READ, paperUrl, PUBLICATION_YEARS, trialsOfPapers, trialUrl, unconfirmed, withTrialSites, type OrgShown, type TrialSite, type Paper, type PaperChoice, type PaperTrial } from "@/lib/publications-model";
 import { PUBMED_LINK_MAX } from "@/lib/pubmed-model";
 import { MORE_READ } from "@/lib/more-papers-model";
 import { publicationSources, PublicationsError, runPublications, type Publications } from "@/lib/publications";
@@ -379,6 +379,10 @@ function PaperTable({ papers, trials }: { papers: Paper[]; trials: Map<string, P
               <th scope="col">Journal</th>
               <th scope="col">Year</th>
               <th scope="col">
+                Participants{" "}
+                <InfoTip text="The people the paper studied, as its title or abstract says; the i beside a number shows the words. Two numbers are two groups the abstract counts apart; they are not added up. Healthy controls are left out where they are named apart. A dash: not stated clearly. Read by fixed rules: in a check by hand of 443 papers about 1 number in 16 was wrong, mostly a part of the study instead of all of it, so read the words before you rely on one." />
+              </th>
+              <th scope="col">
                 Study type <InfoTip text="From PubMed's own filing where it has the paper, else the title or a plain statement in the abstract. A paper can have several." />
               </th>
               <th scope="col">
@@ -408,6 +412,15 @@ function PaperTable({ papers, trials }: { papers: Paper[]; trials: Map<string, P
                   </td>
                   <td className="small">{x.journal}</td>
                   <td>{x.year}</td>
+                  <td className="si-nowrap" data-testid="pub-people">
+                    {x.people ? (
+                      <>
+                        {paperPeople(x.people, nf)} <InfoTip title="In the paper's own words" text={x.people.said} />
+                      </>
+                    ) : (
+                      <span className="muted">–</span>
+                    )}
+                  </td>
                   <td className="small">{x.types.map((y) => PAPER_TYPES[y]).join(", ")}</td>
                   <td className="small">
                       {t.length === 0 && <span className="muted">None recorded</span>}

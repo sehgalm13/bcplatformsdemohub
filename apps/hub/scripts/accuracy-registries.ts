@@ -46,7 +46,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const CTIS = "https://euclinicaltrials.eu/ctis-public-api";
 interface Row { ctNumber: string; ctTitle?: string; shortTitle?: string; conditions?: string; trialCountries?: string[] }
 interface Rec {
-  authorizedApplication?: { memberStatesConcerned?: { mscName?: string; mscPublicStatusCode?: number }[]; authorizedPartsII?: { trialSites?: { organisationAddressInfo?: { organisation?: { name?: string }; address?: { city?: string; countryName?: string } } }[] }[] };
+  authorizedApplication?: { authorizedPartI?: { rowSubjectCount?: number }; memberStatesConcerned?: { mscName?: string; mscPublicStatusCode?: number }[]; authorizedPartsII?: { recruitmentSubjectCount?: number; trialSites?: { organisationAddressInfo?: { organisation?: { name?: string }; address?: { city?: string; countryName?: string } } }[] }[] };
   events?: { trialEvents?: { mscName?: string; events?: { notificationType?: string; date?: string }[] }[] };
 }
 const EEA = new Set("AT BE BG HR CY CZ DK EE FI FR DE GR HU IS IE IT LV LI LT LU MT NL NO PL PT RO SK SI ES SE".split(" "));
@@ -126,6 +126,10 @@ export async function checkCtis(label: string, q: SiteQuery, merged: RegStudy[],
     const theirs = parts.flatMap((p) => (p.trialSites ?? []).map((x) => x.organisationAddressInfo)).map((x) => place(r.even, x?.organisation?.name, x?.address?.city)).sort();
     const ours = s.sites.map((x) => place(r.even, x.name, x.city)).sort();
     r.expect(`${label}: sites of ${s.euCt} differ from CTIS`, JSON.stringify(theirs) === JSON.stringify(ours) ? [] : [`${ours.length} shown, ${theirs.length} in CTIS`]);
+    const eu = parts.reduce((n, p) => n + (p.recruitmentSubjectCount ?? 0), 0);
+    const total = eu + (t.authorizedApplication?.authorizedPartI?.rowSubjectCount ?? 0);
+    const shown = s.participants?.[0];
+    r.expect(`${label}: participants of ${s.euCt} differ from CTIS`, shown ? (shown.n === (shown.euOnly ? eu : total) ? [] : [`${shown.n} shown, ${eu} in the EU and EEA, ${total} in all`]) : total ? [`none shown, ${total} in CTIS`] : []);
     r.expect(
       `${label}: status of ${s.euCt} differs from CTIS`,
       (t.authorizedApplication?.memberStatesConcerned ?? []).flatMap((m) => {
@@ -155,7 +159,7 @@ interface Raw {
   otherSecondaryIds?: { value?: string | null }[];
 }
 /** What the check keeps of a record (the whole export would not fit in memory). */
-interface Drks { id: string; en: string[]; codes: string[]; type: string; status: string; start: string; ctry: string[]; inst: [string, string][]; nct: string[]; open: boolean; changed: string }
+interface Drks { id: string; en: string[]; codes: string[]; type: string; status: string; start: string; ctry: string[]; inst: [string, string][]; nct: string[]; open: boolean; changed: string; planned: number | null; took: number | null }
 
 /** DRKS's own full export, downloaded at most once a day (90 MB, about three minutes) and read by Python, not by the hub's reader. */
 const READ = `
@@ -166,7 +170,7 @@ for r in d:
     en+=[y.get("comment") for h in r.get("studiedHealthConditions") or [] for y in h.get("studiedHealthConditionDescriptions") or [] if (y.get("idLocale") or {}).get("locale")=="en"]
     c=r.get("recruitment") or {}
     ids=" ".join([(r.get("secondaryIds") or {}).get("otherPrimaryRegisterId") or ""]+[x.get("value") or "" for x in r.get("otherSecondaryIds") or []]).upper()
-    o.append({"id":r["drksId"],"en":[x for x in en if x],"codes":[h.get("code") or "" for h in r.get("studiedHealthConditions") or []],"type":(r.get("studyCharacteristic") or {}).get("type") or "","status":c.get("status") or "","start":c.get("actualStartDate") or c.get("scheduledStartDate") or "","ctry":sorted({(k.get("idCountry") or {}).get("code") or "" for k in c.get("countries") or []}-{""}),"inst":[[i.get("name") or "",i.get("city") or ""] for i in c.get("institutes") or []],"nct":sorted(set(re.findall(r"NCT\\d{8}",ids))),"open":max(r.get("registrationDrks") or "",r.get("lastUpdate") or "")>="2025-01-01","changed":r.get("lastUpdate") or ""})
+    o.append({"planned":c.get("plannedParticipants"),"took":c.get("totalParticipants"),"id":r["drksId"],"en":[x for x in en if x],"codes":[h.get("code") or "" for h in r.get("studiedHealthConditions") or []],"type":(r.get("studyCharacteristic") or {}).get("type") or "","status":c.get("status") or "","start":c.get("actualStartDate") or c.get("scheduledStartDate") or "","ctry":sorted({(k.get("idCountry") or {}).get("code") or "" for k in c.get("countries") or []}-{""}),"inst":[[i.get("name") or "",i.get("city") or ""] for i in c.get("institutes") or []],"nct":sorted(set(re.findall(r"NCT\\d{8}",ids))),"open":max(r.get("registrationDrks") or "",r.get("lastUpdate") or "")>="2025-01-01","changed":r.get("lastUpdate") or ""})
 json.dump(o,sys.stdout)
 `;
 let drksExport: Promise<Map<string, Drks>> | null = null;
@@ -217,6 +221,11 @@ export async function checkDrks(label: string, q: SiteQuery, merged: RegStudy[],
   bad("not in a chosen country", (_, x) => codes.size > 0 && !x.ctry.some((c) => codes.has(c)));
   bad("another study type", (s, x) => (TYPE[x.type] ?? "") !== s.type);
   bad("recruiting shown wrongly", (s, x) => s.sites.some((i) => i.recruiting !== RECRUITS.has(x.status)));
+  bad("another number of participants", (s, x) => {
+    const real = (n: number | null) => typeof n === "number" && n >= 0 && !/^9{4,}$/.test(String(n));
+    const want = real(x.took) ? [x.took, "actual"] : real(x.planned) && x.planned !== 0 ? [x.planned, "planned"] : [undefined, undefined];
+    return s.participants?.[0]?.n !== want[0] || s.participants?.[0]?.as !== want[1];
+  });
   bad("another start", (s, x) => s.start !== x.start);
   bad("its NCT number is not the registry's", (s, x) => (s.nctId ? !x.nct.includes(s.nctId) : x.nct.length > 0));
   bad("a title that must be hidden is shown, or the reverse", (s, x) => !!s.titleHidden === x.open);
