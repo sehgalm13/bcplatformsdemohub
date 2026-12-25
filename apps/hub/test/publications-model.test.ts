@@ -22,21 +22,28 @@ test("names: the typed one, spellings and dictionary names; broader ones start u
 
 test("the search: names in title or abstract, author address in a chosen country, no reviews", () => {
   const q = { names: ["lung cancer"], countries: ["Germany", "United Kingdom"], terms: "EGFR, registry OR MET", thisYear: 2026 };
-  const t = publicationsTerm(q);
+  const t = publicationsTerm(q, "trial");
   assert.match(t, /^\("lung cancer"\[tiab\]\)/);
   assert.match(t, /\(\("EGFR"\[tiab\] AND "registry"\[tiab\]\) OR \("MET"\[tiab\]\)\)/);
   assert.match(t, /"Germany"\[ad\] OR "United Kingdom"\[ad\] OR "UK"\[ad\]/);
   assert.match(t, /2016:3000\[dp\]/);
   assert.match(t, /NOT \(Review\[pt\]/);
-  assert.ok(!publicationsTerm({ ...q, countries: [] }).includes("[ad]"));
-  const h = publicationsTerm(q, "Carcinoma, Non-Small-Cell Lung");
+  assert.ok(!publicationsTerm({ ...q, countries: [] }, "trial").includes("[ad]"));
+  // A trial number of any registry, in the record or the abstract; real-world studies never have one and are no randomised trials.
+  assert.match(t, /"clinicaltrials.gov"\[si\].*"umin-ctr"\[si\].*NCT0\*\[tiab\]/);
+  const rw = publicationsTerm(q, "realworld");
+  assert.match(rw, /"real-world"\[ti\].*"Observational Study"\[pt\]\) NOT \("Randomized Controlled Trial"\[pt\]/);
+  assert.match(rw, /\) NOT \("clinicaltrials.gov"\[si\]/);
+  // What is left out is counted apart: study papers in neither list.
+  assert.match(publicationsTerm(q, "rest"), /cohort\[tiab\].* NOT \("clinicaltrials.gov"\[si\].* NOT \(\("real-world"\[ti\]/);
+  const h = publicationsTerm(q, "either", "Carcinoma, Non-Small-Cell Lung");
   assert.match(h, /^"Carcinoma, Non-Small-Cell Lung"\[mh:noexp\]/);
   assert.match(h, /NOT \("lung cancer"\[tiab\]\)$/);
 });
 
 test("PubMed records: title, journal, year and trial numbers; never people or abstracts", () => {
-  const xml = `<PubmedArticle><PMID Version="1">97</PMID><PubDate><Year>2024</Year></PubDate><ISOAbbreviation>Fict J</ISOAbbreviation><ArticleTitle>A fictional <i>trial</i>.</ArticleTitle><Abstract><AbstractText>Secret</AbstractText></Abstract><AuthorList><Author><LastName>Never</LastName></Author></AuthorList><AccessionNumber>NCT90000001</AccessionNumber><AccessionNumber>GSE1</AccessionNumber><ReferenceList><PMID>5</PMID></ReferenceList></PubmedArticle><PubmedArticle><PMID>98</PMID></PubmedArticle>`;
-  assert.deepEqual(parsePapers(xml), [{ pmid: "97", title: "A fictional trial", journal: "Fict J", year: "2024", trials: ["NCT90000001"] }]);
+  const xml = `<PubmedArticle><PMID Version="1">97</PMID><PubDate><Year>2024</Year></PubDate><ISOAbbreviation>Fict J</ISOAbbreviation><ArticleTitle>A fictional <i>trial</i>.</ArticleTitle><Abstract><AbstractText>Secret; registered as nct01234567 and NCT90000001.</AbstractText></Abstract><AuthorList><Author><LastName>Never</LastName></Author></AuthorList><DataBankList><DataBank><DataBankName>ClinicalTrials.gov</DataBankName><AccessionNumberList><AccessionNumber>NCT90000001,NCT90000002</AccessionNumber></AccessionNumberList></DataBank><DataBank><DataBankName>UMIN-CTR</DataBankName><AccessionNumberList><AccessionNumber>UMIN000000001</AccessionNumber></AccessionNumberList></DataBank><DataBank><DataBankName>GEO</DataBankName><AccessionNumberList><AccessionNumber>GSE1</AccessionNumber></AccessionNumberList></DataBank></DataBankList><ReferenceList><PMID>5</PMID></ReferenceList></PubmedArticle><PubmedArticle><PMID>98</PMID></PubmedArticle>`;
+  assert.deepEqual(parsePapers(xml), [{ pmid: "97", title: "A fictional trial", journal: "Fict J", year: "2024", trials: ["NCT90000001", "NCT90000002", "UMIN000000001", "NCT01234567"] }]);
 });
 
 test("an address confirms an organisation only when it names it", () => {
@@ -98,8 +105,11 @@ test("organisation rows: only the chosen countries; ranked only when every paper
   assert.deepEqual([child[0].site, child[0].parentSite?.name], [null, "Uni"]);
   assert.equal(kindOf("healthcare", ["IKK Beispiel"]), "other");
   assert.equal(kindOf("healthcare", ["BKK Klinik Beispielstadt"]), "hospital");
-  const csv = publicationsCsv({ query: "q", sources: ["PubMed"], read: "Read: 2026-12-24", partial: "" }, [paper({ title: "=1+1" })], new Map([["1", [{ label: "NCT90000001", bySponsor: true }]]]), shown);
+  const csv = publicationsCsv({ query: "q", sources: ["PubMed"], read: "Read: 2026-12-24", partial: "" }, { trial: [paper({ title: "=1+1" })], realworld: [paper({ pmid: "2" })] }, new Map([["1", [{ label: "NCT90000001", bySponsor: true }]]]), shown);
   assert.match(csv, /no match found/);
+  // Two confirmed papers: one of each list.
+  assert.match(csv, /Beispielstadt University Hospital,.*,2,1,1,1,/);
+  assert.match(csv, /\n2,Real-world studies,/);
   assert.match(csv, /NCT90000001 \(entered by the sponsor\)/);
   assert.ok(!/(^|,)"?=1\+1/m.test(csv));
 });
@@ -111,8 +121,8 @@ test("papers of a study: naming its number, entered by the sponsor, background",
   assert.equal(linkedPapers({} as StudyRow), 0);
   const study = { key: "NCT90000001", nctId: "NCT90000001", papers: p } as RegStudy;
   const t = trialsOfPapers([study], [paper({ pmid: "1" }), paper({ pmid: "2" }), paper({ pmid: "3" }), paper({ pmid: "4", trials: ["DRKS00000001"] }), paper({ pmid: "2", trials: ["NCT90000001"] })].slice(0, 4));
-  assert.deepEqual([...t.values()], [[{ label: "NCT90000001" }], [{ label: "NCT90000001", bySponsor: true }], [], [{ label: "DRKS00000001" }]]);
+  assert.deepEqual([...t.values()], [[{ label: "NCT90000001", here: true }], [{ label: "NCT90000001", bySponsor: true, here: true }], [], [{ label: "DRKS00000001" }]]);
   // The paper's own number says more than the sponsor's entry.
-  assert.deepEqual(trialsOfPapers([study], [paper({ pmid: "2", trials: ["NCT90000001"] })]).get("2"), [{ label: "NCT90000001" }]);
+  assert.deepEqual(trialsOfPapers([study], [paper({ pmid: "2", trials: ["NCT90000001"] })]).get("2"), [{ label: "NCT90000001", here: true }]);
   assert.equal(trialUrl("2023-500000-10-00"), undefined);
 });

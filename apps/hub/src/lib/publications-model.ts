@@ -9,8 +9,14 @@ import { ALL_COUNTRIES, cityNorm, citySpellings, countryCode, csvCell, normalise
  */
 
 export const PUBLICATION_YEARS = 10;
-/** The most papers read per search, PubMed's most relevant first. */
-export const PAPERS_READ = 300;
+/** The most papers read per list, PubMed's most relevant first. */
+export const PAPERS_READ = 1500;
+/**
+ * The two lists of a search: papers that carry the number of a registered trial, and real-world studies (by the words of
+ * their title or PubMed's own filing) that carry none. Other study papers are counted and linked, never read.
+ */
+export const PAPER_GROUPS = { trial: "With a registered trial", realworld: "Real-world studies" } as const;
+export type PaperGroup = keyof typeof PAPER_GROUPS;
 /** Papers PubMed files under the condition without naming it: listed apart, at most this many. */
 export const INDEXED_READ = 50;
 
@@ -117,6 +123,21 @@ const STUDY_PAPERS =
   '("Observational Study"[pt] OR "Clinical Trial"[pt] OR "Clinical Trial Protocol"[pt] OR "Cohort Studies"[mh] OR "Case-Control Studies"[mh] OR "Cross-Sectional Studies"[mh] OR "Registries"[mh] ' +
   'OR cohort[tiab] OR retrospective*[tiab] OR prospective*[tiab] OR registry[tiab] OR registries[tiab] OR "real-world"[tiab] OR randomized[tiab] OR randomised[tiab] ' +
   'OR "phase 1"[tiab] OR "phase 2"[tiab] OR "phase 3"[tiab] OR "phase I"[tiab] OR "phase II"[tiab] OR "phase III"[tiab] OR "case series"[tiab] OR "cross-sectional"[tiab])';
+/** The trial registries whose numbers PubMed keeps in a paper's record: as PubMed's search takes them, and as its records spell them. */
+const REGISTRY_NAMES = ["ClinicalTrials.gov", "ISRCTN", "DRKS", "EudraCT", "ANZCTR", "ChiCTR", "CTRI", "IRCT", "JapicCTI", "jRCT", "JPRN", "KCT", "CRiS", "NTR", "PACTR", "ReBec", "RPCEC", "SLCTR", "TCTR", "UMIN-CTR", "UMIN CTR", "LBCTR"];
+const TRIAL_REGISTRY = new Set(REGISTRY_NAMES.map((r) => r.toLowerCase()));
+/** A registered trial: its number in the paper's record, or in the abstract. */
+const HAS_TRIAL = `(${REGISTRY_NAMES.map((r) => `"${r.toLowerCase()}"[si]`).join(" OR ")} OR NCT0*[tiab] OR ISRCTN*[tiab] OR DRKS0*[tiab])`;
+/**
+ * Real-world studies by the title's own words, or filed by PubMed as an observational study. Wider words ("incidence",
+ * "multicentre", "effectiveness") were tried and bring back laboratory work and randomised trials.
+ */
+const REAL_WORLD =
+  "((" +
+  ["real-world", "real world", "real-life", "retrospective*", "registry", "registries", "cohort", "observational", "nationwide", "claims", "population-based", "treatment patterns", "routine care", "routine clinical", "clinical practice", "daily practice", "non-interventional", "noninterventional", "chart review", "health insurance", "natural history"]
+    .map((w) => (w.endsWith("*") ? `${w}[ti]` : `"${w}"[ti]`))
+    .join(" OR ") +
+  ' OR "Observational Study"[pt]) NOT ("Randomized Controlled Trial"[pt] OR randomized[ti] OR randomised[ti]))';
 const NOT_STUDIES =
   '(Review[pt] OR "Systematic Review"[pt] OR "Meta-Analysis"[pt] OR Editorial[pt] OR Comment[pt] OR Letter[pt] OR News[pt] OR "Case Reports"[pt] OR Preprint[pt] ' +
   'OR "Retracted Publication"[pt] OR "Retraction of Publication"[pt] OR "Published Erratum"[pt] OR (animals[mh] NOT humans[mh]))';
@@ -154,15 +175,24 @@ function termsClause(terms: string): string {
     .filter(Boolean);
   return alternatives.length ? `(${alternatives.map((a) => `(${a})`).join(" OR ")})` : "";
 }
-/** The papers that name the condition; with `heading`, those filed under it in PubMed's dictionary that do not. */
-export function publicationsTerm(q: PublicationQuery, heading?: string): string {
+const GROUP_CLAUSE: Record<PaperGroup | "either" | "rest", string> = {
+  trial: HAS_TRIAL,
+  realworld: `${REAL_WORLD} NOT ${HAS_TRIAL}`,
+  either: `(${HAS_TRIAL} OR ${REAL_WORLD})`,
+  rest: `${STUDY_PAPERS} NOT ${HAS_TRIAL} NOT ${REAL_WORLD}`,
+};
+/**
+ * The papers of one list that name the condition (`rest`: the study papers in neither list); with `heading`, those filed
+ * under it in PubMed's dictionary that do not name it. PubMed reads AND and NOT from left to right.
+ */
+export function publicationsTerm(q: PublicationQuery, group: PaperGroup | "either" | "rest", heading?: string): string {
   const named = any(q.names.flatMap(spellings), "tiab");
   return [
     heading ? `"${phrase(heading.replace(/,/g, "\u0001")).replace(/\u0001/g, ",")}"[mh:noexp]` : named,
     termsClause(q.terms),
-    STUDY_PAPERS,
     `${q.thisYear - PUBLICATION_YEARS}:3000[dp]`,
     q.countries.length && q.countries.length < ALL_COUNTRIES.length ? any(q.countries.flatMap(addressWords), "ad") : "",
+    GROUP_CLAUSE[group],
   ]
     .filter(Boolean)
     .join(" AND ")
@@ -176,13 +206,23 @@ export interface Paper {
   title: string;
   journal: string;
   year: string;
-  /** Trial numbers the PubMed record itself gives (its databank entries). */
+  /** Trial numbers the PubMed record gives: in its databank entries, or in the abstract. */
   trials: string[];
 }
 const tag = (xml: string, name: string) => plain(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`).exec(xml)?.[1] ?? "");
-const TRIAL_ID = /^(NCT\d{8}|ISRCTN\d{8}|DRKS\d{8}|20\d{2}-\d{6}-\d{2}-\d{2})$/;
+/** Trial numbers as an abstract writes them. */
+const TRIAL_ID = /\b(?:NCT0\d{7}|ISRCTN\d{8}|DRKS\d{8})\b/gi;
+/** The registry numbers of a record: its databank entries (gene and protein databanks left out), then those in the abstract. */
+function trialNumbers(xml: string): string[] {
+  const banks = [...xml.matchAll(/<DataBank>([\s\S]*?)<\/DataBank>/g)]
+    .filter((b) => TRIAL_REGISTRY.has(tag(b[1], "DataBankName").toLowerCase()))
+    .flatMap((b) => [...b[1].matchAll(/<AccessionNumber>([^<]*)</g)].flatMap((m) => plain(m[1]).split(/[,;]/)).map((x) => x.trim()));
+  const said = [...xml.matchAll(/<(?:Other)?Abstract[\s>][\s\S]*?<\/(?:Other)?Abstract>/g)].flatMap((a) => a[0].match(TRIAL_ID) ?? []);
+  const seen = new Set<string>();
+  return [...banks, ...said].map((x) => (/^(nct|isrctn|drks)/i.test(x) ? x.toUpperCase().replace(/\s/g, "") : x)).filter((x) => x && x.length <= 40 && !seen.has(x) && !!seen.add(x));
+}
 
-/** PubMed's XML answer, only the fields above: authors, addresses, abstracts and cited references are never read. */
+/** PubMed's XML answer, only the fields above: authors, addresses and cited references are never read, abstracts for trial numbers only. */
 export function parsePapers(xml: string): Paper[] {
   return (xml.match(/<PubmedArticle>[\s\S]*?<\/PubmedArticle>/g) ?? []).flatMap((raw) => {
     const a = raw.replace(/<ReferenceList>[\s\S]*<\/ReferenceList>/g, "").replace(/<AuthorList[\s\S]*?<\/AuthorList>/g, "").replace(/<InvestigatorList[\s\S]*?<\/InvestigatorList>/g, "");
@@ -196,7 +236,7 @@ export function parsePapers(xml: string): Paper[] {
         title,
         journal: tag(a, "ISOAbbreviation") || tag(a, "Title"),
         year: /\b(?:19|20)\d\d\b/.exec(date)?.[0] ?? "",
-        trials: [...new Set([...a.matchAll(/<AccessionNumber>([^<]*)</g)].map((m) => m[1].trim().toUpperCase()).filter((x) => TRIAL_ID.test(x)))],
+        trials: trialNumbers(a),
       },
     ];
   });
@@ -340,16 +380,19 @@ export interface PaperTrial {
   label: string;
   /** Only the sponsor's own entry ties the paper to the trial: the paper does not name its number. */
   bySponsor?: true;
+  /** The trial is among the studies of this registry search. */
+  here?: true;
 }
 /** The trials each paper belongs to: by the number in its own PubMed record, or the registry's link. */
 export function trialsOfPapers(studies: RegStudy[], papers: Paper[]): Map<string, PaperTrial[]> {
   const linked = new Map<string, { id: string; sponsor: boolean }[]>();
+  const here = new Set(studies.flatMap((s) => [s.nctId, s.euCt, s.isrctn, s.drks].filter((x) => !!x)));
   for (const s of studies) for (const p of s.papers ?? []) if (p.kind !== "background" && s.nctId) linked.set(p.pmid, [...(linked.get(p.pmid) ?? []), { id: s.nctId, sponsor: p.kind === "sponsor" }]);
   return new Map(
     papers.map((p) => {
       const found = new Map<string, PaperTrial>(p.trials.map((id) => [id, { label: id }]));
       for (const x of linked.get(p.pmid) ?? []) if (!found.has(x.id) || !x.sponsor) found.set(x.id, x.sponsor ? { label: x.id, bySponsor: true } : { label: x.id });
-      return [p.pmid, [...found.values()]];
+      return [p.pmid, [...found.values()].map((t) => (here.has(t.label) ? { ...t, here: true as const } : t))];
     }),
   );
 }
@@ -396,22 +439,23 @@ export function withTrialSites(rows: OrgRow[], sites: { key: string; name: strin
   });
 }
 
-export function publicationsCsv(meta: { query: string; sources: string[]; read: string; partial: string }, papers: Paper[], trials: Map<string, PaperTrial[]>, rows: OrgShown[]): string {
+export function publicationsCsv(meta: { query: string; sources: string[]; read: string; partial: string }, lists: Record<PaperGroup, Paper[]>, trials: Map<string, PaperTrial[]>, rows: OrgShown[]): string {
   const partners = rows.some((r) => r.partners !== undefined);
+  const withTrial = new Set(lists.trial.map((p) => p.pmid));
   const lines: (string | number)[][] = [
     ...meta.sources.map((s) => [`# Source: ${s}`]),
     ["# Real publications; not synthetic; not the BC Platforms partner network. Internal use."],
     [`# ${meta.read}. ${meta.query}`],
     ...(meta.partial ? [[`# ${meta.partial}`]] : []),
     ["# Authors' organisations: someone there co-wrote the paper; it does not show that patients were recruited there."],
-    ["Organisation", "Kind (OpenAlex)", "Part of", "City", "Country", "Papers whose author address names it", "Papers per OpenAlex only (not confirmed)", "Studies as a trial site in this search", ...(partners ? ["BC partner lists (internal)"] : []), "ROR", "PubMed numbers (confirmed)", "PubMed numbers (not confirmed)"],
+    ["Organisation", "Kind (OpenAlex)", "Part of", "City", "Country", "Papers whose author address names it", "of them with a registered trial", "of them real-world studies without a trial number", "Papers per OpenAlex only (not confirmed)", "Studies as a trial site in this search", ...(partners ? ["BC partner lists (internal)"] : []), "ROR", "PubMed numbers (confirmed)", "PubMed numbers (not confirmed)"],
     ...rows.map((r) => {
       const open = unconfirmed(r);
-      return [r.name, ORG_KINDS[r.kind], r.parent ?? "", r.city, countryName(r.cc), r.confirmed.length, open.length, r.site?.studies ?? (r.parentSite ? `no match found (part of ${r.parentSite.name}, a trial site)` : "no match found"), ...(partners ? [r.partners ?? ""] : []), r.ror, r.confirmed.join(" "), open.join(" ")];
+      return [r.name, ORG_KINDS[r.kind], r.parent ?? "", r.city, countryName(r.cc), r.confirmed.length, r.confirmed.filter((x) => withTrial.has(x)).length, r.confirmed.filter((x) => !withTrial.has(x)).length, open.length, r.site?.studies ?? (r.parentSite ? `no match found (part of ${r.parentSite.name}, a trial site)` : "no match found"), ...(partners ? [r.partners ?? ""] : []), r.ror, r.confirmed.join(" "), open.join(" ")];
     }),
     ["# Papers"],
-    ["PubMed", "Title", "Journal", "Year", "Registered trials", "Link"],
-    ...papers.map((p) => [p.pmid, p.title, p.journal, p.year, (trials.get(p.pmid) ?? []).map((t) => t.label + (t.bySponsor ? " (entered by the sponsor)" : "")).join(" ") || "none recorded", paperUrl(p.pmid)]),
+    ["PubMed", "List", "Title", "Journal", "Year", "Registered trials", "Link"],
+    ...(Object.keys(PAPER_GROUPS) as PaperGroup[]).flatMap((g) => lists[g].map((p) => [p.pmid, PAPER_GROUPS[g], p.title, p.journal, p.year, (trials.get(p.pmid) ?? []).map((t) => t.label + (t.bySponsor ? " (entered by the sponsor)" : "")).join(" ") || "none recorded", paperUrl(p.pmid)])),
   ];
   return lines.map((row) => (row.length === 1 ? String(row[0]) : row.map(csvCell).join(","))).join("\n") + "\n";
 }

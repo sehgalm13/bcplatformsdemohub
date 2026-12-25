@@ -14,7 +14,7 @@ const SAYS: Record<TrialPaperKind, string> = {
 /**
  * The papers behind a count in Site Intelligence, loaded when the count is opened: a study's own (`named`, `sponsor`,
  * `background`: the PubMed numbers its registry record lists), or an organisation's in the publications view (`org`,
- * from the same search, kept for 12 hours, so the list matches the number).
+ * from the same search, kept for 12 hours, so the list matches the number; `which`: confirmed, open, or confirmed in one list).
  */
 export async function GET(req: Request) {
   if (!(await presenterOrNull())) return Response.json({ error: "Sign in required" }, { status: 401 });
@@ -28,8 +28,9 @@ export async function GET(req: Request) {
       const p = await runPublications(q, chosenNames(sp.names));
       const row = p.rows.find((r) => r.ror === sp.org[0]);
       if (!row) return Response.json({ error: "This organisation is no longer in the result of the search. Open the view again." }, { status: 404 });
-      const want = new Set(sp.which?.[0] === "open" ? unconfirmed(row) : row.confirmed);
-      return answer(p.papers.filter((x) => want.has(x.pmid)).map((x) => paperItem(x)));
+      const which = sp.which?.[0];
+      const want = new Set(which === "open" ? unconfirmed(row) : row.confirmed);
+      return answer((which === "trial" || which === "realworld" ? p.lists[which].papers : p.papers).filter((x) => want.has(x.pmid)).map((x) => paperItem(x)));
     }
     const asked = PAPER_KINDS.flatMap((kind) => (sp[kind]?.[0] ?? "").split(",").filter((x) => /^\d{1,9}$/.test(x)).map((pmid) => ({ pmid, kind }))).slice(0, 300);
     if (!asked.length) return Response.json({ error: "Name the papers" }, { status: 400 });

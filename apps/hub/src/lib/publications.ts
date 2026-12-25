@@ -4,14 +4,15 @@ import { epiFile, getJson } from "./epi-fetch";
 import { confirmRorMatch } from "./hospital-match-model";
 import { EUTILS, inTurn, ncbiQuery } from "./ncbi";
 import { openalexGet } from "./openalex";
-import { addressNames, addressParts, countryName, inCityOf, INDEXED_READ, isUnitOnly, kindOf, meshFor, nameOptions, orgRows, PAPERS_READ, parsePapers, publicationsTerm, type MeshRecord, type NameOption, type Org, type OrgRow, type Paper, type PaperOrgs } from "./publications-model";
+import { addressNames, addressParts, countryName, inCityOf, INDEXED_READ, isUnitOnly, kindOf, meshFor, nameOptions, orgRows, PAPERS_READ, parsePapers, publicationsTerm, type MeshRecord, type NameOption, type Org, type OrgRow, type Paper, type PaperGroup, type PaperOrgs } from "./publications-model";
 import { pubmedSearchUrl, titleNames } from "./pubmed-model";
 import { countryCode, type SiteQuery } from "./site-intel-model";
 import { shared } from "./shared";
+import { pause } from "./snapshot-io";
 
 /**
- * The publications of a registry search: study papers in PubMed that name the condition, and the organisations their
- * authors work at (OpenAlex, by PubMed number). Read only when the Publications view is opened. With CTGOV_FIXTURE set,
+ * The publications of a registry search: papers in PubMed that name the condition, in two lists (with a registered trial;
+ * real-world studies without a trial number), and the organisations their authors work at (OpenAlex, by PubMed number). Read only when the Publications view is opened. With CTGOV_FIXTURE set,
  * the fixture's `publications` part answers and nothing leaves the server.
  */
 
@@ -27,10 +28,14 @@ export interface Publications {
   names: string[];
   /** The heading PubMed's dictionary has for the condition, when it knows it. */
   heading?: string;
+  /** The two lists; no paper is in both. */
+  lists: Record<PaperGroup, { papers: Paper[]; total: number; url: string }>;
+  /** Both lists together. */
   papers: Paper[];
-  total: number;
-  /** Every paper found was read: only then are organisations ranked and counted. */
+  /** Every paper of both lists was read: only then are organisations ranked and counted. */
   complete: boolean;
+  /** Study papers in neither list: counted by PubMed, not read. */
+  rest: { total: number; url: string };
   /** Papers filed under the heading that do not name the condition: listed apart, never counted. */
   indexed: { papers: Paper[]; total: number; url: string };
   rows: OrgRow[];
@@ -38,7 +43,6 @@ export interface Publications {
   withoutOrg: number;
   /** Why the organisations are missing, when OpenAlex failed; the papers stay. */
   orgsFailed?: string;
-  url: string;
   readAt: string;
   fixture: boolean;
 }
@@ -62,7 +66,7 @@ interface OaOrg {
 interface Fixture {
   mesh?: MeshRecord[];
   /** PubMed's XML per search (the condition, folded to lower case), and its counts. */
-  searches?: Record<string, { total: number; xml: string; indexedTotal?: number; indexedXml?: string }>;
+  searches?: Record<string, { rest: number; realworldTotal?: number; xml: string; indexedTotal?: number; indexedXml?: string }>;
   works?: Work[];
   orgs?: OaOrg[];
   failOrgs?: string[];
@@ -176,12 +180,15 @@ function toPaperOrgs(works: Work[], codes: Set<string>): { papers: PaperOrgs[]; 
   return { papers, withOrg, ids };
 }
 
+/** The authors' organisations per batch: OpenAlex's answers (about 20 KB a paper) are cut to them at once. */
 async function organisations(pmids: string[], countries: string[], complete: boolean, fx: Fixture | null): Promise<{ rows: OrgRow[]; withoutOrg: number }> {
   const codes = new Set(countries.map(countryCode));
-  const works: Work[] = fx
-    ? (fx.works ?? []).filter((w) => pmids.some((p) => w.ids?.pmid?.endsWith(`/${p}`)))
-    : await inBatches(pmids, WORKS_BATCH, 3, async (b) => (await openalexGet<{ results: Work[] }>(`/works?per_page=${WORKS_BATCH}&select=ids,authorships&filter=pmid:${b.join("|")}`)).results);
-  const { papers, withOrg, ids } = toPaperOrgs(works, codes);
+  const parts = fx
+    ? [toPaperOrgs((fx.works ?? []).filter((w) => pmids.some((p) => w.ids?.pmid?.endsWith(`/${p}`))), codes)]
+    : await inBatches(pmids, WORKS_BATCH, 3, async (b) => [toPaperOrgs((await openalexGet<{ results: Work[] }>(`/works?per_page=${WORKS_BATCH}&select=ids,authorships&filter=pmid:${b.join("|")}`)).results, codes)]);
+  const papers = parts.flatMap((x) => x.papers);
+  const withOrg = new Set(parts.flatMap((x) => [...x.withOrg]));
+  const ids = new Set(parts.flatMap((x) => [...x.ids]));
   const known = new Map<string, Org>();
   const ask: string[] = [];
   for (const id of ids) {
@@ -211,7 +218,19 @@ async function organisations(pmids: string[], countries: string[], complete: boo
     (org.kind === "hospital" &&
       inCityOf(address, org.city) &&
       addressParts(address).some((name) => !isUnitOnly(name) && confirmRorMatch({ name, city: org.city, country: countryName(org.cc) }, { id: org.ror, name: org.name, city: org.city, score: 1, names: [org.name, ...org.names] })));
-  const rows = orgRows(papers, known, countries, complete, named);
+  // Every address is checked here in short turns, so the server keeps answering; the rows then only look the answers up.
+  const yes = new Set<string>();
+  let turn = Date.now();
+  for (const p of papers)
+    for (const { id, addresses } of p.orgs) {
+      const org = known.get(id);
+      if (org) for (const a of addresses) if (!yes.has(`${id} ${a}`) && named(a, org)) yes.add(`${id} ${a}`);
+      if (Date.now() - turn > 20) {
+        await pause();
+        turn = Date.now();
+      }
+    }
+  const rows = orgRows(papers, known, countries, complete, (address, org) => yes.has(`${org.id} ${address}`));
   return { rows, withoutOrg: pmids.filter((p) => !withOrg.has(p)).length };
 }
 
@@ -250,33 +269,46 @@ async function read(q: SiteQuery, ticked: string[] | null): Promise<Publications
   // A ticked name that is not on offer (an edited address) is searched and shown like the others.
   for (const n of names) if (!options.some((o) => o.name.toLowerCase() === n.toLowerCase())) options.push({ name: n, byDefault: false, origin: "typed" });
   const base = { names, countries: q.countries, terms: q.terms, thisYear: new Date().getUTCFullYear() };
-  const term = publicationsTerm(base);
   const heading = mesh?.terms[0];
-  const indexedTerm = heading ? publicationsTerm(base, heading) : "";
+  const indexedTerm = heading ? publicationsTerm(base, "either", heading) : "";
 
-  let papers: Paper[];
-  let total: number;
+  const lists: Publications["lists"] = {
+    trial: { papers: [], total: 0, url: pubmedSearchUrl(publicationsTerm(base, "trial")) },
+    realworld: { papers: [], total: 0, url: pubmedSearchUrl(publicationsTerm(base, "realworld")) },
+  };
+  const rest = { total: 0, url: pubmedSearchUrl(publicationsTerm(base, "rest")) };
   let indexed: Publications["indexed"] = { papers: [], total: 0, url: indexedTerm ? pubmedSearchUrl(indexedTerm) : "" };
   if (fx) {
     const f = fx.searches?.[q.condition.toLowerCase()];
-    papers = parsePapers(f?.xml ?? "");
-    total = f?.total ?? 0;
+    const found = parsePapers(f?.xml ?? "");
+    // The numbers are sorted out below, as for PubMed's own answers.
+    lists.realworld = { ...lists.realworld, papers: found, total: f?.realworldTotal ?? found.length };
+    rest.total = f?.rest ?? 0;
     indexed = { ...indexed, papers: parsePapers(f?.indexedXml ?? ""), total: f?.indexedTotal ?? 0 };
   } else {
     try {
-      const found = await search(term, PAPERS_READ);
-      total = found.total;
+      const trial = await search(publicationsTerm(base, "trial"), PAPERS_READ);
+      const realworld = await search(publicationsTerm(base, "realworld"), PAPERS_READ);
+      rest.total = (await search(publicationsTerm(base, "rest"), 0)).total;
       const more = indexedTerm ? await search(indexedTerm, INDEXED_READ) : { total: 0, ids: [] };
-      // One fetch for both, so the papers listed apart cost no request of their own.
-      const all = new Map((await papersById([...found.ids, ...more.ids])).map((p) => [p.pmid, p]));
+      // One fetch for all, so the papers listed apart cost no request of their own.
+      const all = new Map((await papersById([...new Set([...trial.ids, ...realworld.ids, ...more.ids])])).map((p) => [p.pmid, p]));
       const pick = (ids: string[]) => ids.flatMap((id) => all.get(id) ?? []);
-      papers = pick(found.ids);
+      lists.trial = { ...lists.trial, papers: pick(trial.ids), total: trial.total };
+      lists.realworld = { ...lists.realworld, papers: pick(realworld.ids), total: realworld.total };
       indexed = { ...indexed, papers: pick(more.ids), total: more.total };
     } catch (e) {
       throw new PublicationsError(e instanceof Error ? e.message : String(e));
     }
   }
-  const complete = total <= PAPERS_READ;
+  // PubMed's search can miss a number its record gives: the record decides, so no paper with one is called unregistered.
+  const numbered = lists.realworld.papers.filter((p) => p.trials.length);
+  if (numbered.length) {
+    lists.trial = { ...lists.trial, papers: [...lists.trial.papers, ...numbered], total: lists.trial.total + numbered.length };
+    lists.realworld = { ...lists.realworld, papers: lists.realworld.papers.filter((p) => !p.trials.length), total: lists.realworld.total - numbered.length };
+  }
+  const papers = [...lists.trial.papers, ...lists.realworld.papers];
+  const complete = lists.trial.total <= PAPERS_READ && lists.realworld.total <= PAPERS_READ;
   let rows: OrgRow[] = [];
   let withoutOrg = 0;
   let orgsFailed: string | undefined;
@@ -286,7 +318,7 @@ async function read(q: SiteQuery, ticked: string[] | null): Promise<Publications
   } catch (e) {
     orgsFailed = e instanceof Error ? e.message : String(e);
   }
-  return { options, names, heading, papers, total, complete, indexed, rows, withoutOrg, orgsFailed, url: pubmedSearchUrl(term), readAt: new Date().toISOString(), fixture: !!fx };
+  return { options, names, heading, lists, papers, complete, rest, indexed, rows, withoutOrg, orgsFailed, readAt: new Date().toISOString(), fixture: !!fx };
 }
 
 /** The credit lines for the page and the CSV. */
