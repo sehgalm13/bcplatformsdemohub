@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { loadSiteEpidemiology } from "@demo-hub/content";
 import { foldText, type EpiSource, type GhoRow, type JsonStat, type OrphaRecord } from "./epi-model";
 import { RETRY_SMALL_MS } from "./snapshot-io";
+import { ncbiRequest } from "./pubmed-model";
 import { shared } from "./shared";
 
 /**
@@ -35,6 +36,8 @@ const BUSY_WAITS_MS = [1200, 2500, 5000];
 const RETRY_BUSY_MS = 60 * 1000;
 
 export class NotFound extends Error {}
+/** The source refused this one request (too long, badly formed): other requests are still asked. */
+class Refused extends Error {}
 
 export async function getJson<T>(source: Asked, url: string, accept = "application/json", read: (res: Response) => Promise<unknown> = (res) => res.json(), keep = true): Promise<T> {
   const hit = cache.get(url);
@@ -42,14 +45,15 @@ export async function getJson<T>(source: Asked, url: string, accept = "applicati
   const f = failed.get(source);
   if (f && Date.now() - f.at < f.wait) throw new Error(`${f.message} (not asked again until ${new Date(f.at + f.wait).toISOString().slice(11, 16)} UTC)`);
   try {
-    const ask = () => fetch(url, { headers: { "user-agent": UA, accept }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const ncbi = source === "pubmed" || source === "pmc";
+    const { address, init } = ncbi ? ncbiRequest(url) : { address: url, init: {} };
+    const ask = () => fetch(address, { ...init, headers: { "user-agent": UA, accept }, signal: AbortSignal.timeout(TIMEOUT_MS) });
     let res = await ask();
     // One more try after a short pause when the source has a passing server error.
     if (res.status >= 500) {
       await new Promise((r) => setTimeout(r, 2500));
       res = await ask();
     }
-    const ncbi = source === "pubmed" || source === "pmc";
     if (ncbi)
       for (const wait of BUSY_WAITS_MS) {
         if (res.status !== 429) break;
@@ -61,7 +65,7 @@ export async function getJson<T>(source: Asked, url: string, accept = "applicati
     if (!res.ok) {
       const h = ["retry-after", "server", "cf-ray", "x-server-node", "content-type"].map((k) => `${k}=${res.headers.get(k) ?? ""}`).join(" ");
       console.warn(`[epi] ${source} answered ${res.status} for ${new URL(url).pathname.slice(0, 120)} (${h}): ${(await res.text().catch(() => "")).slice(0, 160).replace(/\s+/g, " ")}`);
-      throw new Error(`the source answered ${res.status}`);
+      throw new (res.status === 400 || res.status === 414 ? Refused : Error)(`the source answered ${res.status}`);
     }
     const data = (await read(res)) as T;
     if (keep) cache.set(url, { at: Date.now(), data });
@@ -69,7 +73,7 @@ export async function getJson<T>(source: Asked, url: string, accept = "applicati
     if (cache.size > 400) for (const k of [...cache.keys()].slice(0, 100)) cache.delete(k);
     return data;
   } catch (e) {
-    if (e instanceof NotFound) throw e;
+    if (e instanceof NotFound || e instanceof Refused) throw e;
     // Node's fetch says only "fetch failed"; the reason (DNS, connection, TLS) is in its cause.
     const cause = e instanceof Error && e.cause instanceof Error ? ((e.cause as { code?: string }).code ?? e.cause.message) : "";
     const message = e instanceof Error ? (e.name === "TimeoutError" ? "the source did not answer in time" : e.message + (cause ? ` (${cause})` : "")) : String(e);

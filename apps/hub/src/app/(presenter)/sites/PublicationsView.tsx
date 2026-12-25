@@ -6,6 +6,7 @@ import { StudyCount } from "@/components/sites/StudyCount";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { siteMarks, onLists, type PartnerIndex } from "@/lib/partner-match-model";
 import { chosenNames, countryName, isChoice, isTrial, ORG_KINDS, PAPER_CHOICES, PAPER_TYPES, PAPERS_READ, paperUrl, PUBLICATION_YEARS, trialsOfPapers, trialUrl, unconfirmed, withTrialSites, type OrgKind, type OrgShown, type Paper, type PaperChoice, type PaperTrial } from "@/lib/publications-model";
+import { PUBMED_LINK_MAX } from "@/lib/pubmed-model";
 import { publicationSources, PublicationsError, runPublications, type Publications } from "@/lib/publications";
 import type { RegStudy, Site, SiteQuery } from "@/lib/site-intel-model";
 
@@ -44,7 +45,7 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
     if (!(e instanceof PublicationsError)) throw e;
     return (
       <p className="card issue-error" role="alert" data-testid="pub-error">
-        The publications could not be read: {e.message} The registry results in the other views are not affected.
+        The publications could not be read: {e.message.replace(/\.?$/, ".")} The registry results in the other views are not affected.
       </p>
     );
   }
@@ -94,9 +95,15 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
           <dl className="si-kpis" data-testid="pub-kpis">
             <div>
               <dt data-testid="pub-total">
-                <a href={p.url} target="_blank" rel="noreferrer" title="Open the same search in PubMed">
-                  {p.complete ? nf(p.papers.length) : `${nf(p.papers.length)} of ${nf(p.total)}`}
-                </a>
+                {p.url.length <= PUBMED_LINK_MAX ? (
+                  <a href={p.url} target="_blank" rel="noreferrer" title="Open the same search in PubMed">
+                    {p.complete ? nf(p.papers.length) : `${nf(p.papers.length)} of ${nf(p.total)}`}
+                  </a>
+                ) : p.complete ? (
+                  nf(p.papers.length)
+                ) : (
+                  `${nf(p.papers.length)} of ${nf(p.total)}`
+                )}
               </dt>
               <dd>{p.complete ? `study papers of every design, last ${PUBLICATION_YEARS} years` : "study papers read, PubMed's most relevant first"}</dd>
             </div>
@@ -163,7 +170,7 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
 
       {p.orgsFailed && (
         <p className="card issue-warning small" role="status" data-testid="pub-orgs-failed">
-          The hospitals of the authors could not be read: {p.orgsFailed} The papers are below.
+          The hospitals of the authors could not be read: {p.orgsFailed.replace(/\.?$/, ".")} The papers are below.
         </p>
       )}
 

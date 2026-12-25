@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { addressNames, addressParts, chosenNames, inCityOf, isChoice, isTrial, isUnitOnly, kindOf, meshFor, nameOptions, orgKind, orgRows, paperTypes, parsePapers, publicationsCsv, publicationsTerm, spellings, trialsOfPapers, trialUrl, unconfirmed, uninvert, withTrialSites, type Org, type Paper } from "../src/lib/publications-model.ts";
-import { linkedPapers, trialPapers, type RegStudy, type StudyRow } from "../src/lib/site-intel-model.ts";
+import { ncbiRequest } from "../src/lib/pubmed-model.ts";
+import { ALL_COUNTRIES, linkedPapers, trialPapers, type RegStudy, type StudyRow } from "../src/lib/site-intel-model.ts";
 
 const org = (o: Partial<Org>): Org => ({ id: "I1", ror: "https://ror.org/0example01", name: "Beispielstadt University Hospital", names: [], acronyms: [], city: "Beispielstadt", cc: "DE", kind: "hospital", ...o });
 const paper = (o: Partial<Paper>): Paper => ({ pmid: "1", title: "Fictional paper", journal: "Fict J", year: "2025", trials: [], types: ["unclear"], ...o });
@@ -34,6 +35,14 @@ test("the search: names in title or abstract, author address in a chosen country
   const h = publicationsTerm(q, "Carcinoma, Non-Small-Cell Lung");
   assert.match(h, /^"Carcinoma, Non-Small-Cell Lung"\[mh:noexp\]/);
   assert.match(h, /NOT \("lung cancer"\[tiab\]\)$/);
+});
+
+test("a search with every country but one is sent in the body: NCBI refuses long addresses", () => {
+  const term = publicationsTerm({ names: ["lung cancer"], countries: ALL_COUNTRIES.slice(1), terms: "", thisYear: 2026 });
+  const { address, init } = ncbiRequest(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term=${encodeURIComponent(term)}`);
+  assert.equal(address, "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi");
+  assert.equal(init.method, "POST");
+  assert.equal(init.body.get("term"), term);
 });
 
 test("PubMed records: title, journal, year and trial numbers; never people or abstracts", () => {

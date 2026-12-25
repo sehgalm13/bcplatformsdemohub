@@ -70,6 +70,13 @@ export function pubmedTerm(names: string[], countries: string[], thisYear: numbe
   if (countries.length < ALL_COUNTRIES.length) parts.splice(2, 0, `(${any(countries.flatMap(countryWords), "tiab")} OR ${any(["global", "worldwide", "Europe", "European"], "ti")})`);
   return `${parts.join(" AND ")} NOT (animals[mh] NOT humans[mh]) NOT (comment[pt] OR editorial[pt] OR letter[pt] OR retracted publication[pt])`;
 }
+/** An NCBI request as it is sent: the query in the body, because NCBI refuses addresses over about 4,000 characters (414), which many countries reach. */
+export function ncbiRequest(url: string): { address: string; init: { method: "POST"; body: URLSearchParams } } {
+  const at = url.indexOf("?");
+  return { address: at < 0 ? url : url.slice(0, at), init: { method: "POST", body: new URLSearchParams(at < 0 ? "" : url.slice(at + 1)) } };
+}
+/** Links to PubMed's website: 5,400 characters open, 10,000 do not (tried December 2026). A longer search is shown without its link. */
+export const PUBMED_LINK_MAX = 6000;
 export const pubmedSearchUrl = (term: string) => `https://pubmed.ncbi.nlm.nih.gov/?term=${encodeURIComponent(term)}`;
 
 // ---------- records ----------
