@@ -6,7 +6,7 @@ import { NoResults } from "@/components/sites/SourceNote";
 import { StudyCount } from "@/components/sites/StudyCount";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { siteMarks, onLists, type PartnerIndex } from "@/lib/partner-match-model";
-import { paperPeople, chosenNames, countryName, DATABASES, PAPER_KIND, isChoice, isTrial, PAPER_CHOICES, PAPER_TYPES, PAPERS_READ, paperUrl, PUBLICATION_YEARS, trialsOfPapers, trialUrl, unconfirmed, withTrialSites, type OrgShown, type TrialSite, type Paper, type PaperChoice, type PaperTrial } from "@/lib/publications-model";
+import { paperPeople, studyPeopleOf, chosenNames, countryName, DATABASES, PAPER_KIND, isChoice, isTrial, PAPER_CHOICES, PAPER_TYPES, PAPERS_READ, paperUrl, PUBLICATION_YEARS, trialsOfPapers, trialUrl, unconfirmed, withTrialSites, type OrgShown, type TrialSite, type Paper, type PaperChoice, type PaperTrial } from "@/lib/publications-model";
 import { PUBMED_LINK_MAX } from "@/lib/pubmed-model";
 import { MORE_READ } from "@/lib/more-papers-model";
 import { publicationSources, PublicationsError, runPublications, type Publications } from "@/lib/publications";
@@ -380,7 +380,7 @@ function PaperTable({ papers, trials }: { papers: Paper[]; trials: Map<string, P
               <th scope="col">Year</th>
               <th scope="col">
                 Participants{" "}
-                <InfoTip text="The people the paper studied, as its title or abstract says; the i beside a number shows the words. Two numbers are two groups the abstract counts apart; they are not added up. Healthy controls are left out where they are named apart. A dash: not stated clearly. Read by fixed rules: in a check by hand of 443 papers about 1 number in 16 was wrong, mostly a part of the study instead of all of it, so read the words before you rely on one." />
+                <InfoTip text="The people the paper studied, as its title or abstract says; the i beside a number shows the words. Two numbers are two groups the abstract counts apart; they are not added up. Healthy controls are left out where they are named apart. “Its study”: the paper gives no number, so the one its registered study has in the registry is shown. A dash: the abstract gives no number, or not clearly; many laboratory papers and descriptions of planned trials give none. Read by fixed rules: in a check by hand of 271 numbers about 1 in 17 was wrong, mostly a part of the study instead of all of it, so read the words before you rely on one." />
               </th>
               <th scope="col">
                 Study type <InfoTip text="From PubMed's own filing where it has the paper, else the title or a plain statement in the abstract. A paper can have several." />
@@ -393,6 +393,7 @@ function PaperTable({ papers, trials }: { papers: Paper[]; trials: Map<string, P
           <tbody>
             {papers.slice(0, PAPERS_TOP).map((x, i) => {
               const t = trials.get(x.id) ?? [];
+              const study = studyPeopleOf(x, t);
               return (
                 <tr key={x.id} className={i >= PAPERS_SHOWN ? "si-extra" : undefined} data-testid="pub-paper-row">
                   <td>
@@ -417,6 +418,10 @@ function PaperTable({ papers, trials }: { papers: Paper[]; trials: Map<string, P
                       <>
                         {paperPeople(x.people, nf)} <InfoTip title="In the paper's own words" text={x.people.said} />
                       </>
+                    ) : study ? (
+                      <span className="small muted">
+                        Its study: {nf(study.people!.n)} {study.people!.as}
+                      </span>
                     ) : (
                       <span className="muted">–</span>
                     )}

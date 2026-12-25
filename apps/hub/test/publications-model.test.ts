@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { spellings } from "../src/lib/disease-names";
-import { addressNames, addressParts, chosenNames, inCityOf, isChoice, isTrial, isUnitOnly, kindOf, meshFor, namesakeElsewhere, nameOptions, orgKind, orgRows, papersBySite, paperTypes, parsePapers, publicationsCsv, publicationsTerm, townsOf, trialsOfPapers, trialUrl, unconfirmed, uninvert, withTrialSites, type Org, type OrgShown, type Paper } from "../src/lib/publications-model.ts";
+import { addressNames, addressParts, chosenNames, inCityOf, isChoice, isTrial, isUnitOnly, kindOf, meshFor, namesakeElsewhere, nameOptions, orgKind, orgRows, papersBySite, paperTypes, parsePapers, publicationsCsv, publicationsTerm, townsOf, studyPeopleOf, trialsOfPapers, trialUrl, unconfirmed, uninvert, withTrialSites, type Org, type OrgShown, type Paper } from "../src/lib/publications-model.ts";
 import { ncbiRequest } from "../src/lib/pubmed-model.ts";
 import { ALL_COUNTRIES, linkedPapers, trialPapers, type RegStudy, type StudyRow } from "../src/lib/site-intel-model.ts";
 
@@ -185,4 +185,14 @@ test("papers per trial site: only confirmed ones, by the organisation the site w
   const papers = [paper({ id: "1", types: ["phase3"] }), paper({ id: "2", types: ["observational"] }), paper({ id: "3", types: ["phase1"] })];
   const by = papersBySite([org({}), org({ ror: "r2", site: null }), org({ ror: "r3", confirmed: [], site: { keys: ["c"], name: "C", studies: 1 } })], papers);
   assert.deepEqual([...by], [["a", { ror: "r1", n: 2, trials: 1, observational: 1, open: 1 }], ["b", { ror: "r1", n: 2, trials: 1, observational: 1, open: 1 }]]);
+});
+
+test("a paper without a number shows the one of its registered study, only when it belongs to exactly one", () => {
+  const people = { n: 50, as: "planned" as const, registry: "ctgov" as const };
+  const own = { label: "NCT90000001", here: true as const, people };
+  assert.equal(studyPeopleOf(paper({ id: "1" }), [own])?.people?.n, 50);
+  assert.equal(studyPeopleOf(paper({ id: "1", people: { counts: [12], said: "12 patients were included" } }), [own]), undefined);
+  assert.equal(studyPeopleOf(paper({ id: "1" }), [own, { label: "NCT90000002" }]), undefined);
+  assert.equal(studyPeopleOf(paper({ id: "1" }), [{ ...own, bySponsor: true }]), undefined);
+  assert.equal(studyPeopleOf(paper({ id: "1" }), []), undefined);
 });

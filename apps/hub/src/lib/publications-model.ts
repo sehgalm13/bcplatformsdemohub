@@ -1,7 +1,7 @@
 import { naming, spellings } from "./disease-names";
 import { abstractParts, peopleIn, type PeopleCount } from "./participants-model";
 import { countryWords, foldText, plain } from "./pubmed-model";
-import { ALL_COUNTRIES, cityNorm, citySpellings, countryCode, csvCell, distanceKm, normaliseName, type RegStudy, type StudyLink, type StudyListItem } from "./site-intel-model";
+import { ALL_COUNTRIES, cityNorm, citySpellings, countryCode, csvCell, distanceKm, normaliseName, peopleKind, studyPeople, type RegStudy, type StudyLink, type StudyListItem, type StudyPeople } from "./site-intel-model";
 
 /**
  * Site Intelligence, publications of a registry search (pure, unit-tested): study papers in PubMed that name the
@@ -301,7 +301,7 @@ export function parsePapers(xml: string, names: string[] = []): Paper[] {
     if (!/^\d+$/.test(pmid) || !title) return [];
     const abstract = plain(/<Abstract>([\s\S]*?)<\/Abstract>/.exec(a)?.[1] ?? "");
     const other = names.length > 0 && naming(names, [title, abstract, ...[...a.matchAll(/<Keyword\b[^>]*>([\s\S]*?)<\/Keyword>/g)].map((m) => plain(m[1]))].join(" | ")) === "other";
-    const people = peopleIn(title, abstractParts(/<Abstract>([\s\S]*?)<\/Abstract>/.exec(a)?.[1] ?? "").map(plain));
+    const people = peopleIn(title, abstractParts(/<Abstract>([\s\S]*?)<\/Abstract>/.exec(a)?.[1] ?? "").map(plain), abstract);
     const pmc = /<ArticleId IdType="pmc">\s*(PMC\d+)/.exec(a)?.[1];
     const date = /<PubDate>([\s\S]*?)<\/PubDate>/.exec(a)?.[1] ?? "";
     return [
@@ -490,17 +490,25 @@ export interface PaperTrial {
   bySponsor?: true;
   /** The trial is among the studies of this registry search. */
   here?: true;
+  /** Then: its participants, as its registry gives them. */
+  people?: StudyPeople;
 }
+/** The participants of the one registered study a paper belongs to, shown when the paper itself gives no number; none when it belongs to several. */
+export const studyPeopleOf = (p: Paper, trials: PaperTrial[]): PaperTrial | undefined => (!p.people && trials.length === 1 && trials[0].people && !trials[0].bySponsor ? trials[0] : undefined);
 /** The trials each paper belongs to: by the number in its own PubMed record, or the registry's link. */
 export function trialsOfPapers(studies: RegStudy[], papers: Paper[]): Map<string, PaperTrial[]> {
   const linked = new Map<string, { id: string; sponsor: boolean }[]>();
-  const here = new Set(studies.flatMap((s) => [s.nctId, s.euCt, s.isrctn, s.drks].filter((x) => !!x)));
+  const here = new Map(studies.flatMap((s) => [s.nctId, s.euCt, s.isrctn, s.drks].filter((x) => !!x).map((x) => [x!, s] as const)));
   for (const s of studies) for (const p of s.papers ?? []) if (p.kind !== "background" && s.nctId) linked.set(p.pmid, [...(linked.get(p.pmid) ?? []), { id: s.nctId, sponsor: p.kind === "sponsor" }]);
   return new Map(
     papers.map((p) => {
       const found = new Map<string, PaperTrial>(p.trials.map((id) => [id, { label: id }]));
       for (const x of linked.get(p.id) ?? []) if (!found.has(x.id) || !x.sponsor) found.set(x.id, x.sponsor ? { label: x.id, bySponsor: true } : { label: x.id });
-      return [p.id, [...found.values()].map((t) => (here.has(t.label) ? { ...t, here: true as const } : t))];
+      return [p.id, [...found.values()].map((t) => {
+        const s = here.get(t.label);
+        const people = s && studyPeople(s);
+        return s ? { ...t, here: true as const, ...(people ? { people } : {}) } : t;
+      })];
     }),
   );
 }
@@ -612,8 +620,8 @@ export function publicationsCsv(meta: { query: string; sources: string[]; read: 
       return [r.name, r.parent ?? "", r.city, countryName(r.cc), r.confirmed.length, count(r, isTrial), count(r, (p) => isChoice(p, "observational")), open.length, r.site?.studies ?? (r.parentSite ? `part of a trial site: ${r.parentSite.name} (${r.parentSite.studies})` : "no match found"), ...(partners ? [r.partners ?? ""] : []), r.ror, r.confirmed.join(" "), open.join(" ")];
     }),
     ["# Papers"],
-    ["Paper", "Found in", "Study type", "Kind", "Title", "Journal", "Year", "Participants", "Participants: the paper's own words", "Registered studies", "Link", "Free full article"],
-    ...papers.map((p) => [p.id, DATABASES[databaseOf(p.id)], p.types.map((t) => PAPER_TYPES[t]).join("; "), p.kind ? PAPER_KIND[p.kind] : "", p.title, p.journal, p.year, p.people ? paperPeople(p.people) : "not stated clearly", p.people?.said ?? "", (trials.get(p.id) ?? []).map((t) => t.label + (t.bySponsor ? " (entered by the sponsor)" : "")).join(" ") || "none recorded", paperUrl(p.id), p.pmc || p.id.startsWith("PMC") ? paperUrl(p.pmc ?? p.id) : ""]),
+    ["Paper", "Found in", "Study type", "Kind", "Title", "Journal", "Year", "Participants", "Participants: the paper's own words", "Participants of its registered study, where the paper gives none", "Registered studies", "Link", "Free full article"],
+    ...papers.map((p) => [p.id, DATABASES[databaseOf(p.id)], p.types.map((t) => PAPER_TYPES[t]).join("; "), p.kind ? PAPER_KIND[p.kind] : "", p.title, p.journal, p.year, p.people ? paperPeople(p.people) : "not stated clearly", p.people?.said ?? "", ((t) => (t ? `${t.people!.n} ${peopleKind(t.people!)} (${t.label})` : ""))(studyPeopleOf(p, trials.get(p.id) ?? [])), (trials.get(p.id) ?? []).map((t) => t.label + (t.bySponsor ? " (entered by the sponsor)" : "")).join(" ") || "none recorded", paperUrl(p.id), p.pmc || p.id.startsWith("PMC") ? paperUrl(p.pmc ?? p.id) : ""]),
   ];
   return lines.map((row) => (row.length === 1 ? String(row[0]) : row.map(csvCell).join(","))).join("\n") + "\n";
 }
