@@ -39,13 +39,15 @@ export class OpenAlexError extends Error {}
 const PAUSES_MS = [1_000, 3_000, 8_000];
 
 /**
- * OpenAlex gives the hub's key $1 a day (reset at midnight UTC). The hospitals behind a search's papers cost about $0.003, the
- * counts of real-world papers ten times that: below the reserve the counts wait for the next day, the hospitals do not.
+ * OpenAlex gives the hub's key $1 a day (it returns a day after its first use). The hospitals behind a search's papers cost about $0.003, the
+ * counts of real-world papers ten times that: below the reserve the counts wait for its return, the hospitals do not.
  */
 const RESERVE_USD = 0.3;
 const budget = shared("openalex.budget", () => ({ left: null as number | null, until: 0 }));
 const leftToday = () => (Date.now() < budget.until ? budget.left : null);
-const SPENT = "OpenAlex's daily allowance for the hub is used up; it returns after midnight UTC.";
+/** When the allowance returns, by OpenAlex's own clock (a day after its first use, not at midnight). */
+const returns = () => `it returns at ${new Date(budget.until).toISOString().slice(11, 16)} UTC (in about ${Math.max(1, Math.round((budget.until - Date.now()) / 3_600_000))} h)`;
+const spent = () => new OpenAlexError(`OpenAlex's daily allowance for the hub is used up; ${returns()}.`);
 
 const idCache = shared("openalex.idCache", () => new Map<string, { at: number; id: string | null }>());
 const countCache = shared("openalex.countCache", () => new Map<string, { at: number; counts: Map<string, number | null> }>());
@@ -58,7 +60,7 @@ export async function openalexGet<T>(path: string, opts: { patient?: boolean } =
   const key = process.env.OPENALEX_API_KEY;
   // A passing fault (a server error, a dropped connection, a slow answer) is asked again: one of the thirty requests of a
   // large search must not cost the organisations of every paper.
-  if (leftToday() === 0) throw new OpenAlexError(SPENT);
+  if (leftToday() === 0) throw spent();
   for (let turn = 0; ; turn++) {
     const last = turn === PAUSES_MS.length;
     let fault: string;
@@ -70,14 +72,14 @@ export async function openalexGet<T>(path: string, opts: { patient?: boolean } =
         cache: "no-store",
       });
       const left = res.headers.get("x-ratelimit-remaining-usd");
-      if (left !== null) Object.assign(budget, { left: Number(left), until: Date.now() + (Number(res.headers.get("x-ratelimit-reset")) || 60) * 1000 });
+      if (left !== null) Object.assign(budget, { left: Number(left), until: Date.now() + (Number(res.headers.get("x-ratelimit-reset")) || Number(res.headers.get("retry-after")) || 60) * 1000 });
       if (res.ok) return (await res.json()) as T;
       if (res.status === 429) {
         // "Used up" only when OpenAlex says so; it also answers 429 when it is busy, with the seconds to wait.
         const said = (await res.text().catch(() => "")).slice(0, 300);
         const needed = Number(res.headers.get("x-ratelimit-cost-required-usd")) || 0;
         console.warn(`[openalex] 429, ${left ?? "?"} USD left: ${said}`);
-        if (left !== null && Number(left) <= needed) throw new OpenAlexError(SPENT);
+        if (left !== null && Number(left) <= needed) throw spent();
         wait = Number(res.headers.get("retry-after")) * 1000 || 0;
       }
       fault = res.status === 429 ? "OpenAlex is busy at the moment; try again in a few minutes." : `OpenAlex answered ${res.status}.`;
@@ -120,7 +122,7 @@ async function countByInstitution(ids: string[], condition: string, from: number
   const cacheKey = JSON.stringify([condition, from, to, [...ids].sort()]);
   const hit = countCache.get(cacheKey);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.counts;
-  if ((leftToday() ?? RESERVE_USD) < RESERVE_USD) throw new OpenAlexError("not counted today: what is left of OpenAlex's daily allowance is kept for the hospitals behind the papers.");
+  if ((leftToday() ?? RESERVE_USD) < RESERVE_USD) throw new OpenAlexError(`not counted for now. What is left of OpenAlex's daily allowance is kept for the hospitals behind the papers; ${returns()}.`);
   const counts = new Map<string, number | null>();
   let asked = 0;
   // A grouped answer holds the 200 institutions with the most papers, co-authors' included: those it leaves out are asked for
