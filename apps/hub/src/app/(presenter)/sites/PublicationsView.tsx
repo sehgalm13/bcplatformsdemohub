@@ -204,7 +204,7 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
                         </th>
                       ))}
                       <th scope="col">
-                        In the registries <InfoTip text="Whether this search found it as a trial site, matched by its ROR identifier. No match found does not mean that it is not a trial site: the registries may spell it differently." />
+                        In the registries <InfoTip text="Whether this search found it as a trial site, matched by its ROR identifier. Part of a trial site: the registries list the organisation it belongs to, not this hospital itself. No match found does not mean that it is not a trial site: the registries may spell it differently." />
                       </th>
                       {partnerIdx && <th scope="col">Our partners</th>}
                     </tr>
@@ -246,15 +246,15 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
                               <span className="si-nowrap">
                                 <span className="si-trialsite">Also a trial site</span> <SiteStudies s={r.site} query={query} />
                               </span>
-                            ) : (
+                            ) : r.parentSite ? (
                               <>
-                                <span className="muted">No match found</span>
-                                {r.parentSite && (
-                                  <span className="si-place si-flush">
-                                    {r.parentSite.name} is one: <SiteStudies s={r.parentSite} query={query} />
-                                  </span>
-                                )}
+                                Part of a trial site
+                                <span className="si-place si-flush">
+                                  {r.parentSite.name}: <SiteStudies s={r.parentSite} query={query} />
+                                </span>
                               </>
+                            ) : (
+                              <span className="muted">No match found</span>
                             )}
                           </td>
                           {partnerIdx && (
@@ -377,7 +377,7 @@ function PaperTable({ papers, trials }: { papers: Paper[]; trials: Map<string, P
                 Study type <InfoTip text="From PubMed's own filing, else the title or a plain statement in the abstract. A paper can have several." />
               </th>
               <th scope="col">
-                Registered trial <InfoTip text="Trial numbers in the paper's PubMed record or abstract, or ClinicalTrials.gov's own link. An abstract can also name a trial the paper only builds on. None recorded does not mean that there was no trial." />
+                Registered study <InfoTip text="Registry numbers, of trials and observational studies, in the paper's PubMed record or abstract, or ClinicalTrials.gov's own link. An abstract can also name a study the paper only builds on. None recorded does not mean that it was not registered." />
               </th>
             </tr>
           </thead>

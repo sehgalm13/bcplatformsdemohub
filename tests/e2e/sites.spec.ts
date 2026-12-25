@@ -1245,14 +1245,14 @@ test("Publications: papers that name the condition, the hospitals behind them, k
   await page.waitForURL(/view=publications/);
   // Every design is read, each paper with its study type; types can overlap.
   await expect(page.getByTestId("pub-total")).toHaveText("3");
-  await expect(page.getByTestId("pub-types").getByRole("link")).toHaveText(["All studies", "Randomised trials (1)", "Phase 1 (0)", "Phase 2 (1)", "Phase 3 (0)", "Phase 4 (0)", "Other clinical trials (0)", "Observational (2)", "Real-world (1)", "Design not given (0)", "With a registered trial (1)"]);
+  await expect(page.getByTestId("pub-types").getByRole("link")).toHaveText(["All studies", "Randomised trials (1)", "Phase 1 (0)", "Phase 2 (1)", "Phase 3 (0)", "Phase 4 (0)", "Other clinical trials (0)", "Observational (2)", "Real-world (1)", "Design not given (0)", "With a registered study (1)"]);
   await expect(page.getByTestId("pub-hospitals")).toHaveText("2");
   await expect(page.getByTestId("pub-also")).toHaveText("1");
   await expect(page.getByTestId("pub-orgs")).toContainText("does not show that patients were recruited there");
 
   const rows = page.getByTestId("pub-org-row");
   await expect(rows).toHaveCount(2);
-  const uni = rows.filter({ hasText: "University Hospital Beispielstadt" });
+  const uni = rows.filter({ has: page.getByRole("link", { name: "University Hospital Beispielstadt", exact: true }) });
   await expect(uni).toContainText("Also a trial site");
   // Two papers whose address names it, and one OpenAlex links to it without that.
   await expect(uni.getByTestId("pub-count")).toHaveText("2");
@@ -1270,8 +1270,11 @@ test("Publications: papers that name the condition, the hospitals behind them, k
   await expect(pop.getByRole("link", { name: "NCT90000001" })).toBeVisible();
   await page.keyboard.press("Escape");
   const child = rows.filter({ hasText: "Kinderklinik Beispielheim" });
-  await expect(child).toContainText("part of Klinikum Beispielheim");
-  await expect(child).toContainText("No match found");
+  await expect(child).toContainText("part of University Hospital Beispielstadt");
+  // Its studies are its parent's: said so, never "No match found" beside a count.
+  await expect(child).toContainText("Part of a trial site");
+  await expect(child).toContainText("Universitaetsklinikum Beispielstadt: 3 studies");
+  await expect(child).not.toContainText("No match found");
   // A hospital whose name is not in the author's address is never counted.
   await expect(page.getByTestId("pub-open")).toContainText("1 more per OpenAlex, not confirmed");
   await expect(page.getByTestId("pub-open")).toContainText("Lungenklinik Musterburg");

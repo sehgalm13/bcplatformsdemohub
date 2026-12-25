@@ -29,8 +29,8 @@ export const PAPER_TYPES = {
   unclear: "Design not given",
 } as const;
 export type PaperType = keyof typeof PAPER_TYPES;
-/** The choices above the tables: a study type, or the papers that carry the number of a registered trial. */
-export const PAPER_CHOICES = { ...PAPER_TYPES, registered: "With a registered trial" } as const;
+/** The choices above the tables: a study type, or the papers that carry a registry number (registries list trials and observational studies). */
+export const PAPER_CHOICES = { ...PAPER_TYPES, registered: "With a registered study" } as const;
 export type PaperChoice = keyof typeof PAPER_CHOICES;
 const TRIAL_TYPES: PaperType[] = ["randomised", "phase1", "phase2", "phase3", "phase4", "trial"];
 export const isTrial = (p: Paper) => p.types.some((t) => TRIAL_TYPES.includes(t));
@@ -502,10 +502,10 @@ export function publicationsCsv(meta: { query: string; sources: string[]; read: 
     ["Organisation", "Kind (OpenAlex)", "Part of", "City", "Country", "Papers whose author address names it", "of them clinical trials", "of them observational", "Papers per OpenAlex only (not confirmed)", "Studies as a trial site in this search", ...(partners ? ["BC partner lists (internal)"] : []), "ROR", "PubMed numbers (confirmed)", "PubMed numbers (not confirmed)"],
     ...rows.map((r) => {
       const open = unconfirmed(r);
-      return [r.name, ORG_KINDS[r.kind], r.parent ?? "", r.city, countryName(r.cc), r.confirmed.length, count(r, isTrial), count(r, (p) => isChoice(p, "observational")), open.length, r.site?.studies ?? (r.parentSite ? `no match found (part of ${r.parentSite.name}, a trial site)` : "no match found"), ...(partners ? [r.partners ?? ""] : []), r.ror, r.confirmed.join(" "), open.join(" ")];
+      return [r.name, ORG_KINDS[r.kind], r.parent ?? "", r.city, countryName(r.cc), r.confirmed.length, count(r, isTrial), count(r, (p) => isChoice(p, "observational")), open.length, r.site?.studies ?? (r.parentSite ? `part of a trial site: ${r.parentSite.name} (${r.parentSite.studies})` : "no match found"), ...(partners ? [r.partners ?? ""] : []), r.ror, r.confirmed.join(" "), open.join(" ")];
     }),
     ["# Papers"],
-    ["PubMed", "Study type", "Title", "Journal", "Year", "Registered trials", "Link"],
+    ["PubMed", "Study type", "Title", "Journal", "Year", "Registered studies", "Link"],
     ...papers.map((p) => [p.pmid, p.types.map((t) => PAPER_TYPES[t]).join("; "), p.title, p.journal, p.year, (trials.get(p.pmid) ?? []).map((t) => t.label + (t.bySponsor ? " (entered by the sponsor)" : "")).join(" ") || "none recorded", paperUrl(p.pmid)]),
   ];
   return lines.map((row) => (row.length === 1 ? String(row[0]) : row.map(csvCell).join(","))).join("\n") + "\n";
