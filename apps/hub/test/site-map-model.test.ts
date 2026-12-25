@@ -7,7 +7,7 @@ import {
   institutionType,
   pointRegion,
   radiusFor,
-  siteMapPoints,
+  atlasItems, clusterCity, clusterPoints, fitLabels,
   spreadShared,
   strongestMark,
   type SiteMapPoint,
@@ -131,22 +131,52 @@ test("sites become map points in table order; rows without a place are counted",
       industry: 0,
       ...o,
     }) as unknown as Site;
-  const r = siteMapPoints(
-    [site({ key: "a", geo: { lat: 48, lon: 2 } }), site({ key: "b" }), site({ key: "c", ror: { lat: 45, lon: 4 } as Site["ror"], wikidata: { qid: "Q1", types: ["hospital"], beds: null, parents: [] } })],
+  const r = atlasItems(
+    [
+      site({ key: "a", geo: { lat: 48, lon: 2 } }),
+      site({ key: "b", variants: ["Klinik B"] }),
+      site({ key: "c", ror: { id: "https://ror.org/0c", name: "C (ROR)", lat: 45, lon: 4 } as Site["ror"], wikidata: { qid: "Q1", types: ["hospital"], beds: { n: 1234, year: 2022 }, parents: [] } }),
+    ],
     10,
     () => ({ partner: "direct", partnerText: "BC direct data partner" }),
   );
+  // A row without a place stays in the list; only the map leaves it out.
   assert.equal(r.withoutPlace, 1);
   assert.deepEqual(
-    r.points.map((p) => [p.key, p.rank, p.precision, p.studies, p.recent]),
+    r.items.map((p) => [p.key, p.rank, p.placed, p.precision, p.studies, p.recent]),
     [
-      ["a", 1, "site", 2, 2],
-      ["c", 3, "city", 2, 2],
+      ["a", 1, true, "site", 2, 2],
+      ["b", 2, false, "city", 2, 2],
+      ["c", 3, true, "city", 2, 2],
     ],
   );
-  assert.deepEqual(r.points[1].types, ["hospital"]);
-  assert.equal(r.points[0].partner, "direct");
-  assert.equal(siteMapPoints([site({ geo: { lat: 1, lon: 1 } })], 0, () => ({ partner: "", partnerText: "" })).points.length, 0);
+  assert.deepEqual([r.items[2].types, r.items[2].beds, r.items[2].qid, r.items[2].pick], [["hospital"], "1,234 beds (2022)", "Q1", "https://ror.org/0c"]);
+  assert.deepEqual(r.items.map((p) => p.also.includes("ROR") || p.also === "Klinik B"), [false, true, true]);
+  assert.equal(r.items[0].partner, "direct");
+  assert.equal(atlasItems([site({ geo: { lat: 1, lon: 1 } })], 0, () => ({ partner: "", partnerText: "" })).items.length, 0);
+});
+
+test("institutions close together share a bubble, at the one with the most studies; every one is in exactly one", () => {
+  const xy: [number, number][] = [[0, 0], [5, 0], [30, 0], [34, 0], [100, 100]];
+  const c = clusterPoints(xy, [1, 9, 2, 1, 1], 10);
+  assert.deepEqual(c.map((x) => [x.members, x.x]), [[[1, 0], 5], [[2, 3], 30], [[4], 100]]);
+  // Zoomed in, they come apart; those at one place never do.
+  assert.equal(clusterPoints(xy, [1, 9, 2, 1, 1], 2).length, 5);
+  assert.equal(clusterPoints([[7, 7], [7, 7]], [1, 1], 0.001).length, 1);
+  const many = Array.from({ length: 900 }, (_, i): [number, number] => [(i * 37) % 211, (i * 53) % 97]);
+  const all = clusterPoints(many, many.map((_, i) => i % 7), 12).flatMap((x) => x.members).sort((a, b) => a - b);
+  assert.deepEqual(all, many.map((_, i) => i));
+  assert.equal(clusterCity(["Bern", "Zurich", "", "Zurich"]), "Zurich");
+  assert.equal(clusterCity([""]), "");
+});
+
+test("map labels never cover a bubble or each other", () => {
+  const b = (x: number, y: number, text: string) => ({ x, y, r: 10, text });
+  // The second bubble stands where the first label would go to the right: it goes to the left.
+  assert.deepEqual(fitLabels([b(100, 100, "Zurich"), b(140, 100, "Chur")], 9), [{ i: 0, side: "left" }, { i: 1, side: "right" }]);
+  assert.deepEqual(fitLabels([b(100, 100, "Zurich"), b(140, 100, "Chur"), b(60, 100, "Bern")], 9).map((x) => x.i), [1, 2]);
+  assert.equal(fitLabels([b(0, 0, "A"), b(500, 0, "B")], 1).length, 1);
+  assert.equal(fitLabels([b(0, 0, "")], 5).length, 0);
 });
 
 test("the strongest partner mark wins; a network name inside a name is only a hint", () => {

@@ -565,6 +565,29 @@ export function withTrialSites(rows: OrgRow[], sites: SiteLike[]): OrgShown[] {
   });
 }
 
+/** The papers an institution of the registry search co-wrote: only those whose author address names it. */
+export interface SitePapers {
+  ror: string;
+  /** Papers with an author's own address naming it; of them clinical trials and observational studies. */
+  n: number;
+  trials: number;
+  observational: number;
+  /** Linked to it by OpenAlex only: not confirmed, never counted in. */
+  open: number;
+}
+/** The papers per trial-site row (its key): the organisation it was found to be, by the rules of `withTrialSites`. */
+export function papersBySite(rows: OrgShown[], papers: Paper[]): Map<string, SitePapers> {
+  const by = new Map(papers.map((p) => [p.id, p]));
+  const out = new Map<string, SitePapers>();
+  for (const r of rows) {
+    if (!r.site || !r.confirmed.length) continue;
+    const mine = r.confirmed.flatMap((x) => by.get(x) ?? []);
+    const x: SitePapers = { ror: r.ror, n: mine.length, trials: mine.filter(isTrial).length, observational: mine.filter((p) => isChoice(p, "observational")).length, open: unconfirmed(r).length };
+    for (const k of r.site.keys) if ((out.get(k)?.n ?? 0) < x.n) out.set(k, x);
+  }
+  return out;
+}
+
 export function publicationsCsv(meta: { query: string; sources: string[]; read: string; partial: string }, papers: Paper[], trials: Map<string, PaperTrial[]>, rows: OrgShown[]): string {
   const partners = rows.some((r) => r.partners !== undefined);
   const by = new Map(papers.map((p) => [p.id, p]));

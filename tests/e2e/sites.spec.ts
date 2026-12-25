@@ -5,6 +5,8 @@ import { fictionalStudyCsv } from "../../apps/hub/test/study-csv-write";
 
 // The dev server runs with CTGOV_FIXTURE (playwright.config.ts): crafted, fictional study records.
 const SEARCH = "/sites?condition=lung+cancer&countries=Germany&countries=France&status=any";
+/** The same search as its Table view: trials on the left, papers on the right. The map is the search's own view. */
+const TABLE = `${SEARCH}&view=table`;
 
 test("Site Intelligence groups named institutions, keeps placeholders apart and attributes the source", async ({ page }) => {
   await signIn(page);
@@ -18,10 +20,19 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await page.getByTestId("si-countries").getByLabel("France").check();
   await page.getByRole("button", { name: "Find sites" }).click();
   await page.waitForURL(/condition=lung\+cancer/);
+  // A search opens on its map; the same institutions as a table are one click away.
+  await expect(page.getByTestId("si-atlas")).toBeVisible();
+  // "Klinikum Neustadt" has no coordinates in the registry: it stands at Neustadt's own place, from the hospital list.
+  await expect(page.getByTestId("si-map-point")).toHaveCount(3);
+  await expect(page.getByTestId("si-map")).toContainText("1 row has no place");
+  await expect(page.getByTestId("sx-row")).toHaveCount(4);
+  await page.getByTestId("si-views").getByRole("link", { name: "Table" }).click();
+  await page.waitForURL(/view=table/);
+  await expect(page.getByTestId("si-summary").getByRole("heading", { level: 1 })).toHaveText("4 named institutions in Germany and France have studied lung cancer");
 
   // One line says what was searched; nobody chooses. The papers stream in after the trials.
   await expect(page.getByTestId("si-searched")).toHaveText("Trial registries searched: ClinicalTrials.gov, EU CTIS, ISRCTN and DRKS (Germany). Publication databases searched: PubMed, PubMed Central and Europe PMC.");
-  await expect(page.getByTestId("si-papers-kpi").getByRole("link")).toHaveText("5");
+  await expect(page.getByTestId("si-papers-kpi").getByRole("link")).toHaveText("5 study papers");
   // 3 ClinicalTrials.gov studies and 2 CTIS trials, one of them the same study.
   await expect(page.getByTestId("si-studies")).toHaveText("4");
   // ISRCTN's one fictional record carries NCT90000002, so it joins that study: still 4 studies.
@@ -42,7 +53,10 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(page.getByTestId("si-ror-note")).toContainText("A doubtful match is not made");
   await expect(rows.filter({ hasText: "Klinikum Neustadt" }).getByTestId("si-ror")).toHaveCount(0);
   const uni = rows.filter({ hasText: "Beispielstadt" });
-  await expect(uni.locator("td").nth(3)).toHaveText("3");
+  await expect(uni.getByTestId("si-count-all")).toHaveText("3");
+  // On the right, the papers whose author address names it; the wider OpenAlex count stands beside them.
+  await expect(uni.getByTestId("bt-papers-confirmed")).toHaveText("3");
+  await expect(uni.getByTestId("bt-papers")).toBeVisible();
   await expect(uni.getByTestId("si-ror")).toContainText("University Hospital Beispielstadt (fictional)");
   await expect(uni.getByTestId("si-ror")).toContainText("part of Beispielstadt University (fictional)");
   // Wikidata facts through the ROR id: meaningful types only, beds with their year.
@@ -57,13 +71,8 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(uni.getByTestId("si-papers").getByRole("link")).toHaveAttribute("href", /^https:\/\/openalex\.org\/works\?filter=/);
   await expect(rows.filter({ hasText: "Klinikum Neustadt" }).getByTestId("si-papers")).toHaveText("–");
   await expect(page.getByTestId("si-papers-note")).toContainText("Publication experience, not patient numbers");
-  // The map shows institutions with a place (fixture coordinates are made up) and counts the rest.
   // The page says once that this is real data: the band and the summary's label, not the map again.
   await expect(page.getByTestId("si-summary").locator(".si-source")).toContainText("Real data");
-  await expect(page.getByTestId("si-map-section")).not.toContainText("partner network");
-  // "Klinikum Neustadt" has no coordinates in the registry: it stands at Neustadt's own place, from the hospital list.
-  await expect(page.getByTestId("si-map-point")).toHaveCount(3);
-  await expect(page.getByTestId("si-map")).toContainText("1 row has no place");
   // ROR's choice of a namesake in another city is not accepted; here the (fictional) alias list names the row,
   // so it is not matched by name at all.
   const muster = rows.filter({ hasText: "Klinik Muster" });
@@ -74,7 +83,7 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(uni).toContainText("CT.gov");
   await expect(uni).toContainText("CTIS");
   await expect(uni).toContainText("ISRCTN");
-  await uni.locator("summary").click({ position: { x: 4, y: 6 } });
+  await uni.locator("summary .si-inst").click();
   await expect(uni).toContainText("Also registered as");
   // The studies count opens its studies, each with a link to every registry that lists it (no list under the name).
   await expect(uni.locator(".si-studies")).toHaveCount(0);
@@ -95,7 +104,7 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await page.keyboard.press("Escape");
   // A CTIS-only trial: status given for the country.
   const neu = rows.filter({ hasText: "Klinikum Neustadt" });
-  await expect(neu.locator("td").nth(5)).toHaveText("1");
+  await expect(neu.getByTestId("si-count-recruiting")).toHaveText("1");
   await neu.getByTestId("si-count-all").click();
   await expect(page.locator("[data-testid=si-studypop]:popover-open")).toContainText("status in this country: ongoing, recruiting");
   await page.keyboard.press("Escape");
@@ -168,7 +177,7 @@ test("the simulator points presenters to Site Intelligence for the same question
 
 test("a presenter shortlists sites, sets their status and notes, checks for changes and exports", async ({ page }) => {
   await signIn(page);
-  await page.goto(SEARCH);
+  await page.goto(TABLE);
   const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
   await uni.getByRole("checkbox").check();
   const form = page.getByTestId("si-shortlist-form");
@@ -202,7 +211,7 @@ test("a presenter shortlists sites, sets their status and notes, checks for chan
   // A site added from another search (France only) keeps that search; the first entry is still compared with its own,
   // so it is not reported as "no longer in the result".
   const listUrl = page.url().split("?")[0];
-  await page.goto("/sites?condition=lung+cancer&countries=France&status=any");
+  await page.goto("/sites?condition=lung+cancer&countries=France&status=any&view=table");
   await page.getByTestId("si-row").first().getByRole("checkbox").check();
   const form2 = page.getByTestId("si-shortlist-form");
   await form2.getByLabel("Shortlist", { exact: true }).selectOption({ label: name });
@@ -221,7 +230,7 @@ test("a presenter shortlists sites, sets their status and notes, checks for chan
   expect(text).toContain("research office");
 
   // The search shows the row is on the shortlist; the list page lists it.
-  await page.goto(SEARCH);
+  await page.goto(TABLE);
   await expect(page.getByTestId("si-row").filter({ hasText: "Beispielstadt" }).getByTestId("si-on-shortlist")).toContainText(name);
   await page.goto("/sites/shortlists");
   await expect(page.getByTestId("sl-row").filter({ hasText: name })).toContainText("1 contacted");
@@ -241,10 +250,10 @@ test("a presenter shortlists sites, sets their status and notes, checks for chan
 
 test("the institutions table finds a name, filters by country and recruiting, ticks all, and the CSV follows", async ({ page }) => {
   await signIn(page);
-  await page.goto(SEARCH);
+  await page.goto(TABLE);
   const rows = page.getByTestId("si-row");
   await expect(rows).toHaveCount(4);
-  await expect(page.locator(".pm-loading")).toHaveCount(0); // the map has loaded, so the page is interactive
+  await expect(page.getByTestId("bt-papers-confirmed").first()).toBeVisible(); // the papers have streamed in, so the page is interactive
   // Tick all on the page, and the count follows.
   await page.getByTestId("si-tick-all").check();
   await expect(page.getByTestId("si-ticked")).toHaveText("4 ticked");
@@ -271,25 +280,25 @@ test("the institutions table finds a name, filters by country and recruiting, ti
   for (const c of await rows.locator(".si-place").first().allTextContents()) expect(c).toContain("France");
   await expect(page.getByTestId("si-country")).toHaveValue("France");
   // Recruiting now: the table's filter keeps only institutions with a study recruiting there.
-  await page.goto(SEARCH);
-  await expect(page.locator(".pm-loading")).toHaveCount(0);
+  await page.goto(TABLE);
+  await expect(page.getByTestId("bt-papers-confirmed").first()).toBeVisible();
   await page.getByTestId("si-only-recruiting").check();
   await page.getByTestId("si-refine-apply").click();
   await page.waitForURL(/recruiting=1/);
-  for (const n of await rows.locator("td:nth-child(6)").allTextContents()) expect(Number(n)).toBeGreaterThan(0);
+  for (const n of await rows.getByTestId("si-count-recruiting").allTextContents()) expect(Number(n)).toBeGreaterThan(0);
   await expect(page.getByTestId("si-only-recruiting")).toBeChecked();
   // Study design: observational only keeps rows with observational studies; interventional only, rows with none.
-  await page.goto(SEARCH);
-  await expect(page.locator(".pm-loading")).toHaveCount(0);
+  await page.goto(TABLE);
+  await expect(page.getByTestId("bt-papers-confirmed").first()).toBeVisible();
   await expect(page.getByTestId("si-design").locator("option")).toHaveText(["Any design", "Observational only", "Interventional only", "Both observational and interventional"]);
   await page.getByTestId("si-design").selectOption("observational");
   await page.getByTestId("si-refine-apply").click();
   await page.waitForURL(/design=observational/);
-  for (const n of await rows.locator("td:nth-child(5)").allTextContents()) expect(Number(n)).toBeGreaterThan(0);
+  await expect(rows.getByTestId("si-count-observational")).toHaveCount(await rows.count());
   await page.getByTestId("si-design").selectOption("interventional");
   await page.getByTestId("si-refine-apply").click();
   await page.waitForURL(/design=interventional/);
-  for (const n of await rows.locator("td:nth-child(5)").allTextContents()) expect(Number(n)).toBe(0);
+  await expect(rows.getByTestId("si-count-observational")).toHaveCount(0); // a count of 0 is plain text
   await expect(page.getByTestId("si-design")).toHaveValue("interventional");
 });
 
@@ -317,8 +326,8 @@ test("what is ticked is what is searched: defaults ticked, nothing ticked stops 
   await page.waitForURL(/condition=lung/);
   expect(page.url()).not.toContain("types=");
   expect(page.url()).not.toContain("registries=");
-  await expect(page.getByTestId("si-row").first()).toBeVisible();
-  await page.getByTestId("si-searchbox").locator("summary").click();
+  await expect(page.getByTestId("sx-row").first()).toBeVisible();
+  await page.getByTestId("si-searchbox").locator("summary").first().click();
   await expect(types.getByLabel("Observational")).toBeChecked();
   await expect(types.getByLabel("Interventional")).toBeChecked();
   // One type ticked is sent as it is.
@@ -374,7 +383,7 @@ test("a topic narrows the search to studies about it; sponsor and study views of
 test("DRKS studies join the search: titles of older entries are not shown, contacts are never read", async ({ page }) => {
   await signIn(page);
   // The other registries' fixtures ignore the condition; DRKS is matched here, and its fictional records are about asthma.
-  await page.goto("/sites?condition=asthma&countries=Germany&countries=France&status=any");
+  await page.goto("/sites?condition=asthma&countries=Germany&countries=France&status=any&view=table");
   // 3 ClinicalTrials.gov + 2 CTIS (+ the ISRCTN record, which joins NCT90000002) + 4 DRKS, one of them NCT90000003: 7 studies.
   await expect(page.getByTestId("si-registry-counts")).toContainText("3 ClinicalTrials.gov · 2 CTIS · 1 ISRCTN · 4 DRKS; 2 in more than one");
   await expect(page.getByTestId("si-studies")).toHaveText("7");
@@ -391,7 +400,7 @@ test("DRKS studies join the search: titles of older entries are not shown, conta
   await expect(page.getByTestId("si-drks-titles")).toContainText("may be subject to copyright");
   // A CC BY entry shows its title; the multi-country study's Neustadt institute is placed in Germany (its city is in a German DRKS study).
   const neu = rows.filter({ hasText: "Klinikum Neustadt" });
-  await expect(neu.locator("td").nth(3)).toHaveText("3");
+  await expect(neu.getByTestId("si-count-all")).toHaveText("3");
   await neu.getByTestId("si-count-all").click();
   await expect(page.locator("[data-testid=si-studypop]:popover-open")).toContainText("Fictional asthma registry at Neustadt");
   await expect(page.locator("[data-testid=si-studypop]:popover-open")).toContainText("status of the study: recruiting ongoing");
@@ -982,7 +991,7 @@ test("HMA-EMA catalogue studies: who ran real-world studies on which data, never
 
 test("the two modes are isolated: the registry search shows no real-world data, and switching modes carries nothing over", async ({ page }) => {
   await signIn(page);
-  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&countries=United+Kingdom&countries=Netherlands&status=any");
+  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&countries=United+Kingdom&countries=Netherlands&status=any&view=table");
   const uni = page.getByTestId("si-row").filter({ hasText: "Beispielstadt" });
   await expect(uni).toBeVisible();
   // No real-world data chips or network badges on registry rows (the fixture's institution holds records in every source).
@@ -1137,24 +1146,29 @@ test("Site Intelligence marks our direct data partners and network members, filt
   await upload("direct", "partner_name,country\nHôpital Exemple,FRANCE\n");
   await upload("members", "Network,Member,Town,Country,Kind,Source page,Read on\nE2E SI Network,Klinik Muster,Musterburg,Germany,Hospital,https://example.org/members,2026-12-01\n");
 
-  await page.goto(SEARCH);
+  await page.goto(TABLE);
   const rows = page.getByTestId("si-row");
   await expect(rows).toHaveCount(4);
   await expect(rows.filter({ hasText: "Exemple" }).getByTestId("fz-pmark-direct")).toHaveText("BC direct data partner");
   await expect(rows.filter({ hasText: "Muster" }).getByTestId("fz-pmark-member")).toHaveText("Member of E2E SI Network");
   await expect(rows.filter({ hasText: "Beispielstadt" }).locator(".fz-pmark")).toHaveCount(0);
-  await expect(page.getByTestId("si-partner-kpi").locator("dt")).toHaveText("2");
+  await expect(page.getByTestId("si-partner-kpi")).toContainText("2 on our partner lists");
   await expect(page.getByTestId("si-partner-note")).toContainText("matched by name and country");
   await expect(page.getByTestId("si-only-partners").locator("..")).toContainText("Only our partners (2)");
 
-  await expect(page.locator(".pm-loading")).toHaveCount(0);
+  await expect(page.getByTestId("bt-papers-confirmed").first()).toBeVisible();
   await page.getByTestId("si-only-partners").check();
   await page.getByTestId("si-refine-apply").click();
   await page.waitForURL(/partners=1/);
   await expect(rows).toHaveCount(2);
   await expect(page.locator("#si-sites-h")).toContainText("2 of 4");
-  const rings = await page.getByTestId("si-map-partner").count();
-  expect(rings).toBe(await page.getByTestId("si-map-point").count());
+  // The filter stays when the view changes: on the map, too, only the partners, each with a ring.
+  await page.getByTestId("si-views").getByRole("link", { name: "Map" }).click();
+  await expect(page.getByTestId("sx-row")).toHaveCount(2);
+  await expect(page.getByTestId("sx-filter").locator("summary")).toHaveText("Filter (1)");
+  await expect(page.getByTestId("si-map-point").first()).toBeVisible();
+  expect(await page.getByTestId("si-map-partner").count()).toBe(await page.getByTestId("si-map-point").count());
+  await page.getByTestId("si-views").getByRole("link", { name: "Table" }).click();
 
   const csv = (await (await page.request.get(`${SEARCH.replace("/sites", "/sites/export")}&partners=1`)).text()).trim().split("\n");
   const head = csv.findIndex((l) => l.startsWith("Institution,"));
@@ -1201,13 +1215,15 @@ test("the institutions map: lenses, category buttons, country totals, regions an
   expect((await map.locator(".sm-cats .pm-layer span").allTextContents()).map(Number).reduce((a, b) => a + b, 0)).toBe(3);
   await map.getByTestId("sm-colour").selectOption("recruiting");
 
-  // No size choice (dots are sized by studies); a dot opens its card with the numbers and a link to the table.
+  // No size choice (dots are sized by studies); a dot shows its institution at the side, and its row is the chosen one.
   await expect(map.getByTestId("sm-size")).toHaveCount(0);
-  await points.first().click({ force: true });
-  const card = map.getByTestId("sm-card");
-  await expect(card).toContainText("Studies");
-  await expect(card).toContainText("RW papers");
-  await expect(card.getByTestId("sm-card-find")).toHaveAttribute("href", /find=/);
+  const card = page.getByTestId("sm-card");
+  await points.last().click({ force: true });
+  const name = (await points.last().getAttribute("data-name"))!;
+  await expect(card.getByRole("heading", { level: 2 })).toHaveText(name);
+  await expect(page.locator('[data-testid="sx-row"][aria-pressed="true"]')).toContainText(name);
+  await expect(map.getByTestId("sm-chosen")).toHaveCount(1);
+  await expect(card).toContainText("Real-world papers");
   // The card's studies count opens its studies.
   await card.getByTestId("sm-card-all").click();
   await expect(page.locator("[data-testid=si-studypop]:popover-open li").first()).toBeVisible();
@@ -1229,15 +1245,79 @@ test("the institutions map: lenses, category buttons, country totals, regions an
   await expect(map.getByTestId("sm-preset-results")).toHaveCount(0);
   await expect(map.getByRole("button", { name: "Frame the results" })).toHaveCount(0);
 
-  // The institutions table below is the map's list and table view: the map does not repeat them.
-  await expect(map.getByTestId("sm-panel")).toHaveCount(0);
-  await expect(map.locator("table")).toHaveCount(0);
 
   // The lens is kept in the browser.
   await page.reload();
   await expect(page.locator(".pm-loading")).toHaveCount(0);
   await expect(page.getByTestId("sm-colour")).toHaveValue("recruiting");
   await page.evaluate(() => localStorage.removeItem("bc-site-map-lens-v1"));
+});
+
+test("the map workspace: list, map and chosen institution belong together; details, papers and shortlist", async ({ page }) => {
+  await signIn(page);
+  await page.goto(SEARCH);
+  const rows = page.getByTestId("sx-row");
+  const card = page.getByTestId("sm-card");
+  await expect(rows).toHaveCount(4);
+  await expect(page.locator(".pm-loading")).toHaveCount(0);
+  // The first of the list is chosen, with all its numbers, facts, latest studies and papers.
+  await expect(card.getByRole("heading", { level: 2 })).toHaveText("Universitaetsklinikum Beispielstadt");
+  await expect(card.getByTestId("sm-card-all")).toHaveText("3");
+  await expect(card.getByTestId("sx-facts")).toHaveText("university hospital, 1,234 beds (2022)");
+  await expect(card.getByTestId("sx-papers-confirmed")).toHaveText("3");
+  await expect(card.getByTestId("sx-topics")).toContainText("EGFR (2)");
+  await expect(card).toContainText("Lead sponsors: ");
+  await expect(card).toContainText("Also registered as: ");
+  await expect(card).toContainText("part of Beispielstadt University (fictional)");
+  await expect(card).toContainText("not that patients were recruited here");
+  await card.getByTestId("sx-papers-confirmed").click();
+  await expect(page.locator("[data-testid=si-studypop]:popover-open li")).toHaveCount(3);
+  await page.keyboard.press("Escape");
+  // Another row: its details, and the ring on the map; one without papers says so.
+  await rows.filter({ hasText: "Klinikum Neustadt" }).click();
+  await expect(card.getByRole("heading", { level: 2 })).toHaveText("Klinikum Neustadt");
+  await expect(card.getByTestId("sx-papers")).toContainText("no paper whose author address names it was found");
+  // Words narrow the list and the map as they are typed, accents and other spellings included.
+  await page.getByTestId("sx-find").fill("hôpital");
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByTestId("si-map-point")).toHaveCount(1);
+  await expect(page.getByTestId("sx-narrow")).toContainText("1 of 4");
+  const some = await (await page.request.get((await page.getByTestId("sx-csv").getAttribute("href"))!)).text();
+  expect(some).toContain("(1 of 4 institutions)");
+  await page.getByTestId("sx-all").click();
+  await expect(rows).toHaveCount(4);
+  // The filter is the table's, and stays with the search.
+  await page.getByTestId("sx-filter").locator("summary").click();
+  await page.getByTestId("si-country").selectOption("France");
+  await page.getByTestId("si-refine-apply").click();
+  await page.waitForURL(/country=France/);
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByTestId("si-csv")).toContainText("1 institutions shown");
+  // Closing the details leaves the map; a refused shortlist says why.
+  await card.getByRole("button", { name: "Add to shortlist" }).click();
+  if (page.url().includes("shortlistError")) await expect(card).toContainText("Give the new shortlist a name.");
+  await page.goto(SEARCH);
+  await card.getByRole("button", { name: "Close" }).click();
+  await expect(card).toHaveCount(0);
+  // Nothing spills over at any width.
+  for (const width of [1024, 1120, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const url of [SEARCH, TABLE, "/sites"]) {
+      await page.goto(url);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${url} at ${width}`).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
+test("the table ordered by papers co-written; its CSV has the same numbers", async ({ page }) => {
+  await signIn(page);
+  await page.goto(`${TABLE}&sort=cowrote`);
+  const rows = page.getByTestId("si-row");
+  await expect(rows.first()).toContainText("Beispielstadt");
+  await expect(rows.nth(1)).toContainText("Exemple");
+  const csv = await (await page.request.get(`${SEARCH.replace("/sites", "/sites/export")}&sort=cowrote`)).text();
+  expect(csv).toContain("Papers co-written,of them on clinical trials,of them observational");
+  expect(csv).toMatch(/\nUniversitaetsklinikum Beispielstadt,.*,2024-09[^,]*,3,0,3,12,/);
 });
 
 test("Publications: papers that name the condition, the hospitals behind them, kept apart from trial sites", async ({ page }) => {

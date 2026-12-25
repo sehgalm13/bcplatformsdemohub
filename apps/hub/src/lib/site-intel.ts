@@ -7,8 +7,8 @@ import { withPapers, type PapersInfo } from "./openalex";
 import { withRor, type RorInfo } from "./ror";
 import { withWikidata, type WikidataInfo } from "./wikidata";
 import { loadSiteAliases, loadSiteTopics } from "@demo-hub/content";
-import { aggregateSites, aliasIndex, type AliasLookup, SiteQueryError, topicMatcher, type TopicDef, COUNTRY_GROUPS, fromCtgov, mergeStudies, REGISTRIES, type RegStudy, type Registry, type SiteQuery, type SiteResult } from "./site-intel-model";
-import { shared } from "./shared";
+import { aggregateSites, aliasIndex, type AliasLookup, SiteQueryError, topicMatcher, type TopicDef, COUNTRY_GROUPS, mergeStudies, REGISTRIES, type RegStudy, type Registry, type SiteQuery, type SiteResult } from "./site-intel-model";
+import { shared, trimCache } from "./shared";
 
 /** EU and EEA countries: the only ones CTIS covers. */
 const EEA = new Set(COUNTRY_GROUPS[0].countries);
@@ -65,7 +65,7 @@ export async function searchRegistries(q: SiteQuery, opts: { refresh?: boolean }
       message: `${c.failed} of ${n} CTIS trial records could not be read yet, so some counts are too low. ${c.readyIn ? `CTIS limits how fast it can be read; the rest are read in the background. Search again in about ${c.readyIn} minutes.` : "Search again in five minutes: only the missing ones are read then."}`,
     });
   }
-  const merged = mergeStudies((g?.studies ?? []).map(fromCtgov), c?.studies ?? [], i?.studies ?? [], d?.studies ?? []);
+  const merged = mergeStudies(g?.studies ?? [], c?.studies ?? [], i?.studies ?? [], d?.studies ?? []);
   return {
     studies: merged,
     ctgov: g,
@@ -125,20 +125,7 @@ export async function runSiteSearch(
   topic: { def: TopicDef; before: number } | null;
 }> {
   const toYear = new Date().getUTCFullYear();
-  const recentFrom = toYear - 4;
-  let topic: { def: TopicDef; before: number } | null = null;
-  let match: ((title: string) => string[]) | null = null;
-  if (q.topic) {
-    const def = siteTopicList().find((t) => t.id === q.topic);
-    if (!def) throw new SiteQueryError("Unknown topic.");
-    match = topicMatcher([def]);
-    topic = { def, before: 0 };
-  }
-  const all = await searchRegistries(q, opts);
-  // A topic keeps the studies whose title is about it; the registries' own results stay cached as they are.
-  const fetched = match ? { ...all, studies: all.studies.filter((st) => match(st.title).length > 0) } : all;
-  if (topic) topic.before = all.studies.length;
-  const { result: grouped, ror } = await withRor(aggregateSites(fetched.studies, q.countries, recentFrom, siteAliases()), recentFrom);
+  const { fetched, result: grouped, ror, recentFrom, topic } = await groupedSearch(q, opts);
   const [{ result: withP, papers }, { result: withW, wikidata }] = await Promise.all([withPapers(grouped, q.condition, recentFrom, toYear), withWikidata(grouped)]);
   // Both add to the same rows: take paper counts from one and Wikidata facts from the other.
   const facts = new Map(withW.sites.map((s) => [s.key, s.wikidata]));
@@ -147,18 +134,62 @@ export async function runSiteSearch(
 }
 
 /**
- * The search's rows as `runSiteSearch` groups them (same registries, topic, grouping and ROR merges, so the same row
- * keys and counts) without paper counts and Wikidata facts, which a study list does not need: opening a count's
- * studies then waits only for cached answers.
+ * The search's rows as `runSiteSearch` groups them (so the same row keys and counts) without paper counts and Wikidata
+ * facts, which a study list does not need: opening a count's studies then waits only for cached answers.
  */
 export async function runSiteStudies(q: SiteQuery): Promise<{ fetched: RegistriesFetch; result: SiteResult; recentFrom: number }> {
+  return groupedSearch(q);
+}
+
+interface Grouped {
+  fetched: RegistriesFetch;
+  result: SiteResult;
+  ror: RorInfo;
+  recentFrom: number;
+  topic: { def: TopicDef; before: number } | null;
+}
+const GROUPED_MS = 12 * 60 * 60 * 1000;
+/** A result that lacks a registry, a part of one or the hospital list is made again sooner. */
+const GROUPED_PART_MS = 5 * 60 * 1000;
+/** How much the stored results may weigh together (site and study records); the newest always stays. */
+const GROUPED_WEIGHT = 40_000;
+const groups = shared("site-intel.grouped", () => new Map<string, { until: number; weight: number; value: Promise<Grouped> }>());
+
+/**
+ * The studies of a search grouped into institutions, made once: the page, every count opened on it, the details beside the
+ * map and the CSVs all read the same result. Until 25 December 2026 each made it again, several at once after a search, which
+ * took up to 13 s a click and, for five countries with the United States, more memory than the server has. Read-only.
+ */
+function groupedSearch(q: SiteQuery, opts: { refresh?: boolean } = {}): Promise<Grouped> {
+  const key = JSON.stringify([q.condition.toLowerCase(), q.terms, [...q.countries].sort(), [...q.types].sort(), q.status, q.since, q.topic]);
+  const hit = groups.get(key);
+  if (hit && !opts.refresh && Date.now() < hit.until) return hit.value;
+  const value = group(q, opts);
+  if (process.env.CTGOV_FIXTURE) return value;
+  const mine = { until: Date.now() + GROUPED_MS, weight: 0, value };
+  groups.delete(key);
+  groups.set(key, mine);
+  value.then(
+    (v) => {
+      mine.weight = v.fetched.studies.length * 10 + v.result.sites.reduce((n, s) => n + 5 + s.studies.length, 0);
+      if (incompleteReads(v.fetched).length || !v.ror.list || v.ror.missing) mine.until = Date.now() + GROUPED_PART_MS;
+      trimCache(groups, (g) => g.weight, GROUPED_WEIGHT);
+    },
+    () => groups.get(key) === mine && groups.delete(key),
+  );
+  return value;
+}
+
+async function group(q: SiteQuery, opts: { refresh?: boolean }): Promise<Grouped> {
   const recentFrom = new Date().getUTCFullYear() - 4;
-  const match = q.topic ? topicMatcher(siteTopicList().filter((t) => t.id === q.topic)) : null;
-  if (q.topic && !siteTopicList().some((t) => t.id === q.topic)) throw new SiteQueryError("Unknown topic.");
-  const all = await searchRegistries(q, {});
+  const def = q.topic ? siteTopicList().find((t) => t.id === q.topic) : undefined;
+  if (q.topic && !def) throw new SiteQueryError("Unknown topic.");
+  const all = await searchRegistries(q, opts);
+  // A topic keeps the studies whose title is about it; the registries' own results stay cached as they are.
+  const match = def ? topicMatcher([def]) : null;
   const fetched = match ? { ...all, studies: all.studies.filter((st) => match(st.title).length > 0) } : all;
-  const { result } = await withRor(aggregateSites(fetched.studies, q.countries, recentFrom, siteAliases()), recentFrom);
-  return { fetched, result, recentFrom };
+  const { result, ror } = await withRor(aggregateSites(fetched.studies, q.countries, recentFrom, siteAliases()), recentFrom);
+  return { fetched, result, ror, recentFrom, topic: def ? { def, before: all.studies.length } : null };
 }
 
 /** Kept once per server (see shared.ts). */

@@ -67,7 +67,9 @@ export async function ErnMode({ sp }: { sp: Params }) {
             Hospital name or city <span className="muted small">(optional)</span>
             <input name="q" maxLength={120} defaultValue={q.text} placeholder="e.g. Charité" />
           </label>
-          <label className="si-check">
+        </div>
+        <div className="si-row">
+          <label className="chip">
             <input type="checkbox" name="full" value="1" defaultChecked={q.fullOnly} data-testid="ern-full" /> Full members only{" "}
             <span className="muted small">(not associated national centres or coordination hubs)</span>
           </label>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { STUDY_CAP } from "@/lib/ctgov";
 import { CTIS_CAP } from "@/lib/ctis";
 import { ISRCTN_CAP } from "@/lib/isrctn";
@@ -7,12 +7,12 @@ import { runSiteSearch, siteTopicGroups, sourceLines, type RegistriesFetch } fro
 import { PAPERS_TOP } from "@/lib/openalex";
 import type { RorInfo } from "@/lib/ror";
 import type { PapersInfo } from "@/lib/openalex";
-import { SiteMap } from "@/components/sites/SiteMap";
-import { siteMapPoints, strongestMark } from "@/lib/site-map-model";
+import { SiteAtlas } from "@/components/sites/SiteAtlas";
+import { atlasItems, strongestMark } from "@/lib/site-map-model";
 import { db } from "@/lib/db";
 import { addToShortlist } from "./shortlists/actions";
 import { RwdMode } from "./RwdMode";
-import { rwdCat, SiShell } from "./SiShell";
+import { ModeTabs, rwdCat, SiShell } from "./SiShell";
 import { loadPartnerIndex } from "@/lib/partner-network";
 import { onLists, siteMarks, type PartnerIndex } from "@/lib/partner-match-model";
 import { PartnerBadges } from "@/components/partners/PartnerBadges";
@@ -34,6 +34,7 @@ import {
   sponsorRows,
   linkedPapers,
   studyRows,
+  type Site,
   type SponsorRow,
   type StudyRow,
   siteTopicsByGroup,
@@ -64,7 +65,7 @@ import { StudyLinks } from "@/components/sites/StudyLinks";
 import { EpiMode } from "./EpiMode";
 import { StudiesMode } from "./StudiesMode";
 import { PublicationsLoading, PublicationsView } from "./PublicationsView";
-import { chosenNames, DATABASES, PUBLICATION_YEARS } from "@/lib/publications-model";
+import { chosenNames, DATABASES, papersBySite, PUBLICATION_YEARS, withTrialSites, type SitePapers } from "@/lib/publications-model";
 import { PublicationsError, runPublications, type Publications } from "@/lib/publications";
 
 export const dynamic = "force-dynamic";
@@ -76,6 +77,9 @@ const ALL_SOURCES = inWords([...REGISTRY_ORDER.map((x) => REGISTRIES[x].label), 
 
 /** Institutions on the map (in table order). */
 const MAP_TOP = 1000;
+/** The countries asked about most stand first; the others, by region, open under them. */
+const FIRST_COUNTRIES = ["Germany", "France", "Italy", "Spain", "United Kingdom", "Netherlands", "Switzerland"];
+const MORE_COUNTRIES = ALL_COUNTRIES.filter((c) => !FIRST_COUNTRIES.includes(c));
 /** Rows shown on the page; the CSV has every site. */
 const SHOWN = 150;
 const nf = (n: number) => n.toLocaleString("en-GB");
@@ -162,13 +166,10 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   const types = new Set(q?.types ?? []);
   const cond = q?.condition ?? (typeof sp.condition === "string" ? sp.condition : "");
 
-  return (
-    <SiShell sp={sp} mode="registries" title="Site Intelligence" intro={INTRO} testid="si-band">
-
-      <SearchBox open={!q || !!error} summary={searchSummary(cond, [...chosen])}>
-      <form className="si-form" method="get" action="/sites" data-testid="si-form" key={withParams(sp, {})}>
-        <div className="si-row">
-          <label>
+  const form = (
+      <form className="si-form sx-form" method="get" action="/sites" data-testid="si-form" key={withParams(sp, {})}>
+        <div className="sx-form-first">
+          <label className="sx-disease">
             Condition
             <input name="condition" required minLength={3} maxLength={120} defaultValue={cond} list="si-conditions" placeholder="e.g. non-small cell lung cancer" />
             <datalist id="si-conditions">
@@ -181,6 +182,45 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
             Other terms <span className="muted small">(optional)</span>
             <input name="terms" maxLength={120} defaultValue={q?.terms ?? ""} placeholder="e.g. EGFR, real-world, registry" />
           </label>
+        </div>
+        <fieldset className="si-countries" data-testid="si-countries" data-need="country">
+          <legend>
+            Countries <span className="muted small">({tickNote(chosen, ALL_COUNTRIES)})</span>
+          </legend>
+          <div className="chips">
+            {FIRST_COUNTRIES.map((c) => (
+              <CountryBox key={c} c={c} chosen={chosen} />
+            ))}
+          </div>
+          <details className="sx-countries-more" data-more="" open={MORE_COUNTRIES.some((c) => isTicked(chosen, c))}>
+            <summary data-testid="si-more-countries">{MORE_COUNTRIES.length} more countries</summary>
+            {COUNTRY_GROUPS.map((g) => (
+              <div key={g.label} className="si-country-group">
+                <p className="small strong">{g.label}</p>
+                <div className="chips">
+                  {g.countries
+                    .filter((c) => !FIRST_COUNTRIES.includes(c))
+                    .map((c) => (
+                      <CountryBox key={c} c={c} chosen={chosen} />
+                    ))}
+                </div>
+              </div>
+            ))}
+          </details>
+          <CountryPresets />
+        </fieldset>
+        <div className="sx-form-row">
+          <fieldset className="si-types" data-testid="si-types" data-need="study type">
+            <legend>
+              Study type <InfoTip text="Study type, study status, start year and topic narrow the registered studies. Papers are found for every type and can be narrowed in the Publications view." />
+            </legend>
+            <label className="chip">
+              <input type="checkbox" name="types" value="OBSERVATIONAL" defaultChecked={isTicked(types, "OBSERVATIONAL")} /> Observational
+            </label>
+            <label className="chip">
+              <input type="checkbox" name="types" value="INTERVENTIONAL" defaultChecked={isTicked(types, "INTERVENTIONAL")} /> Interventional
+            </label>
+          </fieldset>
           <label>
             Study status
             <select name="status" defaultValue={q?.status ?? "any"}>
@@ -192,110 +232,106 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
             </select>
           </label>
           <label>
-            Started in or after <span className="muted small">(year)</span>
-            <input name="since" type="number" min={1990} max={2100} defaultValue={q?.since ?? ""} placeholder="any" />
+            Started in or after
+            <input name="since" type="number" min={1990} max={2100} defaultValue={q?.since ?? ""} placeholder="any year" />
+          </label>
+          <label className="si-topic-pick">
+            <span>
+              Topic <span className="muted small">(optional)</span>
+              <InfoTip text="Keeps only studies with the topic in their title. Topics and their keywords are in content/sites/topics.yaml." />
+            </span>
+            <select name="topic" defaultValue={q?.topic ?? (typeof sp.topic === "string" ? sp.topic : "")} data-testid="si-topic">
+              <option value="">Any topic</option>
+              {topicGroups.map((g) => (
+                <optgroup key={g.label} label={g.label}>
+                  {g.topics.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
           </label>
         </div>
-        <label className="si-topic-pick">
-          Topic <span className="muted small">(optional)</span>
-          <InfoTip text="Keeps only studies with the topic in their title. Topics and their keywords are in content/sites/topics.yaml." />
-          <select name="topic" defaultValue={q?.topic ?? (typeof sp.topic === "string" ? sp.topic : "")} data-testid="si-topic">
-            <option value="">Any topic</option>
-            {topicGroups.map((g) => (
-              <optgroup key={g.label} label={g.label}>
-                {g.topics.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </label>
-        <fieldset className="si-types" data-testid="si-types" data-need="study type">
-          <legend>
-            Study type <InfoTip text="Study type, study status, start year and topic narrow the registered studies. Papers are found for every type and can be narrowed in the Publications view." />
-          </legend>
-          <label className="chip">
-            <input type="checkbox" name="types" value="OBSERVATIONAL" defaultChecked={isTicked(types, "OBSERVATIONAL")} /> Observational
-          </label>
-          <label className="chip">
-            <input type="checkbox" name="types" value="INTERVENTIONAL" defaultChecked={isTicked(types, "INTERVENTIONAL")} /> Interventional
-          </label>
-        </fieldset>
-        <fieldset className="si-countries" data-testid="si-countries" data-need="country">
-          <legend>
-            Countries <span className="muted small">({tickNote(chosen, ALL_COUNTRIES)})</span>
-          </legend>
-        <CountryPresets />
-          {COUNTRY_GROUPS.map((g) => (
-            <div key={g.label} className="si-country-group">
-              <p className="small strong">{g.label}</p>
-              <div className="chips">
-                {g.countries.map((c) => (
-                  <label key={c} className="chip">
-                    <input type="checkbox" name="countries" value={c} defaultChecked={isTicked(chosen, c)} /> {c}
-                  </label>
-                ))}
-              </div>
-            </div>
-          ))}
-        </fieldset>
         <div className="si-actions">
           {TABLE_KEYS.filter((k) => k !== "find" && k !== "country" && typeof sp[k] === "string" && sp[k]).map((k) => (
             <input key={k} type="hidden" name={k} value={sp[k] as string} />
           ))}
           <SubmitButton label="Find sites" hint={"Searching; large searches can take up to a minute."} />
-          <InfoTip text="Results are kept for 12 hours; Read again now, on the results, reads the registries afresh." />
-          <span className="small muted" data-testid="si-what">
+          <p className="small muted" data-testid="si-what">
             Searches {ALL_SOURCES}.
-          </span>
+          </p>
+          <InfoTip text="Results are kept for 12 hours; Read again now, on the results, reads the registries afresh." />
         </div>
       </form>
-      </SearchBox>
+  );
 
-      {error && (
-        <p className="card issue-error" role="alert" data-testid="si-error">
-          {error}
-        </p>
-      )}
-
-      {q && fetched && result && ror && papers && (
-        <Results
-          q={q}
-          sp={sp}
-          sort={sort}
-          fetched={fetched}
-          r={result}
-          ror={ror}
-          papers={papers}
-          recentFrom={recentFrom}
-          shortlists={shortlists}
-          onShortlists={onShortlists}
-          topic={topic}
-          topicGroups={topicGroups}
-          partnerIdx={partnerIdx}
-        />
-      )}
-
-      {!q && !error && (
-        <details className="card si-fold" data-testid="si-howto">
-          <summary>How to use it</summary>
-          <ol>
-            <li>Enter the condition of the RWE study and tick the countries in scope.</li>
-            <li>Narrow by study type, status or start year if needed (observational studies show RWE experience).</li>
-            <li>Read the ranked institutions, open their studies in the registry, and download the CSV for the team.</li>
-          </ol>
-          <Limits />
-        </details>
-      )}
-    </SiShell>
+  if (!(q && fetched && result && ror && papers))
+    return (
+      <SiShell sp={sp} mode="registries" start>
+        <section className="sx-panel sx-start">
+          <h1>Which hospitals have studied this disease?</h1>
+          {error && (
+            <p className="issue-error" role="alert" data-testid="si-error">
+              {error}
+            </p>
+          )}
+          {form}
+          <div className="sx-start-foot small" data-testid="si-band">
+            {INTRO}
+            <details className="si-fold" data-testid="si-howto">
+              <summary>How to use it</summary>
+              <ol>
+                <li>Enter the condition of the RWE study and tick the countries in scope.</li>
+                <li>Narrow by study type, status or start year if needed (observational studies show RWE experience).</li>
+                <li>Read the ranked institutions, open their studies in the registry, and download the CSV for the team.</li>
+              </ol>
+              <Limits />
+            </details>
+          </div>
+        </section>
+      </SiShell>
+    );
+  return (
+    <Results
+      q={q}
+      sp={sp}
+      form={form}
+      sort={sort}
+      fetched={fetched}
+      r={result}
+      ror={ror}
+      papers={papers}
+      recentFrom={recentFrom}
+      shortlists={shortlists}
+      onShortlists={onShortlists}
+      topic={topic}
+      topicGroups={topicGroups}
+      partnerIdx={partnerIdx}
+    />
   );
 }
 
-function Results({
+/** The address without one of its parts. */
+const without = (query: string, name: string) => {
+  const p = new URLSearchParams(query);
+  p.delete(name);
+  return p.toString();
+};
+
+function CountryBox({ c, chosen }: { c: string; chosen: Set<string> }) {
+  return (
+    <label className="chip">
+      <input type="checkbox" name="countries" value={c} defaultChecked={isTicked(chosen, c)} /> {c}
+    </label>
+  );
+}
+
+async function Results({
   q,
   sp,
+  form,
   sort,
   fetched,
   r,
@@ -310,6 +346,8 @@ function Results({
 }: {
   q: SiteQuery;
   sp: Params;
+  /** The search form, filled with this search. */
+  form: ReactNode;
   sort: SiteSort;
   fetched: RegistriesFetch;
   r: SiteResult;
@@ -322,7 +360,16 @@ function Results({
   topicGroups: { label: string; topics: TopicDef[] }[];
   partnerIdx: PartnerIndex | null;
 }) {
-  const sorted = sortSites(r.sites, sort);
+  // The publication databases run with every search; the page does not wait for them (they stream in when read).
+  const papersRead: Promise<Publications | string> = runPublications(q, chosenNames(sp.names)).catch((e: unknown) => {
+    if (!(e instanceof PublicationsError)) console.error("site publications", e);
+    return e instanceof Error ? e.message : String(e);
+  });
+  const sitePapers = papersRead.then((p) => siteCounts(p, r.sites));
+  // Ordered by its papers the list has to wait for them; a partial read gives no ranking.
+  const cowrote = sort === "cowrote" ? await sitePapers : null;
+  const byStudies = sortSites(r.sites, sort);
+  const sorted = cowrote?.by && !cowrote.partial ? byStudies.sort((a, b) => (cowrote.by!.get(b.key)?.n ?? 0) - (cowrote.by!.get(a.key)?.n ?? 0)) : byStudies;
   // BC Platforms' partner lists (Data partners page): internal marks, matched by name and country (and town for members).
   const marks = new Map(sorted.map((s) => [s.key, siteMarks(partnerIdx, s)]));
   const listed = sorted.filter((s) => onLists(marks.get(s.key)!)).length;
@@ -330,10 +377,12 @@ function Results({
   const onlyPartners = sp.partners === "1" && !!partnerIdx;
   const tf = parseSiteTableFilter(sp);
   const filtering = tableFilterActive(tf) || onlyPartners;
-  const sites = filterSites(onlyPartners ? sorted.filter((s) => marks.get(s.key)!.length > 0) : sorted, tf);
+  const view = sp.view === "table" || sp.view === "sponsors" || sp.view === "studies" || sp.view === "publications" ? sp.view : "map";
+  // On the map the words to find narrow the list as they are typed; everywhere else the page does it.
+  const sites = filterSites(onlyPartners ? sorted.filter((s) => marks.get(s.key)!.length > 0) : sorted, view === "map" ? { ...tf, find: "" } : tf);
   const pg = pageOf(sites.length, Number(typeof sp.page === "string" ? sp.page : 1), PAGE);
-  const view = sp.view === "sponsors" || sp.view === "studies" || sp.view === "publications" ? sp.view : "institutions";
-  const studyList = studyRows(fetched.studies, q.countries);
+  // One row per study and per sponsor, only for the views that show them.
+  const studyList = view === "studies" || view === "sponsors" ? studyRows(fetched.studies, q.countries) : [];
   const withPaper = studyList.filter((s) => linkedPapers(s) > 0);
   const sponsorList = sponsorRows(studyList, r.sites);
   const topics = topicGroups.flatMap((g) => g.topics);
@@ -352,66 +401,75 @@ function Results({
     fetched.drks && `${nf(fetched.drks.studies.length)} DRKS`,
   ].filter(Boolean);
   const href = (change: Params) => `/sites?${withParams(sp, { page: undefined, ...change })}`;
-  // The publication databases run with every search; the page does not wait for them (they stream in when read).
-  const papersRead: Promise<Publications | string> = runPublications(q, chosenNames(sp.names)).catch((e: unknown) => {
-    if (!(e instanceof PublicationsError)) console.error("site publications", e);
-    return e instanceof Error ? e.message : String(e);
-  });
-  return (
+  const where = placesOf(r, q);
+  const filters = [tf.country, tf.recruiting, tf.design, onlyPartners].filter(Boolean).length;
+  const topStudies = Math.max(1, ...r.sites.map((s) => s.studies.length));
+
+  const search = (
+    <SearchBox
+      open={false}
+      summary={
+        view === "map" ? (
+          <>
+            <h1>{q.condition.charAt(0).toUpperCase() + q.condition.slice(1)}</h1>
+            <small>{searchSummary("", q.countries).replace("Any condition · ", "").replace(/^all countries$/, "All countries")}</small>
+          </>
+        ) : (
+          searchSummary(q.condition, q.countries)
+        )
+      }
+      testid="si-searchbox"
+    >
+      {form}
+    </SearchBox>
+  );
+  const views = (
+      <nav className="sx-views no-print" aria-label="Views" data-testid="si-views">
+        {(
+          [
+            ["map", "Map"],
+            ["table", "Table"],
+            ["studies", "Studies"],
+            ["publications", "Publications"],
+            ["sponsors", "Sponsors"],
+          ] as const
+        ).map(([v, label]) => (
+          <Link key={v} href={href({ view: v === "map" ? undefined : v })} aria-current={view === v ? "page" : undefined} prefetch={false}>
+            {label}
+          </Link>
+        ))}
+      </nav>
+  );
+  const numbers = (
     <>
-      <section className="card" data-testid="si-summary" aria-labelledby="si-sum-h">
-        <div className="chart-head">
-          <h2 id="si-sum-h">Candidate sites for {q.condition}</h2>
-          <span className="si-source">Real data</span>
-        </div>
-        <Searched fetched={fetched} papers={papersRead} />
+      {nf(sorted.filter((s) => s.recruitingHere > 0).length)} recruiting now
+      {partnerIdx && (
+        <span data-testid="si-partner-kpi">
+          , {nf(listed)} on our partner lists
+          {hinted > 0 && <> (and {nf(hinted)} with a network&apos;s name in theirs, a hint)</>}
+        </span>
+      )}
+      . From{" "}
+      <Link href={href({ view: "studies", page: undefined })} title="Open the studies, one row each with links to their registries">
+        <span data-testid="si-studies">{nf(fetched.studies.length)}</span> registered {fetched.studies.length === 1 ? "study" : "studies"}
+      </Link>{" "}
+      and{" "}
+      <span data-testid="si-papers-kpi">
+        <Suspense fallback={<span role="status">papers that are still being read…</span>}>
+          <PapersLink read={papersRead} href={href({ view: "publications", page: undefined })} />
+        </Suspense>
+      </span>
+      .
+    </>
+  );
+  const notes = (
+    <>
+      <Searched fetched={fetched} papers={papersRead} />
         {fetched.notes.map((n) => (
           <p key={n.registry + n.kind} className={`small ${n.kind === "error" ? "issue-error" : "issue-warning"}`} data-testid={`si-note-${n.registry}`}>
-            {n.kind === "error" ? `${REGISTRIES[n.registry].label} could not be searched: ${n.message} The results below are from the other registries.` : n.message}
+            {n.kind === "error" ? `${REGISTRIES[n.registry].label} could not be searched: ${n.message} The results are from the other registries.` : n.message}
           </p>
         ))}
-        <dl className="si-kpis">
-          <div>
-            <dt data-testid="si-studies">
-              <Link href={href({ view: "studies", page: undefined })} title="Open the studies, one row each with links to their registries">
-                {nf(fetched.studies.length)}
-              </Link>
-            </dt>
-            <dd>
-              registered studies
-            </dd>
-          </div>
-          <Suspense
-            fallback={
-              <div data-testid="si-papers-kpi" role="status">
-                <dt className="muted">…</dt>
-                <dd>reading the papers</dd>
-              </div>
-            }
-          >
-            <PapersTile read={papersRead} href={href({ view: "publications", page: undefined })} />
-          </Suspense>
-          <div>
-            <dt data-testid="si-sites">{nf(r.sites.length)}</dt>
-            <dd>
-              named institutions
-              <span className="muted si-kpi-sub">in {nf(r.byCountry.length)} {r.byCountry.length === 1 ? "country" : "countries"}</span>
-            </dd>
-          </div>
-          <div>
-            <dt>{nf(sorted.filter((s) => s.recruitingHere > 0).length)}</dt>
-            <dd>recruiting now</dd>
-          </div>
-          {partnerIdx && (
-            <div data-testid="si-partner-kpi">
-              <dt>{nf(listed)}</dt>
-              <dd>
-                on our partner lists
-                {hinted > 0 && <span className="muted si-kpi-sub">and {nf(hinted)} with a network&apos;s name in theirs (a hint)</span>}
-              </dd>
-            </div>
-          )}
-        </dl>
         {fetched.ctgov?.capped && (
           <p className="issue-warning small" data-testid="si-capped">
             ClinicalTrials.gov: only the first {nf(STUDY_CAP)} of {nf(fetched.ctgov.total)} studies were read. Narrow the search (countries, study type, status or start
@@ -439,7 +497,7 @@ function Results({
         )}
         <div className="si-toolbar">
           {view !== "publications" && (
-            <a className="btn secondary" href={`/sites/export?${query}`} data-testid="si-csv">
+            <a className="btn secondary" href={`/sites/export?${view === "map" ? without(query, "find") : query}`} data-testid="si-csv">
               Download CSV (
               {view === "sponsors"
                 ? `${nf(sponsorList.length)} sponsors`
@@ -447,7 +505,7 @@ function Results({
                   ? sp.papers === "1"
                     ? `${nf(withPaper.length)} studies shown`
                     : `${nf(studyList.length)} studies`
-                  : `${nf(filtering ? sites.length : r.sites.length)} ${filtering ? "institutions shown" : "institutions"}`}
+                  : `${nf(sites.length)} ${sites.length < r.sites.length ? "institutions shown" : "institutions"}`}
               )
             </a>
           )}
@@ -455,7 +513,153 @@ function Results({
             Read again now
           </Link>
         </div>
-        <details className="si-about" data-testid="si-about">
+    </>
+  );
+  const refine = (
+        <form method="get" action="/sites" className="si-refine" data-testid="si-refine" key={query /* re-drawn on every change, so a link's filter shows in the fields */}>
+          {Object.entries(sp).flatMap(([k, v]) =>
+            ([...TABLE_KEYS, "page", "refresh", "shortlistError"].includes(k) && k !== "view") || v === undefined
+              ? []
+              : (Array.isArray(v) ? v : [v]).map((x, i) => <input key={`${k}${i}`} type="hidden" name={k} value={x} />),
+          )}
+          {view === "table" && (
+          <label className="si-refine-find">
+            Find
+            <input name="find" type="search" maxLength={80} defaultValue={tf.find} placeholder="hospital name or city" data-testid="si-find" />
+          </label>
+          )}
+          {countryOptions.length > 1 && (
+            <label>
+              Country
+              <select name="country" defaultValue={tf.country} data-testid="si-country">
+                <option value="">All {countryOptions.length} countries</option>
+                {countryOptions.map((c) => (
+                  <option key={c.country} value={c.country} disabled={c.sites === 0}>
+                    {c.country} ({nf(c.sites)} {c.sites === 1 ? "institution" : "institutions"}, {nf(c.studies)} {c.studies === 1 ? "study" : "studies"})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label>
+            Sort by
+            <select name="sort" defaultValue={sort}>
+              {Object.entries(SORTS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label title="Studies whose type the registry does not give are not counted.">
+            Study design
+            <select name="design" defaultValue={tf.design} data-testid="si-design">
+              <option value="">Any design</option>
+              {Object.entries(STUDY_DESIGNS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="si-refine-checks">
+            <label className="chip">
+              <input type="checkbox" name="recruiting" value="1" defaultChecked={tf.recruiting} data-testid="si-only-recruiting" /> Only recruiting now
+            </label>
+            {partnerIdx && (
+              <label className="chip">
+                <input type="checkbox" name="partners" value="1" defaultChecked={onlyPartners} data-testid="si-only-partners" /> Only our partners ({nf(listed + hinted)})
+              </label>
+            )}
+          </div>
+          <button type="submit" className="secondary" data-testid="si-refine-apply">
+            Apply
+          </button>
+          {filtering && (
+            <Link href={href({ find: undefined, country: undefined, recruiting: undefined, design: undefined, partners: undefined })} prefetch={false} data-testid="si-refine-clear">
+              Clear
+            </Link>
+          )}
+        </form>
+  );
+  const none = (
+          <p data-testid="si-none">
+            {filtering
+              ? onlyPartners && !tableFilterActive(tf)
+                ? "None of these institutions is on our partner lists."
+                : "No institution passes these filters. Clear them to see all."
+              : "No named institution in the selected countries for this search."}
+          </p>
+  );
+  const noPartners = !partnerIdx && (
+          <p className="small muted" data-testid="si-partner-none">
+            No partner lists are uploaded, so no institution is marked as our partner (<Link href="/partners">Data partners</Link>).
+          </p>
+  );
+  // What explains the results, under every view.
+  const below = (
+    <>
+      {r.unnamed.length > 0 && (
+        <section className="card" aria-labelledby="si-unnamed-h">
+          <details data-testid="si-unnamed">
+            <summary>
+              <h2 id="si-unnamed-h" className="si-inline-h">
+                Sites without an institution name ({nf(r.unnamedRecords)} records)
+              </h2>
+            </summary>
+            <p className="chart-sub">
+              Some sponsors register sites as &quot;Research Site&quot;, &quot;Investigative Site&quot; or a site number, or leave the name empty. They are grouped here by
+              country, city and lead sponsor; the study pages or the sponsor may say which institution it is.
+            </p>
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Country</th>
+                    <th scope="col">City</th>
+                    <th scope="col">Lead sponsor</th>
+                    <th scope="col">Records</th>
+                    <th scope="col">Studies</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {r.unnamed.slice(0, SHOWN).map((u) => (
+                    <tr key={`${u.country}|${u.city}|${u.sponsor}`}>
+                      <td>{u.country}</td>
+                      <td>{u.city || "–"}</td>
+                      <td>{u.sponsor}</td>
+                      <td>{u.records}</td>
+                      <td className="small">
+                        {u.studies.slice(0, 6).map((id, k) => (
+                          <span key={id}>
+                            {k > 0 && " "}
+                            <a href={studyRefLinks(id)[0].href} target="_blank" rel="noreferrer">
+                              {id}
+                            </a>
+                          </span>
+                        ))}
+                        {u.studies.length > 6 && (
+                          <>
+                            {" "}and{" "}
+                            <StudyCount
+                              n={u.studies.length - 6}
+                              heading={`${u.sponsor}, ${u.city || u.country}: ${nf(u.studies.length - 6)} more`}
+                              refs={u.studies.slice(6).map((id) => ({ key: id, links: studyRefLinks(id) }))}
+                            />{" "}
+                            more
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+      )}
+      <section className="card sx-about">
+        <details className="si-fold" data-testid="si-about">
           <summary>How these results were built</summary>
           <p className="small" data-testid="si-registry-counts">
             <strong>Registered studies per registry:</strong> {registryCounts.join(" · ")}; {nf(fetched.inSeveral)} in more than one, each counted once.
@@ -545,132 +749,115 @@ function Results({
               ))}
           </p>
         </details>
+        <details className="si-fold" data-testid="si-limits">
+          <summary>Read before using the list</summary>
+          <Limits />
+        </details>
+        <Attribution fetched={fetched} />
+      </section>
+    </>
+  );
+
+  if (view === "map") {
+    const m = atlasItems(sites, MAP_TOP, (s) => strongestMark(marks.get(s.key) ?? []));
+    const inMap = sites.slice(0, MAP_TOP);
+    return (
+      <SiShell
+        sp={sp}
+        mode="registries"
+        work={
+          <SiteAtlas
+            key={query}
+            head={
+              <div className="sx-head" data-testid="si-summary">
+                {search}
+                <p>
+                  <strong>
+                    <span data-testid="si-sites">{nf(r.sites.length)}</span> {r.sites.length === 1 ? "named institution" : "named institutions"}
+                  </strong>{" "}
+                  in {where}, {numbers} <span className="si-source">Real data</span>
+                </p>
+                {views}
+              </div>
+            }
+            notes={
+              <div className="sx-notes small">
+                {notes}
+                {sites.length > MAP_TOP && <p>The list and the map show the first {nf(MAP_TOP)} of {nf(sites.length)} institutions; the table and the CSV have all.</p>}
+                {noPartners}
+              </div>
+            }
+            modes={<ModeTabs mode="registries" />}
+            filter={
+              <details className="sx-filter" data-testid="sx-filter">
+                <summary>{filters > 0 ? `Filter (${filters})` : "Filter"}</summary>
+                {refine}
+              </details>
+            }
+            empty={none}
+            total={sites.length}
+            items={m.items}
+            withoutPlace={m.withoutPlace}
+            query={without(query, "find")}
+            condition={q.condition}
+            years={[papers.from, papers.to]}
+            marks={Object.fromEntries(inMap.flatMap((s) => (marks.get(s.key)?.length ? [[s.key, marks.get(s.key)!]] : [])))}
+            partnersKnown={!!partnerIdx}
+            shortlists={shortlists}
+            onShortlists={Object.fromEntries(onShortlists)}
+            initialFind={tf.find}
+            shortlistError={typeof sp.shortlistError === "string" ? sp.shortlistError : undefined}
+          />
+        }
+      >
+        <div className="sx-band" data-testid="si-band">
+          {INTRO}
+        </div>
+        {below}
+      </SiShell>
+    );
+  }
+
+  return (
+    <SiShell sp={sp} mode="registries">
+      <section className="sx-panel sx-dochead" data-testid="si-summary" aria-labelledby="si-sum-h">
+        <h1 id="si-sum-h">
+          <span data-testid="si-sites">{nf(r.sites.length)}</span> {r.sites.length === 1 ? "named institution" : "named institutions"} in {where} {r.sites.length === 1 ? "has" : "have"} studied {q.condition}
+        </h1>
+        <p className="sx-lead">
+          {numbers} <span className="si-source">Real data</span>
+        </p>
+        {search}
+        <div className="sx-notes small">
+          {notes}
+          <div data-testid="si-band">{INTRO}</div>
+        </div>
+        {views}
       </section>
 
-      <nav className="si-views no-print" aria-label="Views" data-testid="si-views">
-        {(
-          [
-            ["institutions", "Institutions"],
-            ["studies", "Studies"],
-            ["publications", "Publications"],
-            ["sponsors", "Sponsors"],
-          ] as const
-        ).map(([v, label]) => (
-          <Link key={v} href={href({ view: v === "institutions" ? undefined : v })} aria-current={view === v ? "page" : undefined} prefetch={false}>
-            {label}
-          </Link>
-        ))}
-      </nav>
-
-      {view === "institutions" && (
-        <>
-      {sites.length > 0 && (
-        <section className="card" aria-labelledby="si-map-h">
-          <details open data-testid="si-map-section">
-            <summary>
-              <h2 id="si-map-h" className="si-inline-h">
-                {sites.length > MAP_TOP ? `Map of the first ${nf(MAP_TOP)} institutions` : "Map of the institutions"}{filtering ? " shown" : ""}
-              </h2>
-            </summary>
-            {(() => {
-              const m = siteMapPoints(sites, MAP_TOP, (s) => strongestMark(marks.get(s.key) ?? []));
-              return (
-                <SiteMap
-                  points={m.points}
-                  withoutPlace={m.withoutPlace}
-                  findHref={`/sites?${withParams(sp, { find: undefined, page: undefined })}&find=`}
-                  studiesSrc={`/sites/studies?${query}`}
-                  partnersKnown={!!partnerIdx}
-                />
-              );
-            })()}
-          </details>
-        </section>
-      )}
-
-      <section className="card" aria-labelledby="si-sites-h">
-        <div className="chart-head">
-          <h2 id="si-sites-h">
-            Institutions
-            {filtering && <span className="muted si-h-count"> {nf(sites.length)} of {nf(r.sites.length)}</span>}
-          </h2>
-        </div>
-        <form method="get" action="/sites" className="si-refine" data-testid="si-refine" key={query /* re-drawn on every change, so a link's filter shows in the fields */}>
-          {Object.entries(sp).flatMap(([k, v]) =>
-            [...TABLE_KEYS, "page", "refresh", "shortlistError"].includes(k) || v === undefined
-              ? []
-              : (Array.isArray(v) ? v : [v]).map((x, i) => <input key={`${k}${i}`} type="hidden" name={k} value={x} />),
-          )}
-          <label className="si-refine-find">
-            Find
-            <input name="find" type="search" maxLength={80} defaultValue={tf.find} placeholder="hospital name or city" data-testid="si-find" />
-          </label>
-          {countryOptions.length > 1 && (
-            <label>
-              Country
-              <select name="country" defaultValue={tf.country} data-testid="si-country">
-                <option value="">All {countryOptions.length} countries</option>
-                {countryOptions.map((c) => (
-                  <option key={c.country} value={c.country} disabled={c.sites === 0}>
-                    {c.country} ({nf(c.sites)} {c.sites === 1 ? "institution" : "institutions"}, {nf(c.studies)} {c.studies === 1 ? "study" : "studies"})
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <label>
-            Sort by
-            <select name="sort" defaultValue={sort}>
-              {Object.entries(SORTS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label title="Studies whose type the registry does not give are not counted.">
-            Study design
-            <select name="design" defaultValue={tf.design} data-testid="si-design">
-              <option value="">Any design</option>
-              {Object.entries(STUDY_DESIGNS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="si-refine-checks">
-            <label className="chip">
-              <input type="checkbox" name="recruiting" value="1" defaultChecked={tf.recruiting} data-testid="si-only-recruiting" /> Only recruiting now
-            </label>
-            {partnerIdx && (
-              <label className="chip">
-                <input type="checkbox" name="partners" value="1" defaultChecked={onlyPartners} data-testid="si-only-partners" /> Only our partners ({nf(listed + hinted)})
-              </label>
-            )}
+      {view === "table" && (
+      <section className="card bt-card" aria-labelledby="si-sites-h">
+        <div className="bt-head">
+          <div>
+            <h2 id="si-sites-h">
+              Trials on the left, papers on the right
+              {filtering && <span className="muted si-h-count"> {nf(sites.length)} of {nf(r.sites.length)} institutions</span>}
+            </h2>
+            <p>A registry lists the hospital as a trial site, or someone there co-wrote a paper. A paper does not show that patients were recruited there, so the two are never added up. Each side has its own scale.</p>
           </div>
-          <button type="submit" className="secondary" data-testid="si-refine-apply">
-            Apply
-          </button>
-          {filtering && (
-            <Link href={href({ find: undefined, country: undefined, recruiting: undefined, design: undefined, partners: undefined })} prefetch={false} data-testid="si-refine-clear">
-              Clear
-            </Link>
-          )}
-        </form>
-        {!partnerIdx && (
-          <p className="small muted" data-testid="si-partner-none">
-            No partner lists are uploaded, so no institution is marked as our partner (<Link href="/partners">Data partners</Link>).
+        </div>
+        {refine}
+        {noPartners}
+        {sort === "cowrote" && cowrote && (cowrote.partial || !cowrote.by) && (
+          <p className="small issue-warning" data-testid="si-cowrote-note">
+            {cowrote.by ? "Not every paper found was read, so the institutions are not ranked by papers." : "The papers could not be read, so the institutions are not ranked by papers."} They are in order of their studies.
           </p>
         )}
+        <Suspense fallback={null}>
+          <PapersNote read={sitePapers} />
+        </Suspense>
         {sites.length === 0 ? (
-          <p data-testid="si-none">
-            {filtering
-              ? onlyPartners && !tableFilterActive(tf)
-                ? "None of these institutions is on our partner lists."
-                : "No institution passes these filters. Clear them to see all."
-              : "No named institution in the selected countries for this search."}
-          </p>
+          none
         ) : (
           <form action={addToShortlist} data-testid="si-shortlist-form">
             <input type="hidden" name="search" value={withParams(sp, { page: undefined, shortlistError: undefined })} />
@@ -691,21 +878,22 @@ function Results({
               <TickCount name="site" />
               {typeof sp.shortlistError === "string" && <span className="issue-error small">{sp.shortlistError}</span>}
             </div>
-          <div className="table-scroll">
-            <table className="si-table" data-testid="si-table">
+          <div className="table-scroll bt-scroll">
+            <table className="bt" data-testid="si-table">
               <thead>
                 <tr>
                   <th scope="col">
                     <TickAll name="site" label="Tick every institution on this page" />
                   </th>
-                  <th scope="col">#</th>
-                  <th scope="col">Institution</th>
-                  <th scope="col">Studies</th>
-                  <th scope="col">Observational</th>
-                  <th scope="col">Recruiting now</th>
-                  <th scope="col">Recent</th>
-                  <th scope="col">Latest start</th>
-                  <th scope="col">Real-world papers</th>
+                  <th scope="col" className="bt-left">
+                    <span className="bt-key bt-key-all">Studies</span> <span className="bt-key bt-key-rec">recruiting now</span>
+                  </th>
+                  <th scope="col" className="bt-name">
+                    Institution
+                  </th>
+                  <th scope="col">
+                    <span className="bt-key bt-key-trial">Papers on clinical trials</span> <span className="bt-key bt-key-other">other study papers</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -715,13 +903,49 @@ function Results({
                     s.wikidata && s.wikidata.types.length > 0 ? s.wikidata.types.slice(0, 2).join(", ") : "",
                     s.wikidata?.beds ? `${nf(s.wikidata.beds.n)} beds (${s.wikidata.beds.year ?? "year not given"})` : "",
                   ].filter(Boolean);
+                  const all = s.studies.length;
+                  const count = (w: "all" | "observational" | "recruiting" | "recent", n: number) => (
+                    <StudyCount
+                      n={n}
+                      heading={`${s.name}: ${nf(n)} ${n === 1 ? STUDY_WHICH[w].replace("studies", "study") : STUDY_WHICH[w]}`}
+                      src={`/sites/studies?${query}&site=${encodeURIComponent(s.key)}&which=${w}`}
+                      testId={`si-count-${w}`}
+                    />
+                  );
                   return (
                   <tr key={s.key} data-testid="si-row">
-                    <td>
+                    <td className="bt-tick">
                       <input type="checkbox" name="site" value={shortlistKey(s)} aria-label={`Pick ${s.name}`} />
+                      <span className="muted">{pg.from + i + 1}</span>
                     </td>
-                    <td className="muted">{pg.from + i + 1}</td>
-                    <td className="si-name">
+                    <td className="bt-side bt-left">
+                      <div className="bt-main">
+                        <span className="bt-n">{count("all", all)}</span>
+                        <span className="bt-bar" style={{ width: `${(all / topStudies) * 78}%` }}>
+                          <i style={{ flex: all - s.recruitingHere }} />
+                          <b style={{ flex: s.recruitingHere }} />
+                        </span>
+                      </div>
+                      <dl className="bt-sub">
+                        <div>
+                          <dt>Recruiting now</dt>
+                          <dd>{count("recruiting", s.recruitingHere)}</dd>
+                        </div>
+                        <div>
+                          <dt>Observational</dt>
+                          <dd>{count("observational", s.observational)}</dd>
+                        </div>
+                        <div>
+                          <dt>Recent</dt>
+                          <dd>{count("recent", s.recentStarts)}</dd>
+                        </div>
+                        <div>
+                          <dt>Latest start</dt>
+                          <dd className="si-nowrap">{s.latestStart.slice(0, 7) || "–"}</dd>
+                        </div>
+                      </dl>
+                    </td>
+                    <th scope="row" className="si-name bt-name">
                       <details>
                         <summary>
                           <span className="si-inst">{s.name}</span>
@@ -798,29 +1022,25 @@ function Results({
                           {s.variants.length > 0 && <p className="small muted">Also registered as: {s.variants.join("; ")}</p>}
                         </div>
                       </details>
-                    </td>
-                    {(["all", "observational", "recruiting", "recent"] as const).map((w) => {
-                      const n = w === "all" ? s.studies.length : w === "observational" ? s.observational : w === "recruiting" ? s.recruitingHere : s.recentStarts;
-                      return (
-                        <td key={w} className={w === "all" ? "strong" : undefined}>
-                          <StudyCount
-                            n={n}
-                            heading={`${s.name}: ${nf(n)} ${n === 1 ? STUDY_WHICH[w].replace("studies", "study") : STUDY_WHICH[w]}`}
-                            src={`/sites/studies?${query}&site=${encodeURIComponent(s.key)}&which=${w}`}
-                            testId={`si-count-${w}`}
-                          />
-                        </td>
-                      );
-                    })}
-                    <td className="si-nowrap">{s.latestStart.slice(0, 7) || "–"}</td>
-                    <td data-testid="si-papers">
-                      {s.papers != null && s.openalexId ? (
-                        <a href={openalexWorksUrl(q.condition, papers.from, papers.to, s.openalexId)} target="_blank" rel="noreferrer" title="Open these papers in OpenAlex">
-                          {s.papers}
-                        </a>
-                      ) : (
-                        <span className="muted">–</span>
-                      )}
+                    </th>
+                    <td className="bt-side bt-right">
+                      <Suspense fallback={<div className="bt-main small muted">reading the papers…</div>}>
+                        <PapersSide read={sitePapers} site={s} query={query} />
+                      </Suspense>
+                      <dl className="bt-sub">
+                        <div>
+                          <dt>Real-world papers</dt>
+                          <dd data-testid="si-papers">
+                            {s.papers != null && s.openalexId ? (
+                              <a href={openalexWorksUrl(q.condition, papers.from, papers.to, s.openalexId)} target="_blank" rel="noreferrer" title="Open these papers in OpenAlex">
+                                {s.papers}
+                              </a>
+                            ) : (
+                              <span className="muted">–</span>
+                            )}
+                          </dd>
+                        </div>
+                      </dl>
                     </td>
                   </tr>
                   );
@@ -849,67 +1069,6 @@ function Results({
           </nav>
         )}
       </section>
-      {r.unnamed.length > 0 && (
-        <section className="card" aria-labelledby="si-unnamed-h">
-          <details data-testid="si-unnamed">
-            <summary>
-              <h2 id="si-unnamed-h" className="si-inline-h">
-                Sites without an institution name ({nf(r.unnamedRecords)} records)
-              </h2>
-            </summary>
-            <p className="chart-sub">
-              Some sponsors register sites as &quot;Research Site&quot;, &quot;Investigative Site&quot; or a site number, or leave the name empty. They are grouped here by
-              country, city and lead sponsor; the study pages or the sponsor may say which institution it is.
-            </p>
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Country</th>
-                    <th scope="col">City</th>
-                    <th scope="col">Lead sponsor</th>
-                    <th scope="col">Records</th>
-                    <th scope="col">Studies</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {r.unnamed.slice(0, SHOWN).map((u) => (
-                    <tr key={`${u.country}|${u.city}|${u.sponsor}`}>
-                      <td>{u.country}</td>
-                      <td>{u.city || "–"}</td>
-                      <td>{u.sponsor}</td>
-                      <td>{u.records}</td>
-                      <td className="small">
-                        {u.studies.slice(0, 6).map((id, k) => (
-                          <span key={id}>
-                            {k > 0 && " "}
-                            <a href={studyRefLinks(id)[0].href} target="_blank" rel="noreferrer">
-                              {id}
-                            </a>
-                          </span>
-                        ))}
-                        {u.studies.length > 6 && (
-                          <>
-                            {" "}and{" "}
-                            <StudyCount
-                              n={u.studies.length - 6}
-                              heading={`${u.sponsor}, ${u.city || u.country}: ${nf(u.studies.length - 6)} more`}
-                              refs={u.studies.slice(6).map((id) => ({ key: id, links: studyRefLinks(id) }))}
-                            />{" "}
-                            more
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
-        </section>
-      )}
-
-        </>
       )}
 
       {view === "studies" && <StudyTable rows={sp.papers === "1" ? withPaper : studyList} all={studyList.length} withPaper={withPaper.length} only={sp.papers === "1"} href={href} />}
@@ -920,13 +1079,87 @@ function Results({
       )}
       {view === "sponsors" && <SponsorTable rows={sponsorList} query={query} />}
 
-      <section className="card">
-        <details className="si-fold" data-testid="si-limits">
-          <summary>Read before using the list</summary>
-          <Limits />
-        </details>
-        <Attribution fetched={fetched} />
-      </section>
+      {below}
+    </SiShell>
+  );
+}
+
+/** "Spain and Switzerland", or "33 countries": where the named institutions are. */
+function placesOf(r: SiteResult, q: SiteQuery): string {
+  const names = r.byCountry.filter((c) => c.sites > 0).map((c) => c.country);
+  const list = names.length ? names : q.countries;
+  return list.length && list.length <= 3 ? inWords(list) : `${nf(list.length)} countries`;
+}
+
+/** The papers of every trial site of the search; `by` is missing when the papers or their organisations could not be read. */
+interface SiteCounts {
+  by?: Map<string, SitePapers>;
+  /** The most papers of one institution: the scale of the right-hand side. */
+  top: number;
+  partial: boolean;
+  read: number;
+  total: number;
+  failed?: string;
+}
+function siteCounts(p: Publications | string, sites: Site[]): SiteCounts {
+  if (typeof p === "string") return { top: 1, partial: false, read: 0, total: 0, failed: p };
+  if (p.orgsFailed) return { top: 1, partial: false, read: p.papers.length, total: p.total, failed: p.orgsFailed };
+  const by = papersBySite(withTrialSites(p.rows, sites), p.papers);
+  return { by, top: Math.max(1, ...[...by.values()].map((x) => x.n)), partial: !p.complete, read: p.papers.length, total: p.total };
+}
+async function PapersNote({ read }: { read: Promise<SiteCounts> }) {
+  const c = await read;
+  if (c.failed) return <p className="small issue-warning" data-testid="bt-papers-note">The papers of the institutions could not be read: {c.failed.replace(/\.?$/, ".")}</p>;
+  return c.partial ? (
+    <p className="small issue-warning" data-testid="bt-papers-note">
+      Only {nf(c.read)} of {nf(c.total)} papers were read, so the numbers of papers are too low and not a ranking. Choose fewer countries or add other terms for all of them.
+    </p>
+  ) : null;
+}
+/** The right-hand side of a row: the papers someone at the institution co-wrote. */
+async function PapersSide({ read, site, query }: { read: Promise<SiteCounts>; site: Site; query: string }) {
+  const c = await read;
+  const x = c.by?.get(site.key);
+  if (!x)
+    return (
+      <div className="bt-main small muted" data-testid="bt-papers">
+        {c.by ? <span title="No paper of this search has an author whose address names this institution">none found</span> : "–"}
+      </div>
+    );
+  const list = (which: "confirmed" | "trials" | "observational", n: number, what: string) => (
+    <StudyCount n={n} noun="paper" heading={`${site.name}: ${nf(n)} ${what}`} src={`/sites/publications?${query}&org=${encodeURIComponent(x.ror)}&which=${which}`} testId={`bt-papers-${which}`} />
+  );
+  return (
+    <>
+      <div className="bt-main" data-testid="bt-papers">
+        <span className="bt-bar" style={{ width: `${(x.n / c.top) * 82}%` }}>
+          <b style={{ flex: x.trials }} />
+          <i style={{ flex: x.n - x.trials }} />
+        </span>
+        <span className="bt-n">{list("confirmed", x.n, x.n === 1 ? "paper" : "papers")}</span>
+      </div>
+      <dl className="bt-sub">
+        <div>
+          <dt>On clinical trials</dt>
+          <dd>{list("trials", x.trials, "on clinical trials")}</dd>
+        </div>
+        <div>
+          <dt>Observational</dt>
+          <dd>{list("observational", x.observational, "observational")}</dd>
+        </div>
+      </dl>
+    </>
+  );
+}
+async function PapersLink({ read, href }: { read: Promise<Publications | string>; href: string }) {
+  const p = await read;
+  if (typeof p === "string") return <>papers that could not be read</>;
+  return (
+    <>
+      <Link href={href} prefetch={false} title="Open the papers and the organisations behind them">
+        {p.complete ? nf(p.papers.length) : `${nf(p.papers.length)} of ${nf(p.total)}`} study {p.papers.length === 1 ? "paper" : "papers"}
+      </Link>{" "}
+      of the last {PUBLICATION_YEARS} years
     </>
   );
 }
@@ -958,27 +1191,6 @@ async function SearchedPapers({ read }: { read: Promise<Publications | string> }
     </>
   );
 }
-async function PapersTile({ read, href }: { read: Promise<Publications | string>; href: string }) {
-  const p = await read;
-  return (
-    <div data-testid="si-papers-kpi">
-      <dt>
-        {typeof p === "string" ? (
-          "–"
-        ) : (
-          <Link href={href} prefetch={false} title="Open the papers and the organisations behind them">
-            {p.complete ? nf(p.papers.length) : `${nf(p.papers.length)} of ${nf(p.total)}`}
-          </Link>
-        )}
-      </dt>
-      <dd>
-        study papers
-        <span className="muted si-kpi-sub">{typeof p === "string" ? "could not be read" : `last ${PUBLICATION_YEARS} years`}</span>
-      </dd>
-    </div>
-  );
-}
-
 function Limits() {
   return (
     <ul className="small">

@@ -1,26 +1,27 @@
 "use client";
 
-import { geoGraticule10, geoNaturalEarth1, geoPath } from "d3-geo";
+import { geoNaturalEarth1, geoPath } from "d3-geo";
 import type { FeatureCollection, Geometry } from "geojson";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
-import { SERIES, TipRow, useTooltip, useWidth } from "@/components/charts/common";
-import { StudyCount } from "@/components/sites/StudyCount";
-import { STUDY_WHICH } from "@/lib/site-intel-model";
+import { SERIES, TipRow, useHeight, useTooltip, useWidth } from "@/components/charts/common";
 import { relax } from "@/lib/partner-map-model";
 import { countryKey } from "@/lib/partner-match-model";
 import {
   categoryCounts,
   categoryOf,
+  clusterCity,
+  clusterPoints,
   COLOUR_BY,
   countryTotals,
+  fitLabels,
   pointRegion,
   radiusFor,
   spreadShared,
+  type AtlasItem,
   type ColourBy,
   type Region,
-  type SiteMapPoint,
 } from "@/lib/site-map-model";
 
 type View = { k: number; x: number; y: number };
@@ -43,8 +44,16 @@ const PARTNER_COLOUR: Record<string, string> = {
 };
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const clampK = (k: number) => Math.min(64, Math.max(1, k));
+const onOurLists = (p: AtlasItem) => p.partner === "direct" || p.partner === "network" || p.partner === "member";
 const nf = (n: number) => n.toLocaleString("en-GB");
-const REGISTRY_NAME: Record<string, string> = { ctgov: "ClinicalTrials.gov", ctis: "EU CTIS", isrctn: "ISRCTN", drks: "DRKS" };
+/** Institutions closer together than this (in pixels) share one numbered bubble. */
+const GAP = 36;
+const LABELS = 16;
+/** A lens that asks one question ("recruiting now?"): a bubble is filled when any of its institutions says yes. */
+const yesOf = (by: ColourBy): string | null => {
+  const yes = COLOUR_BY[by].cats.filter((c) => !c.muted);
+  return by !== "none" && yes.length === 1 ? yes[0].id : null;
+};
 
 /** The colour of a category under a lens: grey for "nothing found", the brand teal for direct partners, else a series colour. */
 export function colourFor(by: ColourBy, id: string): string {
@@ -52,37 +61,53 @@ export function colourFor(by: ColourBy, id: string): string {
   const cat = cats.find((c) => c.id === id);
   if (!cat || cat.muted) return MUTED;
   if (by === "partners") return PARTNER_COLOUR[id] ?? MUTED;
+  if (cats.filter((c) => !c.muted).length === 1) return "var(--bc-color-brand)";
   return SERIES[cats.filter((c) => !c.muted).findIndex((c) => c.id === id) % SERIES.length];
 }
 
+/** What the panels over the map cover, so the results are framed in what is left. */
+export interface Insets {
+  l: number;
+  r: number;
+  t: number;
+  b: number;
+}
+
 /**
- * Candidate institutions from public registries on a world map that can be looked at through several lenses: colour by
- * partner lists, recruiting, study design, recent activity, registries, institution type or real-world data; dots sized by
- * their studies (no size choice: too many variables, the user's review, December 2026); as institutions or country totals.
- * Regions, zoom and a card per institution. The institutions table under the map is its table view and its filter (find,
- * country): the map shows what the table shows, so neither is repeated here. Partner marks are internal.
+ * The institutions of a search on a map that fills the screen. Those close together share a bubble with their number;
+ * a click on it zooms in, or spreads them out when they share one place, and narrows the list to them. Lenses: colour by
+ * partner lists, recruiting, study design, recent activity, registries or institution type; dots sized by their studies; as
+ * institutions or country totals; four regions. The list, the chosen institution and the filters are the page's
+ * (`SiteAtlas`): the map shows what the list shows. Partner marks are internal.
  */
 export function SiteMap({
   points,
+  total,
   withoutPlace,
-  findHref,
-  studiesSrc,
   partnersKnown,
+  insets,
+  selected,
+  onSelect,
+  onGroup,
 }: {
-  points: SiteMapPoint[];
+  /** The placed institutions of the list. */
+  points: AtlasItem[];
+  /** All placed institutions of the results, when the list is narrowed. */
+  total: number;
   withoutPlace: number;
-  /** The page's address up to "find=", so a card can open the institution in the table. */
-  findHref: string;
-  /** The studies route with the search (`/sites/studies?<search>`): each count in a card opens its studies. */
-  studiesSrc?: string;
   /** Whether partner lists are uploaded (else the partner lens says so). */
   partnersKnown: boolean;
+  insets: Insets;
+  selected: string | null;
+  onSelect: (key: string) => void;
+  onGroup: (keys: string[], name: string) => void;
 }) {
   const tip = useTooltip();
   const wrap = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const W = useWidth(wrap, 1000, 320);
-  const H = Math.round(Math.min(680, Math.max(380, W * 0.52)));
+  const H = useHeight(wrap, 640, 320);
+  const { l: IL, r: IR, t: IT, b: IB } = insets;
   const [world, setWorld] = useState<FeatureCollection<Geometry> | null>(null);
   const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 });
   // No region chosen (null): every institution, framed where they are; a region button zooms to it.
@@ -90,7 +115,8 @@ export function SiteMap({
   const [colour, setColour] = useState<ColourBy>(points.some((p) => p.partner && p.partner !== "hint") ? "partners" : "recruiting");
   const [show, setShow] = useState<Show>("institutions");
   const [off, setOff] = useState<Set<string>>(new Set());
-  const [pinned, setPinned] = useState<SiteMapPoint | null>(null);
+  /** The bubble whose institutions, all at one place, are spread out (its first institution's key). */
+  const [open, setOpen] = useState<string | null>(null);
   const [hint, setHint] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const touched = useRef(false);
@@ -140,7 +166,7 @@ export function SiteMap({
   }, [points, projection]);
 
   // ---- what is shown ------------------------------------------------------------------------------------------------
-  const inRegion = useCallback((p: SiteMapPoint) => preset === null || preset === "world" || pointRegion(p) === preset, [preset]);
+  const inRegion = useCallback((p: AtlasItem) => preset === null || preset === "world" || pointRegion(p) === preset, [preset]);
   const listed = useMemo(() => points.filter(inRegion), [points, inRegion]);
   const cats = useMemo(() => categoryCounts(listed, colour), [listed, colour]);
   const visible = useMemo(() => listed.filter((p) => !off.has(`${colour}:${categoryOf(p, colour)}`)), [listed, off, colour]);
@@ -176,18 +202,19 @@ export function SiteMap({
   );
   const fitBox = useCallback(
     (b: [[number, number], [number, number]], maxK = 24): View => {
-      const w = Math.max(1, b[1][0] - b[0][0]);
-      const h = Math.max(1, b[1][1] - b[0][1]);
-      const k = clampK(Math.min(maxK, 0.8 * Math.min(W / w, H / h)));
+      const w = Math.max(0.5, b[1][0] - b[0][0]);
+      const h = Math.max(0.5, b[1][1] - b[0][1]);
+      const free = [Math.max(160, W - IL - IR), Math.max(160, H - IT - IB)];
+      const k = clampK(Math.min(maxK, 0.86 * Math.min(free[0] / w, free[1] / h)));
       const cx = (b[0][0] + b[1][0]) / 2;
       const cy = (b[0][1] + b[1][1]) / 2;
-      return { k, x: W / 2 - cx * k, y: H / 2 - cy * k };
+      return { k, x: IL + free[0] / 2 - cx * k, y: IT + free[1] / 2 - cy * k };
     },
-    [W, H],
+    [W, H, IL, IR, IT, IB],
   );
   /** The view that frames these points (a little room around them; one city zooms in, but not endlessly). */
   const fitPoints = useCallback(
-    (list: SiteMapPoint[], maxK = 24): View => {
+    (list: AtlasItem[], maxK = 24): View => {
       const xy = list.map((p) => base.get(p.key)).filter((v): v is [number, number] => !!v);
       if (!xy.length) return { k: 1, x: 0, y: 0 };
       // The outermost 2% on each side do not decide the frame, so one odd coordinate does not shrink the map.
@@ -196,7 +223,9 @@ export function SiteMap({
       const xs = [q(xy.map((v) => v[0]), cut), q(xy.map((v) => v[0]), 1 - cut)];
       const ys = [q(xy.map((v) => v[1]), cut), q(xy.map((v) => v[1]), 1 - cut)];
       // Room around the institutions in proportion to their spread (a fixed margin would grow with the zoom).
-      const pad = Math.max(0.3, 0.08 * Math.max(xs[1] - xs[0], ys[1] - ys[0]));
+      const spread = Math.max(xs[1] - xs[0], ys[1] - ys[0]);
+      // One town alone still shows the country around it.
+      const pad = spread < 0.5 && maxK <= 40 ? 20 : Math.max(0.3, 0.08 * spread);
       return fitBox([[Math.min(...xs) - pad, Math.min(...ys) - pad], [Math.max(...xs) + pad, Math.max(...ys) + pad]], maxK);
     },
     [base, fitBox],
@@ -209,7 +238,7 @@ export function SiteMap({
   const goPreset = (id: Preset) => {
     touched.current = true;
     setPreset(id);
-    setPinned(null);
+    setOpen(null);
     const p = PRESETS.find((x) => x.id === id)!;
     if (!p.box) return animateTo({ k: 1, x: 0, y: 0 });
     const corners = [p.box[0], [p.box[1][0], p.box[0][1]], p.box[1], [p.box[0][0], p.box[1][1]]].map((c) => projection(c as [number, number])!);
@@ -223,19 +252,10 @@ export function SiteMap({
     if (list.some((p) => !inRegion(p))) setPreset(null);
     animateTo(fitPoints(list, 48));
   };
-  const goPoint = (p: SiteMapPoint) => {
-    touched.current = true;
-    if (!inRegion(p)) setPreset(null);
-    if (off.has(`${colour}:${categoryOf(p, colour)}`)) toggleCat(categoryOf(p, colour));
-    setShow("institutions");
-    const a = base.get(p.key);
-    if (a) animateTo(fitBox([[a[0] - 3, a[1] - 2], [a[0] + 3, a[1] + 2]], 40));
-    setPinned(p);
-  };
   const zoomBy = (f: number, at?: [number, number]) => {
     touched.current = true;
     const v = viewRef.current;
-    const [mx, my] = at ?? [W / 2, H / 2];
+    const [mx, my] = at ?? [(IL + W - IR) / 2, (IT + H - IB) / 2];
     const k = clampK(v.k * f);
     animateTo({ k, x: mx - ((mx - v.x) * k) / v.k, y: my - ((my - v.y) * k) / v.k });
   };
@@ -299,7 +319,6 @@ export function SiteMap({
   const { k, x, y } = view;
   const screen = (p: [number, number]): [number, number] => [p[0] * k + x, p[1] * k + y];
   const sphere = useMemo(() => path({ type: "Sphere" }) ?? "", [path]);
-  const graticule = useMemo(() => path(geoGraticule10()) ?? "", [path]);
   const perCountry = useMemo(() => {
     const m = new Map<string, { n: number; name: string }>();
     for (const p of visible) {
@@ -308,26 +327,71 @@ export function SiteMap({
     }
     return m;
   }, [visible]);
-  const maxPer = Math.max(1, ...[...perCountry.values()].map((v) => v.n));
   const land = useMemo(
     () => (world?.features ?? []).map((f, i) => ({ i, key: countryKey((f.properties as { name?: string })?.name ?? ""), d: path(f) ?? "" })),
     [world, path],
   );
 
-  const sizeMax = Math.max(1, ...visible.map((p) => p.studies));
-  const grow = Math.min(1.5, 1 + Math.log2(k) * 0.08);
-  const radii = visible.map((p) => radiusFor(p.studies, sizeMax, 2.6, 15) * grow);
-  const spreadK = Math.min(1, Math.max(0.15, k / 32));
-  const spread = spreadShared(visible, radii).map(([u, v]) => [u * spreadK, v * spreadK] as [number, number]);
-  const dots = visible
-    .map((p, i) => {
-      const a = base.get(p.key);
-      if (!a) return null;
-      const s = screen(a);
-      return { p, r: radii[i], cx: s[0] + spread[i][0], cy: s[1] + spread[i][1] };
-    })
-    .filter((d): d is { p: SiteMapPoint; r: number; cx: number; cy: number } => !!d)
-    .sort((a, b) => b.r - a.r);
+  const sizeMax = Math.max(1, ...points.map((p) => p.studies));
+  const radius = (n: number) => radiusFor(n, sizeMax, 4, 13);
+  // Grouped at steps of the zoom, not at every frame, and never when the map is only moved.
+  const step = Math.round(Math.log2(k) * 3) / 3;
+  const placedAt = useMemo(() => visible.map((p) => base.get(p.key) ?? ([-1e6, -1e6] as [number, number])), [visible, base]);
+  const groups = useMemo(() => clusterPoints(placedAt, visible.map((p) => p.studies), GAP / 2 ** step), [placedAt, visible, step]);
+  type Dot = { p: AtlasItem; r: number; cx: number; cy: number };
+  const dots: Dot[] = [];
+  const marks: { key: string; list: AtlasItem[]; x: number; y: number; r: number; city: string }[] = [];
+  for (const c of groups) {
+    const list = c.members.map((i) => visible[i]);
+    const [cx, cy] = screen([c.x, c.y]);
+    if (cx < -60 || cy < -60 || cx > W + 60 || cy > H + 60) continue;
+    if (list.length === 1) dots.push({ p: list[0], r: radius(list[0].studies), cx, cy });
+    else if (open === list[0].key) {
+      const radii = list.map((p) => radius(p.studies));
+      const off = spreadShared(list.map(() => ({ lat: 0, lon: 0 })), radii);
+      list.forEach((p, i) => dots.push({ p, r: radii[i], cx: cx + off[i][0], cy: cy + off[i][1] }));
+    } else marks.push({ key: list[0].key, list, x: cx, y: cy, r: Math.min(19, 9 + 1.5 * Math.sqrt(list.length)), city: clusterCity(list.map((p) => p.city)) });
+  }
+  const spots = [
+    ...marks.map((m) => ({ x: m.x, y: m.y, r: m.r, text: m.city, n: m.list.length })),
+    ...dots.map((d) => ({ x: d.cx, y: d.cy, r: d.r, text: open ? "" : d.p.city, n: 1 })),
+  ].sort((a, b) => b.n - a.n || b.r - a.r);
+  const labels = fitLabels(spots, LABELS).map(({ i, side }) => ({ ...spots[i], side }));
+  const yes = yesOf(colour);
+  /** A bubble that can be taken apart by zooming in, or only by spreading its institutions out. */
+  const openGroup = (list: AtlasItem[], city: string) => {
+    touched.current = true;
+    const at = list.map((p) => base.get(p.key)!);
+    const wide = Math.max(...at.map((a) => a[0])) - Math.min(...at.map((a) => a[0]));
+    const high = Math.max(...at.map((a) => a[1])) - Math.min(...at.map((a) => a[1]));
+    if (Math.max(wide, high) * 64 > GAP && k < 60) animateTo(fitPoints(list, 64));
+    else setOpen(list[0].key);
+    onGroup(list.map((p) => p.key), city);
+  };
+  const ringAt = (() => {
+    if (!selected || show !== "institutions") return null;
+    const d = dots.find((x) => x.p.key === selected);
+    if (d) return { x: d.cx, y: d.cy, r: d.r };
+    const m = marks.find((x) => x.list.some((p) => p.key === selected));
+    return m ? { x: m.x, y: m.y, r: m.r } : null;
+  })();
+  // An institution chosen in the list that lies under a panel or outside the map is brought into view.
+  const chosen = useRef<string | null>(null);
+  useEffect(() => {
+    if (!selected || chosen.current === selected) return;
+    const first = chosen.current === null;
+    chosen.current = selected;
+    const a = base.get(selected);
+    if (!a || first) return;
+    const v = viewRef.current;
+    const at = [a[0] * v.k + v.x, a[1] * v.k + v.y];
+    if (at[0] > IL + 20 && at[0] < W - IR - 20 && at[1] > IT + 10 && at[1] < H - IB - 10) return;
+    touched.current = true;
+    animateTo({ k: v.k, x: (IL + W - IR) / 2 - a[0] * v.k, y: (IT + H - IB) / 2 - a[1] * v.k });
+  }, [selected, base, W, H, IL, IR, IT, IB, animateTo]);
+
+  /** A label stands clear of the ring around the chosen institution. */
+  const gapOf = (l: { x: number; y: number }) => (ringAt && ringAt.x === l.x && ringAt.y === l.y ? 12 : 5);
 
   const totals = show === "countries" ? countryTotals(visible, colour) : [];
   const totalMax = Math.max(1, ...totals.map((t) => t.institutions));
@@ -339,31 +403,229 @@ export function SiteMap({
   const moved = relax(rawBubbles, 8);
   const bubbles = rawBubbles.map((b, i) => ({ ...b, at: moved[i] }));
 
-  const pinCard = pinned && visible.some((p) => p.key === pinned.key) ? pinned : null;
-  const pinDot = pinCard && show === "institutions" ? dots.find((d) => d.p.key === pinCard.key) : null;
-  const catLabel = (p: SiteMapPoint) => COLOUR_BY[colour].cats.find((c) => c.id === categoryOf(p, colour))?.label ?? "";
+  const catLabel = (p: AtlasItem) => COLOUR_BY[colour].cats.find((c) => c.id === categoryOf(p, colour))?.label ?? "";
   const sizeWords = (n: number) => `${nf(n)} ${n === 1 ? "study" : "studies"}`;
   const legendSizes = [...new Set([Math.max(1, Math.round(sizeMax / 4)), sizeMax])].filter((v) => v >= 1);
 
-  return (
-    <div className="pm sm" data-testid="si-map">
-      <div className="pm-stage" ref={wrap}>
-        <div className="pm-toolbar">
-          <div className="pm-presets" role="group" aria-label="Region">
-            {PRESETS.map((p) => (
-              <button key={p.id} type="button" className={preset === p.id ? "on" : ""} aria-pressed={preset === p.id} onClick={() => goPreset(p.id)} data-testid={`sm-preset-${p.id}`}>
-                {p.label}
-              </button>
-            ))}
-          </div>
-          <span className="pm-count" data-testid="sm-count">
-            <strong>{nf(visible.length)}</strong> {visible.length === 1 ? "institution" : "institutions"} {preset ? WHERE[preset] : "on the map"}
-            {visible.length < points.length ? ` (of ${nf(points.length)})` : ""}
-          </span>
-        </div>
+  const outline = (id: string) => (colourFor(colour, id) === MUTED ? "var(--bc-chart-axis)" : colourFor(colour, id));
 
-        <div className="sm-lenses" role="group" aria-label="Lens">
-          <label>
+  return (
+    <div className="pm sm sx-mapbox" data-testid="si-map" ref={wrap}>
+      <div className="pm-canvas" ref={tip.ref}>
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${W} ${H}`}
+          className="pm-svg"
+          role="img"
+          aria-label="Map of candidate institutions from public registries"
+          onPointerDown={onPointerDown}
+          onDoubleClick={(e) => {
+            const r = svgRef.current!.getBoundingClientRect();
+            zoomBy(2, [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H]);
+          }}
+          onClick={() => !wasDrag() && setOpen(null)}
+        >
+          <g transform={`translate(${x},${y}) scale(${k})`}>
+            <path d={sphere} fill="var(--sx-sea)" />
+            {land.map((c) => {
+              const hit = perCountry.get(c.key);
+              return (
+                <path
+                  key={c.i}
+                  d={c.d}
+                  className={`pm-edge pm-land${hit ? " has" : ""}`}
+                  onClick={(e) => {
+                    if (!hit || wasDrag()) return;
+                    e.stopPropagation();
+                    goCountry(hit.name);
+                  }}
+                />
+              );
+            })}
+          </g>
+          {!world && (
+            <text x={(IL + W - IR) / 2} y={H / 2} textAnchor="middle" className="pm-loading">
+              Loading the map…
+            </text>
+          )}
+
+          {loaded && show === "institutions" && (
+            <g>
+              {marks.map((m) => {
+                const n = m.list.length;
+                const on = yes ? m.list.filter((p) => categoryOf(p, colour) === yes).length : 0;
+                const filled = colour === "none" || on > 0;
+                const parts = yes || colour === "none" ? [] : categoryCounts(m.list, colour).filter((c) => c.n > 0);
+                const circ = 2 * Math.PI * (m.r - 2);
+                let done = 0;
+                return (
+                  <g
+                    key={m.key}
+                    className="sx-bubble"
+                    transform={`translate(${m.x},${m.y})`}
+                    data-testid="si-map-bubble"
+                    data-n={n}
+                    data-city={m.city}
+                    role="button"
+                    aria-label={`${n} institutions, ${m.city}`}
+                    onClick={(e) => {
+                      if (wasDrag()) return;
+                      e.stopPropagation();
+                      tip.hide();
+                      openGroup(m.list, m.city);
+                    }}
+                    onKeyDown={(e) => e.key === "Enter" && openGroup(m.list, m.city)}
+                    {...tip.handlers(
+                      <>
+                        <div className="pm-tip-title">
+                          {m.city || m.list[0].country}
+                          {m.list.some((p) => p.city !== m.city) ? " and nearby" : ""}
+                        </div>
+                        <TipRow value={nf(n)} label="institutions" />
+                        {colour !== "none" &&
+                          categoryCounts(m.list, colour)
+                            .filter((c) => c.n > 0)
+                            .map((c) => <TipRow key={c.id} value={nf(c.n)} label={c.label} color={colourFor(colour, c.id)} />)}
+                        <div className="pm-tip-hint">Click to see them</div>
+                      </>,
+                    )}
+                  >
+                    {m.list.some(onOurLists) && <circle r={m.r + 3} className="sx-partner-ring" data-testid="si-map-partner" />}
+                    <circle r={m.r} className={filled ? "sx-bubble-on" : "sx-bubble-off"} />
+                    {parts.map((c) => {
+                      const len = (circ * c.n) / n;
+                      const el = <circle key={c.id} r={m.r - 2} fill="none" stroke={outline(c.id)} strokeWidth={4} strokeDasharray={`${len} ${circ}`} strokeDashoffset={-done} transform="rotate(-90)" />;
+                      done += len;
+                      return el;
+                    })}
+                    <text dy="0.35em" textAnchor="middle" className={filled ? "sx-n-on" : "sx-n-off"}>
+                      {nf(n)}
+                    </text>
+                  </g>
+                );
+              })}
+              {dots
+                .sort((a, b) => b.r - a.r)
+                .map(({ p, r, cx, cy }) => {
+                  const cat = categoryOf(p, colour);
+                  const muted = colourFor(colour, cat) === MUTED;
+                  return (
+                    <g
+                      key={p.key}
+                      className={`sm-dot${selected === p.key ? " on" : ""}`}
+                      data-testid="si-map-point"
+                      data-name={p.name}
+                      data-cat={cat}
+                      onClick={(e) => {
+                        if (wasDrag()) return;
+                        e.stopPropagation();
+                        tip.hide();
+                        onSelect(p.key);
+                      }}
+                      onKeyDown={(e) => e.key === "Enter" && onSelect(p.key)}
+                      {...tip.handlers(
+                        <>
+                          <div className="pm-tip-title">{p.name}</div>
+                          <div className="pm-tip-line muted">{[p.city, p.country].filter(Boolean).join(", ")}</div>
+                          <TipRow value={nf(p.studies)} label={p.studies === 1 ? "study" : "studies"} />
+                          {colour !== "none" && (
+                            <div className="pm-tip-line">
+                              <i style={{ background: colourFor(colour, cat) }} /> {catLabel(p)}
+                            </div>
+                          )}
+                          {p.partnerText && colour !== "partners" && <div className="pm-tip-line">{p.partnerText} (internal)</div>}
+                          <div className="pm-tip-hint">Click for details</div>
+                        </>,
+                      )}
+                    >
+                      <circle cx={cx} cy={cy} r={Math.max(r, 9)} fill="transparent" />
+                      {onOurLists(p) && <circle cx={cx} cy={cy} r={r + 3} className="sx-partner-ring" data-testid="si-map-partner" />}
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={r}
+                        className={muted ? "sx-dot-off" : "sx-dot-on"}
+                        style={muted ? undefined : { fill: colourFor(colour, cat) }}
+                        strokeDasharray={p.precision === "city" ? "2 1.5" : undefined}
+                      />
+                    </g>
+                  );
+                })}
+              {ringAt && <circle cx={ringAt.x} cy={ringAt.y} r={ringAt.r + 6} className="sx-chosen" data-testid="sm-chosen" />}
+              {labels.map((l) => (
+                <text key={`${l.text}${Math.round(l.x)}`} x={l.side === "right" ? l.x + l.r + gapOf(l) : l.x - l.r - gapOf(l)} y={l.y + 4} textAnchor={l.side === "right" ? "start" : "end"} className="sx-label">
+                  {l.text}
+                </text>
+              ))}
+            </g>
+          )}
+
+          {loaded && show === "countries" && (
+            <g>
+              {[...bubbles]
+                .sort((a, b) => b.r - a.r)
+                .map(({ t, r, at }) => {
+                  const ring = r - 2;
+                  const circ = 2 * Math.PI * ring;
+                  let done = 0;
+                  return (
+                    <g
+                      key={t.country}
+                      className="pm-bubble"
+                      transform={`translate(${at[0]},${at[1]})`}
+                      data-testid="sm-country"
+                      data-country={t.country}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        tip.hide();
+                        setShow("institutions");
+                        goCountry(t.country);
+                      }}
+                      {...tip.handlers(
+                        <>
+                          <div className="pm-tip-title">{t.country}</div>
+                          <TipRow value={nf(t.institutions)} label={t.institutions === 1 ? "institution" : "institutions"} />
+                          {colour !== "none" &&
+                            t.cats.map((c) => (
+                              <TipRow key={c.id} value={`${nf(c.n)} of ${nf(t.institutions)}`} label={COLOUR_BY[colour].cats.find((x) => x.id === c.id)?.label ?? c.id} color={colourFor(colour, c.id)} />
+                            ))}
+                          <div className="pm-tip-hint">Click to see its institutions</div>
+                        </>,
+                      )}
+                    >
+                      <circle r={r} fill="var(--bc-color-brand-900, #06363f)" fillOpacity={0.9} />
+                      {colour !== "none" &&
+                        t.cats.map((c) => {
+                          const len = (circ * c.n) / t.institutions;
+                          const el = (
+                            <circle key={c.id} r={ring} fill="none" stroke={colourFor(colour, c.id)} strokeWidth={4} strokeDasharray={`${len} ${circ}`} strokeDashoffset={-done} transform="rotate(-90)" />
+                          );
+                          done += len;
+                          return el;
+                        })}
+                      {r >= 12 && (
+                        <text dy="0.35em" textAnchor="middle" className="pm-bubble-n">
+                          {nf(t.institutions)}
+                        </text>
+                      )}
+                      <text y={r + 13} textAnchor="middle" className="pm-label">
+                        {r >= 12 ? t.country : `${t.country} ${nf(t.institutions)}`}
+                      </text>
+                    </g>
+                  );
+                })}
+            </g>
+          )}
+        </svg>
+        <div className={`pm-hint${hint ? " show" : ""}`} aria-hidden={!hint}>
+          Hold Ctrl (⌘ on a Mac) and scroll to zoom
+        </div>
+        {tip.node}
+      </div>
+
+      <div className="sx-mapbar">
+        <div className="sx-mapbar-row">
+          <label className="sm-lenses">
             Colour by
             <select value={colour} onChange={(e) => setColour(e.target.value as ColourBy)} data-testid="sm-colour">
               {(Object.keys(COLOUR_BY) as ColourBy[]).map((c) => (
@@ -373,20 +635,15 @@ export function SiteMap({
               ))}
             </select>
           </label>
-          <div className="pm-presets sm-show" role="group" aria-label="Show as">
-            {(
-              [
-                ["institutions", "Institutions"],
-                ["countries", "Country totals"],
-              ] as const
-            ).map(([id, label]) => (
-              <button key={id} type="button" className={show === id ? "on" : ""} aria-pressed={show === id} onClick={() => (setShow(id), setPinned(null))} data-testid={`sm-show-${id}`}>
-                {label}
-              </button>
-            ))}
+          <div className="pm-zoom" role="group" aria-label="Zoom">
+            <button type="button" onClick={() => zoomBy(1.8)} aria-label="Zoom in" data-testid="sm-zoom-in">
+              +
+            </button>
+            <button type="button" onClick={() => zoomBy(1 / 1.8)} aria-label="Zoom out">
+              −
+            </button>
           </div>
         </div>
-
         {colour !== "none" && (
           <div className="pm-layers sm-cats" role="group" aria-label={`Show by ${COLOUR_BY[colour].label.toLowerCase()}`}>
             {cats.map((c) => {
@@ -404,7 +661,7 @@ export function SiteMap({
                   onDoubleClick={() => onlyCat(c.id)}
                   data-testid={`sm-cat-${c.id}`}
                 >
-                  <i style={on ? { background: colourFor(colour, c.id), borderColor: colourFor(colour, c.id) } : undefined} aria-hidden />
+                  <i style={on ? { background: colourFor(colour, c.id) === MUTED ? "var(--bc-color-paper)" : colourFor(colour, c.id), borderColor: outline(c.id) } : undefined} aria-hidden />
                   {c.label} <span>{nf(c.n)}</span>
                 </button>
               );
@@ -417,303 +674,71 @@ export function SiteMap({
             {colour === "partners" && !partnersKnown && <span className="small muted">No partner lists uploaded on the Data partners page.</span>}
           </div>
         )}
-
-        <div className="pm-canvas" ref={tip.ref}>
-          <svg
-            ref={svgRef}
-            viewBox={`0 0 ${W} ${H}`}
-            className="pm-svg"
-            role="img"
-            aria-label="Map of candidate institutions from public registries"
-            onPointerDown={onPointerDown}
-            onDoubleClick={(e) => {
-              const r = svgRef.current!.getBoundingClientRect();
-              zoomBy(2, [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H]);
-            }}
-            onClick={() => !wasDrag() && setPinned(null)}
-          >
-            <defs>
-              <radialGradient id="sm-ocean" cx="50%" cy="45%" r="70%">
-                <stop offset="0%" stopColor="var(--bc-color-surface, #fff)" />
-                <stop offset="100%" stopColor="var(--bc-color-brand-50)" />
-              </radialGradient>
-              <filter id="sm-shadow" x="-50%" y="-50%" width="200%" height="200%">
-                <feDropShadow dx="0" dy="1.2" stdDeviation="1.4" floodColor="#0b2a33" floodOpacity="0.25" />
-              </filter>
-            </defs>
-            <g transform={`translate(${x},${y}) scale(${k})`}>
-              <path d={sphere} fill="url(#sm-ocean)" stroke="var(--bc-color-brand-100)" className="pm-edge" />
-              <path d={graticule} fill="none" stroke="var(--bc-color-brand-100)" strokeOpacity={0.7} className="pm-edge" />
-              {land.map((c) => {
-                const hit = perCountry.get(c.key);
-                const pct = hit ? Math.round(8 + 22 * Math.sqrt(hit.n / maxPer)) : 0;
-                return (
-                  <path
-                    key={c.i}
-                    d={c.d}
-                    className={`pm-edge pm-land${hit ? " has" : ""}`}
-                    fill={hit ? `color-mix(in srgb, var(--bc-color-brand) ${pct}%, var(--bc-chart-land))` : "var(--bc-chart-land)"}
-                    stroke="var(--bc-chart-surface)"
-                    strokeWidth={0.7}
-                    onClick={(e) => {
-                      if (!hit || wasDrag()) return;
-                      e.stopPropagation();
-                      goCountry(hit.name);
-                    }}
-                  />
-                );
-              })}
-            </g>
-            {!world && (
-              <text x={W / 2} y={H / 2} textAnchor="middle" className="pm-loading">
-                Loading the map…
-              </text>
-            )}
-
-            {loaded && show === "institutions" && (
-              <g>
-                {dots.map(({ p, r, cx, cy }) => {
-                  const fill = colourFor(colour, categoryOf(p, colour));
-                  const listedPartner = p.partner === "direct" || p.partner === "network" || p.partner === "member";
-                  return (
-                    <g
-                      key={p.key}
-                      className={`sm-dot${pinCard?.key === p.key ? " on" : ""}`}
-                      data-testid="si-map-point"
-                      data-name={p.name}
-                      data-cat={categoryOf(p, colour)}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        tip.hide();
-                        setPinned(p);
-                      }}
-                      {...tip.handlers(
-                        <>
-                          <div className="pm-tip-title">{p.name}</div>
-                          <div className="pm-tip-line muted">{[p.city, p.country].filter(Boolean).join(", ")}</div>
-                          <TipRow value={nf(p.studies)} label={p.studies === 1 ? "study" : "studies"} />
-                          {colour !== "none" && (
-                            <div className="pm-tip-line">
-                              <i style={{ background: fill }} /> {catLabel(p)}
-                            </div>
-                          )}
-                          {p.partnerText && colour !== "partners" && <div className="pm-tip-line">{p.partnerText} (internal)</div>}
-                          <div className="pm-tip-hint">Click for details</div>
-                        </>,
-                      )}
-                    >
-                      <circle cx={cx} cy={cy} r={Math.max(r, 7)} fill="transparent" />
-                      {listedPartner && <circle cx={cx} cy={cy} r={r + 2.6} fill="none" stroke="var(--bc-color-brand)" strokeWidth={2.2} data-testid="si-map-partner" />}
-                      <circle
-                        cx={cx}
-                        cy={cy}
-                        r={r}
-                        fill={fill}
-                        fillOpacity={0.82}
-                        stroke="var(--bc-chart-surface)"
-                        strokeWidth={1}
-                        strokeDasharray={p.precision === "city" ? "2 1.5" : undefined}
-                        filter={r > 5 ? "url(#sm-shadow)" : undefined}
-                      />
-                    </g>
-                  );
-                })}
-              </g>
-            )}
-
-            {loaded && show === "countries" && (
-              <g>
-                {[...bubbles]
-                  .sort((a, b) => b.r - a.r)
-                  .map(({ t, r, at }) => {
-                    const ring = r - 2;
-                    const circ = 2 * Math.PI * ring;
-                    let done = 0;
-                    return (
-                      <g
-                        key={t.country}
-                        className="pm-bubble"
-                        transform={`translate(${at[0]},${at[1]})`}
-                        data-testid="sm-country"
-                        data-country={t.country}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          tip.hide();
-                          setShow("institutions");
-                          goCountry(t.country);
-                        }}
-                        {...tip.handlers(
-                          <>
-                            <div className="pm-tip-title">{t.country}</div>
-                            <TipRow value={nf(t.institutions)} label={t.institutions === 1 ? "institution" : "institutions"} />
-                            {colour !== "none" &&
-                              t.cats.map((c) => (
-                                <TipRow key={c.id} value={`${nf(c.n)} of ${nf(t.institutions)}`} label={COLOUR_BY[colour].cats.find((x) => x.id === c.id)?.label ?? c.id} color={colourFor(colour, c.id)} />
-                              ))}
-                            <div className="pm-tip-hint">Click to see its institutions</div>
-                          </>,
-                        )}
-                      >
-                        <circle r={r} fill="var(--bc-color-brand-900, #06363f)" fillOpacity={0.9} filter="url(#sm-shadow)" />
-                        {colour !== "none" &&
-                          t.cats.map((c) => {
-                            const len = (circ * c.n) / t.institutions;
-                            const el = (
-                              <circle
-                                key={c.id}
-                                r={ring}
-                                fill="none"
-                                stroke={colourFor(colour, c.id)}
-                                strokeWidth={4}
-                                strokeDasharray={`${len} ${circ}`}
-                                strokeDashoffset={-done}
-                                transform="rotate(-90)"
-                              />
-                            );
-                            done += len;
-                            return el;
-                          })}
-                        {r >= 12 && (
-                          <text dy="0.35em" textAnchor="middle" className="pm-bubble-n">
-                            {nf(t.institutions)}
-                          </text>
-                        )}
-                        <text y={r + 13} textAnchor="middle" className="pm-label">
-                          {t.country}
-                        </text>
-                      </g>
-                    );
-                  })}
-              </g>
-            )}
-          </svg>
-
-          <div className="pm-zoom" role="group" aria-label="Zoom">
-            <button type="button" onClick={() => zoomBy(1.8)} aria-label="Zoom in" data-testid="sm-zoom-in">
-              +
-            </button>
-            <button type="button" onClick={() => zoomBy(1 / 1.8)} aria-label="Zoom out">
-              −
-            </button>
-          </div>
-          <div className={`pm-hint${hint ? " show" : ""}`} aria-hidden={!hint}>
-            Hold Ctrl (⌘ on a Mac) and scroll to zoom
-          </div>
-
-          {pinCard && (
-            <div
-              className="pm-card sm-card"
-              data-testid="sm-card"
-              style={pinDot ? { left: pinDot.cx + 316 > W - 56 ? Math.max(8, pinDot.cx - 306) : pinDot.cx + 16, top: Math.max(8, Math.min(H - 300, pinDot.cy - 24)) } : { right: 60, top: 14 }}
-            >
-              <button type="button" className="pm-card-x" aria-label="Close" onClick={() => setPinned(null)}>
-                ×
+        <div className="sx-mapbar-row">
+          <div className="pm-presets" role="group" aria-label="Region">
+            {PRESETS.map((p) => (
+              <button key={p.id} type="button" className={preset === p.id ? "on" : ""} aria-pressed={preset === p.id} onClick={() => goPreset(p.id)} data-testid={`sm-preset-${p.id}`}>
+                {p.label}
               </button>
-              {colour !== "none" && (
-                <span className="pm-card-kind" style={{ color: colourFor(colour, categoryOf(pinCard, colour)) === MUTED ? "var(--bc-color-brand-700)" : colourFor(colour, categoryOf(pinCard, colour)) }}>
-                  ● {catLabel(pinCard)}
-                </span>
-              )}
-              <strong>
-                <span className="muted">#{pinCard.rank}</span> {pinCard.name}
-              </strong>
-              <span className="muted">
-                {[pinCard.city, pinCard.country].filter(Boolean).join(", ")}
-                {pinCard.types.length ? ` · ${pinCard.types.slice(0, 2).join(", ")}` : ""}
-              </span>
-              <dl className="sm-card-stats">
-                <div>
-                  <dt>Studies</dt>
-                  <dd>
-                    {studiesSrc ? (
-                      <StudyCount n={pinCard.studies} heading={`${pinCard.name}: ${nf(pinCard.studies)} ${STUDY_WHICH.all}`} src={`${studiesSrc}&site=${encodeURIComponent(pinCard.key)}&which=all`} testId="sm-card-all" />
-                    ) : (
-                      nf(pinCard.studies)
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Recruiting</dt>
-                  <dd>
-                    {studiesSrc ? (
-                      <StudyCount n={pinCard.recruiting} heading={`${pinCard.name}: ${nf(pinCard.recruiting)} ${STUDY_WHICH.recruiting}`} src={`${studiesSrc}&site=${encodeURIComponent(pinCard.key)}&which=recruiting`} testId="sm-card-recruiting" />
-                    ) : (
-                      nf(pinCard.recruiting)
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Observational</dt>
-                  <dd>
-                    {studiesSrc ? (
-                      <StudyCount n={pinCard.observational} heading={`${pinCard.name}: ${nf(pinCard.observational)} ${STUDY_WHICH.observational}`} src={`${studiesSrc}&site=${encodeURIComponent(pinCard.key)}&which=observational`} testId="sm-card-observational" />
-                    ) : (
-                      nf(pinCard.observational)
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Recent</dt>
-                  <dd>
-                    {studiesSrc ? (
-                      <StudyCount n={pinCard.recent} heading={`${pinCard.name}: ${nf(pinCard.recent)} ${STUDY_WHICH.recent}`} src={`${studiesSrc}&site=${encodeURIComponent(pinCard.key)}&which=recent`} testId="sm-card-recent" />
-                    ) : (
-                      nf(pinCard.recent)
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt>RW papers</dt>
-                  <dd>{pinCard.papers === null ? "–" : nf(pinCard.papers)}</dd>
-                </div>
-              </dl>
-              <span className="small">In {pinCard.registries.map((r) => REGISTRY_NAME[r] ?? r).join(" · ")}</span>
-              {pinCard.partnerText && <span className="small sm-card-partner">{pinCard.partnerText} (internal)</span>}
-              <div className="sm-card-actions">
-                <a href={`${findHref}${encodeURIComponent(pinCard.name)}#si-sites-h`} data-testid="sm-card-find">
-                  Open in the table
-                </a>
-              </div>
-            </div>
-          )}
-
-          {show === "institutions" && legendSizes.length > 0 && (
-            <div className="pm-legend sm-legend">
-              {legendSizes.map((v) => {
-                const r = radiusFor(v, sizeMax, 2.6, 15) * grow;
-                return (
-                  <span key={v}>
-                    <svg width={r * 2 + 4} height={r * 2 + 4} aria-hidden="true">
-                      <circle cx={r + 2} cy={r + 2} r={r} fill="none" stroke="var(--bc-color-brand-700)" strokeWidth={1.2} />
-                    </svg>
-                    {sizeWords(v)}
-                  </span>
-                );
-              })}
-              {points.some((p) => p.partner && p.partner !== "hint") && (
-                <span>
-                  <svg width={16} height={16} aria-hidden="true">
-                    <circle cx={8} cy={8} r={4.5} fill="var(--bc-chart-axis)" stroke="var(--bc-color-brand)" strokeWidth={2.2} />
-                  </svg>
-                  Ring: on our partner lists (internal)
-                </span>
-              )}
-            </div>
-          )}
-          {tip.node}
+            ))}
+          </div>
+          <div className="pm-presets sm-show" role="group" aria-label="Show as">
+            {(
+              [
+                ["institutions", "Institutions"],
+                ["countries", "Country totals"],
+              ] as const
+            ).map(([id, label]) => (
+              <button key={id} type="button" className={show === id ? "on" : ""} aria-pressed={show === id} onClick={() => (setShow(id), setOpen(null))} data-testid={`sm-show-${id}`}>
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-        <details className="si-fold pm-foot small" data-testid="si-map-about">
+        <details className="sx-mapabout small" data-testid="si-map-about">
           <summary>
-            About the map{withoutPlace > 0 ? ` · ${nf(withoutPlace)} ${withoutPlace === 1 ? "row has" : "rows have"} no place and ${withoutPlace === 1 ? "is" : "are"} not on it` : ""}
+            <span data-testid="sm-count">
+              <strong>{nf(visible.length)}</strong> {visible.length === 1 ? "institution" : "institutions"} {preset ? WHERE[preset] : "on the map"}
+              {visible.length < total ? ` (of ${nf(total)})` : ""}
+            </span>
+            {withoutPlace > 0 ? ` · ${nf(withoutPlace)} ${withoutPlace === 1 ? "row has" : "rows have"} no place and ${withoutPlace === 1 ? "is" : "are"} not on it` : ""}
+            <span className="sx-mapabout-more">About the map</span>
           </summary>
+          <div className="sx-legend">
+            <span>
+              <svg width={22} height={22} aria-hidden="true">
+                <circle cx={11} cy={11} r={9} className="sx-bubble-on" />
+                <text x={11} y={11} dy="0.35em" textAnchor="middle" className="sx-n-on">
+                  5
+                </text>
+              </svg>
+              5 institutions close together
+            </span>
+            {show === "institutions" &&
+              legendSizes.map((v) => (
+                <span key={v}>
+                  <svg width={radius(v) * 2 + 4} height={radius(v) * 2 + 4} aria-hidden="true">
+                    <circle cx={radius(v) + 2} cy={radius(v) + 2} r={radius(v)} fill="none" stroke="var(--bc-color-brand-700)" strokeWidth={1.2} />
+                  </svg>
+                  {sizeWords(v)}
+                </span>
+              ))}
+            {points.some(onOurLists) && (
+              <span>
+                <svg width={18} height={18} aria-hidden="true">
+                  <circle cx={9} cy={9} r={6.5} className="sx-partner-ring" />
+                </svg>
+                Ring: on our partner lists (internal)
+              </span>
+            )}
+          </div>
           <p className="muted">
-            The institutions of the table below, with its filters (the first 1,000 when there are more). Placed by the registry&apos;s coordinates (often the
-            city&apos;s), or at the city of the ROR organisation (dashed outline); institutions sharing a place are spread around it. Drag to move; click a country,
-            double-click or Ctrl + scroll to zoom; double-click a colour button to show only that group.
+            The institutions of the list, with its filters (the first 1,000 when there are more; the table has all). Placed by the registry&apos;s coordinates (often the city&apos;s), or at the city of the ROR organisation
+            (dashed outline). A numbered bubble holds institutions close together: click it to zoom in, or to spread out those that share a place. Drag to move; click a country, double-click or Ctrl + scroll to zoom; double-click
+            a colour button to show only that group.
           </p>
         </details>
       </div>
-
     </div>
   );
 }

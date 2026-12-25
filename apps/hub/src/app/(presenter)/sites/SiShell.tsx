@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Icon } from "@/components/brand/Icon";
+import { Icon, type IconName } from "@/components/brand/Icon";
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -49,27 +49,34 @@ const CAT_GROUPS: { label: string; tabs: { cat: Cat; name: string; hint: string;
 
 type Mode = "registries" | "rwd" | "epi" | "studies";
 
-/** The four modes, fully isolated (the user's decision, December 2026): each opens its own empty search; nothing is carried over. */
-function ModeTabs({ mode }: { mode: Mode | null }) {
+/**
+ * The four modes, fully isolated (the user's decision, December 2026): each opens its own empty search; nothing is carried
+ * over. Shortlists stand beside them.
+ */
+export function ModeTabs({ mode }: { mode: Mode | null }) {
+  const tabs: { mode: Mode; href: string; icon: IconName; label: string }[] = [
+    { mode: "registries", href: "/sites", icon: "sites", label: "Studies and sites" },
+    { mode: "rwd", href: "/sites?mode=rwd&cat=all", icon: "data", label: "Real-world data sources" },
+    { mode: "epi", href: "/sites?mode=epi", icon: "research", label: "Disease epidemiology" },
+    { mode: "studies", href: "/sites?mode=studies", icon: "storylines", label: "Published studies" },
+  ];
   return (
-    <nav className="si-views si-modes" aria-label="What to search" data-testid="si-modes">
-      <Link href="/sites" className={mode === "registries" ? "active" : ""} aria-current={mode === "registries" ? "page" : undefined}>
-        <Icon name="sites" size={16} />
-        Studies and sites
-      </Link>
-      <Link href="/sites?mode=rwd&cat=all" className={mode === "rwd" ? "active" : ""} aria-current={mode === "rwd" ? "page" : undefined}>
-        <Icon name="data" size={16} />
-        Real-world data sources
-      </Link>
-      <Link href="/sites?mode=epi" className={mode === "epi" ? "active" : ""} aria-current={mode === "epi" ? "page" : undefined}>
-        <Icon name="research" size={16} />
-        Disease epidemiology
-      </Link>
-      <Link href="/sites?mode=studies" className={mode === "studies" ? "active" : ""} aria-current={mode === "studies" ? "page" : undefined}>
-        <Icon name="storylines" size={16} />
-        Published studies
-      </Link>
-    </nav>
+    <div className="sx-modes">
+      <nav aria-label="What to search" data-testid="si-modes">
+        {tabs.map((t) => (
+          <Link key={t.mode} href={t.href} aria-current={mode === t.mode ? "page" : undefined}>
+            <Icon name={t.icon} size={16} />
+            {t.label}
+          </Link>
+        ))}
+      </nav>
+      <nav aria-label="Saved" data-testid="si-saved">
+        <Link href="/sites/shortlists" aria-current={mode === null ? "page" : undefined}>
+          <Icon name="accounts" size={16} />
+          Shortlists
+        </Link>
+      </nav>
+    </div>
   );
 }
 
@@ -99,9 +106,9 @@ function CatalogueTabs({ sp, cat }: { sp: Params; cat: Cat }) {
 }
 
 /**
- * The frame of every Site Intelligence page: a compact title bar across the full width, a sidebar with
- * the modes and (in real-world data mode) every source in its group, and the page's content in the
- * remaining width. Navigation only: the links, labels and test hooks are those the pages had before.
+ * The frame of every Site Intelligence page (the user's choice of design, December 2026: "map first"). The results of a
+ * search are a workspace that fills the screen (`work`), with what explains them below it. Every other page is a document
+ * on the same ground: its title and the modes on top and, in real-world data mode, every source in its group at the side.
  */
 export function SiShell({
   sp = {},
@@ -112,46 +119,59 @@ export function SiShell({
   intro,
   actions,
   testid,
+  work,
+  start,
   children,
 }: {
   sp?: Params;
   /** The mode the page belongs to; null on shortlist pages. */
   mode: Mode | null;
   cat?: Cat;
-  title: ReactNode;
+  title?: ReactNode;
   crumb?: ReactNode;
   intro?: ReactNode;
   actions?: ReactNode;
   testid?: string;
-  children: ReactNode;
+  /** The map workspace: it carries the modes itself. */
+  work?: ReactNode;
+  /** The empty search: its form stands over the map. */
+  start?: boolean;
+  children?: ReactNode;
 }) {
+  if (work)
+    return (
+      <div className="si-app si-atlas" data-mode={mode ?? "shortlists"} data-layout="map">
+        {work}
+        <div className="sx-doc">{children}</div>
+      </div>
+    );
   return (
-    <div className="si-app" data-mode={mode ?? "shortlists"}>
-      <header className="si-top" data-testid={testid}>
-        <div className="si-top-text">
-          <p className="si-top-eyebrow">
-            <Icon name="sites" size={16} />
-            {crumb ?? "Prepare · Site Intelligence"}
-          </p>
-          <h1>{title}</h1>
-          {intro && <div className="si-top-intro">{intro}</div>}
-        </div>
-        {actions && <div className="si-top-actions">{actions}</div>}
-      </header>
-      <div className="si-body">
-        <aside className="si-side" aria-label="Site Intelligence">
-          <p className="si-side-label">Search</p>
+    <div className="si-app si-atlas" data-mode={mode ?? "shortlists"} data-layout={start ? "start" : "page"}>
+      <div className="sx-doc">
+        <div className="sx-topline">
+          {!title && <p>Site Intelligence</p>}
           <ModeTabs mode={mode} />
-          {mode === "rwd" && cat && <CatalogueTabs sp={sp} cat={cat} />}
-          <p className="si-side-label">Saved</p>
-          <nav className="si-views si-side-saved" aria-label="Saved">
-            <Link href="/sites/shortlists" className={mode === null ? "active" : ""} aria-current={mode === null ? "page" : undefined}>
-              <Icon name="accounts" size={16} />
-              Shortlists
-            </Link>
-          </nav>
-        </aside>
-        <div className="si-main">{children}</div>
+        </div>
+        {title && (
+          <header className="sx-title" data-testid={testid}>
+            <div>
+              {crumb && <p className="sx-crumb">{crumb}</p>}
+              <h1>{title}</h1>
+              {intro}
+            </div>
+            {actions && <div className="sx-actions">{actions}</div>}
+          </header>
+        )}
+        {mode === "rwd" && cat ? (
+          <div className="sx-cols">
+            <aside className="sx-panel sx-sources" aria-label="Sources">
+              <CatalogueTabs sp={sp} cat={cat} />
+            </aside>
+            <div className="sx-col">{children}</div>
+          </div>
+        ) : (
+          children
+        )}
       </div>
     </div>
   );

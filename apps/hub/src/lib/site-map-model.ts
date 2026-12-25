@@ -6,7 +6,7 @@
  * partner network; partner marks are internal.
  */
 import { regionOf, sunflower, type Region } from "./partner-map-model";
-import { studyDesign, STUDY_DESIGNS, type Site } from "./site-intel-model";
+import { shortlistKey, studyDesign, STUDY_DESIGNS, type Site } from "./site-intel-model";
 
 export type { Region };
 
@@ -204,27 +204,38 @@ export interface SiteMapExtra {
   partnerText: string;
 }
 
+/** An institution in the list beside the map: a point with what its row and its details need. */
+export interface AtlasItem extends SiteMapPoint {
+  /** False when neither the registry, ROR nor the hospital list gives a place: in the list, not on the map. */
+  placed: boolean;
+  /** Its key on shortlists. */
+  pick: string;
+  latestStart: string;
+  /** "1,234 beds (2022)", "" when Wikidata has none. */
+  beds: string;
+  qid: string;
+  openalexId: string;
+  /** Its other spellings and its ROR name, for the list's search. */
+  also: string;
+}
+
 /**
- * The first `limit` sites (in the table's order) as map points: the registry's coordinates, else the ROR organisation's
- * city, else the city's own place; rows with neither are counted, not placed.
+ * The first `limit` sites, in the table's order, for the list and the map: placed at the registry's coordinates, else the
+ * ROR organisation's city, else the city's own place; rows with none of them stay in the list and are counted.
  */
-export function siteMapPoints(sites: Site[], limit: number, extra: (s: Site) => SiteMapExtra): { points: SiteMapPoint[]; withoutPlace: number } {
-  const points: SiteMapPoint[] = [];
-  let withoutPlace = 0;
-  sites.slice(0, limit).forEach((s, i) => {
+export function atlasItems(sites: Site[], limit: number, extra: (s: Site) => SiteMapExtra): { items: AtlasItem[]; withoutPlace: number } {
+  const items = sites.slice(0, limit).map((s, i): AtlasItem => {
     const geo = s.geo ?? (s.ror?.lat !== undefined && s.ror?.lon !== undefined ? { lat: s.ror.lat, lon: s.ror.lon } : (s.cityGeo ?? null));
-    if (!geo) {
-      withoutPlace++;
-      return;
-    }
-    points.push({
+    const beds = s.wikidata?.beds;
+    return {
       key: s.key,
       rank: i + 1,
       name: s.name,
       city: s.city,
       country: s.country,
-      lat: geo.lat,
-      lon: geo.lon,
+      placed: !!geo,
+      lat: geo?.lat ?? 0,
+      lon: geo?.lon ?? 0,
       precision: s.geo ? "site" : "city",
       studies: s.studies.length,
       recruiting: s.recruitingHere,
@@ -234,10 +245,90 @@ export function siteMapPoints(sites: Site[], limit: number, extra: (s: Site) => 
       papers: s.papers ?? null,
       registries: [...s.registries],
       types: s.wikidata?.types ?? [],
+      pick: shortlistKey(s),
+      latestStart: s.latestStart,
+      beds: beds ? `${beds.n.toLocaleString("en-GB")} beds (${beds.year ?? "year not given"})` : "",
+      qid: s.wikidata?.qid ?? "",
+      openalexId: s.openalexId ?? "",
+      also: [...s.variants, s.ror && s.ror.name !== s.name ? s.ror.name : ""].filter(Boolean).join("; "),
       ...extra(s),
-    });
+    };
   });
-  return { points, withoutPlace };
+  return { items, withoutPlace: items.filter((x) => !x.placed).length };
+}
+
+export interface MapCluster {
+  /** Positions in the given list, the one with the most studies first. */
+  members: number[];
+  x: number;
+  y: number;
+}
+/**
+ * Institutions closer together than `gap` as one bubble, at the place of the one with the most studies. In the units of
+ * `xy`; the order is fixed (most studies first), so panning the map never regroups.
+ */
+export function clusterPoints(xy: [number, number][], weight: number[], gap: number): MapCluster[] {
+  const order = xy.map((_, i) => i).sort((a, b) => weight[b] - weight[a] || a - b);
+  const out: MapCluster[] = [];
+  // Bubbles filed by a grid of `gap`, so a thousand institutions need no comparison of each with each.
+  const grid = new Map<string, MapCluster[]>();
+  const cell = (v: number) => Math.floor(v / gap);
+  for (const i of order) {
+    const [x, y] = xy[i];
+    let near: MapCluster | null = null;
+    let best = gap;
+    for (let a = -1; a <= 1; a++)
+      for (let b = -1; b <= 1; b++)
+        for (const c of grid.get(`${cell(x) + a},${cell(y) + b}`) ?? []) {
+          const d = Math.hypot(c.x - x, c.y - y);
+          if (d < best) {
+            best = d;
+            near = c;
+          }
+        }
+    if (near) near.members.push(i);
+    else {
+      const c = { members: [i], x, y };
+      out.push(c);
+      const k = `${cell(x)},${cell(y)}`;
+      grid.set(k, [...(grid.get(k) ?? []), c]);
+    }
+  }
+  return out;
+}
+
+/** The place name of a bubble: its most frequent city; "" when none is given. */
+export function clusterCity(cities: string[]): string {
+  const n = new Map<string, number>();
+  for (const c of cities) if (c) n.set(c, (n.get(c) ?? 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? "";
+}
+
+export interface LabelBox {
+  x: number;
+  y: number;
+  r: number;
+  text: string;
+}
+/** Which labels fit beside their bubbles without covering a bubble or another label: the given order goes first, at most `max`. */
+export function fitLabels(bubbles: LabelBox[], max: number, charW = 7.2): { i: number; side: "right" | "left" }[] {
+  type Box = [number, number, number, number];
+  const hits = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+  const taken: Box[] = bubbles.map((b) => [b.x - b.r, b.y - b.r, b.x + b.r, b.y + b.r]);
+  const out: { i: number; side: "right" | "left" }[] = [];
+  for (let i = 0; i < bubbles.length && out.length < max; i++) {
+    const b = bubbles[i];
+    if (!b.text) continue;
+    const w = b.text.length * charW;
+    for (const side of ["right", "left"] as const) {
+      const box: Box = side === "right" ? [b.x + b.r + 3, b.y - 8, b.x + b.r + 5 + w, b.y + 8] : [b.x - b.r - 5 - w, b.y - 8, b.x - b.r - 3, b.y + 8];
+      if (taken.some((t, j) => j !== i && hits(box, t))) continue;
+      taken.push(box);
+      out.push({ i, side });
+      break;
+    }
+  }
+  return out;
 }
 
 /** The strongest of a row's partner marks for the map: a listed partner before a name hint. */

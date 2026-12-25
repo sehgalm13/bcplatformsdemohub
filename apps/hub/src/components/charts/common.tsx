@@ -31,6 +31,19 @@ export function useWidth(ref: RefObject<HTMLElement | null>, fallback = 960, min
   return w;
 }
 
+/** The height of an element that a layout stretches, as `useWidth` for its width. */
+export function useHeight(ref: RefObject<HTMLElement | null>, fallback = 640, min = 300) {
+  const [h, setH] = useState(fallback);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setH(Math.max(min, Math.round(e.contentRect.height))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref, min]);
+  return h;
+}
+
 interface TipState {
   x: number;
   y: number;

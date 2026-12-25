@@ -28,6 +28,8 @@ export function CountryPresets() {
     const form = ref.current?.closest("form");
     if (!form) return;
     for (const box of form.querySelectorAll<HTMLInputElement>('input[type=checkbox][name="countries"]')) box.checked = countries === "all" || countries.includes(box.value);
+    // Nothing ticked stays out of sight.
+    for (const d of form.querySelectorAll<HTMLDetailsElement>("details[data-more]")) if (d.querySelector("input:checked")) d.open = true;
     form.dispatchEvent(new Event("change", { bubbles: true }));
   };
   return (

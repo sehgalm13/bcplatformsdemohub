@@ -796,12 +796,13 @@ export interface SiteResult {
   byCountry: { country: string; sites: number; studies: number; unnamedRecords: number }[];
 }
 
-export type SiteSort = "studies" | "observational" | "recruiting" | "recent" | "papers";
+export type SiteSort = "studies" | "observational" | "recruiting" | "recent" | "cowrote" | "papers";
 export const SORTS: Record<SiteSort, string> = {
   studies: "Most studies",
   observational: "Most observational studies",
   recruiting: "Most recruiting now",
   recent: "Most recent start",
+  cowrote: "Most papers co-written",
   papers: "Most real-world papers",
 };
 
@@ -961,6 +962,8 @@ export function sortSites(sites: Site[], sort: SiteSort): Site[] {
     observational: (s) => s.observational,
     recruiting: (s) => s.recruitingHere,
     recent: (s) => s.recentStarts,
+    // The papers are read apart (publications.ts): the page and the CSV reorder by them.
+    cowrote: () => 0,
     papers: (s) => s.papers ?? -1,
   };
   return [...sites].sort(
@@ -1059,7 +1062,9 @@ export function sitesCsv(
     topicsOf?: (s: Site) => string;
     partnersOf?: (s: Site) => string;
     partnersNote?: string;
-    /** Real-world data on the condition and network memberships, as the row's chips show them. */
+    /** The papers an institution co-wrote (null: none found); left out when they could not be read. */
+    papersOf?: (s: Site) => { n: number; trials: number; observational: number } | null;
+    papersNote?: string;
   },
 ): string {
   const lines: (string | number)[][] = [
@@ -1070,7 +1075,8 @@ export function sitesCsv(
       "# Changes made: facility names cleaned (site numbers removed) and grouped by name, city and country across registries; sponsor placeholders such as \"Research Site\" left out; a CTIS trial that records an NCT number is counted once with that study; rows matched to the same ROR organisation combined; CTIS status is the trial's status in the country, not at the site; no investigator names or contact details.",
     ],
     ...(meta.partnersNote ? [[`# ${meta.partnersNote}`]] : []),
-    ["Institution", "Other spellings", "City", "Country", ...(meta.partnersOf ? ["BC partner lists (internal)"] : []), "ROR ID", "ROR name", "Type (Wikidata)", "Beds (Wikidata)", "Beds year", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersLabel ? [meta.papersLabel] : []), ...(meta.topicsOf ? ["Topics (from study titles)"] : []), "Top sponsors", "NCT numbers", "EU CT numbers", "ISRCTN numbers", "DRKS numbers"],
+    ...(meta.papersNote ? [[`# ${meta.papersNote}`]] : []),
+    ["Institution", "Other spellings", "City", "Country", ...(meta.partnersOf ? ["BC partner lists (internal)"] : []), "ROR ID", "ROR name", "Type (Wikidata)", "Beds (Wikidata)", "Beds year", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersOf ? ["Papers co-written", "of them on clinical trials", "of them observational"] : []), ...(meta.papersLabel ? [meta.papersLabel] : []), ...(meta.topicsOf ? ["Topics (from study titles)"] : []), "Top sponsors", "NCT numbers", "EU CT numbers", "ISRCTN numbers", "DRKS numbers"],
     ...sites.map((s) => [
       s.name,
       s.variants.join("; "),
@@ -1088,6 +1094,7 @@ export function sitesCsv(
       s.interventional,
       s.recruitingHere,
       s.latestStart,
+      ...(meta.papersOf ? ((x) => [x?.n ?? 0, x?.trials ?? 0, x?.observational ?? 0])(meta.papersOf(s)) : []),
       ...(meta.papersLabel ? [s.papers ?? ""] : []),
       ...(meta.topicsOf ? [meta.topicsOf(s)] : []),
       s.sponsors.slice(0, 3).map((x) => `${x.name} (${x.n})`).join("; "),

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { spellings } from "../src/lib/disease-names";
-import { addressNames, addressParts, chosenNames, inCityOf, isChoice, isTrial, isUnitOnly, kindOf, meshFor, namesakeElsewhere, nameOptions, orgKind, orgRows, paperTypes, parsePapers, publicationsCsv, publicationsTerm, townsOf, trialsOfPapers, trialUrl, unconfirmed, uninvert, withTrialSites, type Org, type Paper } from "../src/lib/publications-model.ts";
+import { addressNames, addressParts, chosenNames, inCityOf, isChoice, isTrial, isUnitOnly, kindOf, meshFor, namesakeElsewhere, nameOptions, orgKind, orgRows, papersBySite, paperTypes, parsePapers, publicationsCsv, publicationsTerm, townsOf, trialsOfPapers, trialUrl, unconfirmed, uninvert, withTrialSites, type Org, type OrgShown, type Paper } from "../src/lib/publications-model.ts";
 import { ncbiRequest } from "../src/lib/pubmed-model.ts";
 import { ALL_COUNTRIES, linkedPapers, trialPapers, type RegStudy, type StudyRow } from "../src/lib/site-intel-model.ts";
 
@@ -178,4 +178,11 @@ test("papers of a study: naming its number, entered by the sponsor, background",
   // The paper's own number says more than the sponsor's entry.
   assert.deepEqual(trialsOfPapers([study], [paper({ id: "2", trials: ["NCT90000001"] })]).get("2"), [{ label: "NCT90000001", here: true }]);
   assert.equal(trialUrl("2023-500000-10-00"), undefined);
+});
+
+test("papers per trial site: only confirmed ones, by the organisation the site was found to be", () => {
+  const org = (o: Partial<OrgShown>): OrgShown => ({ ror: "r1", name: "Example", city: "", cc: "DE", kind: "hospital", nameKeys: [], ids: ["1", "2", "3"], confirmed: ["1", "2"], site: { keys: ["a", "b"], name: "Example", studies: 2 }, ...o });
+  const papers = [paper({ id: "1", types: ["phase3"] }), paper({ id: "2", types: ["observational"] }), paper({ id: "3", types: ["phase1"] })];
+  const by = papersBySite([org({}), org({ ror: "r2", site: null }), org({ ror: "r3", confirmed: [], site: { keys: ["c"], name: "C", studies: 1 } })], papers);
+  assert.deepEqual([...by], [["a", { ror: "r1", n: 2, trials: 1, observational: 1, open: 1 }], ["b", { ror: "r1", n: 2, trials: 1, observational: 1, open: 1 }]]);
 });

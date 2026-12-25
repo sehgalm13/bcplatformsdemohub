@@ -1,6 +1,6 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { ctgovNames, ctgovOwnWords, ctgovParams, type CtStudy, type SiteQuery } from "./site-intel-model";
+import { ctgovNames, ctgovOwnWords, ctgovParams, fromCtgov, type CtStudy, type RegStudy, type SiteQuery } from "./site-intel-model";
 import { KEEP_WEIGHT, shared, trimCache } from "./shared";
 
 /**
@@ -11,14 +11,18 @@ import { KEEP_WEIGHT, shared, trimCache } from "./shared";
  */
 
 const API = "https://clinicaltrials.gov/api/v2";
-const PAGE_SIZE = 1000;
+/** Studies per request: a page of 1,000 with all their sites is tens of megabytes at once. */
+const PAGE_SIZE = 250;
+/** The same when only the numbers are asked for. */
+const NUMBERS_PAGE = 1000;
 /** At most this many studies are read for one search; the page says when a search is cut. */
 export const STUDY_CAP = 5000;
 const TTL_MS = 12 * 60 * 60 * 1000;
 const TIMEOUT_MS = 30_000;
 
 export interface CtFetch {
-  studies: CtStudy[];
+  /** In the hub's own shape, cut as each page is read. */
+  studies: RegStudy[];
   /** Studies the registry's search found that are not about the disease in their own words (left out). */
   setAside: number;
   total: number;
@@ -51,7 +55,7 @@ async function getJson(url: string): Promise<unknown> {
 async function fromFixture(path: string): Promise<CtFetch> {
   const data = JSON.parse(await readFile(path, "utf8")) as { version: { apiVersion: string; dataTimestamp: string }; studies: CtStudy[] };
   return {
-    studies: data.studies,
+    studies: data.studies.map(fromCtgov),
     setAside: 0,
     total: data.studies.length,
     capped: false,
@@ -69,6 +73,33 @@ function inCountries(s: CtStudy, countries: string[]): CtStudy {
   return s;
 }
 
+/**
+ * One copy of every text and place that comes back again and again (a hospital's name, its city, its coordinates stand in
+ * each of its trials): a search of the United States holds eighty thousand site records.
+ */
+function onceEach() {
+  const texts = new Map<string, string>();
+  const text = (s: string) => {
+    if (!texts.has(s)) texts.set(s, s);
+    return texts.get(s)!;
+  };
+  const places = new Map<string, { lat: number; lon: number }>();
+  return (st: RegStudy): RegStudy => {
+    st.sponsor = text(st.sponsor);
+    for (const x of st.sites) {
+      if (x.name) x.name = text(x.name);
+      if (x.city) x.city = text(x.city);
+      if (x.country) x.country = text(x.country);
+      if (x.geo) {
+        const k = `${x.geo.lat},${x.geo.lon}`;
+        if (!places.has(k)) places.set(k, x.geo);
+        x.geo = places.get(k);
+      }
+    }
+    return st;
+  };
+}
+
 /** The numbers of the studies whose own words name the disease, or null when the search is written in the registry's own language. */
 function ownWords(q: SiteQuery, params: URLSearchParams): Promise<Set<string>> | null {
   const words = ctgovOwnWords(q.condition);
@@ -80,7 +111,7 @@ function ownWords(q: SiteQuery, params: URLSearchParams): Promise<Set<string>> |
       const p = new URLSearchParams(params);
       p.set("query.cond", words);
       p.set("fields", "NCTId");
-      p.set("pageSize", String(PAGE_SIZE));
+      p.set("pageSize", String(NUMBERS_PAGE));
       p.set("format", "json");
       if (token) p.set("pageToken", token);
       const page = (await getJson(`${API}/studies?${p.toString()}`)) as { studies?: CtStudy[]; nextPageToken?: string };
@@ -101,7 +132,10 @@ export async function searchStudies(q: SiteQuery, opts: { refresh?: boolean } = 
   const own = ownWords(q, params);
   own?.catch(() => {});
   const version = (await getJson(`${API}/version`)) as { apiVersion?: string; dataTimestamp?: string };
-  const studies: CtStudy[] = [];
+  const named = await own;
+  const lean = onceEach();
+  const about: RegStudy[] = [];
+  let read = 0;
   let total = 0;
   let token: string | undefined;
   do {
@@ -112,29 +146,24 @@ export async function searchStudies(q: SiteQuery, opts: { refresh?: boolean } = 
     else p.set("countTotal", "true");
     const page = (await getJson(`${API}/studies?${p.toString()}`)) as { studies?: CtStudy[]; totalCount?: number; nextPageToken?: string };
     if (!token) total = page.totalCount ?? 0;
-    for (const s of page.studies ?? []) studies.push(inCountries(s, q.countries));
+    for (const s of (page.studies ?? []).slice(0, STUDY_CAP - read)) {
+      read++;
+      if (!named || ctgovNames(s, q.condition, named.has(s.protocolSection.identificationModule.nctId))) about.push(lean(fromCtgov(inCountries(s, q.countries))));
+    }
     token = page.nextPageToken;
-  } while (token && studies.length < STUDY_CAP);
+  } while (token && read < STUDY_CAP);
 
-  const read = studies.slice(0, STUDY_CAP);
-  const named = await own;
-  const about = named ? read.filter((s) => ctgovNames(s, q.condition, named.has(s.protocolSection.identificationModule.nctId))) : read;
-  for (const s of about) {
-    // Needed for that check only.
-    delete s.protocolSection.conditionsModule;
-    delete s.protocolSection.identificationModule.officialTitle;
-  }
   const value: CtFetch = {
     studies: about,
-    setAside: read.length - about.length,
-    total: Math.max(total, studies.length),
-    capped: !!token || studies.length > STUDY_CAP,
+    setAside: read - about.length,
+    total: Math.max(total, read),
+    capped: !!token,
     dataTimestamp: version.dataTimestamp ?? "",
     apiVersion: version.apiVersion ?? "",
     retrievedAt: new Date().toISOString(),
     fixture: false,
   };
   cache.set(key, { at: Date.now(), value });
-  trimCache(cache, (c) => c.value.studies.reduce((n, s) => n + 10 + (s.protocolSection.contactsLocationsModule?.locations?.length ?? 0), 0), KEEP_WEIGHT);
+  trimCache(cache, (c) => c.value.studies.reduce((n, s) => n + 10 + s.sites.length, 0), KEEP_WEIGHT);
   return value;
 }

@@ -3,7 +3,7 @@ import { runStudiesSearch, studiesSourceLine } from "@/lib/pubmed";
 import { parseStudiesQuery } from "@/lib/pubmed-model";
 import { presenterOrNull } from "@/lib/session";
 import { publicationSources, PublicationsError, runPublications } from "@/lib/publications";
-import { chosenNames, DATABASES, countryName, PAPERS_READ, publicationsCsv, trialsOfPapers, withTrialSites } from "@/lib/publications-model";
+import { chosenNames, DATABASES, papersBySite, countryName, PAPERS_READ, publicationsCsv, trialsOfPapers, withTrialSites } from "@/lib/publications-model";
 import { MORE_READ } from "@/lib/more-papers-model";
 import { EMA_SOURCE_LINE, searchRwd } from "@/lib/ema-rwd";
 import { parseRwdQuery, rwdCsv, RwdQueryError } from "@/lib/rwd-model";
@@ -110,8 +110,14 @@ export async function GET(req: Request) {
           const idx = await loadPartnerIndex();
           const only = sp.partners?.[0] === "1" && !!idx;
           const tf = parseSiteTableFilter(Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, v[0]])));
+          // The papers each institution co-wrote, as the table shows them on its right-hand side.
+          const p = await runPublications(q, chosenNames(sp.names)).catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
+          const by = typeof p === "string" || p.orgsFailed ? null : papersBySite(withTrialSites(p.rows, r.sites), p.papers);
+          const whole = typeof p !== "string" && p.complete;
+          const ordered = sortSites(r.sites, sort);
+          if (sort === "cowrote" && by && whole) ordered.sort((a, b) => (by.get(b.key)?.n ?? 0) - (by.get(a.key)?.n ?? 0));
           const rows = filterSites(
-            sortSites(r.sites, sort).filter((s) => !only || siteMarks(idx, s).length > 0),
+            ordered.filter((s) => !only || siteMarks(idx, s).length > 0),
             tf,
           );
           const filters = [
@@ -128,7 +134,11 @@ export async function GET(req: Request) {
                 }
               : {}),
             query: filters.length ? `${queryText}; table filtered to ${filters.join(", ")} (${rows.length} of ${r.sites.length} institutions)` : queryText,
-            sources,
+            sources: [...sources, ...(typeof p === "string" ? [] : publicationSources(p))],
+            ...(by ? { papersOf: (s) => by.get(s.key) ?? null } : {}),
+            papersNote: by
+              ? `Papers co-written: papers with an author whose own address names the institution; they do not show that patients were recruited there.${whole ? "" : " Not every paper found was read, so these numbers are too low and not a ranking."}`
+              : `The papers co-written by the institutions could not be read: ${typeof p === "string" ? p : p.orgsFailed}`,
             ...(papers.error ? {} : { papersLabel: `Real-world papers ${recentFrom}-${toYear} (OpenAlex)` }),
             topicsOf: (s) => siteTopicsByGroup(s, siteTopicGroups(), matchAll).map((t) => `${label.get(t.id)} (${t.n})`).join("; "),
             retrieved: f.retrievedAt,
