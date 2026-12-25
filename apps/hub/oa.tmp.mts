@@ -1,0 +1,12 @@
+import { runSiteStudies } from "./src/lib/site-intel"; import { withPapers } from "./src/lib/openalex"; import { openalexFilter, parseSiteQuery } from "./src/lib/site-intel-model";
+const real=globalThis.fetch; let n=0,usd=0,busy=0; 
+globalThis.fetch=(async(u:string,o:RequestInit)=>{ if(!String(u).includes("openalex"))return real(u,o); for(;;){const r=await real(u,{headers:{accept:"application/json"}}); if(r.status===429){busy++; await new Promise(x=>setTimeout(x,2500)); continue;} n++;usd+=Number(r.headers.get("x-ratelimit-cost-usd")); return r;} }) as never;
+console.warn=()=>{};
+const [cond,...cs]=process.argv.slice(2);
+const {result}=await runSiteStudies(parseSiteQuery({condition:[cond],countries:[...cs]} as never)!); n=0;usd=0; const t=Date.now();
+const to=new Date().getUTCFullYear(), {result:w,papers}=await withPapers(result,cond,to-4,to);
+console.log(cond,"counted",papers.counted,"of",papers.eligible,"requests",n,"usd",usd.toFixed(4),"s",(Date.now()-t)/1000,"busy",busy,papers.error??"");
+const some=w.sites.filter(s=>s.openalexId&&s.papers!==null); const pick=[...some].sort((a,b)=>a.papers!-b.papers!).filter((_,i)=>i%Math.ceil(some.length/16)===0); let bad=0,ok=0;
+await Promise.all(pick.map(async s=>{const j=await (await fetch(`https://api.openalex.org/works?filter=${encodeURIComponent(openalexFilter(cond,to-4,to,[s.openalexId!]))}&per_page=1&select=id`)).json() as {meta:{count:number}}; if(j.meta.count!==s.papers){bad++;console.log("DIFF",s.name,s.papers,j.meta.count);}else ok++;}));
+console.log("checked one by one: same",ok,"different",bad, pick.map(s=>s.papers).join(","));
+process.exit(0);

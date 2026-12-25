@@ -255,7 +255,7 @@ async function moreWorks(more: MorePaper[], codes: Set<string>, fx: Fixture | nu
   const cut = (works: Work[]) => ({ part: toPaperOrgs(works.filter((w) => !w.ids?.pmid), codes, idOf), published: works.flatMap((w) => (w.ids?.pmid ? (idOf(w) ?? []) : [])) });
   const withDoi = more.filter((p) => p.doi && byDoi.get(doiKey(p.doi)) === p.id).map((p) => `doi:${p.doi}`);
   const rest = more.filter((p) => p.id.startsWith("PMC") && !withDoi.includes(`doi:${p.doi}`)).map((p) => `pmcid:${p.id}`);
-  const ask = async (b: string[]) => [cut((await openalexGet<{ results: Work[] }>(`/works?per_page=100&select=ids,authorships,locations&filter=${b[0].slice(0, b[0].indexOf(":"))}:${b.map((x) => encodeURIComponent(x.slice(x.indexOf(":") + 1))).join("|")}`)).results)];
+  const ask = async (b: string[]) => [cut((await openalexGet<{ results: Work[] }>(`/works?per_page=100&select=ids,authorships,locations&filter=${b[0].slice(0, b[0].indexOf(":"))}:${b.map((x) => encodeURIComponent(x.slice(x.indexOf(":") + 1))).join("|")}`, { patient: true })).results)];
   const got = fx ? [cut((fx.works ?? []).filter((w) => idOf(w)))] : [...(await inBatches(withDoi, WORKS_BATCH, 2, ask)), ...(await inBatches(rest, WORKS_BATCH, 2, ask))];
   return { parts: got.map((x) => x.part), published: new Set(got.flatMap((x) => x.published)) };
 }
@@ -265,7 +265,7 @@ async function organisations(pmids: string[], read: Promise<Paper[]>, others: Pr
   const codes = new Set(countries.map(countryCode));
   const parts = fx
     ? [toPaperOrgs((fx.works ?? []).filter((w) => pmids.some((p) => w.ids?.pmid?.endsWith(`/${p}`))), codes)]
-    : await inBatches(pmids, WORKS_BATCH, 3, async (b) => [toPaperOrgs((await openalexGet<{ results: Work[] }>(`/works?per_page=${WORKS_BATCH}&select=ids,authorships&filter=pmid:${b.join("|")}`)).results, codes)]);
+    : await inBatches(pmids, WORKS_BATCH, 3, async (b) => [toPaperOrgs((await openalexGet<{ results: Work[] }>(`/works?per_page=${WORKS_BATCH}&select=ids,authorships&filter=pmid:${b.join("|")}`, { patient: true })).results, codes)]);
   const more = await others;
   const { parts: moreParts, published } = await moreWorks(more, codes, fx);
   parts.push(...moreParts);
@@ -289,7 +289,7 @@ async function organisations(pmids: string[], read: Promise<Paper[]>, others: Pr
         100,
         3,
         async (b) =>
-          (await openalexGet<{ results: OaOrg[] }>(`/institutions?per_page=100&select=id,ror,display_name,display_name_alternatives,display_name_acronyms,geo,country_code,type,associated_institutions&filter=id:${b.join("|")}`)).results,
+          (await openalexGet<{ results: OaOrg[] }>(`/institutions?per_page=100&select=id,ror,display_name,display_name_alternatives,display_name_acronyms,geo,country_code,type,associated_institutions&filter=id:${b.join("|")}`, { patient: true })).results,
       );
   for (const o of got) {
     const org = toOrg(o);

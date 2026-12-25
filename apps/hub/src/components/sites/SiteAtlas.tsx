@@ -351,7 +351,9 @@ function Details({
               <span>
                 {p && !p.failed
                   ? `no paper whose author address names it was found${p.partial ? " (not all were read)" : ""}`
-                  : `papers could not be read${p?.failed ? `: ${p.failed.replace(/\.$/, "")}` : ""}. Reload the page in a minute to try again.`}
+                  : p?.failed
+                    ? `papers could not be read: ${p.failed}`
+                    : "papers could not be read. Reload the page to try again."}
               </span>
             </>
           )}

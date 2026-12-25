@@ -7,7 +7,7 @@ import { shared } from "./shared";
  * OpenAlex (openalex.org; data CC0) counts of real-world papers per institution, for the rows matched
  * to ROR with the most studies (PAPERS_TOP). A few requests per search: the OpenAlex ids of the ROR
  * organisations, then grouped counts for 50 institutions each. A grouped answer holds at most 200 institutions (co-authors' included), so when it
- * is full, institutions missing from it are counted one by one (at most FALLBACK_MAX). An API key
+ * is full, institutions missing from it are asked for again in smaller groups. An API key
  * (OPENALEX_API_KEY, a Render secret, never in the repo) gives the hub its own daily budget; without
  * one, OpenAlex shares a small budget per network. Results are cached for 12 hours. With CTGOV_FIXTURE
  * set, counts come from the fixture's `openalex` part (keyed by ROR id).
@@ -16,8 +16,8 @@ import { shared } from "./shared";
 const API = "https://api.openalex.org";
 const TIMEOUT_MS = 20_000;
 const TTL_MS = 12 * 60 * 60 * 1000;
-const FALLBACK_MAX = 60;
-const FALLBACK_CONCURRENCY = 4;
+/** Requests for one search's counts at most; institutions beyond them are "not counted". */
+const REQUESTS_MAX = 60;
 /** Matched institutions counted per search, those with the most studies first; the others are "not counted", never 0. */
 export const PAPERS_TOP = 200;
 const COUNT_BATCH = 50;
@@ -38,35 +38,56 @@ export class OpenAlexError extends Error {}
 /** How long to wait before asking again after a passing fault. */
 const PAUSES_MS = [1_000, 3_000, 8_000];
 
+/**
+ * OpenAlex gives the hub's key $1 a day (reset at midnight UTC). The hospitals behind a search's papers cost about $0.003, the
+ * counts of real-world papers ten times that: below the reserve the counts wait for the next day, the hospitals do not.
+ */
+const RESERVE_USD = 0.3;
+const budget = shared("openalex.budget", () => ({ left: null as number | null, until: 0 }));
+const leftToday = () => (Date.now() < budget.until ? budget.left : null);
+const SPENT = "OpenAlex's daily allowance for the hub is used up; it returns after midnight UTC.";
+
 const idCache = shared("openalex.idCache", () => new Map<string, { at: number; id: string | null }>());
 const countCache = shared("openalex.countCache", () => new Map<string, { at: number; counts: Map<string, number | null> }>());
 
-/** One request to OpenAlex (also used for the authors' organisations of papers, `publications.ts`). */
-export async function openalexGet<T>(path: string): Promise<T> {
+/**
+ * One request to OpenAlex (also used for the authors' organisations of papers, `publications.ts`). `patient`: when OpenAlex is
+ * busy, wait as long as it asks (at most a minute); only for what the page does not wait for.
+ */
+export async function openalexGet<T>(path: string, opts: { patient?: boolean } = {}): Promise<T> {
   const key = process.env.OPENALEX_API_KEY;
   // A passing fault (a server error, a dropped connection, a slow answer) is asked again: one of the thirty requests of a
   // large search must not cost the organisations of every paper.
+  if (leftToday() === 0) throw new OpenAlexError(SPENT);
   for (let turn = 0; ; turn++) {
     const last = turn === PAUSES_MS.length;
     let fault: string;
+    let wait = 0;
     try {
       const res = await fetch(`${API}${path}`, {
         headers: { accept: "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
         signal: AbortSignal.timeout(TIMEOUT_MS),
         cache: "no-store",
       });
+      const left = res.headers.get("x-ratelimit-remaining-usd");
+      if (left !== null) Object.assign(budget, { left: Number(left), until: Date.now() + (Number(res.headers.get("x-ratelimit-reset")) || 60) * 1000 });
       if (res.ok) return (await res.json()) as T;
-      // 429 means too fast while budget is left, else the day's budget is used up.
-      const spent = res.status === 429 && !(Number(res.headers.get("x-ratelimit-remaining-usd")) > 0);
-      if (spent) throw new OpenAlexError("OpenAlex's daily budget for the hub is used up; counts return tomorrow.");
-      fault = `OpenAlex answered ${res.status}.`;
+      if (res.status === 429) {
+        // "Used up" only when OpenAlex says so; it also answers 429 when it is busy, with the seconds to wait.
+        const said = (await res.text().catch(() => "")).slice(0, 300);
+        const needed = Number(res.headers.get("x-ratelimit-cost-required-usd")) || 0;
+        console.warn(`[openalex] 429, ${left ?? "?"} USD left: ${said}`);
+        if (left !== null && Number(left) <= needed) throw new OpenAlexError(SPENT);
+        wait = Number(res.headers.get("retry-after")) * 1000 || 0;
+      }
+      fault = res.status === 429 ? "OpenAlex is busy at the moment; try again in a few minutes." : `OpenAlex answered ${res.status}.`;
       if (res.status !== 429 && res.status < 500) throw new OpenAlexError(fault);
     } catch (e) {
       if (e instanceof OpenAlexError) throw e;
       fault = "OpenAlex did not answer.";
     }
-    if (last) throw new OpenAlexError(fault);
-    await new Promise((r) => setTimeout(r, PAUSES_MS[turn]));
+    if (last || (wait > PAUSES_MS[turn] && !opts.patient)) throw new OpenAlexError(fault);
+    await new Promise((r) => setTimeout(r, Math.max(PAUSES_MS[turn], Math.min(wait, 60_000))));
   }
 }
 
@@ -99,41 +120,34 @@ async function countByInstitution(ids: string[], condition: string, from: number
   const cacheKey = JSON.stringify([condition, from, to, [...ids].sort()]);
   const hit = countCache.get(cacheKey);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.counts;
+  if ((leftToday() ?? RESERVE_USD) < RESERVE_USD) throw new OpenAlexError("not counted today: what is left of OpenAlex's daily allowance is kept for the hospitals behind the papers.");
   const counts = new Map<string, number | null>();
-  const missing: string[] = [];
-  const countBatch = async (batch: string[]) => {
+  let asked = 0;
+  // A grouped answer holds the 200 institutions with the most papers, co-authors' included: those it leaves out are asked for
+  // again in smaller groups (50, 10, 2, 1), which costs a fraction of asking one by one and gives the same numbers.
+  const countBatch = async (batch: string[], again: boolean): Promise<void> => {
+    if (++asked > REQUESTS_MAX) return batch.forEach((id) => counts.set(id, null));
     const filter = encodeURIComponent(openalexFilter(condition, from, to, batch));
-    const j = await openalexGet<{ group_by?: Group[] }>(`/works?filter=${filter}&group_by=authorships.institutions.lineage&per_page=200`);
-    const groups = j.group_by ?? [];
+    let groups: Group[];
+    try {
+      groups = (await openalexGet<{ group_by?: Group[] }>(`/works?filter=${filter}&group_by=authorships.institutions.lineage&per_page=200`)).group_by ?? [];
+    } catch (e) {
+      if (!again || !(e instanceof OpenAlexError)) throw e;
+      return batch.forEach((id) => counts.set(id, null));
+    }
     const got = new Map(groups.map((g) => [g.key.replace("https://openalex.org/", ""), g.count]));
-    const complete = groups.length < 200;
+    const missing: string[] = [];
     for (const id of batch) {
       if (got.has(id)) counts.set(id, got.get(id)!);
-      else if (complete) counts.set(id, 0);
+      else if (groups.length < 200 || batch.length === 1) counts.set(id, 0);
       else missing.push(id);
     }
+    const size = Math.max(1, Math.floor(batch.length / 5));
+    for (let i = 0; i < missing.length; i += size) await countBatch(missing.slice(i, i + size), true);
   };
   const batches: string[][] = [];
   for (let i = 0; i < ids.length; i += COUNT_BATCH) batches.push(ids.slice(i, i + COUNT_BATCH));
-  await Promise.all(batches.map(countBatch));
-  // A full grouped answer may have cut off smaller institutions: count those one by one.
-  const queue = missing.slice(0, FALLBACK_MAX);
-  for (const id of missing.slice(FALLBACK_MAX)) counts.set(id, null);
-  let i = 0;
-  await Promise.all(
-    Array.from({ length: FALLBACK_CONCURRENCY }, async () => {
-      while (i < queue.length) {
-        const id = queue[i++];
-        try {
-          const filter = encodeURIComponent(openalexFilter(condition, from, to, [id]));
-          const j = await openalexGet<{ meta: { count: number } }>(`/works?filter=${filter}&per_page=1&select=id`);
-          counts.set(id, j.meta.count);
-        } catch {
-          counts.set(id, null);
-        }
-      }
-    }),
-  );
+  await Promise.all(batches.map((b) => countBatch(b, false)));
   countCache.set(cacheKey, { at: Date.now(), counts });
   if (countCache.size > 200) countCache.delete(countCache.keys().next().value!);
   return counts;
