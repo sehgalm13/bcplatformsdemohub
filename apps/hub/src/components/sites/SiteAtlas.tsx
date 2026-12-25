@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, ViewTransition, type ReactNode } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useTransition, ViewTransition, type ReactNode } from "react";
 import type { Dossier, DossierPapers } from "@/app/(presenter)/sites/dossier/route";
 import { addToShortlist } from "@/app/(presenter)/sites/shortlists/actions";
 import { PartnerBadges } from "@/components/partners/PartnerBadges";
@@ -20,13 +22,33 @@ export interface AtlasLists {
   name: string;
 }
 
+export interface AtlasMap {
+  items: AtlasItem[];
+  withoutPlace: number;
+  marks: Record<string, PartnerMark[]>;
+  /** All institutions of the search under its filter: the list holds the first of them. */
+  total: number;
+}
+const NOTHING: AtlasMap = { items: [], withoutPlace: 0, marks: {}, total: 0 };
+
+const OnMap = createContext<(id: string) => void>(() => {});
+
+/** An address without one of its parts. */
+function without(href: string, name: string) {
+  const [path, query = ""] = href.split("?");
+  const p = new URLSearchParams(query);
+  p.delete(name);
+  return `${path}?${p}`;
+}
+
 /** The institution chosen when the map was last left, so coming back from another view finds it again. Set in the browser only. */
 let left: { query: string; picked: string } | null = null;
 
 /**
  * The results of a search as a workspace that fills the screen: the institutions as a list, all of them on the map, and
  * the chosen one with its studies and papers. The list, the map and the chosen institution always belong together: the map
- * shows what the list shows. The same institutions as the Table view, in the same order, with the same filters.
+ * shows what the list shows. The list opens out over the map into the full table (`table`, `view=table` in the address: the
+ * same institutions, order and filter, all of them) and folds back; what was chosen, found and ticked stays.
  */
 export function SiteAtlas({
   head,
@@ -34,17 +56,21 @@ export function SiteAtlas({
   modes,
   filter,
   empty,
-  items,
-  withoutPlace,
+  map,
+  table,
+  tableId,
+  open,
+  openHref,
+  foldHref,
+  order,
+  narrowed,
   query,
   condition,
   years,
-  marks,
   partnersKnown,
   shortlists,
   onShortlists,
   initialFind,
-  total,
   shortlistError,
 }: {
   /** The search and its numbers, above the list. */
@@ -54,30 +80,58 @@ export function SiteAtlas({
   modes: ReactNode;
   filter: ReactNode;
   empty: ReactNode;
-  items: AtlasItem[];
-  withoutPlace: number;
+  /** The list and what the map needs; null when the page sent the table instead. */
+  map: AtlasMap | null;
+  table: ReactNode;
+  /** Changes with the table's page, filter and order. */
+  tableId: string;
+  /** The list is opened out into the table. */
+  open: boolean;
+  openHref: string;
+  foldHref: string;
+  /** How the list is ordered, in words. */
+  order: string;
+  /** "2 of 4 institutions" when the table is filtered. */
+  narrowed: string;
   /** The search as the page's address has it: every count opens its list from the same search. */
   query: string;
   condition: string;
   /** The years of the real-world papers. */
   years: [number, number];
-  marks: Record<string, PartnerMark[]>;
   partnersKnown: boolean;
   shortlists: AtlasLists[];
   onShortlists: Record<string, AtlasLists[]>;
   initialFind: string;
-  /** All institutions of the search under its filter: the list holds the first of them. */
-  total: number;
   shortlistError?: string;
 }) {
+  const router = useRouter();
+  // The list stays with the browser while the table is read, so folding back shows it at once.
+  const [kept, setKept] = useState(map);
+  if (map && map !== kept) setKept(map);
+  const { items, withoutPlace, total, marks } = map ?? kept ?? NOTHING;
+  const [moving, start] = useTransition();
+  // Pointed at, the full list is fetched ahead.
+  const [near, setNear] = useState(false);
+  const [wideOpen, setWideOpen] = useOptimistic(open);
   const [find, setFind] = useState(initialFind);
+  // The words found in the table are the words found beside the map.
+  const [given, setGiven] = useState(initialFind);
+  if (given !== initialFind) {
+    setGiven(initialFind);
+    setFind(initialFind);
+  }
   const [group, setGroup] = useState<{ keys: Set<string>; name: string } | null>(null);
-  const [picked, setPicked] = useState<string | null>(() => (left?.query === query && items.some((x) => x.key === left?.picked) ? left.picked : (items[0]?.key ?? null)));
+  const [picked, setPicked] = useState<string | null>(() => (left?.query === query ? left.picked : null));
   const [closed, setClosed] = useState(false);
   const [rows, setRows] = useState(PAGE);
   const wide = useWide();
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const full = useRef<HTMLDivElement>(null);
+  // The next page of the table starts at its top.
+  useEffect(() => {
+    if (full.current) full.current.scrollTop = 0;
+  }, [tableId]);
   // The workspace takes what the hub's header leaves of the window, whatever the header's height.
   useLayoutEffect(() => {
     const fit = () => root.current?.style.setProperty("--sx-top", `${Math.round(root.current.getBoundingClientRect().top + window.scrollY)}px`);
@@ -96,7 +150,8 @@ export function SiteAtlas({
   }, [items, find, group]);
   const placed = useMemo(() => shown.filter((x) => x.placed), [shown]);
   const allPlaced = useMemo(() => items.filter((x) => x.placed).length, [items]);
-  const chosen = closed ? null : (items.find((x) => x.key === picked) ?? null);
+  // None picked yet: the first of the list.
+  const chosen = closed ? null : (items.find((x) => x.key === picked) ?? items[0] ?? null);
   const top = Math.max(1, ...items.map((x) => x.studies));
   const insets: Insets = useMemo(() => (wide ? { l: 440, r: chosen ? 404 : 24, t: 84, b: 168 } : { l: 16, r: 16, t: 16, b: 16 }), [wide, chosen]);
 
@@ -112,12 +167,23 @@ export function SiteAtlas({
     if (at >= rows) setRows(at + 1);
     requestAnimationFrame(() => list.current?.querySelector(`[data-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "nearest" }));
   };
+  const turn = (to: boolean) => {
+    const words = find.trim();
+    start(() => {
+      setWideOpen(to);
+      router.push(`${without(to ? openHref : foldHref, "find")}${words ? `&find=${encodeURIComponent(words)}` : ""}`, { scroll: false });
+    });
+  };
   const narrow = !!group || !!find.trim();
   const found = `${query}&find=${encodeURIComponent(find.trim())}`;
 
   return (
-    <div className="sx-work" ref={root} data-testid="si-atlas">
-      <div className="sx-stage" data-testid="si-map-section">
+    <OnMap.Provider value={(id) => {
+      pick(id);
+      turn(false);
+    }}>
+    <div className="sx-work" ref={root} data-testid="si-atlas" data-open={wideOpen || undefined}>
+      <div className="sx-stage" data-testid="si-map-section" inert={wideOpen}>
         <SiteMap
           points={placed}
           total={allPlaced}
@@ -137,6 +203,39 @@ export function SiteAtlas({
       <ViewTransition name="sx-card" share={{ "sx-map": "sx-card-grow", default: "sx-card" }} default="none">
       <section className="sx-panel sx-left" aria-label="Institutions">
         {head}
+        {wideOpen ? (
+          <div className="sx-full" key="full" ref={full} data-testid="sx-full" aria-busy={moving}>
+            <div className="sx-fullbar">
+              <h2 id="si-sites-h">
+                Trials on the left, papers on the right
+                {narrowed && !moving && <span className="muted si-h-count"> {narrowed}</span>}
+              </h2>
+              <Link
+                className="btn sx-turn"
+                href={foldHref}
+                prefetch={false}
+                onNavigate={(e) => {
+                  e.preventDefault();
+                  turn(false);
+                }}
+                data-testid="sx-fold"
+              >
+                Show map
+              </Link>
+            </div>
+            {open && table ? (
+              <div>{table}</div>
+            ) : (
+              <div className="si-loading" role="status">
+                <span className="small muted">Opening the full list…</span>
+                {[92, 80, 88, 64, 76].map((w, i) => (
+                  <div key={i} className="bar" style={{ width: `${w}%` }} />
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+        <div className="sx-short" key="short">
         <div className="sx-find">
           <input
             type="search"
@@ -151,6 +250,24 @@ export function SiteAtlas({
             data-testid="sx-find"
           />
           {filter}
+        </div>
+        <div className="sx-listbar">
+          <span className="small muted">{order}</span>
+          <Link
+            className="btn sx-turn"
+            href={openHref}
+            prefetch={near}
+            onMouseEnter={() => setNear(true)}
+            onFocus={() => setNear(true)}
+            onNavigate={(e) => {
+              e.preventDefault();
+              turn(true);
+            }}
+            title="Open the list out into the full table: every institution with its trials and papers side by side"
+            data-testid="sx-expand"
+          >
+            Expand list
+          </Link>
         </div>
         {narrow && (
           <p className="sx-narrow small" data-testid="sx-narrow">
@@ -185,7 +302,7 @@ export function SiteAtlas({
         )}
         <div className="sx-list" ref={list} data-testid="sx-list">
           {notes}
-          {shown.length === 0 && (narrow && items.length > 0 ? <p className="sx-empty">No institution here has these words in its name or city.</p> : empty)}
+          {shown.length === 0 && (narrow && items.length > 0 ? <p className="sx-empty">No institution here has these words in its name or city.</p> : map || kept ? empty : <p className="sx-empty muted">Loading the list and the map…</p>)}
           {shown.slice(0, rows).map((x) => (
             <button key={x.key} type="button" className="sx-row" data-key={x.key} aria-pressed={chosen?.key === x.key} onClick={() => pick(x.key)} data-testid="sx-row">
               <span className="sx-row-name">{x.name}</span>
@@ -213,12 +330,14 @@ export function SiteAtlas({
             </button>
           )}
         </div>
+        </div>
+        )}
       </section>
       </ViewTransition>
 
       <div className="sx-right">
         {modes}
-        {chosen && (
+        {chosen && !wideOpen && (
           <Details
             key={chosen.key}
             x={chosen}
@@ -234,6 +353,19 @@ export function SiteAtlas({
         )}
       </div>
     </div>
+    </OnMap.Provider>
+  );
+}
+
+/** In a row of the table: folds the list back and chooses the row's institution on the map. */
+export function ShowOnMap({ id }: { id: string }) {
+  const show = useContext(OnMap);
+  return (
+    <p className="small">
+      <button type="button" className="linklike" onClick={() => show(id)} data-testid="sx-show-on-map">
+        Show on the map
+      </button>
+    </p>
   );
 }
 

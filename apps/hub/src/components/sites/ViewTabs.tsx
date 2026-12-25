@@ -6,17 +6,27 @@ import { addTransitionType, useEffect, useLayoutEffect, useOptimistic, useRef, u
 
 export type ViewTab = { id: string; label: string; href: string };
 
+/** Whether the hospitals' list was opened out when it was last seen. Set in the browser only. */
+let leftOpen = false;
+
 /** The mouse rests this long on a tab before its view is asked for, so passing over the tabs asks for nothing. */
 const INTENT_MS = 90;
 
 /**
- * The views of one search (Map, Table, Studies, Publications, Sponsors). A click is answered at once: the highlight glides to
+ * The views of one search (Hospitals, Studies, Publications, Sponsors). A click is answered at once: the highlight glides to
  * the tab and the old view steps back while the new one is fetched; then the two change places in one movement (React's
  * ViewTransition: the search card and the tabs travel, `sx-card`, `sx-tabs`; the content slides the way the tabs run, `sx-body`).
  * A view already opened is kept by the browser (`unstable_dynamicStaleTime` of the page), one pointed at is fetched ahead.
  */
-export function ViewTabs({ tabs, current }: { tabs: ViewTab[]; current: string }) {
+export function ViewTabs({ tabs: given, current, opened, openedHref }: { tabs: ViewTab[]; current: string; /** The hospitals' list is opened out into the table. */ opened: boolean; openedHref: string }) {
   const router = useRouter();
+  // Coming back from another view, the hospitals are as they were left: the map with its list, or the full table.
+  const [back, setBack] = useState(false);
+  useEffect(() => {
+    if (current === "map") leftOpen = opened;
+    setBack(current !== "map" && leftOpen);
+  }, [current, opened]);
+  const tabs = back ? given.map((t) => (t.id === "map" ? { ...t, href: openedHref } : t)) : given;
   const [switching, start] = useTransition();
   const [shown, setShown] = useOptimistic(current);
   const [ahead, setAhead] = useState<Set<string>>(new Set());

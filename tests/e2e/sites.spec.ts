@@ -5,7 +5,7 @@ import { fictionalStudyCsv } from "../../apps/hub/test/study-csv-write";
 
 // The dev server runs with CTGOV_FIXTURE (playwright.config.ts): crafted, fictional study records.
 const SEARCH = "/sites?condition=lung+cancer&countries=Germany&countries=France&status=any";
-/** The same search as its Table view: trials on the left, papers on the right. The map is the search's own view. */
+/** The same search with its list opened out over the map: trials on the left, papers on the right. */
 const TABLE = `${SEARCH}&view=table`;
 
 test("Site Intelligence groups named institutions, keeps placeholders apart and attributes the source", async ({ page }) => {
@@ -26,9 +26,9 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(page.getByTestId("si-map-point")).toHaveCount(3);
   await expect(page.getByTestId("si-map")).toContainText("1 row has no place");
   await expect(page.getByTestId("sx-row")).toHaveCount(4);
-  await page.getByTestId("si-views").getByRole("link", { name: "Table" }).click();
+  await page.getByTestId("sx-expand").click();
   await page.waitForURL(/view=table/);
-  await expect(page.getByTestId("si-summary").getByRole("heading", { level: 1 })).toHaveText("4 named institutions in Germany and France have studied lung cancer");
+  await expect(page.getByTestId("si-summary")).toContainText("4 named institutions in Germany and France");
 
   // One line says what was searched; nobody chooses. The papers stream in after the trials.
   await expect(page.getByTestId("si-searched")).toHaveText("Trial registries searched: ClinicalTrials.gov, EU CTIS, ISRCTN and DRKS (Germany). Publication databases searched: PubMed, PubMed Central and Europe PMC.");
@@ -1170,12 +1170,12 @@ test("Site Intelligence marks our direct data partners and network members, filt
   await expect(rows).toHaveCount(2);
   await expect(page.locator("#si-sites-h")).toContainText("2 of 4");
   // The filter stays when the view changes: on the map, too, only the partners, each with a ring.
-  await page.getByTestId("si-views").getByRole("link", { name: "Map" }).click();
+  await page.getByTestId("sx-fold").click();
   await expect(page.getByTestId("sx-row")).toHaveCount(2);
   await expect(page.getByTestId("sx-filter").locator("summary")).toHaveText("Filter (1)");
   await expect(page.getByTestId("si-map-point").first()).toBeVisible();
   expect(await page.getByTestId("si-map-partner").count()).toBe(await page.getByTestId("si-map-point").count());
-  await page.getByTestId("si-views").getByRole("link", { name: "Table" }).click();
+  await page.getByTestId("sx-expand").click();
 
   const csv = (await (await page.request.get(`${SEARCH.replace("/sites", "/sites/export")}&partners=1`)).text()).trim().split("\n");
   const head = csv.findIndex((l) => l.startsWith("Institution,"));
@@ -1246,7 +1246,8 @@ test("the institutions map: lenses, category buttons, country totals, regions an
   await map.getByTestId("sm-preset-americas").click();
   await expect(points).toHaveCount(0);
   await map.getByTestId("sm-preset-world").click();
-  await expect(points).toHaveCount(3);
+  // All three are back; seen from this far, neighbours may share a bubble.
+  await expect(map.getByTestId("sm-count")).toHaveText(/^3 institutions? on the map/);
   // Four regions only, and no separate "frame the results" button: the map opens framed on the results.
   await expect(map.locator('[data-testid^="sm-preset-"]')).toHaveCount(4);
   await expect(map.getByTestId("sm-preset-results")).toHaveCount(0);
@@ -1341,7 +1342,9 @@ test("moving between the views: one movement both ways, the chosen institution r
   };
   await expect(page.getByTestId("sx-papers-confirmed")).toBeVisible();
   await page.getByTestId("sx-row").filter({ hasText: "Hopital Exemple" }).click();
-  await go("Table", "si-row");
+  // The list opens out over the map and stays the same page: nothing is loaded anew, no view changes place.
+  await page.getByTestId("sx-expand").click();
+  await expect(page.getByTestId("si-row").first()).toBeVisible();
   await go("Studies", "si-study-row");
   await go("Publications", "pub-paper-row");
   await go("Sponsors", "si-sponsor-row");
@@ -1350,14 +1353,17 @@ test("moving between the views: one movement both ways, the chosen institution r
   expect(moves).toContainEqual(["sx-forward"]);
   // Back through them. (In production the browser keeps every view and asks for nothing; the development server used here does not.)
   await go("Publications", "pub-paper-row");
-  await go("Table", "si-row");
-  await go("Map", "si-atlas");
+  // The hospitals come back as they were left: opened out. Folded back, the map is as it was too.
+  await go("Hospitals", "si-row");
+  await page.getByTestId("sx-fold").click();
+  await expect(page.getByTestId("sx-row").first()).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { moves: string[][] }).moves)).toContainEqual(["sx-back", "sx-map"]);
   // The map opens as it was left.
   await expect(page.getByTestId("sm-card").getByRole("heading", { level: 2 })).toHaveText("Hopital Exemple");
   await expect(page.locator(".pm-loading")).toHaveCount(0);
   // The browser's own Back works too.
   await page.goBack();
+  await page.waitForURL(/view=table/);
   await expect(page.getByTestId("si-row").first()).toBeVisible();
   // "Read again now" does ask the registries again, with a whole new page.
   await expect(page.getByTestId("si-refresh")).toHaveAttribute("href", /&refresh=1$/);
@@ -1366,6 +1372,60 @@ test("moving between the views: one movement both ways, the chosen institution r
   await expect(page.getByTestId("si-row").first()).toBeVisible();
   await expect(tabs.getByRole("link", { name: "Studies", exact: true })).not.toHaveAttribute("href", /refresh/);
   expect(errors).toEqual([]);
+});
+
+test("map and table are one page: the list opens out and folds back; ticks, words and the chosen institution stay", async ({ page }) => {
+  await signIn(page);
+  await page.goto(SEARCH);
+  const tabs = page.getByTestId("si-views");
+  await expect(tabs.getByRole("link")).toHaveText(["Hospitals", "Studies", "Publications", "Sponsors"]);
+  const expand = async () => {
+    await page.getByTestId("sx-expand").click();
+    await expect(page.getByTestId("si-row").first()).toBeVisible();
+  };
+  await expand();
+  await expect(page.getByTestId("si-table")).toBeVisible();
+  await expect(page.getByTestId("sm-card")).toHaveCount(0);
+  // Two ticks; one filtered away stays ticked and is counted, also after folding and opening again.
+  const ticked = page.getByTestId("si-ticked");
+  await page.getByTestId("si-row").filter({ hasText: "Beispielstadt" }).getByRole("checkbox").check();
+  await page.getByTestId("si-row").filter({ hasText: "Exemple" }).getByRole("checkbox").check();
+  await expect(ticked).toHaveText("2 ticked");
+  await page.getByTestId("si-find").fill("exemple");
+  await page.getByTestId("si-refine-apply").click();
+  await page.waitForURL(/find=exemple/);
+  await expect(page.getByTestId("si-row")).toHaveCount(1);
+  await expect(ticked).toHaveText("2 ticked");
+  await expect(page.getByTestId("si-ticked-elsewhere")).toContainText("1 of them not on this page");
+  // Folded back, the same words narrow the list and the map.
+  await page.getByTestId("sx-fold").click();
+  await expect(page.getByTestId("sx-row")).toHaveCount(1);
+  await expect(page.getByTestId("sx-find")).toHaveValue("exemple");
+  await page.getByTestId("sx-all").click();
+  await expect(page.getByTestId("sx-row")).toHaveCount(4);
+  await expand();
+  await expect(page.getByTestId("si-row")).toHaveCount(4);
+  await expect(ticked).toHaveText("2 ticked");
+  await expect(page.getByTestId("si-row").filter({ hasText: "Beispielstadt" }).getByRole("checkbox")).toBeChecked();
+  // A row's institution, shown on the map.
+  const row = page.getByTestId("si-row").filter({ hasText: "Klinik Muster" });
+  await row.locator("summary .si-inst").click();
+  await row.getByTestId("sx-show-on-map").click();
+  await expect(page.getByTestId("sm-card").getByRole("heading", { level: 2 })).toContainText("Klinik Muster");
+  await expect(page.getByTestId("si-table")).toHaveCount(0);
+  // Both ticked institutions reach the shortlist, also the one a filter hides; then the ticks are let go.
+  await page.goto(`${TABLE}&find=exemple`);
+  await expect(ticked).toHaveText("2 ticked");
+  await page.getByTestId("si-shortlist-form").getByRole("button", { name: "Add to shortlist" }).waitFor();
+  await page.getByTestId("si-shortlist-form").getByLabel("Shortlist", { exact: true }).selectOption("new");
+  await page.getByTestId("si-shortlist-form").getByRole("button", { name: "Add to shortlist" }).click();
+  await expect(page.getByText("Give the new shortlist a name.").first()).toBeVisible();
+  await expect(ticked).toHaveText("2 ticked");
+  await page.getByLabel("Name of a new shortlist").fill(`E2E ticks ${Date.now()}`);
+  await page.getByTestId("si-shortlist-form").getByRole("button", { name: "Add to shortlist" }).click();
+  await page.waitForURL(/\/sites\/shortlists\/[a-z0-9]+\?added=2/);
+  await page.goto(TABLE);
+  await expect(ticked).toHaveText("0 ticked");
 });
 
 test("the table ordered by papers co-written; its CSV has the same numbers", async ({ page }) => {

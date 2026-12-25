@@ -7,7 +7,7 @@ import { runSiteSearch, siteTopicGroups, sourceLines, type RegistriesFetch } fro
 import { PAPERS_TOP } from "@/lib/openalex";
 import type { RorInfo } from "@/lib/ror";
 import type { PapersInfo } from "@/lib/openalex";
-import { SiteAtlas } from "@/components/sites/SiteAtlas";
+import { ShowOnMap, SiteAtlas } from "@/components/sites/SiteAtlas";
 import { atlasItems, strongestMark } from "@/lib/site-map-model";
 import { db } from "@/lib/db";
 import { addToShortlist } from "./shortlists/actions";
@@ -61,7 +61,8 @@ import { CountryPresets } from "@/components/sites/CountryPresets";
 import { isTicked, tickNote } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { InfoTip } from "@/components/sites/SourceNote";
-import { TickAll, TickCount } from "@/components/sites/TickAll";
+import { TickAll } from "@/components/sites/TickAll";
+import { KeptTicks } from "@/components/sites/KeptTicks";
 import { StudyCount } from "@/components/sites/StudyCount";
 import { StudyLinks } from "@/components/sites/StudyLinks";
 import { EpiMode } from "./EpiMode";
@@ -321,10 +322,10 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
 const PAGE_MOVE = { enter: "sx-page", exit: "sx-page", default: "none" } as const;
 const BODY_MOVE = { "sx-forward": "sx-body-forward", "sx-back": "sx-body-back", default: "sx-body" };
 
-/** The address without one of its parts. */
-const without = (query: string, name: string) => {
+/** The address without some of its parts. */
+const without = (query: string, ...names: string[]) => {
   const p = new URLSearchParams(query);
-  p.delete(name);
+  for (const name of names) p.delete(name);
   return p.toString();
 };
 
@@ -416,7 +417,7 @@ async function Results({
     <SearchBox
       open={false}
       summary={
-        view === "map" ? (
+        view === "map" || view === "table" ? (
           <>
             <h1>{q.condition.charAt(0).toUpperCase() + q.condition.slice(1)}</h1>
             <small>{searchSummary("", q.countries).replace("Any condition · ", "").replace(/^all countries$/, "All countries")}</small>
@@ -433,11 +434,12 @@ async function Results({
   const views = (
       <ViewTransition name="sx-tabs" share="sx-tabs" default="none">
         <ViewTabs
-          current={view}
+          current={view === "table" ? "map" : view}
+          opened={view === "table"}
+          openedHref={href({ view: "table" })}
           tabs={(
             [
-              ["map", "Map"],
-              ["table", "Table"],
+              ["map", "Hospitals"],
               ["studies", "Studies"],
               ["publications", "Publications"],
               ["sponsors", "Sponsors"],
@@ -588,7 +590,7 @@ async function Results({
         </form>
   );
   const none = (
-          <p data-testid="si-none">
+          <p key="none" data-testid="si-none">
             {filtering
               ? onlyPartners && !tableFilterActive(tf)
                 ? "None of these institutions is on our partner lists."
@@ -763,103 +765,24 @@ async function Results({
     </>
   );
 
-  if (view === "map") {
-    const m = atlasItems(sites, MAP_TOP, (s) => strongestMark(marks.get(s.key) ?? []));
-    const inMap = sites.slice(0, MAP_TOP);
-    return (
-      <ViewTransition key={view} {...PAGE_MOVE}>
-      <SiShell
-        sp={sp}
-        mode="registries"
-        work={
-          <SiteAtlas
-            key={query}
-            head={
-              <div className="sx-head" data-testid="si-summary">
-                {search}
-                <p>
-                  <strong>
-                    <span data-testid="si-sites">{nf(r.sites.length)}</span> {r.sites.length === 1 ? "named institution" : "named institutions"}
-                  </strong>{" "}
-                  in {where}, {numbers} <span className="si-source">Real data</span>
-                </p>
-                {views}
-              </div>
-            }
-            notes={
-              <div className="sx-notes small">
-                {notes}
-                {sites.length > MAP_TOP && <p>The list and the map show the first {nf(MAP_TOP)} of {nf(sites.length)} institutions; the table and the CSV have all.</p>}
-                {noPartners}
-              </div>
-            }
-            modes={<ModeTabs mode="registries" />}
-            filter={
-              <details className="sx-filter" data-testid="sx-filter">
-                <summary>{filters > 0 ? `Filter (${filters})` : "Filter"}</summary>
-                {refine}
-              </details>
-            }
-            empty={none}
-            total={sites.length}
-            items={m.items}
-            withoutPlace={m.withoutPlace}
-            query={without(query, "find")}
-            condition={q.condition}
-            years={[papers.from, papers.to]}
-            marks={Object.fromEntries(inMap.flatMap((s) => (marks.get(s.key)?.length ? [[s.key, marks.get(s.key)!]] : [])))}
-            partnersKnown={!!partnerIdx}
-            shortlists={shortlists}
-            onShortlists={Object.fromEntries(onShortlists)}
-            initialFind={tf.find}
-            shortlistError={typeof sp.shortlistError === "string" ? sp.shortlistError : undefined}
-          />
-        }
-      >
-        <div className="sx-band" data-testid="si-band">
-          {INTRO}
-        </div>
-        {below}
-      </SiShell>
-      </ViewTransition>
-    );
-  }
+  // What identifies the search itself, whatever its table's filter, order, page or view: ticks and the map belong to it.
+  const searchOnly = withParams(Object.fromEntries(Object.entries(sp).filter(([k]) => !TABLE_KEYS.includes(k))), { page: undefined, shortlistError: undefined });
+  const beside = view === "table" ? filterSites(onlyPartners ? sorted.filter((s) => marks.get(s.key)!.length > 0) : sorted, { ...tf, find: "" }) : sites;
+  const inMap = beside.slice(0, MAP_TOP);
+  const onMap = new Set(view === "table" ? inMap.map((s) => s.key) : []);
 
-  return (
-    <ViewTransition key={view} {...PAGE_MOVE}>
-    <SiShell sp={sp} mode="registries">
-      <ViewTransition name="sx-card" share={{ "sx-map": "sx-card-grow", default: "sx-card" }} default="none">
-      <section className="sx-panel sx-dochead" data-testid="si-summary" aria-labelledby="si-sum-h">
-        <h1 id="si-sum-h">
-          <span data-testid="si-sites">{nf(r.sites.length)}</span> {r.sites.length === 1 ? "named institution" : "named institutions"} in {where} {r.sites.length === 1 ? "has" : "have"} studied {q.condition}
-        </h1>
-        <p className="sx-lead">
-          {numbers} <span className="si-source">Real data</span>
-        </p>
-        {search}
+  // The same institutions as beside the map, opened out: every one of them, with its trials and papers.
+  const table = view === "table" && (
+      /* Another page or order is another table: it shows at once, with its papers following, instead of waiting for them. */
+      <div key={`${query}|${pg.page}`} className="bt-card">
         <div className="sx-notes small">
           {notes}
-          <div data-testid="si-band">{INTRO}</div>
+          {noPartners}
         </div>
-        {views}
-      </section>
-      </ViewTransition>
-
-      <ViewTransition name="sx-body" share={BODY_MOVE} default="none">
-      <div className="sx-body">
-      {view === "table" && (
-      <section className="card bt-card" aria-labelledby="si-sites-h">
-        <div className="bt-head">
-          <div>
-            <h2 id="si-sites-h">
-              Trials on the left, papers on the right
-              {filtering && <span className="muted si-h-count"> {nf(sites.length)} of {nf(r.sites.length)} institutions</span>}
-            </h2>
-            <p>A registry lists the hospital as a trial site, or someone there co-wrote a paper. A paper does not show that patients were recruited there, so the two are never added up. Each side has its own scale.</p>
-          </div>
-        </div>
+        <p className="bt-intro">
+          A registry lists the hospital as a trial site, or someone there co-wrote a paper. A paper does not show that patients were recruited there, so the two are never added up. Each side has its own scale.
+        </p>
         {refine}
-        {noPartners}
         {sort === "cowrote" && cowrote && (cowrote.partial || !cowrote.by) && (
           <p className="small issue-warning" data-testid="si-cowrote-note">
             {cowrote.by ? "Not every paper found was read, so the institutions are not ranked by papers." : "The papers could not be read, so the institutions are not ranked by papers."} They are in order of their studies.
@@ -887,7 +810,7 @@ async function Results({
               <button type="submit" className="secondary">
                 Add to shortlist
               </button>
-              <TickCount name="site" />
+              <KeptTicks name="site" scope={searchOnly} rows={`${query}|${pg.page}`} refused={typeof sp.shortlistError === "string"} />
               {typeof sp.shortlistError === "string" && <span className="issue-error small">{sp.shortlistError}</span>}
             </div>
           <div className="table-scroll bt-scroll">
@@ -998,6 +921,7 @@ async function Results({
                           )}
                         </summary>
                         <div className="si-more">
+                          {onMap.has(s.key) && <ShowOnMap id={s.key} />}
                           {s.ror && (
                             <p className="small" data-testid="si-ror">
                               ROR:{" "}
@@ -1077,11 +1001,106 @@ async function Results({
                 Next {Math.min(PAGE, sites.length - pg.to)} →
               </Link>
             )}
-            <span className="small muted">Ticks are kept per page: add them to a shortlist before you turn the page.</span>
           </nav>
         )}
+      </div>
+  );
+
+  if (view === "map" || view === "table") {
+    // Opened out, the table is what is read: the map's list is not sent with it (the browser still has it, or asks when it is folded).
+    const m = view === "map" ? atlasItems(sites, MAP_TOP, (s) => strongestMark(marks.get(s.key) ?? [])) : null;
+    return (
+      <ViewTransition key="map" {...PAGE_MOVE}>
+      <SiShell
+        sp={sp}
+        mode="registries"
+        work={
+          <SiteAtlas
+            key={without(query, "view", "find", "shortlistError")}
+            open={view === "table"}
+            openHref={href({ view: "table", shortlistError: undefined })}
+            foldHref={href({ view: undefined, shortlistError: undefined })}
+            order={SORTS[sort]}
+            table={table}
+            tableId={`${query}|${pg.page}`}
+            narrowed={view === "table" && filtering ? `${nf(sites.length)} of ${nf(r.sites.length)} institutions` : ""}
+            head={
+              <div key="head" className="sx-head" data-testid="si-summary">
+                {search}
+                <p>
+                  <strong>
+                    <span data-testid="si-sites">{nf(r.sites.length)}</span> {r.sites.length === 1 ? "named institution" : "named institutions"}
+                  </strong>{" "}
+                  in {where}, {numbers} <span className="si-source">Real data</span>
+                </p>
+                {views}
+              </div>
+            }
+            notes={
+              <div key="notes" className="sx-notes small">
+                {notes}
+                {sites.length > MAP_TOP && <p>The list and the map show the first {nf(MAP_TOP)} of {nf(sites.length)} institutions; the expanded list and the CSV have all.</p>}
+                {noPartners}
+              </div>
+            }
+            modes={<ModeTabs key="modes" mode="registries" />}
+            filter={
+              <details key="filter" className="sx-filter" data-testid="sx-filter">
+                <summary>{filters > 0 ? `Filter (${filters})` : "Filter"}</summary>
+                {refine}
+              </details>
+            }
+            empty={none}
+            map={
+              m && {
+                items: m.items,
+                withoutPlace: m.withoutPlace,
+                total: sites.length,
+                marks: Object.fromEntries(inMap.flatMap((s) => (marks.get(s.key)?.length ? [[s.key, marks.get(s.key)!]] : []))),
+              }
+            }
+            query={without(query, "view", "find", "shortlistError")}
+            condition={q.condition}
+            years={[papers.from, papers.to]}
+            partnersKnown={!!partnerIdx}
+            shortlists={shortlists}
+            onShortlists={Object.fromEntries(onShortlists)}
+            initialFind={tf.find}
+            shortlistError={typeof sp.shortlistError === "string" ? sp.shortlistError : undefined}
+          />
+        }
+      >
+        <div className="sx-band" data-testid="si-band">
+          {INTRO}
+        </div>
+        {below}
+      </SiShell>
+      </ViewTransition>
+    );
+  }
+
+  return (
+    <ViewTransition key={view} {...PAGE_MOVE}>
+    <SiShell sp={sp} mode="registries">
+      <ViewTransition name="sx-card" share={{ "sx-map": "sx-card-grow", default: "sx-card" }} default="none">
+      <section className="sx-panel sx-dochead" data-testid="si-summary" aria-labelledby="si-sum-h">
+        <h1 id="si-sum-h">
+          <span data-testid="si-sites">{nf(r.sites.length)}</span> {r.sites.length === 1 ? "named institution" : "named institutions"} in {where} {r.sites.length === 1 ? "has" : "have"} studied {q.condition}
+        </h1>
+        <p className="sx-lead">
+          {numbers} <span className="si-source">Real data</span>
+        </p>
+        {search}
+        <div className="sx-notes small">
+          {notes}
+          <div data-testid="si-band">{INTRO}</div>
+        </div>
+        {views}
       </section>
-      )}
+      </ViewTransition>
+
+      <ViewTransition name="sx-body" share={BODY_MOVE} default="none">
+      <div className="sx-body">
 
       {view === "studies" && <StudyTable rows={studyList} />}
       {view === "publications" && (
