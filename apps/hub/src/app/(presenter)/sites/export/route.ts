@@ -33,6 +33,7 @@ import { erdriCsv, ErdriQueryError, parseErdriQuery } from "@/lib/erdri-model";
 import { runSiteSearch, siteTopicGroups, siteTopicList, sourceLines } from "@/lib/site-intel";
 import { loadPartnerIndex } from "@/lib/partner-network";
 import { siteMarks } from "@/lib/partner-match-model";
+import { askedRegion, REGIONS, siteRegions } from "@/lib/site-map-model";
 import { siteTopicsByGroup, filterSites, STUDY_DESIGNS, parseSiteTableFilter, sponsorRows, studyRows, topicMatcher, viewCsv, RWE_TERMS, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "@/lib/site-intel-model";
 
 export const dynamic = "force-dynamic";
@@ -115,11 +116,14 @@ export async function GET(req: Request) {
           const whole = typeof p !== "string" && p.complete;
           const ordered = sortSites(r.sites, sort);
           if (sort === "cowrote" && by && whole) ordered.sort((a, b) => (by.get(b.key)?.n ?? 0) - (by.get(a.key)?.n ?? 0));
+          const regions = siteRegions(r.sites);
+          const region = askedRegion(sp.region?.[0], tf.country, regions);
           const rows = filterSites(
-            ordered.filter((s) => !only || siteMarks(idx, s).length > 0),
+            ordered.filter((s) => (!only || siteMarks(idx, s).length > 0) && (region === "world" || regions.get(s.country) === region)),
             tf,
           );
           const filters = [
+            region !== "world" && REGIONS[region],
             tf.find && `name or city "${tf.find}"`,
             tf.country && `country ${tf.country}`,
             tf.recruiting && "recruiting now",

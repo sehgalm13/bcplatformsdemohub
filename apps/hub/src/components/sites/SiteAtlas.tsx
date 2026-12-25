@@ -4,7 +4,7 @@ import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useSta
 import type { Dossier, DossierPapers } from "@/app/(presenter)/sites/dossier/route";
 import { addToShortlist } from "@/app/(presenter)/sites/shortlists/actions";
 import { PartnerBadges } from "@/components/partners/PartnerBadges";
-import { SiteMap } from "@/components/sites/SiteMap";
+import { SiteMap, type Preset } from "@/components/sites/SiteMap";
 import { Info } from "@/components/sites/Info";
 import { StudyCount } from "@/components/sites/StudyCount";
 import type { PartnerMark } from "@/lib/partner-match-model";
@@ -21,12 +21,50 @@ export interface AtlasLists {
 
 const OnMap = createContext<(id: string) => void>(() => {});
 
+const RegionPick = createContext<{ region: Preset; go: (id: Preset) => void }>({ region: "world", go: () => {} });
+
+/**
+ * The regions, part of the filter form above the map. A click zooms the map at once and sends the form as it is filled in (a
+ * chosen country gives way to the region), so the table follows. A region without an institution of this search is greyed.
+ */
+export function RegionButtons({ given, regions }: { given: Preset; regions: { id: Preset; label: string; n: number }[] }) {
+  const { region, go } = useContext(RegionPick);
+  const field = useRef<HTMLInputElement>(null);
+  return (
+    <div className="pm-presets sx-regions" role="group" aria-label="Region">
+      <input type="hidden" name="region" ref={field} defaultValue={given === "world" ? "" : given} />
+      {regions.map((r) => (
+        <button
+          key={r.id}
+          type="button"
+          className={region === r.id ? "on" : ""}
+          aria-pressed={region === r.id}
+          disabled={r.n === 0}
+          title={r.n === 0 ? `${r.label}: no institution in these results` : undefined}
+          onClick={() => {
+            const form = field.current?.form;
+            if (!form || !field.current) return;
+            field.current.value = r.id === "world" ? "" : r.id;
+            const country = form.elements.namedItem("country");
+            if (country instanceof HTMLSelectElement) country.value = "";
+            go(r.id);
+            form.requestSubmit();
+          }}
+          data-testid={`sm-preset-${r.id}`}
+        >
+          {r.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** The institution chosen when the map was last left, so coming back from another view finds it again. Set in the browser only. */
 let left: { query: string; picked: string } | null = null;
 
 /**
  * The hospitals of a search on one page: a map with the chosen one beside it (its studies and papers), and under it the
- * table of all of them (`children`), which is the only list. The map shows what the table shows, with its filter and order.
+ * table of all of them (`children`), which is the only list. One filter above both (`filters`) changes the map and the table.
  * A numbered bubble on the map lists its hospitals beside the map; a row of the table can be shown on the map, and the
  * chosen hospital's row is marked.
  */
@@ -41,6 +79,9 @@ export function SiteAtlas({
   partnersKnown,
   shortlists,
   onShortlists,
+  region: given,
+  stamp,
+  filters,
   children,
 }: {
   items: AtlasItem[];
@@ -56,13 +97,23 @@ export function SiteAtlas({
   partnersKnown: boolean;
   shortlists: AtlasLists[];
   onShortlists: Record<string, AtlasLists[]>;
+  /** The region the page was filtered to. */
+  region: Preset;
+  /** Changes with every answer of the page (its address). */
+  stamp: string;
+  /** The one filter of the map and the table, above both. */
+  filters: ReactNode;
   /** The table under the map. */
   children: ReactNode;
 }) {
   const [picked, setPicked] = useState<string | null>(() => (left?.query === query ? left.picked : null));
   /** The hospitals of the bubble last clicked, and whether they are listed (else the chosen one is shown). */
   const [group, setGroup] = useState<{ keys: Set<string>; name: string } | null>(null);
+  const [bring, setBring] = useState<{ key: string; n: number } | null>(null);
   const [side, setSide] = useState<"one" | "group" | "closed">("one");
+  // The region just clicked, until the page answers.
+  const [asked, setAsked] = useState<{ id: Preset; stamp: string; n: number } | null>(null);
+  const region = asked && asked.stamp === stamp ? asked.id : given;
   const box = useRef<HTMLDivElement>(null);
   const placed = useMemo(() => items.filter((x) => x.placed), [items]);
   const around = useMemo(() => (group ? items.filter((x) => group.keys.has(x.key)) : []), [items, group]);
@@ -89,19 +140,26 @@ export function SiteAtlas({
     <OnMap.Provider
       value={(id) => {
         pick(id);
+        setBring((b) => ({ key: id, n: (b?.n ?? 0) + 1 }));
         setGroup(null);
         box.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       }}
     >
+      <RegionPick.Provider value={{ region, go: (id) => setAsked((a) => ({ id, stamp, n: (a?.n ?? 0) + 1 })) }}>
       <div className="sx-work" ref={box} data-testid="si-atlas">
+          {filters}
           <section className="sx-panel sx-mapcard" aria-label="Map" data-side={chosen || listing ? "" : undefined} data-testid="si-map-section">
             <SiteMap
               points={placed}
               withoutPlace={withoutPlace}
               total={total}
               more={total - items.length}
+              region={region}
+              given={given}
+              goes={asked?.n ?? 0}
               partnersKnown={partnersKnown}
               selected={chosen?.key ?? null}
+              bring={bring}
               onSelect={pick}
               onGroup={(keys, name) => {
                 setGroup({ keys: new Set(keys), name });
@@ -167,6 +225,7 @@ export function SiteAtlas({
           </section>
         {children}
       </div>
+      </RegionPick.Provider>
     </OnMap.Provider>
   );
 }

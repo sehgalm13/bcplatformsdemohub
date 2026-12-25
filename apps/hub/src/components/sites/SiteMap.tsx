@@ -17,7 +17,6 @@ import {
   COLOUR_BY,
   countryTotals,
   fitLabels,
-  pointRegion,
   radiusFor,
   spreadShared,
   type AtlasItem,
@@ -26,15 +25,16 @@ import {
 } from "@/lib/site-map-model";
 
 type View = { k: number; x: number; y: number };
-type Preset = "world" | Region;
+/** The region chosen in the filter above ("world" for all of them). */
+export type Preset = "world" | Region;
 type Show = "institutions" | "countries";
 const LENS_STORE = "bc-site-map-lens-v1";
-const PRESETS: { id: Preset; label: string; box: [[number, number], [number, number]] | null }[] = [
-  { id: "world", label: "World", box: null },
-  { id: "europe", label: "Europe", box: [[-11, 35], [32, 70]] },
-  { id: "americas", label: "Americas", box: [[-128, -40], [-32, 58]] },
-  { id: "apac", label: "Asia-Pacific", box: [[66, -44], [178, 48]] },
-];
+/** A region as a whole (corners in degrees), shown when none of its institutions is among the points yet. */
+const REGION_BOX: Record<Region, [[number, number], [number, number]]> = {
+  europe: [[-11, 35], [32, 70]],
+  americas: [[-128, -40], [-32, 58]],
+  apac: [[66, -44], [178, 48]],
+};
 const WHERE: Record<Preset, string> = { world: "on the map", europe: "in Europe", americas: "in the Americas", apac: "in Asia-Pacific" };
 const MUTED = "var(--bc-chart-axis)";
 const PARTNER_COLOUR: Record<string, string> = {
@@ -50,11 +50,6 @@ const nf = (n: number) => n.toLocaleString("en-GB");
 /** Institutions closer together than this (in pixels) share one numbered bubble. */
 const GAP = 36;
 const LABELS = 16;
-/** A lens that asks one question ("recruiting now?"): a bubble is filled when any of its institutions says yes. */
-const yesOf = (by: ColourBy): string | null => {
-  const yes = COLOUR_BY[by].cats.filter((c) => !c.muted);
-  return by !== "none" && yes.length === 1 ? yes[0].id : null;
-};
 
 /** The colour of a category under a lens: grey for "nothing found", the brand teal for direct partners, else a series colour. */
 export function colourFor(by: ColourBy, id: string): string {
@@ -62,7 +57,7 @@ export function colourFor(by: ColourBy, id: string): string {
   const cat = cats.find((c) => c.id === id);
   if (!cat || cat.muted) return MUTED;
   if (by === "partners") return PARTNER_COLOUR[id] ?? MUTED;
-  if (cats.filter((c) => !c.muted).length === 1) return "var(--bc-color-brand)";
+  if (by === "none") return "var(--bc-color-brand)";
   return SERIES[cats.filter((c) => !c.muted).findIndex((c) => c.id === id) % SERIES.length];
 }
 
@@ -75,17 +70,21 @@ let countries: FeatureCollection<Geometry> | null = null;
 /**
  * The institutions of a search on a map. Those close together share a bubble with their number; a click on it zooms in, or
  * spreads them out when they share one place, and the page lists them beside the map. Lenses: colour by partner lists,
- * recruiting, study design, recent activity, registries or institution type; dots sized by their studies; as institutions
- * or country totals; four regions. The table, the chosen institution and the filters are the page's (`SiteAtlas`): the map
- * shows what the table shows. Partner marks are internal.
+ * study design or institution type, with a legend; dots sized by their studies; as institutions or country totals. The map
+ * has no filter of its own: the one filter above it, with the regions, changes the map and the table together (the user's
+ * decision, December 2026). Partner marks are internal.
  */
 export function SiteMap({
   points,
   withoutPlace,
   total,
   more,
+  region,
+  given,
+  goes,
   partnersKnown,
   selected,
+  bring,
   onSelect,
   onGroup,
 }: {
@@ -95,9 +94,17 @@ export function SiteMap({
   /** All rows of the table, and how many of them are beyond what the map holds. */
   total: number;
   more: number;
+  /** The region chosen above, at once; the page's own answer follows with the points. */
+  region: Preset;
+  /** The region of the points as they came. */
+  given: Preset;
+  /** Counts the clicks on the region buttons: each one zooms to its region. */
+  goes: number;
   /** Whether partner lists are uploaded (else the partner lens says so). */
   partnersKnown: boolean;
   selected: string | null;
+  /** The institution of the last "Show on the map", counted, so the same row can be asked for again. */
+  bring: { key: string; n: number } | null;
   onSelect: (key: string) => void;
   onGroup: (keys: string[], name: string) => void;
 }) {
@@ -108,11 +115,8 @@ export function SiteMap({
   const H = useHeight(wrap, 420, 240);
   const [world, setWorld] = useState(countries);
   const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 });
-  // No region chosen (null): every institution, framed where they are; a region button zooms to it.
-  const [preset, setPreset] = useState<Preset | null>(null);
-  const [colour, setColour] = useState<ColourBy>(points.some((p) => p.partner && p.partner !== "hint") ? "partners" : "recruiting");
+  const [colour, setColour] = useState<ColourBy>(points.some((p) => p.partner && p.partner !== "hint") ? "partners" : "design");
   const [show, setShow] = useState<Show>("institutions");
-  const [off, setOff] = useState<Set<string>>(new Set());
   /** The bubble whose institutions, all at one place, are spread out (its first institution's key). */
   const [open, setOpen] = useState<string | null>(null);
   const [hint, setHint] = useState(false);
@@ -166,19 +170,9 @@ export function SiteMap({
   }, [points, projection]);
 
   // ---- what is shown ------------------------------------------------------------------------------------------------
-  const inRegion = useCallback((p: AtlasItem) => preset === null || preset === "world" || pointRegion(p) === preset, [preset]);
-  const listed = useMemo(() => points.filter(inRegion), [points, inRegion]);
-  const cats = useMemo(() => categoryCounts(listed, colour), [listed, colour]);
-  const visible = useMemo(() => listed.filter((p) => !off.has(`${colour}:${categoryOf(p, colour)}`)), [listed, off, colour]);
-  const toggleCat = (id: string) =>
-    setOff((o) => {
-      const n = new Set(o);
-      const k = `${colour}:${id}`;
-      if (n.has(k)) n.delete(k);
-      else n.add(k);
-      return n;
-    });
-  const onlyCat = (id: string) => setOff(new Set(COLOUR_BY[colour].cats.filter((c) => c.id !== id).map((c) => `${colour}:${c.id}`)));
+  // A region hides the others at once, before the page has filtered the table by it.
+  const visible = useMemo(() => (region === "world" ? points : points.filter((p) => p.region === region)), [points, region]);
+  const cats = useMemo(() => categoryCounts(visible, colour), [visible, colour]);
 
   // ---- view changes -------------------------------------------------------------------------------------------------
   const animateTo = useCallback(
@@ -232,31 +226,49 @@ export function SiteMap({
   );
   // Another filter shows other institutions: the map frames them anew. A page turn or another order does not move it.
   const shownKeys = useMemo(() => points.map((p) => p.key).sort().join("|"), [points]);
-  const framed = useRef(shownKeys);
-  if (framed.current !== shownKeys) {
-    framed.current = shownKeys;
-    touched.current = false;
-  }
-  // Until the user moves the map, it frames the results (also once the width is known).
+  // Nor do the institutions of a region just zoomed to by its button.
+  const framed = useRef({ keys: shownKeys, given });
+  const zoomedTo = useRef<Preset | null>(null);
   useLayoutEffect(() => {
-    if (!touched.current) setView(fitPoints(points, 40));
-  }, [fitPoints, points]);
+    const was = framed.current;
+    if (was.keys !== shownKeys || was.given !== given) {
+      if (was.keys !== shownKeys && zoomedTo.current !== given) touched.current = false;
+      zoomedTo.current = null;
+      framed.current = { keys: shownKeys, given };
+    }
+    // Until the user moves the map, it frames the results (also once the width is known).
+    if (touched.current) return;
+    if (anim.current) cancelAnimationFrame(anim.current);
+    setView(fitPoints(points, 40));
+  }, [fitPoints, points, shownKeys, given]);
 
   const goPreset = (id: Preset) => {
     touched.current = true;
-    setPreset(id);
     setOpen(null);
-    const p = PRESETS.find((x) => x.id === id)!;
-    if (!p.box) return animateTo({ k: 1, x: 0, y: 0 });
-    const corners = [p.box[0], [p.box[1][0], p.box[0][1]], p.box[1], [p.box[0][0], p.box[1][1]]].map((c) => projection(c as [number, number])!);
+    if (id === "world") return animateTo({ k: 1, x: 0, y: 0 });
+    // A region is framed on its institutions, so one country does not end up as a dot on a continent.
+    const there = points.filter((p) => p.region === id);
+    if (there.length) return animateTo(fitPoints(there, 40));
+    // None of them is among the points yet: the whole region, until they arrive and are framed.
+    zoomedTo.current = null;
+    const box = REGION_BOX[id];
+    const corners = [box[0], [box[1][0], box[0][1]], box[1], [box[0][0], box[1][1]]].map((c) => projection(c as [number, number])!);
     const xs = corners.map((c) => c[0]);
     const ys = corners.map((c) => c[1]);
     animateTo(fitBox([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], 12));
   };
+  // A click on a region button above: the map goes there at once, and stays there when the filtered institutions arrive.
+  const went = useRef(goes);
+  useEffect(() => {
+    if (went.current === goes) return;
+    went.current = goes;
+    zoomedTo.current = region === given ? null : region;
+    goPreset(region);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per click
+  }, [goes]);
   const goCountry = (country: string) => {
     touched.current = true;
     const list = points.filter((p) => p.country === country);
-    if (list.some((p) => !inRegion(p))) setPreset(null);
     animateTo(fitPoints(list, 48));
   };
   const zoomBy = (f: number, at?: [number, number]) => {
@@ -364,7 +376,6 @@ export function SiteMap({
     ...dots.map((d) => ({ x: d.cx, y: d.cy, r: d.r, text: open ? "" : d.p.city, n: 1 })),
   ].sort((a, b) => b.n - a.n || b.r - a.r);
   const labels = fitLabels(spots, LABELS).map(({ i, side }) => ({ ...spots[i], side }));
-  const yes = yesOf(colour);
   /** A bubble that can be taken apart by zooming in, or only by spreading its institutions out. */
   const openGroup = (list: AtlasItem[], city: string) => {
     touched.current = true;
@@ -382,20 +393,20 @@ export function SiteMap({
     const m = marks.find((x) => x.list.some((p) => p.key === selected));
     return m ? { x: m.x, y: m.y, r: m.r } : null;
   })();
-  // An institution chosen in the table that lies outside the map is brought into view.
-  const chosen = useRef<string | null>(null);
+  // A row's "Show on the map": an institution outside the map is brought into view. Only then: when a filter changes which
+  // institution is the first of the table, the map must not leave the place it is going to.
+  const brought = useRef(bring?.n ?? 0);
   useEffect(() => {
-    if (!selected || chosen.current === selected) return;
-    const first = chosen.current === null;
-    chosen.current = selected;
-    const a = base.get(selected);
-    if (!a || first) return;
+    if (!bring || brought.current === bring.n) return;
+    brought.current = bring.n;
+    const a = base.get(bring.key);
+    if (!a) return;
     const v = viewRef.current;
     const at = [a[0] * v.k + v.x, a[1] * v.k + v.y];
     if (at[0] > 30 && at[0] < W - 30 && at[1] > 24 && at[1] < H - 24) return;
     touched.current = true;
     animateTo({ k: v.k, x: W / 2 - a[0] * v.k, y: H / 2 - a[1] * v.k });
-  }, [selected, base, W, H, animateTo]);
+  }, [bring, base, W, H, animateTo]);
 
   /** A label stands clear of the ring around the chosen institution. */
   const gapOf = (l: { x: number; y: number }) => (ringAt && ringAt.x === l.x && ringAt.y === l.y ? 12 : 5);
@@ -461,9 +472,8 @@ export function SiteMap({
             <g>
               {marks.map((m) => {
                 const n = m.list.length;
-                const on = yes ? m.list.filter((p) => categoryOf(p, colour) === yes).length : 0;
-                const filled = colour === "none" || on > 0;
-                const parts = yes || colour === "none" ? [] : categoryCounts(m.list, colour).filter((c) => c.n > 0);
+                const filled = colour === "none";
+                const parts = filled ? [] : categoryCounts(m.list, colour).filter((c) => c.n > 0);
                 const circ = 2 * Math.PI * (m.r - 2);
                 let done = 0;
                 return (
@@ -652,45 +662,6 @@ export function SiteMap({
               ))}
             </select>
           </label>
-        {colour !== "none" && (
-          <div className="pm-layers sm-cats" role="group" aria-label={`Show by ${COLOUR_BY[colour].label.toLowerCase()}`}>
-            {cats.map((c) => {
-              // A group with no institution is shown with 0 and cannot be switched (nothing to show or hide).
-              const on = !off.has(`${colour}:${c.id}`) && c.n > 0;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  className={`pm-layer${on ? " on" : ""}${c.n === 0 ? " zero" : ""}`}
-                  aria-pressed={on}
-                  disabled={c.n === 0}
-                  title={c.n === 0 ? `${c.label}: none in these results` : on ? `Hide: ${c.label} (double-click to show only these)` : `Show: ${c.label}`}
-                  onClick={() => toggleCat(c.id)}
-                  onDoubleClick={() => onlyCat(c.id)}
-                  data-testid={`sm-cat-${c.id}`}
-                >
-                  <i style={on ? { background: colourFor(colour, c.id) === MUTED ? "var(--bc-color-paper)" : colourFor(colour, c.id), borderColor: outline(c.id) } : undefined} aria-hidden />
-                  {c.label} <span>{nf(c.n)}</span>
-                </button>
-              );
-            })}
-            {off.size > 0 && cats.some((c) => off.has(`${colour}:${c.id}`)) && (
-              <button type="button" className="sm-reset" onClick={() => setOff(new Set())} data-testid="sm-cats-all">
-                Show all
-              </button>
-            )}
-            {colour === "partners" && !partnersKnown && <span className="small muted">No partner lists uploaded on the Data partners page.</span>}
-          </div>
-        )}
-        </div>
-        <div className="sx-mapbar-row">
-          <div className="pm-presets" role="group" aria-label="Region">
-            {PRESETS.map((p) => (
-              <button key={p.id} type="button" className={preset === p.id ? "on" : ""} aria-pressed={preset === p.id} onClick={() => goPreset(p.id)} data-testid={`sm-preset-${p.id}`}>
-                {p.label}
-              </button>
-            ))}
-          </div>
           <div className="pm-presets sm-show" role="group" aria-label="Show as">
             {(
               [
@@ -705,7 +676,7 @@ export function SiteMap({
           </div>
         <span className="sx-mapabout small" data-testid="si-map-about">
           <span data-testid="sm-count">
-            <strong>{nf(visible.length)}</strong> {visible.length === 1 ? "institution" : "institutions"} {preset ? WHERE[preset] : "on the map"}
+            <strong>{nf(visible.length)}</strong> {visible.length === 1 ? "institution" : "institutions"} {WHERE[region]}
             {visible.length < total ? ` (of ${nf(total)})` : ""}
           </span>
           <Info title="About the map" testid="sm-info">
@@ -744,13 +715,24 @@ export function SiteMap({
             )}
           </div>
           <p>
-            The institutions of the table below, with its filter. Placed by the registry&apos;s coordinates (often the city&apos;s), or at the city of the ROR organisation
-            (dashed outline). A numbered bubble holds institutions close together: click it to zoom in, or to spread out those that share a place. Drag to move; click a country, double-click or Ctrl + scroll to zoom; double-click
-            a colour button to show only that group.
+            The same institutions as in the table below: the filter above the map changes both. Placed by the registry&apos;s coordinates (often the city&apos;s), or at the city of the ROR organisation
+            (dashed outline). A numbered bubble holds institutions close together: click it to zoom in, or to spread out those that share a place. Drag to move; click a country, double-click or Ctrl + scroll to zoom.
           </p>
           </Info>
         </span>
         </div>
+        {/* What the colours mean, with every group (0 where empty). Hospitals are filtered above, for the map and the table alike. */}
+        {colour !== "none" && (
+          <ul className="sm-legend" aria-label={`Colours: ${COLOUR_BY[colour].label}`} data-testid="sm-legend">
+            {cats.map((c) => (
+              <li key={c.id} className={c.n === 0 ? "zero" : undefined} data-testid={`sm-cat-${c.id}`}>
+                <i style={{ background: colourFor(colour, c.id) === MUTED ? "var(--bc-color-paper)" : colourFor(colour, c.id), borderColor: outline(c.id) }} aria-hidden />
+                {c.label} <span>{nf(c.n)}</span>
+              </li>
+            ))}
+            {colour === "partners" && !partnersKnown && <li>No partner lists uploaded on the Data partners page.</li>}
+          </ul>
+        )}
       </div>
     </div>
   );

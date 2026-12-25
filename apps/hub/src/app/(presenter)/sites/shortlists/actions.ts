@@ -27,7 +27,7 @@ function cleanRwdSearch(search: string) {
 function cleanSearch(search: string) {
   const p = new URLSearchParams(search);
   // Page-only parameters, including the institutions table's filters: the stored search is the search itself.
-  for (const k of ["refresh", "sort", "map", "shortlistError", "page", "find", "country", "recruiting", "observational", "design", "partners", "view"]) p.delete(k);
+  for (const k of ["refresh", "sort", "map", "shortlistError", "page", "find", "country", "recruiting", "observational", "design", "partners", "view", "region"]) p.delete(k);
   return p.toString();
 }
 

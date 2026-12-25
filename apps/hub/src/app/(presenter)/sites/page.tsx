@@ -7,8 +7,8 @@ import { runSiteSearch, siteTopicGroups, sourceLines, type RegistriesFetch } fro
 import { PAPERS_TOP } from "@/lib/openalex";
 import type { RorInfo } from "@/lib/ror";
 import type { PapersInfo } from "@/lib/openalex";
-import { ShowOnMap, SiteAtlas } from "@/components/sites/SiteAtlas";
-import { atlasItems, strongestMark } from "@/lib/site-map-model";
+import { RegionButtons, ShowOnMap, SiteAtlas } from "@/components/sites/SiteAtlas";
+import { askedRegion, atlasItems, REGIONS, siteRegions, strongestMark, type Region } from "@/lib/site-map-model";
 import { db } from "@/lib/db";
 import { addToShortlist } from "./shortlists/actions";
 import { RwdMode } from "./RwdMode";
@@ -63,7 +63,7 @@ import { SubmitButton } from "@/components/sites/SubmitButton";
 import { Info, InfoTip } from "@/components/sites/Info";
 import { TickAll } from "@/components/sites/TickAll";
 import { KeptTicks } from "@/components/sites/KeptTicks";
-import { SoftForm } from "@/components/sites/SoftForm";
+import { FormMenu, SoftForm } from "@/components/sites/SoftForm";
 import { StudyCount } from "@/components/sites/StudyCount";
 import { StudyLinks } from "@/components/sites/StudyLinks";
 import { EpiMode } from "./EpiMode";
@@ -91,8 +91,8 @@ const SHOWN = 150;
 const nf = (n: number) => n.toLocaleString("en-GB");
 /** Rows per page of the institutions table. */
 const PAGE = SHOWN;
-/** Query parameters of the institutions table (not the search): kept when the search is edited. */
-const TABLE_KEYS = ["view", "partners", "find", "country", "recruiting", "design", "sort"];
+/** Query parameters of the hospitals' filter, order and view (not the search): kept when the search is edited. */
+const TABLE_KEYS = ["view", "region", "partners", "find", "country", "recruiting", "design", "sort"];
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -277,7 +277,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           </label>
         </div>
         <div className="si-actions">
-          {TABLE_KEYS.filter((k) => k !== "find" && k !== "country" && typeof sp[k] === "string" && sp[k]).map((k) => (
+          {TABLE_KEYS.filter((k) => k !== "find" && k !== "country" && k !== "region" && typeof sp[k] === "string" && sp[k]).map((k) => (
             <input key={k} type="hidden" name={k} value={sp[k] as string} />
           ))}
           <SubmitButton label="Find sites" hint={"Searching; large searches can take up to a minute."} />
@@ -380,9 +380,15 @@ async function Results({
   const hinted = sorted.filter((s) => !onLists(marks.get(s.key)!) && marks.get(s.key)!.length > 0).length;
   const onlyPartners = sp.partners === "1" && !!partnerIdx;
   const tf = parseSiteTableFilter(sp);
-  const filtering = tableFilterActive(tf) || onlyPartners;
+  // The region of each country is decided once, from all results, so the map, the table and the CSV agree.
+  const regions = siteRegions(r.sites);
+  const region = askedRegion(sp.region, tf.country, regions);
+  const filtering = tableFilterActive(tf) || onlyPartners || region !== "world";
   const view = sp.view === "sponsors" || sp.view === "studies" || sp.view === "publications" ? sp.view : "map";
-  const sites = filterSites(onlyPartners ? sorted.filter((s) => marks.get(s.key)!.length > 0) : sorted, tf);
+  const sites = filterSites(
+    sorted.filter((s) => (!onlyPartners || marks.get(s.key)!.length > 0) && (region === "world" || regions.get(s.country) === region)),
+    tf,
+  );
   const pg = pageOf(sites.length, Number(typeof sp.page === "string" ? sp.page : 1), PAGE);
   // One row per study and per sponsor, only for the views that show them.
   const studyList = view === "studies" || view === "sponsors" ? studyRows(fetched.studies, q.countries) : [];
@@ -512,8 +518,16 @@ async function Results({
         </div>
     </>
   );
+  // One filter for the map and the table, above both.
   const refine = (
-        <SoftForm action="/sites" className="si-refine" testId="si-refine" key={query /* re-drawn on every change, so a link's filter shows in the fields */}>
+        <SoftForm action="/sites" className="sx-panel si-refine sx-filters" testId="si-refine" id="si-filters" usual={{ sort: "studies" }} key={query /* re-drawn on every change, so a link's filter shows in the fields */}>
+          <RegionButtons
+            given={region}
+            regions={[
+              { id: "world", label: "World", n: r.sites.length },
+              ...(Object.keys(REGIONS) as Region[]).map((id) => ({ id, label: REGIONS[id], n: r.sites.filter((s) => regions.get(s.country) === id).length })),
+            ]}
+          />
           {Object.entries(sp).flatMap(([k, v]) =>
             [...TABLE_KEYS, "page", "refresh", "shortlistError"].includes(k) || v === undefined
               ? []
@@ -521,7 +535,7 @@ async function Results({
           )}
           <label className="si-refine-find">
             Find
-            <input name="find" type="search" maxLength={80} defaultValue={tf.find} placeholder="hospital name or city" data-testid="si-find" />
+            <input name="find" type="search" maxLength={80} defaultValue={tf.find} placeholder="name or city" data-testid="si-find" />
           </label>
           {countryOptions.length > 1 && (
             <label>
@@ -536,17 +550,7 @@ async function Results({
               </select>
             </label>
           )}
-          <label>
-            Sort by
-            <select name="sort" defaultValue={sort}>
-              {Object.entries(SORTS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label title="Studies whose type the registry does not give are not counted.">
+          <label className="sx-design" title="Studies whose type the registry does not give are not counted.">
             Study design
             <select name="design" defaultValue={tf.design} data-testid="si-design">
               <option value="">Any design</option>
@@ -571,7 +575,7 @@ async function Results({
             Apply
           </button>
           {filtering && (
-            <Link href={href({ find: undefined, country: undefined, recruiting: undefined, design: undefined, partners: undefined })} prefetch={false} scroll={false} data-testid="si-refine-clear">
+            <Link href={href({ region: undefined, find: undefined, country: undefined, recruiting: undefined, design: undefined, partners: undefined })} prefetch={false} scroll={false} data-testid="si-refine-clear">
               Clear
             </Link>
           )}
@@ -580,7 +584,7 @@ async function Results({
   const none = (
           <p key="none" data-testid="si-none">
             {filtering
-              ? onlyPartners && !tableFilterActive(tf)
+              ? onlyPartners && !tableFilterActive(tf) && region === "world"
                 ? "None of these institutions is on our partner lists."
                 : "No institution passes these filters. Clear them to see all."
               : "No named institution in the selected countries for this search."}
@@ -788,8 +792,18 @@ async function Results({
             title="Trials on the left, papers on the right"
             text="A registry lists the hospital as a trial site, or someone there co-wrote a paper. A paper does not show that patients were recruited there, so the two are never added up. Each side has its own scale."
           />
+          {/* Part of the filter form above, so another order never drops a filter that was filled in but not yet applied. */}
+          <label className="bt-sort">
+            Sort by
+            <FormMenu name="sort" form="si-filters" defaultValue={sort} data-testid="si-sort">
+              {Object.entries(SORTS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </FormMenu>
+          </label>
         </div>
-        {refine}
         {sort === "cowrote" && cowrote && (cowrote.partial || !cowrote.by) && (
           <p className="small issue-warning" data-testid="si-cowrote-note">
             {cowrote.by ? "Not every paper found was read, so the institutions are not ranked by papers." : "The papers could not be read, so the institutions are not ranked by papers."} They are in order of their studies.
@@ -1019,7 +1033,7 @@ async function Results({
       </section>
   );
 
-  const m = atlasItems(inMap, MAP_TOP, (s) => strongestMark(marks.get(s.key) ?? []));
+  const m = atlasItems(inMap, MAP_TOP, (s) => strongestMark(marks.get(s.key) ?? []), regions);
   return (
     <ViewTransition key={view} {...PAGE_MOVE}>
     <SiShell sp={sp} mode="registries">
@@ -1058,6 +1072,9 @@ async function Results({
           partnersKnown={!!partnerIdx}
           shortlists={shortlists}
           onShortlists={Object.fromEntries(onShortlists)}
+          region={region}
+          stamp={`${query}|${pg.page}`}
+          filters={refine}
         >
           {table}
         </SiteAtlas>

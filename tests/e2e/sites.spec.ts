@@ -1189,7 +1189,7 @@ test("Site Intelligence marks our direct data partners and network members, filt
   await expect(rows).toHaveCount(4);
 });
 
-test("the institutions map: lenses, category buttons, country totals, regions and a card", async ({ page }) => {
+test("the institutions map: colours and their legend, country totals, one filter with the regions, and a card", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 }); // on a low window neighbouring towns share a bubble
   await signIn(page);
   await page.goto(SEARCH);
@@ -1198,31 +1198,15 @@ test("the institutions map: lenses, category buttons, country totals, regions an
   await expect(points).toHaveCount(3);
   await expect(map.locator(".pm-loading")).toHaveCount(0); // the map has loaded, so the page is interactive
 
-  // Colour by recruiting: the category buttons count the three institutions and switch groups off and on.
-  await map.getByTestId("sm-colour").selectOption("recruiting");
-  await expect(map.locator('[data-testid="sm-cat-yes"], [data-testid="sm-cat-no"]').first()).toBeVisible();
-  await expect(map.getByTestId("sm-cat-none")).toHaveCount(0);
-  // Both groups are always listed; a group with 0 is shown but cannot be switched.
-  await expect(map.locator(".sm-cats .pm-layer")).toHaveCount(2);
-  for (const z of await map.locator(".sm-cats .pm-layer[disabled] span").allTextContents()) expect(z).toBe("0");
-  const cats = map.locator(".sm-cats .pm-layer:not([disabled])");
-  const counts = (await cats.locator("span").allTextContents()).map(Number);
-  expect(counts.reduce((a, b) => a + b, 0)).toBe(3);
-  const first = cats.first();
-  const firstId = ((await first.getAttribute("data-testid")) ?? "").replace("sm-cat-", "");
-  await first.click();
-  await expect(points).toHaveCount(3 - counts[0]);
-  await expect(map.getByTestId("sm-count")).toContainText(`${3 - counts[0]} institution`);
-  await map.getByTestId("sm-cats-all").click();
-  await expect(points).toHaveCount(3);
-  await expect(points.first()).toHaveAttribute("data-cat", /yes|no/);
-  expect(["yes", "no"]).toContain(firstId);
-  // Study design: observational only, interventional only, both, type not given; always all four, adding up to the three institutions.
+  // Four ways to colour; the groups are a legend, always complete, and never a second filter.
+  await expect(map.getByTestId("sm-colour").locator("option")).toHaveText(["Our partner lists", "Study design", "Institution type (Wikidata)", "One colour"]);
+  const legend = map.getByTestId("sm-legend");
   await map.getByTestId("sm-colour").selectOption("design");
-  await expect(map.locator(".sm-cats .pm-layer")).toHaveCount(4);
+  await expect(legend.locator("li")).toHaveCount(4);
   await expect(map.getByTestId("sm-cat-both")).toBeVisible();
-  expect((await map.locator(".sm-cats .pm-layer span").allTextContents()).map(Number).reduce((a, b) => a + b, 0)).toBe(3);
-  await map.getByTestId("sm-colour").selectOption("recruiting");
+  expect((await legend.locator("li span").allTextContents()).map(Number).reduce((a, b) => a + b, 0)).toBe(3);
+  await expect(legend.locator("button")).toHaveCount(0);
+  await expect(points.first()).toHaveAttribute("data-cat", /observational|interventional|both/);
 
   // No size choice (dots are sized by studies); a dot shows its institution at the side, and its row is the chosen one.
   await expect(map.getByTestId("sm-size")).toHaveCount(0);
@@ -1244,23 +1228,57 @@ test("the institutions map: lenses, category buttons, country totals, regions an
   await expect(map.getByTestId("sm-country").first()).toBeVisible();
   await expect(points).toHaveCount(0);
   await map.getByTestId("sm-show-institutions").click();
-  await map.getByTestId("sm-preset-europe").click();
+  // The regions stand in the one filter above the map and change map, table and CSV together; no region without institutions.
+  const filters = page.getByTestId("si-refine");
+  const rows = page.getByTestId("si-row");
+  await expect(page.locator('[data-testid="si-atlas"] form[method="get"]')).toHaveCount(1);
+  await expect(filters.getByTestId("sm-preset-americas")).toBeDisabled();
+  await filters.getByTestId("sm-preset-europe").click();
   await expect(map.getByTestId("sm-count")).toContainText("in Europe");
-  await map.getByTestId("sm-preset-americas").click();
-  await expect(points).toHaveCount(0);
-  await map.getByTestId("sm-preset-world").click();
-  // All three are back; seen from this far, neighbours may share a bubble.
+  await page.waitForURL(/region=europe/);
+  await expect(filters.getByTestId("sm-preset-europe")).toHaveAttribute("aria-pressed", "true");
+  await expect(rows).toHaveCount(4);
+  await expect(page.getByTestId("si-csv")).toHaveAttribute("href", /region=europe/);
+  // A country within the region narrows it; the region button takes the country away again, and keeps what else is filled in.
+  await page.getByTestId("si-country").selectOption("France");
+  await page.getByTestId("si-refine-apply").click();
+  await page.waitForURL(/country=France/);
+  await expect(rows).toHaveCount(1);
+  await expect(points).toHaveCount(1);
+  await expect(filters.getByTestId("sm-preset-europe")).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("si-design").selectOption("observational");
+  await filters.getByTestId("sm-preset-world").click();
+  await page.waitForURL((u) => !u.searchParams.has("country") && !u.searchParams.has("region") && u.searchParams.get("design") === "observational");
+  await expect(filters.getByTestId("sm-preset-world")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("si-country")).toHaveValue("");
+  // Another order sends the same form: what is filled in but not yet applied is not lost.
+  await page.getByTestId("si-find").fill("beispielstadt");
+  await page.getByTestId("si-sort").selectOption("recruiting");
+  await page.waitForURL((u) => u.searchParams.get("find") === "beispielstadt" && u.searchParams.get("sort") === "recruiting" && u.searchParams.get("design") === "observational");
+  await page.getByTestId("si-refine-clear").click();
+  await expect(rows).toHaveCount(4);
+  await expect(page.getByTestId("si-sort")).toHaveValue("recruiting");
+  // Two clicks one after the other: the last one counts.
+  await filters.getByTestId("sm-preset-europe").click();
+  await filters.getByTestId("sm-preset-world").click();
+  await page.waitForTimeout(1500);
+  expect(new URL(page.url()).searchParams.has("region")).toBe(false);
+  await expect(filters.getByTestId("sm-preset-world")).toHaveAttribute("aria-pressed", "true");
   await expect(map.getByTestId("sm-count")).toHaveText(/^3 institutions? on the map/);
   // Four regions only, and no separate "frame the results" button: the map opens framed on the results.
-  await expect(map.locator('[data-testid^="sm-preset-"]')).toHaveCount(4);
-  await expect(map.getByTestId("sm-preset-results")).toHaveCount(0);
+  await expect(page.locator('[data-testid^="sm-preset-"]')).toHaveCount(4);
+  await expect(page.getByTestId("sm-preset-results")).toHaveCount(0);
   await expect(map.getByRole("button", { name: "Frame the results" })).toHaveCount(0);
 
 
-  // The lens is kept in the browser.
+  // The colour is kept in the browser; one kept from before that no longer exists falls back.
   await page.reload();
   await expect(page.locator(".pm-loading")).toHaveCount(0);
-  await expect(page.getByTestId("sm-colour")).toHaveValue("recruiting");
+  await expect(page.getByTestId("sm-colour")).toHaveValue("design");
+  await page.evaluate(() => localStorage.setItem("bc-site-map-lens-v1", JSON.stringify({ colour: "recruiting", show: "institutions" })));
+  await page.reload();
+  await expect(points.first()).toBeVisible();
+  await expect(page.getByTestId("sm-colour")).toHaveValue(/design|partners/);
   await page.evaluate(() => localStorage.removeItem("bc-site-map-lens-v1"));
 });
 

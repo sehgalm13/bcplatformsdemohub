@@ -1,6 +1,6 @@
 /**
  * The Site Intelligence map's lenses, pure and unit-tested: what each institution on the map carries, the ways to
- * colour it (partners, recruiting, study design, registries, institution type, real-world data, recent starts; dots
+ * colour it (partners, study design, institution type; recruiting, recent activity and registries were taken out in December 2026; dots
  * are sized by their studies, there is no size choice: the user's review, December 2026), totals per country, and spreading
  * institutions that share one place (registries often give the city's coordinates). Real public registry data, not the
  * partner network; partner marks are internal.
@@ -38,7 +38,7 @@ export interface SiteMapPoint {
   types: string[];
 }
 
-export type ColourBy = "partners" | "recruiting" | "design" | "activity" | "registries" | "type" | "none";
+export type ColourBy = "partners" | "design" | "type" | "none";
 
 /** Categories per colour lens, in legend order. `muted` ones are drawn grey (nothing found, not known). */
 export const COLOUR_BY: Record<ColourBy, { label: string; cats: { id: string; label: string; muted?: boolean }[] }> = {
@@ -52,13 +52,6 @@ export const COLOUR_BY: Record<ColourBy, { label: string; cats: { id: string; la
       { id: "none", label: "Not on our lists", muted: true },
     ],
   },
-  recruiting: {
-    label: "Recruiting now",
-    cats: [
-      { id: "yes", label: "Recruiting now" },
-      { id: "no", label: "Not recruiting now", muted: true },
-    ],
-  },
   design: {
     label: "Study design",
     cats: [
@@ -66,23 +59,6 @@ export const COLOUR_BY: Record<ColourBy, { label: string; cats: { id: string; la
       { id: "interventional", label: STUDY_DESIGNS.interventional },
       { id: "both", label: STUDY_DESIGNS.both },
       { id: "unknown", label: "Study type not given", muted: true },
-    ],
-  },
-  activity: {
-    label: "Recent activity",
-    cats: [
-      { id: "recent", label: "A study started in the last 5 years" },
-      { id: "older", label: "No recent start", muted: true },
-    ],
-  },
-  registries: {
-    label: "Registries",
-    cats: [
-      { id: "multi", label: "Two or more registries" },
-      { id: "ctgov", label: "ClinicalTrials.gov only" },
-      { id: "ctis", label: "EU CTIS only" },
-      { id: "isrctn", label: "ISRCTN only" },
-      { id: "drks", label: "DRKS only" },
     ],
   },
   type: {
@@ -113,14 +89,8 @@ export function categoryOf(p: SiteMapPoint, by: ColourBy): string {
   switch (by) {
     case "partners":
       return p.partner || "none";
-    case "recruiting":
-      return p.recruiting > 0 ? "yes" : "no";
     case "design":
       return studyDesign(p);
-    case "activity":
-      return p.recent > 0 ? "recent" : "older";
-    case "registries":
-      return p.registries.length > 1 ? "multi" : (p.registries[0] ?? "ctgov");
     case "type":
       return institutionType(p.types);
     default:
@@ -138,6 +108,40 @@ export function categoryCounts(points: SiteMapPoint[], by: ColourBy): { id: stri
 
 /** The map region of a point (Europe, the Americas, Asia-Pacific; "" for the rest), as on the partner map. */
 export const pointRegion = (p: Pick<SiteMapPoint, "lat" | "lon">): Region | "" => regionOf([p.lon, p.lat]);
+
+/** The regions of the filter above the map and the table. */
+export const REGIONS: Record<Region, string> = { europe: "Europe", americas: "Americas", apac: "Asia-Pacific" };
+export const isRegion = (v: unknown): v is Region => typeof v === "string" && Object.hasOwn(REGIONS, v);
+
+/** The region asked for in the address. A country picked outside it goes before it (else nothing would be left). */
+export const askedRegion = (region: unknown, country: string, regions: Map<string, Region | "">): Region | "world" =>
+  isRegion(region) && (!country || regions.get(country) === region) ? region : "world";
+
+/** Where a site is: the registry's coordinates, else its ROR organisation's, else its city's own place. */
+export const siteGeo = (s: Site): { lat: number; lon: number } | null => s.geo ?? (s.ror?.lat !== undefined && s.ror?.lon !== undefined ? { lat: s.ror.lat, lon: s.ror.lon } : (s.cityGeo ?? null));
+
+/**
+ * The region of each country in the results: where most of its placed institutions are. So a whole country is in one region
+ * (the Canary Islands with Spain), and an institution without a place still follows its country.
+ */
+export function countryRegions(rows: { country: string; lat: number; lon: number }[]): Map<string, Region | ""> {
+  const n = new Map<string, Map<Region | "", number>>();
+  for (const p of rows) {
+    const m = n.get(p.country) ?? new Map<Region | "", number>();
+    const r = pointRegion(p);
+    n.set(p.country, m.set(r, (m.get(r) ?? 0) + 1));
+  }
+  return new Map([...n].map(([c, m]) => [c, [...m].sort((a, b) => b[1] - a[1])[0][0]]));
+}
+
+/** The region of each country among the sites of a search (all of them, before any filter). */
+export const siteRegions = (sites: Site[]) =>
+  countryRegions(
+    sites.flatMap((s) => {
+      const g = siteGeo(s);
+      return g ? [{ country: s.country, ...g }] : [];
+    }),
+  );
 
 export interface CountryTotal {
   country: string;
@@ -208,6 +212,8 @@ export interface SiteMapExtra {
 export interface AtlasItem extends SiteMapPoint {
   /** False when neither the registry, ROR nor the hospital list gives a place: in the list, not on the map. */
   placed: boolean;
+  /** The region its country is in ("" for the rest), decided once for all results. */
+  region: Region | "";
   /** Its key on shortlists. */
   pick: string;
   /** "1,234 beds (2022)", "" when Wikidata has none. */
@@ -222,9 +228,9 @@ export interface AtlasItem extends SiteMapPoint {
  * The first `limit` sites, in the table's order, for the list and the map: placed at the registry's coordinates, else the
  * ROR organisation's city, else the city's own place; rows with none of them stay in the list and are counted.
  */
-export function atlasItems(sites: Site[], limit: number, extra: (s: Site) => SiteMapExtra): { items: AtlasItem[]; withoutPlace: number } {
+export function atlasItems(sites: Site[], limit: number, extra: (s: Site) => SiteMapExtra, regions: Map<string, Region | ""> = siteRegions(sites)): { items: AtlasItem[]; withoutPlace: number } {
   const items = sites.slice(0, limit).map((s, i): AtlasItem => {
-    const geo = s.geo ?? (s.ror?.lat !== undefined && s.ror?.lon !== undefined ? { lat: s.ror.lat, lon: s.ror.lon } : (s.cityGeo ?? null));
+    const geo = siteGeo(s);
     const beds = s.wikidata?.beds;
     return {
       key: s.key,
@@ -244,6 +250,7 @@ export function atlasItems(sites: Site[], limit: number, extra: (s: Site) => Sit
       papers: s.papers ?? null,
       registries: [...s.registries],
       types: s.wikidata?.types ?? [],
+      region: regions.get(s.country) ?? "",
       pick: shortlistKey(s),
       beds: beds ? `${beds.n.toLocaleString("en-GB")} beds (${beds.year ?? "year not given"})` : "",
       qid: s.wikidata?.qid ?? "",
