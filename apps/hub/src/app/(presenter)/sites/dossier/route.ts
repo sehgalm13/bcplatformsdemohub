@@ -25,6 +25,8 @@ export interface DossierPapers {
 }
 
 const LATEST = 3;
+/** A large search's papers take minutes: past this the answer is "still reading" and the page asks again, so no request stays silent for long. */
+const PATIENCE_MS = 20_000;
 
 /** One institution of a search (`site=<key>`, the same cached search as the page); `part=papers` for the papers it co-wrote. */
 export async function GET(req: Request) {
@@ -39,7 +41,9 @@ export async function GET(req: Request) {
     const site = result.sites.find((x) => x.key === sp.site?.[0]);
     if (!site) return Response.json({ error: "This institution is no longer in the result of the search. Run the search again." }, { status: 404 });
     if (sp.part?.[0] === "papers") {
-      const p = await runPublications(q, chosenNames(sp.names)).catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
+      const read = runPublications(q, chosenNames(sp.names)).catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
+      const p = await Promise.race([read, new Promise<null>((r) => setTimeout(r, PATIENCE_MS, null))]);
+      if (!p) return Response.json({ pending: true }, { headers: { "Cache-Control": "private, no-store" } });
       if (typeof p === "string") return answer({ papers: null, partial: false, failed: p });
       if (p.orgsFailed) return answer({ papers: null, partial: false, failed: p.orgsFailed });
       const rows = withTrialSites(p.rows, result.sites);

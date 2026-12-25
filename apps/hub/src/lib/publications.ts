@@ -330,6 +330,8 @@ async function organisations(pmids: string[], read: Promise<Paper[]>, others: Pr
 const kept = shared("publications.kept", () => new Map<string, { at: number; value: Promise<Publications> }>());
 /** An answer that lacks one of the databases is asked again sooner. */
 const KEEP_PART_MS = 5 * 60 * 1000;
+/** A failure is kept for a minute, so that those waiting for the same read all hear of it instead of each starting it again. */
+const KEEP_FAILED_MS = 60 * 1000;
 
 /** The publications for a registry search and the names ticked (none: the default ones). Asked again within 12 hours, the same answer. */
 export function runPublications(q: SiteQuery, ticked: string[] | null): Promise<Publications> {
@@ -343,13 +345,14 @@ export function runPublications(q: SiteQuery, ticked: string[] | null): Promise<
   const value = read(q, ticked);
   if (!process.env.CTGOV_FIXTURE) {
     kept.set(key, { at: Date.now(), value });
-    // An answer without its organisations, or none at all, is not kept.
+    const failed = () => void kept.set(key, { at: Date.now() - KEEP_MS + KEEP_FAILED_MS, value });
+    // An answer without its organisations, or none at all, is asked for again after a minute.
     value.then(
       (v) => {
-        if (v.orgsFailed) kept.delete(key);
+        if (v.orgsFailed) failed();
         else if (v.databases.some((d) => d.failed)) kept.set(key, { at: Date.now() - KEEP_MS + KEEP_PART_MS, value });
       },
-      () => kept.delete(key),
+      failed,
     );
     while (kept.size > KEEP_MAX) kept.delete(kept.keys().next().value!);
   }

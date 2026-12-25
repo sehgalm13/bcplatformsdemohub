@@ -35,32 +35,39 @@ export interface PapersInfo {
 
 export class OpenAlexError extends Error {}
 
+/** How long to wait before asking again after a passing fault. */
+const PAUSES_MS = [1_000, 3_000, 8_000];
+
 const idCache = shared("openalex.idCache", () => new Map<string, { at: number; id: string | null }>());
 const countCache = shared("openalex.countCache", () => new Map<string, { at: number; counts: Map<string, number | null> }>());
 
 /** One request to OpenAlex (also used for the authors' organisations of papers, `publications.ts`). */
 export async function openalexGet<T>(path: string): Promise<T> {
   const key = process.env.OPENALEX_API_KEY;
-  let res: Response;
-  const ask = () =>
-    fetch(`${API}${path}`, {
-      headers: { accept: "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      cache: "no-store",
-    });
-  try {
-    // A dropped connection (not a slow answer) is tried once more.
-    res = await ask().catch(async (e: unknown) => {
-      if (!(e instanceof TypeError)) throw e;
-      await new Promise((r) => setTimeout(r, 1000));
-      return ask();
-    });
-  } catch {
-    throw new OpenAlexError("OpenAlex did not answer.");
+  // A passing fault (a server error, a dropped connection, a slow answer) is asked again: one of the thirty requests of a
+  // large search must not cost the organisations of every paper.
+  for (let turn = 0; ; turn++) {
+    const last = turn === PAUSES_MS.length;
+    let fault: string;
+    try {
+      const res = await fetch(`${API}${path}`, {
+        headers: { accept: "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        cache: "no-store",
+      });
+      if (res.ok) return (await res.json()) as T;
+      // 429 means too fast while budget is left, else the day's budget is used up.
+      const spent = res.status === 429 && !(Number(res.headers.get("x-ratelimit-remaining-usd")) > 0);
+      if (spent) throw new OpenAlexError("OpenAlex's daily budget for the hub is used up; counts return tomorrow.");
+      fault = `OpenAlex answered ${res.status}.`;
+      if (res.status !== 429 && res.status < 500) throw new OpenAlexError(fault);
+    } catch (e) {
+      if (e instanceof OpenAlexError) throw e;
+      fault = "OpenAlex did not answer.";
+    }
+    if (last) throw new OpenAlexError(fault);
+    await new Promise((r) => setTimeout(r, PAUSES_MS[turn]));
   }
-  if (res.status === 429) throw new OpenAlexError("OpenAlex's daily budget for the hub is used up; counts return tomorrow.");
-  if (!res.ok) throw new OpenAlexError(`OpenAlex answered ${res.status}.`);
-  return (await res.json()) as T;
 }
 
 /** OpenAlex institution ids for ROR ids (null when OpenAlex has none). */

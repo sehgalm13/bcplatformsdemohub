@@ -249,10 +249,21 @@ function useDetails<T>(src: string): Got<T> {
   const [got, setGot] = useState<Got<T>>(null);
   useEffect(() => {
     const stop = new AbortController();
-    fetch(src, { signal: stop.signal, headers: { accept: "application/json" } })
-      .then(async (res) => setGot((await res.json()) as T))
-      .catch(() => !stop.signal.aborted && setGot({ error: "The details could not be loaded. Try again." }));
-    return () => stop.abort();
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const ask = () =>
+      fetch(src, { signal: stop.signal, headers: { accept: "application/json" } })
+        .then(async (res) => {
+          const x = (await res.json()) as T | { pending: true };
+          // Still being read: ask again.
+          if (typeof x === "object" && x && "pending" in x) again = setTimeout(ask, 1000);
+          else setGot(x as T);
+        })
+        .catch(() => !stop.signal.aborted && setGot({ error: "The details could not be loaded. Try again." }));
+    ask();
+    return () => {
+      stop.abort();
+      clearTimeout(again);
+    };
   }, [src]);
   return got;
 }
@@ -337,7 +348,11 @@ function Details({
           ) : (
             <>
               <strong className="muted">–</strong>
-              <span>{p && !p.failed ? "no paper whose author address names it was found" : "papers could not be read"}</span>
+              <span>
+                {p && !p.failed
+                  ? `no paper whose author address names it was found${p.partial ? " (not all were read)" : ""}`
+                  : `papers could not be read${p?.failed ? `: ${p.failed.replace(/\.$/, "")}` : ""}. Reload the page in a minute to try again.`}
+              </span>
             </>
           )}
         </div>
