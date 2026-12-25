@@ -888,6 +888,20 @@ institutions:
       - The Netherlands Cancer Institute*
       - Antoni van Leeuwenhoek*
       - NKI-AvL*
+  - name: Reade
+    country: Netherlands
+    city: Amsterdam
+    ror: 00bp9f906
+    spellings:
+      - Reade*
+  - name: Sanquin
+    country: Netherlands
+    city: Amsterdam
+    ror: 01fm2fv39
+    spellings:
+      - Sanquin*
+      - Stichting Bloedbank Sanquin*
+      - Stichting Sanquin*
   - name: Amsterdam UMC
     country: Netherlands
     city: Amsterdam

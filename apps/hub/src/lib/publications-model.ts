@@ -294,19 +294,13 @@ export function parsePapers(xml: string): Paper[] {
 
 // ---------- the organisations behind the authors ----------
 
-/** OpenAlex's own kinds, in the groups the page shows. */
-export const ORG_KINDS = {
-  hospital: "Hospitals and clinics",
-  university: "Universities",
-  company: "Companies",
-  other: "Other organisations",
-} as const;
-export type OrgKind = keyof typeof ORG_KINDS;
+/** What an organisation is, by OpenAlex: decides which rules check its name in an address; the page shows all kinds together. */
+export type OrgKind = "hospital" | "university" | "company" | "other";
 export const orgKind = (type: string | null | undefined): OrgKind => (type === "healthcare" ? "hospital" : type === "education" ? "university" : type === "company" ? "company" : "other");
 
 /** Health insurers OpenAlex files as healthcare: they are no hospitals. */
 const INSURER = /krankenkasse|health insurance|\b(barmer|ikk|aok|bkk|dak-gesundheit|techniker)\b/i;
-/** The kind shown for an organisation: OpenAlex's, except that an insurer is not a hospital. */
+/** The kind of an organisation: OpenAlex's, except that an insurer is not a hospital. */
 export const kindOf = (type: string | null | undefined, names: string[]): OrgKind => {
   const k = orgKind(type);
   return k === "hospital" && names.some((n) => INSURER.test(n)) && !names.some((n) => /hospital|klinik|krankenhaus/i.test(n)) ? "other" : k;
@@ -384,6 +378,8 @@ const GENERIC = new Set(
 );
 
 export interface OrgRow extends Omit<Org, "names" | "acronyms" | "id"> {
+  /** All its names, evened out: a trial site called exactly so in its city is this organisation. */
+  nameKeys: string[];
   /** The papers, in the order read. */
   pmids: string[];
   /** Papers whose address text names the organisation. */
@@ -407,7 +403,7 @@ export function orgRows(papers: PaperOrgs[], orgs: Map<string, Org>, countries: 
     for (const { id, addresses } of p.orgs) {
       const o = orgs.get(id);
       if (!o || (codes.size > 0 && !codes.has(o.cc))) continue;
-      const row = rows.get(id) ?? { ror: o.ror, name: o.name, city: o.city, cc: o.cc, kind: o.kind, ...(o.parent ? { parent: o.parent } : {}), ...(o.parentRors?.length ? { parentRors: o.parentRors } : {}), pmids: [], confirmed: [] };
+      const row = rows.get(id) ?? { ror: o.ror, name: o.name, city: o.city, cc: o.cc, kind: o.kind, nameKeys: [...new Set([o.name, ...o.names].map(normaliseName).filter((n) => n.length > 3))], ...(o.parent ? { parent: o.parent } : {}), ...(o.parentRors?.length ? { parentRors: o.parentRors } : {}), pmids: [], confirmed: [] };
       rows.set(id, row);
       if (row.pmids.includes(p.pmid)) continue;
       row.pmids.push(p.pmid);
@@ -473,19 +469,43 @@ export const paperItem = (p: Paper, note = ""): StudyListItem => ({
 
 /** An organisation with its trials in the registry search (null: no match found) and its marks on our partner lists. */
 export interface OrgShown extends OrgRow {
-  site: { key: string; name: string; studies: number } | null;
+  site: TrialSite | null;
   /** Not found itself, but the organisation it is part of is a trial site. */
-  parentSite?: { key: string; name: string; studies: number };
+  parentSite?: TrialSite;
   partners?: string;
 }
-/** The trial sites of the same search by ROR identifier: the only way an author's organisation is taken for a trial site. */
-export function withTrialSites(rows: OrgRow[], sites: { key: string; name: string; ror?: { id: string }; studies: unknown[] }[]): OrgShown[] {
+/** A trial site of the registry search: its rows there (several when the registries spell it differently) and its studies, each once. */
+export interface TrialSite {
+  keys: string[];
+  name: string;
+  studies: number;
+}
+type SiteLike = { key: string; name: string; city: string; country: string; ror?: { id: string }; studies: { key: string }[] };
+/**
+ * The trial sites of the same search. An organisation is taken for one by its ROR identifier, or, for a site without
+ * one, when the site has exactly one of its names in its own city and country, and no other organisation has it too.
+ */
+export function withTrialSites(rows: OrgRow[], sites: SiteLike[]): OrgShown[] {
   const by = new Map(sites.flatMap((s) => (s.ror ? [[s.ror.id, s] as const] : [])));
-  const shown = (s: { key: string; name: string; studies: unknown[] }) => ({ key: s.key, name: s.name, studies: s.studies.length });
+  const place = (cc: string, city: string, name: string) => `${cc}|${cityNorm(city)}|${name}`;
+  const named = new Map<string, OrgRow | null>();
+  for (const r of rows)
+    if (r.city)
+      for (const n of r.nameKeys) {
+        const k = place(r.cc, r.city, n);
+        named.set(k, named.has(k) && named.get(k) !== r ? null : r);
+      }
+  const exact = new Map<OrgRow, SiteLike[]>();
+  for (const s of sites) {
+    const r = s.ror ? null : named.get(place(countryCode(s.country), s.city, normaliseName(s.name)));
+    if (r) exact.set(r, [...(exact.get(r) ?? []), s]);
+  }
+  const shown = (l: SiteLike[]): TrialSite => ({ keys: l.map((s) => s.key), name: l[0].name, studies: new Set(l.flatMap((s) => s.studies.map((x) => x.key))).size });
   return rows.map((r) => {
-    const s = by.get(r.ror);
-    const p = s ? undefined : r.parentRors?.map((x) => by.get(x)).find((x) => x);
-    return { ...r, site: s ? shown(s) : null, ...(p ? { parentSite: shown(p) } : {}) };
+    const own = by.get(r.ror);
+    const found = [...(own ? [own] : []), ...(exact.get(r) ?? [])];
+    const p = found.length ? undefined : r.parentRors?.map((x) => by.get(x)).find((x) => x);
+    return { ...r, site: found.length ? shown(found) : null, ...(p ? { parentSite: shown([p]) } : {}) };
   });
 }
 
@@ -499,10 +519,10 @@ export function publicationsCsv(meta: { query: string; sources: string[]; read: 
     [`# ${meta.read}. ${meta.query}`],
     ...(meta.partial ? [[`# ${meta.partial}`]] : []),
     ["# Authors' organisations: someone there co-wrote the paper; it does not show that patients were recruited there."],
-    ["Organisation", "Kind (OpenAlex)", "Part of", "City", "Country", "Papers whose author address names it", "of them clinical trials", "of them observational", "Papers per OpenAlex only (not confirmed)", "Studies as a trial site in this search", ...(partners ? ["BC partner lists (internal)"] : []), "ROR", "PubMed numbers (confirmed)", "PubMed numbers (not confirmed)"],
+    ["Organisation", "Part of", "City", "Country", "Papers whose author address names it", "of them clinical trials", "of them observational", "Papers per OpenAlex only (not confirmed)", "Studies as a trial site in this search", ...(partners ? ["BC partner lists (internal)"] : []), "ROR", "PubMed numbers (confirmed)", "PubMed numbers (not confirmed)"],
     ...rows.map((r) => {
       const open = unconfirmed(r);
-      return [r.name, ORG_KINDS[r.kind], r.parent ?? "", r.city, countryName(r.cc), r.confirmed.length, count(r, isTrial), count(r, (p) => isChoice(p, "observational")), open.length, r.site?.studies ?? (r.parentSite ? `part of a trial site: ${r.parentSite.name} (${r.parentSite.studies})` : "no match found"), ...(partners ? [r.partners ?? ""] : []), r.ror, r.confirmed.join(" "), open.join(" ")];
+      return [r.name, r.parent ?? "", r.city, countryName(r.cc), r.confirmed.length, count(r, isTrial), count(r, (p) => isChoice(p, "observational")), open.length, r.site?.studies ?? (r.parentSite ? `part of a trial site: ${r.parentSite.name} (${r.parentSite.studies})` : "no match found"), ...(partners ? [r.partners ?? ""] : []), r.ror, r.confirmed.join(" "), open.join(" ")];
     }),
     ["# Papers"],
     ["PubMed", "Study type", "Title", "Journal", "Year", "Registered studies", "Link"],

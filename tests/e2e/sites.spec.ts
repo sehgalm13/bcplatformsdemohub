@@ -1246,12 +1246,12 @@ test("Publications: papers that name the condition, the hospitals behind them, k
   // Every design is read, each paper with its study type; types can overlap.
   await expect(page.getByTestId("pub-total")).toHaveText("3");
   await expect(page.getByTestId("pub-types").getByRole("link")).toHaveText(["All studies", "Randomised trials (1)", "Phase 1 (0)", "Phase 2 (1)", "Phase 3 (0)", "Phase 4 (0)", "Other clinical trials (0)", "Observational (2)", "Real-world (1)", "Design not given (0)", "With a registered study (1)"]);
-  await expect(page.getByTestId("pub-hospitals")).toHaveText("2");
+  await expect(page.getByTestId("pub-orgs-total")).toHaveText("3");
   await expect(page.getByTestId("pub-also")).toHaveText("1");
   await expect(page.getByTestId("pub-orgs")).toContainText("does not show that patients were recruited there");
 
   const rows = page.getByTestId("pub-org-row");
-  await expect(rows).toHaveCount(2);
+  await expect(rows).toHaveCount(3);
   const uni = rows.filter({ has: page.getByRole("link", { name: "University Hospital Beispielstadt", exact: true }) });
   await expect(uni).toContainText("Also a trial site");
   // Two papers whose address names it, and one OpenAlex links to it without that.
@@ -1278,15 +1278,13 @@ test("Publications: papers that name the condition, the hospitals behind them, k
   // A hospital whose name is not in the author's address is never counted.
   await expect(page.getByTestId("pub-open")).toContainText("1 more per OpenAlex, not confirmed");
   await expect(page.getByTestId("pub-open")).toContainText("Lungenklinik Musterburg");
-  // Every kind is shown, with 0 where empty.
-  await expect(page.getByTestId("pub-kinds").getByRole("link")).toHaveText(["Hospitals and clinics (2)", "Universities (1)", "Companies (0)", "Other organisations (0)"]);
 
   // One type chosen: only its papers and their hospitals.
   const papers = page.getByTestId("pub-paper-row");
   await page.getByTestId("pub-types").getByRole("link", { name: "Real-world" }).click();
   await page.waitForURL(/ptype=realworld/);
-  await expect(rows).toHaveCount(1);
-  await rows.getByTestId("pub-count-realworld").click();
+  await expect(rows).toHaveCount(2);
+  await uni.getByTestId("pub-count-realworld").click();
   await expect(pop.getByRole("listitem")).toHaveCount(1);
   await expect(pop.getByRole("link", { name: "PubMed 97000001" })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -1296,7 +1294,7 @@ test("Publications: papers that name the condition, the hospitals behind them, k
   await expect(papers).toContainText("Randomised trials, Phase 2");
   await expect(papers).toContainText("None recorded");
   await page.getByTestId("pub-types").getByRole("link", { name: "All studies" }).click();
-  await expect(rows).toHaveCount(2);
+  await expect(rows).toHaveCount(3);
   await expect(papers).toHaveCount(3);
   await expect(papers.first()).toContainText("in this search");
   await expect(papers.first().getByRole("link", { name: "NCT90000001" })).toHaveAttribute("href", "https://clinicaltrials.gov/study/NCT90000001");
@@ -1323,7 +1321,7 @@ test("Publications: a partial read gives no totals, a failure says so, nothing f
   await page.goto("/sites?condition=melanoma&countries=Germany&view=publications&since=2020");
   await expect(page.getByTestId("pub-total")).toHaveText("1 of 9,000");
   await expect(page.getByTestId("pub-partial")).toContainText("not ranked or totalled");
-  await expect(page.getByTestId("pub-hospitals")).toHaveCount(0);
+  await expect(page.getByTestId("pub-orgs-total")).toHaveCount(0);
   await expect(page.getByTestId("pub-filters")).toContainText("apply to the registries, not to papers");
   await page.goto("/sites?condition=breast+cancer&countries=Germany&view=publications");
   await expect(page.getByTestId("pub-orgs-failed")).toContainText("OpenAlex answered 503.");

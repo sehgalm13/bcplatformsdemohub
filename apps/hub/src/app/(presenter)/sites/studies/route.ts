@@ -20,12 +20,14 @@ export async function GET(req: Request) {
     const q = parseSiteQuery(sp);
     if (!q) return Response.json({ error: "A condition is required" }, { status: 400 });
     const { fetched, result, recentFrom } = await runSiteStudies(q);
-    const site = sp.site?.[0];
+    // An organisation of the publications view can have several rows here: each of its studies is listed once.
+    const wanted = new Set(sp.site ?? []);
     const sponsor = sp.sponsor?.[0];
-    if (site) {
-      const s = result.sites.find((x) => x.key === site);
-      if (!s) return Response.json({ error: "This institution is no longer in the result of the search. Run the search again." }, { status: 404 });
-      return Response.json({ studies: await withCtisChecked(siteStudyList(s, which, recentFrom)) }, { headers: { "Cache-Control": "private, no-store" } });
+    if (wanted.size) {
+      const rows = result.sites.filter((x) => wanted.has(x.key));
+      if (!rows.length) return Response.json({ error: "This institution is no longer in the result of the search. Run the search again." }, { status: 404 });
+      const list = new Map(rows.flatMap((s) => siteStudyList(s, which, recentFrom)).map((x) => [x.key, x]));
+      return Response.json({ studies: await withCtisChecked([...list.values()]) }, { headers: { "Cache-Control": "private, no-store" } });
     }
     if (sponsor) {
       const rows = studyRows(fetched.studies, q.countries);

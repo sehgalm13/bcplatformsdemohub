@@ -123,11 +123,16 @@ test("organisation rows: only the chosen countries; ranked only when every paper
   assert.equal(orgRows(papers, orgs, [], true).length, 3);
   assert.equal(orgKind("healthcare"), "hospital");
   assert.equal(orgKind("facility"), "other");
-  // A trial site only through the same ROR identifier.
-  const shown = withTrialSites(ranked, [{ key: "k", name: "Uni", ror: { id: "https://ror.org/0example01" }, studies: [1, 2] }, { key: "z", name: "Abteiklinik Musterburg", studies: [1] }]);
+  // A trial site through the same ROR identifier, or exactly the same name in the same city.
+  const site = (o: object) => ({ key: "k", name: "Uni", city: "Beispielstadt", country: "Germany", studies: [{ key: "a" }], ...o });
+  const shown = withTrialSites(ranked, [site({ ror: { id: "https://ror.org/0example01" }, studies: [{ key: "a" }, { key: "b" }] }), site({ key: "z", name: "Abteiklinik Musterburg", city: "Anderswo" })]);
   assert.deepEqual(shown.map((r) => r.site?.studies ?? null), [2, null]);
+  // Two rows of one name (without a ROR identifier): its studies count once.
+  const twice = withTrialSites(ranked, [site({ key: "y", name: "Abteiklinik Musterburg gGmbH", city: "Musterburg" }), site({ key: "z", name: "ABTEIKLINIK MUSTERBURG", city: "Musterburg", studies: [{ key: "a" }, { key: "b" }] })]);
+  assert.deepEqual([twice[1].site?.keys, twice[1].site?.studies], [["y", "z"], 2]);
+  assert.equal(withTrialSites(ranked, [site({ name: "Abteiklinik Musterburg", city: "Musterburg", country: "Austria" })])[1].site, null);
   // A part of a hospital: not found itself, its parent is.
-  const child = withTrialSites([{ ...ranked[1], parentRors: ["https://ror.org/0example01"] }], [{ key: "k", name: "Uni", ror: { id: "https://ror.org/0example01" }, studies: [1] }]);
+  const child = withTrialSites([{ ...ranked[1], parentRors: ["https://ror.org/0example01"] }], [site({ ror: { id: "https://ror.org/0example01" } })]);
   assert.deepEqual([child[0].site, child[0].parentSite?.name], [null, "Uni"]);
   assert.equal(kindOf("healthcare", ["IKK Beispiel"]), "other");
   assert.equal(kindOf("healthcare", ["BKK Klinik Beispielstadt"]), "hospital");

@@ -5,16 +5,16 @@ import { InfoTip, NoResults } from "@/components/sites/SourceNote";
 import { StudyCount } from "@/components/sites/StudyCount";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { siteMarks, onLists, type PartnerIndex } from "@/lib/partner-match-model";
-import { chosenNames, countryName, isChoice, isTrial, ORG_KINDS, PAPER_CHOICES, PAPER_TYPES, PAPERS_READ, paperUrl, PUBLICATION_YEARS, trialsOfPapers, trialUrl, unconfirmed, withTrialSites, type OrgKind, type OrgShown, type Paper, type PaperChoice, type PaperTrial } from "@/lib/publications-model";
+import { chosenNames, countryName, isChoice, isTrial, PAPER_CHOICES, PAPER_TYPES, PAPERS_READ, paperUrl, PUBLICATION_YEARS, trialsOfPapers, trialUrl, unconfirmed, withTrialSites, type OrgShown, type TrialSite, type Paper, type PaperChoice, type PaperTrial } from "@/lib/publications-model";
 import { PUBMED_LINK_MAX } from "@/lib/pubmed-model";
 import { publicationSources, PublicationsError, runPublications, type Publications } from "@/lib/publications";
 import type { RegStudy, Site, SiteQuery } from "@/lib/site-intel-model";
 
 type Params = Record<string, string | string[] | undefined>;
 const nf = (n: number) => n.toLocaleString("en-GB");
-const HOSPITALS_SHOWN = 25;
+const ORGS_SHOWN = 25;
 const PAPERS_SHOWN = 25;
-/** Rows sent with the page: hospitals, and papers; the CSV has all. */
+/** Rows sent with the page: organisations, and papers; the CSV has all. */
 const ROWS_TOP = 300;
 const PAPERS_TOP = 100;
 /** Trial numbers shown per paper (pooled analyses name dozens). */
@@ -25,7 +25,7 @@ export function PublicationsLoading() {
   return (
     <section className="card si-loading" role="status" data-testid="pub-loading">
       <strong>Reading the publications…</strong>
-      <span className="small muted">PubMed for the papers, OpenAlex for the hospitals. A common condition can take a few minutes the first time.</span>
+      <span className="small muted">PubMed for the papers, OpenAlex for the organisations. A common condition can take a few minutes the first time.</span>
       <div className="bar" style={{ width: "70%" }} />
       <div className="bar" style={{ width: "90%" }} />
     </section>
@@ -34,7 +34,7 @@ export function PublicationsLoading() {
 
 /**
  * The publications of a registry search: study papers of every design in PubMed that name the condition, each with its
- * study type, and the hospitals their authors work at. "Trial site" (a registry lists it) and "author's hospital" (someone there co-wrote a paper) are different facts
+ * study type, and the organisations their authors work at. "Trial site" (a registry lists it) and "author's organisation" (someone there co-wrote a paper) are different facts
  * and never added together. Read only when this view is opened.
  */
 export async function PublicationsView({ q, sp, studies, sites, partnerIdx, query }: { q: SiteQuery; sp: Params; studies: RegStudy[]; sites: Site[]; partnerIdx: PartnerIndex | null; query: string }) {
@@ -49,7 +49,6 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
       </p>
     );
   }
-  const kind: OrgKind = typeof sp.kind === "string" && sp.kind in ORG_KINDS ? (sp.kind as OrgKind) : "hospital";
   const all = withTrialSites(p.rows, sites);
   const marks = new Map(all.map((r) => [r.ror || r.name, siteMarks(partnerIdx, { name: r.name, city: r.city, country: countryName(r.cc) })]));
   // One study type chosen: only its papers count in the tables, and the ranking follows it.
@@ -57,9 +56,8 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
   const paperOf = new Map(p.papers.map((x) => [x.pmid, x]));
   const count = (r: OrgShown, test: (x: Paper) => boolean) => r.confirmed.filter((x) => test(paperOf.get(x)!)).length;
   const chosen = (r: OrgShown) => (choice ? count(r, (x) => isChoice(x, choice)) : r.confirmed.length);
-  const hospitals = all.filter((r) => r.kind === "hospital" && r.confirmed.length > 0);
-  const sure = all.filter((r) => chosen(r) > 0);
-  const rows = sure.filter((r) => r.kind === kind);
+  const confirmed = all.filter((r) => r.confirmed.length > 0);
+  const rows = all.filter((r) => chosen(r) > 0);
   if (choice && p.complete) rows.sort((a, b) => chosen(b) - chosen(a) || b.confirmed.length - a.confirmed.length);
   // The numbers of a row beside all its papers: the type chosen, and the two broad kinds.
   const columns: { which: PaperChoice | "trials"; label: string; n: (r: OrgShown) => number }[] = [
@@ -67,22 +65,20 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
     { which: "trials", label: "Clinical trials", n: (r) => count(r, isTrial) },
     { which: "observational", label: "Observational", n: (r) => count(r, (x) => isChoice(x, "observational")) },
   ];
-  const open = all.filter((r) => r.kind === kind && !r.confirmed.length);
+  const open = all.filter((r) => !r.confirmed.length);
   const trials = trialsOfPapers(studies, p.papers);
   // Papers about trials this search found come first.
   const shown = choice ? p.papers.filter((x) => isChoice(x, choice)) : p.papers;
   const here = new Set(shown.filter((x) => trials.get(x.pmid)?.some((t) => t.here)).map((x) => x.pmid));
   const listed = [...shown.filter((x) => here.has(x.pmid)), ...shown.filter((x) => !here.has(x.pmid))];
-  const href = (k: OrgKind, c: PaperChoice | null) => {
+  const href = (c: PaperChoice | null) => {
     const u = new URLSearchParams(query);
     u.delete("kind");
     u.delete("ptype");
-    if (k !== "hospital") u.set("kind", k);
     if (c) u.set("ptype", c);
     return `/sites?${u}`;
   };
   const papersSrc = (r: { ror: string }, which: "confirmed" | "open" | "trials" | PaperChoice) => `/sites/publications?${query}&org=${encodeURIComponent(r.ror)}&which=${which}`;
-  const what = kind === "hospital" ? "hospitals" : ORG_KINDS[kind].toLowerCase();
   return (
     <>
       <section className="card" aria-labelledby="pub-h" data-testid="pub-summary">
@@ -110,21 +106,21 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
             {p.complete && !p.orgsFailed && (
               <>
                 <div>
-                  <dt data-testid="pub-hospitals">{nf(hospitals.length)}</dt>
+                  <dt data-testid="pub-orgs-total">{nf(confirmed.length)}</dt>
                   <dd>
-                    hospitals and clinics whose staff co-wrote them
+                    organisations whose staff co-wrote them
                     <span className="muted si-kpi-sub">
-                      in {nf(new Set(hospitals.map((r) => r.cc)).size)} {new Set(hospitals.map((r) => r.cc)).size === 1 ? "country" : "countries"}
+                      in {nf(new Set(confirmed.map((r) => r.cc)).size)} {new Set(confirmed.map((r) => r.cc)).size === 1 ? "country" : "countries"}
                     </span>
                   </dd>
                 </div>
                 <div>
-                  <dt data-testid="pub-also">{nf(hospitals.filter((r) => r.site).length)}</dt>
+                  <dt data-testid="pub-also">{nf(confirmed.filter((r) => r.site).length)}</dt>
                   <dd>of them also found as trial sites</dd>
                 </div>
                 {partnerIdx && (
                   <div>
-                    <dt data-testid="pub-partners">{nf(hospitals.filter((r) => onLists(marks.get(r.ror || r.name)!)).length)}</dt>
+                    <dt data-testid="pub-partners">{nf(confirmed.filter((r) => onLists(marks.get(r.ror || r.name)!)).length)}</dt>
                     <dd>of them on our partner lists</dd>
                   </div>
                 )}
@@ -134,7 +130,7 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
         )}
         {!p.complete && (
           <p className="issue-warning small" data-testid="pub-partial">
-            PubMed has {nf(p.total)} papers and only {nf(p.papers.length)} were read, so the hospitals below are examples, listed by country and name, not ranked or totalled. Choose fewer
+            PubMed has {nf(p.total)} papers and only {nf(p.papers.length)} were read, so the organisations below are examples, listed by country and name, not ranked or totalled. Choose fewer
             countries or add other terms for a complete list.
           </p>
         )}
@@ -153,7 +149,7 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
         {p.papers.length > 0 && (
           <nav className="si-views si-wrap no-print" aria-label="Study type" data-testid="pub-types">
             {([null, ...Object.keys(PAPER_CHOICES)] as (PaperChoice | null)[]).map((c) => (
-              <Link key={c ?? "all"} href={href(kind, c)} aria-current={c === choice ? "page" : undefined} prefetch={false} scroll={false}>
+              <Link key={c ?? "all"} href={href(c)} aria-current={c === choice ? "page" : undefined} prefetch={false} scroll={false}>
                 {c ? PAPER_CHOICES[c] : "All studies"} {c && <span className="muted">({nf(p.papers.filter((x) => isChoice(x, c)).length)})</span>}
               </Link>
             ))}
@@ -170,30 +166,23 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
 
       {p.orgsFailed && (
         <p className="card issue-warning small" role="status" data-testid="pub-orgs-failed">
-          The hospitals of the authors could not be read: {p.orgsFailed.replace(/\.?$/, ".")} The papers are below.
+          The organisations of the authors could not be read: {p.orgsFailed.replace(/\.?$/, ".")} The papers are below.
         </p>
       )}
 
       {p.papers.length > 0 && !p.orgsFailed && (
         <section className="card" aria-labelledby="pub-org-h" data-testid="pub-orgs">
           <div className="chart-head">
-            <h2 id="pub-org-h">{kind === "hospital" ? "Hospitals" : ORG_KINDS[kind]} in these papers{choice && `: ${PAPER_CHOICES[choice]}`}</h2>
+            <h2 id="pub-org-h">Organisations in these papers{choice && `: ${PAPER_CHOICES[choice]}`}</h2>
           </div>
           <p className="chart-sub">Someone there co-wrote the paper. That does not show that patients were recruited there.</p>
-          <nav className="si-views si-wrap no-print" aria-label="Kind of organisation" data-testid="pub-kinds">
-            {(Object.keys(ORG_KINDS) as OrgKind[]).map((k) => (
-              <Link key={k} href={href(k, choice)} aria-current={k === kind ? "page" : undefined} prefetch={false} scroll={false}>
-                {ORG_KINDS[k]} <span className="muted">({nf(sure.filter((r) => r.kind === k).length)})</span>
-              </Link>
-            ))}
-          </nav>
           {rows.length > 0 ? (
-            <MoreRows total={Math.min(rows.length, ROWS_TOP)} shown={HOSPITALS_SHOWN} what={what}>
+            <MoreRows total={Math.min(rows.length, ROWS_TOP)} shown={ORGS_SHOWN} what="organisations">
               <div className="table-scroll">
                 <table className="si-table" data-testid="pub-org-table">
                   <thead>
                     <tr>
-                      <th scope="col">{kind === "hospital" ? "Author's hospital" : "Author's organisation"}</th>
+                      <th scope="col">Author's organisation</th>
                       <th scope="col">Country</th>
                       <th scope="col">
                         Papers <InfoTip text="Papers with an author whose own address names this organisation. Papers OpenAlex links to it without that are given apart." />
@@ -204,7 +193,7 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
                         </th>
                       ))}
                       <th scope="col">
-                        In the registries <InfoTip text="Whether this search found it as a trial site, matched by its ROR identifier. Part of a trial site: the registries list the organisation it belongs to, not this hospital itself. No match found does not mean that it is not a trial site: the registries may spell it differently." />
+                        In the registries <InfoTip text="Whether this search found it as a trial site, matched by its ROR identifier or by exactly the same name in the same city. Part of a trial site: the registries list the organisation it belongs to, not this one itself. No match found does not mean that it is not a trial site: the registries may spell it differently." />
                       </th>
                       {partnerIdx && <th scope="col">Our partners</th>}
                     </tr>
@@ -213,7 +202,7 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
                     {rows.slice(0, ROWS_TOP).map((r, i) => {
                       const rest = unconfirmed(r).length;
                       return (
-                        <tr key={r.ror || r.name} className={i >= HOSPITALS_SHOWN ? "si-extra" : undefined} data-testid="pub-org-row">
+                        <tr key={r.ror || r.name} className={i >= ORGS_SHOWN ? "si-extra" : undefined} data-testid="pub-org-row">
                           <td className="si-name">
                             {r.ror ? (
                               <a className="si-inst" href={r.ror} target="_blank" rel="noreferrer" title="Open its ROR record">
@@ -325,11 +314,11 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
 }
 
 /** The studies a trial site has in the registry search, opened by their count. */
-function SiteStudies({ s, query }: { s: { key: string; name: string; studies: number }; query: string }) {
+function SiteStudies({ s, query }: { s: TrialSite; query: string }) {
   const word = s.studies === 1 ? "study" : "studies";
   return (
     <span className="small">
-      <StudyCount n={s.studies} heading={`${s.name}: ${nf(s.studies)} ${word}`} src={`/sites/studies?${query}&site=${encodeURIComponent(s.key)}&which=all`} testId="pub-site-studies" /> {word}
+      <StudyCount n={s.studies} heading={`${s.name}: ${nf(s.studies)} ${word}`} src={`/sites/studies?${query}&${s.keys.map((k) => `site=${encodeURIComponent(k)}`).join("&")}&which=all`} testId="pub-site-studies" /> {word}
     </span>
   );
 }
@@ -436,8 +425,8 @@ function About({ p }: { p: Publications }) {
         real-world study is also counted as observational. Where none is stated, the paper says &quot;Design not given&quot;. Later analyses of a trial carry that trial&apos;s type.
       </p>
       <p className="small">
-        <strong>Hospitals:</strong> OpenAlex ties each paper&apos;s authors to organisations. One counts here only when the author&apos;s own address names it; the address text is used for this check and not kept. Author
-        names are never read. OpenAlex gives at most 100 authors per paper, so hospitals of large author groups can be missing, and it files blood services under hospitals and clinics.
+        <strong>Organisations:</strong> OpenAlex ties each paper&apos;s authors to organisations. One counts here only when the author&apos;s own address names it; the address text is used for this check and not kept. Author
+        names are never read. OpenAlex gives at most 100 authors per paper, so organisations of large author groups can be missing. Hospitals, universities, companies and other organisations are listed together.
         {p.withoutOrg > 0 && ` For ${nf(p.withoutOrg)} ${p.withoutOrg === 1 ? "paper" : "papers"} it gives no organisation.`}
       </p>
       <p className="small">
