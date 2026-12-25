@@ -54,6 +54,13 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(rows.filter({ hasText: "Klinikum Neustadt" }).getByTestId("si-ror")).toHaveCount(0);
   const uni = rows.filter({ hasText: "Beispielstadt" });
   await expect(uni.getByTestId("si-count-all")).toHaveText("3");
+  // Interventional studies, not the latest start, stand beside the observational ones and open the studies they count.
+  await expect(uni.getByTestId("si-count-interventional")).toHaveText("1");
+  await expect(uni.locator(".bt-left")).not.toContainText("Latest start");
+  await uni.getByTestId("si-count-interventional").click();
+  await expect(page.locator("[data-testid=si-studypop]:popover-open li")).toHaveCount(1);
+  await expect(page.locator("[data-testid=si-studypop]:popover-open")).toContainText("Fictional adjuvant chemotherapy trial");
+  await page.keyboard.press("Escape");
   // On the right, the papers whose author address names it; the wider OpenAlex count stands beside them.
   await expect(uni.getByTestId("bt-papers-confirmed")).toHaveText("3");
   await expect(uni.getByTestId("bt-papers")).toBeVisible();
@@ -1431,7 +1438,7 @@ test("Studies view: papers of each trial by what ties them to it", async ({ page
   await page.goto(`${SEARCH}&view=studies`);
   // No filter by papers: those are in the Publications view; an old link with it shows every study.
   await expect(page.getByText("With a paper")).toHaveCount(0);
-  await expect(page.getByTestId("si-study-table").locator("thead")).toContainText("Papers mentioned on Studies page");
+  await expect(page.getByTestId("si-study-table").locator("thead")).toContainText("Papers listed on study's own page on ClinicalTrials.gov");
   const row = page.getByTestId("si-study-row").filter({ hasText: "NCT90000001" });
   await expect(row.getByTestId("si-paper-count")).toHaveText("2");
   await row.getByTestId("si-paper-count").click();

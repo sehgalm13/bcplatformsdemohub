@@ -2249,10 +2249,11 @@ export function siteTopicsByGroup(
 // ---------- the studies behind a count ----------
 
 /** Which studies a count stands for: every study, observational ones, those recruiting there, those started recently. */
-export type StudyWhich = "all" | "observational" | "recruiting" | "recent";
+export type StudyWhich = "all" | "observational" | "interventional" | "recruiting" | "recent";
 export const STUDY_WHICH: Record<StudyWhich, string> = {
   all: "studies",
   observational: "observational studies",
+  interventional: "interventional studies",
   recruiting: "studies recruiting now",
   recent: "studies started recently",
 };
@@ -2278,12 +2279,12 @@ const typeWords = (st: { type: string; patientRegistry?: boolean }) =>
 
 /**
  * The studies an institution's count stands for, in the table's order (latest start first): exactly the studies the
- * Studies, Observational, Recruiting now and Recent columns count, so the list always has as many as the number shows.
+ * Studies, Observational, Interventional, Recruiting now and Recent columns count, so the list always has as many as the number shows.
  */
 export function siteStudyList(s: Site, which: StudyWhich, recentFrom: number): StudyListItem[] {
   return s.studies
     .filter((st) =>
-      which === "observational" ? st.type === "OBSERVATIONAL" : which === "recruiting" ? st.recruitingHere : which === "recent" ? !!st.start && Number(st.start.slice(0, 4)) >= recentFrom : true,
+      which === "observational" || which === "interventional" ? st.type === which.toUpperCase() : which === "recruiting" ? st.recruitingHere : which === "recent" ? !!st.start && Number(st.start.slice(0, 4)) >= recentFrom : true,
     )
     .map((st) => ({
       key: st.key,
@@ -2302,7 +2303,7 @@ export function sponsorStudyList(rows: StudyRow[], sponsor: SponsorRow, which: S
   const keys = new Set(sponsor.studyKeys);
   return rows
     .filter((r) => keys.has(r.key))
-    .filter((r) => (which === "observational" ? r.type === "OBSERVATIONAL" : which === "recruiting" ? r.recruitingSites > 0 : true))
+    .filter((r) => (which === "observational" || which === "interventional" ? r.type === which.toUpperCase() : which === "recruiting" ? r.recruitingSites > 0 : true))
     .map((r) => ({
       key: r.key,
       links: r.links,

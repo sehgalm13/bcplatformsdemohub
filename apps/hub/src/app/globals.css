@@ -3373,6 +3373,7 @@ dl.sx-facts { display: grid; grid-template-columns: 1fr auto; gap: 5px 16px; mar
 .sx-form .si-actions p { margin: 0; line-height: 1.5; }
 
 .si-atlas .si-table th.si-papers-col { min-width: 130px; white-space: normal; }
+@media (min-width: 1200px) { .si-atlas .si-table th.si-papers-col { min-width: 205px; } }
 
 /* ---- The table: trials on the left, papers on the right ---- */
 .bt-head h2 { margin: 0 0 6px; font-size: 1.45rem; letter-spacing: -0.02em; }

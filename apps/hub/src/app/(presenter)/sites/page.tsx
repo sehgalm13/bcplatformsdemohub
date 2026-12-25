@@ -46,6 +46,7 @@ import {
   SiteQueryError,
   studyRefLinks,
   STUDY_WHICH,
+  type StudyWhich,
   SORTS,
   sortSites,
   STATUS_SETS,
@@ -901,7 +902,7 @@ async function Results({
                     s.wikidata?.beds ? `${nf(s.wikidata.beds.n)} beds (${s.wikidata.beds.year ?? "year not given"})` : "",
                   ].filter(Boolean);
                   const all = s.studies.length;
-                  const count = (w: "all" | "observational" | "recruiting" | "recent", n: number) => (
+                  const count = (w: StudyWhich, n: number) => (
                     <StudyCount
                       n={n}
                       heading={`${s.name}: ${nf(n)} ${n === 1 ? STUDY_WHICH[w].replace("studies", "study") : STUDY_WHICH[w]}`}
@@ -933,12 +934,12 @@ async function Results({
                           <dd>{count("observational", s.observational)}</dd>
                         </div>
                         <div>
-                          <dt>Recent</dt>
-                          <dd>{count("recent", s.recentStarts)}</dd>
+                          <dt>Interventional</dt>
+                          <dd>{count("interventional", s.interventional)}</dd>
                         </div>
                         <div>
-                          <dt>Latest start</dt>
-                          <dd className="si-nowrap">{s.latestStart.slice(0, 7) || "–"}</dd>
+                          <dt>Recent</dt>
+                          <dd>{count("recent", s.recentStarts)}</dd>
                         </div>
                       </dl>
                     </td>
@@ -1268,7 +1269,7 @@ function StudyTable({ rows }: { rows: StudyRow[] }) {
               <th scope="col">Status</th>
               <th scope="col">Start</th>
               <th scope="col" className="si-papers-col">
-                Papers mentioned on Studies page <InfoTip text="The study's own page on ClinicalTrials.gov: papers that give its number, and those the sponsor entered as results. They can also describe only its design. The other registries do not give papers (–)." />
+                Papers listed on study&apos;s own page on ClinicalTrials.gov <InfoTip text="Papers that give the study's number, and those the sponsor entered as results. They can also describe only its design. The other registries do not give papers (–)." />
               </th>
               <th scope="col">Sites here</th>
               <th scope="col">Lead sponsor</th>

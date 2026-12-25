@@ -845,6 +845,8 @@ test("the studies behind each count are exactly the studies it counts", () => {
   const uni = r.sites.find((s) => s.city === "Musterstadt")!;
   assert.equal(siteStudyList(uni, "all", 2021).length, uni.studies.length);
   assert.deepEqual(siteStudyList(uni, "observational", 2021).map((x) => x.key), ["NCT00000001"]);
+  assert.equal(siteStudyList(uni, "interventional", 2021).length, uni.interventional);
+  assert.ok(siteStudyList(uni, "interventional", 2021).every((x) => x.type.startsWith("interventional")));
   assert.equal(siteStudyList(uni, "recruiting", 2021).length, uni.recruitingHere);
   assert.equal(siteStudyList(uni, "recent", 2021).length, uni.recentStarts);
   const first = siteStudyList(uni, "all", 2021)[0];
