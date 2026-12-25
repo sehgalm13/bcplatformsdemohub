@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Suspense, type ReactNode } from "react";
+import { Suspense, ViewTransition, type ReactNode } from "react";
 import { STUDY_CAP } from "@/lib/ctgov";
 import { CTIS_CAP } from "@/lib/ctis";
 import { ISRCTN_CAP } from "@/lib/isrctn";
@@ -56,6 +56,7 @@ import {
   type SiteSort,
 } from "@/lib/site-intel-model";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
+import { ViewTabs } from "@/components/sites/ViewTabs";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { isTicked, tickNote } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
@@ -70,6 +71,8 @@ import { chosenNames, DATABASES, papersBySite, PUBLICATION_YEARS, withTrialSites
 import { PublicationsError, runPublications, type Publications } from "@/lib/publications";
 
 export const dynamic = "force-dynamic";
+/** Seconds the browser keeps a view it has shown, so going back to it is immediate. A new search, "Read again now" and every saved change load afresh. */
+export const unstable_dynamicStaleTime = 300;
 
 const inWords = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}`);
 const DATABASE_NAMES = Object.values(DATABASES);
@@ -314,6 +317,10 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   );
 }
 
+/** How one view gives way to the next (styles: "Moving between the views" in globals.css). */
+const PAGE_MOVE = { enter: "sx-page", exit: "sx-page", default: "none" } as const;
+const BODY_MOVE = { "sx-forward": "sx-body-forward", "sx-back": "sx-body-back", default: "sx-body" };
+
 /** The address without one of its parts. */
 const without = (query: string, name: string) => {
   const p = new URLSearchParams(query);
@@ -424,21 +431,20 @@ async function Results({
     </SearchBox>
   );
   const views = (
-      <nav className="sx-views no-print" aria-label="Views" data-testid="si-views">
-        {(
-          [
-            ["map", "Map"],
-            ["table", "Table"],
-            ["studies", "Studies"],
-            ["publications", "Publications"],
-            ["sponsors", "Sponsors"],
-          ] as const
-        ).map(([v, label]) => (
-          <Link key={v} href={href({ view: v === "map" ? undefined : v })} aria-current={view === v ? "page" : undefined} prefetch={false}>
-            {label}
-          </Link>
-        ))}
-      </nav>
+      <ViewTransition name="sx-tabs" share="sx-tabs" default="none">
+        <ViewTabs
+          current={view}
+          tabs={(
+            [
+              ["map", "Map"],
+              ["table", "Table"],
+              ["studies", "Studies"],
+              ["publications", "Publications"],
+              ["sponsors", "Sponsors"],
+            ] as const
+          ).map(([id, label]) => ({ id, label, href: href({ view: id === "map" ? undefined : id }) }))}
+        />
+      </ViewTransition>
   );
   const numbers = (
     <>
@@ -507,9 +513,10 @@ async function Results({
               )
             </a>
           )}
-          <Link className="btn secondary" href={href({ refresh: "1" })} prefetch={false} title="Results are kept for 12 hours; this reads the registries again.">
+          {/* A plain link: the whole page is loaded anew, so no view the browser kept shows the earlier results. */}
+          <a className="btn secondary" href={`${href({})}&refresh=1`} title="Results are kept for 12 hours; this reads the registries again." data-testid="si-refresh">
             Read again now
-          </Link>
+          </a>
         </div>
     </>
   );
@@ -760,6 +767,7 @@ async function Results({
     const m = atlasItems(sites, MAP_TOP, (s) => strongestMark(marks.get(s.key) ?? []));
     const inMap = sites.slice(0, MAP_TOP);
     return (
+      <ViewTransition key={view} {...PAGE_MOVE}>
       <SiShell
         sp={sp}
         mode="registries"
@@ -813,11 +821,14 @@ async function Results({
         </div>
         {below}
       </SiShell>
+      </ViewTransition>
     );
   }
 
   return (
+    <ViewTransition key={view} {...PAGE_MOVE}>
     <SiShell sp={sp} mode="registries">
+      <ViewTransition name="sx-card" share={{ "sx-map": "sx-card-grow", default: "sx-card" }} default="none">
       <section className="sx-panel sx-dochead" data-testid="si-summary" aria-labelledby="si-sum-h">
         <h1 id="si-sum-h">
           <span data-testid="si-sites">{nf(r.sites.length)}</span> {r.sites.length === 1 ? "named institution" : "named institutions"} in {where} {r.sites.length === 1 ? "has" : "have"} studied {q.condition}
@@ -832,7 +843,10 @@ async function Results({
         </div>
         {views}
       </section>
+      </ViewTransition>
 
+      <ViewTransition name="sx-body" share={BODY_MOVE} default="none">
+      <div className="sx-body">
       {view === "table" && (
       <section className="card bt-card" aria-labelledby="si-sites-h">
         <div className="bt-head">
@@ -1076,9 +1090,12 @@ async function Results({
         </Suspense>
       )}
       {view === "sponsors" && <SponsorTable rows={sponsorList} query={query} />}
+      </div>
+      </ViewTransition>
 
       {below}
     </SiShell>
+    </ViewTransition>
   );
 }
 

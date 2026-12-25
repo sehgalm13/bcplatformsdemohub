@@ -1321,6 +1321,53 @@ test("the map workspace: list, map and chosen institution belong together; detai
   }
 });
 
+test("moving between the views: one movement both ways, the chosen institution remembered, Read again now", async ({ page }) => {
+  await signIn(page);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    const w = window as unknown as { moves: string[][] };
+    w.moves = [];
+    const real = document.startViewTransition?.bind(document);
+    if (real) document.startViewTransition = ((a: { types?: string[] }) => (w.moves.push([...(a?.types ?? [])]), real(a as never))) as never;
+  });
+  await page.goto(SEARCH);
+  const tabs = page.getByTestId("si-views");
+  const go = async (name: string, shows: string) => {
+    await tabs.getByRole("link", { name, exact: true }).click();
+    await expect(page.getByTestId(shows).first()).toBeVisible();
+    await expect(tabs.locator('[aria-current="page"]')).toHaveText(name);
+    await expect(page.locator("[data-switching]")).toHaveCount(0);
+  };
+  await expect(page.getByTestId("sx-papers-confirmed")).toBeVisible();
+  await page.getByTestId("sx-row").filter({ hasText: "Hopital Exemple" }).click();
+  await go("Table", "si-row");
+  await go("Studies", "si-study-row");
+  await go("Publications", "pub-paper-row");
+  await go("Sponsors", "si-sponsor-row");
+  const moves = await page.evaluate(() => (window as unknown as { moves: string[][] }).moves);
+  expect(moves).toContainEqual(["sx-forward", "sx-map"]);
+  expect(moves).toContainEqual(["sx-forward"]);
+  // Back through them. (In production the browser keeps every view and asks for nothing; the development server used here does not.)
+  await go("Publications", "pub-paper-row");
+  await go("Table", "si-row");
+  await go("Map", "si-atlas");
+  expect(await page.evaluate(() => (window as unknown as { moves: string[][] }).moves)).toContainEqual(["sx-back", "sx-map"]);
+  // The map opens as it was left.
+  await expect(page.getByTestId("sm-card").getByRole("heading", { level: 2 })).toHaveText("Hopital Exemple");
+  await expect(page.locator(".pm-loading")).toHaveCount(0);
+  // The browser's own Back works too.
+  await page.goBack();
+  await expect(page.getByTestId("si-row").first()).toBeVisible();
+  // "Read again now" does ask the registries again, with a whole new page.
+  await expect(page.getByTestId("si-refresh")).toHaveAttribute("href", /&refresh=1$/);
+  await page.getByTestId("si-refresh").click();
+  await page.waitForURL(/refresh=1/);
+  await expect(page.getByTestId("si-row").first()).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "Studies", exact: true })).not.toHaveAttribute("href", /refresh/);
+  expect(errors).toEqual([]);
+});
+
 test("the table ordered by papers co-written; its CSV has the same numbers", async ({ page }) => {
   await signIn(page);
   await page.goto(`${TABLE}&sort=cowrote`);

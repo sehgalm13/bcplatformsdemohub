@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, ViewTransition, type ReactNode } from "react";
 import type { Dossier, DossierPapers } from "@/app/(presenter)/sites/dossier/route";
 import { addToShortlist } from "@/app/(presenter)/sites/shortlists/actions";
 import { PartnerBadges } from "@/components/partners/PartnerBadges";
@@ -19,6 +19,9 @@ export interface AtlasLists {
   id: string;
   name: string;
 }
+
+/** The institution chosen when the map was last left, so coming back from another view finds it again. Set in the browser only. */
+let left: { query: string; picked: string } | null = null;
 
 /**
  * The results of a search as a workspace that fills the screen: the institutions as a list, all of them on the map, and
@@ -69,7 +72,7 @@ export function SiteAtlas({
 }) {
   const [find, setFind] = useState(initialFind);
   const [group, setGroup] = useState<{ keys: Set<string>; name: string } | null>(null);
-  const [picked, setPicked] = useState<string | null>(items[0]?.key ?? null);
+  const [picked, setPicked] = useState<string | null>(() => (left?.query === query && items.some((x) => x.key === left?.picked) ? left.picked : (items[0]?.key ?? null)));
   const [closed, setClosed] = useState(false);
   const [rows, setRows] = useState(PAGE);
   const wide = useWide();
@@ -98,6 +101,7 @@ export function SiteAtlas({
   const insets: Insets = useMemo(() => (wide ? { l: 440, r: chosen ? 404 : 24, t: 84, b: 168 } : { l: 16, r: 16, t: 16, b: 16 }), [wide, chosen]);
 
   const pick = (key: string) => {
+    left = { query, picked: key };
     setPicked(key);
     setClosed(false);
   };
@@ -130,6 +134,7 @@ export function SiteAtlas({
         />
       </div>
 
+      <ViewTransition name="sx-card" share={{ "sx-map": "sx-card-grow", default: "sx-card" }} default="none">
       <section className="sx-panel sx-left" aria-label="Institutions">
         {head}
         <div className="sx-find">
@@ -209,6 +214,7 @@ export function SiteAtlas({
           )}
         </div>
       </section>
+      </ViewTransition>
 
       <div className="sx-right">
         {modes}
@@ -245,9 +251,13 @@ function useWide() {
 }
 
 type Got<T> = T | { error: string } | null;
+/** The institutions' details already loaded in this window. */
+const answers = new Map<string, unknown>();
+
 function useDetails<T>(src: string): Got<T> {
-  const [got, setGot] = useState<Got<T>>(null);
+  const [got, setGot] = useState<Got<T>>(() => (answers.get(src) as T | undefined) ?? null);
   useEffect(() => {
+    if (answers.has(src)) return;
     const stop = new AbortController();
     let again: ReturnType<typeof setTimeout> | undefined;
     const ask = () =>
@@ -256,7 +266,14 @@ function useDetails<T>(src: string): Got<T> {
           const x = (await res.json()) as T | { pending: true };
           // Still being read: ask again.
           if (typeof x === "object" && x && "pending" in x) again = setTimeout(ask, 1000);
-          else setGot(x as T);
+          else {
+            // Kept while the page is open, so coming back to the map or the institution shows it at once; a failure is asked again.
+            if (res.ok && !(x as { failed?: string }).failed) {
+              answers.set(src, x);
+              if (answers.size > 100) answers.delete(answers.keys().next().value!);
+            }
+            setGot(x as T);
+          }
         })
         .catch(() => !stop.signal.aborted && setGot({ error: "The details could not be loaded. Try again." }));
     ask();

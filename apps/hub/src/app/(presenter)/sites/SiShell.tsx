@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { ViewTransition, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/brand/Icon";
 
 type Params = Record<string, string | string[] | undefined>;
@@ -61,6 +61,7 @@ export function ModeTabs({ mode }: { mode: Mode | null }) {
     { mode: "studies", href: "/sites?mode=studies", icon: "storylines", label: "Published studies" },
   ];
   return (
+    <ViewTransition name="sx-modes" share="sx-modes" default="none">
     <div className="sx-modes">
       <nav aria-label="What to search" data-testid="si-modes">
         {tabs.map((t) => (
@@ -77,6 +78,7 @@ export function ModeTabs({ mode }: { mode: Mode | null }) {
         </Link>
       </nav>
     </div>
+    </ViewTransition>
   );
 }
 

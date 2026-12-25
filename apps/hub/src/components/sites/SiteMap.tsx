@@ -73,6 +73,9 @@ export interface Insets {
   b: number;
 }
 
+/** The countries' outlines, read once per window: coming back to the map draws it at once. */
+let countries: FeatureCollection<Geometry> | null = null;
+
 /**
  * The institutions of a search on a map that fills the screen. Those close together share a bubble with their number;
  * a click on it zooms in, or spreads them out when they share one place, and narrows the list to them. Lenses: colour by
@@ -108,7 +111,7 @@ export function SiteMap({
   const W = useWidth(wrap, 1000, 320);
   const H = useHeight(wrap, 640, 320);
   const { l: IL, r: IR, t: IT, b: IB } = insets;
-  const [world, setWorld] = useState<FeatureCollection<Geometry> | null>(null);
+  const [world, setWorld] = useState(countries);
   const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 });
   // No region chosen (null): every institution, framed where they are; a region button zooms to it.
   const [preset, setPreset] = useState<Preset | null>(null);
@@ -125,11 +128,13 @@ export function SiteMap({
   viewRef.current = view;
 
   useEffect(() => {
+    if (countries) return;
     let live = true;
     import("world-atlas/countries-50m.json").then((m) => {
       const topo = (m.default ?? m) as unknown as Topology<{ countries: GeometryCollection }>;
       const fc = feature(topo, topo.objects.countries) as FeatureCollection<Geometry>;
-      if (live) setWorld({ ...fc, features: fc.features.filter((f) => (f.properties as { name?: string })?.name !== "Antarctica") });
+      countries = { ...fc, features: fc.features.filter((f) => (f.properties as { name?: string })?.name !== "Antarctica") };
+      if (live) setWorld(countries);
     });
     return () => {
       live = false;

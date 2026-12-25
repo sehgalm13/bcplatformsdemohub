@@ -3193,8 +3193,12 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .sx-head p strong { color: var(--bc-color-ink); }
 .sx-views { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--bc-color-brand-50); border-radius: 9px; }
 .sx-views a { flex: 1 1 auto; text-align: center; padding: 7px 8px; border-radius: 7px; font-size: 0.85rem; font-weight: 500; line-height: 1.2; color: var(--bc-color-brand-700); text-decoration: none; }
-.sx-views a:hover { background: var(--bc-color-brand-100); }
-.sx-views a[aria-current="page"] { background: var(--bc-color-paper); color: var(--bc-color-ink); font-weight: 600; box-shadow: var(--bc-shadow-sm); }
+.sx-views { position: relative; }
+.sx-views a { position: relative; transition: color 160ms ease; }
+.sx-views a:hover { background: none; color: var(--bc-color-ink); }
+.sx-views a[aria-current="page"] { color: var(--bc-color-ink); font-weight: 600; }
+.sx-pill { position: absolute; left: 0; top: 0; border-radius: 7px; background: var(--bc-color-paper); box-shadow: var(--bc-shadow-sm); pointer-events: none; }
+.sx-views[data-ready] .sx-pill { transition: transform 280ms var(--sx-ease), width 280ms var(--sx-ease), height 280ms var(--sx-ease); }
 .sx-find { display: flex; gap: 8px; padding: 12px 20px; }
 .sx-find > input { flex: 1; min-width: 0; height: 42px; padding: 0 14px; border: 1px solid var(--bc-color-border); border-radius: 9px; font-size: 0.9rem; }
 .sx-narrow { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 0 20px 10px; color: var(--bc-color-muted); }
@@ -3452,3 +3456,44 @@ dl.sx-facts { display: grid; grid-template-columns: 1fr auto; gap: 5px 16px; mar
 .sx-list .sx-notes p.issue-warning, .sx-list .sx-notes p.issue-error { margin: 0; padding: 6px 10px; font-size: 0.78rem; line-height: 1.4; }
 .sx-list .sx-notes { gap: 6px; }
 @media (max-width: 1360px) and (min-width: 1101px) { .sx-left .sx-views a { padding: 7px 5px; font-size: 0.8rem; } }
+
+/* ---- Moving between the views ---- */
+/* While the next view is fetched the old one steps back; not at all when it is there at once. */
+.si-atlas { --sx-ease: cubic-bezier(0.22, 0.8, 0.24, 1); }
+.si-atlas .sx-stage, .si-atlas .sx-list, .si-atlas .sx-details, .si-atlas .sx-body, .si-atlas .sx-doc > .card { transition: opacity 260ms ease; }
+.si-atlas[data-switching] :is(.sx-stage, .sx-list, .sx-details, .sx-body, .sx-doc > .card) { opacity: 0.5; transition-delay: 90ms; }
+
+::view-transition-group(*) { animation-duration: 340ms; animation-timing-function: cubic-bezier(0.22, 0.8, 0.24, 1); }
+/* What travels stays above the page that arrives under it; the old page stays put, so nothing pales in between. */
+::view-transition-group(.sx-body), ::view-transition-group(.sx-body-forward), ::view-transition-group(.sx-body-back) { z-index: 1; }
+::view-transition-group(.sx-card), ::view-transition-group(.sx-card-grow) { z-index: 2; }
+::view-transition-group(.sx-tabs), ::view-transition-group(.sx-modes) { z-index: 3; }
+::view-transition-old(.sx-page) { animation: 300ms linear both sx-hold; }
+::view-transition-image-pair(.sx-page) { isolation: auto; }
+::view-transition-old(.sx-page), ::view-transition-new(.sx-page) { mix-blend-mode: normal; }
+::view-transition-new(.sx-page) { animation: 300ms ease-out both sx-in; }
+/* The search card: its frame travels and grows, its text changes inside it without being stretched. */
+::view-transition-group(.sx-card-grow) { overflow: clip; border-radius: 14px; background: var(--bc-color-paper); box-shadow: var(--bc-shadow-md); }
+::view-transition-old(.sx-card-grow), ::view-transition-new(.sx-card-grow) { inline-size: auto; block-size: auto; max-inline-size: none; }
+::view-transition-old(.sx-card-grow) { animation: 140ms ease-out both sx-out; }
+::view-transition-new(.sx-card-grow) { animation: 220ms ease-out 80ms both sx-in; }
+::view-transition-old(.sx-tabs), ::view-transition-new(.sx-tabs) { block-size: 100%; }
+/* The content slides the way the tabs run. */
+::view-transition-group(.sx-body), ::view-transition-group(.sx-body-forward), ::view-transition-group(.sx-body-back) { animation-duration: 1ms; }
+::view-transition-old(.sx-body), ::view-transition-old(.sx-body-forward), ::view-transition-old(.sx-body-back) { block-size: auto; }
+::view-transition-new(.sx-body), ::view-transition-new(.sx-body-forward), ::view-transition-new(.sx-body-back) { block-size: auto; }
+::view-transition-old(.sx-body) { animation: 160ms ease-out both sx-out; }
+::view-transition-new(.sx-body) { animation: 260ms ease-out 60ms both sx-in; }
+::view-transition-old(.sx-body-forward) { --sx-by: -28px; animation: 160ms ease-in both sx-out, 160ms ease-in both sx-leave; }
+::view-transition-new(.sx-body-forward) { --sx-by: 28px; animation: 260ms ease-out 80ms both sx-in, 340ms cubic-bezier(0.22, 0.8, 0.24, 1) 60ms both sx-arrive; }
+::view-transition-old(.sx-body-back) { --sx-by: 28px; animation: 160ms ease-in both sx-out, 160ms ease-in both sx-leave; }
+::view-transition-new(.sx-body-back) { --sx-by: -28px; animation: 260ms ease-out 80ms both sx-in, 340ms cubic-bezier(0.22, 0.8, 0.24, 1) 60ms both sx-arrive; }
+@keyframes sx-hold { from, to { opacity: 1; } }
+@keyframes sx-out { to { opacity: 0; } }
+@keyframes sx-in { from { opacity: 0; } }
+@keyframes sx-leave { to { translate: var(--sx-by); } }
+@keyframes sx-arrive { from { translate: var(--sx-by); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .sx-views[data-ready] .sx-pill, .si-atlas :is(.sx-stage, .sx-list, .sx-details, .sx-body, .sx-doc > .card) { transition: none; }
+}
