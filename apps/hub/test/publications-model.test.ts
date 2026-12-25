@@ -6,7 +6,7 @@ import { ncbiRequest } from "../src/lib/pubmed-model.ts";
 import { ALL_COUNTRIES, linkedPapers, trialPapers, type RegStudy, type StudyRow } from "../src/lib/site-intel-model.ts";
 
 const org = (o: Partial<Org>): Org => ({ id: "I1", ror: "https://ror.org/0example01", name: "Beispielstadt University Hospital", names: [], acronyms: [], city: "Beispielstadt", cc: "DE", kind: "hospital", ...o });
-const paper = (o: Partial<Paper>): Paper => ({ pmid: "1", title: "Fictional paper", journal: "Fict J", year: "2025", trials: [], types: ["unclear"], ...o });
+const paper = (o: Partial<Paper>): Paper => ({ id: "1", title: "Fictional paper", journal: "Fict J", year: "2025", trials: [], types: ["unclear"], ...o });
 
 test("names: the typed one, spellings and dictionary names; broader ones start unticked", () => {
   assert.equal(uninvert("Thrombocytopenia, Neonatal Alloimmune"), "Neonatal Alloimmune Thrombocytopenia");
@@ -51,7 +51,7 @@ test("a search with every country but one is sent in the body: NCBI refuses long
 
 test("PubMed records: title, journal, year and trial numbers; never people or abstracts", () => {
   const xml = `<PubmedArticle><PMID Version="1">97</PMID><PubDate><Year>2024</Year></PubDate><ISOAbbreviation>Fict J</ISOAbbreviation><ArticleTitle>A fictional <i>trial</i>.</ArticleTitle><Abstract><AbstractText>Secret; registered as nct01234567 and NCT90000001.</AbstractText></Abstract><AuthorList><Author><LastName>Never</LastName></Author></AuthorList><DataBankList><DataBank><DataBankName>ClinicalTrials.gov</DataBankName><AccessionNumberList><AccessionNumber>NCT90000001,NCT90000002</AccessionNumber></AccessionNumberList></DataBank><DataBank><DataBankName>UMIN-CTR</DataBankName><AccessionNumberList><AccessionNumber>UMIN000000001</AccessionNumber></AccessionNumberList></DataBank><DataBank><DataBankName>GEO</DataBankName><AccessionNumberList><AccessionNumber>GSE1, NCT01111111</AccessionNumber></AccessionNumberList></DataBank></DataBankList><ReferenceList><PMID>5</PMID></ReferenceList></PubmedArticle><PubmedArticle><PMID>98</PMID></PubmedArticle>`;
-  assert.deepEqual(parsePapers(xml), [{ pmid: "97", title: "A fictional trial", journal: "Fict J", year: "2024", trials: ["NCT90000001", "NCT90000002", "UMIN000000001", "NCT01111111", "NCT01234567"], types: ["unclear"] }]);
+  assert.deepEqual(parsePapers(xml), [{ id: "97", title: "A fictional trial", journal: "Fict J", year: "2024", trials: ["NCT90000001", "NCT90000002", "UMIN000000001", "NCT01111111", "NCT01234567"], types: ["unclear"] }]);
 });
 
 test("study types: PubMed's filing, then the title, then the abstract's own design; never guessed", () => {
@@ -132,9 +132,9 @@ test("organisation rows: only the chosen countries; ranked only when every paper
   ]);
   const at = "Beispielstadt University Hospital, Beispielstadt";
   const papers = [
-    { pmid: "1", orgs: [{ id: "I1", addresses: [at] }, { id: "I2", addresses: ["Musterburg, Germany"] }] },
-    { pmid: "2", orgs: [{ id: "I1", addresses: [at] }, { id: "I3", addresses: ["Hôpital Exemple, Lyon"] }] },
-    { pmid: "3", orgs: [{ id: "I1", addresses: ["Beispielstadt, Germany"] }] },
+    { id: "1", orgs: [{ id: "I1", addresses: [at] }, { id: "I2", addresses: ["Musterburg, Germany"] }] },
+    { id: "2", orgs: [{ id: "I1", addresses: [at] }, { id: "I3", addresses: ["Hôpital Exemple, Lyon"] }] },
+    { id: "3", orgs: [{ id: "I1", addresses: ["Beispielstadt, Germany"] }] },
   ];
   const ranked = orgRows(papers, orgs, ["Germany"], true);
   assert.deepEqual(ranked.map((r) => r.name), ["Beispielstadt University Hospital", "Abteiklinik Musterburg"]);
@@ -158,11 +158,11 @@ test("organisation rows: only the chosen countries; ranked only when every paper
   assert.deepEqual([child[0].site, child[0].parentSite?.name], [null, "Uni"]);
   assert.equal(kindOf("healthcare", ["IKK Beispiel"]), "other");
   assert.equal(kindOf("healthcare", ["BKK Klinik Beispielstadt"]), "hospital");
-  const csv = publicationsCsv({ query: "q", sources: ["PubMed"], read: "Read: 2026-12-24", partial: "" }, [paper({ title: "=1+1", types: ["randomised", "phase3"] }), paper({ pmid: "2", types: ["observational", "realworld"] })], new Map([["1", [{ label: "NCT90000001", bySponsor: true }]]]), shown);
+  const csv = publicationsCsv({ query: "q", sources: ["PubMed"], read: "Read: 2026-12-24", partial: "" }, [paper({ title: "=1+1", types: ["randomised", "phase3"] }), paper({ id: "2", types: ["observational", "realworld"] })], new Map([["1", [{ label: "NCT90000001", bySponsor: true }]]]), shown);
   assert.match(csv, /no match found/);
   // Two confirmed papers: a trial and an observational study.
   assert.match(csv, /Beispielstadt University Hospital,.*,2,1,1,1,/);
-  assert.match(csv, /\n2,Observational; Real-world,/);
+  assert.match(csv, /\n2,PubMed,Observational; Real-world,/);
   assert.match(csv, /NCT90000001 \(entered by the sponsor\)/);
   assert.ok(!/(^|,)"?=1\+1/m.test(csv));
 });
@@ -173,9 +173,9 @@ test("papers of a study: naming its number, entered by the sponsor, background",
   assert.equal(linkedPapers({ papers: { named: ["1"], sponsor: ["2"], background: ["3"] } } as StudyRow), 2);
   assert.equal(linkedPapers({} as StudyRow), 0);
   const study = { key: "NCT90000001", nctId: "NCT90000001", papers: p } as RegStudy;
-  const t = trialsOfPapers([study], [paper({ pmid: "1" }), paper({ pmid: "2" }), paper({ pmid: "3" }), paper({ pmid: "4", trials: ["DRKS00000001"] }), paper({ pmid: "2", trials: ["NCT90000001"] })].slice(0, 4));
+  const t = trialsOfPapers([study], [paper({ id: "1" }), paper({ id: "2" }), paper({ id: "3" }), paper({ id: "4", trials: ["DRKS00000001"] }), paper({ id: "2", trials: ["NCT90000001"] })].slice(0, 4));
   assert.deepEqual([...t.values()], [[{ label: "NCT90000001", here: true }], [{ label: "NCT90000001", bySponsor: true, here: true }], [], [{ label: "DRKS00000001" }]]);
   // The paper's own number says more than the sponsor's entry.
-  assert.deepEqual(trialsOfPapers([study], [paper({ pmid: "2", trials: ["NCT90000001"] })]).get("2"), [{ label: "NCT90000001", here: true }]);
+  assert.deepEqual(trialsOfPapers([study], [paper({ id: "2", trials: ["NCT90000001"] })]).get("2"), [{ label: "NCT90000001", here: true }]);
   assert.equal(trialUrl("2023-500000-10-00"), undefined);
 });

@@ -26,14 +26,19 @@ export const epiFile = () => loadSiteEpidemiology(undefined, process.env.SITE_EP
 // ---------- fetching ----------
 
 const cache = shared("epi-fetch.cache", () => new Map<string, { at: number; data: unknown }>());
+/** Europe PMC answers its long questions slowly (up to 36 s for a hundred records, December 2026). */
+const TIMEOUT_EPMC_MS = 70_000;
 /** PubMed and PubMed Central (the published studies mode) share the cache and the failure rules; each fails apart, so the abstracts stay when the full articles cannot be read. */
-export type Asked = EpiSource | "pubmed" | "pmc";
+export type Asked = EpiSource | "pubmed" | "pmc" | "epmc";
 const failed = shared("epi-fetch.failed", () => new Map<Asked, { at: number; message: string; wait: number }>());
 /** After a server error a source is asked again sooner than after a timeout (which would slow every page). */
 const RETRY_SERVER_ERROR_MS = 5 * 60 * 1000;
 /** PubMed counts requests per internet address, which other users of the host share: a refusal passes quickly. */
 const BUSY_WAITS_MS = [1200, 2500, 5000];
 const RETRY_BUSY_MS = 60 * 1000;
+
+/** The connection broke, before or while the answer was read ("fetch failed", "terminated"). */
+const isDropped = (e: unknown) => e instanceof TypeError && e.cause instanceof Error;
 
 export class NotFound extends Error {}
 /** The source refused this one request (too long, badly formed): other requests are still asked. */
@@ -44,14 +49,20 @@ export async function getJson<T>(source: Asked, url: string, accept = "applicati
   if (hit && Date.now() - hit.at < KEEP_MS) return hit.data as T;
   const f = failed.get(source);
   if (f && Date.now() - f.at < f.wait) throw new Error(`${f.message} (not asked again until ${new Date(f.at + f.wait).toISOString().slice(11, 16)} UTC)`);
-  try {
-    const ncbi = source === "pubmed" || source === "pmc";
-    const { address, init } = ncbi ? ncbiRequest(url) : { address: url, init: {} };
-    const ask = () => fetch(address, { ...init, headers: { "user-agent": UA, accept }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  const ncbi = source === "pubmed" || source === "pmc";
+  // Long questions go in the request's body.
+  const { address, init } = ncbi || source === "epmc" ? ncbiRequest(url) : { address: url, init: {} };
+  const ask = () => fetch(address, { ...init, headers: { "user-agent": UA, accept }, signal: AbortSignal.timeout(source === "epmc" ? TIMEOUT_EPMC_MS : TIMEOUT_MS) });
+  const once = async (): Promise<T> => {
     let res = await ask();
     // One more try after a short pause when the source has a passing server error.
     if (res.status >= 500) {
       await new Promise((r) => setTimeout(r, 2500));
+      res = await ask();
+    }
+    // NCBI now and then refuses a good request with 400 (one batch of a worldwide search, December 2026): asked once more.
+    if (ncbi && res.status === 400) {
+      await new Promise((r) => setTimeout(r, 1500));
       res = await ask();
     }
     if (ncbi)
@@ -67,7 +78,15 @@ export async function getJson<T>(source: Asked, url: string, accept = "applicati
       console.warn(`[epi] ${source} answered ${res.status} for ${new URL(url).pathname.slice(0, 120)} (${h}): ${(await res.text().catch(() => "")).slice(0, 160).replace(/\s+/g, " ")}`);
       throw new (res.status === 400 || res.status === 414 ? Refused : Error)(`the source answered ${res.status}`);
     }
-    const data = (await read(res)) as T;
+    return (await read(res)) as T;
+  };
+  try {
+    // A dropped connection (not a slow answer) is tried once more: one of a search's many requests must not cost the whole of it.
+    const data = await once().catch(async (e: unknown) => {
+      if (!isDropped(e)) throw e;
+      await new Promise((r) => setTimeout(r, 1500));
+      return once();
+    });
     if (keep) cache.set(url, { at: Date.now(), data });
     // Keep memory in check: old answers go first.
     if (cache.size > 400) for (const k of [...cache.keys()].slice(0, 100)) cache.delete(k);
@@ -78,7 +97,7 @@ export async function getJson<T>(source: Asked, url: string, accept = "applicati
     const cause = e instanceof Error && e.cause instanceof Error ? ((e.cause as { code?: string }).code ?? e.cause.message) : "";
     const message = e instanceof Error ? (e.name === "TimeoutError" ? "the source did not answer in time" : e.message + (cause ? ` (${cause})` : "")) : String(e);
     if (!/answered/.test(message)) console.warn(`[epi] ${source}: ${message}`);
-    failed.set(source, { at: Date.now(), message, wait: (source === "pubmed" || source === "pmc") && /request limit/.test(message) ? RETRY_BUSY_MS : /answered 5\d\d/.test(message) ? RETRY_SERVER_ERROR_MS : RETRY_SMALL_MS });
+    failed.set(source, { at: Date.now(), message, wait: (ncbi && /request limit/.test(message)) || (isDropped(e) && (ncbi || source === "epmc")) ? RETRY_BUSY_MS : /answered 5\d\d/.test(message) ? RETRY_SERVER_ERROR_MS : RETRY_SMALL_MS });
     throw new Error(message);
   }
 }

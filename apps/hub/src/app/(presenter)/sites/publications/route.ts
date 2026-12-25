@@ -30,13 +30,13 @@ export async function GET(req: Request) {
       if (!row) return Response.json({ error: "This organisation is no longer in the result of the search. Open the view again." }, { status: 404 });
       const which = sp.which?.[0] ?? "confirmed";
       const want = new Set(which === "open" ? unconfirmed(row) : row.confirmed);
-      return answer(p.papers.filter((x) => want.has(x.pmid) && (which === "trials" ? isTrial(x) : which in PAPER_CHOICES ? isChoice(x, which as PaperChoice) : true)).map((x) => paperItem(x)));
+      return answer(p.papers.filter((x) => want.has(x.id) && (which === "trials" ? isTrial(x) : which in PAPER_CHOICES ? isChoice(x, which as PaperChoice) : true)).map((x) => paperItem(x)));
     }
     const asked = PAPER_KINDS.flatMap((kind) => (sp[kind]?.[0] ?? "").split(",").filter((x) => /^\d{1,9}$/.test(x)).map((pmid) => ({ pmid, kind }))).slice(0, 300);
     if (!asked.length) return Response.json({ error: "Name the papers" }, { status: 400 });
-    const found = new Map((await papersById(asked.map((x) => x.pmid))).map((p) => [p.pmid, p]));
+    const found = new Map((await papersById(asked.map((x) => x.pmid))).map((p) => [p.id, p]));
     // A paper PubMed did not return keeps its link, so the list has as many entries as the number shown.
-    return answer(asked.map(({ pmid, kind }) => paperItem(found.get(pmid) ?? { pmid, title: "", journal: "", year: "", trials: [], types: [] }, SAYS[kind])));
+    return answer(asked.map(({ pmid, kind }) => paperItem(found.get(pmid) ?? { id: pmid, title: "", journal: "", year: "", trials: [], types: [] }, SAYS[kind])));
   } catch (e) {
     if (e instanceof SiteQueryError) return Response.json({ error: e.message }, { status: 400 });
     if (e instanceof PublicationsError) return Response.json({ error: `PubMed could not be read: ${e.message}` }, { status: 502 });

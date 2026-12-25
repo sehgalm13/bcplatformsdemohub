@@ -19,29 +19,29 @@ export interface RegistriesFetch {
   ctis?: CtisFetch;
   isrctn?: IsrctnFetch;
   drks?: DrksFetch;
-  /** Why a chosen registry was not searched, or why it failed. */
+  /** Why a registry was not searched, or why it failed. */
   notes: { registry: Registry; kind: "skipped" | "error" | "partial"; message: string }[];
   /** Studies found in more than one registry (matched by a registry number one of them records). */
   inSeveral: number;
   retrievedAt: string;
 }
 
-/** Searches the chosen registries in parallel; one failing does not hide the others' results. */
+/** Searches the four registries in parallel; one failing does not hide the others' results. */
 export async function searchRegistries(q: SiteQuery, opts: { refresh?: boolean } = {}): Promise<RegistriesFetch> {
   const notes: RegistriesFetch["notes"] = [];
-  let useCtis = q.registries.includes("ctis");
-  if (useCtis && q.types.length === 1 && q.types[0] === "OBSERVATIONAL") {
+  let useCtis = true;
+  if (q.types.length === 1 && q.types[0] === "OBSERVATIONAL") {
     useCtis = false;
     notes.push({ registry: "ctis", kind: "skipped", message: "CTIS was not searched: it holds interventional trials of medicines only, and only observational studies were asked for." });
-  } else if (useCtis && q.countries.length && !q.countries.some((c) => EEA.has(c))) {
+  } else if (q.countries.length && !q.countries.some((c) => EEA.has(c))) {
     useCtis = false;
     notes.push({ registry: "ctis", kind: "skipped", message: "CTIS was not searched: it covers trials in the EU and EEA, and none of the selected countries is there." });
   }
   const [ctgov, ctis, isrctn, drks] = await Promise.allSettled([
-    q.registries.includes("ctgov") ? searchStudies(q, opts) : Promise.resolve(undefined),
+    searchStudies(q, opts),
     useCtis ? searchCtis(q, opts) : Promise.resolve(undefined),
-    q.registries.includes("isrctn") ? searchIsrctn(q, opts) : Promise.resolve(undefined),
-    q.registries.includes("drks") ? searchDrks(q, opts) : Promise.resolve(undefined),
+    searchIsrctn(q, opts),
+    searchDrks(q, opts),
   ]);
   const fail = (registry: Registry, r: PromiseRejectedResult) => {
     if (r.reason instanceof DrksLoading) notes.push({ registry, kind: "partial", message: r.reason.message });

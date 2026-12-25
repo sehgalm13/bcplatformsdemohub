@@ -42,11 +42,18 @@ const countCache = shared("openalex.countCache", () => new Map<string, { at: num
 export async function openalexGet<T>(path: string): Promise<T> {
   const key = process.env.OPENALEX_API_KEY;
   let res: Response;
-  try {
-    res = await fetch(`${API}${path}`, {
+  const ask = () =>
+    fetch(`${API}${path}`, {
       headers: { accept: "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
       signal: AbortSignal.timeout(TIMEOUT_MS),
       cache: "no-store",
+    });
+  try {
+    // A dropped connection (not a slow answer) is tried once more.
+    res = await ask().catch(async (e: unknown) => {
+      if (!(e instanceof TypeError)) throw e;
+      await new Promise((r) => setTimeout(r, 1000));
+      return ask();
     });
   } catch {
     throw new OpenAlexError("OpenAlex did not answer.");

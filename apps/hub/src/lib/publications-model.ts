@@ -120,27 +120,26 @@ export function chosenNames(v: string | string[] | undefined): string[] | null {
 // ---------- the search ----------
 
 /** A phrase safe inside PubMed's quotes and field tags. */
-const phrase = (s: string) => s.replace(/["[\](){}*:]/g, " ").replace(/\s+/g, " ").trim();
-const any = (words: string[], field: string) => `(${words.map((w) => `"${phrase(w)}"[${field}]`).join(" OR ")})`;
+export const phrase = (s: string) => s.replace(/["[\](){}*:]/g, " ").replace(/\s+/g, " ").trim();
+export const any = (words: string[], field: string) => `(${words.map((w) => `"${phrase(w)}"[${field}]`).join(" OR ")})`;
 
 /** The trial registries whose numbers PubMed keeps in a paper's record: as PubMed's search takes them, and as its records spell them. */
 const REGISTRY_NAMES = ["ClinicalTrials.gov", "ISRCTN", "DRKS", "EudraCT", "ANZCTR", "ChiCTR", "CTRI", "IRCT", "JapicCTI", "jRCT", "JPRN", "KCT", "CRiS", "NTR", "PACTR", "ReBec", "RPCEC", "SLCTR", "TCTR", "UMIN-CTR", "UMIN CTR", "LBCTR"];
 const TRIAL_REGISTRY = new Set(REGISTRY_NAMES.map((r) => r.toLowerCase()));
 /** Papers that report a study of people, of every design: by PubMed's publication types and subject headings, a trial's number, or the title's or abstract's own words. */
-const STUDY_PAPERS =
-  '("Observational Study"[pt] OR "Clinical Trial"[pt] OR "Clinical Trial Protocol"[pt] OR "Multicenter Study"[pt] OR "Cohort Studies"[mh] OR "Case-Control Studies"[mh] OR "Cross-Sectional Studies"[mh] OR "Registries"[mh] OR ' +
-  REGISTRY_NAMES.map((r) => `"${r.toLowerCase()}"[si]`).join(" OR ") +
-  " OR " +
-  [
-    ...["cohort", "retrospective*", "prospective*", "registry", "registries", "real-world", "real world", "real-life", "randomized", "randomised", "observational", "case series", "cross-sectional", "case-control", "population-based", "nationwide", "single-arm", "open-label", "dose-escalation", "first-in-human", "pilot study"],
-    ...["1", "2", "3", "4", "I", "II", "III", "IV", "1b", "Ib", "2a", "IIa", "2b", "IIb", "3b", "IIIb"].map((n) => `phase ${n}`),
-    ...["NCT0*", "ISRCTN*", "DRKS0*"],
-    // Studies of patients whose record names no design ("Response to vaccination in multiple myeloma"; about one in five of such papers was missed).
-    ...["patients were included", "patients were enrolled", "participants were", "we included", "were enrolled", "consecutive patients", "patients underwent", "patients received", "patients treated", "treated patients", "included patients", "survey", "questionnaire*", "interviews", "genome-wide association", "median follow-up", "overall survival", "a total of", "healthy volunteers", "healthy controls", "children with", "adults with", "medical records"],
-  ]
-    .map((w) => (w.endsWith("*") ? `${w}[tiab]` : `"${w}"[tiab]`))
-    .join(" OR ") +
-  ")";
+const PAPERS_FILED =
+  '"Observational Study"[pt] OR "Clinical Trial"[pt] OR "Clinical Trial Protocol"[pt] OR "Multicenter Study"[pt] OR "Cohort Studies"[mh] OR "Case-Control Studies"[mh] OR "Cross-Sectional Studies"[mh] OR "Registries"[mh] OR ' +
+  REGISTRY_NAMES.map((r) => `"${r.toLowerCase()}"[si]`).join(" OR ");
+/** The same in a paper's own words, title or abstract (a star stands for any ending): what the other databases are asked for. */
+export const STUDY_WORDS = [
+  ...["cohort", "retrospective*", "prospective*", "registry", "registries", "real-world", "real world", "real-life", "randomized", "randomised", "observational", "case series", "cross-sectional", "case-control", "population-based", "nationwide", "single-arm", "open-label", "dose-escalation", "first-in-human", "pilot study"],
+  ...["1", "2", "3", "4", "I", "II", "III", "IV", "1b", "Ib", "2a", "IIa", "2b", "IIb", "3b", "IIIb"].map((n) => `phase ${n}`),
+  ...["NCT0*", "ISRCTN*", "DRKS0*"],
+  // Studies of patients whose record names no design ("Response to vaccination in multiple myeloma"; about one in five of such papers was missed).
+  ...["patients were included", "patients were enrolled", "participants were", "we included", "were enrolled", "consecutive patients", "patients underwent", "patients received", "patients treated", "treated patients", "included patients", "survey", "questionnaire*", "interviews", "genome-wide association", "median follow-up", "overall survival", "a total of", "healthy volunteers", "healthy controls", "children with", "adults with", "medical records"],
+];
+export const wordsClause = STUDY_WORDS.map((w) => (w.endsWith("*") ? `${w}[tiab]` : `"${w}"[tiab]`)).join(" OR ");
+const STUDY_PAPERS = `(${PAPERS_FILED} OR ${wordsClause})`;
 const NOT_STUDIES =
   '(Review[pt] OR "Systematic Review"[pt] OR "Meta-Analysis"[pt] OR Editorial[pt] OR Comment[pt] OR Letter[pt] OR News[pt] OR "Case Reports"[pt] OR Preprint[pt] OR Guideline[pt] OR "Consensus Statement"[pt] ' +
   'OR "meta-analysis"[ti] OR "systematic review"[ti] OR "scoping review"[ti] OR "literature review"[ti] OR "narrative review"[ti] ' +
@@ -154,7 +153,7 @@ const ADDRESS_WORDS: Record<string, string[]> = {
   "United States": ["United States", "USA"],
   "South Korea": ["South Korea", "Republic of Korea", "Korea"],
 };
-const addressWords = (c: string) => ADDRESS_WORDS[c] ?? countryWords(c).slice(0, 1);
+export const addressWords = (c: string) => ADDRESS_WORDS[c] ?? countryWords(c).slice(0, 1);
 
 export interface PublicationQuery {
   /** The names searched, as ticked. */
@@ -165,7 +164,7 @@ export interface PublicationQuery {
   thisYear: number;
 }
 /** "EGFR, real-world OR registry" as PubMed takes it: words together, alternatives by OR. */
-function termsClause(terms: string): string {
+export function termsClause(terms: string): string {
   const alternatives = terms
     .split(/\s+OR\s+/i)
     .map((alt) =>
@@ -196,10 +195,20 @@ export function publicationsTerm(q: PublicationQuery, heading?: string): string 
     .concat(` NOT ${NOT_STUDIES}`, heading ? ` NOT ${named}` : "");
 }
 
+// ---------- the databases ----------
+
+/** The publication databases every search asks. PubMed holds nearly all papers; the other two add what it does not have. */
+export const DATABASES = { pubmed: "PubMed", pmc: "PubMed Central", epmc: "Europe PMC" } as const;
+export type Database = keyof typeof DATABASES;
+export const databaseOf = (id: string): Database => (id.startsWith("PMC") ? "pmc" : id.startsWith("PPR") ? "epmc" : "pubmed");
+export const PAPER_KIND = { preprint: "Preprint, not peer reviewed", abstract: "Conference abstract" } as const;
+export type PaperKind = keyof typeof PAPER_KIND;
+
 // ---------- PubMed's records ----------
 
 export interface Paper {
-  pmid: string;
+  /** Its PubMed number; for a paper PubMed does not have, its number in PubMed Central ("PMC123") or Europe PMC's for a preprint ("PPR123"). */
+  id: string;
   title: string;
   journal: string;
   year: string;
@@ -207,6 +216,10 @@ export interface Paper {
   trials: string[];
   /** What the paper reports (`PAPER_TYPES`), at least one. */
   types: PaperType[];
+  /** Its number in PubMed Central, when the full article is free there. */
+  pmc?: string;
+  /** What it is when it is no full, peer-reviewed article. */
+  kind?: PaperKind;
   /** It names only the opposite of the disease searched: left out. */
   other?: boolean;
 }
@@ -214,6 +227,7 @@ const tag = (xml: string, name: string) => plain(new RegExp(`<${name}(?:\\s[^>]*
 /** Trial numbers as an abstract writes them. */
 const TRIAL_ID = /\b(?:NCT0\d{7}|ISRCTN\d{8}|DRKS\d{8})\b/gi;
 /** The registry numbers of a record: its databank entries (gene and protein databanks left out), then those in the abstract. */
+export const trialIdsIn = (text: string): string[] => [...new Set((text.match(TRIAL_ID) ?? []).map((x) => x.toUpperCase()))];
 function trialNumbers(xml: string): string[] {
   const banks = [...xml.matchAll(/<DataBank>([\s\S]*?)<\/DataBank>/g)]
     .flatMap((b) => {
@@ -284,10 +298,11 @@ export function parsePapers(xml: string, names: string[] = []): Paper[] {
     if (!/^\d+$/.test(pmid) || !title) return [];
     const abstract = plain(/<Abstract>([\s\S]*?)<\/Abstract>/.exec(a)?.[1] ?? "");
     const other = names.length > 0 && naming(names, [title, abstract, ...[...a.matchAll(/<Keyword\b[^>]*>([\s\S]*?)<\/Keyword>/g)].map((m) => plain(m[1]))].join(" | ")) === "other";
+    const pmc = /<ArticleId IdType="pmc">\s*(PMC\d+)/.exec(a)?.[1];
     const date = /<PubDate>([\s\S]*?)<\/PubDate>/.exec(a)?.[1] ?? "";
     return [
       {
-        pmid,
+        id: pmid,
         title,
         journal: tag(a, "ISOAbbreviation") || tag(a, "Title"),
         year: /\b(?:19|20)\d\d\b/.exec(date)?.[0] ?? "",
@@ -298,6 +313,7 @@ export function parsePapers(xml: string, names: string[] = []): Paper[] {
           title,
           abstract,
         ),
+        ...(pmc ? { pmc } : {}),
         ...(other ? { other } : {}),
       },
     ];
@@ -419,17 +435,17 @@ export interface OrgRow extends Omit<Org, "names" | "acronyms" | "id" | "geo"> {
   /** All its names, evened out: a trial site called exactly so in its city is this organisation. */
   nameKeys: string[];
   /** The papers, in the order read. */
-  pmids: string[];
+  ids: string[];
   /** Papers whose address text names the organisation. */
   confirmed: string[];
 }
 
 /** Papers OpenAlex ties to the organisation whose address text does not name it. */
-export const unconfirmed = (r: OrgRow): string[] => r.pmids.filter((p) => !r.confirmed.includes(p));
+export const unconfirmed = (r: OrgRow): string[] => r.ids.filter((p) => !r.confirmed.includes(p));
 
 /** The authors' organisations of one paper with the addresses OpenAlex tied to each: the addresses never leave this step. */
 export interface PaperOrgs {
-  pmid: string;
+  id: string;
   orgs: { id: string; addresses: string[] }[];
 }
 
@@ -441,14 +457,14 @@ export function orgRows(papers: PaperOrgs[], orgs: Map<string, Org>, countries: 
     for (const { id, addresses } of p.orgs) {
       const o = orgs.get(id);
       if (!o || NOT_ORGANISATIONS.has(o.name) || (codes.size > 0 && !codes.has(o.cc))) continue;
-      const row = rows.get(id) ?? { ror: o.ror, name: o.name, city: o.city, cc: o.cc, kind: o.kind, nameKeys: [...new Set([o.name, ...o.names].map(normaliseName).filter((n) => n.length > 3))], ...(o.parent ? { parent: o.parent } : {}), ...(o.parentRors?.length ? { parentRors: o.parentRors } : {}), pmids: [], confirmed: [] };
+      const row = rows.get(id) ?? { ror: o.ror, name: o.name, city: o.city, cc: o.cc, kind: o.kind, nameKeys: [...new Set([o.name, ...o.names].map(normaliseName).filter((n) => n.length > 3))], ...(o.parent ? { parent: o.parent } : {}), ...(o.parentRors?.length ? { parentRors: o.parentRors } : {}), ids: [], confirmed: [] };
       rows.set(id, row);
-      if (row.pmids.includes(p.pmid)) continue;
-      row.pmids.push(p.pmid);
-      if (addresses.some((a) => names(a, o))) row.confirmed.push(p.pmid);
+      if (row.ids.includes(p.id)) continue;
+      row.ids.push(p.id);
+      if (addresses.some((a) => names(a, o))) row.confirmed.push(p.id);
     }
   const byPlace = (a: OrgRow, b: OrgRow) => countryName(a.cc).localeCompare(countryName(b.cc)) || a.name.localeCompare(b.name);
-  return [...rows.values()].sort((a, b) => (complete ? b.confirmed.length - a.confirmed.length || b.pmids.length - a.pmids.length : 0) || byPlace(a, b));
+  return [...rows.values()].sort((a, b) => (complete ? b.confirmed.length - a.confirmed.length || b.ids.length - a.ids.length : 0) || byPlace(a, b));
 }
 
 let NAMES: Map<string, string> | null = null;
@@ -475,8 +491,8 @@ export function trialsOfPapers(studies: RegStudy[], papers: Paper[]): Map<string
   return new Map(
     papers.map((p) => {
       const found = new Map<string, PaperTrial>(p.trials.map((id) => [id, { label: id }]));
-      for (const x of linked.get(p.pmid) ?? []) if (!found.has(x.id) || !x.sponsor) found.set(x.id, x.sponsor ? { label: x.id, bySponsor: true } : { label: x.id });
-      return [p.pmid, [...found.values()].map((t) => (here.has(t.label) ? { ...t, here: true as const } : t))];
+      for (const x of linked.get(p.id) ?? []) if (!found.has(x.id) || !x.sponsor) found.set(x.id, x.sponsor ? { label: x.id, bySponsor: true } : { label: x.id });
+      return [p.id, [...found.values()].map((t) => (here.has(t.label) ? { ...t, here: true as const } : t))];
     }),
   );
 }
@@ -488,19 +504,21 @@ export function trialUrl(id: string): string | undefined {
   return undefined;
 }
 
-export const paperUrl = (pmid: string) => `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`;
-const paperLink = (pmid: string): StudyLink => ({ label: `PubMed ${pmid}`, href: paperUrl(pmid) });
+/** A paper's own page: in PubMed, else in PubMed Central or, for a preprint, in Europe PMC. */
+export const paperUrl = (id: string) =>
+  id.startsWith("PMC") ? `https://pmc.ncbi.nlm.nih.gov/articles/${id}/` : id.startsWith("PPR") ? `https://europepmc.org/article/PPR/${id}` : `https://pubmed.ncbi.nlm.nih.gov/${id}/`;
+const paperLink = (id: string): StudyLink => ({ label: id.startsWith("PMC") ? `PubMed Central ${id}` : id.startsWith("PPR") ? `Europe PMC ${id}` : `PubMed ${id}`, href: paperUrl(id) });
 /** A paper in the list a count opens. */
 export const paperItem = (p: Paper, note = ""): StudyListItem => ({
-  key: p.pmid,
-  links: [paperLink(p.pmid)],
+  key: p.id,
+  links: [paperLink(p.id), ...(p.pmc ? [{ label: "Free full article", href: paperUrl(p.pmc) }] : [])],
   title: p.title,
   type: "",
   phase: "",
   start: "",
   sponsor: "",
   status: "",
-  note: [p.journal, p.year, note].filter(Boolean).join(", "),
+  note: [p.journal, p.year, p.kind ? PAPER_KIND[p.kind] : "", note].filter(Boolean).join(", "),
 });
 
 // ---------- CSV ----------
@@ -549,7 +567,7 @@ export function withTrialSites(rows: OrgRow[], sites: SiteLike[]): OrgShown[] {
 
 export function publicationsCsv(meta: { query: string; sources: string[]; read: string; partial: string }, papers: Paper[], trials: Map<string, PaperTrial[]>, rows: OrgShown[]): string {
   const partners = rows.some((r) => r.partners !== undefined);
-  const by = new Map(papers.map((p) => [p.pmid, p]));
+  const by = new Map(papers.map((p) => [p.id, p]));
   const count = (r: OrgShown, test: (p: Paper) => boolean) => r.confirmed.filter((x) => by.has(x) && test(by.get(x)!)).length;
   const lines: (string | number)[][] = [
     ...meta.sources.map((s) => [`# Source: ${s}`]),
@@ -563,8 +581,8 @@ export function publicationsCsv(meta: { query: string; sources: string[]; read: 
       return [r.name, r.parent ?? "", r.city, countryName(r.cc), r.confirmed.length, count(r, isTrial), count(r, (p) => isChoice(p, "observational")), open.length, r.site?.studies ?? (r.parentSite ? `part of a trial site: ${r.parentSite.name} (${r.parentSite.studies})` : "no match found"), ...(partners ? [r.partners ?? ""] : []), r.ror, r.confirmed.join(" "), open.join(" ")];
     }),
     ["# Papers"],
-    ["PubMed", "Study type", "Title", "Journal", "Year", "Registered studies", "Link"],
-    ...papers.map((p) => [p.pmid, p.types.map((t) => PAPER_TYPES[t]).join("; "), p.title, p.journal, p.year, (trials.get(p.pmid) ?? []).map((t) => t.label + (t.bySponsor ? " (entered by the sponsor)" : "")).join(" ") || "none recorded", paperUrl(p.pmid)]),
+    ["Paper", "Found in", "Study type", "Kind", "Title", "Journal", "Year", "Registered studies", "Link", "Free full article"],
+    ...papers.map((p) => [p.id, DATABASES[databaseOf(p.id)], p.types.map((t) => PAPER_TYPES[t]).join("; "), p.kind ? PAPER_KIND[p.kind] : "", p.title, p.journal, p.year, (trials.get(p.id) ?? []).map((t) => t.label + (t.bySponsor ? " (entered by the sponsor)" : "")).join(" ") || "none recorded", paperUrl(p.id), p.pmc || p.id.startsWith("PMC") ? paperUrl(p.pmc ?? p.id) : ""]),
   ];
   return lines.map((row) => (row.length === 1 ? String(row[0]) : row.map(csvCell).join(","))).join("\n") + "\n";
 }

@@ -90,9 +90,8 @@ test("parseSiteQuery validates input", () => {
   const q = parseSiteQuery({ condition: "lung cancer", countries: "Germany,France", types: "observational", status: "active", since: "2015" })!;
   assert.deepEqual(q.countries, ["Germany", "France"]);
   assert.deepEqual(q.types, ["OBSERVATIONAL"]);
-  assert.deepEqual(q.registries, ["ctgov", "ctis", "isrctn", "drks"]); // none chosen: all
-  assert.deepEqual(parseSiteQuery({ condition: "lung cancer", registries: "ctis" })!.registries, ["ctis"]);
-  assert.throws(() => parseSiteQuery({ condition: "lung cancer", registries: "who" }), SiteQueryError);
+  // Every search runs all registries: a choice in an old link is ignored.
+  assert.deepEqual(parseSiteQuery({ condition: "lung cancer", registries: "drks" }), parseSiteQuery({ condition: "lung cancer" }));
   assert.throws(() => parseSiteQuery({ condition: "lung cancer", countries: "Atlantis" }), SiteQueryError);
   assert.throws(() => parseSiteQuery({ condition: 'x" OR AREA[x]' }), SiteQueryError);
   assert.throws(() => parseSiteQuery({ condition: "lung", since: "1900" }), SiteQueryError);
@@ -252,13 +251,11 @@ test("mergeStudies counts a trial in both registries once and joins its sites", 
   const merged = mergeStudies(studies, ctis);
   assert.equal(merged.length, 4); // three ClinicalTrials.gov studies, one CTIS-only trial
   const both = merged.find((s) => s.key === "NCT00000002")!;
-  assert.deepEqual(both.registries, ["ctgov", "ctis"]);
   assert.equal(both.euCt, "2024-500001-11-00");
   const r = aggregateSites(merged, ["Germany"], 2021);
   const uni = r.sites.find((s) => s.city === "Musterstadt")!;
   // NCT00000002 is listed by both registries at this hospital: still two studies, not three.
   assert.equal(uni.studies.length, 2);
-  assert.deepEqual(uni.registries, ["ctgov", "ctis"]);
   // CTIS says the trial recruits in Germany; ClinicalTrials.gov says this site has completed: the site's own status wins.
   const st = uni.studies.find((x) => x.key === "NCT00000002")!;
   assert.equal(st.scope, "site");
@@ -438,7 +435,6 @@ test("an ISRCTN record with an NCT number joins that study; placeholders stay ap
   const isr = parseIsrctnXml(ISRCTN_XML).map((t) => fromIsrctn(t, today));
   const merged = mergeStudies(studies, [], isr);
   const both = merged.find((s) => s.key === "NCT00000002")!;
-  assert.deepEqual(both.registries, ["ctgov", "isrctn"]);
   assert.equal(both.isrctn, "ISRCTN12345678");
   assert.equal(merged.length, studies.length + 1);
   const r = aggregateSites(merged, ["United Kingdom"], 2021);
@@ -783,7 +779,6 @@ test("registry numbers in ClinicalTrials.gov's secondary ids merge studies acros
     assert.equal(merged.length, 1);
     assert.equal(merged[0].title, "Visible title");
     assert.equal(merged[0].titleHidden, undefined);
-    assert.deepEqual(merged[0].registries, ["ctgov", "drks"]);
     assert.equal(merged[0].sites.length, 2);
   }
   assert.match(studyRows([dr], ["Germany"])[0].title, /^Title not shown/);

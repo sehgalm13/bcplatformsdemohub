@@ -87,8 +87,6 @@ export interface SiteQuery {
   types: ("INTERVENTIONAL" | "OBSERVATIONAL")[];
   status: StatusSet;
   since: number | null;
-  /** Registries to search; both when none is chosen. */
-  registries: Registry[];
   /** Only studies whose title matches this topic (an id from content/sites/topics.yaml). */
   topic: string | null;
 }
@@ -118,12 +116,9 @@ export function parseSiteQuery(q: Record<string, string | string[] | undefined>)
   const sinceRaw = one("since");
   const since = sinceRaw ? Number(sinceRaw) : null;
   if (since !== null && (!Number.isInteger(since) || since < 1990 || since > 2100)) throw new SiteQueryError("Start year must be between 1990 and 2100.");
-  const regs = many("registries");
-  for (const r of regs) if (!(r in REGISTRIES)) throw new SiteQueryError(`Unknown registry: ${r}`);
-  const registries = (regs.length ? REGISTRY_ORDER.filter((r) => regs.includes(r)) : [...REGISTRY_ORDER]) as Registry[];
   const topic = one("topic").trim() || null;
   if (topic && !/^[a-z0-9-]{1,40}$/.test(topic)) throw new SiteQueryError("Unknown topic.");
-  return { condition, terms, countries: [...new Set(countries)], types: [...new Set(typesRaw)] as SiteQuery["types"], status, since, registries, topic };
+  return { condition, terms, countries: [...new Set(countries)], types: [...new Set(typesRaw)] as SiteQuery["types"], status, since, topic };
 }
 
 const quoteArea = (v: string) => `"${v.replace(/"/g, "")}"`;

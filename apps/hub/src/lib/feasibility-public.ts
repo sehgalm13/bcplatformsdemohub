@@ -5,7 +5,7 @@ import { SNAP_INSTITUTIONS, SNAP_STUDIES_PER_SITE, type PublicSnapshot, type Sna
 import { runOverview } from "./rwd-overview";
 import { overviewSummary, sourceDef, type OverviewRecord } from "./rwd-overview-model";
 import { incompleteReads, runSiteSearch, sourceLines } from "./site-intel";
-import { REGISTRIES, REGISTRY_ORDER, openalexWorksUrl, shownTitle, studyLinks, type SiteQuery, type SiteStudy } from "./site-intel-model";
+import { REGISTRIES, openalexWorksUrl, shownTitle, studyLinks, type SiteQuery, type SiteStudy } from "./site-intel-model";
 
 /**
  * Version 1's public search: the trial registries (as Site Intelligence's registry mode) and every
@@ -33,7 +33,7 @@ const toRecord = (r: OverviewRecord): SnapRecord | null =>
 
 export async function runPublicSearch(p: { condition: string; countries: string[]; since: number | null; sinceFrom: string }): Promise<PublicSnapshot> {
   const condition = p.condition.trim();
-  const regQuery: SiteQuery = { condition, terms: "", countries: p.countries, types: [], status: "any", since: p.since, registries: [...REGISTRY_ORDER], topic: null };
+  const regQuery: SiteQuery = { condition, terms: "", countries: p.countries, types: [], status: "any", since: p.since, topic: null };
   const [reg, rwd, claims] = await Promise.all([
     condition.length >= 3 ? runSiteSearch(regQuery).catch((e: unknown) => ({ error: e instanceof Error ? e.message : "The registries could not be searched." })) : Promise.resolve({ error: "No condition: the trial registries need one (3 characters or more)." }),
     runOverview({ condition, countries: p.countries, weak: true, holdersOnly: false }).catch((e: unknown) => ({ error: e instanceof Error ? e.message : "The real-world data sources could not be searched." })),

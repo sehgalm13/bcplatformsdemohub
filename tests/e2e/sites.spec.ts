@@ -19,11 +19,14 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await page.getByRole("button", { name: "Find sites" }).click();
   await page.waitForURL(/condition=lung\+cancer/);
 
-  // Both registries by default: 3 ClinicalTrials.gov studies and 2 CTIS trials, one of them the same study.
+  // One line says what was searched; nobody chooses. The papers stream in after the trials.
+  await expect(page.getByTestId("si-searched")).toHaveText("Trial registries searched: ClinicalTrials.gov, EU CTIS, ISRCTN and DRKS (Germany). Publication databases searched: PubMed, PubMed Central and Europe PMC.");
+  await expect(page.getByTestId("si-papers-kpi").getByRole("link")).toHaveText("5");
+  // 3 ClinicalTrials.gov studies and 2 CTIS trials, one of them the same study.
   await expect(page.getByTestId("si-studies")).toHaveText("4");
   // ISRCTN's one fictional record carries NCT90000002, so it joins that study: still 4 studies.
   // DRKS is matched by the tool itself; none of its fictional records is about lung cancer.
-  await expect(page.getByTestId("si-summary")).toContainText("3 ClinicalTrials.gov · 2 CTIS · 1 ISRCTN · 0 DRKS; 1 in more than one");
+  await expect(page.getByTestId("si-registry-counts")).toContainText("3 ClinicalTrials.gov · 2 CTIS · 1 ISRCTN · 0 DRKS; 1 in more than one");
   await expect(page.getByTestId("si-sites")).toHaveText("4");
   // Records without an institution name are counted once, in their own section's heading.
   await expect(page.getByTestId("si-unnamed")).toContainText("Sites without an institution name (2 records)");
@@ -136,11 +139,12 @@ test("Site Intelligence CSV states the source and has every site; bad input is r
   expect(lines.join("\n")).not.toMatch(/Real-world data on|Networks \(any condition\)|biobank collection/);
   expect(lines.join("\n")).not.toContain("investigator@example.org");
 
-  // One registry only, and CTIS skipped for observational-only searches.
+  // An old link that names one registry searches all of them; CTIS is skipped, and says so, for observational-only searches.
   await page.goto(`${SEARCH}&registries=ctgov`);
-  await expect(page.getByTestId("si-studies")).toHaveText("3");
+  await expect(page.getByTestId("si-studies")).toHaveText("4");
   await page.goto(`${SEARCH}&types=OBSERVATIONAL`);
   await expect(page.getByTestId("si-note-ctis")).toContainText("holds interventional trials of medicines only");
+  await expect(page.getByTestId("si-searched")).toContainText("Trial registries searched: ClinicalTrials.gov, ISRCTN and DRKS (Germany).");
   // (The ClinicalTrials.gov fixture ignores filters; only the CTIS trials drop out.)
   await expect(page.getByTestId("si-studies")).toHaveText("3");
 
@@ -291,10 +295,11 @@ test("the institutions table finds a name, filters by country and recruiting, ti
 
 test("what is ticked is what is searched: defaults ticked, nothing ticked stops the search, empty groups shown with 0", async ({ page }) => {
   await signIn(page);
-  // A new search: every registry and both study types ticked.
+  // A new search: no registry or database to choose, only told; both study types ticked.
   await page.goto("/sites");
   const types = page.getByTestId("si-types");
-  for (const box of await page.getByTestId("si-registries").getByRole("checkbox").all()) await expect(box).toBeChecked();
+  await expect(page.locator('[name="registries"]')).toHaveCount(0);
+  await expect(page.getByTestId("si-what")).toHaveText("Searches ClinicalTrials.gov, EU CTIS, ISRCTN, DRKS (Germany), PubMed, PubMed Central and Europe PMC.");
   await expect(types.getByLabel("Observational")).toBeChecked();
   await expect(types.getByLabel("Interventional")).toBeChecked();
   await expect(page.getByTestId("si-form")).not.toContainText("None ticked");
@@ -371,7 +376,7 @@ test("DRKS studies join the search: titles of older entries are not shown, conta
   // The other registries' fixtures ignore the condition; DRKS is matched here, and its fictional records are about asthma.
   await page.goto("/sites?condition=asthma&countries=Germany&countries=France&status=any");
   // 3 ClinicalTrials.gov + 2 CTIS (+ the ISRCTN record, which joins NCT90000002) + 4 DRKS, one of them NCT90000003: 7 studies.
-  await expect(page.getByTestId("si-summary")).toContainText("3 ClinicalTrials.gov · 2 CTIS · 1 ISRCTN · 4 DRKS; 2 in more than one");
+  await expect(page.getByTestId("si-registry-counts")).toContainText("3 ClinicalTrials.gov · 2 CTIS · 1 ISRCTN · 4 DRKS; 2 in more than one");
   await expect(page.getByTestId("si-studies")).toHaveText("7");
   const rows = page.getByTestId("si-row");
   // A practice only DRKS lists becomes a new row; its older entry shows its number and a link, not its title.
@@ -412,9 +417,6 @@ test("DRKS studies join the search: titles of older entries are not shown, conta
   expect(csv).toContain("DRKS00090002");
   expect(csv).not.toContain("hidden title");
   expect(csv).not.toContain("Musterfrau");
-  // DRKS alone.
-  await page.goto("/sites?condition=asthma&countries=Germany&registries=drks");
-  await expect(page.getByTestId("si-studies")).toHaveText("4");
 });
 
 test("real-world data mode lists HMA-EMA catalogue sources with their own filters, and one holder's sources", async ({ page }) => {
@@ -1244,8 +1246,10 @@ test("Publications: papers that name the condition, the hospitals behind them, k
   await page.getByTestId("si-views").getByRole("link", { name: "Publications" }).click();
   await page.waitForURL(/view=publications/);
   // Every design is read, each paper with its study type; types can overlap.
-  await expect(page.getByTestId("pub-total")).toHaveText("3");
-  await expect(page.getByTestId("pub-types").getByRole("link")).toHaveText(["All studies", "Randomised trials (1)", "Phase 1 (0)", "Phase 2 (1)", "Phase 3 (0)", "Phase 4 (0)", "Other clinical trials (0)", "Observational (2)", "Real-world (1)", "Design not given (0)", "With a registered study (1)"]);
+  await expect(page.getByTestId("pub-total")).toHaveText("5");
+  // The other two databases add what PubMed does not have; one patient's story, a paper PubMed has and a preprint since published are left out.
+  await expect(page.getByTestId("pub-databases")).toHaveText("PubMed 3 · PubMed Central 1 more · Europe PMC 1 more");
+  await expect(page.getByTestId("pub-types").getByRole("link")).toHaveText(["All studies", "Randomised trials (1)", "Phase 1 (1)", "Phase 2 (1)", "Phase 3 (0)", "Phase 4 (0)", "Other clinical trials (0)", "Observational (3)", "Real-world (1)", "Design not given (0)", "With a registered study (1)"]);
   await expect(page.getByTestId("pub-orgs-total")).toHaveText("3");
   await expect(page.getByTestId("pub-also")).toHaveText("1");
   await expect(page.getByTestId("pub-orgs")).toContainText("does not show that patients were recruited there");
@@ -1254,17 +1258,20 @@ test("Publications: papers that name the condition, the hospitals behind them, k
   await expect(rows).toHaveCount(3);
   const uni = rows.filter({ has: page.getByRole("link", { name: "University Hospital Beispielstadt", exact: true }) });
   await expect(uni).toContainText("Also a trial site");
-  // Two papers whose address names it, and one OpenAlex links to it without that.
-  await expect(uni.getByTestId("pub-count")).toHaveText("2");
+  // Three papers whose address names it, and one OpenAlex links to it without that.
+  await expect(uni.getByTestId("pub-count")).toHaveText("3");
   await expect(uni.getByTestId("pub-count-open")).toHaveText("1");
   await uni.getByTestId("pub-count").click();
   const pop = page.locator('[data-testid="si-studypop"]:popover-open');
-  await expect(pop.getByRole("listitem")).toHaveCount(2);
+  await expect(pop.getByRole("listitem")).toHaveCount(3);
+  await expect(pop.getByRole("link", { name: "PubMed Central PMC90000001" })).toHaveAttribute("href", "https://pmc.ncbi.nlm.nih.gov/articles/PMC90000001/");
+  await expect(pop.getByRole("link", { name: "Free full article" })).toHaveAttribute("href", "https://pmc.ncbi.nlm.nih.gov/articles/PMC90000009/");
+  await expect(pop).toContainText("Conference abstract");
   await expect(pop.getByRole("link", { name: "PubMed 97000001" })).toHaveAttribute("href", "https://pubmed.ncbi.nlm.nih.gov/97000001/");
   await expect(pop).toContainText("Fict J Med, 2025");
   await page.keyboard.press("Escape");
   await uni.getByTestId("pub-count-observational").click();
-  await expect(pop.getByRole("listitem")).toHaveCount(2);
+  await expect(pop.getByRole("listitem")).toHaveCount(3);
   await page.keyboard.press("Escape");
   await uni.getByTestId("pub-site-studies").click();
   await expect(pop.getByRole("link", { name: "NCT90000001" })).toBeVisible();
@@ -1295,17 +1302,23 @@ test("Publications: papers that name the condition, the hospitals behind them, k
   await expect(papers).toContainText("None recorded");
   await page.getByTestId("pub-types").getByRole("link", { name: "All studies" }).click();
   await expect(rows).toHaveCount(3);
-  await expect(papers).toHaveCount(3);
+  await expect(papers).toHaveCount(5);
+  const preprint = papers.filter({ hasText: "A fictional phase 1 trial of lung cancer care" });
+  await expect(preprint).toContainText("Preprint, not peer reviewed");
+  await expect(preprint.getByRole("link").first()).toHaveAttribute("href", "https://europepmc.org/article/PPR/PPR90000001");
+  await expect(page.getByTestId("pub-papers")).not.toContainText("since published");
   await expect(papers.first()).toContainText("in this search");
   await expect(papers.first().getByRole("link", { name: "NCT90000001" })).toHaveAttribute("href", "https://clinicaltrials.gov/study/NCT90000001");
   await expect(page.getByTestId("pub-indexed")).toContainText('1 more papers PubMed files under "Lung Neoplasms", not counted above');
   // Never people, emails or abstracts.
   const html = await page.content();
-  for (const never of ["Neverwritten", "never@example.org", "Neverabstract", "Hôpital Exemple, Lyon, France"]) expect(html).not.toContain(never);
+  for (const never of ["Neverwritten", "never@example.org", "Neverabstract", "Neverbody", "Hôpital Exemple, Lyon, France"]) expect(html).not.toContain(never);
 
   const csv = await (await page.request.get("/sites/export?condition=lung+cancer&countries=Germany&view=publications")).text();
   expect(csv).toContain("does not show that patients were recruited there");
-  expect(csv).toMatch(/University Hospital Beispielstadt,.*,2,0,2,1,3,/);
+  expect(csv).toMatch(/University Hospital Beispielstadt,.*,3,0,3,1,3,/);
+  expect(csv).toContain("PMC90000001,PubMed Central,Observational,Conference abstract,");
+  expect(csv).toContain("PPR90000001,Europe PMC,Phase 1,");
   expect(csv).not.toContain("Neverwritten");
 
   // The names searched are ticked; the choice is in the address.
@@ -1321,6 +1334,9 @@ test("Publications: a partial read gives no totals, a failure says so, nothing f
   await page.goto("/sites?condition=melanoma&countries=Germany&view=publications&since=2020");
   await expect(page.getByTestId("pub-total")).toHaveText("1 of 9,000");
   await expect(page.getByTestId("pub-partial")).toContainText("not ranked or totalled");
+  // One database failing costs only its own papers, and the page says so.
+  await expect(page.getByTestId("pub-note-epmc")).toContainText("Europe PMC could not be read: Europe PMC answered 503.");
+  await expect(page.getByTestId("si-searched")).toContainText("Publication databases searched: PubMed and PubMed Central. Could not be searched: Europe PMC.");
   await expect(page.getByTestId("pub-orgs-total")).toHaveCount(0);
   await expect(page.getByTestId("pub-filters")).toContainText("apply to the registries, not to papers");
   await page.goto("/sites?condition=breast+cancer&countries=Germany&view=publications");

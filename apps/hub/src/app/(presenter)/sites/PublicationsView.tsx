@@ -5,8 +5,9 @@ import { InfoTip, NoResults } from "@/components/sites/SourceNote";
 import { StudyCount } from "@/components/sites/StudyCount";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { siteMarks, onLists, type PartnerIndex } from "@/lib/partner-match-model";
-import { chosenNames, countryName, isChoice, isTrial, PAPER_CHOICES, PAPER_TYPES, PAPERS_READ, paperUrl, PUBLICATION_YEARS, trialsOfPapers, trialUrl, unconfirmed, withTrialSites, type OrgShown, type TrialSite, type Paper, type PaperChoice, type PaperTrial } from "@/lib/publications-model";
+import { chosenNames, countryName, DATABASES, PAPER_KIND, isChoice, isTrial, PAPER_CHOICES, PAPER_TYPES, PAPERS_READ, paperUrl, PUBLICATION_YEARS, trialsOfPapers, trialUrl, unconfirmed, withTrialSites, type OrgShown, type TrialSite, type Paper, type PaperChoice, type PaperTrial } from "@/lib/publications-model";
 import { PUBMED_LINK_MAX } from "@/lib/pubmed-model";
+import { MORE_READ } from "@/lib/more-papers-model";
 import { publicationSources, PublicationsError, runPublications, type Publications } from "@/lib/publications";
 import type { RegStudy, Site, SiteQuery } from "@/lib/site-intel-model";
 
@@ -25,7 +26,7 @@ export function PublicationsLoading() {
   return (
     <section className="card si-loading" role="status" data-testid="pub-loading">
       <strong>Reading the publications…</strong>
-      <span className="small muted">PubMed for the papers, OpenAlex for the organisations. A common condition can take a few minutes the first time.</span>
+      <span className="small muted">PubMed, PubMed Central and Europe PMC for the papers, OpenAlex for the organisations. A common condition can take a few minutes the first time.</span>
       <div className="bar" style={{ width: "70%" }} />
       <div className="bar" style={{ width: "90%" }} />
     </section>
@@ -53,7 +54,7 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
   const marks = new Map(all.map((r) => [r.ror || r.name, siteMarks(partnerIdx, { name: r.name, city: r.city, country: countryName(r.cc) })]));
   // One study type chosen: only its papers count in the tables, and the ranking follows it.
   const choice: PaperChoice | null = typeof sp.ptype === "string" && sp.ptype in PAPER_CHOICES ? (sp.ptype as PaperChoice) : null;
-  const paperOf = new Map(p.papers.map((x) => [x.pmid, x]));
+  const paperOf = new Map(p.papers.map((x) => [x.id, x]));
   const count = (r: OrgShown, test: (x: Paper) => boolean) => r.confirmed.filter((x) => test(paperOf.get(x)!)).length;
   const chosen = (r: OrgShown) => (choice ? count(r, (x) => isChoice(x, choice)) : r.confirmed.length);
   const confirmed = all.filter((r) => r.confirmed.length > 0);
@@ -69,8 +70,8 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
   const trials = trialsOfPapers(studies, p.papers);
   // Papers about trials this search found come first.
   const shown = choice ? p.papers.filter((x) => isChoice(x, choice)) : p.papers;
-  const here = new Set(shown.filter((x) => trials.get(x.pmid)?.some((t) => t.here)).map((x) => x.pmid));
-  const listed = [...shown.filter((x) => here.has(x.pmid)), ...shown.filter((x) => !here.has(x.pmid))];
+  const here = new Set(shown.filter((x) => trials.get(x.id)?.some((t) => t.here)).map((x) => x.id));
+  const listed = [...shown.filter((x) => here.has(x.id)), ...shown.filter((x) => !here.has(x.id))];
   const href = (c: PaperChoice | null) => {
     const u = new URLSearchParams(query);
     u.delete("kind");
@@ -84,7 +85,7 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
       <section className="card" aria-labelledby="pub-h" data-testid="pub-summary">
         <div className="chart-head">
           <h2 id="pub-h">Publications on {q.condition}</h2>
-          <span className="si-source">Real data · PubMed + OpenAlex</span>
+          <span className="si-source">Real data</span>
         </div>
         <NamesForm p={p} sp={sp} />
         {p.papers.length > 0 && (
@@ -101,7 +102,17 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
                   `${nf(p.papers.length)} of ${nf(p.total)}`
                 )}
               </dt>
-              <dd>{p.complete ? `study papers of every design, last ${PUBLICATION_YEARS} years` : "study papers read, PubMed's most relevant first"}</dd>
+              <dd>
+                {p.complete ? `study papers of every design, last ${PUBLICATION_YEARS} years` : "study papers read, PubMed's most relevant first"}
+                <span className="muted si-kpi-sub" data-testid="pub-databases">
+                  {p.databases.map((d, i) => (
+                    <span key={d.id}>
+                      {i > 0 && " · "}
+                      {DATABASES[d.id]} {d.failed ? "not read" : i > 0 ? `${nf(d.papers)} more` : nf(d.papers)}
+                    </span>
+                  ))}
+                </span>
+              </dd>
             </div>
             {p.complete && !p.orgsFailed && (
               <>
@@ -128,9 +139,18 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
             )}
           </dl>
         )}
+        {p.databases
+          .filter((d) => d.failed || d.capped)
+          .map((d) => (
+            <p key={d.id} className="issue-warning small" data-testid={`pub-note-${d.id}`}>
+              {d.failed
+                ? `${DATABASES[d.id]} could not be read: ${d.failed.replace(/\.?$/, ".")} It usually adds a few papers PubMed does not have; the others are all here.`
+                : `${DATABASES[d.id]} has ${nf(d.capped!)} records PubMed does not have; only the ${nf(MORE_READ)} most relevant were read. Choose fewer countries or add other terms for all of them.`}
+            </p>
+          ))}
         {!p.complete && (
           <p className="issue-warning small" data-testid="pub-partial">
-            PubMed has {nf(p.total)} papers and only {nf(p.papers.length)} were read, so the organisations below are examples, listed by country and name, not ranked or totalled. Choose fewer
+            There are {nf(p.total)} papers and only {nf(p.papers.length)} were read, so the organisations below are examples, listed by country and name, not ranked or totalled. Choose fewer
             countries or add other terms for a complete list.
           </p>
         )}
@@ -271,7 +291,7 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
               <ul className="small si-columns">
                 {open.map((r) => (
                   <li key={r.ror || r.name}>
-                    {r.name}, {[r.city, countryName(r.cc)].filter(Boolean).join(", ")}: <StudyCount n={r.pmids.length} noun="paper" heading={`${r.name}: not confirmed`} src={papersSrc(r, "open")} />
+                    {r.name}, {[r.city, countryName(r.cc)].filter(Boolean).join(", ")}: <StudyCount n={r.ids.length} noun="paper" heading={`${r.name}: not confirmed`} src={papersSrc(r, "open")} />
                   </li>
                 ))}
               </ul>
@@ -298,8 +318,8 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
             <p className="small">Their title and abstract do not use the names searched, so they may be about something broader. Open them to decide.</p>
             <ul className="small">
               {p.indexed.papers.map((x) => (
-                <li key={x.pmid}>
-                  <a href={paperUrl(x.pmid)} target="_blank" rel="noreferrer">
+                <li key={x.id}>
+                  <a href={paperUrl(x.id)} target="_blank" rel="noreferrer">
                     {x.title}
                   </a>{" "}
                   <span className="muted">({[x.journal, x.year].filter(Boolean).join(", ")})</span>
@@ -363,22 +383,32 @@ function PaperTable({ papers, trials }: { papers: Paper[]; trials: Map<string, P
               <th scope="col">Journal</th>
               <th scope="col">Year</th>
               <th scope="col">
-                Study type <InfoTip text="From PubMed's own filing, else the title or a plain statement in the abstract. A paper can have several." />
+                Study type <InfoTip text="From PubMed's own filing where it has the paper, else the title or a plain statement in the abstract. A paper can have several." />
               </th>
               <th scope="col">
-                Registered study <InfoTip text="Registry numbers, of trials and observational studies, in the paper's PubMed record or abstract, or ClinicalTrials.gov's own link. An abstract can also name a study the paper only builds on. None recorded does not mean that it was not registered." />
+                Registered study <InfoTip text="Registry numbers, of trials and observational studies, in the paper's record or abstract, or ClinicalTrials.gov's own link. An abstract can also name a study the paper only builds on. None recorded does not mean that it was not registered." />
               </th>
             </tr>
           </thead>
           <tbody>
             {papers.slice(0, PAPERS_TOP).map((x, i) => {
-              const t = trials.get(x.pmid) ?? [];
+              const t = trials.get(x.id) ?? [];
               return (
-                <tr key={x.pmid} className={i >= PAPERS_SHOWN ? "si-extra" : undefined} data-testid="pub-paper-row">
+                <tr key={x.id} className={i >= PAPERS_SHOWN ? "si-extra" : undefined} data-testid="pub-paper-row">
                   <td>
-                    <a href={paperUrl(x.pmid)} target="_blank" rel="noreferrer">
+                    <a href={paperUrl(x.id)} target="_blank" rel="noreferrer">
                       {x.title}
                     </a>
+                    {(x.kind || x.pmc) && (
+                      <span className="si-place si-flush">
+                        {x.kind && PAPER_KIND[x.kind]}
+                        {x.pmc && (
+                          <a href={paperUrl(x.pmc)} target="_blank" rel="noreferrer" title="Open it in PubMed Central">
+                            Free full article
+                          </a>
+                        )}
+                      </span>
+                    )}
                   </td>
                   <td className="small">{x.journal}</td>
                   <td>{x.year}</td>
@@ -416,10 +446,28 @@ function About({ p }: { p: Publications }) {
     <details className="si-about" data-testid="pub-about">
       <summary>How these results were built</summary>
       <p className="small">
-        <strong>Papers:</strong> PubMed records of the last {PUBLICATION_YEARS} years whose title or abstract uses a name searched, that report a study of any design (randomised trial, phase 1 to 4, other trial,
-        observational, real-world) and, when countries are ticked, have an author address in one of them. Left out: reviews, meta-analyses, case reports, letters, preprints, retracted papers, and papers whose record
+        <strong>Papers:</strong> records of the last {PUBLICATION_YEARS} years whose title or abstract uses a name searched, that report a study of any design (randomised trial, phase 1 to 4, other trial,
+        observational, real-world) and, when countries are ticked, have an author address in one of them. Left out: reviews, meta-analyses, case reports, letters, retracted papers, and papers whose record
         never mentions a study design, a trial number, a trial phase or patients studied (mostly laboratory work).
         {p.setAside > 0 && ` Also left out: ${nf(p.setAside)} that ${p.setAside === 1 ? "names" : "name"} only the opposite, such as non-Hodgkin for Hodgkin lymphoma.`}
+      </p>
+      <p className="small" data-testid="pub-about-databases">
+        <strong>Three databases, each paper once:</strong> PubMed holds nearly all of them. PubMed Central and Europe PMC are asked with the same names, years, countries and study words for what PubMed does not have:
+        conference abstracts, articles of journals PubMed does not list, and preprints (not peer reviewed; left out once the article is published). Many preprints give no address in Europe PMC, so with countries ticked
+        some are missed. The same search on each website:{" "}
+        {p.databases.map((d, i) => (
+          <span key={d.id}>
+            {i > 0 && " · "}
+            {d.url.length <= PUBMED_LINK_MAX ? (
+              <a href={d.url} target="_blank" rel="noreferrer">
+                {DATABASES[d.id]}
+              </a>
+            ) : (
+              `${DATABASES[d.id]} (too long for a link)`
+            )}
+          </span>
+        ))}
+        ; the websites show more, because the hub leaves out what is described here.
       </p>
       <p className="small">
         <strong>Study type:</strong> PubMed&apos;s own filing first, then the title, then what the abstract says about its own design; a trial phase in the title goes before PubMed&apos;s filing. A paper can have several types, such as a randomised phase 3 trial; every

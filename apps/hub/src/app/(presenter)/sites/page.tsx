@@ -64,8 +64,15 @@ import { StudyLinks } from "@/components/sites/StudyLinks";
 import { EpiMode } from "./EpiMode";
 import { StudiesMode } from "./StudiesMode";
 import { PublicationsLoading, PublicationsView } from "./PublicationsView";
+import { chosenNames, DATABASES, PUBLICATION_YEARS } from "@/lib/publications-model";
+import { PublicationsError, runPublications, type Publications } from "@/lib/publications";
 
 export const dynamic = "force-dynamic";
+
+const inWords = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}`);
+const DATABASE_NAMES = Object.values(DATABASES);
+/** Every search runs all of them: nobody has to choose. */
+const ALL_SOURCES = inWords([...REGISTRY_ORDER.map((x) => REGISTRIES[x].label), ...DATABASE_NAMES]);
 
 /** Institutions on the map (in table order). */
 const MAP_TOP = 1000;
@@ -82,7 +89,7 @@ type Params = Record<string, string | string[] | undefined>;
 function withParams(base: Params, change: Params): string {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries({ ...base, ...change })) {
-    if (v === undefined || k === "refresh") continue;
+    if (v === undefined || k === "refresh" || k === "registries") continue; // "registries": links from before every search ran all of them
     for (const x of Array.isArray(v) ? v : [v]) if (x !== "") p.append(k, x);
   }
   return p.toString();
@@ -153,13 +160,12 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   }
   const chosen = new Set(q?.countries ?? (Array.isArray(sp.countries) ? sp.countries : sp.countries ? [sp.countries] : ["Germany"]));
   const types = new Set(q?.types ?? []);
-  const regs = new Set<string>(q?.registries ?? REGISTRY_ORDER);
   const cond = q?.condition ?? (typeof sp.condition === "string" ? sp.condition : "");
 
   return (
     <SiShell sp={sp} mode="registries" title="Site Intelligence" intro={INTRO} testid="si-band">
 
-      <SearchBox open={!q || !!error} summary={searchSummary(cond, [...chosen], [regs.size < 4 ? [...regs].map((r) => REGISTRIES[r as keyof typeof REGISTRIES]?.short ?? r).join(", ") : ""])}>
+      <SearchBox open={!q || !!error} summary={searchSummary(cond, [...chosen])}>
       <form className="si-form" method="get" action="/sites" data-testid="si-form" key={withParams(sp, {})}>
         <div className="si-row">
           <label>
@@ -206,19 +212,10 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
             ))}
           </select>
         </label>
-        <div className="si-pair">
-        <fieldset className="si-types" data-testid="si-registries" data-need="registry">
-          <legend>
-            Registries <InfoTip text="CTIS has EU and EEA trials of medicines only, no observational studies. DRKS is the German register (many observational studies)." />
-          </legend>
-          {(Object.keys(REGISTRIES) as (keyof typeof REGISTRIES)[]).map((r) => (
-            <label key={r} className="chip">
-              <input type="checkbox" name="registries" value={r} defaultChecked={regs.has(r)} /> {REGISTRIES[r].label}
-            </label>
-          ))}
-        </fieldset>
         <fieldset className="si-types" data-testid="si-types" data-need="study type">
-          <legend>Study type</legend>
+          <legend>
+            Study type <InfoTip text="Study type, study status, start year and topic narrow the registered studies. Papers are found for every type and can be narrowed in the Publications view." />
+          </legend>
           <label className="chip">
             <input type="checkbox" name="types" value="OBSERVATIONAL" defaultChecked={isTicked(types, "OBSERVATIONAL")} /> Observational
           </label>
@@ -226,7 +223,6 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
             <input type="checkbox" name="types" value="INTERVENTIONAL" defaultChecked={isTicked(types, "INTERVENTIONAL")} /> Interventional
           </label>
         </fieldset>
-        </div>
         <fieldset className="si-countries" data-testid="si-countries" data-need="country">
           <legend>
             Countries <span className="muted small">({tickNote(chosen, ALL_COUNTRIES)})</span>
@@ -249,8 +245,11 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           {TABLE_KEYS.filter((k) => k !== "find" && k !== "country" && typeof sp[k] === "string" && sp[k]).map((k) => (
             <input key={k} type="hidden" name={k} value={sp[k] as string} />
           ))}
-          <SubmitButton label="Find sites" hint={"Reading the registries; large searches can take up to a minute."} />
+          <SubmitButton label="Find sites" hint={"Searching; large searches can take up to a minute."} />
           <InfoTip text="Results are kept for 12 hours; Read again now, on the results, reads the registries afresh." />
+          <span className="small muted" data-testid="si-what">
+            Searches {ALL_SOURCES}.
+          </span>
         </div>
       </form>
       </SearchBox>
@@ -353,13 +352,19 @@ function Results({
     fetched.drks && `${nf(fetched.drks.studies.length)} DRKS`,
   ].filter(Boolean);
   const href = (change: Params) => `/sites?${withParams(sp, { page: undefined, ...change })}`;
+  // The publication databases run with every search; the page does not wait for them (they stream in when read).
+  const papersRead: Promise<Publications | string> = runPublications(q, chosenNames(sp.names)).catch((e: unknown) => {
+    if (!(e instanceof PublicationsError)) console.error("site publications", e);
+    return e instanceof Error ? e.message : String(e);
+  });
   return (
     <>
       <section className="card" data-testid="si-summary" aria-labelledby="si-sum-h">
         <div className="chart-head">
           <h2 id="si-sum-h">Candidate sites for {q.condition}</h2>
-          <span className="si-source">Real data · {[fetched.ctgov && "ClinicalTrials.gov", fetched.ctis && "CTIS", fetched.isrctn && "ISRCTN", fetched.drks && "DRKS"].filter(Boolean).join(" + ")}</span>
+          <span className="si-source">Real data</span>
         </div>
+        <Searched fetched={fetched} papers={papersRead} />
         {fetched.notes.map((n) => (
           <p key={n.registry + n.kind} className={`small ${n.kind === "error" ? "issue-error" : "issue-warning"}`} data-testid={`si-note-${n.registry}`}>
             {n.kind === "error" ? `${REGISTRIES[n.registry].label} could not be searched: ${n.message} The results below are from the other registries.` : n.message}
@@ -373,14 +378,19 @@ function Results({
               </Link>
             </dt>
             <dd>
-              studies
-              {registryCounts.length > 1 && (
-                <span className="muted si-kpi-sub">
-                  {registryCounts.join(" · ")}; {nf(fetched.inSeveral)} in more than one
-                </span>
-              )}
+              registered studies
             </dd>
           </div>
+          <Suspense
+            fallback={
+              <div data-testid="si-papers-kpi" role="status">
+                <dt className="muted">…</dt>
+                <dd>reading the papers</dd>
+              </div>
+            }
+          >
+            <PapersTile read={papersRead} href={href({ view: "publications", page: undefined })} />
+          </Suspense>
           <div>
             <dt data-testid="si-sites">{nf(r.sites.length)}</dt>
             <dd>
@@ -447,6 +457,9 @@ function Results({
         </div>
         <details className="si-about" data-testid="si-about">
           <summary>How these results were built</summary>
+          <p className="small" data-testid="si-registry-counts">
+            <strong>Registered studies per registry:</strong> {registryCounts.join(" · ")}; {nf(fetched.inSeveral)} in more than one, each counted once.
+          </p>
           <p className="small" data-testid="si-named-note">
             <strong>Only studies that name the disease:</strong> a study counts when its title, conditions or keywords name it, in any usual spelling.
             {(fetched.ctgov?.setAside || fetched.ctis?.setAside) ? (
@@ -918,16 +931,64 @@ function Results({
   );
 }
 
+/** The one line that says what was searched. A registry that failed or was skipped has its own note below it. */
+function Searched({ fetched, papers }: { fetched: RegistriesFetch; papers: Promise<Publications | string> }) {
+  const read = REGISTRY_ORDER.filter((x) => fetched[x]).map((x) => REGISTRIES[x].label);
+  return (
+    <p className="small" data-testid="si-searched">
+      {read.length > 0 && (
+        <>
+          <strong>Trial registries searched:</strong> {inWords(read)}.{" "}
+        </>
+      )}
+      <Suspense fallback={<span role="status">Now reading {inWords(DATABASE_NAMES)}…</span>}>
+        <SearchedPapers read={papers} />
+      </Suspense>
+    </p>
+  );
+}
+async function SearchedPapers({ read }: { read: Promise<Publications | string> }) {
+  const p = await read;
+  if (typeof p === "string") return <span className="issue-error">The publications could not be read: {p.replace(/\.?$/, ".")}</span>;
+  const failed = p.databases.filter((d) => d.failed);
+  return (
+    <>
+      <strong>Publication databases searched:</strong> {inWords(p.databases.filter((d) => !d.failed).map((d) => DATABASES[d.id]))}.
+      {failed.length > 0 && <span className="issue-error"> Could not be searched: {inWords(failed.map((d) => DATABASES[d.id]))}.</span>}
+    </>
+  );
+}
+async function PapersTile({ read, href }: { read: Promise<Publications | string>; href: string }) {
+  const p = await read;
+  return (
+    <div data-testid="si-papers-kpi">
+      <dt>
+        {typeof p === "string" ? (
+          "–"
+        ) : (
+          <Link href={href} prefetch={false} title="Open the papers and the organisations behind them">
+            {p.complete ? nf(p.papers.length) : `${nf(p.papers.length)} of ${nf(p.total)}`}
+          </Link>
+        )}
+      </dt>
+      <dd>
+        study papers
+        <span className="muted si-kpi-sub">{typeof p === "string" ? "could not be read" : `last ${PUBLICATION_YEARS} years`}</span>
+      </dd>
+    </div>
+  );
+}
+
 function Limits() {
   return (
     <ul className="small">
       <li>A study at an institution shows experience with the condition. It says nothing about patient volumes, the data the site holds or its willingness to take part.</li>
       <li>
-        Only ClinicalTrials.gov, EU CTIS, ISRCTN and DRKS are searched. CTIS holds interventional trials of medicines in the EU and EEA (all trials since 2023 and those
+        Studies only in registries other than the four searched are missing. CTIS holds interventional trials of medicines in the EU and EEA (all trials since 2023 and those
         moved from the earlier EU register), not observational studies; ISRCTN is strongest on UK and academic studies and gives recruitment dates, not a status.
         DRKS, the German register, has many observational and investigator-initiated studies; it has no search service, so the tool reads its daily export and
         matches the condition itself (all its words in the English title or condition text, or the ICD-10 category for common conditions), and it gives countries
-        per study, not per institute. Studies only in other registries are missing.
+        per study, not per institute.
       </li>
       <li>
         Names are grouped by spelling within a city, across the registries, and the institutions with the most studies are matched to ROR (the Research
@@ -935,7 +996,6 @@ function Limits() {
         km) and the same identifying words, so hospitals of one group or campuses in other cities stay apart; some duplicates remain, and CTIS often names a legal
         entity where ClinicalTrials.gov names a hospital.
       </li>
-      <li>The condition search follows each registry, which also matches related terms; open the studies to check them.</li>
       <li>CTIS is read through the calls its public search page makes, not a documented service; if they change, CTIS shows an error here and the rest still works.</li>
       <li>No contact details are read or shown. Contact sites through the usual BC Platforms channels.</li>
     </ul>

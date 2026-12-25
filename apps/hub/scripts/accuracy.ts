@@ -93,7 +93,7 @@ const registriesOnly = process.argv.includes("--registries");
 
 async function check(condition: string, countries: string[]) {
   const label = `${condition} (${countries.length > 4 ? `${countries.length} countries` : countries.join(", ")})`;
-  const q = parseSiteQuery({ condition: [condition], countries, registries: ["ctgov", "ctis", "isrctn", "drks"] } as never)!;
+  const q = parseSiteQuery({ condition: [condition], countries } as never)!;
   const [truth, hub, papers] = await Promise.all([Promise.all(spellings(condition).map((n) => clinicalTrials(n, countries))).then((l) => new Map(l.flatMap((m) => [...m]))), runSiteStudies(q), registriesOnly ? null : runPublications(q, null)]);
   const studies = hub.fetched.studies;
   const failed = hub.fetched.notes.filter((n) => n.registry === "ctgov");
@@ -121,7 +121,7 @@ async function check(condition: string, countries: string[]) {
   // The answer does not depend on the spelling typed.
   const other = spellings(condition).find((n) => n !== condition);
   if (other) {
-    const again = (await runSiteStudies(parseSiteQuery({ condition: [other], countries, registries: ["ctgov", "ctis", "isrctn", "drks"] } as never)!)).fetched.studies.map((x) => x.key);
+    const again = (await runSiteStudies(parseSiteQuery({ condition: [other], countries } as never)!)).fetched.studies.map((x) => x.key);
     const first = new Set(studies.map((x) => x.key));
     expect(`${label}: "${other}" gives other studies`, [...again.filter((k) => !first.has(k)), ...[...first].filter((k) => !again.includes(k))]);
   }
@@ -142,8 +142,8 @@ async function check(condition: string, countries: string[]) {
 
   // 3. The papers: all of them read, none twice, every filed trial or observational study among them, also under another spelling.
   if (pubs.total > 5000) lines.push(`  ${label}: ${pubs.total} papers, over the limit: papers checked in part`);
-  const have = new Set(pubs.papers.map((p) => p.pmid));
-  expect(`${label}: a paper listed twice`, pubs.papers.map((p) => p.pmid).filter((p, i, all) => all.indexOf(p) !== i));
+  const have = new Set(pubs.papers.map((p) => p.id));
+  expect(`${label}: a paper listed twice`, pubs.papers.map((p) => p.id).filter((p, i, all) => all.indexOf(p) !== i));
   if (pubs.total <= 5000) {
     expect(`${label}: papers found but not read`, pubs.papers.length < pubs.total * 0.98 ? [`${pubs.papers.length} of ${pubs.total}`] : []);
     const term = publicationsTerm({ names: pubs.names, countries, terms: "", thisYear: new Date().getUTCFullYear() });
@@ -164,7 +164,7 @@ async function check(condition: string, countries: string[]) {
       expect(`${label}: papers of these trials that the hub does not list`, await reallyMissing(due.ids.filter((x) => !have.has(x))));
     }
     const opposite = pubs.papers.filter((p) => p.other);
-    expect(`${label}: papers listed that name only the opposite`, opposite, (p: Paper) => p.pmid);
+    expect(`${label}: papers listed that name only the opposite`, opposite, (p: Paper) => p.id);
     if (/['’]s\b/.test(condition)) {
       const bare = publicationsTerm({ names: [condition.replace(/['’]s\b/, "")], countries, terms: "", thisYear: new Date().getUTCFullYear() });
       const other = await pubmed(bare);
@@ -172,20 +172,41 @@ async function check(condition: string, countries: string[]) {
     }
   }
 
+  // The papers PubMed does not have: PubMed Central's own record of each has no PubMed number and names the disease in its title, and none repeats a listed paper.
+  for (const d of pubs.databases) expect(`${label}: ${d.id} could not be read`, d.failed ? [d.failed] : []);
+  const added = pubs.papers.filter((p) => !/^\d/.test(p.id));
+  const inPmc = added.filter((p) => p.id.startsWith("PMC")).slice(0, 200);
+  if (inPmc.length) {
+    type Filed = Record<string, { title?: string; articleids?: { idtype: string; value: string }[] }>;
+    let filed: Filed | undefined;
+    for (let k = 0; !filed && k < 5; k++) {
+      if (k) await new Promise((r) => setTimeout(r, 1500));
+      const res = await inTurn(() => fetch(`${EUTILS}/esummary.fcgi`, { method: "POST", body: new URLSearchParams(`${ncbiQuery("pmc")}&retmode=json&id=${inPmc.map((p) => p.id.slice(3)).join(",")}`) }).catch(() => null));
+      filed = res?.ok ? ((await res.json().catch(() => ({}))) as { result?: Filed }).result : undefined;
+    }
+    if (!filed) lines.push(`  ${label}: PubMed Central's records could not be read again: ${inPmc.length} papers NOT CHECKED`);
+    else {
+      expect(`${label}: a PubMed Central paper that has a PubMed number`, inPmc.filter((p) => filed[p.id.slice(3)]?.articleids?.some((x) => x.idtype === "pmid" && /^[1-9]/.test(x.value))).map((p) => p.id));
+      expect(`${label}: a PubMed Central paper with another title`, inPmc.filter((p) => filed[p.id.slice(3)]?.title && even(filed[p.id.slice(3)].title!.replace(/<[^>]+>|&[a-z]+;/g, "")).slice(0, 25) !== even(p.title).slice(0, 25)).map((p) => p.id));
+    }
+  }
+  const listedTitles = new Set(pubs.papers.filter((p) => /^\d/.test(p.id)).map((p) => even(p.title)));
+  expect(`${label}: an added paper PubMed has under the same title`, added.filter((p) => p.title.length > 40 && listedTitles.has(even(p.title))).map((p) => p.id));
+
   // 4. The study type agrees with PubMed's own filing, read again from its records.
-  const sample = draw(pubs.papers, 120);
-  const again = new Map((await records(sample.map((p) => p.pmid))).map((r) => [r.pmid, r.xml]));
-  const filedAs = (p: Paper, pt: string) => (again.get(p.pmid) ?? "").includes(`>${pt}</PublicationType>`);
-  expect(`${label}: filed as a randomised trial, shown as something else`, sample.filter((p) => filedAs(p, "Randomized Controlled Trial") && !p.types.includes("randomised") && !filedAs(p, "Observational Study")), (p: Paper) => `${p.pmid} ${p.types}`);
-  expect(`${label}: filed as an observational study, shown as a trial`, sample.filter((p) => filedAs(p, "Observational Study") && !p.types.includes("observational")), (p: Paper) => `${p.pmid} ${p.types}`);
+  const sample = draw(pubs.papers.filter((p) => /^\d/.test(p.id)), 120);
+  const again = new Map((await records(sample.map((p) => p.id))).map((r) => [r.pmid, r.xml]));
+  const filedAs = (p: Paper, pt: string) => (again.get(p.id) ?? "").includes(`>${pt}</PublicationType>`);
+  expect(`${label}: filed as a randomised trial, shown as something else`, sample.filter((p) => filedAs(p, "Randomized Controlled Trial") && !p.types.includes("randomised") && !filedAs(p, "Observational Study")), (p: Paper) => `${p.id} ${p.types}`);
+  expect(`${label}: filed as an observational study, shown as a trial`, sample.filter((p) => filedAs(p, "Observational Study") && !p.types.includes("observational")), (p: Paper) => `${p.id} ${p.types}`);
   for (const [n, r] of [["1", "I"], ["2", "II"], ["3", "III"], ["4", "IV"]])
     expect(
       `${label}: filed as phase ${n}, shown with no phase`,
       sample.filter((p) => filedAs(p, `Clinical Trial, Phase ${r}`) && !p.types.some((t) => t.startsWith("phase")) && !filedAs(p, "Observational Study")),
-      (p: Paper) => `${p.pmid} ${p.types}`,
+      (p: Paper) => `${p.id} ${p.types}`,
     );
-  expect(`${label}: a trial's number in the record that the hub does not show`, sample.filter((p) => (again.get(p.pmid)?.match(/<AccessionNumber>(NCT\d{8})</g) ?? []).some((m) => !p.trials.includes(m.replace(/\D+(?=\d)/, "NCT").replace(/[^NCT\d]/g, "")))), (p: Paper) => p.pmid);
-  expect(`${label}: a paper read differently the second time`, sample.filter((p) => again.has(p.pmid) && JSON.stringify(parsePapers(again.get(p.pmid)!)[0]) !== JSON.stringify(p)), (p: Paper) => p.pmid);
+  expect(`${label}: a trial's number in the record that the hub does not show`, sample.filter((p) => (again.get(p.id)?.match(/<AccessionNumber>(NCT\d{8})</g) ?? []).some((m) => !p.trials.includes(m.replace(/\D+(?=\d)/, "NCT").replace(/[^NCT\d]/g, "")))), (p: Paper) => p.id);
+  expect(`${label}: a paper read differently the second time`, sample.filter((p) => again.has(p.id) && JSON.stringify(parsePapers(again.get(p.id)!)[0]) !== JSON.stringify(p)), (p: Paper) => p.id);
 
   // 5. No organisation says "No match found" while a trial site of exactly its name stands in its city.
   if (pubs.orgsFailed) problems.push(`${label}: the organisations could not be read: ${pubs.orgsFailed}`);
@@ -193,8 +214,8 @@ async function check(condition: string, countries: string[]) {
   const sites = new Map(hub.result.sites.map((s) => [`${countryCode(s.country)}|${even(s.city)}|${even(s.name)}`, s.name]));
   expect(`${label}: "No match found" though a trial site has the same name`, orgs.filter((o) => !o.site && !o.parentSite && sites.has(`${o.cc}|${even(o.city)}|${even(o.name)}`)).map((o) => o.name));
   expect(`${label}: an organisation outside the chosen countries`, countries.length && countries.length < ALL_COUNTRIES.length ? orgs.filter((o) => !countries.map(countryCode).includes(o.cc)).map((o) => o.name) : []);
-  expect(`${label}: an organisation counts a paper that is not listed`, orgs.filter((o) => o.pmids.some((x) => !have.has(x))).map((o) => o.name));
-  lines.push(`  ${label}: ${studies.length} studies (${mine.size} on ClinicalTrials.gov, ${unsaid} of them by a synonym; ${truth.size - mine.size} it returned were left out), ${pubs.papers.length} papers, ${orgs.length} organisations, ${orgs.filter((o) => o.site).length} also trial sites`);
+  expect(`${label}: an organisation counts a paper that is not listed`, orgs.filter((o) => o.ids.some((x) => !have.has(x))).map((o) => o.name));
+  lines.push(`  ${label}: ${studies.length} studies (${mine.size} on ClinicalTrials.gov, ${unsaid} of them by a synonym; ${truth.size - mine.size} it returned were left out), ${pubs.papers.length} papers (${pubs.databases.map((d) => `${d.papers} ${d.id}`).join(", ")}), ${orgs.length} organisations, ${orgs.filter((o) => o.site).length} also trial sites`);
 }
 
 async function main() {

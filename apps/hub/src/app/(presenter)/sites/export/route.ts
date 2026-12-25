@@ -3,7 +3,8 @@ import { runStudiesSearch, studiesSourceLine } from "@/lib/pubmed";
 import { parseStudiesQuery } from "@/lib/pubmed-model";
 import { presenterOrNull } from "@/lib/session";
 import { publicationSources, PublicationsError, runPublications } from "@/lib/publications";
-import { chosenNames, countryName, PAPERS_READ, publicationsCsv, trialsOfPapers, withTrialSites } from "@/lib/publications-model";
+import { chosenNames, DATABASES, countryName, PAPERS_READ, publicationsCsv, trialsOfPapers, withTrialSites } from "@/lib/publications-model";
+import { MORE_READ } from "@/lib/more-papers-model";
 import { EMA_SOURCE_LINE, searchRwd } from "@/lib/ema-rwd";
 import { parseRwdQuery, rwdCsv, RwdQueryError } from "@/lib/rwd-model";
 import { HDR_SOURCE_LINE, searchHdr } from "@/lib/hdruk";
@@ -95,7 +96,7 @@ export async function GET(req: Request) {
               query: `Papers naming ${p.names.map((n) => `"${n}"`).join(", ")}${q.terms ? ` and "${q.terms}"` : ""}; author address in ${q.countries.length ? q.countries.join("; ") : "any country"}`,
               sources: [...publicationSources(p), ...sourceLines(f)],
               read: `Read: ${p.readAt.slice(0, 10)}`,
-              partial: [p.complete ? "" : `Only ${PAPERS_READ} of ${p.total} papers were read: the organisations are examples, not a ranking or a total`, p.orgsFailed ? `The organisations could not be read: ${p.orgsFailed}` : ""].filter(Boolean).join(". "),
+              partial: [p.complete ? "" : `Only ${PAPERS_READ} of ${p.total} papers were read: the organisations are examples, not a ranking or a total`, p.orgsFailed ? `The organisations could not be read: ${p.orgsFailed}` : "", ...p.databases.map((d) => (d.failed ? `${DATABASES[d.id]} could not be read: ${d.failed}` : d.capped ? `${DATABASES[d.id]}: only the ${MORE_READ} most relevant of ${d.capped} records were read` : ""))].filter(Boolean).join(". "),
             },
             p.papers,
             trialsOfPapers(f.studies, p.papers),
