@@ -447,6 +447,23 @@ function Results({
         </div>
         <details className="si-about" data-testid="si-about">
           <summary>How these results were built</summary>
+          <p className="small" data-testid="si-named-note">
+            <strong>Only studies that name the disease:</strong> a study counts when its title, conditions or keywords name it, in any usual spelling.
+            {(fetched.ctgov?.setAside || fetched.ctis?.setAside) ? (
+              <>
+                {" "}
+                Left out:{" "}
+                {[
+                  fetched.ctgov?.setAside ? `${nf(fetched.ctgov.setAside)} from ClinicalTrials.gov` : "",
+                  fetched.ctis?.setAside ? `${nf(fetched.ctis.setAside)} from CTIS` : "",
+                ]
+                  .filter(Boolean)
+                  .join(" and ")}
+                , which the registry&apos;s own search returns but which are about something else (for example non-small cell for small cell) or never name it. So the registry&apos;s own website can show a higher
+                number.
+              </>
+            ) : null}
+          </p>
           {fetched.drks && fetched.drks.unplaced > 0 && (
             <p className="small" data-testid="si-drks-unplaced">
               DRKS: {nf(fetched.drks.unplaced)} institute {fetched.drks.unplaced === 1 ? "record" : "records"} of multi-country studies left out, because DRKS gives

@@ -1,3 +1,4 @@
+import { naming, spellings } from "./disease-names";
 import { parseEpiQuery } from "./epi-model";
 import { ALL_COUNTRIES } from "./site-intel-model";
 
@@ -62,7 +63,7 @@ const phrase = (s: string) => s.replace(/["[\](){}*:]/g, " ").replace(/\s+/g, " 
 export function pubmedTerm(names: string[], countries: string[], thisYear: number): string {
   const any = (words: string[], field: string) => `(${words.map((w) => `"${phrase(w)}"[${field}]`).join(" OR ")})`;
   const parts = [
-    any(names, "ti"),
+    any(names.flatMap(spellings), "ti"),
     any(["prevalence", "incidence", "epidemiology", "epidemiological", "epidemiologic", "disease burden", "burden of disease"], "ti"),
     `${thisYear - PUBMED_YEARS}:3000[dp]`,
     "hasabstract",
@@ -232,6 +233,8 @@ export function pubmedStudies(records: PubmedRecord[], names: string[], countrie
   let elsewhere = 0;
   const all = countries.length >= ALL_COUNTRIES.length;
   for (const r of records) {
+    // "small cell lung cancer" also finds titles on non-small cell.
+    if (naming(names, r.title) === "other") continue;
     const text = `${r.title} ${r.abstract.map((p) => p.text).join(" ")}`;
     const inTitle = countries.filter((c) => has(r.title, countryWords(c)));
     const named = inTitle.length ? inTitle : countries.filter((c) => has(text, countryWords(c)));

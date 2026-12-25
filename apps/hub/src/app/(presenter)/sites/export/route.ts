@@ -14,7 +14,7 @@ import { BBMRI_SOURCE_LINE, searchBbmri } from "@/lib/bbmri";
 import { EMA_STUDIES_SOURCE_LINE, searchEmaStudies } from "@/lib/ema-studies";
 import { parseStudyQuery, studiesCsv, StudyQueryError } from "@/lib/ema-studies-model";
 import { bbmriCsv, BbmriQueryError, parseBbmriQuery } from "@/lib/bbmri-model";
-import { conditionIcd } from "@/lib/site-intel-model";
+import { conditionIcd } from "@/lib/disease-names";
 import { hdhCsv, HdhQueryError, parseHdhQuery, frenchTerms } from "@/lib/hdhfr-model";
 import { ehdenCsv, EhdenQueryError, parseEhdenQuery } from "@/lib/ehden-model";
 import { ERN_SOURCE_LINE, searchErn } from "@/lib/ern";

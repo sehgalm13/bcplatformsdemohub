@@ -269,6 +269,21 @@ test("mergeStudies counts a trial in both registries once and joins its sites", 
   assert.equal(neu.recruitingHere, 2); // status in the country, as CTIS gives it
 });
 
+test("mergeStudies keeps two NCT numbers apart when they share an EU CT number", () => {
+  const phase1 = { ...studies[0], key: "NCT90000011", nctId: "NCT90000011", euCt: "2024-500009-11-00" };
+  const phase2 = { ...studies[0], key: "NCT90000012", nctId: "NCT90000012", euCt: "2024-500009-11-00" };
+  const ctis = fromCtis(ctisRow("2024-500009-11-00", 4, ["Germany:4"]), ctisTrial("2024-500009-11-00", "NCT90000012", [ctisSite("Klinikum Neu", "Neustadt", "Germany")], "2024-06-10"));
+  for (const merged of [mergeStudies([phase1, phase2], [ctis]), mergeStudies([ctis], [phase1, phase2])]) {
+    assert.deepEqual(merged.map((s) => s.nctId).sort(), ["NCT90000011", "NCT90000012"]);
+    // The CTIS record's sites go to the trial it names.
+    const second = merged.find((s) => s.nctId === "NCT90000012")!;
+    assert.ok(second.registries.includes("ctis") && second.sites.some((x) => x.city === "Neustadt"));
+    assert.ok(!merged.find((s) => s.nctId === "NCT90000011")!.sites.some((x) => x.city === "Neustadt"));
+  }
+  // The other trial with the number is in CTIS too.
+  assert.ok(mergeStudies([phase1, phase2], [ctis]).every((s) => s.registries.includes("ctis")));
+});
+
 // ---------- ROR ----------
 import { acceptRorMatch, distinctiveTokens, mergeByRor, sameCity, type RorCandidate } from "../src/lib/site-intel-model";
 
@@ -659,19 +674,8 @@ test("mergeByRor keeps the alias name when a ROR-matched row joins an alias row"
   assert.equal(merged.sites[0].ror?.score, 1);
 });
 
-import {
-  allWordsIn,
-  compactDrks,
-  conditionIcd,
-  drksMatches,
-  fromDrks,
-  JsonArraySplitter,
-  placeDrksSites,
-  secondaryRegistryIds,
-  shownTitle,
-  studyRows,
-  type DrksRaw,
-} from "../src/lib/site-intel-model";
+import { allWordsIn, conditionIcd } from "../src/lib/disease-names";
+import { compactDrks, drksMatches, fromDrks, JsonArraySplitter, placeDrksSites, secondaryRegistryIds, shownTitle, studyRows, type DrksRaw } from "../src/lib/site-intel-model";
 
 // A fictional DRKS export record (raw shape), with contact people that must never be read.
 const drksRaw = (o: Partial<{ id: string; title: string; reg: string; upd: string; type: string; status: string; start: string; countries: string[]; institutes: { name: string; city: string }[]; nct: string; icd: string }> = {}): DrksRaw => ({

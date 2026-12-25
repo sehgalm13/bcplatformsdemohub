@@ -4,7 +4,7 @@ import { epiFile, getJson } from "./epi-fetch";
 import { confirmRorMatch } from "./hospital-match-model";
 import { EUTILS, inTurn, ncbiQuery } from "./ncbi";
 import { openalexGet } from "./openalex";
-import { addressNames, addressParts, countryName, inCityOf, INDEXED_READ, isUnitOnly, kindOf, meshFor, nameOptions, orgRows, PAPERS_READ, parsePapers, publicationsTerm, type MeshRecord, type NameOption, type Org, type OrgRow, type Paper, type PaperOrgs } from "./publications-model";
+import { addressNames, addressParts, countryName, inCityOf, INDEXED_READ, isUnitOnly, kindOf, meshFor, namesakeElsewhere, nameOptions, orgRows, PAPERS_READ, parsePapers, publicationsTerm, townsOf, type MeshRecord, type NameOption, type Org, type OrgRow, type Paper, type PaperOrgs } from "./publications-model";
 import { pubmedSearchUrl, titleNames } from "./pubmed-model";
 import { countryCode, type SiteQuery } from "./site-intel-model";
 import { shared } from "./shared";
@@ -29,6 +29,8 @@ export interface Publications {
   /** The heading PubMed's dictionary has for the condition, when it knows it. */
   heading?: string;
   papers: Paper[];
+  /** Papers found that name only the opposite of the disease ("non-small cell"): left out. */
+  setAside: number;
   total: number;
   /** Every paper found was read: only then are organisations ranked and counted. */
   complete: boolean;
@@ -55,7 +57,7 @@ interface OaOrg {
   display_name: string;
   display_name_alternatives?: string[] | null;
   display_name_acronyms?: string[] | null;
-  geo?: { city?: string | null } | null;
+  geo?: { city?: string | null; latitude?: number | null; longitude?: number | null } | null;
   country_code?: string | null;
   type?: string | null;
   associated_institutions?: { display_name: string; relationship: string; ror?: string | null }[] | null;
@@ -81,7 +83,7 @@ async function search(term: string, max: number): Promise<{ total: number; ids: 
   return { total: Number(j.esearchresult?.count ?? 0) || 0, ids: numbers(j.esearchresult?.idlist) };
 }
 /** Titles of papers by number, a batch after the other (about 5 MB of XML each, dropped at once). */
-export async function papersById(ids: string[]): Promise<Paper[]> {
+export async function papersById(ids: string[], names: string[] = []): Promise<Paper[]> {
   const fx = await fixture();
   if (fx) {
     const all = Object.values(fx.searches ?? {}).flatMap((s) => parsePapers(s.xml + (s.indexedXml ?? "")));
@@ -90,7 +92,7 @@ export async function papersById(ids: string[]): Promise<Paper[]> {
   const out: Paper[] = [];
   for (let i = 0; i < ids.length; i += FETCH_BATCH)
     // `view=papers` is ignored by PubMed: it keeps these answers apart from the published studies mode's in the cache.
-    out.push(...(await inTurn(() => getJson<Paper[]>("pubmed", `${EUTILS}/efetch.fcgi?${ncbiQuery("pubmed")}&retmode=xml&view=papers&id=${ids.slice(i, i + FETCH_BATCH).join(",")}`, "application/xml", async (res) => parsePapers(await res.text()), ids.length <= FETCH_BATCH))));
+    out.push(...(await inTurn(() => getJson<Paper[]>("pubmed", `${EUTILS}/efetch.fcgi?${ncbiQuery("pubmed")}&retmode=xml&view=papers${names.length ? `&about=${encodeURIComponent(names.join("|"))}` : ""}&id=${ids.slice(i, i + FETCH_BATCH).join(",")}`, "application/xml", async (res) => parsePapers(await res.text(), names), ids.length <= FETCH_BATCH))));
   const order = new Map(ids.map((id, k) => [id, k]));
   return out.sort((a, b) => (order.get(a.pmid) ?? 0) - (order.get(b.pmid) ?? 0));
 }
@@ -130,6 +132,7 @@ const toOrg = (o: OaOrg): Org => ({
   names: o.display_name_alternatives ?? [],
   acronyms: o.display_name_acronyms ?? [],
   city: o.geo?.city ?? "",
+  ...(typeof o.geo?.latitude === "number" && typeof o.geo.longitude === "number" ? { geo: { lat: o.geo.latitude, lon: o.geo.longitude } } : {}),
   cc: (o.country_code ?? "").toUpperCase(),
   kind: kindOf(o.type, [o.display_name, ...(o.display_name_alternatives ?? [])]),
   ...(() => {
@@ -212,8 +215,13 @@ async function organisations(pmids: string[], read: Promise<Paper[]>, countries:
   if (orgCache.size > 4000) for (const k of [...orgCache.keys()].slice(0, 1000)) orgCache.delete(k);
   // A hospital's name can be written another way round ("The Second Hospital of Lanzhou University"): one part of the
   // address then has to name it by the rules that check ROR's proposals for trial sites.
+  const towns = new Map<string, ReturnType<typeof townsOf>>();
+  const townsIn = (cc: string) => {
+    if (!towns.has(cc)) towns.set(cc, townsOf(known.values(), cc));
+    return towns.get(cc)!;
+  };
   const named = (address: string, org: Org) =>
-    addressNames(address, org) ||
+    (addressNames(address, org) && !namesakeElsewhere(address, org, townsIn(org.cc))) ||
     (org.kind === "hospital" &&
       inCityOf(address, org.city) &&
       addressParts(address).some((name) => !isUnitOnly(name) && confirmRorMatch({ name, city: org.city, country: countryName(org.cc) }, { id: org.ror, name: org.name, city: org.city, score: 1, names: [org.name, ...org.names] })));
@@ -274,11 +282,14 @@ async function read(q: SiteQuery, ticked: string[] | null): Promise<Publications
   const term = publicationsTerm(base);
   let papers: Paper[] = [];
   let total = 0;
+  let setAside = 0;
+  let complete = false;
   let indexed: Publications["indexed"] = { papers: [], total: 0, url: indexedTerm ? pubmedSearchUrl(indexedTerm) : "" };
   if (fx) {
     const f = fx.searches?.[q.condition.toLowerCase()];
     papers = parsePapers(f?.xml ?? "");
     total = f?.total ?? 0;
+    complete = total <= PAPERS_READ && papers.length >= total * 0.98;
     indexed = { ...indexed, papers: parsePapers(f?.indexedXml ?? ""), total: f?.indexedTotal ?? 0 };
   }
   let rows: OrgRow[] = [];
@@ -300,17 +311,23 @@ async function read(q: SiteQuery, ticked: string[] | null): Promise<Publications
       total = found.total;
       const more = indexedTerm ? await search(indexedTerm, INDEXED_READ) : { total: 0, ids: [] };
       // One fetch for both, so the papers listed apart cost no request of their own.
-      const all = papersById([...found.ids, ...more.ids]).then((l) => new Map(l.map((p) => [p.pmid, p])));
-      const pick = (from: Map<string, Paper>, ids: string[]) => ids.flatMap((id) => from.get(id) ?? []);
+      const all = papersById([...found.ids, ...more.ids], names).then((l) => new Map(l.map((p) => [p.pmid, p])));
+      const pick = (from: Map<string, Paper>, ids: string[]) => ids.flatMap((id) => from.get(id) ?? []).filter((p) => !p.other);
       const read = all.then((m) => pick(m, found.ids));
       const orgs = askOrgs(found.ids, read);
       papers = await read;
-      indexed = { ...indexed, papers: pick(await all, more.ids), total: more.total };
+      const got = await all;
+      const readable = found.ids.filter((id) => got.has(id)).length;
+      complete = total <= PAPERS_READ && readable >= total * 0.98;
+      setAside = readable - papers.length;
+      // The papers left out are no part of a complete total.
+      if (complete) total -= setAside;
+      indexed = { ...indexed, papers: pick(got, more.ids), total: more.total };
       await orgs;
     } catch (e) {
       throw new PublicationsError(e instanceof Error ? e.message : String(e));
     }
-  return { options, names, heading, papers, total, complete: total <= PAPERS_READ && papers.length >= total * 0.98, indexed, rows, withoutOrg, orgsFailed, url: pubmedSearchUrl(term), readAt: new Date().toISOString(), fixture: !!fx };
+  return { options, names, heading, papers, setAside, total, complete, indexed, rows, withoutOrg, orgsFailed, url: pubmedSearchUrl(term), readAt: new Date().toISOString(), fixture: !!fx };
 }
 
 /** The credit lines for the page and the CSV. */

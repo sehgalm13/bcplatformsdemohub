@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addressNames, addressParts, chosenNames, inCityOf, isChoice, isTrial, isUnitOnly, kindOf, meshFor, nameOptions, orgKind, orgRows, paperTypes, parsePapers, publicationsCsv, publicationsTerm, spellings, trialsOfPapers, trialUrl, unconfirmed, uninvert, withTrialSites, type Org, type Paper } from "../src/lib/publications-model.ts";
+import { spellings } from "../src/lib/disease-names";
+import { addressNames, addressParts, chosenNames, inCityOf, isChoice, isTrial, isUnitOnly, kindOf, meshFor, namesakeElsewhere, nameOptions, orgKind, orgRows, paperTypes, parsePapers, publicationsCsv, publicationsTerm, townsOf, trialsOfPapers, trialUrl, unconfirmed, uninvert, withTrialSites, type Org, type Paper } from "../src/lib/publications-model.ts";
 import { ncbiRequest } from "../src/lib/pubmed-model.ts";
 import { ALL_COUNTRIES, linkedPapers, trialPapers, type RegStudy, type StudyRow } from "../src/lib/site-intel-model.ts";
 
@@ -10,6 +11,9 @@ const paper = (o: Partial<Paper>): Paper => ({ pmid: "1", title: "Fictional pape
 test("names: the typed one, spellings and dictionary names; broader ones start unticked", () => {
   assert.equal(uninvert("Thrombocytopenia, Neonatal Alloimmune"), "Neonatal Alloimmune Thrombocytopenia");
   assert.ok(spellings("fetal thrombocytopenia").includes("foetal thrombocytopaenia"));
+  // Diseases named after a person, with and without the apostrophe.
+  for (const typed of ["Hodgkin's lymphoma", "Hodgkin lymphoma", "Hodgkin’s lymphoma"]) for (const x of ["Hodgkin's lymphoma", "Hodgkin lymphoma"]) assert.ok(spellings(typed).includes(x), `${typed}: ${x}`);
+  assert.deepEqual(spellings("wilson trial"), ["wilson trial"]);
   const mesh = { ui: "D1", terms: ["Thrombocytopenia, Neonatal Alloimmune", "Neonatal Thrombocytopenia", "Fetal and Neonatal Alloimmune Thrombocytopenia"] };
   const o = nameOptions("neonatal alloimmune thrombocytopenia", ["FNAIT"], mesh);
   assert.deepEqual(o.filter((x) => x.byDefault).map((x) => x.name), ["neonatal alloimmune thrombocytopenia", "FNAIT", "Fetal and Neonatal Alloimmune Thrombocytopenia"]);
@@ -63,6 +67,10 @@ test("study types: PubMed's filing, then the title, then the abstract's own desi
   // A trial that is only wanted, planned or earlier is not this paper's design.
   assert.deepEqual(of("A receptor in lung cancer", { abstract: "A phase 3 trial is warranted. We need randomised studies." }), ["unclear"]);
   assert.deepEqual(of("Phases of care"), ["unclear"]);
+  // A later analysis of a named trial has its phase; work on other studies has no design of its own.
+  assert.deepEqual(of("Subgroup analysis of FICTA-MM in older patients", { abstract: "The phase 3 FICTA-MM trial (NCT90000001) showed a benefit." }), ["phase3"]);
+  assert.deepEqual(of("Drug X versus Y", { abstract: "The phase 3 FICTA-MM trial showed a benefit; we looked at cells." }), ["unclear"]);
+  assert.deepEqual(of("Drug X versus Y: an indirect comparison", { abstract: "Patients were randomised in both trials." }), ["unclear"]);
   assert.deepEqual(of("Drug X: a non-randomised comparison", { mesh: ["Retrospective Studies"] }), ["observational"]);
   // Real-world studies are observational too; the title decides against a trial only mentioned in the abstract.
   assert.deepEqual(of("Real-world use of drug X", { abstract: "In this phase 3 trial of 2015, patients were randomised." }), ["observational", "realworld"]);
@@ -88,6 +96,20 @@ test("an address confirms an organisation only when it names it", () => {
   const uni = org({ name: "University of Beispielstadt", kind: "university" });
   assert.ok(addressNames("Institute, Beispielstadt University, Germany", uni));
   assert.ok(!addressNames("University of Musterburg, Institute of Beispielstadt", uni));
+});
+
+test("addresses: footnote numbers, apostrophes, companies, and a namesake hospital in another town", () => {
+  assert.ok(addressNames("4University of Beispielstadt, Beispielstadt, UK", org({ name: "University of Beispielstadt", kind: "university" })));
+  assert.ok(addressNames("Department of X, Queens University, Beispielstadt", org({ name: "Queen's University", kind: "university" })));
+  assert.ok(addressNames("Guy's and St Thomas's Hospital, London", org({ name: "St Thomas' Hospital", city: "London", cc: "GB" })));
+  assert.ok(addressNames("Fictopharm Ltd, Othertown, UK", org({ name: "Fictopharm (United Kingdom)", kind: "company", cc: "GB" })));
+  const paris = org({ name: "Hôpital Jean-Exemple", city: "Paris", cc: "FR", geo: { lat: 48.9, lon: 2.35 } });
+  const towns = townsOf([paris, org({ id: "I9", name: "CHU de Musterville", city: "Musterville", cc: "FR", geo: { lat: 45.7, lon: 4.8 } })], "FR");
+  assert.ok(namesakeElsewhere("Hôpital Jean-Exemple, Musterville, France", paris, towns));
+  assert.ok(!namesakeElsewhere("Hôpital Jean-Exemple, Paris, France", paris, towns));
+  assert.ok(!namesakeElsewhere("Hôpital Jean-Exemple, Paris, France; CHU de Musterville, Musterville, France", paris, towns));
+  // A university hospital can have several places.
+  assert.ok(!namesakeElsewhere("Hôpital Universitaire Jean-Exemple, Musterville", { ...paris, name: "Hôpital Universitaire Jean-Exemple" }, towns));
 });
 
 test("cities in their usual spellings, parts of an address, and departments called clinics", () => {

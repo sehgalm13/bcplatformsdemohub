@@ -6,11 +6,16 @@
  * No contact details are read or shown.
  */
 
+import { allWordsIn, conditionIcd, naming, spellings } from "./disease-names";
+
 /** The study fields the tool asks ClinicalTrials.gov for (no contacts). */
 export const CTGOV_FIELDS = [
   "NCTId",
   "SecondaryId",
   "BriefTitle",
+  "OfficialTitle",
+  "Condition",
+  "Keyword",
   "OverallStatus",
   "Phase",
   "StudyType",
@@ -123,10 +128,30 @@ export function parseSiteQuery(q: Record<string, string | string[] | undefined>)
 
 const quoteArea = (v: string) => `"${v.replace(/"/g, "")}"`;
 
+/** The registry's search language (AND, brackets, quotes) typed by the user is passed on as it is. */
+const ctgovSyntax = (c: string) => /["()[\]]|\b(AND|OR|NOT)\b/.test(c);
+/** The condition in all its spellings. */
+export function ctgovCondition(condition: string): string {
+  const names = ctgovSyntax(condition) ? [condition] : spellings(condition);
+  return names.length > 1 ? names.map((n) => `(${n})`).join(" OR ") : names[0];
+}
+/**
+ * The same, asked of the words the study's own team wrote (conditions, titles, keywords), with the registry's synonyms: its plain
+ * condition search also uses headings a program assigned, which file PD-1 cancer trials under Parkinson's disease.
+ */
+export const ctgovOwnWords = (condition: string) =>
+  ctgovSyntax(condition) ? null : spellings(condition).flatMap((n) => ["Condition", "BriefTitle", "OfficialTitle", "Keyword"].map((a) => `AREA[${a}]"${n}"`)).join(" OR ");
+/** Whether a study found is about the disease: in its own words (`own`: the registry finds it there), and not only as "non-…". */
+export function ctgovNames(s: CtStudy, condition: string, own: boolean): boolean {
+  const { identificationModule: i, conditionsModule: c } = s.protocolSection;
+  const n = naming([condition], [i.briefTitle, i.officialTitle, ...(c?.conditions ?? []), ...(c?.keywords ?? [])].filter(Boolean).join(" | "));
+  return n === "named" || (own && n === "unnamed");
+}
+
 /** The ClinicalTrials.gov API v2 query parameters for a search (without paging). */
 export function ctgovParams(q: SiteQuery): URLSearchParams {
   const p = new URLSearchParams();
-  p.set("query.cond", q.condition);
+  p.set("query.cond", ctgovCondition(q.condition));
   if (q.terms) p.set("query.term", q.terms);
   const advanced: string[] = [];
   if (q.countries.length)
@@ -160,7 +185,9 @@ export interface CtLocation {
 }
 export interface CtStudy {
   protocolSection: {
-    identificationModule: { nctId: string; briefTitle?: string; secondaryIdInfos?: { id?: string }[] };
+    identificationModule: { nctId: string; briefTitle?: string; officialTitle?: string; secondaryIdInfos?: { id?: string }[] };
+    /** Read to check that the study names the disease (`ctgovNames`), then dropped. */
+    conditionsModule?: { conditions?: string[]; keywords?: string[] };
     statusModule?: { overallStatus?: string; startDateStruct?: { date?: string }; lastUpdatePostDateStruct?: { date?: string } };
     sponsorCollaboratorsModule?: { leadSponsor?: { name?: string; class?: string } };
     designModule?: { studyType?: string; phases?: string[]; patientRegistry?: boolean; enrollmentInfo?: { count?: number } };
@@ -501,6 +528,8 @@ export interface CtisSearchRow {
   ctNumber: string;
   ctStatus?: number;
   ctTitle?: string;
+  /** The condition as the sponsor wrote it. */
+  conditions?: string;
   /** "Germany:5": a member state and the trial's status code there. */
   trialCountries?: string[];
   trialPhase?: string;
@@ -617,6 +646,11 @@ export function fromCtis(row: CtisSearchRow, t: CtisTrial): RegStudy {
   };
 }
 
+/** Whether a row of CTIS's search is about the disease: CTIS finds the words of a name anywhere, "non-small cell" for "small cell" too. */
+export function ctisNames(row: CtisSearchRow, condition: string): boolean {
+  const n = naming([condition], `${row.ctTitle ?? ""} | ${row.conditions ?? ""}`);
+  return n === "named" || (n === "unnamed" && !row.conditions);
+}
 /** Whether a CTIS search row fits the search (countries, status, start year is checked later). */
 export function ctisRowMatches(row: CtisSearchRow, q: SiteQuery): boolean {
   const st = STATUS_SETS[q.status].ctis as readonly number[];
@@ -636,10 +670,16 @@ export function ctisRowMatches(row: CtisSearchRow, q: SiteQuery): boolean {
 export function mergeStudies(...lists: RegStudy[][]): RegStudy[] {
   const out: RegStudy[] = [];
   const ids = (st: RegStudy) => [st.nctId, st.euCt, st.isrctn, st.drks].filter((x): x is string => !!x);
-  const byId = new Map<string, RegStudy>();
+  const byId = new Map<string, RegStudy[]>();
+  const remember = (st: RegStudy) => {
+    for (const i of ids(st)) if (!byId.get(i)?.includes(st)) byId.set(i, [...(byId.get(i) ?? []), st]);
+  };
   for (const list of lists)
     for (const st of list) {
-      const match = ids(st).map((i) => byId.get(i)).find(Boolean);
+      // Two NCT numbers are two trials, also when they share an EU CT number (a programme's phases, a platform's parts).
+      const match = ids(st)
+        .flatMap((i) => byId.get(i) ?? [])
+        .find((m) => !m.nctId || !st.nctId || m.nctId === st.nctId);
       if (match) {
         match.nctId ??= st.nctId;
         match.euCt ??= st.euCt;
@@ -652,11 +692,14 @@ export function mergeStudies(...lists: RegStudy[][]): RegStudy[] {
         match.registries = REGISTRY_ORDER.filter((r) => match.registries.includes(r) || st.registries.includes(r));
         match.sites.push(...st.sites);
         if (st.papers) match.papers = [...(match.papers ?? []), ...st.papers.filter((p) => !match.papers?.some((x) => x.pmid === p.pmid))];
-        for (const i of ids(match)) byId.set(i, match);
+        remember(match);
+        // CTIS lists every trial that has its number.
+        if (st.registries.includes("ctis") && st.euCt)
+          for (const m of byId.get(st.euCt) ?? []) if (!m.registries.includes("ctis")) m.registries = REGISTRY_ORDER.filter((r) => r === "ctis" || m.registries.includes(r));
       } else {
         const copy = { ...st, sites: [...st.sites], registries: [...st.registries] };
         out.push(copy);
-        for (const i of ids(copy)) byId.set(i, copy);
+        remember(copy);
       }
     }
   return out;
@@ -1393,11 +1436,13 @@ export const RWE_TERMS = ['"real-world"', "observational", "retrospective", "reg
 
 /**
  * The OpenAlex title-and-abstract search for real-world papers on a condition. Five boolean operators
- * at most (OpenAlex slows searches with more); commas would split the filter, so they become spaces.
+ * (OpenAlex slows searches with many more); commas would split the filter, so they become spaces.
  */
 export function openalexSearch(condition: string): string {
   const c = condition.replace(/[",]/g, " ").replace(/\s+/g, " ").trim();
-  return `"${c}" AND (${RWE_TERMS.join(" OR ")})`;
+  // "small cell lung cancer" is part of "non-small cell lung cancer": papers with the opposite are left out.
+  const opposite = /\bnon\b/i.test(c) ? null : /\b(small[- ]cell|hodgkin|cystic fibrosis)/i.exec(c)?.[1].replace("-", " ").toLowerCase();
+  return `"${c}" AND (${RWE_TERMS.join(" OR ")})${opposite ? ` NOT "non ${opposite}"` : ""}`;
 }
 
 /** The works filter for a search, a year range and OpenAlex institution ids (counted with their sub-units). */
@@ -1536,6 +1581,7 @@ export function fromIsrctn(t: IsrctnTrial, today: string): RegStudy {
 /** Whether an ISRCTN trial fits the status, type and start-year choices (countries are in the query). */
 export function isrctnMatches(t: IsrctnTrial, q: SiteQuery, today: string): boolean {
   const st = isrctnStatus(t, today);
+  if (naming([q.condition], t.title) === "other") return false;
   if (q.status === "recruiting" && !(st.recruiting || st.text === "Not yet recruiting")) return false;
   if (q.status === "active" && !st.active) return false;
   if (q.types.length === 1) {
@@ -1664,64 +1710,13 @@ export const ISO_COUNTRY: Record<string, string> = {
 };
 
 /**
- * ICD-10 categories for common conditions, so a DRKS study coded C34 counts for "lung cancer" even
- * when its title says "NSCLC". Not used when the condition names a subtype ("small cell"), which the
- * category does not separate.
- */
-const CONDITION_ICD: [RegExp, string[]][] = [
-  [/\b(lung|bronch\w*) (cancer|carcinoma|neoplasm)/i, ["C34"]],
-  [/\bbreast (cancer|carcinoma|neoplasm)/i, ["C50"]],
-  [/\b(colorectal|colon|bowel) (cancer|carcinoma)/i, ["C18", "C19", "C20"]],
-  [/\brectal (cancer|carcinoma)/i, ["C20"]],
-  [/\bprostate (cancer|carcinoma)/i, ["C61"]],
-  [/\bmelanoma\b/i, ["C43"]],
-  [/\bovarian (cancer|carcinoma)/i, ["C56"]],
-  [/\b(gastric|stomach) (cancer|carcinoma)/i, ["C16"]],
-  [/\bpancreatic (cancer|carcinoma)/i, ["C25"]],
-  [/\btype 2 diabetes|\bdiabetes mellitus,? type 2|\bt2dm?\b/i, ["E11"]],
-  [/\brheumatoid arthritis/i, ["M05", "M06"]],
-];
-export function conditionIcd(condition: string): string[] {
-  if (/\bsmall[- ]cell\b/i.test(condition)) return [];
-  return CONDITION_ICD.filter(([re]) => re.test(condition)).flatMap(([, codes]) => codes);
-}
-
-/** Acronyms in titles, spelled out so their words count. */
-const ACRONYMS: [RegExp, string][] = [
-  [/\bNSCLC\b/g, "non small cell lung cancer"],
-  [/\bSCLC\b/g, "small cell lung cancer"],
-  [/\bCRC\b/g, "colorectal cancer"],
-  [/\bT2DM?\b/g, "type 2 diabetes"],
-  [/\bHCC\b/g, "hepatocellular carcinoma"],
-];
-const CANCER_WORDS = new Set(["cancer", "carcinoma", "neoplasm", "tumor", "tumour", "malignancy", "carcinomas", "cancers", "neoplasms", "tumors", "tumours"]);
-const MATCH_STOP = new Set(["of", "the", "and", "in", "with", "for", "a", "an"]);
-const words = (s: string) =>
-  s
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean);
-/** Every word of `query` (stop words aside) is in `text`; "cancer" also as carcinoma, neoplasm or tumour; plurals count. */
-export function allWordsIn(query: string, text: string): boolean {
-  let t = text;
-  for (const [re, full] of ACRONYMS) t = t.replace(re, ` ${full} `);
-  const have = new Set(words(t).flatMap((w) => [w, w.replace(/s$/, "")]));
-  const hasCancer = [...CANCER_WORDS].some((w) => have.has(w));
-  const want = words(query).filter((w) => !MATCH_STOP.has(w));
-  return want.length > 0 && want.every((w) => have.has(w) || have.has(w.replace(/s$/, "")) || (CANCER_WORDS.has(w) && hasCancer));
-}
-
-/**
- * Whether a DRKS study fits the search. DRKS has no search API, so the condition is matched here: all
- * its words in the English title or condition text, or (for common conditions) an ICD-10 code in its
+ * Whether a DRKS study fits the search. DRKS has no search API, so the condition is matched here: named
+ * in the English title or condition text (`naming`), or (for common conditions) an ICD-10 code in its
  * category. Other terms, countries, type, status and start year as for the other registries.
  */
 export function drksMatches(r: DrksRecord, q: SiteQuery): boolean {
-  const text = `${r.title} ${r.conditions}`;
+  const text = `${r.title} | ${r.conditions}`;
   const icd = conditionIcd(q.condition);
-  if (!(allWordsIn(q.condition, text) || (icd.length > 0 && r.icd.some((c) => icd.some((p) => c.startsWith(p)))))) return false;
   if (q.terms && !allWordsIn(q.terms, text)) return false;
   if (q.countries.length && !r.countries.some((c) => q.countries.includes(ISO_COUNTRY[c] ?? ""))) return false;
   if (q.types.length === 1 && r.type !== q.types[0]) return false;
@@ -1729,6 +1724,8 @@ export function drksMatches(r: DrksRecord, q: SiteQuery): boolean {
   if (q.status === "recruiting" && !(st.recruiting || st.notYet)) return false;
   if (q.status === "active" && !st.active) return false;
   if (q.since && !(r.start && Number(r.start.slice(0, 4)) >= q.since)) return false;
+  // Last, because it costs the most.
+  if (!(naming([q.condition], text) === "named" || (icd.length > 0 && r.icd.some((c) => icd.some((p) => c.startsWith(p)))))) return false;
   return true;
 }
 
@@ -1829,7 +1826,8 @@ export class JsonArraySplitter {
 /** The ISRCTN API query (its own search syntax): condition, optional terms, recruitment countries. */
 export function isrctnQuery(q: SiteQuery): string {
   const clean = (s: string) => s.replace(/["\\]/g, " ").replace(/\s+/g, " ").trim();
-  const parts = [`condition:"${clean(q.condition)}"`];
+  const names = spellings(clean(q.condition)).map((n) => `condition:"${n}"`);
+  const parts = [names.length > 1 ? `(${names.join(" OR ")})` : names[0]];
   if (q.terms) parts.push(`"${clean(q.terms)}"`);
   if (q.countries.length) parts.push(`(${q.countries.map((c) => `recruitmentCountry:"${c === "Turkey (Türkiye)" ? "Turkey" : c}"`).join(" OR ")})`);
   return parts.join(" AND ");

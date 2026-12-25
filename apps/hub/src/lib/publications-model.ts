@@ -1,5 +1,6 @@
+import { naming, spellings } from "./disease-names";
 import { countryWords, foldText, plain } from "./pubmed-model";
-import { ALL_COUNTRIES, cityNorm, citySpellings, countryCode, csvCell, normaliseName, type RegStudy, type StudyLink, type StudyListItem } from "./site-intel-model";
+import { ALL_COUNTRIES, cityNorm, citySpellings, countryCode, csvCell, distanceKm, normaliseName, type RegStudy, type StudyLink, type StudyListItem } from "./site-intel-model";
 
 /**
  * Site Intelligence, publications of a registry search (pure, unit-tested): study papers in PubMed that name the
@@ -72,20 +73,6 @@ const wordSet = (name: string) =>
   );
 const sameText = (name: string) => foldText(uninvert(name)).split(" ").map(singular).join(" ");
 
-const BRITISH: [RegExp, string][] = [
-  [/haem/g, "hem"], [/aemia/g, "emia"], [/oedema/g, "edema"], [/oesoph/g, "esoph"], [/tumour/g, "tumor"], [/foetal/g, "fetal"], [/paediatric/g, "pediatric"], [/coeliac/g, "celiac"], [/ischaemi/g, "ischemi"], [/diarrhoea/g, "diarrhea"], [/paenia\b/g, "penia"],
-];
-const AMERICAN: [RegExp, string][] = [
-  [/\bhem(?=o|a)/g, "haem"], [/emia\b/g, "aemia"], [/\bedema/g, "oedema"], [/\besoph/g, "oesoph"], [/tumor/g, "tumour"], [/\bfetal/g, "foetal"], [/pediatric/g, "paediatric"], [/\bceliac/g, "coeliac"], [/ischemi/g, "ischaemi"], [/penia\b/g, "paenia"],
-];
-/** The name, and its British and American spellings: always searched together. */
-export function spellings(name: string): string[] {
-  const low = name.trim();
-  const us = BRITISH.reduce((s, [a, b]) => s.replace(new RegExp(a.source, "gi"), b), low);
-  const uk = AMERICAN.reduce((s, [a, b]) => s.replace(new RegExp(a.source, "gi"), b), us);
-  const seen = new Set<string>();
-  return [low, us, uk].filter((x) => !seen.has(x.toLowerCase()) && !!seen.add(x.toLowerCase()));
-}
 
 /**
  * The names offered for a condition: the one typed, the team's true equivalents (`title_names`), and the other names in
@@ -148,12 +135,15 @@ const STUDY_PAPERS =
     ...["cohort", "retrospective*", "prospective*", "registry", "registries", "real-world", "real world", "real-life", "randomized", "randomised", "observational", "case series", "cross-sectional", "case-control", "population-based", "nationwide", "single-arm", "open-label", "dose-escalation", "first-in-human", "pilot study"],
     ...["1", "2", "3", "4", "I", "II", "III", "IV", "1b", "Ib", "2a", "IIa", "2b", "IIb", "3b", "IIIb"].map((n) => `phase ${n}`),
     ...["NCT0*", "ISRCTN*", "DRKS0*"],
+    // Studies of patients whose record names no design ("Response to vaccination in multiple myeloma"; about one in five of such papers was missed).
+    ...["patients were included", "patients were enrolled", "participants were", "we included", "were enrolled", "consecutive patients", "patients underwent", "patients received", "patients treated", "treated patients", "included patients", "survey", "questionnaire*", "interviews", "genome-wide association", "median follow-up", "overall survival", "a total of", "healthy volunteers", "healthy controls", "children with", "adults with", "medical records"],
   ]
     .map((w) => (w.endsWith("*") ? `${w}[tiab]` : `"${w}"[tiab]`))
     .join(" OR ") +
   ")";
 const NOT_STUDIES =
-  '(Review[pt] OR "Systematic Review"[pt] OR "Meta-Analysis"[pt] OR Editorial[pt] OR Comment[pt] OR Letter[pt] OR News[pt] OR "Case Reports"[pt] OR Preprint[pt] ' +
+  '(Review[pt] OR "Systematic Review"[pt] OR "Meta-Analysis"[pt] OR Editorial[pt] OR Comment[pt] OR Letter[pt] OR News[pt] OR "Case Reports"[pt] OR Preprint[pt] OR Guideline[pt] OR "Consensus Statement"[pt] ' +
+  'OR "meta-analysis"[ti] OR "systematic review"[ti] OR "scoping review"[ti] OR "literature review"[ti] OR "narrative review"[ti] ' +
   'OR "Retracted Publication"[pt] OR "Retraction of Publication"[pt] OR "Published Erratum"[pt] OR (animals[mh] NOT humans[mh]))';
 
 /** How an author's address names a country: its names only, never the word for its people ("German Cancer Society" is no address). */
@@ -201,6 +191,8 @@ export function publicationsTerm(q: PublicationQuery, heading?: string): string 
   ]
     .filter(Boolean)
     .join(" AND ")
+    // Nearly every hit on "small cell lung cancer" is non-small cell, more than can be read: only those that also say SCLC, or one of its two stages, are asked for.
+    .concat(q.names.some((n) => /\bsmall[- ]cell\b/i.test(n)) && !q.names.some((n) => /\bnon\b|NSCLC/i.test(n)) ? ' NOT ("non small cell"[tiab] NOT (SCLC[tiab] OR "extensive stage"[tiab] OR "limited stage"[tiab]))' : "")
     .concat(` NOT ${NOT_STUDIES}`, heading ? ` NOT ${named}` : "");
 }
 
@@ -215,6 +207,8 @@ export interface Paper {
   trials: string[];
   /** What the paper reports (`PAPER_TYPES`), at least one. */
   types: PaperType[];
+  /** It names only the opposite of the disease searched: left out. */
+  other?: boolean;
 }
 const tag = (xml: string, name: string) => plain(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`).exec(xml)?.[1] ?? "");
 /** Trial numbers as an abstract writes them. */
@@ -238,6 +232,11 @@ const phasesIn = (text: string): PaperType[] =>
   });
 /** A trial named as something else: planned, wanted, or earlier work. */
 const NOT_THIS = /\b(warrant\w*|planned|need\w*|ongoing|on-going|under ?way|future|further|previous\w*|prior|earlier|recent\w*|subsequent|support\w*|upcoming|initiated|historical|other)\b/i;
+/** Work on other studies, whatever PubMed calls it: its trials are not this paper's. */
+const OF_STUDIES = /\b(meta-analys[ie]s|systematic(?:ally)? review\w*|literature review|indirect (?:treatment )?comparison|eligible studies|workshop|consensus)\b/i;
+/** "The phase 3 ICARIA-MM trial": a named trial of a phase. */
+const NAMED_TRIAL = /\bphase\s+(?:\d|IV|I{1,3})\s*[abc]?(?:\s*\/\s*(?:\d|IV|I{1,3})\s*[abc]?)?,?\s+(?:[\w-]+,?\s+){0,4}?([A-Z][A-Z0-9][\w-]*(?:\s?\d+)?)\b[^.]{0,40}\b(?:trial|study|studies|trials)\b/g;
+const LATER_ANALYSIS = /\b(post[- ]?hoc|sub[- ]?group|sub[- ]?analys[ie]s|sub-?study|secondary analys[ie]s|pre-?specified|patient-reported|pooled analys[ie]s|final (?:analys[ie]s|results))\b/i;
 const RANDOMISED = /(?<!non[- ]?)(?<!not )\brandomi[sz]ed\b(?! forest)/i;
 const DESIGN_WORDS = /\b(retrospective|prospective(?:ly)?|retrospectively|observational|cross-sectional|case[- ]control|case series|longitudinal|cohort stud(?:y|ies)|chart review|registr(?:y|ies)|nationwide|population-based)\b/i;
 const REAL_WORLD = /\b(real[- ]world|real[- ]life|routine (?:clinical )?(?:care|practice)|daily (?:clinical )?practice|everyday (?:clinical )?practice|claims (?:data|database|analysis)|health insurance|registr(?:y|ies)|electronic (?:health|medical|patient) records?|non-?interventional|chart review)\b/i;
@@ -248,15 +247,19 @@ export function paperTypes(pts: string[], mesh: string[], title: string, abstrac
   const pt = new Set(pts);
   const observes = pt.has("Observational Study") || (TITLE_OBSERVES.test(title) && ![...pt].some((x) => /^(Randomized Controlled Trial|Clinical Trial, Phase)/.test(x)) && !RANDOMISED.test(title) && !phasesIn(title).length);
   const out = new Set<PaperType>();
+  const filedTrial = [...pt].some((x) => /^(Randomized Controlled Trial|Clinical Trial|Controlled Clinical Trial)/.test(x));
+  if (!filedTrial && (OF_STUDIES.test(title) || /\b(network meta-analysis|systematic(?:ally)? review(?:ed)?|meta-analysis was|scientific workshop)\b/i.test(abstract))) return ["unclear"];
   if (!observes) {
     // The abstract counts only where it states its own design.
     const own = abstract.split(/(?<=[.;:])\s+/).filter((x) => !NOT_THIS.test(x));
-    const stated = own.filter((x) => /\b(trial|study)\b/i.test(x) && /\b(this|we|our|was an?|is an?|were enrolled|conducted|multicent\w+|open-label|double-blind|eligible|designed)\b/i.test(x));
+    const stated = own.filter((x) => /\b(trial|study)\b/i.test(x) && /\b(this|we|our|was an?|is an?|were enrolled|conducted|multicent\w+|open-label|double-blind|eligible|designed)\b/i.test(x) && !/\bparticipated in\b/i.test(x));
+    // A later analysis of a named trial ("The phase 3 ICARIA-MM trial ..."): the title names the trial, or the paper says that it is one.
+    const named = [...abstract.matchAll(NAMED_TRIAL)].filter((m) => title.includes(m[1]) || LATER_ANALYSIS.test(title) || LATER_ANALYSIS.test(abstract)).flatMap((m) => phasesIn(m[0]));
     if (pt.has("Randomized Controlled Trial") || RANDOMISED.test(title) || stated.some((x) => RANDOMISED.test(x)) || own.some((x) => /\b(?:were|was) (?:then )?(?:randomly (?:assigned|allocated)|randomi[sz]ed)\b/i.test(x))) out.add("randomised");
     const filed = [...pt].flatMap((x) => (x.startsWith("Clinical Trial, Phase") ? phasesIn(x) : []));
     // The title's own phase goes first: PubMed files some phase 3 trials (RELAY) under phase 2.
     const titled = phasesIn(title);
-    for (const x of titled.length ? titled : filed.length ? filed : stated.flatMap(phasesIn)) out.add(x);
+    for (const x of titled.length ? titled : filed.length ? filed : stated.flatMap(phasesIn).length ? stated.flatMap(phasesIn) : named) out.add(x);
     if (!out.size && (["Clinical Trial", "Controlled Clinical Trial", "Pragmatic Clinical Trial", "Clinical Trial Protocol", "Adaptive Clinical Trial", "Equivalence Trial"].some((x) => pt.has(x)) || /\b(single-arm|open-label|dose-escalation|dose-finding|first-in-human|pilot trial|clinical trial)\b/i.test(title) || stated.some((x) => /\b(single-arm|open-label|dose-escalation|first-in-human)\b/i.test(x))))
       out.add("trial");
     if (out.size) return (Object.keys(PAPER_TYPES) as PaperType[]).filter((t) => out.has(t));
@@ -266,13 +269,18 @@ export function paperTypes(pts: string[], mesh: string[], title: string, abstrac
   return ["unclear"];
 }
 
-/** PubMed's XML answer, only the fields above: authors, addresses and cited references are never read; the abstract is read for trial numbers and the design, never kept. */
-export function parsePapers(xml: string): Paper[] {
+/**
+ * PubMed's XML answer, only the fields above: authors, addresses and cited references are never read; the abstract is read for trial numbers and
+ * the design, never kept. With `names`, a paper that names only the opposite of them ("non-small cell") is marked.
+ */
+export function parsePapers(xml: string, names: string[] = []): Paper[] {
   return (xml.match(/<PubmedArticle>[\s\S]*?<\/PubmedArticle>/g) ?? []).flatMap((raw) => {
     const a = raw.replace(/<ReferenceList>[\s\S]*<\/ReferenceList>/g, "").replace(/<AuthorList[\s\S]*?<\/AuthorList>/g, "").replace(/<InvestigatorList[\s\S]*?<\/InvestigatorList>/g, "");
     const pmid = tag(a, "PMID");
     const title = (tag(a, "ArticleTitle") || tag(a, "VernacularTitle")).replace(/^\[([\s\S]*)\]\.?$/, "$1").replace(/\.$/, "");
     if (!/^\d+$/.test(pmid) || !title) return [];
+    const abstract = plain(/<Abstract>([\s\S]*?)<\/Abstract>/.exec(a)?.[1] ?? "");
+    const other = names.length > 0 && naming(names, [title, abstract, ...[...a.matchAll(/<Keyword\b[^>]*>([\s\S]*?)<\/Keyword>/g)].map((m) => plain(m[1]))].join(" | ")) === "other";
     const date = /<PubDate>([\s\S]*?)<\/PubDate>/.exec(a)?.[1] ?? "";
     return [
       {
@@ -285,8 +293,9 @@ export function parsePapers(xml: string): Paper[] {
           [...a.matchAll(/<PublicationType\b[^>]*>([^<]*)</g)].map((m) => plain(m[1])),
           [...a.matchAll(/<DescriptorName\b[^>]*>([^<]*)</g)].map((m) => plain(m[1])),
           title,
-          plain(/<Abstract>([\s\S]*?)<\/Abstract>/.exec(a)?.[1] ?? ""),
+          abstract,
         ),
+        ...(other ? { other } : {}),
       },
     ];
   });
@@ -315,6 +324,7 @@ export interface Org {
   names: string[];
   acronyms: string[];
   city: string;
+  geo?: { lat: number; lon: number };
   /** ISO country code. */
   cc: string;
   kind: OrgKind;
@@ -325,7 +335,8 @@ export interface Org {
 
 const flat = (s: string) => ` ${normaliseText(s)} `;
 const normaliseText = (s: string) =>
-  foldText(s.replace(/[łŁ]/g, "l").replace(/[øØ]/g, "o").replace(/[æÆ]/g, "ae").replace(/ß/g, "ss").replace(/[đĐ]/g, "d").replace(/&/g, " and "));
+  // "4University of Cambridge" (a footnote number), "Queen's" and "Queens" alike.
+  foldText(s.replace(/s[’'´`]s\b/g, "s").replace(/(^|[\s;,])\d{1,2}(?=\p{Lu}\p{Ll})/gu, "$1").replace(/(\p{L})[’'´`]s\b/gu, "$1s").replace(/[łŁ]/g, "l").replace(/[øØ]/g, "o").replace(/[æÆ]/g, "ae").replace(/ß/g, "ss").replace(/[đĐ]/g, "d").replace(/&/g, " and "));
 
 const withUmlauts = (s: string) => s.normalize("NFC").replace(/ä/gi, "ae").replace(/ö/gi, "oe").replace(/ü/gi, "ue");
 
@@ -361,7 +372,9 @@ export function addressNames(address: string, org: Org): boolean {
   const a = flat(address);
   const inCity = inCityOf(address, org.city);
   const parts = org.kind === "hospital" ? [] : splitAddress(address).map((x) => new Set(normaliseText(x).split(" ")));
-  for (const n of [org.name, ...org.names]) {
+  for (const given of [org.name, ...org.names]) {
+    // OpenAlex adds the country to companies: "Pfizer (United Kingdom)".
+    const n = given.replace(/\s*\([^)]*\)\s*$/, "") || given;
     const f = normaliseText(n);
     if (f.length < 5) continue;
     const bag = f.split(" ").filter((w) => !STOP.has(w) && w !== "for");
@@ -369,15 +382,37 @@ export function addressNames(address: string, org: Org): boolean {
     if (!a.includes(` ${f} `) && !(bag.length > 1 && parts.some((x) => bag.every((w) => x.has(w))))) continue;
     // "University Hospital", "St Mary's Hospital": names of many places.
     const own = normaliseName(n).split(" ").filter((w) => w.length > 2 && !GENERIC.has(w) && w !== cityNorm(org.city));
-    if (inCity || own.length >= 2 || own.some((w) => w.length >= 7)) return true;
+    if (inCity || own.length >= 2 || own.some((w) => w.length >= (org.kind === "company" ? 5 : org.kind === "hospital" ? 7 : 6))) return true;
   }
   return inCity && org.acronyms.some((x) => x.length >= 3 && !SHARED_ACRONYMS.has(x) && new RegExp(`(?<![\\p{L}\\p{N}])${x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u").test(address));
+}
+/**
+ * Whether the address puts a hospital of this name in another town ("CHU Robert Debré, Reims" is not Paris's Hôpital
+ * Robert-Debré): it leaves out the hospital's own town and gives one of the `towns` known in the country, far away.
+ */
+export function namesakeElsewhere(address: string, org: Org, towns: Map<string, { lat: number; lon: number }>): boolean {
+  // One hospital named after someone ("Hôpital Robert-Debré", "St Thomas' Hospital"); a university hospital or a service can have several places.
+  if (org.kind !== "hospital" || !org.geo || !/^(h[oô]pital|clinique|clinica|klinik|ospedale|hospital|st\.?|saint)\b|\bhospital$/i.test(org.name) || /universit|national|red cross|service|group|trust|foundation|regional/i.test(org.name)) return false;
+  const own = address.split(/\s*;\s*/).filter((part) => addressNames(part, org));
+  const far = (part: string) => {
+    const text = flat(part);
+    return !inCityOf(part, org.city) && [...towns].some(([town, at]) => text.includes(` ${town} `) && distanceKm(org.geo!, at) > 60);
+  };
+  return own.length > 0 && own.every(far);
+}
+/** The towns of a country's organisations, evened out, with their place. */
+export function townsOf(orgs: Iterable<Org>, cc: string): Map<string, { lat: number; lon: number }> {
+  const out = new Map<string, { lat: number; lon: number }>();
+  for (const o of orgs) if (o.cc === cc && o.geo && o.city) for (const n of [normaliseText(o.city), ...citySpellings(o.city)]) if (n.length > 3) out.set(n, o.geo);
+  return out;
 }
 const GENERIC = new Set(
   "hospital university hospitals medical center centre clinic general regional national central royal children childrens saint st santa san mary marys joseph josephs institute school college department research of the and for de la le health city district memorial community county".split(" "),
 );
 
-export interface OrgRow extends Omit<Org, "names" | "acronyms" | "id"> {
+/** Not organisations though OpenAlex lists them: a legal form of Italian hospitals. */
+const NOT_ORGANISATIONS = new Set(["Istituti di Ricovero e Cura a Carattere Scientifico"]);
+export interface OrgRow extends Omit<Org, "names" | "acronyms" | "id" | "geo"> {
   /** All its names, evened out: a trial site called exactly so in its city is this organisation. */
   nameKeys: string[];
   /** The papers, in the order read. */
@@ -402,7 +437,7 @@ export function orgRows(papers: PaperOrgs[], orgs: Map<string, Org>, countries: 
   for (const p of papers)
     for (const { id, addresses } of p.orgs) {
       const o = orgs.get(id);
-      if (!o || (codes.size > 0 && !codes.has(o.cc))) continue;
+      if (!o || NOT_ORGANISATIONS.has(o.name) || (codes.size > 0 && !codes.has(o.cc))) continue;
       const row = rows.get(id) ?? { ror: o.ror, name: o.name, city: o.city, cc: o.cc, kind: o.kind, nameKeys: [...new Set([o.name, ...o.names].map(normaliseName).filter((n) => n.length > 3))], ...(o.parent ? { parent: o.parent } : {}), ...(o.parentRors?.length ? { parentRors: o.parentRors } : {}), pmids: [], confirmed: [] };
       rows.set(id, row);
       if (row.pmids.includes(p.pmid)) continue;

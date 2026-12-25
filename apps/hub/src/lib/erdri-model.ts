@@ -13,7 +13,8 @@ import { sameKind } from "./ern-model";
 import { textWords } from "./hdruk-model";
 import { looksLikePerson } from "./hdhfr-model";
 import { emaCountry } from "./rwd-model";
-import { allWordsIn, acceptRorMatch, csvCell, normaliseName, type RorCandidate, type RorMatch } from "./site-intel-model";
+import { allWordsIn, naming } from "./disease-names";
+import { acceptRorMatch, csvCell, normaliseName, type RorCandidate, type RorMatch } from "./site-intel-model";
 
 export interface ErdriOrpha {
   code: string;
@@ -217,8 +218,8 @@ export function erdriMatch(r: ErdriRegistry, condition: string): ErdriMatch | nu
   const code = orphaCodeOf(condition.trim());
   const broad = r.orpha.length > BROAD_DISEASES;
   if (code) return r.orpha.some((o) => o.code === code) ? (broad ? "broad" : "orpha") : null;
-  if (r.orpha.some((o) => allWordsIn(condition, o.name))) return broad ? "broad" : "orpha";
-  if (allWordsIn(condition, `${r.name} ${r.acronym} ${r.area}`)) return "named";
+  if (r.orpha.some((o) => naming([condition], o.name) === "named")) return broad ? "broad" : "orpha";
+  if (naming([condition], `${r.name} ; ${r.acronym} ; ${r.area}`) === "named") return "named";
   if (allWordsIn(condition, r.descWords)) return "description";
   return null;
 }
@@ -245,7 +246,7 @@ export function erdriRows(regs: ErdriRegistry[], ror: Record<string, RorMatch | 
     if (q.minCases !== null && (r.cases ?? -1) < q.minCases) continue;
     const match = erdriMatch(r, q.condition);
     if (!match || (match === "description" && !q.description) || (match === "broad" && !q.broad)) continue;
-    const orphaHits = q.condition ? r.orpha.filter((o) => (code ? o.code === code : allWordsIn(q.condition, o.name))) : [];
+    const orphaHits = q.condition ? r.orpha.filter((o) => (code ? o.code === code : naming([q.condition], o.name) === "named")) : [];
     rows.push({ ...r, match, orphaHits, holderRor: r.holderId ? (ror[r.holderId] ?? null) : null });
   }
   return rows.sort((a, b) => RANK[a.match] - RANK[b.match] || (b.cases ?? -1) - (a.cases ?? -1) || a.name.localeCompare(b.name));

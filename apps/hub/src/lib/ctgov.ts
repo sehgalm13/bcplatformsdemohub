@@ -1,6 +1,6 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { ctgovParams, type CtStudy, type SiteQuery } from "./site-intel-model";
+import { ctgovNames, ctgovOwnWords, ctgovParams, type CtStudy, type SiteQuery } from "./site-intel-model";
 import { KEEP_WEIGHT, shared, trimCache } from "./shared";
 
 /**
@@ -19,6 +19,8 @@ const TIMEOUT_MS = 30_000;
 
 export interface CtFetch {
   studies: CtStudy[];
+  /** Studies the registry's search found that are not about the disease in their own words (left out). */
+  setAside: number;
   total: number;
   capped: boolean;
   /** When ClinicalTrials.gov processed the data (from /version). */
@@ -50,6 +52,7 @@ async function fromFixture(path: string): Promise<CtFetch> {
   const data = JSON.parse(await readFile(path, "utf8")) as { version: { apiVersion: string; dataTimestamp: string }; studies: CtStudy[] };
   return {
     studies: data.studies,
+    setAside: 0,
     total: data.studies.length,
     capped: false,
     dataTimestamp: data.version.dataTimestamp,
@@ -66,6 +69,28 @@ function inCountries(s: CtStudy, countries: string[]): CtStudy {
   return s;
 }
 
+/** The numbers of the studies whose own words name the disease, or null when the search is written in the registry's own language. */
+function ownWords(q: SiteQuery, params: URLSearchParams): Promise<Set<string>> | null {
+  const words = ctgovOwnWords(q.condition);
+  if (!words) return null;
+  return (async () => {
+    const ids = new Set<string>();
+    let token: string | undefined;
+    do {
+      const p = new URLSearchParams(params);
+      p.set("query.cond", words);
+      p.set("fields", "NCTId");
+      p.set("pageSize", String(PAGE_SIZE));
+      p.set("format", "json");
+      if (token) p.set("pageToken", token);
+      const page = (await getJson(`${API}/studies?${p.toString()}`)) as { studies?: CtStudy[]; nextPageToken?: string };
+      for (const s of page.studies ?? []) ids.add(s.protocolSection.identificationModule.nctId);
+      token = page.nextPageToken;
+    } while (token && ids.size < 4 * STUDY_CAP);
+    return ids;
+  })();
+}
+
 export async function searchStudies(q: SiteQuery, opts: { refresh?: boolean } = {}): Promise<CtFetch> {
   if (process.env.CTGOV_FIXTURE) return fromFixture(process.env.CTGOV_FIXTURE);
   const params = ctgovParams(q);
@@ -73,6 +98,8 @@ export async function searchStudies(q: SiteQuery, opts: { refresh?: boolean } = 
   const hit = cache.get(key);
   if (hit && !opts.refresh && Date.now() - hit.at < TTL_MS) return hit.value;
 
+  const own = ownWords(q, params);
+  own?.catch(() => {});
   const version = (await getJson(`${API}/version`)) as { apiVersion?: string; dataTimestamp?: string };
   const studies: CtStudy[] = [];
   let total = 0;
@@ -89,8 +116,17 @@ export async function searchStudies(q: SiteQuery, opts: { refresh?: boolean } = 
     token = page.nextPageToken;
   } while (token && studies.length < STUDY_CAP);
 
+  const read = studies.slice(0, STUDY_CAP);
+  const named = await own;
+  const about = named ? read.filter((s) => ctgovNames(s, q.condition, named.has(s.protocolSection.identificationModule.nctId))) : read;
+  for (const s of about) {
+    // Needed for that check only.
+    delete s.protocolSection.conditionsModule;
+    delete s.protocolSection.identificationModule.officialTitle;
+  }
   const value: CtFetch = {
-    studies: studies.slice(0, STUDY_CAP),
+    studies: about,
+    setAside: read.length - about.length,
     total: Math.max(total, studies.length),
     capped: !!token || studies.length > STUDY_CAP,
     dataTimestamp: version.dataTimestamp ?? "",

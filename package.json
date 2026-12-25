@@ -22,6 +22,7 @@
     "content:schemas": "tsx scripts/content-schemas.ts",
     "content:validate": "tsx scripts/content-validate.ts",
     "test:unit": "tsx --test packages/content/test/*.test.ts apps/hub/test/*.test.ts",
+    "check:accuracy": "cd apps/hub && NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 tsx --conditions=react-server --env-file=.env scripts/accuracy.ts",
     "test:e2e": "playwright test --trace off",
     "test:extract": "python3 -I -m unittest discover -s services/protocol-extract/tests",
     "typecheck": "tsc -p tsconfig.json --noEmit && pnpm --filter hub typecheck"

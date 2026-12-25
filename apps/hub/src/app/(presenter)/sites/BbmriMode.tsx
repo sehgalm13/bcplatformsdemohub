@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { NO_RESULT_TIPS, NoResults, SourceNote } from "@/components/sites/SourceNote";
 import { BBMRI_SOURCE_LINE, searchBbmri } from "@/lib/bbmri";
 import { BROAD_DIAGNOSES, bbmriAges, bbmriBiobankUrl, bbmriCollectionUrl, bbmriMatchLabel, BbmriQueryError, parseBbmriQuery, type BbmriQuery, type BbmriRow } from "@/lib/bbmri-model";
-import { conditionIcd } from "@/lib/site-intel-model";
+import { conditionIcd } from "@/lib/disease-names";
 import { EhdenBadge } from "./EhdenBadge";
 import { ehdenPartnersByRor } from "@/lib/ehden";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";

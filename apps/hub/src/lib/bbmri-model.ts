@@ -9,7 +9,8 @@
 import { acceptRorForPartner } from "./ehden-model";
 import { textWords } from "./hdruk-model";
 import { emaCountry } from "./rwd-model";
-import { allWordsIn, conditionIcd, csvCell, type RorCandidate, type RorMatch } from "./site-intel-model";
+import { allWordsIn, conditionIcd, naming } from "./disease-names";
+import { csvCell, type RorCandidate, type RorMatch } from "./site-intel-model";
 
 const DIRECTORY = "https://directory.bbmri-eric.eu/ERIC/directory/#";
 export const bbmriCollectionUrl = (id: string) => `${DIRECTORY}/collection/${encodeURIComponent(id)}`;
@@ -256,7 +257,7 @@ export function bbmriMatch(c: BbmriCollection, q: BbmriQuery): BbmriMatchKind | 
   if (q.commercial && c.commercial !== true) return null;
   if (!q.condition) return "any";
   const broad = c.icd.length > BROAD_DIAGNOSES;
-  const nameHit = allWordsIn(q.condition, `${c.name} ; ${c.acronym}`);
+  const nameHit = naming([q.condition], `${c.name} ; ${c.acronym}`) === "named";
   const rel = icdRelation(c.icd, conditionIcd(q.condition));
   const wordsHit = allWordsIn(q.condition, c.matchWords);
   let kind: BbmriMatchKind | null = null;
@@ -283,7 +284,7 @@ export function bbmriRows(collections: BbmriCollection[], ror: Record<string, Ro
   const rows: BbmriRow[] = [];
   for (const c of collections) {
     const match = bbmriMatch(c, q);
-    if (match) rows.push({ ...c, match, inName: !!q.condition && allWordsIn(q.condition, `${c.name} ; ${c.acronym}`), ror: ror[c.biobankId] ?? null });
+    if (match) rows.push({ ...c, match, inName: !!q.condition && naming([q.condition], `${c.name} ; ${c.acronym}`) === "named", ror: ror[c.biobankId] ?? null });
   }
   return rows.sort(
     (a, b) => RANK[a.match] - RANK[b.match] || Number(b.inName) - Number(a.inName) || (b.samples ?? b.donors ?? -1) - (a.samples ?? a.donors ?? -1) || a.name.localeCompare(b.name),

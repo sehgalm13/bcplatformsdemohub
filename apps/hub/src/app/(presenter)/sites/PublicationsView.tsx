@@ -418,7 +418,8 @@ function About({ p }: { p: Publications }) {
       <p className="small">
         <strong>Papers:</strong> PubMed records of the last {PUBLICATION_YEARS} years whose title or abstract uses a name searched, that report a study of any design (randomised trial, phase 1 to 4, other trial,
         observational, real-world) and, when countries are ticked, have an author address in one of them. Left out: reviews, meta-analyses, case reports, letters, preprints, retracted papers, and papers whose record
-        never mentions a study design, a trial number or a trial phase (mostly laboratory work).
+        never mentions a study design, a trial number, a trial phase or patients studied (mostly laboratory work).
+        {p.setAside > 0 && ` Also left out: ${nf(p.setAside)} that ${p.setAside === 1 ? "names" : "name"} only the opposite, such as non-Hodgkin for Hodgkin lymphoma.`}
       </p>
       <p className="small">
         <strong>Study type:</strong> PubMed&apos;s own filing first, then the title, then what the abstract says about its own design; a trial phase in the title goes before PubMed&apos;s filing. A paper can have several types, such as a randomised phase 3 trial; every

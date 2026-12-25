@@ -1,6 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { compactCtis, ctisRowMatches, fromCtis, type CtisSearchRow, type CtisTrial, type RegStudy, type SiteQuery } from "./site-intel-model";
+import { spellings } from "./disease-names";
+import { compactCtis, ctisNames, ctisRowMatches, fromCtis, type CtisSearchRow, type CtisTrial, type RegStudy, type SiteQuery } from "./site-intel-model";
 import { KEEP_WEIGHT, shared, trimCache } from "./shared";
 import { db } from "./db";
 import { pause, readJsonArrayGz, writeJsonArrayGz } from "./snapshot-io";
@@ -37,6 +38,8 @@ const SOURCE = "ctis-trials";
 
 export interface CtisFetch {
   studies: RegStudy[];
+  /** Trials CTIS found that do not name the disease (left out). */
+  setAside: number;
   /** Trials matching the condition, countries and status. */
   matched: number;
   /** Trials read in full. */
@@ -156,7 +159,8 @@ async function call(path: string, body?: unknown): Promise<unknown> {
 }
 
 function finish(rows: CtisSearchRow[], q: SiteQuery, getTrial: (id: string) => Promise<CtisTrial | null>, fixture: boolean): Promise<CtisFetch & { missing: string[] }> {
-  const matching = rows.filter((r) => ctisRowMatches(r, q));
+  const inScope = rows.filter((r) => ctisRowMatches(r, q));
+  const matching = inScope.filter((r) => ctisNames(r, q.condition));
   const take = matching.slice(0, CTIS_CAP);
   return (async () => {
     const studies: RegStudy[] = [];
@@ -185,7 +189,7 @@ function finish(rows: CtisSearchRow[], q: SiteQuery, getTrial: (id: string) => P
     const failed = missing.length;
     if (why.size) console.warn(`[ctis] ${take.length} records, ${failed} missing: ${[...why].map(([m, n]) => `${n}x ${m}`).join("; ")}`);
     studies.sort((a, b) => b.start.localeCompare(a.start) || a.key.localeCompare(b.key));
-    return { studies, matched: matching.length, read: take.length - failed, capped: matching.length > take.length, failed, missing: missing.map((r) => r.ctNumber), readyIn: 0, retrievedAt: new Date().toISOString(), fixture };
+    return { studies, setAside: inScope.length - matching.length, matched: matching.length, read: take.length - failed, capped: matching.length > take.length, failed, missing: missing.map((r) => r.ctNumber), readyIn: 0, retrievedAt: new Date().toISOString(), fixture };
   })();
 }
 
@@ -199,16 +203,20 @@ export async function searchCtis(q: SiteQuery, opts: { refresh?: boolean } = {})
   const hit = cache.get(key);
   if (hit && !opts.refresh && Date.now() - hit.at < (hit.value.failed ? INCOMPLETE_TTL_MS : TTL_MS)) return hit.value;
 
-  const rows: CtisSearchRow[] = [];
-  for (let page = 1; rows.length < MAX_ROWS; page++) {
-    const r = (await call("/search", {
-      pagination: { page, size: PAGE_SIZE },
-      sort: { property: "decisionDate", direction: "DESC" },
-      searchCriteria: { medicalCondition: q.condition, containAll: q.terms || null },
-    })) as { data?: CtisSearchRow[]; pagination?: { nextPage?: boolean } };
-    rows.push(...(r.data ?? []));
-    if (!r.pagination?.nextPage) break;
-  }
+  // CTIS compares letters: each spelling is its own search ("Parkinson’s" is not found by "Parkinson's").
+  const found = new Map<string, CtisSearchRow>();
+  for (const name of new Set(spellings(q.condition).flatMap((n) => (n.includes("'") ? [n, n.replace(/'/g, "’")] : [n]))))
+    for (let page = 1; found.size < MAX_ROWS; page++) {
+      const r = (await call("/search", {
+        pagination: { page, size: PAGE_SIZE },
+        sort: { property: "decisionDate", direction: "DESC" },
+        searchCriteria: { medicalCondition: name, containAll: q.terms || null },
+      })) as { data?: CtisSearchRow[]; pagination?: { nextPage?: boolean } };
+      for (const row of r.data ?? []) found.set(row.ctNumber, row);
+      if (!r.pagination?.nextPage) break;
+    }
+  const day = (r: CtisSearchRow) => (r.decisionDateOverall ?? "").split("/").reverse().join("-");
+  const rows = [...found.values()].sort((a, b) => day(b).localeCompare(day(a)));
   await loadTrials();
   let readNow = 0;
   const { missing, ...value } = await finish(

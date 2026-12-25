@@ -7,7 +7,8 @@
  * description, which are reduced to their distinct words (emails and web addresses removed) for condition matching and
  * never shown.
  */
-import { ALL_COUNTRIES, allWordsIn, csvCell, normaliseName, type RorCandidate, type RorMatch } from "./site-intel-model";
+import { allWordsIn, naming } from "./disease-names";
+import { ALL_COUNTRIES, csvCell, normaliseName, type RorCandidate, type RorMatch } from "./site-intel-model";
 import { acceptRorForInstitution } from "./rwd-model";
 
 /** One active Gateway dataset, the fields the tool keeps. */
@@ -272,7 +273,7 @@ export function hdrMatch(d: HdrDataset, q: HdrQuery): HdrMatchKind | null {
   if (q.access.length && !q.access.includes(d.access)) return null;
   if (q.minPopulation !== null && !(d.population !== null && d.population >= q.minPopulation)) return null;
   if (!q.condition) return "any";
-  if (allWordsIn(q.condition, [d.title, ...d.keywords, ...d.subTypes].join(" ; "))) return "named";
+  if (naming([q.condition], [d.title, ...d.keywords, ...d.subTypes].join(" ; ")) === "named") return "named";
   if (q.description && allWordsIn(q.condition, d.descWords)) return "description";
   return null;
 }

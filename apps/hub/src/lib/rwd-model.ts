@@ -5,7 +5,8 @@
  * Read from the catalogue's own export (uploaded by an admin): `fromEmaExport` keeps only the fields
  * listed in `EXPORT_COLUMNS` and never reads the export's contact names and emails.
  */
-import { ALL_COUNTRIES, allWordsIn, csvCell, distinctiveTokens, normaliseName, rorOrganisation, sameCountry, type RorCandidate, type RorMatch, type SiteAliasDef } from "./site-intel-model";
+import { allWordsIn, naming } from "./disease-names";
+import { ALL_COUNTRIES, csvCell, distinctiveTokens, normaliseName, rorOrganisation, sameCountry, type RorCandidate, type RorMatch, type SiteAliasDef } from "./site-intel-model";
 
 /** "17/10/2024" to "2024-10-17"; anything else as given. */
 export function dmyToIso(s: string): string {
@@ -353,7 +354,7 @@ export function rwdMatch(s: EmaSource, q: RwdQuery): RwdMatchKind | null {
   if (q.minPopulation !== null && !(s.population !== null && s.population >= q.minPopulation)) return null;
   if (!q.outdated && s.outdated) return null;
   if (!q.condition) return s.diseaseFocus ? "disease" : q.general ? "general" : null;
-  const named = allWordsIn(q.condition, [...s.diseases, s.diseaseOther, s.name, s.acronym].join(" ; "));
+  const named = naming([q.condition], [...s.diseases, s.diseaseOther, s.name, s.acronym].join(" ; ")) === "named";
   if (named) return "disease";
   if (s.diseaseFocus === true) return null;
   return q.general ? "general" : null;

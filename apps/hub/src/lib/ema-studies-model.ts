@@ -7,7 +7,8 @@
  */
 import { textWords } from "./hdruk-model";
 import { dmyToIso, emaCountry } from "./rwd-model";
-import { ALL_COUNTRIES, allWordsIn, csvCell, normaliseName, type RorCandidate, type RorMatch } from "./site-intel-model";
+import { allWordsIn } from "./disease-names";
+import { ALL_COUNTRIES, csvCell, normaliseName, type RorCandidate, type RorMatch } from "./site-intel-model";
 
 /**
  * RFC 4180 CSV rows, one at a time (quotes, doubled quotes, newlines inside quotes, CRLF, a BOM). Cells

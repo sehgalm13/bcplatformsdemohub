@@ -8,7 +8,8 @@
  */
 import { acceptRorForPartner } from "./ehden-model";
 import { textWords } from "./hdruk-model";
-import { allWordsIn, csvCell, normaliseName, type RorCandidate, type RorMatch } from "./site-intel-model";
+import { allWordsIn, naming } from "./disease-names";
+import { csvCell, normaliseName, type RorCandidate, type RorMatch } from "./site-intel-model";
 
 export const HDH_CATALOGUE = "https://catalogue-metadonnees.health-data-hub.fr/";
 
@@ -238,7 +239,7 @@ export function hdhMatch(d: HdhDataset, q: HdhQuery): HdhMatchKind | null {
   if (!q.condition) return "any";
   const fr = frenchTerms(q.condition);
   const named = [d.title, d.titleFr, d.acronym, ...d.keywords].join(" ; ");
-  if (allWordsIn(q.condition, named) || anyFrench(fr, named)) return "named";
+  if (naming([q.condition], named) === "named" || anyFrench(fr, named)) return "named";
   if (q.description && (allWordsIn(q.condition, d.descWords) || anyFrench(fr, d.descWords))) return "description";
   return null;
 }

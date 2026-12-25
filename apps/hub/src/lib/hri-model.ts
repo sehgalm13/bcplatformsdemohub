@@ -12,7 +12,8 @@ import { orgOnly } from "./ema-studies-model";
 import { acceptRorForPartner } from "./ehden-model";
 import { sameKind } from "./ern-model";
 import { textWords } from "./hdruk-model";
-import { allWordsIn, csvCell, normaliseName, type RorCandidate, type RorMatch } from "./site-intel-model";
+import { allWordsIn, naming } from "./disease-names";
+import { csvCell, normaliseName, type RorCandidate, type RorMatch } from "./site-intel-model";
 
 export const HRI_CATALOGUE = "https://catalogus.healthdata.nl/";
 export const hriDatasetUrl = (id: string) => `${HRI_CATALOGUE}datasets/${encodeURIComponent(id)}`;
@@ -205,7 +206,7 @@ export function hriMatch(d: HriDataset, q: HriQuery): HriMatchKind | null {
   if (!q.condition) return "any";
   const nl = dutchTerms(q.condition);
   const named = [d.title, ...d.keywords].join(" ; ");
-  if (allWordsIn(q.condition, named) || anyDutch(nl, named)) return "named";
+  if (naming([q.condition], named) === "named" || anyDutch(nl, named)) return "named";
   if (q.description && (allWordsIn(q.condition, d.descWords) || anyDutch(nl, d.descWords))) return "description";
   return null;
 }
