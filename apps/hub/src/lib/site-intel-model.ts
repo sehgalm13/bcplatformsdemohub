@@ -6,7 +6,7 @@
  * No contact details are read or shown.
  */
 
-import { allWordsIn, conditionIcd, naming, spellings } from "./disease-names";
+import { allWordsIn, conditionIcd, hasIcd, naming, spellings } from "./disease-names";
 
 /** The study fields the tool asks ClinicalTrials.gov for (no contacts). */
 export const CTGOV_FIELDS = [
@@ -528,6 +528,7 @@ export interface CtisSearchRow {
   ctNumber: string;
   ctStatus?: number;
   ctTitle?: string;
+  shortTitle?: string;
   /** The condition as the sponsor wrote it. */
   conditions?: string;
   /** "Germany:5": a member state and the trial's status code there. */
@@ -648,9 +649,12 @@ export function fromCtis(row: CtisSearchRow, t: CtisTrial): RegStudy {
 
 /** Whether a row of CTIS's search is about the disease: CTIS finds the words of a name anywhere, "non-small cell" for "small cell" too. */
 export function ctisNames(row: CtisSearchRow, condition: string): boolean {
-  const n = naming([condition], `${row.ctTitle ?? ""} | ${row.conditions ?? ""}`);
+  const n = ctisNaming(row, condition);
   return n === "named" || (n === "unnamed" && !row.conditions);
 }
+const ctisNaming = (row: CtisSearchRow, condition: string) => naming([condition], `${(row.ctTitle ?? "").replace(/\s+/g, " ")} | ${row.shortTitle ?? ""} | ${row.conditions ?? ""}`);
+/** Whether the title or condition itself says so: asked of trials that CTIS found by their whole record. */
+export const ctisNamed = (row: CtisSearchRow, condition: string) => ctisNaming(row, condition) === "named";
 /** Whether a CTIS search row fits the search (countries, status, start year is checked later). */
 export function ctisRowMatches(row: CtisSearchRow, q: SiteQuery): boolean {
   const st = STATUS_SETS[q.status].ctis as readonly number[];
@@ -1715,7 +1719,8 @@ export const ISO_COUNTRY: Record<string, string> = {
  * category. Other terms, countries, type, status and start year as for the other registries.
  */
 export function drksMatches(r: DrksRecord, q: SiteQuery): boolean {
-  const text = `${r.title} | ${r.conditions}`;
+  // A title is one statement, also when it is typed over several lines.
+  const text = `${r.title.replace(/\s+/g, " ")} | ${r.conditions}`;
   const icd = conditionIcd(q.condition);
   if (q.terms && !allWordsIn(q.terms, text)) return false;
   if (q.countries.length && !r.countries.some((c) => q.countries.includes(ISO_COUNTRY[c] ?? ""))) return false;
@@ -1725,7 +1730,7 @@ export function drksMatches(r: DrksRecord, q: SiteQuery): boolean {
   if (q.status === "active" && !st.active) return false;
   if (q.since && !(r.start && Number(r.start.slice(0, 4)) >= q.since)) return false;
   // Last, because it costs the most.
-  if (!(naming([q.condition], text) === "named" || (icd.length > 0 && r.icd.some((c) => icd.some((p) => c.startsWith(p)))))) return false;
+  if (!(naming([q.condition], text) === "named" || (icd.length > 0 && hasIcd(r.icd, icd)))) return false;
   return true;
 }
 

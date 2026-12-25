@@ -1,7 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { spellings } from "./disease-names";
-import { compactCtis, ctisNames, ctisRowMatches, fromCtis, type CtisSearchRow, type CtisTrial, type RegStudy, type SiteQuery } from "./site-intel-model";
+import { compactCtis, ctisNamed, ctisNames, ctisRowMatches, fromCtis, type CtisSearchRow, type CtisTrial, type RegStudy, type SiteQuery } from "./site-intel-model";
 import { KEEP_WEIGHT, shared, trimCache } from "./shared";
 import { db } from "./db";
 import { pause, readJsonArrayGz, writeJsonArrayGz } from "./snapshot-io";
@@ -203,18 +203,25 @@ export async function searchCtis(q: SiteQuery, opts: { refresh?: boolean } = {})
   const hit = cache.get(key);
   if (hit && !opts.refresh && Date.now() - hit.at < (hit.value.failed ? INCOMPLETE_TTL_MS : TTL_MS)) return hit.value;
 
-  // CTIS compares letters: each spelling is its own search ("Parkinson’s" is not found by "Parkinson's").
+  // CTIS compares letters: each spelling is its own search ("Parkinson’s" is not found by "Parkinson's"). Its condition field alone
+  // is not enough: some sponsors write "Immune system diseases" there and name the disease in the title only, so each name is
+  // also looked for in the whole record, and kept when the title or condition names the disease (`ctisNames`).
   const found = new Map<string, CtisSearchRow>();
-  for (const name of new Set(spellings(q.condition).flatMap((n) => (n.includes("'") ? [n, n.replace(/'/g, "’")] : [n]))))
-    for (let page = 1; found.size < MAX_ROWS; page++) {
-      const r = (await call("/search", {
-        pagination: { page, size: PAGE_SIZE },
-        sort: { property: "decisionDate", direction: "DESC" },
-        searchCriteria: { medicalCondition: name, containAll: q.terms || null },
-      })) as { data?: CtisSearchRow[]; pagination?: { nextPage?: boolean } };
-      for (const row of r.data ?? []) found.set(row.ctNumber, row);
+  const ask = async (searchCriteria: Record<string, string | null>, keep: (r: CtisSearchRow) => boolean) => {
+    for (let page = 1; page * PAGE_SIZE <= MAX_ROWS; page++) {
+      const r = (await call("/search", { pagination: { page, size: PAGE_SIZE }, sort: { property: "decisionDate", direction: "DESC" }, searchCriteria })) as {
+        data?: CtisSearchRow[];
+        pagination?: { nextPage?: boolean };
+      };
+      for (const row of r.data ?? []) if (keep(row)) found.set(row.ctNumber, row);
       if (!r.pagination?.nextPage) break;
     }
+  };
+  for (const name of new Set(spellings(q.condition).flatMap((n) => (n.includes("'") ? [n, n.replace(/'/g, "’")] : [n])))) {
+    await ask({ medicalCondition: name, containAll: q.terms || null }, () => true);
+    // CTIS reads a comma as "and".
+    await ask({ containAll: [name.replace(/,/g, " "), q.terms].filter(Boolean).join(", ") }, (r) => ctisNamed(r, q.condition));
+  }
   const day = (r: CtisSearchRow) => (r.decisionDateOverall ?? "").split("/").reverse().join("-");
   const rows = [...found.values()].sort((a, b) => day(b).localeCompare(day(a)));
   await loadTrials();

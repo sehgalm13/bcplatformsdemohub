@@ -2,7 +2,8 @@
  * Accuracy check for Site Intelligence (`pnpm check:accuracy`): searches diseases as the hub does, asks ClinicalTrials.gov
  * and PubMed the same question independently, and fails when the two disagree. A fixed panel (each disease once showed a
  * fault) plus diseases and countries drawn at random, so the rules are not tuned to a few familiar searches. Needs the
- * network; run it before any change to the search goes live. `--seed=N` repeats a draw, `--only=<disease>` runs one.
+ * network; run it before any change to the search goes live. `--seed=N` repeats a draw, `--only=<disease>` runs one, `--registries`
+ * leaves PubMed out. CTIS, DRKS and ISRCTN are checked in accuracy-registries.ts.
  */
 import { parsePapers, publicationsTerm, withTrialSites, type Paper } from "../src/lib/publications-model";
 import { spellings } from "../src/lib/disease-names";
@@ -10,6 +11,7 @@ import { runPublications } from "../src/lib/publications";
 import { runSiteStudies } from "../src/lib/site-intel";
 import { ALL_COUNTRIES, countryCode, parseSiteQuery } from "../src/lib/site-intel-model";
 import { ncbiQuery, inTurn, EUTILS } from "../src/lib/ncbi";
+import { checkCtis, checkDrks, checkIsrctn, readDrks, type Report } from "./accuracy-registries";
 
 const PANEL: [string, string[]][] = [
   ["fetal and neonatal alloimmune thrombocytopenia", ALL_COUNTRIES.slice(0, -3)], // many countries: PubMed refused the long address
@@ -17,6 +19,7 @@ const PANEL: [string, string[]][] = [
   ["Hodgkin's lymphoma", ["Germany", "France"]], // "Hodgkin lymphoma" was not searched
   ["melanoma", ["Switzerland", "Poland"]], // a non-melanoma skin cancer trial was listed
   ["Crohn's disease", ["France", "Belgium"]], // Reims's Robert Debré counted for Paris's
+  ["amyotrophic lateral sclerosis", ["Germany", "Spain"]], // DRKS studies coded as motor neuron disease were missed
   ["small cell lung cancer", ["Netherlands", "Belgium"]], // six in seven trials listed were non-small cell
 ];
 const POOL = [
@@ -85,10 +88,13 @@ async function records(ids: string[]): Promise<{ pmid: string; xml: string }[]> 
 
 // ---------- one disease ----------
 
+/** `--registries` checks the registries only, without PubMed (faster). */
+const registriesOnly = process.argv.includes("--registries");
+
 async function check(condition: string, countries: string[]) {
   const label = `${condition} (${countries.length > 4 ? `${countries.length} countries` : countries.join(", ")})`;
-  const q = parseSiteQuery({ condition: [condition], countries, registries: ["ctgov", "ctis", "drks"] } as never)!;
-  const [truth, hub, pubs] = await Promise.all([Promise.all(spellings(condition).map((n) => clinicalTrials(n, countries))).then((l) => new Map(l.flatMap((m) => [...m]))), runSiteStudies(q), runPublications(q, null)]);
+  const q = parseSiteQuery({ condition: [condition], countries, registries: ["ctgov", "ctis", "isrctn", "drks"] } as never)!;
+  const [truth, hub, papers] = await Promise.all([Promise.all(spellings(condition).map((n) => clinicalTrials(n, countries))).then((l) => new Map(l.flatMap((m) => [...m]))), runSiteStudies(q), registriesOnly ? null : runPublications(q, null)]);
   const studies = hub.fetched.studies;
   const failed = hub.fetched.notes.filter((n) => n.registry === "ctgov");
   expect(`${label}: ClinicalTrials.gov could not be read`, failed, (n: (typeof failed)[0]) => n.message);
@@ -115,7 +121,7 @@ async function check(condition: string, countries: string[]) {
   // The answer does not depend on the spelling typed.
   const other = spellings(condition).find((n) => n !== condition);
   if (other) {
-    const again = (await runSiteStudies(parseSiteQuery({ condition: [other], countries, registries: ["ctgov", "ctis", "drks"] } as never)!)).fetched.studies.map((x) => x.key);
+    const again = (await runSiteStudies(parseSiteQuery({ condition: [other], countries, registries: ["ctgov", "ctis", "isrctn", "drks"] } as never)!)).fetched.studies.map((x) => x.key);
     const first = new Set(studies.map((x) => x.key));
     expect(`${label}: "${other}" gives other studies`, [...again.filter((k) => !first.has(k)), ...[...first].filter((k) => !again.includes(k))]);
   }
@@ -123,6 +129,16 @@ async function check(condition: string, countries: string[]) {
   // 2. An institution's trials have a location in its country, and nearly always in its city.
   const placed = draw(hub.result.sites.filter((s) => s.studies.length > 1 && s.name), 25);
   expect(`${label}: a trial without a location in the institution's country`, placed.flatMap((s) => s.studies.filter((x) => x.nctId && truth.has(x.nctId) && !x.registries.some((g) => g !== "ctgov") && !truth.get(x.nctId)!.countries.has(countryCode(s.country))).map((x) => `${s.name}: ${x.nctId}`)));
+
+  // The other three registries, asked and read again.
+  const report: Report = { expect: expect as Report["expect"], note: (l) => void lines.push(l), draw, even };
+  const others = (await Promise.all([checkCtis(label, q, studies, report), checkDrks(label, q, studies, report), checkIsrctn(label, q, studies, report)])).filter(Boolean);
+  if (others.length) lines.push(`  ${label}: ${others.join(", ")}`);
+  if (!papers) {
+    lines.push(`  ${label}: ${studies.length} studies (${mine.size} on ClinicalTrials.gov, ${unsaid} of them by a synonym; ${truth.size - mine.size} it returned were left out)`);
+    return;
+  }
+  const pubs = papers;
 
   // 3. The papers: all of them read, none twice, every filed trial or observational study among them, also under another spelling.
   if (pubs.total > 5000) lines.push(`  ${label}: ${pubs.total} papers, over the limit: papers checked in part`);
@@ -144,7 +160,7 @@ async function check(condition: string, countries: string[]) {
     // The papers that PubMed ties to the trials found.
     const linked = [...new Set(studies.flatMap((s) => (s.papers ?? []).filter((p) => p.kind === "named").map((p) => p.pmid)))].slice(0, 1500);
     if (linked.length) {
-      const due = await pubmed(`${about} AND (${linked.map((x) => `${x}[uid]`).join(" OR ")}) NOT (Review[pt] OR "Meta-Analysis"[pt] OR "Systematic Review"[pt] OR Letter[pt] OR Comment[pt] OR Editorial[pt] OR News[pt] OR "Case Reports"[pt] OR Preprint[pt] OR "Published Erratum"[pt] OR "Retracted Publication"[pt] OR "meta-analysis"[ti] OR "systematic review"[ti] OR "literature review"[ti] OR Guideline[pt])`);
+      const due = await pubmed(`${about} AND (${linked.map((x) => `${x}[uid]`).join(" OR ")}) NOT (Review[pt] OR "Meta-Analysis"[pt] OR "Systematic Review"[pt] OR Letter[pt] OR Comment[pt] OR Editorial[pt] OR News[pt] OR "Case Reports"[pt] OR Preprint[pt] OR "Published Erratum"[pt] OR "Retracted Publication"[pt] OR "meta-analysis"[ti] OR "systematic review"[ti] OR "literature review"[ti] OR Guideline[pt] OR (animals[mh] NOT humans[mh]))`);
       expect(`${label}: papers of these trials that the hub does not list`, await reallyMissing(due.ids.filter((x) => !have.has(x))));
     }
     const opposite = pubs.papers.filter((p) => p.other);
@@ -185,6 +201,7 @@ async function main() {
   const only = arg("only");
   const panel: [string, string[]][] = only ? [[only, arg("countries")?.split(",") ?? []]] : [...PANEL, ...draw(POOL, 4).map((c): [string, string[]] => [c, draw(["Germany", "France", "Italy", "Spain", "Netherlands", "Belgium", "Sweden", "Denmark", "Norway", "Finland", "Poland", "Austria", "Switzerland", "Canada"], 2)])];
   console.log(`Accuracy check, seed ${seed}`);
+  void readDrks().catch(() => {});
   await Promise.all(
     panel.map(async ([c, countries]) => {
       try {
@@ -194,8 +211,22 @@ async function main() {
       }
     }),
   );
+  // DRKS is read from its export, so every disease of the pool is checked in Germany at no cost to the registry.
+  if (!only) {
+    const quiet: string[] = [];
+    const report: Report = { expect: expect as Report["expect"], note: (l) => void quiet.push(l), draw, even };
+    let n = 0;
+    for (const c of [...new Set([...PANEL.map(([c]) => c), ...POOL, "breast cancer", "lung cancer", "colorectal cancer", "prostate cancer", "stroke", "Alzheimer's disease", "type 1 diabetes", "haemophilia B", "non-Hodgkin lymphoma"])]) {
+      const q = parseSiteQuery({ condition: [c], countries: ["Germany"], registries: ["drks"] } as never)!;
+      const { studies } = (await runSiteStudies(q)).fetched;
+      if (await checkDrks(`${c} (Germany)`, q, studies, report)) n++;
+    }
+    lines.push(`  DRKS: ${n} diseases checked in Germany`, ...new Set(quiet));
+  }
   console.log(lines.join("\n"));
   console.log(problems.length ? `\n${problems.length} problem(s) in ${checks} checks:\n- ${problems.join("\n- ")}` : `\nAll ${checks} checks agree with the sources.`);
+  const skipped = lines.filter((l) => l.includes("NOT CHECKED"));
+  if (skipped.length) console.log(`But not everything was checked:\n${skipped.join("\n")}`);
   process.exit(problems.length ? 1 : 0);
 }
 void main();

@@ -216,8 +216,11 @@ const TRIAL_ID = /\b(?:NCT0\d{7}|ISRCTN\d{8}|DRKS\d{8})\b/gi;
 /** The registry numbers of a record: its databank entries (gene and protein databanks left out), then those in the abstract. */
 function trialNumbers(xml: string): string[] {
   const banks = [...xml.matchAll(/<DataBank>([\s\S]*?)<\/DataBank>/g)]
-    .filter((b) => TRIAL_REGISTRY.has(tag(b[1], "DataBankName").toLowerCase()))
-    .flatMap((b) => [...b[1].matchAll(/<AccessionNumber>([^<]*)</g)].flatMap((m) => plain(m[1]).split(/[,;]/)).map((x) => x.trim()));
+    .flatMap((b) => {
+      const known = TRIAL_REGISTRY.has(tag(b[1], "DataBankName").toLowerCase());
+      // PubMed files a few trial numbers under a gene databank: a number of a trial's form counts anywhere.
+      return [...b[1].matchAll(/<AccessionNumber>([^<]*)</g)].flatMap((m) => plain(m[1]).split(/[,;]/)).map((x) => x.trim()).filter((x) => known || /^(?:NCT0\d{7}|ISRCTN\d{8}|DRKS\d{8})$/i.test(x));
+    });
   const said = [...xml.matchAll(/<(?:Other)?Abstract[\s>][\s\S]*?<\/(?:Other)?Abstract>/g)].flatMap((a) => a[0].match(TRIAL_ID) ?? []);
   const seen = new Set<string>();
   return [...banks, ...said].map((x) => (/^(nct|isrctn|drks)/i.test(x) ? x.toUpperCase().replace(/\s/g, "") : x)).filter((x) => x && x.length <= 40 && !seen.has(x) && !!seen.add(x));

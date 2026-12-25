@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { allWordsIn, conditionIcd, naming, spellings } from "../src/lib/disease-names";
+import { allWordsIn, conditionIcd, hasIcd, naming, spellings } from "../src/lib/disease-names";
 import { ctgovCondition, ctgovNames, ctgovOwnWords, ctisNames, type CtStudy } from "../src/lib/site-intel-model";
 
 test("a name is found in every usual spelling and word order", () => {
@@ -33,6 +33,7 @@ test("the opposite of a disease, or its other type, is not the disease", () => {
   for (const [name, text] of [
     ["small cell lung cancer", "Advanced NSCLC | Non-Small Cell Lung Cancer"],
     ["small cell lung cancer", "nonsmall-cell lung cancer"],
+    ["small cell lung cancer", "RESECTED NON\uf02dSMALL CELL LUNG CANCER"],
     ["non-small cell lung cancer", "Limited-Stage Small-Cell Lung Cancer (LS-SCLC)"],
     ["Hodgkin's lymphoma", "B-cell Non Hodgkins Lymphoma (NHL)"],
     ["cystic fibrosis", "Non-cystic Fibrosis Bronchiectasis"],
@@ -46,6 +47,7 @@ test("the opposite of a disease, or its other type, is not the disease", () => {
   // Words of the name that belong to different things.
   for (const [name, text] of [
     ["heart failure", "Acute renal failure after surgery with a heart-lung machine"],
+    ["colorectal cancer", "Movement patterns in hand motion (CRC EmpkinS)"],
     ["Parkinson disease", "Cervical Cancer | Programmed Cell Death-1 (PD1, PD-1)"],
     ["kidney failure", "Heart failure; Chronic kidney disease"],
   ])
@@ -59,6 +61,9 @@ test("a bare list of words is matched word by word, in any spelling", () => {
   assert.deepEqual(conditionIcd("Hodgkin's lymphoma"), ["C81"]);
   assert.deepEqual(conditionIcd("non-Hodgkin lymphoma"), []);
   assert.deepEqual(conditionIcd("small cell lung cancer"), []);
+  // A block of categories is not one of them.
+  assert.ok(hasIcd(["C81.1"], ["C81"]) && hasIcd(["C81"], ["C81"]) && hasIcd(["C90.00"], ["C90.0"]));
+  assert.ok(!hasIcd(["C81-C96"], ["C81"]) && !hasIcd(["C90.1"], ["C90.0"]) && !hasIcd(["G12.8"], conditionIcd("amyotrophic lateral sclerosis")));
   assert.ok(spellings("Crohn's disease").includes("Crohn disease"));
 });
 

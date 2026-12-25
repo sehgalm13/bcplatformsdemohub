@@ -30,12 +30,11 @@ export function spellings(name: string): string[] {
   return owned.filter((x) => !seen.has(x.toLowerCase()) && !!seen.add(x.toLowerCase()));
 }
 
-/** Short forms, spelled out so their words count. */
+/** Short forms, spelled out so their words count. Not CRC: in German registries it is also a Collaborative Research Centre. */
 const ACRONYMS: [RegExp, string][] = [
   [/\bNSCLC\b/gi, " non-small cell lung cancer "],
   [/\bSCLC\b/gi, " small cell lung cancer "],
   [/\bNHL\b/g, " non-Hodgkin lymphoma "],
-  [/\bCRC\b/g, " colorectal cancer "],
   [/\bT2DM?\b/g, " type 2 diabetes "],
   [/\bT1DM?\b/g, " type 1 diabetes "],
   [/\bHCC\b/g, " hepatocellular carcinoma "],
@@ -56,6 +55,8 @@ function wordsOf(text: string): string[] {
   let t = text;
   for (const [re, full] of ACRONYMS) t = t.replace(re, full);
   t = t
+    // Characters pasted from Word's Symbol font: "non\uf02dsmall" is "non-small".
+    .replace(/[\uf020-\uf07e]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xf000))
     // "Haemophilia A", "hepatitis B and C": the letter is part of the name, the article "a" elsewhere is not.
     .replace(/\b(ha?emophilia|hepatitis|influenza)\s+(?:type\s+)?([A-E])\b(?:(\s*(?:and|or|\/|,|&)\s*)([A-E])\b)?/gi, (_, n: string, a: string, sep?: string, b?: string) => `${n} type${a}${b ? `${sep}type${b}` : ""}`)
     .normalize("NFKD")
@@ -189,7 +190,12 @@ const CONDITION_ICD: [RegExp, string[]][] = [
   [/\bh(a)?emophilia a$/i, ["D66"]],
   [/\bh(a)?emophilia b$/i, ["D67"]],
   [/\brheumatoid arthritis/i, ["M05", "M06"]],
+  [/\bstroke\b/i, ["I60", "I61", "I63", "I64"]],
+  // Motor neuron disease: ICD-10 has no narrower code for ALS.
+  [/\bamyotrophic lateral sclerosis|^ALS$/i, ["G12.2"]],
 ];
+/** Whether a study's ICD-10 code is one of the categories or a part of it ("C81.1" for C81). A block such as "C81-C96" (all blood cancers) names none of them. */
+export const hasIcd = (codes: string[], categories: string[]) => codes.some((c) => categories.some((p) => c === p || (c.startsWith(p.includes(".") ? p : `${p}.`) && !c.includes("-"))));
 export function conditionIcd(condition: string): string[] {
   if (/\bsmall[- ]cell\b/i.test(condition)) return [];
   return CONDITION_ICD.filter(([re]) => re.test(condition.trim())).flatMap(([, codes]) => codes);
