@@ -3333,8 +3333,8 @@ dl.sx-facts { display: grid; grid-template-columns: 1fr auto; gap: 5px 16px; mar
 .si-atlas .si-kpis div + div { padding-left: 18px; border-left: 1px solid var(--sx-line); }
 .si-atlas .card p.issue-warning, .si-atlas .card p.issue-error, .sx-notes p.issue-warning, .sx-notes p.issue-error, .sx-start p.issue-error { margin: 0 0 8px; padding: 8px 12px; border: 0; border-radius: 8px; background: color-mix(in srgb, currentColor 8%, var(--bc-color-paper)); }
 .sx-dochead { display: grid; gap: 14px; padding: 26px 28px 22px; margin-bottom: 20px; }
-.sx-dochead h1 { margin: 0; max-width: 24ch; font-size: clamp(1.7rem, 2.7vw, 2.6rem); line-height: 1.12; letter-spacing: -0.03em; text-wrap: balance; }
-.sx-dochead h1 { max-width: 34ch; }
+/* As wide as the card, and sized so that a long disease name still fits on one line. */
+.sx-dochead h1 { margin: 0; font-size: clamp(1.35rem, 1.7vw, 2rem); line-height: 1.2; letter-spacing: -0.025em; text-wrap: balance; }
 .sx-dochead .sx-lead { margin: 0; font-size: 1.05rem; line-height: 1.55; }
 .sx-dochead .si-source { margin-left: 6px; vertical-align: 2px; }
 .sx-dochead .sx-notes { padding: 0; }
