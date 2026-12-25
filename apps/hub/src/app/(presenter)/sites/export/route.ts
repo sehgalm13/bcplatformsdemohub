@@ -33,7 +33,7 @@ import { erdriCsv, ErdriQueryError, parseErdriQuery } from "@/lib/erdri-model";
 import { runSiteSearch, siteTopicGroups, siteTopicList, sourceLines } from "@/lib/site-intel";
 import { loadPartnerIndex } from "@/lib/partner-network";
 import { siteMarks } from "@/lib/partner-match-model";
-import { siteTopicsByGroup, filterSites, STUDY_DESIGNS, parseSiteTableFilter, linkedPapers, sponsorRows, studyRows, topicMatcher, viewCsv, RWE_TERMS, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "@/lib/site-intel-model";
+import { siteTopicsByGroup, filterSites, STUDY_DESIGNS, parseSiteTableFilter, sponsorRows, studyRows, topicMatcher, viewCsv, RWE_TERMS, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "@/lib/site-intel-model";
 
 export const dynamic = "force-dynamic";
 
@@ -83,8 +83,7 @@ export async function GET(req: Request) {
         `Data from OpenAlex (openalex.org), CC0: papers ${recentFrom}-${toYear} with the condition and one of ${RWE_TERMS.join(", ")} in the title or abstract, by author institution.`,
       ];
     const view = sp.view?.[0] === "sponsors" || sp.view?.[0] === "studies" ? sp.view[0] : null;
-    const withPaper = view === "studies" && sp.papers?.[0] === "1";
-    const studies = studyRows(f.studies, q.countries).filter((s) => !withPaper || linkedPapers(s) > 0);
+    const studies = studyRows(f.studies, q.countries);
     const papersView = sp.view?.[0] === "publications";
     const csv = papersView
       ? await (async () => {
@@ -104,7 +103,7 @@ export async function GET(req: Request) {
           );
         })()
       : view
-      ? viewCsv(view, view === "studies" ? studies : sponsorRows(studies, r.sites), { query: withPaper ? `${queryText}; only studies with a paper` : queryText, sources: sourceLines(f), retrieved: f.retrievedAt })
+      ? viewCsv(view, view === "studies" ? studies : sponsorRows(studies, r.sites), { query: queryText, sources: sourceLines(f), retrieved: f.retrievedAt })
       : await (async () => {
           // BC Platforms' partner lists (internal), as on the page; partners=1 keeps the marked rows only.
           const idx = await loadPartnerIndex();

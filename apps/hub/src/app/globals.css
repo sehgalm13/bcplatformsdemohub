@@ -3372,6 +3372,8 @@ dl.sx-facts { display: grid; grid-template-columns: 1fr auto; gap: 5px 16px; mar
 .sx-form .si-actions button[type="submit"] { min-height: 52px; padding: 0 28px; font-size: 1.05rem; }
 .sx-form .si-actions p { margin: 0; line-height: 1.5; }
 
+.si-atlas .si-table th.si-papers-col { min-width: 130px; white-space: normal; }
+
 /* ---- The table: trials on the left, papers on the right ---- */
 .bt-head h2 { margin: 0 0 6px; font-size: 1.45rem; letter-spacing: -0.02em; }
 .bt-head p { margin: 0 0 16px; max-width: 100ch; color: var(--bc-color-muted); line-height: 1.55; }

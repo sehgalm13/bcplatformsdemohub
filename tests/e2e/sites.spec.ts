@@ -1429,7 +1429,9 @@ test("Publications: a partial read gives no totals, a failure says so, nothing f
 test("Studies view: papers of each trial by what ties them to it", async ({ page }) => {
   await signIn(page);
   await page.goto(`${SEARCH}&view=studies`);
-  await expect(page.getByTestId("si-study-filter")).toContainText("With a paper (1)");
+  // No filter by papers: those are in the Publications view; an old link with it shows every study.
+  await expect(page.getByText("With a paper")).toHaveCount(0);
+  await expect(page.getByTestId("si-study-table").locator("thead")).toContainText("Papers mentioned on Studies page");
   const row = page.getByTestId("si-study-row").filter({ hasText: "NCT90000001" });
   await expect(row.getByTestId("si-paper-count")).toHaveText("2");
   await row.getByTestId("si-paper-count").click();
@@ -1441,10 +1443,10 @@ test("Studies view: papers of each trial by what ties them to it", async ({ page
   await row.getByTestId("si-paper-background").click();
   await expect(pop).toContainText("Fictional background reading");
   await page.keyboard.press("Escape");
-  await page.getByTestId("si-study-filter").getByRole("link", { name: /With a paper/ }).click();
-  await expect(page.getByTestId("si-study-row")).toHaveCount(1);
-  await expect(page.getByTestId("si-csv")).toContainText("1 studies shown");
-  const csv = await (await page.request.get(`${SEARCH.replace("/sites?", "/sites/export?")}&view=studies&papers=1`)).text();
+  await page.goto(`${SEARCH}&view=studies&papers=1`);
+  await expect(page.getByTestId("si-study-row")).toHaveCount(4);
+  await expect(page.getByTestId("si-csv")).toContainText("4 studies");
+  const csv = await (await page.request.get(`${SEARCH.replace("/sites?", "/sites/export?")}&view=studies`)).text();
   expect(csv).toContain("Papers that name this study");
   expect(csv).toContain("97000005");
 });

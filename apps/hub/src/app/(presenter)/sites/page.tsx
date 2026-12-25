@@ -86,7 +86,7 @@ const nf = (n: number) => n.toLocaleString("en-GB");
 /** Rows per page of the institutions table. */
 const PAGE = SHOWN;
 /** Query parameters of the institutions table (not the search): kept when the search is edited. */
-const TABLE_KEYS = ["view", "partners", "find", "country", "recruiting", "design", "sort", "papers"];
+const TABLE_KEYS = ["view", "partners", "find", "country", "recruiting", "design", "sort"];
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -383,7 +383,6 @@ async function Results({
   const pg = pageOf(sites.length, Number(typeof sp.page === "string" ? sp.page : 1), PAGE);
   // One row per study and per sponsor, only for the views that show them.
   const studyList = view === "studies" || view === "sponsors" ? studyRows(fetched.studies, q.countries) : [];
-  const withPaper = studyList.filter((s) => linkedPapers(s) > 0);
   const sponsorList = sponsorRows(studyList, r.sites);
   const topics = topicGroups.flatMap((g) => g.topics);
   const matchAll = topicMatcher(topics);
@@ -502,9 +501,7 @@ async function Results({
               {view === "sponsors"
                 ? `${nf(sponsorList.length)} sponsors`
                 : view === "studies"
-                  ? sp.papers === "1"
-                    ? `${nf(withPaper.length)} studies shown`
-                    : `${nf(studyList.length)} studies`
+                  ? `${nf(studyList.length)} studies`
                   : `${nf(sites.length)} ${sites.length < r.sites.length ? "institutions shown" : "institutions"}`}
               )
             </a>
@@ -1071,7 +1068,7 @@ async function Results({
       </section>
       )}
 
-      {view === "studies" && <StudyTable rows={sp.papers === "1" ? withPaper : studyList} all={studyList.length} withPaper={withPaper.length} only={sp.papers === "1"} href={href} />}
+      {view === "studies" && <StudyTable rows={studyList} />}
       {view === "publications" && (
         <Suspense key={query} fallback={<PublicationsLoading />}>
           <PublicationsView q={q} sp={sp} studies={fetched.studies} sites={r.sites} partnerIdx={partnerIdx} query={query} />
@@ -1252,24 +1249,16 @@ function StudyPapers({ r }: { r: StudyRow }) {
   );
 }
 
-function StudyTable({ rows, all, withPaper, only, href }: { rows: StudyRow[]; all: number; withPaper: number; only: boolean; href: (change: Params) => string }) {
+function StudyTable({ rows }: { rows: StudyRow[] }) {
   return (
     <section className="card" aria-labelledby="si-studies-h" data-testid="si-study-view">
       <div className="chart-head">
-        <h2 id="si-studies-h">Studies ({only ? `${nf(rows.length)} of ${nf(all)}` : nf(all)})</h2>
+        <h2 id="si-studies-h">Studies ({nf(rows.length)})</h2>
       </div>
       <p className="chart-sub">
         Every study with at least one site in the chosen countries, latest start first. Sites counts include sites without an institution name.
         {rows.length > VIEW_SHOWN ? ` The first ${VIEW_SHOWN} are shown; the studies CSV has all ${nf(rows.length)}.` : ""}
       </p>
-      <nav className="si-views si-wrap no-print" aria-label="Which studies" data-testid="si-study-filter">
-        <Link href={href({ papers: undefined })} aria-current={only ? undefined : "page"} prefetch={false} scroll={false}>
-          All studies
-        </Link>
-        <Link href={href({ papers: "1" })} aria-current={only ? "page" : undefined} prefetch={false} scroll={false}>
-          With a paper <span className="muted">({nf(withPaper)})</span>
-        </Link>
-      </nav>
       <div className="table-scroll">
         <table className="si-table" data-testid="si-study-table">
           <thead>
@@ -1278,8 +1267,8 @@ function StudyTable({ rows, all, withPaper, only, href }: { rows: StudyRow[]; al
               <th scope="col">Type</th>
               <th scope="col">Status</th>
               <th scope="col">Start</th>
-              <th scope="col">
-                Papers <InfoTip text="Papers on the study's ClinicalTrials.gov record: those that give its number, and those the sponsor entered as results. They can also describe only its design. The other registries do not give papers (–)." />
+              <th scope="col" className="si-papers-col">
+                Papers mentioned on Studies page <InfoTip text="The study's own page on ClinicalTrials.gov: papers that give its number, and those the sponsor entered as results. They can also describe only its design. The other registries do not give papers (–)." />
               </th>
               <th scope="col">Sites here</th>
               <th scope="col">Lead sponsor</th>
