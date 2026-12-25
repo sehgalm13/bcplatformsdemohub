@@ -1,98 +1,52 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useTransition, ViewTransition, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Dossier, DossierPapers } from "@/app/(presenter)/sites/dossier/route";
 import { addToShortlist } from "@/app/(presenter)/sites/shortlists/actions";
 import { PartnerBadges } from "@/components/partners/PartnerBadges";
-import { SiteMap, type Insets } from "@/components/sites/SiteMap";
+import { SiteMap } from "@/components/sites/SiteMap";
 import { StudyCount } from "@/components/sites/StudyCount";
 import type { PartnerMark } from "@/lib/partner-match-model";
 import { openalexWorksUrl, STUDY_WHICH, type StudyListItem, type StudyWhich } from "@/lib/site-intel-model";
 import type { AtlasItem } from "@/lib/site-map-model";
 
 const nf = (n: number) => n.toLocaleString("en-GB");
-const PAGE = 60;
 const REGISTRY_NAME: Record<string, string> = { ctgov: "ClinicalTrials.gov", ctis: "EU CTIS", isrctn: "ISRCTN", drks: "DRKS" };
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 export interface AtlasLists {
   id: string;
   name: string;
 }
 
-export interface AtlasMap {
-  items: AtlasItem[];
-  withoutPlace: number;
-  marks: Record<string, PartnerMark[]>;
-  /** All institutions of the search under its filter: the list holds the first of them. */
-  total: number;
-}
-const NOTHING: AtlasMap = { items: [], withoutPlace: 0, marks: {}, total: 0 };
-
 const OnMap = createContext<(id: string) => void>(() => {});
-
-/** An address without one of its parts. */
-function without(href: string, name: string) {
-  const [path, query = ""] = href.split("?");
-  const p = new URLSearchParams(query);
-  p.delete(name);
-  return `${path}?${p}`;
-}
 
 /** The institution chosen when the map was last left, so coming back from another view finds it again. Set in the browser only. */
 let left: { query: string; picked: string } | null = null;
 
 /**
- * The results of a search as a workspace that fills the screen: the institutions as a list, all of them on the map, and
- * the chosen one with its studies and papers. The list, the map and the chosen institution always belong together: the map
- * shows what the list shows. The list opens out over the map into the full table (`table`, `view=table` in the address: the
- * same institutions, order and filter, all of them) and folds back; what was chosen, found and ticked stays.
+ * The hospitals of a search on one page: a map with the chosen one beside it (its studies and papers), and under it the
+ * table of all of them (`children`), which is the only list. The map shows what the table shows, with its filter and order.
+ * A numbered bubble on the map lists its hospitals beside the map; a row of the table can be shown on the map, and the
+ * chosen hospital's row is marked.
  */
 export function SiteAtlas({
-  head,
-  notes,
-  modes,
-  filter,
-  empty,
-  map,
-  table,
-  tableId,
-  open,
-  openHref,
-  foldHref,
-  order,
-  narrowed,
+  items,
+  withoutPlace,
+  marks,
+  cut,
   query,
   condition,
   years,
   partnersKnown,
   shortlists,
   onShortlists,
-  initialFind,
-  shortlistError,
+  children,
 }: {
-  /** The search and its numbers, above the list. */
-  head: ReactNode;
-  /** What was searched, warnings and downloads: at the top of the list, so they scroll away with it. */
-  notes: ReactNode;
-  modes: ReactNode;
-  filter: ReactNode;
-  empty: ReactNode;
-  /** The list and what the map needs; null when the page sent the table instead. */
-  map: AtlasMap | null;
-  table: ReactNode;
-  /** Changes with the table's page, filter and order. */
-  tableId: string;
-  /** The list is opened out into the table. */
-  open: boolean;
-  openHref: string;
-  foldHref: string;
-  /** How the list is ordered, in words. */
-  order: string;
-  /** "2 of 4 institutions" when the table is filtered. */
-  narrowed: string;
+  items: AtlasItem[];
+  withoutPlace: number;
+  marks: Record<string, PartnerMark[]>;
+  /** Said when the map cannot show every row of the table. */
+  cut: string;
   /** The search as the page's address has it: every count opens its list from the same search. */
   query: string;
   condition: string;
@@ -101,263 +55,121 @@ export function SiteAtlas({
   partnersKnown: boolean;
   shortlists: AtlasLists[];
   onShortlists: Record<string, AtlasLists[]>;
-  initialFind: string;
-  shortlistError?: string;
+  /** The table under the map. */
+  children: ReactNode;
 }) {
-  const router = useRouter();
-  // The list stays with the browser while the table is read, so folding back shows it at once.
-  const [kept, setKept] = useState(map);
-  if (map && map !== kept) setKept(map);
-  const { items, withoutPlace, total, marks } = map ?? kept ?? NOTHING;
-  const [moving, start] = useTransition();
-  // Pointed at, the full list is fetched ahead.
-  const [near, setNear] = useState(false);
-  const [wideOpen, setWideOpen] = useOptimistic(open);
-  const [find, setFind] = useState(initialFind);
-  // The words found in the table are the words found beside the map.
-  const [given, setGiven] = useState(initialFind);
-  if (given !== initialFind) {
-    setGiven(initialFind);
-    setFind(initialFind);
-  }
-  const [group, setGroup] = useState<{ keys: Set<string>; name: string } | null>(null);
   const [picked, setPicked] = useState<string | null>(() => (left?.query === query ? left.picked : null));
-  const [closed, setClosed] = useState(false);
-  const [rows, setRows] = useState(PAGE);
-  const wide = useWide();
-  const root = useRef<HTMLDivElement>(null);
-  const list = useRef<HTMLDivElement>(null);
-  const full = useRef<HTMLDivElement>(null);
-  // The next page of the table starts at its top.
-  useEffect(() => {
-    if (full.current) full.current.scrollTop = 0;
-  }, [tableId]);
-  // The workspace takes what the hub's header leaves of the window, whatever the header's height.
-  useLayoutEffect(() => {
-    const fit = () => root.current?.style.setProperty("--sx-top", `${Math.round(root.current.getBoundingClientRect().top + window.scrollY)}px`);
-    fit();
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
-  }, []);
-
-  const shown = useMemo(() => {
-    const words = fold(find).split(/\s+/).filter(Boolean);
-    return items.filter((x) => {
-      if (group && !group.keys.has(x.key)) return false;
-      const text = words.length ? fold(`${x.name} ${x.city} ${x.also}`) : "";
-      return words.every((w) => text.includes(w));
-    });
-  }, [items, find, group]);
-  const placed = useMemo(() => shown.filter((x) => x.placed), [shown]);
-  const allPlaced = useMemo(() => items.filter((x) => x.placed).length, [items]);
-  // None picked yet: the first of the list.
-  const chosen = closed ? null : (items.find((x) => x.key === picked) ?? items[0] ?? null);
-  const top = Math.max(1, ...items.map((x) => x.studies));
-  const insets: Insets = useMemo(() => (wide ? { l: 440, r: chosen ? 404 : 24, t: 84, b: 168 } : { l: 16, r: 16, t: 16, b: 16 }), [wide, chosen]);
+  /** The hospitals of the bubble last clicked, and whether they are listed (else the chosen one is shown). */
+  const [group, setGroup] = useState<{ keys: Set<string>; name: string } | null>(null);
+  const [side, setSide] = useState<"one" | "group" | "closed">("one");
+  const box = useRef<HTMLDivElement>(null);
+  const placed = useMemo(() => items.filter((x) => x.placed), [items]);
+  const around = useMemo(() => (group ? items.filter((x) => group.keys.has(x.key)) : []), [items, group]);
+  // None picked yet, or filtered away: the first of the table.
+  const chosen = side === "closed" ? null : (items.find((x) => x.key === picked) ?? items[0] ?? null);
+  const listing = side === "group" && around.length > 0;
+  const groupName = `${nf(around.length)} ${around.length === 1 ? "institution" : "institutions"}${group?.name ? ` around ${group.name}` : " close together"}`;
+  const top = Math.max(1, ...around.map((x) => x.studies));
 
   const pick = (key: string) => {
     left = { query, picked: key };
     setPicked(key);
-    setClosed(false);
+    setSide("one");
   };
-  /** From the map: the institution's row comes into view too. */
-  const pickOnMap = (key: string) => {
-    pick(key);
-    const at = shown.findIndex((x) => x.key === key);
-    if (at >= rows) setRows(at + 1);
-    requestAnimationFrame(() => list.current?.querySelector(`[data-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "nearest" }));
-  };
-  const turn = (to: boolean) => {
-    const words = find.trim();
-    start(() => {
-      setWideOpen(to);
-      router.push(`${without(to ? openHref : foldHref, "find")}${words ? `&find=${encodeURIComponent(words)}` : ""}`, { scroll: false });
-    });
-  };
-  const narrow = !!group || !!find.trim();
-  const found = `${query}&find=${encodeURIComponent(find.trim())}`;
+  // The chosen hospital's row is marked in the table, whichever page of it is shown.
+  useEffect(() => {
+    const root = box.current;
+    if (!root) return;
+    for (const tr of root.querySelectorAll("tr[data-on]")) if (tr.getAttribute("data-key") !== chosen?.key) tr.removeAttribute("data-on");
+    if (chosen) root.querySelector(`tr[data-key="${CSS.escape(chosen.key)}"]`)?.setAttribute("data-on", "");
+  });
 
   return (
-    <OnMap.Provider value={(id) => {
-      pick(id);
-      turn(false);
-    }}>
-    <div className="sx-work" ref={root} data-testid="si-atlas" data-open={wideOpen || undefined}>
-      <div className="sx-stage" data-testid="si-map-section" inert={wideOpen}>
-        <SiteMap
-          points={placed}
-          total={allPlaced}
-          withoutPlace={withoutPlace}
-          partnersKnown={partnersKnown}
-          insets={insets}
-          selected={chosen?.key ?? null}
-          onSelect={pickOnMap}
-          onGroup={(keys, name) => {
-            setGroup({ keys: new Set(keys), name });
-            setFind("");
-            setRows(PAGE);
-          }}
-        />
-      </div>
-
-      <ViewTransition name="sx-card" share={{ "sx-map": "sx-card-grow", default: "sx-card" }} default="none">
-      <section className="sx-panel sx-left" aria-label="Institutions">
-        {head}
-        {wideOpen ? (
-          <div className="sx-full" key="full" ref={full} data-testid="sx-full" aria-busy={moving}>
-            <div className="sx-fullbar">
-              <h2 id="si-sites-h">
-                Trials on the left, papers on the right
-                {narrowed && !moving && <span className="muted si-h-count"> {narrowed}</span>}
-              </h2>
-              <Link
-                className="btn sx-turn"
-                href={foldHref}
-                prefetch={false}
-                onNavigate={(e) => {
-                  e.preventDefault();
-                  turn(false);
-                }}
-                data-testid="sx-fold"
-              >
-                Show map
-              </Link>
-            </div>
-            {open && table ? (
-              <div>{table}</div>
-            ) : (
-              <div className="si-loading" role="status">
-                <span className="small muted">Opening the full list…</span>
-                {[92, 80, 88, 64, 76].map((w, i) => (
-                  <div key={i} className="bar" style={{ width: `${w}%` }} />
-                ))}
+    <OnMap.Provider
+      value={(id) => {
+        pick(id);
+        setGroup(null);
+        box.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      }}
+    >
+      <div className="sx-work" ref={box} data-testid="si-atlas">
+          <section className="sx-panel sx-mapcard" aria-label="Map" data-side={chosen || listing ? "" : undefined} data-testid="si-map-section">
+            <SiteMap
+              points={placed}
+              withoutPlace={withoutPlace}
+              cut={cut}
+              partnersKnown={partnersKnown}
+              selected={chosen?.key ?? null}
+              onSelect={pick}
+              onGroup={(keys, name) => {
+                setGroup({ keys: new Set(keys), name });
+                setSide("group");
+              }}
+            />
+            {(chosen || listing) && (
+              <div className="sx-side">
+                {listing ? (
+                  <section className="sx-around" aria-label={groupName} data-testid="sx-around">
+                    <header>
+                      <h2>{groupName}</h2>
+                      <button type="button" className="sx-close" aria-label="Close" onClick={() => (setGroup(null), setSide("one"))}>
+                        ×
+                      </button>
+                    </header>
+                    {around.map((x) => (
+                      <button key={x.key} type="button" className="sx-row" aria-pressed={picked === x.key} onClick={() => pick(x.key)} data-testid="sx-row">
+                        <span className="sx-row-name">{x.name}</span>
+                        <span className="sx-row-n">{nf(x.studies)}</span>
+                        <span className="sx-row-place">{[x.city, x.country].filter(Boolean).join(", ")}</span>
+                        <span className="sx-row-unit">{x.studies === 1 ? "study" : "studies"}</span>
+                        <span className="sx-row-bar" title={`${nf(x.recruiting)} of ${nf(x.studies)} recruiting now`}>
+                          <i style={{ width: `${(x.studies / top) * 100}%` }} />
+                          <b style={{ width: `${(x.recruiting / top) * 100}%` }} />
+                        </span>
+                        {(x.recruiting > 0 || x.partnerText || onShortlists[x.pick]) && (
+                          <span className="sx-row-tags">
+                            {x.recruiting > 0 && <span>{nf(x.recruiting)} recruiting now</span>}
+                            {x.partnerText && <span className={`fz-pmark fz-pmark-${x.partner === "hint" ? "named" : x.partner}`}>{x.partnerText}</span>}
+                            {onShortlists[x.pick]?.map((l) => (
+                              <span key={l.id}>On shortlist: {l.name}</span>
+                            ))}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </section>
+                ) : (
+                  chosen && (
+                    <Details
+                      key={chosen.key}
+                      x={chosen}
+                      query={query}
+                      condition={condition}
+                      years={years}
+                      marks={marks[chosen.key]}
+                      shortlists={shortlists}
+                      on={onShortlists[chosen.pick]}
+                      back={
+                        around.length > 1 && around.includes(chosen) ? (
+                          <button type="button" className="linklike small sx-back" onClick={() => setSide("group")} data-testid="sx-back">
+                            ← {groupName}
+                          </button>
+                        ) : null
+                      }
+                      onClose={() => setSide("closed")}
+                    />
+                  )
+                )}
               </div>
             )}
-          </div>
-        ) : (
-        <div className="sx-short" key="short">
-        <div className="sx-find">
-          <input
-            type="search"
-            value={find}
-            maxLength={80}
-            onChange={(e) => {
-              setFind(e.target.value);
-              setRows(PAGE);
-            }}
-            placeholder="Find a hospital or city"
-            aria-label="Find a hospital or city in these results"
-            data-testid="sx-find"
-          />
-          {filter}
-        </div>
-        <div className="sx-listbar">
-          <span className="small muted">{order}</span>
-          <Link
-            className="btn sx-turn"
-            href={openHref}
-            prefetch={near}
-            onMouseEnter={() => setNear(true)}
-            onFocus={() => setNear(true)}
-            onNavigate={(e) => {
-              e.preventDefault();
-              turn(true);
-            }}
-            title="Open the list out into the full table: every institution with its trials and papers side by side"
-            data-testid="sx-expand"
-          >
-            Expand list
-          </Link>
-        </div>
-        {narrow && (
-          <p className="sx-narrow small" data-testid="sx-narrow">
-            <span>
-              {nf(shown.length)} of {nf(items.length)}
-              {group ? ` around ${group.name || "this place"}` : ""}
-            </span>
-            {!group && shown.length > 0 && (
-              <a href={`/sites/export?${found}`} data-testid="sx-csv">
-                CSV of these
-              </a>
-            )}
-            <button
-              type="button"
-              className="linklike"
-              onClick={() => {
-                setGroup(null);
-                setFind("");
-              }}
-              data-testid="sx-all"
-            >
-              Show all
-            </button>
-          </p>
-        )}
-        {find.trim() && total > items.length && (
-          <p className="sx-narrow small">
-            <a href={`/sites?${found}&view=table`} data-testid="sx-find-all">
-              Find it in all {nf(total)} institutions
-            </a>
-          </p>
-        )}
-        <div className="sx-list" ref={list} data-testid="sx-list">
-          {notes}
-          {shown.length === 0 && (narrow && items.length > 0 ? <p className="sx-empty">No institution here has these words in its name or city.</p> : map || kept ? empty : <p className="sx-empty muted">Loading the list and the map…</p>)}
-          {shown.slice(0, rows).map((x) => (
-            <button key={x.key} type="button" className="sx-row" data-key={x.key} aria-pressed={chosen?.key === x.key} onClick={() => pick(x.key)} data-testid="sx-row">
-              <span className="sx-row-name">{x.name}</span>
-              <span className="sx-row-n">{nf(x.studies)}</span>
-              <span className="sx-row-place">{[x.city, x.country].filter(Boolean).join(", ")}</span>
-              <span className="sx-row-unit">{x.studies === 1 ? "study" : "studies"}</span>
-              <span className="sx-row-bar" title={`${nf(x.recruiting)} of ${nf(x.studies)} recruiting now`}>
-                <i style={{ width: `${(x.studies / top) * 100}%` }} />
-                <b style={{ width: `${(x.recruiting / top) * 100}%` }} />
-              </span>
-              {(x.recruiting > 0 || x.partnerText || onShortlists[x.pick]) && (
-                <span className="sx-row-tags">
-                  {x.recruiting > 0 && <span>{nf(x.recruiting)} recruiting now</span>}
-                  {x.partnerText && <span className={`fz-pmark fz-pmark-${x.partner === "hint" ? "named" : x.partner}`}>{x.partnerText}</span>}
-                  {onShortlists[x.pick]?.map((l) => (
-                    <span key={l.id}>On shortlist: {l.name}</span>
-                  ))}
-                </span>
-              )}
-            </button>
-          ))}
-          {shown.length > rows && (
-            <button type="button" className="sx-more-rows" onClick={() => setRows(rows + PAGE)}>
-              Show {nf(Math.min(PAGE, shown.length - rows))} more of {nf(shown.length)}
-            </button>
-          )}
-        </div>
-        </div>
-        )}
-      </section>
-      </ViewTransition>
-
-      <div className="sx-right">
-        {modes}
-        {chosen && !wideOpen && (
-          <Details
-            key={chosen.key}
-            x={chosen}
-            query={query}
-            condition={condition}
-            years={years}
-            marks={marks[chosen.key]}
-            shortlists={shortlists}
-            on={onShortlists[chosen.pick]}
-            error={shortlistError}
-            onClose={() => setClosed(true)}
-          />
-        )}
+          </section>
+        {children}
       </div>
-    </div>
     </OnMap.Provider>
   );
 }
 
-/** In a row of the table: folds the list back and chooses the row's institution on the map. */
+/** In a row of the table: chooses the row's institution on the map above and goes there. */
 export function ShowOnMap({ id }: { id: string }) {
   const show = useContext(OnMap);
   return (
@@ -367,19 +179,6 @@ export function ShowOnMap({ id }: { id: string }) {
       </button>
     </p>
   );
-}
-
-/** Whether the panels lie over the map (else they stand under it). */
-function useWide() {
-  const [wide, setWide] = useState(true);
-  useLayoutEffect(() => {
-    const m = window.matchMedia("(min-width: 1101px)");
-    const set = () => setWide(m.matches);
-    set();
-    m.addEventListener("change", set);
-    return () => m.removeEventListener("change", set);
-  }, []);
-  return wide;
 }
 
 type Got<T> = T | { error: string } | null;
@@ -425,7 +224,7 @@ function Details({
   marks,
   shortlists,
   on,
-  error,
+  back,
   onClose,
 }: {
   x: AtlasItem;
@@ -435,7 +234,8 @@ function Details({
   marks?: PartnerMark[];
   shortlists: AtlasLists[];
   on?: AtlasLists[];
-  error?: string;
+  /** Back to the list of the bubble it was picked from. */
+  back: ReactNode;
   onClose: () => void;
 }) {
   const at = `/sites/dossier?${query}&site=${encodeURIComponent(x.key)}`;
@@ -453,11 +253,12 @@ function Details({
   const facts = [x.types.slice(0, 2).join(", "), x.beds].filter(Boolean).join(", ");
   const rw = x.papers !== null && x.openalexId ? openalexWorksUrl(condition, years[0], years[1], x.openalexId) : "";
   return (
-    <section className="sx-panel sx-details" aria-label={x.name} data-testid="sm-card">
+    <section className="sx-details" aria-label={x.name} data-testid="sm-card">
       <button type="button" className="sx-close" aria-label="Close" onClick={onClose}>
         ×
       </button>
       <header>
+        {back}
         <h2>{x.name}</h2>
         <p>
           {[x.city, x.country].filter(Boolean).join(", ")}
@@ -581,7 +382,6 @@ function Details({
       <form action={addToShortlist} className="sx-add" data-testid="sx-add">
         <input type="hidden" name="search" value={query} />
         <input type="hidden" name="site" value={x.pick} />
-        {error && <p className="issue-error small">{error}</p>}
         <div>
           <select name="shortlist" defaultValue={shortlists[0]?.id ?? "new"} aria-label="Shortlist">
             <option value="new">a new shortlist named…</option>

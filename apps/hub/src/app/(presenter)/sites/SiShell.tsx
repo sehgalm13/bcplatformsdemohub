@@ -108,9 +108,8 @@ function CatalogueTabs({ sp, cat }: { sp: Params; cat: Cat }) {
 }
 
 /**
- * The frame of every Site Intelligence page (the user's choice of design, December 2026: "map first"). The results of a
- * search are a workspace that fills the screen (`work`), with what explains them below it. Every other page is a document
- * on the same ground: its title and the modes on top and, in real-world data mode, every source in its group at the side.
+ * The frame of every Site Intelligence page: its title and the modes on top and, in real-world data mode, every source in
+ * its group at the side. The empty search stands over a map.
  */
 export function SiShell({
   sp = {},
@@ -121,7 +120,6 @@ export function SiShell({
   intro,
   actions,
   testid,
-  work,
   start,
   children,
 }: {
@@ -134,19 +132,10 @@ export function SiShell({
   intro?: ReactNode;
   actions?: ReactNode;
   testid?: string;
-  /** The map workspace: it carries the modes itself. */
-  work?: ReactNode;
   /** The empty search: its form stands over the map. */
   start?: boolean;
   children?: ReactNode;
 }) {
-  if (work)
-    return (
-      <div className="si-app si-atlas" data-mode={mode ?? "shortlists"} data-layout="map">
-        {work}
-        <div className="sx-doc">{children}</div>
-      </div>
-    );
   return (
     <div className="si-app si-atlas" data-mode={mode ?? "shortlists"} data-layout={start ? "start" : "page"}>
       <div className="sx-doc">

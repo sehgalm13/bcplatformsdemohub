@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { adminUpload, signIn } from "./helpers";
 import { fictionalEmaExport } from "../../apps/hub/test/xlsx-write";
 import { fictionalStudyCsv } from "../../apps/hub/test/study-csv-write";
@@ -6,9 +6,10 @@ import { fictionalStudyCsv } from "../../apps/hub/test/study-csv-write";
 // The dev server runs with CTGOV_FIXTURE (playwright.config.ts): crafted, fictional study records.
 const SEARCH = "/sites?condition=lung+cancer&countries=Germany&countries=France&status=any";
 /** The same search with its list opened out over the map: trials on the left, papers on the right. */
-const TABLE = `${SEARCH}&view=table`;
+const TABLE = `${SEARCH}&view=table`; // an old address of the hospitals: it opens the same page
 
 test("Site Intelligence groups named institutions, keeps placeholders apart and attributes the source", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 }); // on a low window neighbouring towns share a bubble
   await signIn(page);
   await page.goto("/");
   await page.getByRole("navigation").getByRole("link", { name: "Site Intelligence" }).click();
@@ -20,14 +21,12 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await page.getByTestId("si-countries").getByLabel("France").check();
   await page.getByRole("button", { name: "Find sites" }).click();
   await page.waitForURL(/condition=lung\+cancer/);
-  // A search opens on its map; the same institutions as a table are one click away.
+  // One page: the map, and under it the table of the same institutions.
   await expect(page.getByTestId("si-atlas")).toBeVisible();
   // "Klinikum Neustadt" has no coordinates in the registry: it stands at Neustadt's own place, from the hospital list.
   await expect(page.getByTestId("si-map-point")).toHaveCount(3);
   await expect(page.getByTestId("si-map")).toContainText("1 row has no place");
-  await expect(page.getByTestId("sx-row")).toHaveCount(4);
-  await page.getByTestId("sx-expand").click();
-  await page.waitForURL(/view=table/);
+  await expect(page.getByTestId("si-row")).toHaveCount(4);
   await expect(page.getByTestId("si-summary")).toContainText("4 named institutions in Germany and France");
 
   // One line says what was searched; nobody chooses. The papers stream in after the trials.
@@ -333,7 +332,7 @@ test("what is ticked is what is searched: defaults ticked, nothing ticked stops 
   await page.waitForURL(/condition=lung/);
   expect(page.url()).not.toContain("types=");
   expect(page.url()).not.toContain("registries=");
-  await expect(page.getByTestId("sx-row").first()).toBeVisible();
+  await expect(page.getByTestId("si-row").first()).toBeVisible();
   await page.getByTestId("si-searchbox").locator("summary").first().click();
   await expect(types.getByLabel("Observational")).toBeChecked();
   await expect(types.getByLabel("Interventional")).toBeChecked();
@@ -1169,13 +1168,9 @@ test("Site Intelligence marks our direct data partners and network members, filt
   await page.waitForURL(/partners=1/);
   await expect(rows).toHaveCount(2);
   await expect(page.locator("#si-sites-h")).toContainText("2 of 4");
-  // The filter stays when the view changes: on the map, too, only the partners, each with a ring.
-  await page.getByTestId("sx-fold").click();
-  await expect(page.getByTestId("sx-row")).toHaveCount(2);
-  await expect(page.getByTestId("sx-filter").locator("summary")).toHaveText("Filter (1)");
+  // The map follows the filter: only the partners, each with a ring.
   await expect(page.getByTestId("si-map-point").first()).toBeVisible();
   expect(await page.getByTestId("si-map-partner").count()).toBe(await page.getByTestId("si-map-point").count());
-  await page.getByTestId("sx-expand").click();
 
   const csv = (await (await page.request.get(`${SEARCH.replace("/sites", "/sites/export")}&partners=1`)).text()).trim().split("\n");
   const head = csv.findIndex((l) => l.startsWith("Institution,"));
@@ -1189,6 +1184,7 @@ test("Site Intelligence marks our direct data partners and network members, filt
 });
 
 test("the institutions map: lenses, category buttons, country totals, regions and a card", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 }); // on a low window neighbouring towns share a bubble
   await signIn(page);
   await page.goto(SEARCH);
   const map = page.getByTestId("si-map");
@@ -1228,7 +1224,8 @@ test("the institutions map: lenses, category buttons, country totals, regions an
   await points.last().click({ force: true });
   const name = (await points.last().getAttribute("data-name"))!;
   await expect(card.getByRole("heading", { level: 2 })).toHaveText(name);
-  await expect(page.locator('[data-testid="sx-row"][aria-pressed="true"]')).toContainText(name);
+  await expect(page.locator('[data-testid="si-row"][data-on]')).toHaveCount(1);
+  await expect(page.locator('[data-testid="si-row"][data-on]')).toContainText(name);
   await expect(map.getByTestId("sm-chosen")).toHaveCount(1);
   await expect(card).toContainText("Real-world papers");
   // The card's studies count opens its studies.
@@ -1261,14 +1258,15 @@ test("the institutions map: lenses, category buttons, country totals, regions an
   await page.evaluate(() => localStorage.removeItem("bc-site-map-lens-v1"));
 });
 
-test("the map workspace: list, map and chosen institution belong together; details, papers and shortlist", async ({ page }) => {
+test("map, chosen institution and table belong together; details, papers and shortlist", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 }); // on a low window neighbouring towns share a bubble
   await signIn(page);
   await page.goto(SEARCH);
-  const rows = page.getByTestId("sx-row");
+  const rows = page.getByTestId("si-row");
   const card = page.getByTestId("sm-card");
   await expect(rows).toHaveCount(4);
   await expect(page.locator(".pm-loading")).toHaveCount(0);
-  // The first of the list is chosen, with all its numbers, facts, latest studies and papers.
+  // The first of the table is chosen, with all its numbers, facts, latest studies and papers.
   await expect(card.getByRole("heading", { level: 2 })).toHaveText("Universitaetsklinikum Beispielstadt");
   await expect(card.getByTestId("sm-card-all")).toHaveText("3");
   await expect(card.getByTestId("sm-card-interventional")).toHaveText("1");
@@ -1286,21 +1284,22 @@ test("the map workspace: list, map and chosen institution belong together; detai
   await card.getByTestId("sx-papers-confirmed").click();
   await expect(page.locator("[data-testid=si-studypop]:popover-open li")).toHaveCount(3);
   await page.keyboard.press("Escape");
-  // Another row: its details, and the ring on the map; one without papers says so.
-  await rows.filter({ hasText: "Klinikum Neustadt" }).click();
+  // Another row, shown on the map: its details, and the ring; one without papers says so.
+  await showOnMap(page, "Klinikum Neustadt");
   await expect(card.getByRole("heading", { level: 2 })).toHaveText("Klinikum Neustadt");
   await expect(card.getByTestId("sx-papers")).toContainText("no paper whose author address names it was found");
-  // Words narrow the list and the map as they are typed, accents and other spellings included.
-  await page.getByTestId("sx-find").fill("hôpital");
+  // Words to find narrow the table and the map together, accents and other spellings included; the page stays where it was scrolled.
+  await page.getByTestId("si-find").fill("hôpital");
+  await page.getByTestId("si-find").press("Enter");
   await expect(rows).toHaveCount(1);
   await expect(page.getByTestId("si-map-point")).toHaveCount(1);
-  await expect(page.getByTestId("sx-narrow")).toContainText("1 of 4");
-  const some = await (await page.request.get((await page.getByTestId("sx-csv").getAttribute("href"))!)).text();
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(100); // not back to the top
+  await expect(page.locator("#si-sites-h")).toContainText("1 of 4");
+  const some = await (await page.request.get((await page.getByTestId("si-csv").getAttribute("href"))!)).text();
   expect(some).toContain("(1 of 4 institutions)");
-  await page.getByTestId("sx-all").click();
+  await page.getByTestId("si-refine-clear").click();
   await expect(rows).toHaveCount(4);
-  // The filter is the table's, and stays with the search.
-  await page.getByTestId("sx-filter").locator("summary").click();
+  await expect(page.getByTestId("si-map-point")).toHaveCount(3);
   await page.getByTestId("si-country").selectOption("France");
   await page.getByTestId("si-refine-apply").click();
   await page.waitForURL(/country=France/);
@@ -1308,7 +1307,8 @@ test("the map workspace: list, map and chosen institution belong together; detai
   await expect(page.getByTestId("si-csv")).toContainText("1 institutions shown");
   // Closing the details leaves the map; a refused shortlist says why.
   await card.getByRole("button", { name: "Add to shortlist" }).click();
-  if (page.url().includes("shortlistError")) await expect(card).toContainText("Give the new shortlist a name.");
+  await page.waitForURL(/shortlist/);
+  if (page.url().includes("shortlistError")) await expect(page.getByText("Give the new shortlist a name.")).toHaveCount(1);
   await page.goto(SEARCH);
   await card.getByRole("button", { name: "Close" }).click();
   await expect(card).toHaveCount(0);
@@ -1341,30 +1341,28 @@ test("moving between the views: one movement both ways, the chosen institution r
     await expect(page.locator("[data-switching]")).toHaveCount(0);
   };
   await expect(page.getByTestId("sx-papers-confirmed")).toBeVisible();
-  await page.getByTestId("sx-row").filter({ hasText: "Hopital Exemple" }).click();
-  // The list opens out over the map and stays the same page: nothing is loaded anew, no view changes place.
-  await page.getByTestId("sx-expand").click();
-  await expect(page.getByTestId("si-row").first()).toBeVisible();
+  await showOnMap(page, "Hopital Exemple");
+  // The head and the tabs stay in their place in every view.
+  const place = async () => (await tabs.boundingBox())!;
+  await page.evaluate(() => scrollTo(0, 0));
+  const before = await place();
   await go("Studies", "si-study-row");
+  await expect.poll(async () => Math.abs((await place()).x - before.x) + Math.abs((await place()).y - before.y)).toBeLessThan(12);
   await go("Publications", "pub-paper-row");
   await go("Sponsors", "si-sponsor-row");
   const moves = await page.evaluate(() => (window as unknown as { moves: string[][] }).moves);
-  expect(moves).toContainEqual(["sx-forward", "sx-map"]);
   expect(moves).toContainEqual(["sx-forward"]);
   // Back through them. (In production the browser keeps every view and asks for nothing; the development server used here does not.)
   await go("Publications", "pub-paper-row");
-  // The hospitals come back as they were left: opened out. Folded back, the map is as it was too.
   await go("Hospitals", "si-row");
-  await page.getByTestId("sx-fold").click();
-  await expect(page.getByTestId("sx-row").first()).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as { moves: string[][] }).moves)).toContainEqual(["sx-back", "sx-map"]);
+  expect(await page.evaluate(() => (window as unknown as { moves: string[][] }).moves)).toContainEqual(["sx-back"]);
   // The map opens as it was left.
   await expect(page.getByTestId("sm-card").getByRole("heading", { level: 2 })).toHaveText("Hopital Exemple");
   await expect(page.locator(".pm-loading")).toHaveCount(0);
   // The browser's own Back works too.
   await page.goBack();
-  await page.waitForURL(/view=table/);
-  await expect(page.getByTestId("si-row").first()).toBeVisible();
+  await expect(page.getByTestId("pub-paper-row").first()).toBeVisible();
+  await go("Hospitals", "si-row");
   // "Read again now" does ask the registries again, with a whole new page.
   await expect(page.getByTestId("si-refresh")).toHaveAttribute("href", /&refresh=1$/);
   await page.getByTestId("si-refresh").click();
@@ -1374,19 +1372,28 @@ test("moving between the views: one movement both ways, the chosen institution r
   expect(errors).toEqual([]);
 });
 
-test("map and table are one page: the list opens out and folds back; ticks, words and the chosen institution stay", async ({ page }) => {
+/** Opens a row of the hospitals table and shows it on the map above. */
+async function showOnMap(page: Page, name: string) {
+  const row = page.getByTestId("si-row").filter({ hasText: name });
+  await expect(page.locator(".pm-loading")).toHaveCount(0);
+  await row.locator("summary .si-inst").click();
+  await row.getByTestId("sx-show-on-map").click();
+  await expect(page.getByTestId("sm-card").getByRole("heading", { level: 2 })).toContainText(name);
+  await expect(row).toHaveAttribute("data-on", "");
+}
+
+test("map and table are one page, map on top; ticks stay through filters, a row shows on the map", async ({ page }) => {
   await signIn(page);
   await page.goto(SEARCH);
   const tabs = page.getByTestId("si-views");
   await expect(tabs.getByRole("link")).toHaveText(["Hospitals", "Studies", "Publications", "Sponsors"]);
-  const expand = async () => {
-    await page.getByTestId("sx-expand").click();
-    await expect(page.getByTestId("si-row").first()).toBeVisible();
-  };
-  await expand();
-  await expect(page.getByTestId("si-table")).toBeVisible();
-  await expect(page.getByTestId("sm-card")).toHaveCount(0);
-  // Two ticks; one filtered away stays ticked and is counted, also after folding and opening again.
+  // The map on top, the table under it, and no hospital listed twice.
+  await expect(page.locator(".pm-loading")).toHaveCount(0);
+  const top = async (id: string) => (await page.getByTestId(id).boundingBox())!.y;
+  expect(await top("si-table")).toBeGreaterThan(await top("si-map"));
+  await expect(page.getByTestId("si-row")).toHaveCount(4);
+  await expect(page.getByTestId("sx-row")).toHaveCount(0);
+  // Two ticks; one filtered away stays ticked and is counted, also after the filter is cleared.
   const ticked = page.getByTestId("si-ticked");
   await page.getByTestId("si-row").filter({ hasText: "Beispielstadt" }).getByRole("checkbox").check();
   await page.getByTestId("si-row").filter({ hasText: "Exemple" }).getByRole("checkbox").check();
@@ -1397,22 +1404,24 @@ test("map and table are one page: the list opens out and folds back; ticks, word
   await expect(page.getByTestId("si-row")).toHaveCount(1);
   await expect(ticked).toHaveText("2 ticked");
   await expect(page.getByTestId("si-ticked-elsewhere")).toContainText("1 of them not on this page");
-  // Folded back, the same words narrow the list and the map.
-  await page.getByTestId("sx-fold").click();
-  await expect(page.getByTestId("sx-row")).toHaveCount(1);
-  await expect(page.getByTestId("sx-find")).toHaveValue("exemple");
-  await page.getByTestId("sx-all").click();
-  await expect(page.getByTestId("sx-row")).toHaveCount(4);
-  await expand();
+  await page.getByTestId("si-refine-clear").click();
   await expect(page.getByTestId("si-row")).toHaveCount(4);
   await expect(ticked).toHaveText("2 ticked");
   await expect(page.getByTestId("si-row").filter({ hasText: "Beispielstadt" }).getByRole("checkbox")).toBeChecked();
   // A row's institution, shown on the map.
-  const row = page.getByTestId("si-row").filter({ hasText: "Klinik Muster" });
-  await row.locator("summary .si-inst").click();
-  await row.getByTestId("sx-show-on-map").click();
-  await expect(page.getByTestId("sm-card").getByRole("heading", { level: 2 })).toContainText("Klinik Muster");
-  await expect(page.getByTestId("si-table")).toHaveCount(0);
+  await showOnMap(page, "Klinik Muster");
+  await expect(page.getByTestId("si-map")).toBeInViewport();
+  // A bubble lists its hospitals beside the map; one opens its details, and there is a way back to the list.
+  await page.getByTestId("sm-preset-world").click();
+  await page.waitForTimeout(900); // the map glides there
+  await page.getByTestId("si-map-bubble").first().click({ force: true });
+  await expect(page.getByTestId("sx-around")).toBeVisible();
+  const n = await page.getByTestId("sx-around").getByTestId("sx-row").count();
+  expect(n).toBeGreaterThan(1);
+  await page.getByTestId("sx-row").last().click();
+  await expect(page.getByTestId("sm-card")).toBeVisible();
+  await page.getByTestId("sx-back").click();
+  await expect(page.getByTestId("sx-row")).toHaveCount(n);
   // Both ticked institutions reach the shortlist, also the one a filter hides; then the ticks are let go.
   await page.goto(`${TABLE}&find=exemple`);
   await expect(ticked).toHaveText("2 ticked");
@@ -1421,7 +1430,7 @@ test("map and table are one page: the list opens out and folds back; ticks, word
   await page.getByTestId("si-shortlist-form").getByRole("button", { name: "Add to shortlist" }).click();
   await expect(page.getByText("Give the new shortlist a name.").first()).toBeVisible();
   await expect(ticked).toHaveText("2 ticked");
-  await page.getByLabel("Name of a new shortlist").fill(`E2E ticks ${Date.now()}`);
+  await page.getByTestId("si-shortlist-form").getByLabel("Name of a new shortlist").fill(`E2E ticks ${Date.now()}`);
   await page.getByTestId("si-shortlist-form").getByRole("button", { name: "Add to shortlist" }).click();
   await page.waitForURL(/\/sites\/shortlists\/[a-z0-9]+\?added=2/);
   await page.goto(TABLE);

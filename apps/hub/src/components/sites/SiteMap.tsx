@@ -65,42 +65,35 @@ export function colourFor(by: ColourBy, id: string): string {
   return SERIES[cats.filter((c) => !c.muted).findIndex((c) => c.id === id) % SERIES.length];
 }
 
-/** What the panels over the map cover, so the results are framed in what is left. */
-export interface Insets {
-  l: number;
-  r: number;
-  t: number;
-  b: number;
-}
+/** Kept free around the results when they are framed (pixels). */
+const EDGE = 18;
 
 /** The countries' outlines, read once per window: coming back to the map draws it at once. */
 let countries: FeatureCollection<Geometry> | null = null;
 
 /**
- * The institutions of a search on a map that fills the screen. Those close together share a bubble with their number;
- * a click on it zooms in, or spreads them out when they share one place, and narrows the list to them. Lenses: colour by
- * partner lists, recruiting, study design, recent activity, registries or institution type; dots sized by their studies; as
- * institutions or country totals; four regions. The list, the chosen institution and the filters are the page's
- * (`SiteAtlas`): the map shows what the list shows. Partner marks are internal.
+ * The institutions of a search on a map. Those close together share a bubble with their number; a click on it zooms in, or
+ * spreads them out when they share one place, and the page lists them beside the map. Lenses: colour by partner lists,
+ * recruiting, study design, recent activity, registries or institution type; dots sized by their studies; as institutions
+ * or country totals; four regions. The table, the chosen institution and the filters are the page's (`SiteAtlas`): the map
+ * shows what the table shows. Partner marks are internal.
  */
 export function SiteMap({
   points,
-  total,
   withoutPlace,
+  cut,
   partnersKnown,
-  insets,
   selected,
   onSelect,
   onGroup,
 }: {
-  /** The placed institutions of the list. */
+  /** The placed institutions of the table. */
   points: AtlasItem[];
-  /** All placed institutions of the results, when the list is narrowed. */
-  total: number;
   withoutPlace: number;
+  /** Said when the map cannot show every row of the table. */
+  cut: string;
   /** Whether partner lists are uploaded (else the partner lens says so). */
   partnersKnown: boolean;
-  insets: Insets;
   selected: string | null;
   onSelect: (key: string) => void;
   onGroup: (keys: string[], name: string) => void;
@@ -109,8 +102,7 @@ export function SiteMap({
   const wrap = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const W = useWidth(wrap, 1000, 320);
-  const H = useHeight(wrap, 640, 320);
-  const { l: IL, r: IR, t: IT, b: IB } = insets;
+  const H = useHeight(wrap, 420, 240);
   const [world, setWorld] = useState(countries);
   const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 });
   // No region chosen (null): every institution, framed where they are; a region button zooms to it.
@@ -209,13 +201,13 @@ export function SiteMap({
     (b: [[number, number], [number, number]], maxK = 24): View => {
       const w = Math.max(0.5, b[1][0] - b[0][0]);
       const h = Math.max(0.5, b[1][1] - b[0][1]);
-      const free = [Math.max(160, W - IL - IR), Math.max(160, H - IT - IB)];
+      const free = [Math.max(160, W - 2 * EDGE), Math.max(160, H - 2 * EDGE)];
       const k = clampK(Math.min(maxK, 0.86 * Math.min(free[0] / w, free[1] / h)));
       const cx = (b[0][0] + b[1][0]) / 2;
       const cy = (b[0][1] + b[1][1]) / 2;
-      return { k, x: IL + free[0] / 2 - cx * k, y: IT + free[1] / 2 - cy * k };
+      return { k, x: W / 2 - cx * k, y: H / 2 - cy * k };
     },
-    [W, H, IL, IR, IT, IB],
+    [W, H],
   );
   /** The view that frames these points (a little room around them; one city zooms in, but not endlessly). */
   const fitPoints = useCallback(
@@ -235,6 +227,13 @@ export function SiteMap({
     },
     [base, fitBox],
   );
+  // Another filter shows other institutions: the map frames them anew. A page turn or another order does not move it.
+  const shownKeys = useMemo(() => points.map((p) => p.key).sort().join("|"), [points]);
+  const framed = useRef(shownKeys);
+  if (framed.current !== shownKeys) {
+    framed.current = shownKeys;
+    touched.current = false;
+  }
   // Until the user moves the map, it frames the results (also once the width is known).
   useLayoutEffect(() => {
     if (!touched.current) setView(fitPoints(points, 40));
@@ -260,7 +259,7 @@ export function SiteMap({
   const zoomBy = (f: number, at?: [number, number]) => {
     touched.current = true;
     const v = viewRef.current;
-    const [mx, my] = at ?? [(IL + W - IR) / 2, (IT + H - IB) / 2];
+    const [mx, my] = at ?? [W / 2, H / 2];
     const k = clampK(v.k * f);
     animateTo({ k, x: mx - ((mx - v.x) * k) / v.k, y: my - ((my - v.y) * k) / v.k });
   };
@@ -380,7 +379,7 @@ export function SiteMap({
     const m = marks.find((x) => x.list.some((p) => p.key === selected));
     return m ? { x: m.x, y: m.y, r: m.r } : null;
   })();
-  // An institution chosen in the list that lies under a panel or outside the map is brought into view.
+  // An institution chosen in the table that lies outside the map is brought into view.
   const chosen = useRef<string | null>(null);
   useEffect(() => {
     if (!selected || chosen.current === selected) return;
@@ -390,10 +389,10 @@ export function SiteMap({
     if (!a || first) return;
     const v = viewRef.current;
     const at = [a[0] * v.k + v.x, a[1] * v.k + v.y];
-    if (at[0] > IL + 20 && at[0] < W - IR - 20 && at[1] > IT + 10 && at[1] < H - IB - 10) return;
+    if (at[0] > 30 && at[0] < W - 30 && at[1] > 24 && at[1] < H - 24) return;
     touched.current = true;
-    animateTo({ k: v.k, x: (IL + W - IR) / 2 - a[0] * v.k, y: (IT + H - IB) / 2 - a[1] * v.k });
-  }, [selected, base, W, H, IL, IR, IT, IB, animateTo]);
+    animateTo({ k: v.k, x: W / 2 - a[0] * v.k, y: H / 2 - a[1] * v.k });
+  }, [selected, base, W, H, animateTo]);
 
   /** A label stands clear of the ring around the chosen institution. */
   const gapOf = (l: { x: number; y: number }) => (ringAt && ringAt.x === l.x && ringAt.y === l.y ? 12 : 5);
@@ -415,7 +414,8 @@ export function SiteMap({
   const outline = (id: string) => (colourFor(colour, id) === MUTED ? "var(--bc-chart-axis)" : colourFor(colour, id));
 
   return (
-    <div className="pm sm sx-mapbox" data-testid="si-map" ref={wrap}>
+    <div className="pm sm sx-mapbox" data-testid="si-map">
+      <div className="sx-mapview" ref={wrap}>
       <div className="pm-canvas" ref={tip.ref}>
         <svg
           ref={svgRef}
@@ -449,7 +449,7 @@ export function SiteMap({
             })}
           </g>
           {!world && (
-            <text x={(IL + W - IR) / 2} y={H / 2} textAnchor="middle" className="pm-loading">
+            <text x={W / 2} y={H / 2} textAnchor="middle" className="pm-loading">
               Loading the map…
             </text>
           )}
@@ -627,6 +627,15 @@ export function SiteMap({
         </div>
         {tip.node}
       </div>
+          <div className="pm-zoom" role="group" aria-label="Zoom">
+            <button type="button" onClick={() => zoomBy(1.8)} aria-label="Zoom in" data-testid="sm-zoom-in">
+              +
+            </button>
+            <button type="button" onClick={() => zoomBy(1 / 1.8)} aria-label="Zoom out">
+              −
+            </button>
+          </div>
+      </div>
 
       <div className="sx-mapbar">
         <div className="sx-mapbar-row">
@@ -640,15 +649,6 @@ export function SiteMap({
               ))}
             </select>
           </label>
-          <div className="pm-zoom" role="group" aria-label="Zoom">
-            <button type="button" onClick={() => zoomBy(1.8)} aria-label="Zoom in" data-testid="sm-zoom-in">
-              +
-            </button>
-            <button type="button" onClick={() => zoomBy(1 / 1.8)} aria-label="Zoom out">
-              −
-            </button>
-          </div>
-        </div>
         {colour !== "none" && (
           <div className="pm-layers sm-cats" role="group" aria-label={`Show by ${COLOUR_BY[colour].label.toLowerCase()}`}>
             {cats.map((c) => {
@@ -679,6 +679,7 @@ export function SiteMap({
             {colour === "partners" && !partnersKnown && <span className="small muted">No partner lists uploaded on the Data partners page.</span>}
           </div>
         )}
+        </div>
         <div className="sx-mapbar-row">
           <div className="pm-presets" role="group" aria-label="Region">
             {PRESETS.map((p) => (
@@ -699,14 +700,14 @@ export function SiteMap({
               </button>
             ))}
           </div>
-        </div>
         <details className="sx-mapabout small" data-testid="si-map-about">
           <summary>
             <span data-testid="sm-count">
               <strong>{nf(visible.length)}</strong> {visible.length === 1 ? "institution" : "institutions"} {preset ? WHERE[preset] : "on the map"}
-              {visible.length < total ? ` (of ${nf(total)})` : ""}
+              {visible.length < points.length ? ` (of ${nf(points.length)})` : ""}
             </span>
             {withoutPlace > 0 ? ` · ${nf(withoutPlace)} ${withoutPlace === 1 ? "row has" : "rows have"} no place and ${withoutPlace === 1 ? "is" : "are"} not on it` : ""}
+            {cut && ` · ${cut}`}
             <span className="sx-mapabout-more">About the map</span>
           </summary>
           <div className="sx-legend">
@@ -738,11 +739,12 @@ export function SiteMap({
             )}
           </div>
           <p className="muted">
-            The institutions of the list, with its filters (the first 1,000 when there are more; the table has all). Placed by the registry&apos;s coordinates (often the city&apos;s), or at the city of the ROR organisation
+            The institutions of the table below, with its filter. Placed by the registry&apos;s coordinates (often the city&apos;s), or at the city of the ROR organisation
             (dashed outline). A numbered bubble holds institutions close together: click it to zoom in, or to spread out those that share a place. Drag to move; click a country, double-click or Ctrl + scroll to zoom; double-click
             a colour button to show only that group.
           </p>
         </details>
+        </div>
       </div>
     </div>
   );
