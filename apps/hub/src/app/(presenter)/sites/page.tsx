@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Suspense, ViewTransition, type ReactNode } from "react";
+import { Fragment, Suspense, ViewTransition, type ReactNode } from "react";
 import { STUDY_CAP } from "@/lib/ctgov";
 import { CTIS_CAP } from "@/lib/ctis";
 import { ISRCTN_CAP } from "@/lib/isrctn";
@@ -60,7 +60,7 @@ import { ViewTabs } from "@/components/sites/ViewTabs";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { isTicked, tickNote } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
-import { InfoTip } from "@/components/sites/SourceNote";
+import { Info, InfoTip } from "@/components/sites/Info";
 import { TickAll } from "@/components/sites/TickAll";
 import { KeptTicks } from "@/components/sites/KeptTicks";
 import { SoftForm } from "@/components/sites/SoftForm";
@@ -172,6 +172,22 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   const types = new Set(q?.types ?? []);
   const cond = q?.condition ?? (typeof sp.condition === "string" ? sp.condition : "");
 
+  // Beside the button of an empty search: what it searches, how to use it, and what to know before using the result.
+  const start = (
+    <Info title="About this search" testid="si-howto">
+      <div data-testid="si-band">{INTRO}</div>
+      <p data-testid="si-what">Searches {ALL_SOURCES}.</p>
+      <p>Results are kept for 12 hours; &quot;Read again now&quot;, on the results, reads the registries afresh.</p>
+      <h3>How to use it</h3>
+      <ol>
+        <li>Enter the condition of the RWE study and tick the countries in scope.</li>
+        <li>Narrow by study type, status or start year if needed (observational studies show RWE experience).</li>
+        <li>Read the ranked institutions, open their studies in the registry, and download the CSV for the team.</li>
+      </ol>
+      <h3>Read before using the list</h3>
+      <Limits />
+    </Info>
+  );
   const form = (
       <form className="si-form sx-form" method="get" action="/sites" data-testid="si-form" key={withParams(sp, {})}>
         <div className="sx-form-first">
@@ -265,10 +281,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
             <input key={k} type="hidden" name={k} value={sp[k] as string} />
           ))}
           <SubmitButton label="Find sites" hint={"Searching; large searches can take up to a minute."} />
-          <p className="small muted" data-testid="si-what">
-            Searches {ALL_SOURCES}.
-          </p>
-          <InfoTip text="Results are kept for 12 hours; Read again now, on the results, reads the registries afresh." />
+          {result ? null : start}
         </div>
       </form>
   );
@@ -284,18 +297,6 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
             </p>
           )}
           {form}
-          <div className="sx-start-foot small" data-testid="si-band">
-            {INTRO}
-            <details className="si-fold" data-testid="si-howto">
-              <summary>How to use it</summary>
-              <ol>
-                <li>Enter the condition of the RWE study and tick the countries in scope.</li>
-                <li>Narrow by study type, status or start year if needed (observational studies show RWE experience).</li>
-                <li>Read the ranked institutions, open their studies in the registry, and download the CSV for the team.</li>
-              </ol>
-              <Limits />
-            </details>
-          </div>
         </section>
       </SiShell>
     );
@@ -449,7 +450,7 @@ async function Results({
       </Link>{" "}
       and{" "}
       <span data-testid="si-papers-kpi">
-        <Suspense fallback={<span role="status">papers that are still being read…</span>}>
+        <Suspense fallback={<span role="status">papers that are still being read</span>}>
           <PapersLink read={papersRead} href={href({ view: "publications", page: undefined })} />
         </Suspense>
       </span>
@@ -458,8 +459,12 @@ async function Results({
   );
   const notes = (
     <>
-      <Searched fetched={fetched} papers={papersRead} />
-        {fetched.notes.map((n) => (
+        <Suspense fallback={null}>
+          <PapersFailed read={papersRead} />
+        </Suspense>
+        {fetched.notes
+          .filter((n) => n.kind !== "skipped")
+          .map((n) => (
           <p key={n.registry + n.kind} className={`small ${n.kind === "error" ? "issue-error" : "issue-warning"}`} data-testid={`si-note-${n.registry}`}>
             {n.kind === "error" ? `${REGISTRIES[n.registry].label} could not be searched: ${n.message} The results are from the other registries.` : n.message}
           </p>
@@ -484,8 +489,7 @@ async function Results({
         {papers.error && <p className="issue-warning small">Real-world papers: {papers.error}</p>}
         {topic && (
           <p className="small" data-testid="si-topic-note">
-            <strong>Topic: {topic.def.label}.</strong> {nf(fetched.studies.length)} of the {nf(topic.before)} studies have it in their title (
-            {topic.def.keywords.join(", ")}); the counts below are for those studies. Real-world papers are counted for the condition, not the topic.{" "}
+            <strong>Topic: {topic.def.label}.</strong> {nf(fetched.studies.length)} of the {nf(topic.before)} studies have it in their title.{" "}
             <Link href={href({ topic: undefined })}>Any topic</Link>
           </p>
         )}
@@ -502,7 +506,7 @@ async function Results({
             </a>
           )}
           {/* A plain link: the whole page is loaded anew, so no view the browser kept shows the earlier results. */}
-          <a className="btn secondary" href={`${href({})}&refresh=1`} title="Results are kept for 12 hours; this reads the registries again." data-testid="si-refresh">
+          <a className="btn secondary" href={`${href({})}&refresh=1`} data-testid="si-refresh">
             Read again now
           </a>
         </div>
@@ -582,12 +586,125 @@ async function Results({
               : "No named institution in the selected countries for this search."}
           </p>
   );
-  const noPartners = !partnerIdx && (
-          <p className="small muted" data-testid="si-partner-none">
-            No partner lists are uploaded, so no institution is marked as our partner (<Link href="/partners">Data partners</Link>).
+  // Everything that explains the results, the same behind every view's "i".
+  const about = (
+    <Info title="About these results" testid="si-about">
+      <div data-testid="si-band">{INTRO}</div>
+      <Searched fetched={fetched} papers={papersRead} />
+      {fetched.notes
+        .filter((n) => n.kind === "skipped")
+        .map((n) => (
+          <p key={n.registry} data-testid={`si-note-${n.registry}`}>
+            {n.message}
           </p>
+        ))}
+      {topic && (
+        <p>
+          The topic {topic.def.label} is found by {topic.def.keywords.join(", ")} in a study&apos;s title; the counts are for those studies. Real-world papers are counted for the condition, not the topic.
+        </p>
+      )}
+      {!partnerIdx && (
+        <p data-testid="si-partner-none">
+          No partner lists are uploaded, so no institution is marked as our partner (<Link href="/partners">Data partners</Link>).
+        </p>
+      )}
+      <p>Results are kept for 12 hours; &quot;Read again now&quot; reads the registries again.</p>
+      <h3>How these results were built</h3>
+      <p className="small" data-testid="si-registry-counts">
+        <strong>Registered studies per registry:</strong> {registryCounts.join(" · ")}; {nf(fetched.inSeveral)} in more than one, each counted once.
+      </p>
+      <p className="small" data-testid="si-named-note">
+        <strong>Only studies that name the disease:</strong> a study counts when its title, conditions or keywords name it, in any usual spelling.
+        {(fetched.ctgov?.setAside || fetched.ctis?.setAside) ? (
+          <>
+            {" "}
+            Left out:{" "}
+            {[
+              fetched.ctgov?.setAside ? `${nf(fetched.ctgov.setAside)} from ClinicalTrials.gov` : "",
+              fetched.ctis?.setAside ? `${nf(fetched.ctis.setAside)} from CTIS` : "",
+            ]
+              .filter(Boolean)
+              .join(" and ")}
+            , which the registry&apos;s own search returns but which are about something else (for example non-small cell for small cell) or never name it. So the registry&apos;s own website can show a higher
+            number.
+          </>
+        ) : null}
+      </p>
+      {fetched.drks && fetched.drks.unplaced > 0 && (
+        <p className="small" data-testid="si-drks-unplaced">
+          DRKS: {nf(fetched.drks.unplaced)} institute {fetched.drks.unplaced === 1 ? "record" : "records"} of multi-country studies left out, because DRKS gives
+          the countries of a study, not of each institute.
+        </p>
+      )}
+      {fetched.drks && fetched.drks.studies.some((s) => s.titleHidden) && (
+        <p className="small" data-testid="si-drks-titles">
+          DRKS titles: entries registered or last updated before 2025 may be subject to copyright (BfArM&apos;s terms), so their titles are not shown; they count
+          like any other study and open in DRKS from their number.
+        </p>
+      )}
+      {!ror.error && (
+        <p className="small" data-testid="si-ror-note">
+          <strong>One hospital, one row:</strong> {nf(ror.matched)} of {nf(ror.rows)} rows recognised as an organisation in ROR, the Research Organization Registry
+          {ror.list
+            ? ` (${nf(ror.fromList)} by name, city and kind of hospital in its list of ${nf(ror.list.hospitals)} healthcare organisations, read on ${ror.list.readAt.slice(0, 10)})`
+            : `. ROR's list of hospitals is being read for the first time, so only the ${nf(ror.checked)} rows with the most studies were checked; search again in a minute`}
+          {ror.combined > 0 ? `; ${nf(ror.combined)} ${ror.combined === 1 ? "row" : "rows"} combined because ${ror.combined === 1 ? "it is" : "they are"} the same organisation as another` : ""}
+          {ror.missing > 0 ? `; ${nf(ror.missing)} not looked up this time (grouped by spelling only)` : ""}. A doubtful match is not made, so a hospital with an
+          unusual spelling can still have a row of its own.
+        </p>
+      )}
+      {r.aliased && (
+        <p className="small" data-testid="si-alias-note">
+          The team&apos;s alias list combined {nf(r.aliased.spellings)} registry spellings into {nf(r.aliased.rows)}{" "}
+          {r.aliased.rows === 1 ? "institution" : "institutions"} (marked &quot;Alias list&quot;). Anyone can add to it: <code>content/sites/aliases.yaml</code>.
+        </p>
+      )}
+      <p className="small">
+        Each study counts once per institution, also when several registries list it. &quot;Recruiting now&quot; is the site&apos;s own status on ClinicalTrials.gov;
+        CTIS gives the status per country (its site lists are kept for up to a week; &quot;Read again now&quot; reads those older than a day), ISRCTN per study (from its recruitment dates) and DRKS per study, not per site. &quot;Recent&quot; means a start in{" "}
+        {recentFrom} or later. Start dates of trials not yet started are planned dates (CTIS: the first start of trial notified, else the estimated recruitment
+        start).
+      </p>
+      {!papers.error && (
+        <p className="small" data-testid="si-papers-note">
+          <strong>Real-world papers</strong> ({papers.from}–{papers.to}): papers in OpenAlex with &quot;{q.condition}&quot; and one of {RWE_TERMS.join(", ")} in the
+          title or abstract, with an author at the institution (OpenAlex links authors to ROR organisations, sub-units included). Counted for{" "}
+          {nf(papers.counted)} rows matched to ROR (the {PAPERS_TOP} with the most studies are asked about); &quot;–&quot; means not counted, not zero. Each count opens its papers. Publication experience, not patient numbers.
+        </p>
+      )}
+      {partnerIdx && (
+        <p className="small" data-testid="si-partner-note">
+          <strong>Our partners</strong> (internal): rows are matched by name and country (network members also by town) with the{" "}
+          <Link href="/partners">Data partners</Link> lists; a partner spelled differently in the registries is not marked. A dashed mark means only that a
+          network&apos;s name is part of the institution&apos;s name.
+        </p>
+      )}
+      <p className="small">
+        Search the registries yourself:{" "}
+        {[
+          fetched.ctgov && { href: ctgovSearchUrl(q), label: "a similar search on ClinicalTrials.gov" },
+          fetched.ctis && { href: "https://euclinicaltrials.eu/ctis-public/search", label: "CTIS" },
+          fetched.isrctn && { href: "https://www.isrctn.com/", label: "ISRCTN" },
+          fetched.drks && { href: "https://drks.de/search/en", label: "DRKS" },
+        ]
+          .filter((x): x is { href: string; label: string } => !!x)
+          .map((x, k) => (
+            <span key={x.label}>
+              {k > 0 && " · "}
+              <a href={x.href} target="_blank" rel="noreferrer">
+                {x.label}
+              </a>
+            </span>
+          ))}
+      </p>
+      <h3>Read before using the list</h3>
+      <div data-testid="si-limits">
+        <Limits />
+      </div>
+      <h3>Sources</h3>
+      <Attribution fetched={fetched} />
+    </Info>
   );
-  // What explains the results, under every view.
   const below = (
     <>
       {r.unnamed.length > 0 && (
@@ -597,11 +714,11 @@ async function Results({
               <h2 id="si-unnamed-h" className="si-inline-h">
                 Sites without an institution name ({nf(r.unnamedRecords)} records)
               </h2>
+              <InfoTip
+                title="Sites without an institution name"
+                text='Some sponsors register sites as "Research Site", "Investigative Site" or a site number, or leave the name empty. They are grouped here by country, city and lead sponsor; the study pages or the sponsor may say which institution it is.'
+              />
             </summary>
-            <p className="chart-sub">
-              Some sponsors register sites as &quot;Research Site&quot;, &quot;Investigative Site&quot; or a site number, or leave the name empty. They are grouped here by
-              country, city and lead sponsor; the study pages or the sponsor may say which institution it is.
-            </p>
             <div className="table-scroll">
               <table>
                 <thead>
@@ -649,103 +766,6 @@ async function Results({
           </details>
         </section>
       )}
-      <section className="card sx-about">
-        <details className="si-fold" data-testid="si-about">
-          <summary>How these results were built</summary>
-          <p className="small" data-testid="si-registry-counts">
-            <strong>Registered studies per registry:</strong> {registryCounts.join(" · ")}; {nf(fetched.inSeveral)} in more than one, each counted once.
-          </p>
-          <p className="small" data-testid="si-named-note">
-            <strong>Only studies that name the disease:</strong> a study counts when its title, conditions or keywords name it, in any usual spelling.
-            {(fetched.ctgov?.setAside || fetched.ctis?.setAside) ? (
-              <>
-                {" "}
-                Left out:{" "}
-                {[
-                  fetched.ctgov?.setAside ? `${nf(fetched.ctgov.setAside)} from ClinicalTrials.gov` : "",
-                  fetched.ctis?.setAside ? `${nf(fetched.ctis.setAside)} from CTIS` : "",
-                ]
-                  .filter(Boolean)
-                  .join(" and ")}
-                , which the registry&apos;s own search returns but which are about something else (for example non-small cell for small cell) or never name it. So the registry&apos;s own website can show a higher
-                number.
-              </>
-            ) : null}
-          </p>
-          {fetched.drks && fetched.drks.unplaced > 0 && (
-            <p className="small" data-testid="si-drks-unplaced">
-              DRKS: {nf(fetched.drks.unplaced)} institute {fetched.drks.unplaced === 1 ? "record" : "records"} of multi-country studies left out, because DRKS gives
-              the countries of a study, not of each institute.
-            </p>
-          )}
-          {fetched.drks && fetched.drks.studies.some((s) => s.titleHidden) && (
-            <p className="small" data-testid="si-drks-titles">
-              DRKS titles: entries registered or last updated before 2025 may be subject to copyright (BfArM&apos;s terms), so their titles are not shown; they count
-              like any other study and open in DRKS from their number.
-            </p>
-          )}
-          {!ror.error && (
-            <p className="small" data-testid="si-ror-note">
-              <strong>One hospital, one row:</strong> {nf(ror.matched)} of {nf(ror.rows)} rows recognised as an organisation in ROR, the Research Organization Registry
-              {ror.list
-                ? ` (${nf(ror.fromList)} by name, city and kind of hospital in its list of ${nf(ror.list.hospitals)} healthcare organisations, read on ${ror.list.readAt.slice(0, 10)})`
-                : `. ROR's list of hospitals is being read for the first time, so only the ${nf(ror.checked)} rows with the most studies were checked; search again in a minute`}
-              {ror.combined > 0 ? `; ${nf(ror.combined)} ${ror.combined === 1 ? "row" : "rows"} combined because ${ror.combined === 1 ? "it is" : "they are"} the same organisation as another` : ""}
-              {ror.missing > 0 ? `; ${nf(ror.missing)} not looked up this time (grouped by spelling only)` : ""}. A doubtful match is not made, so a hospital with an
-              unusual spelling can still have a row of its own.
-            </p>
-          )}
-          {r.aliased && (
-            <p className="small" data-testid="si-alias-note">
-              The team&apos;s alias list combined {nf(r.aliased.spellings)} registry spellings into {nf(r.aliased.rows)}{" "}
-              {r.aliased.rows === 1 ? "institution" : "institutions"} (marked &quot;Alias list&quot;). Anyone can add to it: <code>content/sites/aliases.yaml</code>.
-            </p>
-          )}
-          <p className="small">
-            Each study counts once per institution, also when several registries list it. &quot;Recruiting now&quot; is the site&apos;s own status on ClinicalTrials.gov;
-            CTIS gives the status per country (its site lists are kept for up to a week; &quot;Read again now&quot; reads those older than a day), ISRCTN per study (from its recruitment dates) and DRKS per study, not per site. &quot;Recent&quot; means a start in{" "}
-            {recentFrom} or later. Start dates of trials not yet started are planned dates (CTIS: the first start of trial notified, else the estimated recruitment
-            start).
-          </p>
-          {!papers.error && (
-            <p className="small" data-testid="si-papers-note">
-              <strong>Real-world papers</strong> ({papers.from}–{papers.to}): papers in OpenAlex with &quot;{q.condition}&quot; and one of {RWE_TERMS.join(", ")} in the
-              title or abstract, with an author at the institution (OpenAlex links authors to ROR organisations, sub-units included). Counted for{" "}
-              {nf(papers.counted)} rows matched to ROR (the {PAPERS_TOP} with the most studies are asked about); &quot;–&quot; means not counted, not zero. Each count opens its papers. Publication experience, not patient numbers.
-            </p>
-          )}
-          {partnerIdx && (
-            <p className="small" data-testid="si-partner-note">
-              <strong>Our partners</strong> (internal): rows are matched by name and country (network members also by town) with the{" "}
-              <Link href="/partners">Data partners</Link> lists; a partner spelled differently in the registries is not marked. A dashed mark means only that a
-              network&apos;s name is part of the institution&apos;s name.
-            </p>
-          )}
-          <p className="small">
-            Search the registries yourself:{" "}
-            {[
-              fetched.ctgov && { href: ctgovSearchUrl(q), label: "a similar search on ClinicalTrials.gov" },
-              fetched.ctis && { href: "https://euclinicaltrials.eu/ctis-public/search", label: "CTIS" },
-              fetched.isrctn && { href: "https://www.isrctn.com/", label: "ISRCTN" },
-              fetched.drks && { href: "https://drks.de/search/en", label: "DRKS" },
-            ]
-              .filter((x): x is { href: string; label: string } => !!x)
-              .map((x, k) => (
-                <span key={x.label}>
-                  {k > 0 && " · "}
-                  <a href={x.href} target="_blank" rel="noreferrer">
-                    {x.label}
-                  </a>
-                </span>
-              ))}
-          </p>
-        </details>
-        <details className="si-fold" data-testid="si-limits">
-          <summary>Read before using the list</summary>
-          <Limits />
-        </details>
-        <Attribution fetched={fetched} />
-      </section>
     </>
   );
 
@@ -764,11 +784,11 @@ async function Results({
             Trials on the left, papers on the right
             {filtering && <span className="muted si-h-count"> {nf(sites.length)} of {nf(r.sites.length)} institutions</span>}
           </h2>
-          <p>
-            A registry lists the hospital as a trial site, or someone there co-wrote a paper. A paper does not show that patients were recruited there, so the two are never added up. Each side has its own scale.
-          </p>
+          <InfoTip
+            title="Trials on the left, papers on the right"
+            text="A registry lists the hospital as a trial site, or someone there co-wrote a paper. A paper does not show that patients were recruited there, so the two are never added up. Each side has its own scale."
+          />
         </div>
-        {noPartners}
         {refine}
         {sort === "cowrote" && cowrote && (cowrote.partial || !cowrote.by) && (
           <p className="small issue-warning" data-testid="si-cowrote-note">
@@ -821,10 +841,6 @@ async function Results({
               <tbody>
                 {sites.slice(pg.from, pg.to).map((s, i) => {
                   const tops = siteTopicsByGroup(s, topicGroups, matchAll);
-                  const facts = [
-                    s.wikidata && s.wikidata.types.length > 0 ? s.wikidata.types.slice(0, 2).join(", ") : "",
-                    s.wikidata?.beds ? `${nf(s.wikidata.beds.n)} beds (${s.wikidata.beds.year ?? "year not given"})` : "",
-                  ].filter(Boolean);
                   const all = s.studies.length;
                   const count = (w: StudyWhich, n: number) => (
                     <StudyCount
@@ -868,83 +884,92 @@ async function Results({
                       </dl>
                     </td>
                     <th scope="row" className="si-name bt-name">
-                      <details>
-                        <summary>
-                          <span className="si-inst">{s.name}</span>
-                          <span className="si-place">
+                      <span className="si-inst">{s.name}</span>
+                      <Info title={s.name} testid="si-inst-info">
+                        <dl className="si-facts-list">
+                          <dt>Place</dt>
+                          <dd>
                             {s.city ? `${s.city}, ` : ""}
                             {s.country}
-                            {s.registries.map((reg) => (
-                              <span key={reg} className={`si-reg si-reg-${reg}`}>
-                                {REGISTRIES[reg].short}
-                              </span>
-                            ))}
-                            {facts.length > 0 && (
-                              <span className="si-facts" data-testid="si-wikidata">
-                                {" "}
-                                · {facts.join(" · ")}
-                              </span>
-                            )}
-                          </span>
-                          <PartnerBadges marks={marks.get(s.key)} block short />
-                          {onShortlists.get(shortlistKey(s))?.map((l) => (
-                            <span key={l.id} className="si-place" data-testid="si-on-shortlist">
-                              On shortlist: <Link href={`/sites/shortlists/${l.id}`}>{l.name}</Link>
-                            </span>
-                          ))}
-                          {s.alias && (
-                            <span className="si-place" data-testid="si-alias" title="Registry spellings of this institution combined by content/sites/aliases.yaml">
-                              Alias list: {s.variants.length + 1} spellings combined
-                            </span>
+                          </dd>
+                          {s.wikidata && s.wikidata.types.length > 0 && (
+                            <>
+                              <dt>Type</dt>
+                              <dd data-testid="si-wikidata">{s.wikidata.types.slice(0, 2).join(", ")}</dd>
+                            </>
                           )}
+                          {s.wikidata?.beds && (
+                            <>
+                              <dt>Beds</dt>
+                              <dd data-testid="si-beds">
+                                {nf(s.wikidata.beds.n)} ({s.wikidata.beds.year ?? "year not given"})
+                              </dd>
+                            </>
+                          )}
+                          <dt>Registries</dt>
+                          <dd>{s.registries.map((reg) => REGISTRIES[reg].label).join(", ")}</dd>
                           {tops.length > 0 && (
-                            <span className="si-place si-topics-short">
-                              {tops
-                                .slice(0, 3)
-                                .map((t) => `${topicLabel.get(t.id)} (${t.n})`)
-                                .join(" · ")}
-                              {tops.length > 3 ? ` · +${tops.length - 3} topics` : ""}
-                            </span>
+                            <>
+                              <dt title="Read from the studies' titles">Topics</dt>
+                              <dd data-testid="si-topics">{tops.map((t) => `${topicLabel.get(t.id)} (${t.n})`).join(", ")}</dd>
+                            </>
                           )}
-                        </summary>
-                        <div className="si-more">
-                          {onMap.has(s.key) && <ShowOnMap id={s.key} />}
-                          {s.ror && (
-                            <p className="small" data-testid="si-ror">
-                              ROR:{" "}
-                              <a href={s.ror.id} target="_blank" rel="noreferrer">
-                                {s.ror.name}
-                              </a>
-                              {s.ror.parent ? ` · part of ${s.ror.parent}` : ""}
-                              {s.wikidata && (
-                                <>
-                                  {" "}
-                                  ·{" "}
-                                  <a href={`https://www.wikidata.org/wiki/${s.wikidata.qid}`} target="_blank" rel="noreferrer">
-                                    Wikidata
-                                  </a>
-                                </>
-                              )}
-                            </p>
-                          )}
-                          {tops.length > 3 && (
-                            <p className="small" data-testid="si-topics">
-                              More topics:{" "}
-                              {tops.slice(3).map((t, k) => (
-                                <span key={t.id}>
-                                  {k > 0 && " · "}
-                                  {topicLabel.get(t.id)} ({t.n})
-                                </span>
-                              ))}
-                            </p>
-                          )}
-                          <p className="small">
-                            Lead sponsors: {s.sponsors.slice(0, 5).map((x) => `${x.name} (${x.n})`).join("; ")}
+                          <dt>Lead sponsors</dt>
+                          <dd>
+                            {s.sponsors.slice(0, 5).map((x) => `${x.name} (${x.n})`).join("; ")}
                             {s.sponsors.length > 5 ? ` and ${s.sponsors.length - 5} more` : ""}
-                          </p>
-                          {s.variants.length > 0 && <p className="small muted">Also registered as: {s.variants.join("; ")}</p>}
-                        </div>
-                      </details>
+                          </dd>
+                          {s.variants.length > 0 && (
+                            <>
+                              <dt>Also registered as</dt>
+                              <dd>
+                                {s.variants.join("; ")}
+                                {s.alias && (
+                                  <span className="muted" data-testid="si-alias">
+                                    {" "}
+                                    ({s.variants.length + 1} spellings combined by the team&apos;s Alias list)
+                                  </span>
+                                )}
+                              </dd>
+                            </>
+                          )}
+                          {s.ror && (
+                            <>
+                              <dt>ROR</dt>
+                              <dd data-testid="si-ror">
+                                <a href={s.ror.id} target="_blank" rel="noreferrer">
+                                  {s.ror.name}
+                                </a>
+                                {s.ror.parent ? `, part of ${s.ror.parent}` : ""}
+                              </dd>
+                            </>
+                          )}
+                          {s.wikidata && (
+                            <>
+                              <dt>Wikidata</dt>
+                              <dd>
+                                <a href={`https://www.wikidata.org/wiki/${s.wikidata.qid}`} target="_blank" rel="noreferrer">
+                                  {s.wikidata.qid}
+                                </a>
+                              </dd>
+                            </>
+                          )}
+                          {onShortlists.get(shortlistKey(s))?.map((l) => (
+                            <Fragment key={l.id}>
+                              <dt>On shortlist</dt>
+                              <dd data-testid="si-on-shortlist">
+                                <Link href={`/sites/shortlists/${l.id}`}>{l.name}</Link>
+                              </dd>
+                            </Fragment>
+                          ))}
+                        </dl>
+                        {onMap.has(s.key) && <ShowOnMap id={s.key} />}
+                      </Info>
+                      <span className="si-place">
+                        {s.city ? `${s.city}, ` : ""}
+                        {s.country}
+                      </span>
+                      <PartnerBadges marks={marks.get(s.key)} block short />
                     </th>
                     <td className="bt-side bt-right">
                       <Suspense fallback={<div className="bt-main small muted">reading the papers…</div>}>
@@ -1006,13 +1031,14 @@ async function Results({
           <strong>
             <span data-testid="si-sites">{nf(r.sites.length)}</span> {r.sites.length === 1 ? "named institution" : "named institutions"}
           </strong>{" "}
-          in {where}, {numbers} <span className="si-source">Real data</span>
+          in {where}, {numbers}
         </p>
+        <span className="sx-real">
+          <span className="si-source">Real data</span>
+          {about}
+        </span>
         {views}
-        <div className="sx-notes small">
-          {notes}
-          <div data-testid="si-band">{INTRO}</div>
-        </div>
+        <div className="sx-notes small">{notes}</div>
       </section>
       </ViewTransition>
 
@@ -1025,7 +1051,7 @@ async function Results({
           items={m.items}
           withoutPlace={m.withoutPlace}
           marks={Object.fromEntries(inMap.flatMap((s) => (marks.get(s.key)?.length ? [[s.key, marks.get(s.key)!]] : [])))}
-          cut={sites.length > MAP_TOP ? `the first ${nf(MAP_TOP)} of the table's ${nf(sites.length)} rows` : ""}
+          total={sites.length}
           query={searchOnly}
           condition={q.condition}
           years={[papers.from, papers.to]}
@@ -1150,14 +1176,19 @@ function Searched({ fetched, papers }: { fetched: RegistriesFetch; papers: Promi
 }
 async function SearchedPapers({ read }: { read: Promise<Publications | string> }) {
   const p = await read;
-  if (typeof p === "string") return <span className="issue-error">The publications could not be read: {p.replace(/\.?$/, ".")}</span>;
-  const failed = p.databases.filter((d) => d.failed);
+  if (typeof p === "string") return <>The publications could not be read.</>;
   return (
     <>
       <strong>Publication databases searched:</strong> {inWords(p.databases.filter((d) => !d.failed).map((d) => DATABASES[d.id]))}.
-      {failed.length > 0 && <span className="issue-error"> Could not be searched: {inWords(failed.map((d) => DATABASES[d.id]))}.</span>}
     </>
   );
+}
+/** What could not be read of the papers: the one thing about them that stays in view. */
+async function PapersFailed({ read }: { read: Promise<Publications | string> }) {
+  const p = await read;
+  if (typeof p === "string") return <p className="small issue-error">The publications could not be read: {p.replace(/\.?$/, ".")}</p>;
+  const failed = p.databases.filter((d) => d.failed);
+  return failed.length > 0 ? <p className="small issue-error">Could not be searched: {inWords(failed.map((d) => DATABASES[d.id]))}.</p> : null;
 }
 function Limits() {
   return (
@@ -1225,11 +1256,11 @@ function StudyTable({ rows }: { rows: StudyRow[] }) {
     <section className="card" aria-labelledby="si-studies-h" data-testid="si-study-view">
       <div className="chart-head">
         <h2 id="si-studies-h">Studies ({nf(rows.length)})</h2>
+        <InfoTip
+          title="Studies"
+          text={`Every study with at least one site in the chosen countries, latest start first. Sites counts include sites without an institution name.${rows.length > VIEW_SHOWN ? ` The first ${VIEW_SHOWN} are shown; the studies CSV has all ${nf(rows.length)}.` : ""}`}
+        />
       </div>
-      <p className="chart-sub">
-        Every study with at least one site in the chosen countries, latest start first. Sites counts include sites without an institution name.
-        {rows.length > VIEW_SHOWN ? ` The first ${VIEW_SHOWN} are shown; the studies CSV has all ${nf(rows.length)}.` : ""}
-      </p>
       <div className="table-scroll">
         <table className="si-table" data-testid="si-study-table">
           <thead>
@@ -1282,12 +1313,11 @@ function SponsorTable({ rows, query }: { rows: SponsorRow[]; query: string }) {
     <section className="card" aria-labelledby="si-sponsors-h" data-testid="si-sponsor-view">
       <div className="chart-head">
         <h2 id="si-sponsors-h">Lead sponsors ({nf(rows.length)})</h2>
+        <InfoTip
+          title="Lead sponsors"
+          text={`Lead sponsors of the studies in the chosen countries, spellings merged (e.g. "F. Hoffmann-La Roche AG" and "Hoffmann-La Roche"). "Recruiting": studies with at least one site recruiting there. Internal view: keep sponsor commentary off account pages.${rows.length > VIEW_SHOWN ? ` The first ${VIEW_SHOWN} are shown; the sponsors CSV has all ${nf(rows.length)}.` : ""}`}
+        />
       </div>
-      <p className="chart-sub">
-        Lead sponsors of the studies in the chosen countries, spellings merged (e.g. &quot;F. Hoffmann-La Roche AG&quot; and &quot;Hoffmann-La Roche&quot;). &quot;Recruiting&quot;:
-        studies with at least one site recruiting there. Internal view: keep sponsor commentary off account pages.
-        {rows.length > VIEW_SHOWN ? ` The first ${VIEW_SHOWN} are shown; the sponsors CSV has all ${nf(rows.length)}.` : ""}
-      </p>
       <div className="table-scroll">
         <table className="si-table" data-testid="si-sponsor-table">
           <thead>

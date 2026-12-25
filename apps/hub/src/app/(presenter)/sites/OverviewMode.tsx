@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { InfoTip } from "@/components/sites/SourceNote";
+import { Info, InfoTip } from "@/components/sites/Info";
+import { REAL_DATA, RowInfo } from "@/components/sites/SourceNote";
 import { loadPartnerIndex } from "@/lib/partner-network";
 import { onLists as onPartnerLists, siteMarks, type PartnerMark } from "@/lib/partner-match-model";
 import { PartnerBadges } from "@/components/partners/PartnerBadges";
@@ -117,6 +118,7 @@ export async function OverviewMode({ sp, conditions }: { sp: Params; conditions:
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Search all sources" hint={"The first search of a source can take a few seconds."} />
+          {!searched && <Intro />}
         </div>
       </form>
       </SearchBox>
@@ -127,15 +129,13 @@ export async function OverviewMode({ sp, conditions }: { sp: Params; conditions:
         </p>
       )}
       {q && searched && <Results q={q} filter={filter} sp={sp} />}
-      {!searched && !error && <Intro />}
     </>
   );
 }
 
 function Intro() {
   return (
-    <section className="card" data-testid="ov-intro">
-      <h2>What this does</h2>
+    <Info title="What this does" testid="ov-intro">
       <ol>
         <li>Enter a condition (or none) and the countries of the study. Every source below is searched with its own matching rules, so each count equals what its tab shows.</li>
         <li>
@@ -156,8 +156,9 @@ function Intro() {
           </li>
         ))}
       </ul>
+      <h3>Read before using the list</h3>
       <Limits />
-    </section>
+    </Info>
   );
 }
 
@@ -185,7 +186,29 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
       <section className="card" data-testid="ov-summary" aria-labelledby="ov-sum-h">
         <div className="chart-head">
           <h2 id="ov-sum-h">All real-world data sources{q.condition ? ` for ${q.condition}` : ""}</h2>
-          <span className="si-source">Real data · public metadata · not the partner network</span>
+          <Info title="About these results" testid="ov-about">
+            <p>{REAL_DATA}</p>
+            <h3>What each source holds</h3>
+            <ul>
+              {OVERVIEW_SOURCES.map((x) => (
+                <li key={x.id}>
+                  <strong>{x.label}</strong>: {x.what}
+                </li>
+              ))}
+            </ul>
+            <h3>Read before using the list</h3>
+            <div data-testid="si-limits">
+              <Limits />
+            </div>
+            <h3>Sources</h3>
+        <div className="small muted si-attribution" data-testid="ov-attribution">
+          {o.sourceLines.map((l) => (
+            <p key={l}>Source: {l}</p>
+          ))}
+          <p>Institution identifiers: ROR (Research Organization Registry), ror.org; data CC0.</p>
+        </div>
+          </Info>
+          <span className="si-source">Real data</span>
         </div>
         <p className="ov-headline" data-testid="ov-headline">
           {s.headline}
@@ -217,7 +240,8 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
         <h2 id="ov-inst-h">
           Institutions across sources{" "}
           <InfoTip
-            text={`One row per institution across the sources (holders not matched to ROR stay one row per source), ranked by the number of sources with ${q.weak ? "matches (weaker ones counted)" : "strong matches"}, then by records.`}
+            title="Institutions across sources"
+            text={`One row per institution across the sources (holders not matched to ROR stay one row per source), ranked by the number of sources with ${q.weak ? "matches (weaker ones counted)" : "strong matches"}, then by records. The evidence opens the source's tab filtered to the holder.`}
           />
         </h2>
         {shown.length > SHOWN && <p className="small muted">First {SHOWN} of {nf(shown.length)} shown; the CSV has all.</p>}
@@ -296,7 +320,7 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
                   <th>#</th>
                   <th>Institution</th>
                   <th>Sources</th>
-                  <th>Evidence by source (records; opens the source&apos;s tab filtered to the holder)</th>
+                  <th>Evidence by source (records)</th>
                 </tr>
               </thead>
               <tbody>
@@ -315,19 +339,6 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
           </p>
         )}
       </section>
-
-      <section className="card">
-        <details className="si-fold" data-testid="si-limits">
-          <summary>Limits: read before using the list</summary>
-          <Limits />
-        </details>
-        <div className="small muted si-attribution" data-testid="ov-attribution">
-          {o.sourceLines.map((l) => (
-            <p key={l}>Source: {l}</p>
-          ))}
-          <p>Institution identifiers: ROR (Research Organization Registry), ror.org; data CC0.</p>
-        </div>
-      </section>
     </>
   );
 }
@@ -337,7 +348,7 @@ function Card({ c, q }: { c: SourceCard; q: OverviewQuery }) {
   return (
     <article className="ov-card" data-status={c.status} data-testid="ov-card" data-source={d.id}>
       <h3>
-        {d.label} <InfoTip text={d.what} />
+        {d.label}
       </h3>
       {c.status !== "ok" ? (
         <p className="small" data-testid="ov-card-note">
@@ -364,7 +375,7 @@ function Card({ c, q }: { c: SourceCard; q: OverviewQuery }) {
               ))}
             </ul>
           )}
-          <p className="small muted">{q.condition ? `${q.condition[0].toUpperCase()}${q.condition.slice(1)} is not checked; not` : "Not"} counted as evidence below.</p>
+          <p className="small muted">Not counted as evidence below.</p>
         </>
       ) : d.attribute ? (
         <>
@@ -436,34 +447,40 @@ function Row({ i, n, q, lists, marks }: { i: OverviewInstitution; n: number; q: 
       <td className="small">{n}</td>
       <td className="si-name">
         <span className="si-inst">{i.name}</span>
+        <RowInfo
+          title={i.name}
+          facts={[
+            [i.ror?.city, i.countries.join(", ")].some(Boolean) && ["Place", [i.ror?.city, i.countries.join(", ")].filter(Boolean).join(", ")],
+            i.listedAs.length > 0 && ["Listed as", i.listedAs.join("; ")],
+            i.ror
+              ? [
+                  "ROR",
+                  <span key="ror">
+                    <a href={i.ror.id} target="_blank" rel="noreferrer">
+                      {i.ror.name}
+                    </a>
+                    {i.ror.parent ? `, part of ${i.ror.parent}` : ""}
+                  </span>,
+                  "ov-ror",
+                ]
+              : ["ROR", "Not matched to ROR (one source only)", "ov-no-ror"],
+            i.studiesOnly && ["Evidence", "Conducted studies only: no data source, dataset, collection or registry listed (often a company or research organisation)", "ov-studies-only"],
+            !!lists?.length && [
+              "On shortlist",
+              lists.map((l, k) => (
+                <span key={l.id}>
+                  {k > 0 && ", "}
+                  <Link href={`/sites/shortlists/${l.id}`}>{l.name}</Link>
+                </span>
+              )),
+              "ov-on-shortlist",
+            ],
+          ]}
+        />
         <span className="si-place">
           {[i.ror?.city, i.countries.slice(0, 3).join(", ")].filter(Boolean).join(" · ") || "Place not given"}
         </span>
         <PartnerBadges marks={marks} block short />
-        {i.ror ? (
-          <span className="si-place small" data-testid="ov-ror">
-            ROR:{" "}
-            <a href={i.ror.id} target="_blank" rel="noreferrer">
-              {i.ror.name}
-            </a>
-            {i.ror.parent ? ` · part of ${i.ror.parent}` : ""}
-          </span>
-        ) : (
-          <span className="si-place small muted" data-testid="ov-no-ror">
-            Not matched to ROR (one source only)
-          </span>
-        )}
-        {i.listedAs.length > 0 && <span className="si-place small muted">Listed as: {i.listedAs.join("; ")}</span>}
-        {lists?.map((l) => (
-          <span key={l.id} className="si-place small" data-testid="ov-on-shortlist">
-            On shortlist: <Link href={`/sites/shortlists/${l.id}`}>{l.name}</Link>
-          </span>
-        ))}
-        {i.studiesOnly && (
-          <span className="si-place small" data-testid="ov-studies-only">
-            Conducted studies only: no data source, dataset, collection or registry listed (often a company or research organisation)
-          </span>
-        )}
         {(i.ern || i.ehden?.length) && (
           <span className="si-place si-rwd">
             <ErnBadge info={i.ern} compact />

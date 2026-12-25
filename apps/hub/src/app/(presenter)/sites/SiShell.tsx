@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Info } from "@/components/sites/Info";
 import { ViewTransition, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/brand/Icon";
 
@@ -148,7 +149,7 @@ export function SiShell({
             <div>
               {crumb && <p className="sx-crumb">{crumb}</p>}
               <h1>{title}</h1>
-              {intro}
+              {intro && <Info title="About this page">{intro}</Info>}
             </div>
             {actions && <div className="sx-actions">{actions}</div>}
           </header>

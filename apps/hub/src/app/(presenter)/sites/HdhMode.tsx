@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { NO_RESULT_TIPS, NoResults, SourceNote } from "@/components/sites/SourceNote";
+import { Info } from "@/components/sites/Info";
+import { NO_RESULT_TIPS, NoResults, SourceNote, RowInfo, RorLink } from "@/components/sites/SourceNote";
 import { HDH_SOURCE_LINE, searchHdh } from "@/lib/hdhfr";
 import { frenchTerms, hdhAges, hdhPeriod, HdhQueryError, parseHdhQuery, type HdhQuery, type HdhRow } from "@/lib/hdhfr-model";
 import { EhdenBadge } from "./EhdenBadge";
@@ -79,7 +80,19 @@ export async function HdhMode({ sp, conditions }: { sp: Params; conditions: stri
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find datasets" hint={"The first search of a source can take a few seconds."} />
-          <span className="muted small">Searches the hub&apos;s copy of the Health Data Hub&apos;s national metadata catalogue.</span>
+{!searched && (
+<Info title="How to use it" testid="si-howto">
+<p>Searches the hub&apos;s copy of the Health Data Hub&apos;s national metadata catalogue.</p>
+{f.readAt && <DataNote f={f} bare />}
+          <ol>
+            <li>Enter the condition in English (or leave it empty). Common conditions are also searched with their French spellings, which the results list.</li>
+            <li>Datasets that name the condition in their title, acronym or keywords come first; those that mention it only in their description follow.</li>
+            <li>Open a dataset in the catalogue for its variables, access conditions and contacts.</li>
+          </ol>
+<h3>Read before using the list</h3>
+<HdhLimits />
+</Info>
+)}
         </div>
       </form>
       </SearchBox>
@@ -90,23 +103,12 @@ export async function HdhMode({ sp, conditions }: { sp: Params; conditions: stri
         </p>
       )}
       {q && searched && <HdhResults q={q} sp={sp} f={f} ehden={await ehdenPartnersByRor()} />}
-      {!searched && <DataNote f={f} />}
-      {!searched && !error && (
-        <details className="card si-fold" data-testid="si-howto">
-          <summary>How to use it</summary>
-          <ol>
-            <li>Enter the condition in English (or leave it empty). Common conditions are also searched with their French spellings, which the results list.</li>
-            <li>Datasets that name the condition in their title, acronym or keywords come first; those that mention it only in their description follow.</li>
-            <li>Open a dataset in the catalogue for its variables, access conditions and contacts.</li>
-          </ol>
-          <HdhLimits />
-        </details>
-      )}
+      {!searched && !f.readAt && <DataNote f={f} />}
     </>
   );
 }
 
-function DataNote({ f, children }: { f: Fetch; children?: ReactNode }) {
+function DataNote({ f, children, bare }: { f: Fetch; bare?: boolean; children?: ReactNode }) {
   if (!f.readAt)
     return (
       <p className="card small issue-warning" data-testid="hdh-data-note">
@@ -114,7 +116,7 @@ function DataNote({ f, children }: { f: Fetch; children?: ReactNode }) {
       </p>
     );
   return (
-    <SourceNote testid="hdh-data-note" stamp={`French national catalogue copy read on ${day(f.readAt)}`}>
+    <SourceNote bare={bare} testid="hdh-data-note" stamp={`French national catalogue copy read on ${day(f.readAt)}`}>
       <p>
         The following results are per the hub&apos;s copy of the French national health data metadata catalogue (Health Data Hub), read on <strong>{day(f.readAt)}</strong> (
         {nf(f.read)} datasets). The copy is read again once a week.
@@ -133,9 +135,7 @@ function HdhResults({ q, sp, f, ehden }: { q: HdhQuery; sp: Params; f: Fetch; eh
       <section className="card" data-testid="hdh-summary" aria-labelledby="hdh-sum-h">
         <div className="chart-head">
           <h2 id="hdh-sum-h">French national catalogue datasets{q.condition ? ` for ${q.condition}` : ""}</h2>
-          <span className="si-source">Real data · public catalogue metadata · not the partner network</span>
-        </div>
-        <DataNote f={f}>
+<DataNote f={f}>
           <p>Named datasets first, then those that mention the condition only in their description; then by number of individuals.</p>
           {q.condition && (
             <p data-testid="hdh-french">
@@ -146,7 +146,17 @@ function HdhResults({ q, sp, f, ehden }: { q: HdhQuery; sp: Params; f: Fetch; eh
               )}
             </p>
           )}
-        </DataNote>
+<h3>Read before using the list</h3>
+<div data-testid="si-limits">
+<HdhLimits />
+</div>
+<h3>Source</h3>
+<p className="small muted" data-testid="hdh-attribution">
+  Source: {HDH_SOURCE_LINE(f.readAt, f.fixture)} Data holder identifiers: ROR (Research Organization Registry), ror.org; data CC0.
+</p>
+</DataNote>
+          <span className="si-source">Real data</span>
+        </div>
         {q.holder && (
           <p className="small" data-testid="hdh-holder-note">
             Showing one data holder&apos;s datasets. <Link href={`/sites?${withParams(sp, { holder: undefined })}`}>All data holders</Link>
@@ -209,15 +219,6 @@ function HdhResults({ q, sp, f, ehden }: { q: HdhQuery; sp: Params; f: Fetch; eh
         )}
       </section>
 
-      <section className="card">
-        <details className="si-fold" data-testid="si-limits">
-          <summary>Limits: read before using the list</summary>
-          <HdhLimits />
-        </details>
-        <p className="small muted" data-testid="hdh-attribution">
-          Source: {HDH_SOURCE_LINE(f.readAt, f.fixture)} Data holder identifiers: ROR (Research Organization Registry), ror.org; data CC0.
-        </p>
-      </section>
     </>
   );
 }
@@ -230,7 +231,19 @@ function Row({ r, sp, ehden }: { r: HdhRow; sp: Params; ehden?: string[] }) {
           {r.title}
         </a>
         {r.acronym && r.acronym !== r.title ? <span className="muted"> ({r.acronym})</span> : null}
-        {r.titleFr && <span className="si-place small muted">{r.titleFr}</span>}
+        <RowInfo
+          title={r.title}
+          facts={[
+            r.titleFr && ["French title", r.titleFr],
+            r.population && ["Population", r.population],
+            hdhAges(r) && ["Ages", hdhAges(r)],
+            r.records !== null && ["Records", nf(r.records)],
+            r.frequency && ["Updates", r.frequency],
+            ["Data holder", r.holder],
+            r.holderRor && ["ROR", <RorLink key="ror" ror={r.holderRor} />, "hdh-ror"],
+            ehden?.length && ["EHDEN", <EhdenBadge key="e" names={ehden} />],
+          ]}
+        />
         <span className="si-place">
           {r.match !== "any" && (
             <span className={`chip ${r.match === "named" ? "" : "muted"}`} data-testid="hdh-match">
@@ -252,29 +265,12 @@ function Row({ r, sp, ehden }: { r: HdhRow; sp: Params; ehden?: string[] }) {
         ) : (
           r.holder
         )}
-        {r.holderRor && (
-          <span className="si-place small" data-testid="hdh-ror">
-            ROR:{" "}
-            <a href={r.holderRor.id} target="_blank" rel="noreferrer">
-              {r.holderRor.name}
-            </a>
-          </span>
-        )}
-        <EhdenBadge names={ehden} />
       </td>
       <td className="small" data-testid="hdh-pop-cell">
         {r.individuals !== null ? `${nf(r.individuals)} individuals` : "individuals not given"}
-        {r.records !== null && <span className="si-place muted">{nf(r.records)} records</span>}
-        {hdhAges(r) && <span className="si-place muted">{hdhAges(r)}</span>}
-        {r.population && (
-          <span className="si-place muted" title={r.population}>
-            {r.population.length > 90 ? `${r.population.slice(0, 90)}…` : r.population}
-          </span>
-        )}
       </td>
       <td className="small">
         {hdhPeriod(r) || "not given"}
-        {r.frequency && <span className="si-place muted">{r.frequency} updates</span>}
       </td>
       <td className="small">{r.coverage === "national" ? "France (national)" : r.coverage ? `France (regional: NUTS ${r.coverage})` : "not given"}</td>
       <td className="small">{r.variables ? nf(r.variables) : "not documented"}</td>

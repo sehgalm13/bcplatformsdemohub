@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { PartnerBadges } from "@/components/partners/PartnerBadges";
 import { MoreRows } from "@/components/sites/MoreRows";
-import { InfoTip, NoResults } from "@/components/sites/SourceNote";
+import { Info, InfoTip } from "@/components/sites/Info";
+import { NoResults } from "@/components/sites/SourceNote";
 import { StudyCount } from "@/components/sites/StudyCount";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { siteMarks, onLists, type PartnerIndex } from "@/lib/partner-match-model";
@@ -85,6 +86,7 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
       <section className="card" aria-labelledby="pub-h" data-testid="pub-summary">
         <div className="chart-head">
           <h2 id="pub-h">Publications on {q.condition}</h2>
+          <About p={p} filtered={q.types.length > 0 || q.status !== "any" || !!q.since || !!q.topic} />
           <span className="si-source">Real data</span>
         </div>
         <NamesForm p={p} sp={sp} />
@@ -154,11 +156,6 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
             countries or add other terms for a complete list.
           </p>
         )}
-        {(q.types.length > 0 || q.status !== "any" || q.since || q.topic) && (
-          <p className="small muted" data-testid="pub-filters">
-            The study type, status, start year and topic of your search apply to the registries, not to papers.
-          </p>
-        )}
         {p.papers.length > 0 && (
           <div className="si-toolbar">
             <a className="btn secondary" href={`/sites/export?${query}`} data-testid="si-csv">
@@ -175,7 +172,6 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
             ))}
           </nav>
         )}
-        <About p={p} />
       </section>
 
       {p.papers.length === 0 && (
@@ -194,8 +190,8 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
         <section className="card" aria-labelledby="pub-org-h" data-testid="pub-orgs">
           <div className="chart-head">
             <h2 id="pub-org-h">Organisations in these papers{choice && `: ${PAPER_CHOICES[choice]}`}</h2>
+            <InfoTip title="Organisations in these papers" text="Someone there co-wrote the paper. That does not show that patients were recruited there." />
           </div>
-          <p className="chart-sub">Someone there co-wrote the paper. That does not show that patients were recruited there.</p>
           {rows.length > 0 ? (
             <MoreRows total={Math.min(rows.length, ROWS_TOP)} shown={ORGS_SHOWN} what="organisations">
               <div className="table-scroll">
@@ -285,9 +281,9 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
           {open.length > 0 && (
             <details className="si-fold" data-testid="pub-open">
               <summary>
-                {nf(open.length)} more per OpenAlex, not confirmed
+                {nf(open.length)} more per OpenAlex, not confirmed{" "}
+                <InfoTip title="Not confirmed" text="OpenAlex links these to an author, but the author's address does not name them in a spelling the hub knows. Some are right, some are not: check the paper." />
               </summary>
-              <p className="small">OpenAlex links these to an author, but the author&apos;s address does not name them in a spelling the hub knows. Some are right, some are not: check the paper.</p>
               <ul className="small si-columns">
                 {open.map((r) => (
                   <li key={r.ror || r.name}>
@@ -313,9 +309,9 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
         <section className="card">
           <details className="si-fold" data-testid="pub-indexed">
             <summary>
-              {p.indexed.total > p.indexed.papers.length ? `${nf(p.indexed.papers.length)} of ${nf(p.indexed.total)}` : nf(p.indexed.total)} more papers PubMed files under &quot;{p.heading}&quot;, not counted above
+              {p.indexed.total > p.indexed.papers.length ? `${nf(p.indexed.papers.length)} of ${nf(p.indexed.total)}` : nf(p.indexed.total)} more papers PubMed files under &quot;{p.heading}&quot;, not counted above{" "}
+              <InfoTip title="Not counted above" text="Their title and abstract do not use the names searched, so they may be about something broader. Open them to decide." />
             </summary>
-            <p className="small">Their title and abstract do not use the names searched, so they may be about something broader. Open them to decide.</p>
             <ul className="small">
               {p.indexed.papers.map((x) => (
                 <li key={x.id}>
@@ -441,10 +437,10 @@ function PaperTable({ papers, trials }: { papers: Paper[]; trials: Map<string, P
   );
 }
 
-function About({ p }: { p: Publications }) {
+function About({ p, filtered }: { p: Publications; filtered: boolean }) {
   return (
-    <details className="si-about" data-testid="pub-about">
-      <summary>How these results were built</summary>
+    <Info title="How these results were built" testid="pub-about">
+      {filtered && <p data-testid="pub-filters">The study type, status, start year and topic of your search apply to the registries, not to papers.</p>}
       <p className="small">
         <strong>Papers:</strong> records of the last {PUBLICATION_YEARS} years whose title or abstract uses a name searched, that report a study of any design (randomised trial, phase 1 to 4, other trial,
         observational, real-world) and, when countries are ticked, have an author address in one of them. Left out: reviews, meta-analyses, case reports, letters, retracted papers, and papers whose record
@@ -479,13 +475,13 @@ function About({ p }: { p: Publications }) {
         {p.withoutOrg > 0 && ` For ${nf(p.withoutOrg)} ${p.withoutOrg === 1 ? "paper" : "papers"} it gives no organisation.`}
       </p>
       <p className="small">
-        The Institutions view has another count, &quot;Real-world papers&quot;: a wider keyword count in OpenAlex over five years, so the two differ.
+        The Hospitals view has another count, &quot;Real-world papers&quot;: a wider keyword count in OpenAlex over five years, so the two differ.
       </p>
       {publicationSources(p).map((l) => (
         <p key={l} className="small muted">
           Source: {l}
         </p>
       ))}
-    </details>
+    </Info>
   );
 }

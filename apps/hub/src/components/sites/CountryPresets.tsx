@@ -33,7 +33,7 @@ export function CountryPresets() {
     form.dispatchEvent(new Event("change", { bubbles: true }));
   };
   return (
-    <p className="small si-presets" ref={ref} data-testid="si-presets">
+    <p className="small si-presets" ref={ref} data-testid="si-presets" title="Ticks the boxes; nothing runs until you search">
       Quick pick:{" "}
       {COUNTRY_PRESETS.map((p) => (
         <span key={p.label}>
@@ -50,7 +50,6 @@ export function CountryPresets() {
       <button type="button" className="linklike" onClick={() => pick([])}>
         Clear
       </button>
-      <span className="muted"> (ticks the boxes; nothing runs until you search)</span>
     </p>
   );
 }

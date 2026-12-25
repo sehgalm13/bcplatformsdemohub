@@ -1,6 +1,7 @@
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
-import { InfoTip, SourceNote } from "@/components/sites/SourceNote";
+import { InfoTip } from "@/components/sites/Info";
+import { SourceNote } from "@/components/sites/SourceNote";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { epiFile } from "@/lib/epi-fetch";
 import { EpiQueryError } from "@/lib/epi-model";
@@ -60,7 +61,8 @@ export async function StudiesMode({ sp }: { sp: Params }) {
           </div>
           <fieldset className="si-countries" data-testid="pm-countries" data-need="country">
             <legend>
-              Countries <span className="muted small">({tickNote(chosen, ALL_COUNTRIES)}; studies of Europe or worldwide are included)</span>
+              Countries <span className="muted small">({tickNote(chosen, ALL_COUNTRIES)})</span>
+              <InfoTip title="Countries" text="Studies of Europe or worldwide are included." />
             </legend>
             <CountryPresets />
             {COUNTRY_GROUPS.map((g) => (
@@ -102,7 +104,35 @@ function Results({ p, q, sp }: { p: PubmedResult; q: StudiesQuery; sp: Params })
       <section className="card" data-testid="pm-summary" aria-labelledby="pm-h">
         <div className="chart-head">
           <h2 id="pm-h">{(p.names[0] ?? q.condition).replace(/^\p{Ll}/u, (x) => x.toUpperCase())}</h2>
-          <span className="si-source">Real data · published studies · not the partner network</span>
+        {p.status === "ok" && (
+          <SourceNote testid="pm-note" stamp={<>searched {day(p.read)}</>}>
+            <p>
+              Studies of the last ten years with {p.names.map((n) => `"${n}"`).join(" or ")} and prevalence, incidence or epidemiology in the title, naming a chosen
+              country (or Europe or worldwide). {p.total > p.readCount ? `PubMed's ${p.readCount} most relevant of ${p.total.toLocaleString("en-GB")} were read.` : `All ${p.readCount} were read.`}{" "}
+              {p.articlesRead > 0 && `Where the abstract gives no figure, the full article was read in PubMed Central when it is free there (${p.articlesRead} read). `}
+              {p.noFigure + p.elsewhere > 0 &&
+                `Left out: ${[p.noFigure > 0 && `${p.noFigure} with no figure found`, p.elsewhere > 0 && `${p.elsewhere} of other countries only`].filter(Boolean).join(", ")}.`}
+            </p>
+            <p>The sentences are quoted word for word (without citation numbers), picked by fixed rules (no AI): at most two per study. Full articles are quoted only from their results and only when their licence allows commercial reuse. Studies naming a chosen country in the title come first.</p>
+          <h3>Read before using the figures</h3>
+<div data-testid="si-limits">
+            <ul className="small">
+              <li>
+                Studies differ in population, years, case definition and design, and the quoted sentences leave that out: open the study before using a figure. A quote
+                may be of another area or group than the one you need.
+              </li>
+              <li>Do not add up or average the figures. Several studies may use the same data (e.g. the Global Burden of Disease estimates).</li>
+              <li>This is not a systematic review: only titles that name the condition are searched, and figures given only in an article&apos;s tables are missed.</li>
+              <li>A published study says nothing about whether its data can be accessed.</li>
+            </ul>
+</div>
+<h3>Source</h3>
+          <div className="small muted si-attribution" data-testid="pm-attribution">
+            <p>Source: {studiesSourceLine(p)}</p>
+          </div>
+</SourceNote>
+        )}
+          <span className="si-source">Real data</span>
         </div>
         {p.status !== "failed" && p.total > 0 && (
           <p className="small si-links">
@@ -133,16 +163,6 @@ function Results({ p, q, sp }: { p: PubmedResult; q: StudiesQuery; sp: Params })
       )}
       {p.status === "ok" && (
         <>
-          <SourceNote testid="pm-note" stamp={<>searched {day(p.read)}</>}>
-            <p>
-              Studies of the last ten years with {p.names.map((n) => `"${n}"`).join(" or ")} and prevalence, incidence or epidemiology in the title, naming a chosen
-              country (or Europe or worldwide). {p.total > p.readCount ? `PubMed's ${p.readCount} most relevant of ${p.total.toLocaleString("en-GB")} were read.` : `All ${p.readCount} were read.`}{" "}
-              {p.articlesRead > 0 && `Where the abstract gives no figure, the full article was read in PubMed Central when it is free there (${p.articlesRead} read). `}
-              {p.noFigure + p.elsewhere > 0 &&
-                `Left out: ${[p.noFigure > 0 && `${p.noFigure} with no figure found`, p.elsewhere > 0 && `${p.elsewhere} of other countries only`].filter(Boolean).join(", ")}.`}
-            </p>
-            <p>The sentences are quoted word for word (without citation numbers), picked by fixed rules (no AI): at most two per study. Full articles are quoted only from their results and only when their licence allows commercial reuse. Studies naming a chosen country in the title come first.</p>
-          </SourceNote>
           {p.articlesFailed && (
             <p className="issue-error small" role="alert" data-testid="pm-failed-pmc">
               PubMed Central could not be read: {p.articlesFailed}. Figures from the abstracts are shown.
@@ -163,8 +183,7 @@ function Results({ p, q, sp }: { p: PubmedResult; q: StudiesQuery; sp: Params })
           )}
           {p.toOpen.length > 0 && (
             <details className="si-fold epi-more" data-testid="pm-toopen">
-              <summary>Free full articles to open yourself ({p.toOpen.length})</summary>
-              <p className="small muted">On how common the condition is, with no figure in the abstract. They are not quoted here because they carry no licence that allows commercial reuse.</p>
+              <summary>Free full articles to open yourself ({p.toOpen.length}) <InfoTip title="Free full articles to open yourself" text="On how common the condition is, with no figure in the abstract. They are not quoted here because they carry no licence that allows commercial reuse." /></summary>
               <ul className="small">
                 {p.toOpen.map((s) => (
                   <li key={s.pmid}>
@@ -180,26 +199,6 @@ function Results({ p, q, sp }: { p: PubmedResult; q: StudiesQuery; sp: Params })
         </>
       )}
       </section>
-
-      {p.status === "ok" && (
-        <section className="card">
-          <details className="si-fold" data-testid="si-limits">
-            <summary>Read before using the figures</summary>
-            <ul className="small">
-              <li>
-                Studies differ in population, years, case definition and design, and the quoted sentences leave that out: open the study before using a figure. A quote
-                may be of another area or group than the one you need.
-              </li>
-              <li>Do not add up or average the figures. Several studies may use the same data (e.g. the Global Burden of Disease estimates).</li>
-              <li>This is not a systematic review: only titles that name the condition are searched, and figures given only in an article&apos;s tables are missed.</li>
-              <li>A published study says nothing about whether its data can be accessed.</li>
-            </ul>
-          </details>
-          <div className="small muted si-attribution" data-testid="pm-attribution">
-            <p>Source: {studiesSourceLine(p)}</p>
-          </div>
-        </section>
-      )}
     </>
   );
 }

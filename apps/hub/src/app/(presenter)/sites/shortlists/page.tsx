@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InfoTip } from "@/components/sites/Info";
 import { SiShell } from "../SiShell";
 import { db } from "@/lib/db";
 import { requirePresenter } from "@/lib/session";
@@ -57,18 +58,16 @@ export default async function ShortlistsPage({
         {lists.length > 0 && (
           <div className="chart-head">
             <h2>Shortlists ({lists.length})</h2>
+            <InfoTip
+              title="Check all for changes"
+              text={`"Check all" re-runs each shortlist's search and counts the sites with new studies, studies no longer listed, or changes in recruiting or papers. It can take a few minutes; open a shortlist to see the changes and record them.`}
+            />
             <form action={checkAllShortlists}>
               <button type="submit" className="secondary" data-testid="sl-check-all">
                 Check all for changes
               </button>
             </form>
           </div>
-        )}
-        {lists.length > 0 && (
-          <p className="chart-sub">
-            &quot;Check all&quot; re-runs each shortlist&apos;s search and counts the sites with new studies, studies no longer listed, or changes in recruiting or papers.
-            It can take a few minutes; open a shortlist to see the changes and record them.
-          </p>
         )}
         {lists.length === 0 ? (
           <p data-testid="sl-empty">

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { NO_RESULT_TIPS, NoResults, SourceNote } from "@/components/sites/SourceNote";
+import { Info } from "@/components/sites/Info";
+import { NO_RESULT_TIPS, NoResults, SourceNote, RowInfo, RorLink } from "@/components/sites/SourceNote";
 import { ERDRI_SOURCE_LINE, searchErdri } from "@/lib/erdri";
 import { ernMembersByRor } from "@/lib/ern";
 import { BROAD_DISEASES, erdriMatchLabel, erdriRegistryUrl, ErdriQueryError, parseErdriQuery, type ErdriQuery, type ErdriRow } from "@/lib/erdri-model";
@@ -114,7 +115,22 @@ export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: st
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find registries" hint={"The first search of a source can take a few seconds."} />
-          <span className="muted small">Searches the hub&apos;s copy of ERDRI.dor. Rare diseases are matched by their Orphanet names (or Orphacode).</span>
+{!searched && (
+<Info title="How to use it" testid="si-howto">
+<p>Searches the hub&apos;s copy of ERDRI.dor. Rare diseases are matched by their Orphanet names (or Orphacode).</p>
+{f.readAt && <DataNote f={f} bare />}
+          <ol>
+            <li>Enter a rare disease (its Orphanet name, or an Orphacode such as ORPHA:586) or leave it empty; narrow by country, registry type, cases, ERN or biobank.</li>
+            <li>
+              Registries listing the disease among their Orphanet diseases come first, then those naming it in their name or medical area; national and other broad
+              registries (more than {BROAD_DISEASES} diseases) follow.
+            </li>
+            <li>Open a registry in ERDRI for its full record and how to contact it.</li>
+          </ol>
+<h3>Read before using the list</h3>
+<ErdriLimits />
+</Info>
+)}
         </div>
       </form>
       </SearchBox>
@@ -125,26 +141,12 @@ export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: st
         </p>
       )}
       {q && searched && <ErdriResults q={q} sp={sp} f={f} ern={await ernMembersByRor()} />}
-      {!searched && <DataNote f={f} />}
-      {!searched && !error && (
-        <details className="card si-fold" data-testid="si-howto">
-          <summary>How to use it</summary>
-          <ol>
-            <li>Enter a rare disease (its Orphanet name, or an Orphacode such as ORPHA:586) or leave it empty; narrow by country, registry type, cases, ERN or biobank.</li>
-            <li>
-              Registries listing the disease among their Orphanet diseases come first, then those naming it in their name or medical area; national and other broad
-              registries (more than {BROAD_DISEASES} diseases) follow.
-            </li>
-            <li>Open a registry in ERDRI for its full record and how to contact it.</li>
-          </ol>
-          <ErdriLimits />
-        </details>
-      )}
+      {!searched && !f.readAt && <DataNote f={f} />}
     </>
   );
 }
 
-function DataNote({ f, children }: { f: Fetch; children?: ReactNode }) {
+function DataNote({ f, children, bare }: { f: Fetch; bare?: boolean; children?: ReactNode }) {
   if (!f.readAt)
     return (
       <p className="card small issue-warning" data-testid="erdri-data-note">
@@ -152,7 +154,7 @@ function DataNote({ f, children }: { f: Fetch; children?: ReactNode }) {
       </p>
     );
   return (
-    <SourceNote testid="erdri-data-note" stamp={`ERDRI copy read on ${day(f.readAt)}`}>
+    <SourceNote bare={bare} testid="erdri-data-note" stamp={`ERDRI copy read on ${day(f.readAt)}`}>
       <p>
         The following results are per the hub&apos;s copy of ERDRI.dor, read on <strong>{day(f.readAt)}</strong> ({nf(f.read)} registries). The copy is read again once a
         week.
@@ -169,9 +171,18 @@ function ErdriResults({ q, sp, f, ern }: { q: ErdriQuery; sp: Params; f: Fetch; 
       <section className="card" data-testid="erdri-summary" aria-labelledby="erdri-sum-h">
         <div className="chart-head">
           <h2 id="erdri-sum-h">Rare disease registries{q.condition ? ` for ${q.condition}` : ""}</h2>
-          <span className="si-source">Real data · public registry metadata · not the partner network</span>
+<DataNote f={f}>
+<h3>Read before using the list</h3>
+<div data-testid="si-limits">
+<ErdriLimits />
+</div>
+<h3>Source</h3>
+<p className="small muted" data-testid="erdri-attribution">
+  Source: {ERDRI_SOURCE_LINE(f.readAt, f.fixture)} Identifiers: ROR (Research Organization Registry), ror.org; data CC0.
+</p>
+</DataNote>
+          <span className="si-source">Real data</span>
         </div>
-        <DataNote f={f} />
         {q.holder && (
           <p className="small" data-testid="erdri-holder-note">
             Showing one data holder&apos;s registries. <Link href={`/sites?${withParams(sp, { holder: undefined })}`}>Show all holders</Link>
@@ -243,15 +254,6 @@ function ErdriResults({ q, sp, f, ern }: { q: ErdriQuery; sp: Params; f: Fetch; 
         )}
       </section>
 
-      <section className="card">
-        <details className="si-fold" data-testid="si-limits">
-          <summary>Limits: read before using the list</summary>
-          <ErdriLimits />
-        </details>
-        <p className="small muted" data-testid="erdri-attribution">
-          Source: {ERDRI_SOURCE_LINE(f.readAt, f.fixture)} Identifiers: ROR (Research Organization Registry), ror.org; data CC0.
-        </p>
-      </section>
     </>
   );
 }
@@ -265,26 +267,28 @@ function Row({ r, sp, ern }: { r: ErdriRow; sp: Params; ern?: ErnBadgeInfo }) {
           {r.name}
         </a>
         {r.acronym && r.acronym !== r.name && <span className="muted small"> ({r.acronym})</span>}
+        <RowInfo
+          title={r.name}
+          facts={[
+            r.area && ["Medical area", r.area],
+            r.types.length > 0 && ["Kind of registry", r.types.join(", ")],
+            r.orphaHits.length > 0 && ["Diseases that match", r.orphaHits.map((o) => `${o.name} (ORPHA:${o.code})`).join("; ")],
+            r.casesAt && ["Cases as of", r.casesAt.slice(0, 7)],
+            r.scope && ["Recruitment", r.scope],
+            (r.institution || r.facility) && ["Data holder", [r.institution, r.facility, r.department, r.city].filter(Boolean).join(", ")],
+            r.holderRor && ["ROR", <RorLink key="ror" ror={r.holderRor} />, "erdri-ror"],
+            ern?.members.length && ["ERN", <ErnBadge key="n" info={ern} />],
+            r.cancers && ["Cancers", "Covers cancers"],
+          ]}
+        />
         <span className="si-place small">
           {r.country}
-          {r.area ? ` · ${r.area}` : ""}
-          {r.types.length ? ` · ${r.types.join(", ")}` : ""}
         </span>
         {label && (
           <span className="si-place small">
             <span className={`chip ${r.match === "orpha" || r.match === "named" ? "" : "muted"}`} data-testid="erdri-match">
               {label}
             </span>
-            {r.orphaHits.length > 0 && (
-              <span className="muted">
-                {" "}
-                {r.orphaHits
-                  .slice(0, 3)
-                  .map((o) => `${o.name} (ORPHA:${o.code})`)
-                  .join("; ")}
-                {r.orphaHits.length > 3 ? ` and ${r.orphaHits.length - 3} more` : ""}
-              </span>
-            )}
           </span>
         )}
       </td>
@@ -296,31 +300,16 @@ function Row({ r, sp, ern }: { r: ErdriRow; sp: Params; ern?: ErnBadgeInfo }) {
         ) : (
           <span className="muted">not given</span>
         )}
-        {r.facility && r.institution && <span className="si-place">{r.facility}</span>}
-        {r.department && <span className="si-place muted">{r.department}</span>}
-        {r.city && <span className="si-place">{r.city}</span>}
-        {r.holderRor && (
-          <span className="si-place small" data-testid="erdri-ror">
-            ROR:{" "}
-            <a href={r.holderRor.id} target="_blank" rel="noreferrer">
-              {r.holderRor.name}
-            </a>
-          </span>
-        )}
-        <ErnBadge info={ern} />
       </td>
       <td className="small" data-testid="erdri-cases-cell">
         {r.cases !== null ? nf(r.cases) : <span className="muted">not given</span>}
-        {r.casesAt && <span className="si-place muted">as of {r.casesAt.slice(0, 7)}</span>}
       </td>
       <td className="small">
         {r.recruitStart ? `${r.recruitStart.slice(0, 4)}–${r.recruitEnd ? r.recruitEnd.slice(0, 4) : "open"}` : <span className="muted">start not given</span>}
-        {r.scope && <span className="si-place muted">{r.scope}</span>}
       </td>
       <td className="small" data-testid="erdri-ern-cell">
         {r.ern.length ? r.ern.join(", ") : <span className="muted">no ERN</span>}
         {r.biobanks > 0 && <span className="si-place">{r.biobanks === 1 ? "A biobank" : `${r.biobanks} biobanks`}</span>}
-        {r.cancers && <span className="si-place muted">Covers cancers</span>}
       </td>
     </tr>
   );

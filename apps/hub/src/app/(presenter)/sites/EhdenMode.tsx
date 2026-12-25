@@ -1,3 +1,4 @@
+import { InfoTip } from "@/components/sites/Info";
 import { NoResults, SourceNote } from "@/components/sites/SourceNote";
 import { EHDEN_SOURCE_LINE, searchEhden } from "@/lib/ehden";
 import { EhdenQueryError, parseEhdenQuery, type EhdenQuery } from "@/lib/ehden-model";
@@ -61,7 +62,7 @@ export async function EhdenMode({ sp }: { sp: Params }) {
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Show partners" />
-          <span className="muted small">The EHDEN list has names, countries and regions only: no conditions or population sizes.</span>
+<InfoTip title="About this search" text="The EHDEN list has names, countries and regions only: no conditions or population sizes." />
         </div>
       </form>
       </SearchBox>
@@ -77,15 +78,30 @@ export async function EhdenMode({ sp }: { sp: Params }) {
           <section className="card" data-testid="ehden-summary" aria-labelledby="ehden-sum-h">
             <div className="chart-head">
               <h2 id="ehden-sum-h">EHDEN data partners</h2>
-              <span className="si-source">Real data · public list, names only · not the partner network</span>
-            </div>
-            <SourceNote testid="ehden-data-note" stamp={`EHDEN partner list read on ${day(f.readAt)}`}>
+<SourceNote testid="ehden-data-note" stamp={`EHDEN partner list read on ${day(f.readAt)}`}>
               <p>
                 The following results are per the hub&apos;s copy of EHDEN&apos;s data partner list, read on <strong>{day(f.readAt)}</strong> ({nf(f.read)} partners). EHDEN
                 describes them as partners &quot;mapping their data to the OMOP common data model&quot;; the list does not say whose mapping is finished. The copy is read
                 again once a week.
               </p>
-            </SourceNote>
+<h3>Read before using the list</h3>
+<div data-testid="si-limits">
+<ul className="small">
+  <li>EHDEN&apos;s list gives names, countries and regions only. It says nothing about the conditions, population or data a partner holds, or about access.</li>
+  <li>
+    Partners are listed as mapping their data to OMOP; the list does not say whose mapping is finished. Some entries name two organisations or a
+    department, so they may not match ROR.
+  </li>
+  <li>Being an EHDEN data partner says nothing about a partner&apos;s willingness to take part in a study.</li>
+</ul>
+</div>
+<h3>Source</h3>
+<p className="small muted" data-testid="ehden-attribution">
+  Source: {EHDEN_SOURCE_LINE(f.readAt, f.fixture)} Identifiers: ROR (Research Organization Registry), ror.org; data CC0.
+</p>
+</SourceNote>
+              <span className="si-source">Real data</span>
+            </div>
             <dl className="si-kpis">
               <div>
                 <dt data-testid="ehden-count">{nf(f.rows.length)}</dt>
@@ -97,7 +113,7 @@ export async function EhdenMode({ sp }: { sp: Params }) {
               </div>
               <div>
                 <dt>{nf(matched)}</dt>
-                <dd>matched to ROR (shown as a badge in the registry, EMA and HDR UK views)</dd>
+                <dd>matched to ROR</dd>
               </div>
             </dl>
             <p className="small">
@@ -152,22 +168,6 @@ export async function EhdenMode({ sp }: { sp: Params }) {
             )}
           </section>
 
-          <section className="card">
-            <details className="si-fold" data-testid="si-limits">
-              <summary>Limits: read before using the list</summary>
-              <ul className="small">
-                <li>EHDEN&apos;s list gives names, countries and regions only. It says nothing about the conditions, population or data a partner holds, or about access.</li>
-                <li>
-                  Partners are listed as mapping their data to OMOP; the list does not say whose mapping is finished. Some entries name two organisations or a
-                  department, so they may not match ROR.
-                </li>
-                <li>Being an EHDEN data partner says nothing about a partner&apos;s willingness to take part in a study.</li>
-              </ul>
-            </details>
-            <p className="small muted" data-testid="ehden-attribution">
-              Source: {EHDEN_SOURCE_LINE(f.readAt, f.fixture)} Identifiers: ROR (Research Organization Registry), ror.org; data CC0.
-            </p>
-          </section>
         </>
       )}
     </>

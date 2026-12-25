@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { NO_RESULT_TIPS, NoResults, SourceNote } from "@/components/sites/SourceNote";
+import { Info } from "@/components/sites/Info";
+import { NO_RESULT_TIPS, NoResults, SourceNote, RowInfo, RorLink } from "@/components/sites/SourceNote";
 import { EMA_SOURCE_LINE, searchRwd, uploadDate } from "@/lib/ema-rwd";
 import { ALL_COUNTRIES, COUNTRY_GROUPS } from "@/lib/site-intel-model";
 import { HdrukMode } from "./HdrukMode";
@@ -208,7 +209,19 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find data sources" hint={"The first search of a source can take a few seconds."} />
-          <span className="muted small">Searches the last uploaded export of the HMA-EMA catalogue.</span>
+{!searched && (
+<Info title="How to use it" testid="si-howto">
+<p>Searches the last uploaded export of the HMA-EMA catalogue.</p>
+{f.importedAt && <DataNote f={f} bare isAdmin={isAdmin} />}
+          <ol>
+            <li>Enter the condition (or leave it empty) and tick the countries the data should cover.</li>
+            <li>Narrow by data model (OMOP), data captured, source type or population size.</li>
+            <li>Open a source in the EMA catalogue for its full description, access conditions and contacts.</li>
+          </ol>
+<h3>Read before using the list</h3>
+<RwdLimits />
+</Info>
+)}
         </div>
       </form>
       </SearchBox>
@@ -220,19 +233,8 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
       )}
       {q && searched && <RwdResults q={q} sp={sp} f={f} ehden={await ehdenPartnersByRor()} usage={await emaStudiesByDataSource()} />}
 
-      {!searched && <DataNote f={f} isAdmin={isAdmin} />}
+      {!searched && !f.importedAt && <DataNote f={f} isAdmin={isAdmin} />}
 
-      {!searched && !error && (
-        <details className="card si-fold" data-testid="si-howto">
-          <summary>How to use it</summary>
-          <ol>
-            <li>Enter the condition (or leave it empty) and tick the countries the data should cover.</li>
-            <li>Narrow by data model (OMOP), data captured, source type or population size.</li>
-            <li>Open a source in the EMA catalogue for its full description, access conditions and contacts.</li>
-          </ol>
-          <RwdLimits />
-        </details>
-      )}
     </>
   );
 }
@@ -253,7 +255,7 @@ function EmaViewTabs({ sp, view }: { sp: Params; view: "sources" | "studies" }) 
 }
 
 /** Which upload the results come from (or that none has been uploaded yet). */
-function DataNote({ f, children, isAdmin }: { f: Awaited<ReturnType<typeof searchRwd>>; isAdmin: boolean; children?: ReactNode }) {
+function DataNote({ f, children, bare, isAdmin }: { f: Awaited<ReturnType<typeof searchRwd>>; bare?: boolean; isAdmin: boolean; children?: ReactNode }) {
   if (!f.importedAt)
     return (
       <p className="card small issue-warning" data-testid="rwd-data-note">
@@ -262,7 +264,7 @@ function DataNote({ f, children, isAdmin }: { f: Awaited<ReturnType<typeof searc
       </p>
     );
   return (
-    <SourceNote testid="rwd-data-note" stamp={`EMA catalogue export uploaded on ${uploadDate(f.importedAt)}`}>
+    <SourceNote bare={bare} testid="rwd-data-note" stamp={`EMA catalogue export uploaded on ${uploadDate(f.importedAt)}`}>
       <p>
         The following results are per the last uploaded HMA-EMA catalogue export, which was uploaded on <strong>{uploadDate(f.importedAt)}</strong> (
         {nf(f.read)} human data sources). Changes in the catalogue since then are not included{isAdmin ? <>; upload a newer export on <Link href="/admin/uploads#ema-sources">Admin uploads</Link> whenever you wish</> : "; an admin can upload a newer export"}.
@@ -281,11 +283,19 @@ function RwdResults({ q, sp, f, ehden, usage }: { q: RwdQuery; sp: Params; f: Aw
       <section className="card" data-testid="rwd-summary" aria-labelledby="rwd-sum-h">
         <div className="chart-head">
           <h2 id="rwd-sum-h">Real-world data sources{q.condition ? ` for ${q.condition}` : ""}</h2>
-          <span className="si-source">Real data · public catalogue metadata · not the partner network</span>
-        </div>
-        <DataNote f={f} isAdmin={false}>
+<DataNote f={f} isAdmin={false}>
           <p>Sources that name the condition come first, then by population size. &quot;≥&quot; marks a source that declared sizes by age group only (the largest group is shown, so the total is at least that). &quot;Outdated&quot; is EMA&apos;s flag for a record its holder has not reviewed in the last twelve months.</p>
-        </DataNote>
+<h3>Read before using the list</h3>
+<div data-testid="si-limits">
+<RwdLimits />
+</div>
+<h3>Source</h3>
+<p className="small muted" data-testid="rwd-attribution">
+  Source: {EMA_SOURCE_LINE(f.importedAt, f.fixture)} Data holder identifiers: ROR (Research Organization Registry), ror.org; data CC0.
+</p>
+</DataNote>
+          <span className="si-source">Real data</span>
+        </div>
         {q.source && (
           <p className="small" data-testid="rwd-source-note">
             Showing one data source. <Link href={`/sites?${withParams({ mode: "rwd", go: "1" }, {})}`}>All data sources</Link>
@@ -307,7 +317,7 @@ function RwdResults({ q, sp, f, ehden, usage }: { q: RwdQuery; sp: Params; f: Aw
           </div>
           <div>
             <dt>{nf(general)}</dt>
-            <dd>without a disease focus (may hold any condition; not checked)</dd>
+            <dd>without a disease focus</dd>
           </div>
           <div>
             <dt>{nf(omop)}</dt>
@@ -354,15 +364,6 @@ function RwdResults({ q, sp, f, ehden, usage }: { q: RwdQuery; sp: Params; f: Aw
         )}
       </section>
 
-      <section className="card">
-        <details className="si-fold" data-testid="si-limits">
-          <summary>Limits: read before using the list</summary>
-          <RwdLimits />
-        </details>
-        <p className="small muted" data-testid="rwd-attribution">
-          Source: {EMA_SOURCE_LINE(f.importedAt, f.fixture)} Data holder identifiers: ROR (Research Organization Registry), ror.org; data CC0.
-        </p>
-      </section>
     </>
   );
 }
@@ -377,6 +378,26 @@ function Row({ r, ehden, studies, condition }: { r: RwdRow; ehden?: string[]; st
           {r.name}
         </a>
         {r.acronym && r.acronym !== r.name ? <span className="muted"> ({r.acronym})</span> : null}
+        <RowInfo
+          title={r.name}
+          facts={[
+            (r.diseases.length > 0 || r.diseaseOther) && ["Diseases", r.diseases.join("; ") || r.diseaseOther],
+            r.settings.length > 0 && ["Setting", r.settings.join("; ")],
+            ["Data holder", r.holder],
+            r.holderType && ["Kind of holder", r.holderType],
+            r.holderRor && ["ROR", <RorLink key="ror" ror={r.holderRor} />, "rwd-ror"],
+            ehden?.length && ["EHDEN", <EhdenBadge key="e" names={ehden} />],
+            r.activePopulation !== null && ["Active population", nf(r.activePopulation)],
+            r.firstCollection && ["Data since", r.firstCollection.slice(0, 4)],
+            studies && [
+              "Used in",
+              <Link key="s" href={`/sites?${withParams({ mode: "rwd", view: "studies", go: "1", condition, ds: nameKey(r.name) }, {})}`}>
+                {studies} {studies === 1 ? "study" : "studies"} in the catalogue
+              </Link>,
+              "rwd-study-use",
+            ],
+          ]}
+        />
         <span className="si-place">
           <span className={`chip ${r.match === "disease" ? "" : "muted"}`} data-testid="rwd-match">
             {r.match === "disease" ? "Disease focus" : "General source"}
@@ -392,38 +413,12 @@ function Row({ r, ehden, studies, condition }: { r: RwdRow; ehden?: string[]; st
             </span>
           )}
         </span>
-        {studies ? (
-          <span className="si-place small" data-testid="rwd-study-use">
-            <Link href={`/sites?${withParams({ mode: "rwd", view: "studies", go: "1", condition, ds: nameKey(r.name) }, {})}`}>
-              Used in {studies} {studies === 1 ? "study" : "studies"} in the catalogue
-            </Link>
-          </span>
-        ) : null}
-        {(r.diseases.length > 0 || r.diseaseOther) && (
-          <span className="si-place small">Diseases: {[...r.diseases.slice(0, 4), ...(r.diseases.length > 4 ? [`and ${r.diseases.length - 4} more`] : [])].join("; ") || r.diseaseOther}</span>
-        )}
       </td>
       <td>
         {r.holder}
-        {r.holderType && <span className="si-place small muted">{r.holderType}</span>}
-        {r.holderRor && (
-          <span className="si-place small" data-testid="rwd-ror">
-            ROR:{" "}
-            <a href={r.holderRor.id} target="_blank" rel="noreferrer">
-              {r.holderRor.name}
-            </a>
-          </span>
-        )}
-        <EhdenBadge names={ehden} />
       </td>
       <td className="small">
         {r.types.length ? r.types.slice(0, 3).join("; ") + (r.types.length > 3 ? ` and ${r.types.length - 3} more` : "") : "not given"}
-        {r.settings.length > 0 && (
-          <span className="si-place muted">
-            {r.settings.slice(0, 2).join("; ")}
-            {r.settings.length > 2 ? ` and ${r.settings.length - 2} more` : ""}
-          </span>
-        )}
       </td>
       <td className="small">
         {r.countries.slice(0, 6).join(", ")}
@@ -439,8 +434,6 @@ function Row({ r, ehden, studies, condition }: { r: RwdRow; ehden?: string[]; st
         ) : (
           "not given"
         )}
-        {r.activePopulation !== null && <span className="si-place muted">active {nf(r.activePopulation)}</span>}
-        {r.firstCollection && <span className="si-place muted">since {r.firstCollection.slice(0, 4)}</span>}
       </td>
       <td className="small" data-testid="rwd-cdm-cell">
         {cdmLabel(r)}

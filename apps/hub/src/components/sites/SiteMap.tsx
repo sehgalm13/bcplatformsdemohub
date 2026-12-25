@@ -5,6 +5,7 @@ import type { FeatureCollection, Geometry } from "geojson";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
+import { Info } from "@/components/sites/Info";
 import { SERIES, TipRow, useHeight, useTooltip, useWidth } from "@/components/charts/common";
 import { relax } from "@/lib/partner-map-model";
 import { countryKey } from "@/lib/partner-match-model";
@@ -81,7 +82,8 @@ let countries: FeatureCollection<Geometry> | null = null;
 export function SiteMap({
   points,
   withoutPlace,
-  cut,
+  total,
+  more,
   partnersKnown,
   selected,
   onSelect,
@@ -90,8 +92,9 @@ export function SiteMap({
   /** The placed institutions of the table. */
   points: AtlasItem[];
   withoutPlace: number;
-  /** Said when the map cannot show every row of the table. */
-  cut: string;
+  /** All rows of the table, and how many of them are beyond what the map holds. */
+  total: number;
+  more: number;
   /** Whether partner lists are uploaded (else the partner lens says so). */
   partnersKnown: boolean;
   selected: string | null;
@@ -700,16 +703,18 @@ export function SiteMap({
               </button>
             ))}
           </div>
-        <details className="sx-mapabout small" data-testid="si-map-about">
-          <summary>
-            <span data-testid="sm-count">
-              <strong>{nf(visible.length)}</strong> {visible.length === 1 ? "institution" : "institutions"} {preset ? WHERE[preset] : "on the map"}
-              {visible.length < points.length ? ` (of ${nf(points.length)})` : ""}
-            </span>
-            {withoutPlace > 0 ? ` · ${nf(withoutPlace)} ${withoutPlace === 1 ? "row has" : "rows have"} no place and ${withoutPlace === 1 ? "is" : "are"} not on it` : ""}
-            {cut && ` · ${cut}`}
-            <span className="sx-mapabout-more">About the map</span>
-          </summary>
+        <span className="sx-mapabout small" data-testid="si-map-about">
+          <span data-testid="sm-count">
+            <strong>{nf(visible.length)}</strong> {visible.length === 1 ? "institution" : "institutions"} {preset ? WHERE[preset] : "on the map"}
+            {visible.length < total ? ` (of ${nf(total)})` : ""}
+          </span>
+          <Info title="About the map" testid="sm-info">
+            {withoutPlace > 0 && (
+              <p>
+                {nf(withoutPlace)} {withoutPlace === 1 ? "row has" : "rows have"} no place and {withoutPlace === 1 ? "is" : "are"} not on it.
+              </p>
+            )}
+            {more > 0 && <p>The map holds the first {nf(points.length + withoutPlace)} rows of the table, in its order; {nf(more)} more are only in the table.</p>}
           <div className="sx-legend">
             <span>
               <svg width={22} height={22} aria-hidden="true">
@@ -738,12 +743,13 @@ export function SiteMap({
               </span>
             )}
           </div>
-          <p className="muted">
+          <p>
             The institutions of the table below, with its filter. Placed by the registry&apos;s coordinates (often the city&apos;s), or at the city of the ROR organisation
             (dashed outline). A numbered bubble holds institutions close together: click it to zoom in, or to spread out those that share a place. Drag to move; click a country, double-click or Ctrl + scroll to zoom; double-click
             a colour button to show only that group.
           </p>
-        </details>
+          </Info>
+        </span>
         </div>
       </div>
     </div>

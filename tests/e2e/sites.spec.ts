@@ -66,12 +66,10 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(uni.getByTestId("si-ror")).toContainText("University Hospital Beispielstadt (fictional)");
   await expect(uni.getByTestId("si-ror")).toContainText("part of Beispielstadt University (fictional)");
   // Wikidata facts through the ROR id: meaningful types only, beds with their year.
-  await expect(uni.getByTestId("si-wikidata")).toHaveText("· university hospital · 1,234 beds (2022)");
+  await expect(uni.getByTestId("si-wikidata")).toHaveText("university hospital");
+  await expect(uni.getByTestId("si-beds")).toHaveText("1,234 (2022)");
   // Topics from study titles (fixture titles are made up).
-  await expect(uni.locator(".si-topics-short")).toContainText("EGFR (2)");
-  // The opened row lists only the topics the short line leaves out.
-  await expect(uni.getByTestId("si-topics")).toContainText("More topics:");
-  await expect(uni.getByTestId("si-topics")).not.toContainText("EGFR");
+  await expect(uni.getByTestId("si-topics")).toContainText("EGFR (2)");
   // Real-world papers from OpenAlex for rows matched to ROR; "–" otherwise.
   await expect(uni.getByTestId("si-papers").getByRole("link")).toHaveText("12");
   await expect(uni.getByTestId("si-papers").getByRole("link")).toHaveAttribute("href", /^https:\/\/openalex\.org\/works\?filter=/);
@@ -86,11 +84,17 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   await expect(muster.locator(".si-inst")).toHaveText("Klinik Muster Musterburg (fictional)");
   await expect(muster.getByTestId("si-alias")).toContainText("Alias list");
   await expect(page.getByTestId("si-alias-note")).toContainText("combined 2 registry spellings into 1 institution");
-  await expect(uni).toContainText("CT.gov");
+  // The row shows its name and place; everything else about it is in the box behind its "i".
+  await expect(uni.locator("th")).toHaveText(/^Universitaetsklinikum Beispielstadt/);
+  await expect(uni.getByText("1,234 (2022)")).toBeHidden();
+  await uni.getByTestId("si-inst-info-i").click();
+  await expect(uni.getByText("1,234 (2022)")).toBeVisible();
+  await expect(uni.getByTestId("si-inst-info")).toContainText("ClinicalTrials.gov");
   await expect(uni).toContainText("CTIS");
   await expect(uni).toContainText("ISRCTN");
-  await uni.locator("summary .si-inst").click();
-  await expect(uni).toContainText("Also registered as");
+  await expect(uni.getByTestId("si-inst-info")).toContainText("Also registered as");
+  await uni.getByTestId("si-inst-info").getByRole("button", { name: "Close" }).click();
+  await expect(uni.getByText("1,234 (2022)")).toBeHidden();
   // The studies count opens its studies, each with a link to every registry that lists it (no list under the name).
   await expect(uni.locator(".si-studies")).toHaveCount(0);
   await uni.getByTestId("si-count-all").click();
@@ -551,9 +555,9 @@ test("EHDEN data partners: the list by country, and a badge where a row's ROR or
   expect(csv).toContain("Beispielstadt University Hospital (fictional),Germany,Beispielland,https://uk-beispielstadt.example,https://ror.org/0example01");
   // Badges on EMA and HDR UK rows whose ROR organisation is on the list (within real-world data mode only).
   await page.goto("/sites?mode=rwd&go=1&condition=lung+cancer");
-  await expect(page.getByTestId("rwd-row").first().getByTestId("si-ehden")).toBeVisible();
+  await expect(page.getByTestId("rwd-row").first().getByTestId("si-ehden")).toContainText("EHDEN data partner");
   await page.goto("/sites?mode=rwd&cat=hdruk&go=1&condition=lung+cancer");
-  await expect(page.getByTestId("hdr-row").first().getByTestId("si-ehden")).toBeVisible();
+  await expect(page.getByTestId("hdr-row").first().getByTestId("si-ehden")).toContainText("EHDEN data partner");
 });
 
 test("the French national metadata catalogue: French spellings, holders never a person, contacts never shown", async ({ page }) => {
@@ -678,7 +682,7 @@ test("ERDRI: rare disease registries by Orphanet disease, holders and people nev
   await expect(rows.first().getByTestId("erdri-cases-cell")).toContainText("1,200");
   await expect(rows.first().getByTestId("erdri-ern-cell")).toContainText("ERN-LUNG");
   await expect(rows.first().getByTestId("erdri-ror")).toContainText("University Hospital Beispielstadt (fictional)");
-  await expect(rows.first().getByTestId("si-ern")).toBeVisible();
+  await expect(rows.first().getByTestId("si-ern")).toContainText("ERN member");
   await expect(rows.nth(1).getByTestId("erdri-match")).toHaveText("Broad registry: lists it (1 of 60 Orphanet diseases)");
   await expect(page.locator("main")).not.toContainText(/Mustermann|example\.org|\+49|Beispielweg|Withdrawn/);
   await expect(page.getByTestId("erdri-attribution")).toContainText("ERDRI.dor, European Directory of Registries on rare diseases");
@@ -765,9 +769,9 @@ test("Claims and administrative data: EMA claims-type sources and the curated li
   const card = page.locator("[data-testid=ov-card][data-source=claims]");
   await expect(card.getByTestId("ov-card-count")).toHaveText("2");
   await expect(card.getByTestId("ov-refs")).toContainText("Musterland Hospital EHR Database (fictional)");
-  await expect(card).toContainText("Lung cancer is not checked; not counted as evidence below.");
+  await expect(card).toContainText("Not counted as evidence below.");
   // The summary does not repeat what the card says.
-  await expect(page.getByTestId("ov-summary")).not.toContainText("claims");
+  await expect(page.getByTestId("ov-points")).not.toContainText("claims");
   await card.getByTestId("ov-card-link").click();
   await page.waitForURL(/cat=claims&condition=lung\+cancer&countries=Germany/);
   await expect(page.getByTestId("claims-count")).toHaveText("2");
@@ -813,7 +817,7 @@ test("All sources overview: one search, each source's own count and link, instit
   await expect(page.getByTestId("bbmri-count")).toHaveText("2");
   await page.goBack();
   // A CRO that only conducted a study is marked, and can be left out.
-  await expect(page.getByTestId("ov-row").filter({ hasText: "Example CRO (fictional)" }).getByTestId("ov-studies-only")).toBeVisible();
+  await expect(page.getByTestId("ov-row").filter({ hasText: "Example CRO (fictional)" }).getByTestId("ov-studies-only")).toHaveCount(1);
   await page.goto("/sites?mode=rwd&cat=all&go=1&condition=lung+cancer&countries=Germany&countries=France&countries=United+Kingdom&countries=Netherlands&holders=1");
   await expect(page.getByTestId("ov-row").filter({ hasText: "Example CRO (fictional)" })).toHaveCount(0);
   // People never appear; the CSV has the institution table and every source line.
@@ -877,7 +881,8 @@ test("real-world data institutions go on shortlists from the overview, with thei
   const uni = rows.filter({ hasText: "University Hospital Beispielstadt (fictional)" });
   await expect(uni.getByTestId("sl-rwd-records")).toHaveText("7");
   for (const line of ["EMA data sources: 1", "EMA studies: 1", "HDR UK: 1", "French catalogue: 1", "Health-RI: 1", "BBMRI-ERIC: 2"]) await expect(uni).toContainText(line);
-  await expect(uni).toContainText("ERN: ERN-LUNG, EURACAN · EHDEN data partner");
+  await expect(uni).toContainText("ERN-LUNG, EURACAN");
+  await expect(uni).toContainText("EHDEN data partner");
   await expect(page.getByTestId("sl-entries")).toHaveCount(0);
   await expect(page.getByTestId("sl-rwd-search")).toHaveAttribute("href", /mode=rwd&cat=all&go=1&condition=lung\+cancer/);
   // Status and notes work as for registry institutions.
@@ -959,8 +964,8 @@ test("HMA-EMA catalogue studies: who ran real-world studies on which data, never
   await expect(rows.first()).toContainText("Treatment patterns in lung cancer, Beispielstadt (fictional)");
   await expect(rows.first().getByRole("link", { name: /Treatment patterns/ })).toHaveAttribute("href", "https://catalogues.ema.europa.eu/study/910001");
   await expect(rows.first().getByTestId("study-inst-cell")).toContainText("Beispielstadt University Hospital (fictional)");
-  await expect(rows.first().getByTestId("study-inst-cell")).toContainText("6 centres (not named)");
-  await expect(rows.first().getByTestId("study-inst-cell")).toContainText("Funded by Example Pharma (fictional)");
+  await expect(rows.first()).toContainText("6 (not named)");
+  await expect(rows.first()).toContainText("Example Pharma (fictional)");
   await expect(page.getByTestId("study-datasources")).toContainText("Beispielstadt Lung Cancer Cohort (fictional) (2 studies)");
   // A data source named on a study opens that data source (not a list of studies); one not in the data-source export is not linked.
   await expect(page.getByTestId("study-table").getByRole("link", { name: "Musterland EHR (fictional)" })).toHaveCount(0);
@@ -989,7 +994,8 @@ test("HMA-EMA catalogue studies: who ran real-world studies on which data, never
   // Data-source rows say how often a source was used in studies, and link to them.
   await page.goto("/sites?mode=rwd&go=1&condition=lung+cancer");
   const ds = page.getByTestId("rwd-row").filter({ hasText: "Beispielstadt Lung Cancer Cohort (fictional)" });
-  await expect(ds.getByTestId("rwd-study-use")).toContainText("Used in 2 studies in the catalogue");
+  await expect(ds.getByTestId("rwd-study-use")).toContainText("2 studies in the catalogue");
+  await ds.getByTestId("si-row-i").click();
   await ds.getByTestId("rwd-study-use").getByRole("link").click();
   await page.waitForURL(/view=studies.*ds=/);
   await expect(page.getByTestId("study-count")).toHaveText("2");
@@ -1277,8 +1283,8 @@ test("map, chosen institution and table belong together; details, papers and sho
   await expect(card.getByTestId("sx-facts")).toHaveText("university hospital, 1,234 beds (2022)");
   await expect(card.getByTestId("sx-papers-confirmed")).toHaveText("3");
   await expect(card.getByTestId("sx-topics")).toContainText("EGFR (2)");
-  await expect(card).toContainText("Lead sponsors: ");
-  await expect(card).toContainText("Also registered as: ");
+  await expect(card).toContainText("Lead sponsors");
+  await expect(card).toContainText("Also registered as");
   await expect(card).toContainText("part of Beispielstadt University (fictional)");
   await expect(card).toContainText("not that patients were recruited here");
   await card.getByTestId("sx-papers-confirmed").click();
@@ -1320,6 +1326,31 @@ test("map, chosen institution and table belong together; details, papers and sho
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${url} at ${width}`).toBeLessThanOrEqual(0);
     }
   }
+});
+
+test("instructions are behind an \"i\": it opens a box and closes again, and a field's label still leads to the field", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites?mode=epi");
+  const box = page.locator("dialog[open]");
+  await page.getByTestId("epi-form").getByText("Condition", { exact: true }).click();
+  await expect(page.getByTestId("epi-condition")).toBeFocused();
+  await expect(box).toHaveCount(0);
+  const hint = page.getByTestId("epi-form").locator("label .si-i").first();
+  await hint.click();
+  await expect(box).toContainText("Orphanet");
+  await page.keyboard.press("Escape");
+  await expect(box).toHaveCount(0);
+  await hint.press("Enter");
+  await box.getByRole("button", { name: "Close" }).click();
+  await expect(box).toHaveCount(0);
+  // Results: how they were built, the limits and the sources are in one box; a click beside it closes it.
+  await page.goto(SEARCH);
+  await expect(page.getByText("How these results were built")).toBeHidden();
+  await page.getByTestId("si-about-i").click();
+  await expect(box.getByText("How these results were built")).toBeVisible();
+  await expect(box.getByTestId("si-attribution")).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(box).toHaveCount(0);
 });
 
 test("moving between the views: one movement both ways, the chosen institution remembered, Read again now", async ({ page }) => {
@@ -1376,7 +1407,7 @@ test("moving between the views: one movement both ways, the chosen institution r
 async function showOnMap(page: Page, name: string) {
   const row = page.getByTestId("si-row").filter({ hasText: name });
   await expect(page.locator(".pm-loading")).toHaveCount(0);
-  await row.locator("summary .si-inst").click();
+  await row.getByTestId("si-inst-info-i").click();
   await row.getByTestId("sx-show-on-map").click();
   await expect(page.getByTestId("sm-card").getByRole("heading", { level: 2 })).toContainText(name);
   await expect(row).toHaveAttribute("data-on", "");
@@ -1460,7 +1491,9 @@ test("Publications: papers that name the condition, the hospitals behind them, k
   await expect(page.getByTestId("pub-types").getByRole("link")).toHaveText(["All studies", "Randomised trials (1)", "Phase 1 (1)", "Phase 2 (1)", "Phase 3 (0)", "Phase 4 (0)", "Other clinical trials (0)", "Observational (3)", "Real-world (1)", "Design not given (0)", "With a registered study (1)"]);
   await expect(page.getByTestId("pub-orgs-total")).toHaveText("3");
   await expect(page.getByTestId("pub-also")).toHaveText("1");
-  await expect(page.getByTestId("pub-orgs")).toContainText("does not show that patients were recruited there");
+  await page.getByTestId("pub-orgs").locator(".chart-head .si-i").first().click();
+  await expect(page.locator("dialog[open]")).toContainText("does not show that patients were recruited there");
+  await page.keyboard.press("Escape");
 
   const rows = page.getByTestId("pub-org-row");
   await expect(rows).toHaveCount(3);
@@ -1532,7 +1565,7 @@ test("Publications: papers that name the condition, the hospitals behind them, k
   // The names searched are ticked; the choice is in the address.
   await page.getByTestId("pub-names").locator("summary").click();
   await page.getByTestId("pub-names").getByLabel("Cancer of Lung").check();
-  await page.getByTestId("pub-names").getByRole("button").click();
+  await page.getByTestId("pub-names").getByRole("button", { name: "Search with these names" }).click();
   await page.waitForURL(/names=Cancer/);
   await expect(page.getByTestId("pub-names").locator("summary")).toContainText("Cancer of Lung");
 });
@@ -1544,7 +1577,9 @@ test("Publications: a partial read gives no totals, a failure says so, nothing f
   await expect(page.getByTestId("pub-partial")).toContainText("not ranked or totalled");
   // One database failing costs only its own papers, and the page says so.
   await expect(page.getByTestId("pub-note-epmc")).toContainText("Europe PMC could not be read: Europe PMC answered 503.");
-  await expect(page.getByTestId("si-searched")).toContainText("Publication databases searched: PubMed and PubMed Central. Could not be searched: Europe PMC.");
+  await expect(page.getByTestId("si-searched")).toContainText("Publication databases searched: PubMed and PubMed Central.");
+  // What could not be read stays in view.
+  await expect(page.getByText("Could not be searched: Europe PMC.")).toBeVisible();
   await expect(page.getByTestId("pub-orgs-total")).toHaveCount(0);
   await expect(page.getByTestId("pub-filters")).toContainText("apply to the registries, not to papers");
   await page.goto("/sites?condition=breast+cancer&countries=Germany&view=publications");

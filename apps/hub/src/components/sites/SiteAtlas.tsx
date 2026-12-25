@@ -1,10 +1,11 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Dossier, DossierPapers } from "@/app/(presenter)/sites/dossier/route";
 import { addToShortlist } from "@/app/(presenter)/sites/shortlists/actions";
 import { PartnerBadges } from "@/components/partners/PartnerBadges";
 import { SiteMap } from "@/components/sites/SiteMap";
+import { Info } from "@/components/sites/Info";
 import { StudyCount } from "@/components/sites/StudyCount";
 import type { PartnerMark } from "@/lib/partner-match-model";
 import { openalexWorksUrl, STUDY_WHICH, type StudyListItem, type StudyWhich } from "@/lib/site-intel-model";
@@ -33,7 +34,7 @@ export function SiteAtlas({
   items,
   withoutPlace,
   marks,
-  cut,
+  total,
   query,
   condition,
   years,
@@ -45,8 +46,8 @@ export function SiteAtlas({
   items: AtlasItem[];
   withoutPlace: number;
   marks: Record<string, PartnerMark[]>;
-  /** Said when the map cannot show every row of the table. */
-  cut: string;
+  /** All rows of the table: the map holds the first 1,000. */
+  total: number;
   /** The search as the page's address has it: every count opens its list from the same search. */
   query: string;
   condition: string;
@@ -97,7 +98,8 @@ export function SiteAtlas({
             <SiteMap
               points={placed}
               withoutPlace={withoutPlace}
-              cut={cut}
+              total={total}
+              more={total - items.length}
               partnersKnown={partnersKnown}
               selected={chosen?.key ?? null}
               onSelect={pick}
@@ -174,7 +176,15 @@ export function ShowOnMap({ id }: { id: string }) {
   const show = useContext(OnMap);
   return (
     <p className="small">
-      <button type="button" className="linklike" onClick={() => show(id)} data-testid="sx-show-on-map">
+      <button
+        type="button"
+        className="linklike"
+        onClick={(e) => {
+          e.currentTarget.closest("dialog")?.close();
+          show(id);
+        }}
+        data-testid="sx-show-on-map"
+      >
         Show on the map
       </button>
     </p>
@@ -252,6 +262,75 @@ function Details({
   );
   const facts = [x.types.slice(0, 2).join(", "), x.beds].filter(Boolean).join(", ");
   const rw = x.papers !== null && x.openalexId ? openalexWorksUrl(condition, years[0], years[1], x.openalexId) : "";
+  const d = info && !("error" in info) ? info : null;
+  const more = (
+    <>
+      <dl className="si-facts-list" data-testid="sx-more">
+        {facts && (
+          <>
+            <dt>Type and beds</dt>
+            <dd data-testid="sx-facts">{facts}</dd>
+          </>
+        )}
+        <dt>Registries</dt>
+        <dd>{x.registries.map((r) => REGISTRY_NAME[r] ?? r).join(", ")}</dd>
+        {d && d.topics.length > 0 && (
+          <>
+            <dt>Topics</dt>
+            <dd data-testid="sx-topics">{d.topics.map((t) => `${t.label} (${nf(t.n)})`).join(", ")}</dd>
+          </>
+        )}
+        {d && d.sponsors.length > 0 && (
+          <>
+            <dt>Lead sponsors</dt>
+            <dd>{d.sponsors.map((s) => `${s.name} (${nf(s.n)})`).join("; ")}</dd>
+          </>
+        )}
+        {d && d.variants.length > 0 && (
+          <>
+            <dt>Also registered as</dt>
+            <dd>
+              {d.variants.join("; ")}
+              {d.alias ? " (combined by the team's alias list)" : ""}
+            </dd>
+          </>
+        )}
+        {d?.ror && (
+          <>
+            <dt>ROR</dt>
+            <dd>
+              <a href={d.ror.id} target="_blank" rel="noreferrer">
+                {d.ror.name}
+              </a>
+              {d.ror.parent ? `, part of ${d.ror.parent}` : ""}
+            </dd>
+          </>
+        )}
+        {x.qid && (
+          <>
+            <dt>Wikidata</dt>
+            <dd>
+              <a href={`https://www.wikidata.org/wiki/${x.qid}`} target="_blank" rel="noreferrer">
+                {x.qid}
+              </a>
+            </dd>
+          </>
+        )}
+        {on?.map((l) => (
+          <Fragment key={l.id}>
+            <dt>On shortlist</dt>
+            <dd>
+              <a href={`/sites/shortlists/${l.id}`}>{l.name}</a>
+            </dd>
+          </Fragment>
+        ))}
+      </dl>
+      <p>
+        &quot;Recent&quot; studies started in the last five years. A paper shows that someone here co-wrote it, not that patients were recruited here. &quot;Real-world papers&quot; is another, wider count: papers in
+        OpenAlex {years[0]}–{years[1]} with a word such as real-world or registry; &quot;–&quot; means not counted, not zero.
+      </p>
+    </>
+  );
   return (
     <section className="sx-details" aria-label={x.name} data-testid="sm-card">
       <button type="button" className="sx-close" aria-label="Close" onClick={onClose}>
@@ -260,21 +339,11 @@ function Details({
       <header>
         {back}
         <h2>{x.name}</h2>
-        <p>
-          {[x.city, x.country].filter(Boolean).join(", ")}
-          {facts && (
-            <>
-              <br />
-              <span data-testid="sx-facts">{facts}</span>
-            </>
-          )}
-        </p>
+        <Info title={x.name} testid="sx-info">
+          {more}
+        </Info>
+        <p>{[x.city, x.country].filter(Boolean).join(", ")}</p>
         <PartnerBadges marks={marks} block short />
-        {on?.map((l) => (
-          <p key={l.id} className="small">
-            On shortlist: <a href={`/sites/shortlists/${l.id}`}>{l.name}</a>
-          </p>
-        ))}
       </header>
 
       <div className="sx-pair">
@@ -316,7 +385,7 @@ function Details({
         <dd>{count(x.observational, "observational")}</dd>
         <dt>Interventional</dt>
         <dd>{count(x.interventional, "interventional")}</dd>
-        <dt title="Started in the last five years">Recent</dt>
+        <dt>Recent</dt>
         <dd>{count(x.recent, "recent")}</dd>
         {mine && (
           <>
@@ -326,7 +395,7 @@ function Details({
             <dd>{paperCount(mine.observational, "observational", "observational")}</dd>
           </>
         )}
-        <dt title={`Another, wider count: papers in OpenAlex ${years[0]}–${years[1]} with a word such as real-world or registry`}>Real-world papers</dt>
+        <dt>Real-world papers</dt>
         <dd>
           {rw ? (
             <a href={rw} target="_blank" rel="noreferrer" title="Open these papers in OpenAlex">
@@ -342,43 +411,6 @@ function Details({
       {!info && <p className="small muted">Loading the latest studies…</p>}
       {info && !("error" in info) && <Latest title="Latest studies" list={info.latest} />}
       {mine && mine.latest.length > 0 && <Latest title="Latest papers" list={mine.latest} />}
-      {mine && <p className="small muted">A paper shows that someone here co-wrote it, not that patients were recruited here.</p>}
-
-      {info && !("error" in info) && (
-        <div className="sx-more small">
-          {info.topics.length > 0 && <p data-testid="sx-topics">Topics: {info.topics.map((t) => `${t.label} (${nf(t.n)})`).join(", ")}</p>}
-          {info.sponsors.length > 0 && <p>Lead sponsors: {info.sponsors.map((s) => `${s.name} (${nf(s.n)})`).join("; ")}</p>}
-          <p>In {x.registries.map((r) => REGISTRY_NAME[r] ?? r).join(", ")}</p>
-          {info.variants.length > 0 && (
-            <p className="muted">
-              Also registered as: {info.variants.join("; ")}
-              {info.alias ? " (combined by the team's alias list)" : ""}
-            </p>
-          )}
-          {(info.ror || x.qid) && (
-            <p>
-              {info.ror && (
-                <>
-                  ROR:{" "}
-                  <a href={info.ror.id} target="_blank" rel="noreferrer">
-                    {info.ror.name}
-                  </a>
-                  {info.ror.parent ? `, part of ${info.ror.parent}` : ""}
-                </>
-              )}
-              {x.qid && (
-                <>
-                  {info.ror ? "; " : ""}
-                  <a href={`https://www.wikidata.org/wiki/${x.qid}`} target="_blank" rel="noreferrer">
-                    Wikidata
-                  </a>
-                </>
-              )}
-            </p>
-          )}
-        </div>
-      )}
-
       <form action={addToShortlist} className="sx-add" data-testid="sx-add">
         <input type="hidden" name="search" value={query} />
         <input type="hidden" name="site" value={x.pick} />

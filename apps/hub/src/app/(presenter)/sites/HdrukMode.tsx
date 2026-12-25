@@ -9,7 +9,8 @@ import { choicesWith, isTicked, tickNote } from "@/lib/tick-model";
 import { CountryChoices } from "@/components/sites/CountryChoices";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
-import { NoResults, SourceNote } from "@/components/sites/SourceNote";
+import { Info } from "@/components/sites/Info";
+import { NoResults, SourceNote, RowInfo, RorLink } from "@/components/sites/SourceNote";
 
 type Params = Record<string, string | string[] | undefined>;
 /** Rows shown on the page; the CSV has all. */
@@ -113,13 +114,27 @@ export async function HdrukMode({ sp, conditions }: { sp: Params; conditions: st
         </div>
         <fieldset className="si-countries" data-testid="hdr-countries" data-need="country">
           <legend>
-            Countries covered <span className="muted small">({tickNote(chosen, countryChoices.map((c) => c.v))}; datasets that name only a region are always kept)</span>
+            Countries covered <span className="muted small">({tickNote(chosen, countryChoices.map((c) => c.v))})</span>
           </legend>
         <CountryPresets />
           <CountryChoices choices={countryChoices} chosen={chosen} />
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find datasets" hint={"The first search of a source can take a few seconds."} />
+{!searched && (
+<Info title="How to use it" testid="si-howto">
+<p>Searches the hub&apos;s copy of the HDR UK Innovation Gateway.</p>
+{f.readAt && <DataNote f={f} bare />}
+          <ol>
+            <li>Enter the condition (or leave it empty) and narrow by data standard (OMOP), dataset type, access or population.</li>
+            <li>Datasets that name the condition in their title, keywords or disease area come first; those that mention it only in their description follow.</li>
+            <li>Datasets that name only a region, not a country, are kept whatever countries are ticked.</li>
+            <li>Open a dataset on the Gateway for its full description, access conditions and contacts.</li>
+          </ol>
+<h3>Read before using the list</h3>
+<HdrLimits />
+</Info>
+)}
         </div>
       </form>
       </SearchBox>
@@ -131,25 +146,14 @@ export async function HdrukMode({ sp, conditions }: { sp: Params; conditions: st
       )}
 
       {q && searched && <HdrResults q={q} sp={sp} f={f} ehden={await ehdenPartnersByRor()} />}
-      {!searched && <DataNote f={f} />}
+      {!searched && !f.readAt && <DataNote f={f} />}
 
-      {!searched && !error && (
-        <details className="card si-fold" data-testid="si-howto">
-          <summary>How to use it</summary>
-          <ol>
-            <li>Enter the condition (or leave it empty) and narrow by data standard (OMOP), dataset type, access or population.</li>
-            <li>Datasets that name the condition in their title, keywords or disease area come first; those that mention it only in their description follow.</li>
-            <li>Open a dataset on the Gateway for its full description, access conditions and contacts.</li>
-          </ol>
-          <HdrLimits />
-        </details>
-      )}
     </>
   );
 }
 
 /** Which copy the results come from (or that it is being read). */
-function DataNote({ f, children }: { f: Fetch; children?: ReactNode }) {
+function DataNote({ f, children, bare }: { f: Fetch; bare?: boolean; children?: ReactNode }) {
   if (!f.readAt)
     return (
       <p className="card small issue-warning" data-testid="hdr-data-note">
@@ -157,7 +161,7 @@ function DataNote({ f, children }: { f: Fetch; children?: ReactNode }) {
       </p>
     );
   return (
-    <SourceNote testid="hdr-data-note" stamp={`HDR UK Gateway copy read on ${day(f.readAt)}`}>
+    <SourceNote bare={bare} testid="hdr-data-note" stamp={`HDR UK Gateway copy read on ${day(f.readAt)}`}>
       <p>
         The following results are per the hub&apos;s copy of the HDR UK Innovation Gateway, read on <strong>{day(f.readAt)}</strong> ({nf(f.read)} active datasets). The
         copy is read again once a week.
@@ -178,16 +182,24 @@ function HdrResults({ q, sp, f, ehden }: { q: HdrQuery; sp: Params; f: Fetch; eh
       <section className="card" data-testid="hdr-summary" aria-labelledby="hdr-sum-h">
         <div className="chart-head">
           <h2 id="hdr-sum-h">HDR UK Gateway datasets{q.condition ? ` for ${q.condition}` : ""}</h2>
-          <span className="si-source">Real data · public catalogue metadata · not the partner network</span>
-        </div>
-        <DataNote f={f}>
+<DataNote f={f}>
           <p>Datasets that name the condition come first, then those that mention it only in their description; then by population size.</p>
           {noCountry > 0 && (
             <p data-testid="hdr-no-country">
               {nf(noCountry)} of these name only a region or an organisation as their coverage, not a country; they are kept whatever countries are ticked.
             </p>
           )}
-        </DataNote>
+<h3>Read before using the list</h3>
+<div data-testid="si-limits">
+<HdrLimits />
+</div>
+<h3>Source</h3>
+<p className="small muted" data-testid="hdr-attribution">
+  Source: {HDR_SOURCE_LINE(f.readAt, f.fixture)} Data custodian identifiers: ROR (Research Organization Registry), ror.org; data CC0.
+</p>
+</DataNote>
+          <span className="si-source">Real data</span>
+        </div>
         {q.holder && (
           <p className="small" data-testid="hdr-holder-note">
             Showing one data custodian&apos;s datasets. <Link href={`/sites?${withParams(sp, { holder: undefined })}`}>All data custodians</Link>
@@ -261,15 +273,6 @@ function HdrResults({ q, sp, f, ehden }: { q: HdrQuery; sp: Params; f: Fetch; eh
         )}
       </section>
 
-      <section className="card">
-        <details className="si-fold" data-testid="si-limits">
-          <summary>Limits: read before using the list</summary>
-          <HdrLimits />
-        </details>
-        <p className="small muted" data-testid="hdr-attribution">
-          Source: {HDR_SOURCE_LINE(f.readAt, f.fixture)} Data custodian identifiers: ROR (Research Organization Registry), ror.org; data CC0.
-        </p>
-      </section>
     </>
   );
 }
@@ -281,6 +284,18 @@ function Row({ r, sp, ehden }: { r: HdrRow; sp: Params; ehden?: string[] }) {
         <a href={hdrDatasetUrl(r.id)} target="_blank" rel="noreferrer" className="strong">
           {r.title}
         </a>
+        <RowInfo
+          title={r.title}
+          facts={[
+            r.subTypes.length > 0 && ["Areas", r.subTypes.join("; ")],
+            r.areas.length > 0 && ["Coverage", r.areas.join(", ")],
+            hdrPeriod(r) && ["Period", hdrPeriod(r)],
+            r.periodicity && ["Updates", r.periodicity.toLowerCase()],
+            r.publisher && ["Data custodian", r.publisher],
+            r.holderRor && ["ROR", <RorLink key="ror" ror={r.holderRor} />, "hdr-ror"],
+            ehden?.length && ["EHDEN", <EhdenBadge key="e" names={ehden} />],
+          ]}
+        />
         {r.match !== "any" && (
           <span className="si-place">
             <span className={`chip ${r.match === "named" ? "" : "muted"}`} data-testid="hdr-match">
@@ -288,7 +303,6 @@ function Row({ r, sp, ehden }: { r: HdrRow; sp: Params; ehden?: string[] }) {
             </span>
           </span>
         )}
-        {r.subTypes.length > 0 && <span className="si-place small">Areas: {r.subTypes.slice(0, 4).join("; ")}</span>}
       </td>
       <td>
         {r.holderId && !sp.holder ? (
@@ -298,36 +312,19 @@ function Row({ r, sp, ehden }: { r: HdrRow; sp: Params; ehden?: string[] }) {
         ) : (
           r.publisher || "not given"
         )}
-        {r.holderRor && (
-          <span className="si-place small" data-testid="hdr-ror">
-            ROR:{" "}
-            <a href={r.holderRor.id} target="_blank" rel="noreferrer">
-              {r.holderRor.name}
-            </a>
-          </span>
-        )}
-        <EhdenBadge names={ehden} />
       </td>
       <td className="small">{r.types.length ? r.types.slice(0, 3).join("; ") + (r.types.length > 3 ? ` and ${r.types.length - 3} more` : "") : "not given"}</td>
       <td className="small">
         {r.countries.length ? r.countries.slice(0, 4).join(", ") : <span className="muted">country not stated</span>}
-        {r.areas.length > 0 && (
-          <span className="si-place muted">
-            {r.areas.slice(0, 3).join(", ")}
-            {r.areas.length > 3 ? ` and ${r.areas.length - 3} more` : ""}
-          </span>
-        )}
       </td>
       <td className="small">
         {r.population !== null ? nf(r.population) : "not given"}
-        {hdrPeriod(r) && <span className="si-place muted">{hdrPeriod(r)}</span>}
       </td>
       <td className="small" data-testid="hdr-std-cell">
         {hdrStandardLabel(r)}
       </td>
       <td className="small">
         {r.access || "not given"}
-        {r.periodicity && <span className="si-place muted">{r.periodicity.toLowerCase()} updates</span>}
       </td>
       <td className="small">{r.updated || "not given"}</td>
     </tr>

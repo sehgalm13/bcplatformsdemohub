@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InfoTip } from "@/components/sites/Info";
 import { NoResults, SourceNote } from "@/components/sites/SourceNote";
 import { ERN_SOURCE_LINE, searchErn } from "@/lib/ern";
 import { ERN_TOOL_URL, ErnQueryError, memberLabel, parseErnQuery, type ErnQuery } from "@/lib/ern-model";
@@ -52,7 +53,7 @@ export async function ErnMode({ sp }: { sp: Params }) {
         <input type="hidden" name="cat" value="ern" />
         <fieldset className="si-types" data-testid="ern-networks" data-need="network">
           <legend>
-            Networks <span className="muted small">({tickNote(nets, f.networks.map((n) => n.code))}: a hospital in any of them is shown)</span>
+            Networks <span className="muted small">({tickNote(nets, f.networks.map((n) => n.code))})</span>
           </legend>
           <div className="chips">
             {f.networks.map((n) => (
@@ -70,8 +71,8 @@ export async function ErnMode({ sp }: { sp: Params }) {
         </div>
         <div className="si-row">
           <label className="chip">
-            <input type="checkbox" name="full" value="1" defaultChecked={q.fullOnly} data-testid="ern-full" /> Full members only{" "}
-            <span className="muted small">(not associated national centres or coordination hubs)</span>
+            <input type="checkbox" name="full" value="1" defaultChecked={q.fullOnly} data-testid="ern-full" /> Full members only
+            <InfoTip title="Full members only" text="Not associated national centres or coordination hubs." />
           </label>
         </div>
         <fieldset className="si-countries" data-testid="ern-countries" data-need="country">
@@ -83,7 +84,7 @@ export async function ErnMode({ sp }: { sp: Params }) {
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Show hospitals" />
-          <span className="muted small">ERNs are organised by disease area, not by condition: choose the network(s) that cover the study&apos;s condition.</span>
+<InfoTip title="About this search" text="ERNs are organised by disease area, not by condition: choose the networks that cover the study's condition. A hospital in any of the ticked networks is shown." />
         </div>
       </form>
       </SearchBox>
@@ -99,15 +100,33 @@ export async function ErnMode({ sp }: { sp: Params }) {
           <section className="card" data-testid="ern-summary" aria-labelledby="ern-sum-h">
             <div className="chart-head">
               <h2 id="ern-sum-h">{one ? one.name : "ERN member hospitals"}</h2>
-              <span className="si-source">Real data · public list, organisations only · not the partner network</span>
-            </div>
-            <SourceNote testid="ern-data-note" stamp={`ERN member list read on ${day(f.readAt)}`}>
+<SourceNote testid="ern-data-note" stamp={`ERN member list read on ${day(f.readAt)}`}>
               <p>
                 The following results are per the hub&apos;s copy of the European Commission&apos;s list of European Reference Network members, read on{" "}
                 <strong>{day(f.readAt)}</strong> ({nf(f.read)} hospitals in {nf(f.networks.length)} networks). The copy is read again once a week.
               </p>
               {nets.size > 1 && <p>Hospitals in more of the chosen networks first.</p>}
-            </SourceNote>
+<h3>Read before using the list</h3>
+<div data-testid="si-limits">
+<ul className="small">
+  <li>
+    ERN membership says a hospital has an expert team for a group of rare or complex diseases, approved by its country and the network. It says nothing
+    about the number of patients, the data held or access, or willingness to take part in a study.
+  </li>
+  <li>Networks cover disease areas, not single conditions: a hospital in a network may not treat the study&apos;s condition.</li>
+  <li>
+    Associated national centres and national coordination hubs link countries without a full member to a network; they are listed with their type.
+  </li>
+  <li>Cities are read from the listed address where it is clear; some entries give none.</li>
+</ul>
+</div>
+<h3>Source</h3>
+<p className="small muted" data-testid="ern-attribution">
+  Source: {ERN_SOURCE_LINE(f.readAt, f.fixture)} Identifiers: ROR (Research Organization Registry), ror.org; data CC0.
+</p>
+</SourceNote>
+              <span className="si-source">Real data</span>
+            </div>
             {q.hospital && (
               <p className="small" data-testid="ern-hospital-note">
                 Showing one hospital. <Link href="/sites?mode=rwd&cat=ern">Show all hospitals</Link>
@@ -128,7 +147,7 @@ export async function ErnMode({ sp }: { sp: Params }) {
               </div>
               <div>
                 <dt>{nf(f.rows.filter((r) => r.ror).length)}</dt>
-                <dd>matched to ROR (shown as a badge in the registry and RWD views)</dd>
+                <dd>matched to ROR</dd>
               </div>
             </dl>
             <p className="small">
@@ -205,25 +224,6 @@ export async function ErnMode({ sp }: { sp: Params }) {
             )}
           </section>
 
-          <section className="card">
-            <details className="si-fold" data-testid="si-limits">
-              <summary>Limits: read before using the list</summary>
-              <ul className="small">
-                <li>
-                  ERN membership says a hospital has an expert team for a group of rare or complex diseases, approved by its country and the network. It says nothing
-                  about the number of patients, the data held or access, or willingness to take part in a study.
-                </li>
-                <li>Networks cover disease areas, not single conditions: a hospital in a network may not treat the study&apos;s condition.</li>
-                <li>
-                  Associated national centres and national coordination hubs link countries without a full member to a network; they are listed with their type.
-                </li>
-                <li>Cities are read from the listed address where it is clear; some entries give none.</li>
-              </ul>
-            </details>
-            <p className="small muted" data-testid="ern-attribution">
-              Source: {ERN_SOURCE_LINE(f.readAt, f.fixture)} Identifiers: ROR (Research Organization Registry), ror.org; data CC0.
-            </p>
-          </section>
         </>
       )}
     </>

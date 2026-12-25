@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { NO_RESULT_TIPS, NoResults, SourceNote } from "@/components/sites/SourceNote";
+import { Info } from "@/components/sites/Info";
+import { NO_RESULT_TIPS, NoResults, SourceNote, RowInfo } from "@/components/sites/SourceNote";
 import { EMA_STUDIES_SOURCE_LINE, searchEmaStudies } from "@/lib/ema-studies";
 import { emaSourceIdsByName, uploadDate } from "@/lib/ema-rwd";
 import { emaStudyUrl, nameKey, parseStudyQuery, StudyQueryError, studyLeaders, type StudyQuery, type StudyRow } from "@/lib/ema-studies-model";
@@ -104,7 +105,12 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find studies" hint={"The first search of a source can take a few seconds."} />
-          <span className="muted small">Searches the last uploaded study export of the HMA-EMA catalogue.</span>
+{!searched && f.importedAt && (
+            <Info title="About this search">
+              <p>Searches the last uploaded study export of the HMA-EMA catalogue.</p>
+              <StudyNote f={f} bare />
+            </Info>
+          )}
         </div>
       </form>
       </SearchBox>
@@ -115,12 +121,12 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
         </p>
       )}
       {q && searched && f.importedAt && <StudyResults q={q} sp={sp} f={f} sources={await emaSourceIdsByName()} />}
-      {(!searched || !f.importedAt) && <StudyNote f={f} />}
+      {!f.importedAt && <StudyNote f={f} />}
     </>
   );
 }
 
-function StudyNote({ f, children }: { f: Pick<Fetch, "importedAt" | "read">; children?: ReactNode }) {
+function StudyNote({ f, children, bare }: { f: Pick<Fetch, "importedAt" | "read">; bare?: boolean; children?: ReactNode }) {
   if (!f.importedAt)
     return (
       <p className="card small issue-warning" data-testid="study-data-note">
@@ -129,7 +135,7 @@ function StudyNote({ f, children }: { f: Pick<Fetch, "importedAt" | "read">; chi
       </p>
     );
   return (
-    <SourceNote testid="study-data-note" stamp={`EMA study export uploaded on ${uploadDate(f.importedAt)}`}>
+    <SourceNote bare={bare} testid="study-data-note" stamp={`EMA study export uploaded on ${uploadDate(f.importedAt)}`}>
       <p>
         The following results are per the last uploaded HMA-EMA catalogue study export, which was uploaded on <strong>{uploadDate(f.importedAt)}</strong> (
         {nf(f.read)} studies). Changes in the catalogue since then are not included.
@@ -166,14 +172,22 @@ function StudyResults({ q, sp, f, sources }: { q: StudyQuery; sp: Params; f: Fet
       <section className="card" data-testid="study-summary" aria-labelledby="study-sum-h">
         <div className="chart-head">
           <h2 id="study-sum-h">Real-world studies{q.condition ? ` on ${q.condition}` : ""}</h2>
-          <span className="si-source">Real data · public catalogue metadata · not the partner network</span>
-        </div>
-        <StudyNote f={f}>
+<StudyNote f={f}>
           <p>
             Studies that name the condition come first, then those that mention it only in their description; then the latest start first (a planned start where no
             actual start is given). As registered in the catalogue.
           </p>
-        </StudyNote>
+<h3>Read before using the list</h3>
+<div data-testid="si-limits">
+<StudyLimits />
+</div>
+<h3>Source</h3>
+<p className="small muted" data-testid="study-attribution">
+  Source: {EMA_STUDIES_SOURCE_LINE(f.importedAt, f.fixture)}
+</p>
+</StudyNote>
+          <span className="si-source">Real data</span>
+        </div>
         {(instName || dsName) && (
           <p className="small" data-testid="study-filter-note">
             {instName ? `Studies with ${instName}. ` : ""}
@@ -260,15 +274,6 @@ function StudyResults({ q, sp, f, sources }: { q: StudyQuery; sp: Params; f: Fet
         )}
       </section>
 
-      <section className="card">
-        <details className="si-fold" data-testid="si-limits">
-          <summary>Limits: read before using the list</summary>
-          <StudyLimits />
-        </details>
-        <p className="small muted" data-testid="study-attribution">
-          Source: {EMA_STUDIES_SOURCE_LINE(f.importedAt, f.fixture)}
-        </p>
-      </section>
     </>
   );
 }
@@ -282,7 +287,23 @@ function Row({ r, link, sources }: { r: StudyRow; link: (c: Params) => string; s
         <a href={emaStudyUrl(r.id)} target="_blank" rel="noreferrer" className="strong">
           {r.title}
         </a>
-        <span className="si-place small muted">{r.euPas}</span>
+        <RowInfo
+          title={r.title}
+          facts={[
+            ["EU PAS number", r.euPas],
+            r.conditions.length > 0 && ["Conditions", r.conditions.join("; ")],
+            r.scope.length > 0 && ["Scope", r.scope.join("; ")],
+            r.subjects !== null && ["Subjects", `${nf(r.subjects)} (estimated)`],
+            r.institutions.length > 0 && ["Conducted by", r.institutions.join("; ")],
+            r.otherInstitutions.length > 0 && ["With", r.otherInstitutions.join("; ")],
+            r.centres !== null && ["Centres", `${nf(r.centres)} (not named)`],
+            r.networks.length > 0 && ["Network", r.networks.join("; ")],
+            r.funder && ["Funded by", r.funder],
+            r.dataSources.length > 0 && ["Data sources", r.dataSources.join("; ")],
+            r.cdm && ["Data model", r.cdm],
+            r.finalReport && ["Final report", r.finalReport.slice(0, 7)],
+          ]}
+        />
         <span className="si-place">
           {r.match !== "any" && (
             <span className={`chip ${r.match === "named" ? "" : "muted"}`} data-testid="study-match">
@@ -291,7 +312,6 @@ function Row({ r, link, sources }: { r: StudyRow; link: (c: Params) => string; s
           )}
           {r.darwin && <span className="chip">DARWIN EU</span>}
         </span>
-        {r.conditions.length > 0 && <span className="si-place small">Conditions: {more(r.conditions, 3)}</span>}
       </td>
       <td className="small" data-testid="study-inst-cell">
         {r.institutions.length ? (
@@ -304,10 +324,6 @@ function Row({ r, link, sources }: { r: StudyRow; link: (c: Params) => string; s
         ) : (
           <span className="muted">not given</span>
         )}
-        {r.otherInstitutions.length > 0 && <span className="si-place muted">With {more(r.otherInstitutions, 3)}</span>}
-        {r.centres !== null && <span className="si-place muted">{nf(r.centres)} centres (not named)</span>}
-        {r.networks.length > 0 && <span className="si-place muted">Network: {more(r.networks, 2)}</span>}
-        {r.funder && <span className="si-place muted">Funded by {r.funder}</span>}
       </td>
       <td className="small">
         {r.dataSources.length ? (
@@ -323,18 +339,14 @@ function Row({ r, link, sources }: { r: StudyRow; link: (c: Params) => string; s
           <span className="muted">not given</span>
         )}
         {r.dataSources.length > 3 ? ` and ${r.dataSources.length - 3} more` : ""}
-        {r.cdm && <span className="si-place muted">{r.cdm}</span>}
       </td>
       <td className="small">{r.countries.length ? more(r.countries, 5) : <span className="muted">not given</span>}</td>
       <td className="small">
         {more(r.design, 2) || r.type || <span className="muted">not given</span>}
-        {r.scope.length > 0 && <span className="si-place muted">{more(r.scope, 1)}</span>}
-        {r.subjects !== null && <span className="si-place muted">{nf(r.subjects)} subjects (estimated)</span>}
       </td>
       <td className="small" data-testid="study-status-cell">
         {r.status || "not given"}
         {r.start && <span className="si-place muted">{r.startPlanned ? "planned start" : "started"} {r.start.slice(0, 7)}</span>}
-        {r.finalReport && <span className="si-place muted">final report {r.finalReport.slice(0, 7)}</span>}
       </td>
     </tr>
   );

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { InfoTip } from "@/components/sites/SourceNote";
+import { InfoTip } from "@/components/sites/Info";
+import { RowInfo } from "@/components/sites/SourceNote";
 import { notFound } from "next/navigation";
 import { SiShell } from "../../SiShell";
 import { db } from "@/lib/db";
@@ -230,6 +231,7 @@ export default async function ShortlistPage({
       <section className="card" aria-labelledby="sl-sites-h">
         <div className="chart-head">
           <h2 id="sl-sites-h">Sites ({list.entries.length})</h2>
+          <InfoTip title="Sites" text="Figures as recorded when added or last checked." />
           <span>
             {counts
               .filter(([, n]) => n > 0)
@@ -240,7 +242,6 @@ export default async function ShortlistPage({
               ))}
           </span>
         </div>
-        <p className="chart-sub">Figures as recorded when added or last checked.</p>
         {list.entries.length === 0 && <p>No sites yet.</p>}
         {regEntries.length > 0 && <h3 className="sl-kind-h">From the clinical trial registries{rwdEntries.length > 0 ? ` (${regEntries.length})` : ""}</h3>}
         {regEntries.length === 0 ? null : (
@@ -264,19 +265,12 @@ export default async function ShortlistPage({
                   <tr key={`${e.id}:${e.updatedAt.getTime()}`} data-testid="sl-entry">
                     <td className="si-name">
                       <span className="si-inst">{e.name}</span>
+                      <RowInfo title={e.name} facts={[!!e.rorId && ["ROR", <a key="r" href={e.rorId} target="_blank" rel="noreferrer">{e.rorId.replace("https://ror.org/", "")}</a>]]} />
                       <span className="si-place">
                         {e.city ? `${e.city}, ` : ""}
                         {e.country}
                       </span>
                       <PartnerBadges marks={pmarks(e)} block short />
-                      {e.rorId && (
-                        <span className="si-place">
-                          ROR:{" "}
-                          <a href={e.rorId} target="_blank" rel="noreferrer">
-                            {e.rorId.replace("https://ror.org/", "")}
-                          </a>
-                        </span>
-                      )}
                     </td>
                     <td>
                       <form action={updateEntry} className="sl-entry-form">
@@ -347,21 +341,9 @@ export default async function ShortlistPage({
                       <tr key={`${e.id}:${e.updatedAt.getTime()}`} data-testid="sl-rwd-entry">
                         <td className="si-name">
                           <span className="si-inst">{e.name}</span>
+                          <RowInfo title={e.name} facts={[!!e.rorId && ["ROR", <a key="r" href={e.rorId} target="_blank" rel="noreferrer">{e.rorId.replace("https://ror.org/", "")}</a>], !!ev?.ern?.length && ["ERN", ev.ern.join(", ")], !!ev?.ehden && ["EHDEN", "EHDEN data partner"]]} />
                           <span className="si-place">{[e.city, e.country].filter(Boolean).join(", ") || "Place not given"}</span>
                           <PartnerBadges marks={pmarks(e)} block short />
-                          {e.rorId && (
-                            <span className="si-place">
-                              ROR:{" "}
-                              <a href={e.rorId} target="_blank" rel="noreferrer">
-                                {e.rorId.replace("https://ror.org/", "")}
-                              </a>
-                            </span>
-                          )}
-                          {(ev?.ern?.length || ev?.ehden) && (
-                            <span className="si-place small muted">
-                              {[ev?.ern?.length ? `ERN: ${ev.ern.join(", ")}` : "", ev?.ehden ? "EHDEN data partner" : ""].filter(Boolean).join(" · ")}
-                            </span>
-                          )}
                         </td>
                         <td>
                           <form action={updateEntry} className="sl-entry-form">

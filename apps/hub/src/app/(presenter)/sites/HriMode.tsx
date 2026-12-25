@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { NO_RESULT_TIPS, NoResults, SourceNote } from "@/components/sites/SourceNote";
+import { Info } from "@/components/sites/Info";
+import { NO_RESULT_TIPS, NoResults, SourceNote, RowInfo, RorLink } from "@/components/sites/SourceNote";
 import { HRI_SOURCE_LINE, searchHri } from "@/lib/hri";
 import { accessLabel, dutchTerms, hriDatasetUrl, hriHolderName, hriPeriod, HriQueryError, parseHriQuery, type HriQuery, type HriRow } from "@/lib/hri-model";
 import type { ErnBadgeInfo } from "@/lib/ern-model";
@@ -92,7 +93,19 @@ export async function HriMode({ sp, conditions }: { sp: Params; conditions: stri
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find datasets" hint={"The first search of a source can take a few seconds."} />
-          <span className="muted small">Searches the hub&apos;s copy of the Health-RI national health data catalogue.</span>
+{!searched && (
+<Info title="How to use it" testid="si-howto">
+<p>Searches the hub&apos;s copy of the Health-RI national health data catalogue.</p>
+{f.readAt && <DataNote f={f} bare />}
+          <ol>
+            <li>Enter the condition in English (or leave it empty). Common conditions are also searched with their Dutch spellings, which the results list.</li>
+            <li>Datasets that name the condition in their title or keywords come first; those that mention it only in their description follow.</li>
+            <li>Open a dataset in the Health-RI catalogue for its description, access conditions and how to request it.</li>
+          </ol>
+<h3>Read before using the list</h3>
+<HriLimits />
+</Info>
+)}
         </div>
       </form>
       </SearchBox>
@@ -103,23 +116,12 @@ export async function HriMode({ sp, conditions }: { sp: Params; conditions: stri
         </p>
       )}
       {q && searched && <HriResults q={q} sp={sp} f={f} ehden={await ehdenPartnersByRor()} ern={await ernMembersByRor()} />}
-      {!searched && <DataNote f={f} />}
-      {!searched && !error && (
-        <details className="card si-fold" data-testid="si-howto">
-          <summary>How to use it</summary>
-          <ol>
-            <li>Enter the condition in English (or leave it empty). Common conditions are also searched with their Dutch spellings, which the results list.</li>
-            <li>Datasets that name the condition in their title or keywords come first; those that mention it only in their description follow.</li>
-            <li>Open a dataset in the Health-RI catalogue for its description, access conditions and how to request it.</li>
-          </ol>
-          <HriLimits />
-        </details>
-      )}
+      {!searched && !f.readAt && <DataNote f={f} />}
     </>
   );
 }
 
-function DataNote({ f, children }: { f: Fetch; children?: ReactNode }) {
+function DataNote({ f, children, bare }: { f: Fetch; bare?: boolean; children?: ReactNode }) {
   if (!f.readAt)
     return (
       <p className="card small issue-warning" data-testid="hri-data-note">
@@ -127,7 +129,7 @@ function DataNote({ f, children }: { f: Fetch; children?: ReactNode }) {
       </p>
     );
   return (
-    <SourceNote testid="hri-data-note" stamp={`Health-RI catalogue copy read on ${day(f.readAt)}`}>
+    <SourceNote bare={bare} testid="hri-data-note" stamp={`Health-RI catalogue copy read on ${day(f.readAt)}`}>
       <p>
         The following results are per the hub&apos;s copy of the Health-RI national health data catalogue (the Netherlands), read on <strong>{day(f.readAt)}</strong> (
         {nf(f.read)} datasets). The copy is read again once a week.
@@ -146,9 +148,7 @@ function HriResults({ q, sp, f, ehden, ern }: { q: HriQuery; sp: Params; f: Fetc
       <section className="card" data-testid="hri-summary" aria-labelledby="hri-sum-h">
         <div className="chart-head">
           <h2 id="hri-sum-h">Health-RI catalogue datasets{q.condition ? ` for ${q.condition}` : ""}</h2>
-          <span className="si-source">Real data · public catalogue metadata · not the partner network</span>
-        </div>
-        <DataNote f={f}>
+<DataNote f={f}>
           <p>Named datasets first, then those that mention the condition only in their description; then by number of individuals.</p>
           {q.condition && (
             <p data-testid="hri-dutch">
@@ -159,7 +159,17 @@ function HriResults({ q, sp, f, ehden, ern }: { q: HriQuery; sp: Params; f: Fetc
               )}
             </p>
           )}
-        </DataNote>
+<h3>Read before using the list</h3>
+<div data-testid="si-limits">
+<HriLimits />
+</div>
+<h3>Source</h3>
+<p className="small muted" data-testid="hri-attribution">
+  Source: {HRI_SOURCE_LINE(f.readAt, f.fixture)} Data holder identifiers: ROR (Research Organization Registry), ror.org; data CC0.
+</p>
+</DataNote>
+          <span className="si-source">Real data</span>
+        </div>
         {q.holder && (
           <p className="small" data-testid="hri-holder-note">
             Showing one data holder&apos;s datasets. <Link href={`/sites?${withParams(sp, { holder: undefined })}`}>All data holders</Link>
@@ -227,15 +237,6 @@ function HriResults({ q, sp, f, ehden, ern }: { q: HriQuery; sp: Params; f: Fetc
         )}
       </section>
 
-      <section className="card">
-        <details className="si-fold" data-testid="si-limits">
-          <summary>Limits: read before using the list</summary>
-          <HriLimits />
-        </details>
-        <p className="small muted" data-testid="hri-attribution">
-          Source: {HRI_SOURCE_LINE(f.readAt, f.fixture)} Data holder identifiers: ROR (Research Organization Registry), ror.org; data CC0.
-        </p>
-      </section>
     </>
   );
 }
@@ -248,6 +249,17 @@ function Row({ r, sp, ehden, ern }: { r: HriRow; sp: Params; ehden?: string[]; e
         <a href={hriDatasetUrl(r.id)} target="_blank" rel="noreferrer" className="strong">
           {r.title}
         </a>
+        <RowInfo
+          title={r.title}
+          facts={[
+            r.keywords.length > 0 && ["Keywords", r.keywords.join(", ")],
+            holder && ["Data holder", holder],
+            r.holderRor && r.holder && ["ROR", <RorLink key="ror" ror={r.holderRor} />, "hri-ror"],
+            ehden?.length && ["EHDEN", <EhdenBadge key="e" names={ehden} />],
+            ern?.members.length && ["ERN", <ErnBadge key="n" info={ern} />],
+            r.modified && ["Last updated", r.modified.slice(0, 7)],
+          ]}
+        />
         <span className="si-place">
           {r.match !== "any" && (
             <span className={`chip ${r.match === "named" ? "" : "muted"}`} data-testid="hri-match">
@@ -256,7 +268,6 @@ function Row({ r, sp, ehden, ern }: { r: HriRow; sp: Params; ehden?: string[]; e
           )}
           {r.series && <span className="chip muted">Series of datasets</span>}
         </span>
-        {r.keywords.length > 0 && <span className="si-place small muted">{r.keywords.slice(0, 6).join(" · ")}</span>}
       </td>
       <td>
         {holder && r.holderId && !sp.holder ? (
@@ -270,23 +281,12 @@ function Row({ r, sp, ehden, ern }: { r: HriRow; sp: Params; ehden?: string[]; e
             Not named (a person is listed)
           </span>
         )}
-        {r.holderRor && r.holder && (
-          <span className="si-place small" data-testid="hri-ror">
-            ROR:{" "}
-            <a href={r.holderRor.id} target="_blank" rel="noreferrer">
-              {r.holderRor.name}
-            </a>
-          </span>
-        )}
-        <EhdenBadge names={ehden} />
-        <ErnBadge info={ern} />
       </td>
       <td className="small" data-testid="hri-pop-cell">
         {r.individuals !== null ? nf(r.individuals) : <span className="muted">not given</span>}
       </td>
       <td className="small">
         {hriPeriod(r) || <span className="muted">not given</span>}
-        {r.modified && <span className="si-place muted">updated {r.modified.slice(0, 7)}</span>}
       </td>
       <td className="small">{accessLabel(r)}</td>
     </tr>

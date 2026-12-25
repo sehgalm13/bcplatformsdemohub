@@ -1,18 +1,51 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
+import { Info } from "@/components/sites/Info";
+
+/** Said in every box about results. */
+export const REAL_DATA = "Real public data: not synthetic, and not the BC Platforms partner network. Internal only.";
 
 /**
- * Which copy of a source the results come from, folded to one line ("About these results · read on
- * 7 December 2026"); opening it gives the full source sentence, how the rows are ordered and any
- * notes about the data. Keeps result pages short while every statement stays on the page.
+ * Everything about the results of a search, behind the "i" beside their heading: which copy of the source they come from and
+ * when it was read, how the rows are ordered, the limits and the source line.
  */
-export function SourceNote({ testid, stamp, children }: { testid: string; stamp: ReactNode; children: ReactNode }) {
+export function SourceNote({ testid, stamp, bare, children }: { testid: string; stamp: ReactNode; /** Inside another box: only which copy it is. */ bare?: boolean; children: ReactNode }) {
+  if (bare) return <div data-testid={testid}>{children}</div>;
   return (
-    <details className="si-about si-srcnote" data-testid={testid}>
-      <summary>
-        About these results <span className="si-srcnote-stamp">· {stamp}</span>
-      </summary>
-      <div className="si-srcnote-body small">{children}</div>
-    </details>
+    <Info title="About these results" testid={testid} buttonTestid={`${testid}-i`}>
+      <p className="muted">{stamp}</p>
+      {children}
+      <p>{REAL_DATA}</p>
+    </Info>
+  );
+}
+
+/** A label, what it says and a test id; left out when there is nothing to say. */
+export type Fact = [label: string, value: ReactNode, testid?: string] | false | null | undefined | "" | 0;
+
+/** The details of one row (a data source, a dataset, an institution) behind the "i" beside its name. */
+export function RowInfo({ title, facts }: { title: string; facts: Fact[] }) {
+  const list = facts.filter((f): f is [string, ReactNode, string?] => !!f && !!f[1]);
+  if (!list.length) return null;
+  return (
+    <Info title={title} buttonTestid="si-row-i">
+      <dl className="si-facts-list">
+        {list.map(([label, value, testid]) => (
+          <Fragment key={label}>
+            <dt>{label}</dt>
+            <dd data-testid={testid}>{value}</dd>
+          </Fragment>
+        ))}
+      </dl>
+    </Info>
+  );
+}
+
+/** A matched ROR organisation, linked. */
+export function RorLink({ ror }: { ror: { id: string; name: string } }) {
+  return (
+    <a href={ror.id} target="_blank" rel="noreferrer">
+      {ror.name}
+    </a>
   );
 }
 
@@ -23,13 +56,15 @@ export function NoResults({ testid, what, tips }: { testid: string; what: string
       <p>
         <strong>No {what} match this search.</strong>
       </p>
-      {tips.length > 0 && (
-        <ul className="small">
-          {tips.map((t, i) => (
-            <li key={i}>{t}</li>
-          ))}
-        </ul>
-      )}
+      <Info title="Ways to find more" testid={`${testid}-tips`}>
+        {tips.length > 0 && (
+          <ul>
+            {tips.map((t, i) => (
+              <li key={i}>{t}</li>
+            ))}
+          </ul>
+        )}
+      </Info>
     </div>
   );
 }
@@ -41,11 +76,4 @@ export const NO_RESULT_TIPS = [
   "Keep the weaker matches (description only) if they were left out.",
 ];
 
-/** A short explanation behind a small "i", shown on hover or focus (drawn by CSS from data-tip, so nothing is printed or copied). */
-export function InfoTip({ text, testid }: { text: string; testid?: string }) {
-  return (
-    <span className="si-info" tabIndex={0} role="note" aria-label={text} data-tip={text} data-testid={testid}>
-      i
-    </span>
-  );
-}
+export { InfoTip } from "@/components/sites/Info";

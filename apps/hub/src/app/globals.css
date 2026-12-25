@@ -2086,17 +2086,37 @@ html[data-su-notes="on"] .su-notes { display: block; }
 .si-fold[open] > summary::before { transform: rotate(45deg); }
 .si-fold[open] > summary { margin-bottom: var(--bc-space-2); }
 details.card.si-fold { padding-top: var(--bc-space-3); padding-bottom: var(--bc-space-3); }
-.si-srcnote-stamp { color: var(--bc-color-muted); font-weight: 400; }
-.si-srcnote-body > * + * { margin-top: var(--bc-space-2); }
-.si-srcnote-body p { margin: 0; }
 .si-empty { padding: var(--bc-space-3) var(--bc-space-4); border: 1px dashed var(--bc-color-border); border-radius: var(--bc-radius-lg); background: var(--bc-color-surface); margin: var(--bc-space-2) 0; }
 .si-empty p { margin: 0 0 4px; }
 .si-empty ul { margin: 0; padding-left: 1.2em; }
-.si-info { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 1.15em; height: 1.15em; margin-left: 4px; border: 1.5px solid var(--bc-color-muted); border-radius: 50%; color: var(--bc-color-muted); font-size: 0.75rem; font-weight: 700; font-style: normal; line-height: 1; cursor: help; vertical-align: middle; }
-.si-info:hover, .si-info:focus-visible { color: var(--bc-color-brand); border-color: var(--bc-color-brand); outline: none; }
-.si-info::after { content: attr(data-tip); display: none; position: absolute; left: 50%; transform: translateX(-50%); top: calc(100% + 6px); z-index: 40; width: max-content; max-width: 320px; background: var(--bc-color-ink); color: var(--bc-color-paper); font-size: 0.85rem; font-weight: 400; line-height: 1.4; padding: 8px 10px; border-radius: var(--bc-radius-sm); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); white-space: normal; text-align: left; }
-.si-info:hover::after, .si-info:focus::after { display: block; }
-@media print { .si-info { display: none; } }
+.si-i, .si-atlas button.si-i { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; min-height: 0; margin: 0 0 0 6px; padding: 0; border: 1.5px solid var(--bc-color-brand); border-radius: 50%; background: var(--bc-color-paper); box-shadow: none; color: var(--bc-color-brand); vertical-align: -4px; cursor: pointer; position: relative; }
+.si-i:hover, .si-i:focus-visible, .si-atlas button.si-i:hover { background: var(--bc-color-brand); color: var(--bc-color-paper); }
+/* Easier to hit than it looks. */
+.si-i::before { content: ""; position: absolute; inset: -6px; }
+.si-dialog { width: min(720px, calc(100vw - 32px)); max-width: none; max-height: min(82vh, 860px); margin: auto; padding: 0; border: 0; border-radius: 16px; background: var(--bc-color-paper); color: var(--bc-color-ink); box-shadow: 0 24px 70px color-mix(in srgb, var(--bc-color-brand-900) 40%, transparent); font-size: 0.95rem; font-weight: 400; line-height: 1.55; letter-spacing: 0; text-align: left; text-transform: none; white-space: normal; cursor: auto; }
+.si-dialog::backdrop { background: color-mix(in srgb, var(--bc-color-brand-900) 45%, transparent); }
+.si-dialog[open] { animation: si-dialog-in 160ms ease-out; }
+@keyframes si-dialog-in { from { opacity: 0; translate: 0 8px; } }
+.si-dialog-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px 24px 12px; background: var(--bc-color-paper); border-bottom: 1px solid var(--bc-color-border-soft); }
+.si-dialog-head strong { font-size: 1.2rem; line-height: 1.3; letter-spacing: -0.01em; }
+button.si-dialog-close, .si-atlas button.si-dialog-close { flex: none; width: 34px; height: 34px; min-height: 0; margin: -4px -8px 0 0; padding: 0; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--bc-color-muted); font-size: 22px; font-weight: 400; line-height: 1; cursor: pointer; }
+button.si-dialog-close:hover, .si-atlas button.si-dialog-close:hover { background: var(--bc-color-brand-50); color: var(--bc-color-ink); }
+.si-dialog-body { padding: 16px 24px 22px; }
+.si-dialog-body > * { margin: 0 0 10px; }
+.si-dialog-body > :last-child { margin-bottom: 0; }
+.si-dialog-body p, .si-dialog-body .small { font-size: 0.92rem; max-width: none; }
+.si-dialog-body p { margin: 0 0 8px; color: var(--bc-color-ink); }
+.si-dialog-body p.muted, .si-dialog-body .si-attribution p { color: var(--bc-color-muted); font-size: 0.85rem; }
+.si-dialog-body h3 { margin: 18px 0 6px; font-size: 1rem; }
+.si-dialog-body :is(ul, ol) { margin: 0 0 8px; padding-left: 1.25em; }
+.si-dialog-body li + li { margin-top: 5px; }
+.si-dialog-body .si-attribution { border: 0; padding: 0; }
+.si-dialog dl.si-facts-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 20px; margin: 0; font-size: 0.92rem; }
+.si-facts-list dt { color: var(--bc-color-muted); }
+.si-facts-list dd { margin: 0; overflow-wrap: anywhere; }
+.si-facts-list + p { margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { .si-dialog[open] { animation: none; } }
+@media print { .si-dialog, .si-i { display: none; } }
 .si-h-count { font-size: 0.7em; font-weight: 500; }
 .si-refine { display: flex; flex-wrap: wrap; gap: var(--bc-space-2) var(--bc-space-3); align-items: end; padding: var(--bc-space-2) var(--bc-space-3); margin: 0 0 var(--bc-space-3); background: var(--bc-color-surface); border: 1px solid var(--bc-color-border-soft); border-radius: var(--bc-radius-lg); }
 .si-refine label { display: grid; gap: 2px; font-size: 0.85em; font-weight: 600; }
@@ -3183,8 +3203,9 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .sx-modes a[aria-current="page"] { background: var(--bc-color-brand-100); color: var(--bc-color-brand-700); }
 
 /* ---- The head of a search, the same over every view: the search, its numbers, the views, then what was searched ---- */
-.sx-head { position: relative; z-index: 5; display: grid; grid-template-columns: minmax(230px, auto) minmax(0, 1fr) auto; align-items: center; gap: 10px 32px; padding: 16px 24px 14px; margin-bottom: 16px; }
-.sx-head > p { margin: 0; font-size: 0.98rem; line-height: 1.5; color: var(--bc-color-muted); }
+.sx-head { position: relative; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px 24px; padding: 16px 24px 14px; margin-bottom: 16px; }
+/* The numbers have a line of their own, however long the disease's name is. */
+.sx-head > p { order: 1; grid-column: 1 / -1; margin: 0; font-size: 0.98rem; line-height: 1.5; color: var(--bc-color-muted); }
 .sx-head > p strong { color: var(--bc-color-ink); }
 .sx-views { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--bc-color-brand-50); border-radius: 9px; }
 .sx-views a { flex: 1 1 auto; text-align: center; padding: 7px 8px; border-radius: 7px; font-size: 0.85rem; font-weight: 500; line-height: 1.2; color: var(--bc-color-brand-700); text-decoration: none; }
@@ -3197,12 +3218,14 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .sx-notes { display: grid; gap: 8px; color: var(--bc-color-muted); }
 .sx-notes p { margin: 0; line-height: 1.5; max-width: none; }
 .sx-notes .si-toolbar { margin: 0; }
-.sx-head .sx-notes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding-top: 10px; border-top: 1px solid var(--sx-line); }
+.sx-head .sx-notes { order: 2; grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
 .sx-head .sx-notes p { font-size: 0.8rem; }
 .si-atlas .sx-head .sx-notes p.issue-warning, .si-atlas .sx-head .sx-notes p.issue-error { margin: 0; padding: 4px 10px; line-height: 1.4; }
 .sx-head .sx-notes .si-toolbar { gap: 4px 18px; }
 .sx-head .sx-notes .si-toolbar .btn { padding: 0; border: 0; background: none; box-shadow: none; color: var(--bc-color-brand); font-size: 0.82rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-.sx-head .si-source { margin-left: 4px; }
+.sx-real { display: inline-flex; align-items: center; white-space: nowrap; }
+.chart-head:has(> .si-i), .bt-head:has(> .si-i) { display: flex; justify-content: flex-start; align-items: center; column-gap: 2px; }
+.chart-head:has(> .si-i) > :last-child:not(dialog, h2, .si-i) { margin-left: auto; }
 .si-atlas button.sx-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 14px; width: 100%; padding: 12px 20px; border: 0; border-bottom: 1px solid var(--sx-line); border-radius: 0; background: transparent; box-shadow: none; color: var(--bc-color-ink); text-align: left; font-weight: 400; cursor: pointer; }
 .si-atlas button.sx-row:hover { background: var(--bc-color-brand-50); }
 .si-atlas button.sx-row[aria-pressed="true"] { background: var(--bc-color-brand-100); }
@@ -3217,7 +3240,7 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 
 /* Edit search: opens the form under the head's line */
 .si-atlas .sx-head .si-searchbox { margin: 0; padding: 0; border: 0; box-shadow: none; background: none; }
-.si-atlas .sx-head .si-searchbox > summary { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0; }
+.si-atlas .sx-head .si-searchbox > summary { display: flex; align-items: baseline; justify-content: flex-start; gap: 12px; padding: 0; }
 .si-atlas .sx-head .si-searchbox-what { font-size: 1.3rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; color: var(--bc-color-ink); }
 .si-atlas .sx-head .si-searchbox-what h1 { display: inline; margin: 0; font: inherit; letter-spacing: inherit; }
 .si-atlas .sx-head .si-searchbox-what small { display: block; font-size: 0.85rem; font-weight: 400; letter-spacing: 0; color: var(--bc-color-muted); }
@@ -3238,8 +3261,9 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .sx-details { padding: 20px 22px; display: grid; gap: 14px; align-content: start; }
 .si-atlas button.sx-close { position: absolute; right: 10px; top: 10px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--bc-color-muted); font-size: 20px; line-height: 1; cursor: pointer; }
 .si-atlas button.sx-close:hover { background: var(--bc-color-brand-50); }
-.sx-details header h2 { margin: 0 28px 4px 0; font-size: 1.18rem; line-height: 1.3; letter-spacing: -0.01em; }
-.sx-details header p { margin: 0; font-size: 0.88rem; line-height: 1.45; color: var(--bc-color-muted); }
+.sx-details header { padding-right: 24px; }
+.sx-details header h2 { display: inline; margin: 0; font-size: 1.18rem; line-height: 1.3; letter-spacing: -0.01em; }
+.sx-details header p { margin: 4px 0 0; font-size: 0.88rem; line-height: 1.45; color: var(--bc-color-muted); }
 .sx-details header .fz-pmarks { margin: 8px 0 0; }
 .sx-pair { display: grid; grid-template-columns: 1fr 1fr; border-block: 1px solid var(--sx-line); }
 .sx-pair > div { display: grid; gap: 2px; align-content: start; padding: 10px 0; }
@@ -3287,15 +3311,10 @@ dl.sx-facts { display: grid; grid-template-columns: 1fr auto; gap: 5px 16px; mar
 .sx-mapbar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .sx-mapbar .sm-cats { flex: 1 1 320px; }
 .sx-mapbar .pm-layer { padding-block: 3px; font-size: 0.8rem; }
-.sx-mapabout { flex: 1 1 260px; }
-.sx-mapabout[open] { flex-basis: 100%; }
+.sx-mapabout { display: inline-flex; align-items: center; }
 .sx-mapbar .sm-cats { margin: 0; }
 .sx-mapbar .sm-lenses { margin: 0; display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 600; }
 .sx-mapbar .pm-presets button { padding: 4px 11px; font-size: 0.82em; }
-.sx-mapabout > summary { cursor: pointer; list-style: none; color: var(--bc-color-muted); }
-.sx-mapabout > summary::-webkit-details-marker { display: none; }
-.sx-mapabout-more { margin-left: 8px; color: var(--bc-color-brand); text-decoration: underline; text-underline-offset: 2px; }
-.sx-mapabout p { margin: 8px 0 0; line-height: 1.5; }
 .sx-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; }
 .sx-legend span { display: inline-flex; align-items: center; gap: 6px; }
 
@@ -3397,13 +3416,9 @@ dl.sx-facts { display: grid; grid-template-columns: 1fr auto; gap: 5px 16px; mar
 .bt-sub dt { color: var(--bc-color-muted); }
 .bt-sub dd { margin: 0; font-weight: 600; }
 .si-atlas .bt th.bt-name { text-align: center; font-weight: 400; min-width: 0; width: 28%; }
-.bt-name summary { list-style: none; }
-.bt-name summary .si-inst { color: var(--bc-color-ink); font-size: 1.02rem; }
-.bt-name summary::-webkit-details-marker { display: none; }
-.bt-name summary .si-inst { text-decoration: underline dotted; text-decoration-color: var(--bc-color-brand-200); text-underline-offset: 4px; }
+.bt-name .si-inst { color: var(--bc-color-ink); font-size: 1.02rem; }
 .bt-name .si-place { margin-left: 0; }
 .bt-name .fz-pmarks { margin-left: 0; justify-content: center; }
-.bt-name .si-more { margin-left: 0; text-align: left; font-size: 0.95em; }
 @media print { .sx-topline, .sx-views, .bt .bt-tick { display: none; } .si-atlas, .si-atlas .card, .sx-panel { background: none; box-shadow: none; } }
 
 @media (max-width: 1360px) and (min-width: 1101px) {
@@ -3431,7 +3446,8 @@ dl.sx-facts { display: grid; grid-template-columns: 1fr auto; gap: 5px 16px; mar
 }
 /* What stands above the rows is kept low, so the first hospitals are soon in view. */
 .bt-card .bt-head p { margin: 0 0 12px; max-width: none; font-size: 0.86rem; line-height: 1.45; }
-.bt-card .bt-head h2 { font-size: 1.3rem; }
+.bt-card .bt-head { margin-bottom: 10px; }
+.bt-card .bt-head h2 { margin: 0; font-size: 1.3rem; }
 .bt-card .si-refine { gap: 6px 12px; padding: 8px 12px 10px; margin: 0 0 8px; transition: opacity 200ms ease; }
 .bt-card .si-refine[aria-busy="true"] { opacity: 0.6; }
 .bt-card .si-refine :is(select, input:not([type="checkbox"])) { max-width: 190px; height: 36px; padding-block: 4px; font-size: 0.86rem; }
@@ -3481,3 +3497,9 @@ dl.sx-facts { display: grid; grid-template-columns: 1fr auto; gap: 5px 16px; mar
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .sx-views[data-ready] .sx-pill, .si-atlas :is(.sx-body, .sx-doc > .card) { transition: none; }
 }
+/* A title and its "i" stand on one line. */
+.sx-title h1 { display: inline-block; }
+.sx-title > div > .si-i { vertical-align: 8px; }
+/* A tick box in a row of fields stands beside its words. */
+.si-atlas .si-row > .chip { display: inline-flex; flex-wrap: nowrap; justify-self: start; align-items: center; }
+.si-atlas .si-row > .chip input { width: auto; margin: 0; }
