@@ -7,7 +7,7 @@ import { PartnerBadges } from "@/components/partners/PartnerBadges";
 import { SiteMap, type Insets } from "@/components/sites/SiteMap";
 import { StudyCount } from "@/components/sites/StudyCount";
 import type { PartnerMark } from "@/lib/partner-match-model";
-import { openalexWorksUrl, STUDY_WHICH, type StudyListItem } from "@/lib/site-intel-model";
+import { openalexWorksUrl, STUDY_WHICH, type StudyListItem, type StudyWhich } from "@/lib/site-intel-model";
 import type { AtlasItem } from "@/lib/site-map-model";
 
 const nf = (n: number) => n.toLocaleString("en-GB");
@@ -293,7 +293,7 @@ function Details({
   const info = useDetails<Dossier>(at);
   const papers = useDetails<DossierPapers>(`${at}&part=papers`);
   const studies = `/sites/studies?${query}&site=${encodeURIComponent(x.key)}`;
-  const count = (n: number, which: "all" | "recruiting" | "observational" | "recent") => (
+  const count = (n: number, which: StudyWhich) => (
     <StudyCount n={n} heading={`${x.name}: ${nf(n)} ${n === 1 ? STUDY_WHICH[which].replace("studies", "study") : STUDY_WHICH[which]}`} src={`${studies}&which=${which}`} testId={`sm-card-${which}`} />
   );
   const p = papers && !("error" in papers) ? papers : null;
@@ -364,10 +364,10 @@ function Details({
         <dd>{count(x.recruiting, "recruiting")}</dd>
         <dt>Observational</dt>
         <dd>{count(x.observational, "observational")}</dd>
+        <dt>Interventional</dt>
+        <dd>{count(x.interventional, "interventional")}</dd>
         <dt title="Started in the last five years">Recent</dt>
         <dd>{count(x.recent, "recent")}</dd>
-        <dt>Latest start</dt>
-        <dd>{x.latestStart.slice(0, 7) || "–"}</dd>
         {mine && (
           <>
             <dt>Papers on clinical trials</dt>

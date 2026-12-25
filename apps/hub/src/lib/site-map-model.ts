@@ -210,7 +210,6 @@ export interface AtlasItem extends SiteMapPoint {
   placed: boolean;
   /** Its key on shortlists. */
   pick: string;
-  latestStart: string;
   /** "1,234 beds (2022)", "" when Wikidata has none. */
   beds: string;
   qid: string;
@@ -246,7 +245,6 @@ export function atlasItems(sites: Site[], limit: number, extra: (s: Site) => Sit
       registries: [...s.registries],
       types: s.wikidata?.types ?? [],
       pick: shortlistKey(s),
-      latestStart: s.latestStart,
       beds: beds ? `${beds.n.toLocaleString("en-GB")} beds (${beds.year ?? "year not given"})` : "",
       qid: s.wikidata?.qid ?? "",
       openalexId: s.openalexId ?? "",

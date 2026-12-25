@@ -1270,6 +1270,11 @@ test("the map workspace: list, map and chosen institution belong together; detai
   // The first of the list is chosen, with all its numbers, facts, latest studies and papers.
   await expect(card.getByRole("heading", { level: 2 })).toHaveText("Universitaetsklinikum Beispielstadt");
   await expect(card.getByTestId("sm-card-all")).toHaveText("3");
+  await expect(card.getByTestId("sm-card-interventional")).toHaveText("1");
+  await expect(card).not.toContainText("Latest start");
+  await card.getByTestId("sm-card-interventional").click();
+  await expect(page.locator("[data-testid=si-studypop]:popover-open li")).toHaveCount(1);
+  await page.keyboard.press("Escape");
   await expect(card.getByTestId("sx-facts")).toHaveText("university hospital, 1,234 beds (2022)");
   await expect(card.getByTestId("sx-papers-confirmed")).toHaveText("3");
   await expect(card.getByTestId("sx-topics")).toContainText("EGFR (2)");
