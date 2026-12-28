@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CONFIDENTIAL, searchEmail } from "../src/lib/saved-search-email";
+import { CONFIDENTIAL, EMAIL_BYTES, searchEmail } from "../src/lib/saved-search-email";
 import { changesBetween, checkSearchSummary, cleanQuery, forClaude, kindOf, paramsOf, settingsOf, STALE_MS, tablesFromCsv, titleOf, versionStatus, type SearchSnapshot } from "../src/lib/saved-search-model";
 import { ehdenCsv } from "../src/lib/ehden-model";
 
@@ -132,12 +132,16 @@ test("the email holds the whole search, the confidentiality statement and nothin
   assert.match(searchEmail({ to: " ", customer: "X", snapshot: snapshot(), summary: null, comments: [], link: { url: "https://h/s/a", expiresAt: "2027-01-01" } }).text, /^Hello,/);
 });
 
-test("a big search still fits in an email", () => {
-  const long = "A very long title of a study about something, ".repeat(9);
-  const t = { ...snapshot().tables[0], columns: Array.from({ length: 6 }, (_, i) => ({ label: `Column ${i}`, email: true as const })), rows: Array.from({ length: 300 }, () => Array(6).fill({ t: long, href: "https://clinicaltrials.gov/study/NCT00000000" })) };
-  const real = { ...t, rows: Array.from({ length: 300 }, () => [{ t: long, href: "https://clinicaltrials.gov/study/NCT00000000" }, "Example City", "Germany", 12, 3, "Member of Example Network (BC data network)"]) };
-  const e = searchEmail({ to: "A", customer: "B", snapshot: snapshot({ tables: [real, real, real, real, real] }), summary: null, comments: [], link: { url: "https://h/s/a", expiresAt: "2027-01-01" } });
-  assert.ok(e.html.length < 100_000, `${e.html.length}`);
+test("a big search still fits in an email: its tables get shorter, the confidentiality statement stays", () => {
+  const long = "Übersicht über eine sehr lange Studie, ".repeat(9);
+  const t = { ...snapshot().tables[0], columns: Array.from({ length: 6 }, (_, i) => ({ label: `Column ${i}`, email: true as const })) };
+  const cells = [{ t: long, href: "https://clinicaltrials.gov/study/NCT00000000" }, long, long, 12, 3, "Member of Example Network (BC data network)"];
+  const big = { ...t, rows: Array.from({ length: 300 }, () => cells) };
+  const e = searchEmail({ to: "A", customer: "B", snapshot: snapshot({ tables: Array(9).fill(big) }), summary: null, comments: [], link: { url: "https://h/s/a", expiresAt: "2027-01-01" } });
+  assert.ok(Buffer.byteLength(e.html) <= EMAIL_BYTES, `${Buffer.byteLength(e.html)}`);
+  assert.ok(e.html.includes("Confidential.") && e.text.includes(CONFIDENTIAL));
+  const said = /First (\d+) of 1,234/.exec(e.html)![1];
+  assert.ok(Number(said) < 25 && e.text.includes(`First ${said} of 1,234`), "the email says how many rows it shows");
 });
 
 test("work that never ended counts as interrupted", () => {

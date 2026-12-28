@@ -30,18 +30,31 @@ export const BY_CLAUDE = "Written by Claude (AI) from the results of this search
 
 /** Rows in the email: the first table is the main one. */
 export const EMAIL_ROWS = [25, 8, 8, 5, 5];
-const rowsIn = (i: number) => EMAIL_ROWS[i] ?? 5;
+/** Gmail hides what stands after about 102 KB, the confidentiality statement at the end first: a longer email gets shorter tables. */
+export const EMAIL_BYTES = 95_000;
+const SHARES = [1, 0.7, 0.45, 0.25, 0.1];
+type Rows = (i: number) => number;
+const rowsAt = (share: number): Rows => (i) => Math.max(1, Math.round((EMAIL_ROWS[i] ?? 5) * share));
 /** A long quote or title is cut in the email only; the link has it whole. */
 const cut = (s: string, n = 120) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 const greeting = (to: string) => (to.trim() ? `Dear ${to.trim()},` : "Hello,");
 const INTRO = "I have shared the search with you on Demo Hub. This email holds the search and its summary; the link opens the full lists.";
 export const subjectOf = (i: Pick<SearchEmailInput, "customer" | "snapshot">) => `Shared search: ${i.snapshot.title} for ${i.customer}`;
-const shown = (t: SnapTable, i: number) => (t.total > rowsIn(i) ? `First ${rowsIn(i)} of ${nf(t.total)}, ${t.order}` : `All ${nf(t.total)}, ${t.order}`);
+const shown = (t: SnapTable, i: number, rowsIn: Rows) => (t.total > rowsIn(i) ? `First ${rowsIn(i)} of ${nf(t.total)}, ${t.order}` : `All ${nf(t.total)}, ${t.order}`);
 
 const C = tokens.color;
 const FONT = tokens.font.sans.replace(/"/g, "'");
 
 export function searchEmail(i: SearchEmailInput): SearchEmail {
+  let email = emailWith(i, rowsAt(1));
+  for (const share of SHARES.slice(1)) {
+    if (Buffer.byteLength(email.html) <= EMAIL_BYTES) break;
+    email = emailWith(i, rowsAt(share));
+  }
+  return email;
+}
+
+function emailWith(i: SearchEmailInput, rowsIn: Rows): SearchEmail {
   const s = i.snapshot;
   const f = (size: number, color: string, extra = "") => `font-family:${FONT};font-size:${size}px;line-height:1.45;color:${color};${extra}`;
   const sp = (style: string, inner: string) => `<span style="${style}">${inner}</span>`;
@@ -69,7 +82,7 @@ export function searchEmail(i: SearchEmailInput): SearchEmail {
       .map((c) => `<th align="${at(c.num)}" valign="bottom" style="padding:7px 8px;background:${C["brand-50"]};border-bottom:1px solid ${C["brand-100"]};">${sp(TH, esc(c.label))}</th>`)
       .join("")}</tr>${t.rows
       .slice(0, n)
-      .map((r) => `<tr>${cols.map((c) => `<td align="${at(c.num)}" valign="top" style="padding:7px 8px;border-bottom:1px solid ${C["border-soft"]};">${sp(TD, cell(r[c.j]))}</td>`).join("")}</tr>`)
+      .map((r) => `<tr>${cols.map((c) => `<td align="${at(c.num)}" valign="top" style="${/^\d{4}-\d{2}/.test(cellText(r[c.j])) ? "white-space:nowrap;" : ""}padding:7px 8px;border-bottom:1px solid ${C["border-soft"]};">${sp(TD, cell(r[c.j]))}</td>`).join("")}</tr>`)
       .join("")}</table>`;
   };
 
@@ -98,7 +111,7 @@ export function searchEmail(i: SearchEmailInput): SearchEmail {
     pairs(s.settings),
     h2("Results"),
     pairs(s.figures),
-    ...s.tables.flatMap((t, n) => [h3(t.title), p(esc(`${shown(t, n)}.`), SMALL, "0 0 6px 0"), table(t, rowsIn(n))]),
+    ...s.tables.flatMap((t, n) => [h3(t.title), p(esc(`${shown(t, n, rowsIn)}.`), SMALL, "0 0 6px 0"), table(t, rowsIn(n))]),
     h3("How to read the results"),
     list(s.notes),
     p(esc(`Sources: ${s.sources.join(" ")}`), f(11, C.muted), "18px 0 0 0"),
@@ -110,11 +123,11 @@ export function searchEmail(i: SearchEmailInput): SearchEmail {
 <body style="margin:0;padding:16px;background:${C.paper};"><div style="max-width:860px;${BODY}">
 ${parts.join("\n")}
 </div></body></html>`;
-  return { subject, html, text: searchText(i) };
+  return { subject, html, text: searchText(i, rowsIn) };
 }
 
 /** The same email as plain text, for mail apps that show text only. */
-function searchText(i: SearchEmailInput): string {
+function searchText(i: SearchEmailInput, rowsIn: Rows): string {
   const s = i.snapshot;
   const out = [greeting(i.to), "", INTRO, "", `Open the search: ${i.link.url}`, `No account is needed. The link works until ${longDate(i.link.expiresAt)}.`, "", s.title.toUpperCase(), `For ${i.customer}. Searched on ${longDate(s.at.slice(0, 10))}.`, ""];
   if (i.comments.length) out.push("COMMENTS", ...i.comments.flatMap((c) => [c.body, `(${c.author}, ${longDate(c.at.slice(0, 10))})`, ""]));
@@ -127,7 +140,7 @@ function searchText(i: SearchEmailInput): string {
   out.push("WHAT WAS SEARCHED", ...s.settings.map((x) => `${x.label}: ${x.value}`), "", "RESULTS", ...s.figures.map((x) => `${x.label}: ${x.value}`), "");
   for (const [n, t] of s.tables.entries()) {
     const cols = t.columns.flatMap((c, j) => (c.email ? [{ ...c, j }] : []));
-    out.push(`${t.title.toUpperCase()} (${shown(t, n)})`);
+    out.push(`${t.title.toUpperCase()} (${shown(t, n, rowsIn)})`);
     for (const r of t.rows.slice(0, rowsIn(n))) {
       const [first, ...rest] = cols.map((c) => ({ label: c.label, t: cut(cellText(r[c.j])) }));
       out.push(`- ${[first.t, ...rest.filter((x) => x.t && x.t !== "0").map((x) => `${x.label}: ${x.t}`)].join("; ")}`);
