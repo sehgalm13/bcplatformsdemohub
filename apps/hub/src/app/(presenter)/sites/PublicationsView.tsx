@@ -65,9 +65,10 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
   if (choice && p.complete) rows.sort((a, b) => chosen(b) - chosen(a) || b.confirmed.length - a.confirmed.length);
   // The numbers of a row beside all its papers: the type chosen, and the two broad kinds.
   const columns: { which: PaperChoice | "trials"; label: string; n: (r: OrgShown) => number }[] = [
-    ...(choice && choice !== "observational" ? [{ which: choice, label: PAPER_CHOICES[choice], n: chosen }] : []),
-    { which: "trials", label: "Clinical trials", n: (r) => count(r, isTrial) },
+    ...(choice && choice !== "observational" && choice !== "unclear" ? [{ which: choice, label: PAPER_CHOICES[choice], n: chosen }] : []),
+    { which: "trials", label: "Interventional", n: (r) => count(r, isTrial) },
     { which: "observational", label: "Observational", n: (r) => count(r, (x) => isChoice(x, "observational")) },
+    { which: "unclear", label: "Design not stated", n: (r) => count(r, (x) => isChoice(x, "unclear")) },
   ];
   const open = all.filter((r) => !r.confirmed.length);
   const trials = trialsOfPapers(studies, p.papers);
@@ -499,7 +500,7 @@ function About({ p, filtered }: { p: Publications; filtered: boolean }) {
       </p>
       <p className="small">
         <strong>Study type:</strong> PubMed&apos;s own filing first, then the title, then what the abstract says about its own design; a trial phase in the title goes before PubMed&apos;s filing. A paper can have several types, such as a randomised phase 3 trial; every
-        real-world study is also counted as observational. Where none is stated, the paper says &quot;Design not given&quot;. Later analyses of a trial carry that trial&apos;s type.
+        real-world study is also counted as observational. Where none is stated, the paper says &quot;Design not stated&quot;. Randomised trials, phases 1 to 4 and other interventional studies together are &quot;Interventional&quot;. Later analyses of a trial carry that trial&apos;s type.
       </p>
       <p className="small">
         <strong>Organisations:</strong> OpenAlex ties each paper&apos;s authors to organisations. One counts here only when the author&apos;s own address names it; the address text is used for this check and not kept. Author

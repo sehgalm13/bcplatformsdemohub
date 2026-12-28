@@ -791,7 +791,7 @@ async function Results({
           </h2>
           <InfoTip
             title="Trials on the left, papers on the right"
-            text="A registry lists the hospital as a trial site, or someone there co-wrote a paper. A paper does not show that patients were recruited there, so the two are never added up. Each side has its own scale."
+            text="A registry lists the hospital as a trial site, or someone there co-wrote a paper. A paper does not show that patients were recruited there, so the two are never added up. Each side has its own scale. Interventional: the researchers assigned a treatment and tested it (a clinical trial). Observational: they followed patients or read their records. Real-world papers are a separate count from OpenAlex, of the last five years only; do not add them to the bar."
           />
           {/* Part of the filter form above, so another order never drops a filter that was filled in but not yet applied. */}
           <label className="bt-sort">
@@ -849,7 +849,8 @@ async function Results({
                     Institution
                   </th>
                   <th scope="col">
-                    <span className="bt-key bt-key-trial">Papers on clinical trials</span> <span className="bt-key bt-key-other">other study papers</span>
+                    <span className="bt-papers-h">Papers</span>
+                    <span className="bt-key bt-key-trial">interventional</span> <span className="bt-key bt-key-obs">observational</span> <span className="bt-key bt-key-unclear">design not stated</span>
                   </th>
                 </tr>
               </thead>
@@ -1138,7 +1139,7 @@ async function PapersSide({ read, site, query }: { read: Promise<SiteCounts>; si
         {c.by ? <span title="No paper of this search has an author whose address names this institution">none found</span> : "–"}
       </div>
     );
-  const list = (which: "confirmed" | "trials" | "observational", n: number, what: string) => (
+  const list = (which: "confirmed" | "trials" | "observational" | "unclear", n: number, what: string) => (
     <StudyCount n={n} noun="paper" heading={`${site.name}: ${nf(n)} ${what}`} src={`/sites/publications?${query}&org=${encodeURIComponent(x.ror)}&which=${which}`} testId={`bt-papers-${which}`} />
   );
   return (
@@ -1146,18 +1147,23 @@ async function PapersSide({ read, site, query }: { read: Promise<SiteCounts>; si
       <div className="bt-main" data-testid="bt-papers">
         <span className="bt-bar" style={{ width: `${(x.n / c.top) * 82}%` }}>
           <b style={{ flex: x.trials }} />
-          <i style={{ flex: x.n - x.trials }} />
+          <i style={{ flex: x.observational }} />
+          <u style={{ flex: x.unclear }} />
         </span>
         <span className="bt-n">{list("confirmed", x.n, x.n === 1 ? "paper" : "papers")}</span>
       </div>
       <dl className="bt-sub">
         <div>
-          <dt>On clinical trials</dt>
-          <dd>{list("trials", x.trials, "on clinical trials")}</dd>
+          <dt>Interventional</dt>
+          <dd>{list("trials", x.trials, "interventional")}</dd>
         </div>
         <div>
           <dt>Observational</dt>
           <dd>{list("observational", x.observational, "observational")}</dd>
+        </div>
+        <div>
+          <dt>Design not stated</dt>
+          <dd>{list("unclear", x.unclear, "with no stated design")}</dd>
         </div>
       </dl>
     </>

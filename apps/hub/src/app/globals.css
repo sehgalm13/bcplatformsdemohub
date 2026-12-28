@@ -3398,7 +3398,9 @@ dl.sx-facts { display: grid; grid-template-columns: 1fr auto; gap: 5px 16px; mar
 .bt-key::before { content: ""; width: 13px; height: 13px; background: var(--sx-rest); }
 .bt-key-rec::before { background: var(--bc-color-brand); }
 .bt-key-trial::before { background: var(--sx-ind); }
-.bt-key-other::before { background: var(--sx-ind-rest); }
+.bt-key-obs::before { background: var(--sx-ind-rest); }
+.bt-key-unclear::before, .bt-right .bt-bar u { background: repeating-linear-gradient(135deg, var(--sx-ind-rest) 0 2px, var(--bc-color-paper) 2px 5px); box-shadow: inset 0 0 0 1px var(--sx-ind-rest); }
+.bt-papers-h { margin-right: 14px; }
 .bt-main { display: flex; align-items: center; gap: 12px; min-height: 24px; }
 .bt-left .bt-main { justify-content: flex-end; }
 .bt-bar { flex: none; display: flex; height: 22px; min-width: 3px; }

@@ -63,6 +63,9 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   // On the right, the papers whose author address names it; the wider OpenAlex count stands beside them.
   await expect(uni.getByTestId("bt-papers-confirmed")).toHaveText("3");
   await expect(uni.getByTestId("bt-papers")).toBeVisible();
+  // Interventional, observational and design not stated add up to them; empty ones show 0.
+  await expect(uni.locator(".bt-right .bt-sub").first()).toContainText(/Interventional\s*0\s*Observational\s*3\s*Design not stated\s*0/);
+  await expect(page.getByTestId("si-table").locator("thead")).toContainText(/Papers\s*interventional\s*observational\s*design not stated/);
   await expect(uni.getByTestId("si-ror")).toContainText("University Hospital Beispielstadt (fictional)");
   await expect(uni.getByTestId("si-ror")).toContainText("part of Beispielstadt University (fictional)");
   // Wikidata facts through the ROR id: meaningful types only, beds with their year.
@@ -1493,8 +1496,8 @@ test("the table ordered by papers co-written; its CSV has the same numbers", asy
   await expect(rows.first()).toContainText("Beispielstadt");
   await expect(rows.nth(1)).toContainText("Exemple");
   const csv = await (await page.request.get(`${SEARCH.replace("/sites", "/sites/export")}&sort=cowrote`)).text();
-  expect(csv).toContain("Papers co-written,of them on clinical trials,of them observational");
-  expect(csv).toMatch(/\nUniversitaetsklinikum Beispielstadt,.*,2024-09[^,]*,3,0,3,12,/);
+  expect(csv).toContain("Papers co-written,of them interventional,of them observational,of them design not stated");
+  expect(csv).toMatch(/\nUniversitaetsklinikum Beispielstadt,.*,2024-09[^,]*,3,0,3,0,12,/);
 });
 
 test("Publications: papers that name the condition, the hospitals behind them, kept apart from trial sites", async ({ page }) => {
@@ -1506,7 +1509,7 @@ test("Publications: papers that name the condition, the hospitals behind them, k
   await expect(page.getByTestId("pub-total")).toHaveText("5");
   // The other two databases add what PubMed does not have; one patient's story, a paper PubMed has and a preprint since published are left out.
   await expect(page.getByTestId("pub-databases")).toHaveText("PubMed 3 · PubMed Central 1 more · Europe PMC 1 more");
-  await expect(page.getByTestId("pub-types").getByRole("link")).toHaveText(["All studies", "Randomised trials (1)", "Phase 1 (1)", "Phase 2 (1)", "Phase 3 (0)", "Phase 4 (0)", "Other clinical trials (0)", "Observational (3)", "Real-world (1)", "Design not given (0)", "With a registered study (1)"]);
+  await expect(page.getByTestId("pub-types").getByRole("link")).toHaveText(["All studies", "Randomised trials (1)", "Phase 1 (1)", "Phase 2 (1)", "Phase 3 (0)", "Phase 4 (0)", "Other interventional (0)", "Observational (3)", "Real-world (1)", "Design not stated (0)", "With a registered study (1)"]);
   await expect(page.getByTestId("pub-orgs-total")).toHaveText("3");
   await expect(page.getByTestId("pub-also")).toHaveText("1");
   await page.getByTestId("pub-orgs").locator(".chart-head .si-i").first().click();
@@ -1588,7 +1591,7 @@ test("Publications: papers that name the condition, the hospitals behind them, k
 
   const csv = await (await page.request.get("/sites/export?condition=lung+cancer&countries=Germany&view=publications")).text();
   expect(csv).toContain("does not show that patients were recruited there");
-  expect(csv).toMatch(/University Hospital Beispielstadt,.*,3,0,3,1,3,/);
+  expect(csv).toMatch(/University Hospital Beispielstadt,.*,3,0,3,0,1,3,/);
   expect(csv).toContain("PMC90000001,PubMed Central,Observational,Conference abstract,");
   expect(csv).toContain("PPR90000001,Europe PMC,Phase 1,");
   expect(csv).not.toContain("Neverwritten");

@@ -1104,7 +1104,7 @@ export function sitesCsv(
     partnersOf?: (s: Site) => string;
     partnersNote?: string;
     /** The papers an institution co-wrote (null: none found); left out when they could not be read. */
-    papersOf?: (s: Site) => { n: number; trials: number; observational: number } | null;
+    papersOf?: (s: Site) => { n: number; trials: number; observational: number; unclear: number } | null;
     papersNote?: string;
   },
 ): string {
@@ -1117,7 +1117,7 @@ export function sitesCsv(
     ],
     ...(meta.partnersNote ? [[`# ${meta.partnersNote}`]] : []),
     ...(meta.papersNote ? [[`# ${meta.papersNote}`]] : []),
-    ["Institution", "Other spellings", "City", "Country", ...(meta.partnersOf ? ["BC partner lists (internal)"] : []), "ROR ID", "ROR name", "Type (Wikidata)", "Beds (Wikidata)", "Beds year", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersOf ? ["Papers co-written", "of them on clinical trials", "of them observational"] : []), ...(meta.papersLabel ? [meta.papersLabel] : []), ...(meta.topicsOf ? ["Topics (from study titles)"] : []), "Top sponsors", "NCT numbers", "EU CT numbers", "ISRCTN numbers", "DRKS numbers"],
+    ["Institution", "Other spellings", "City", "Country", ...(meta.partnersOf ? ["BC partner lists (internal)"] : []), "ROR ID", "ROR name", "Type (Wikidata)", "Beds (Wikidata)", "Beds year", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersOf ? ["Papers co-written", "of them interventional", "of them observational", "of them design not stated"] : []), ...(meta.papersLabel ? [meta.papersLabel] : []), ...(meta.topicsOf ? ["Topics (from study titles)"] : []), "Top sponsors", "NCT numbers", "EU CT numbers", "ISRCTN numbers", "DRKS numbers"],
     ...sites.map((s) => [
       s.name,
       s.variants.join("; "),
@@ -1135,7 +1135,7 @@ export function sitesCsv(
       s.interventional,
       s.recruitingHere,
       s.latestStart,
-      ...(meta.papersOf ? ((x) => [x?.n ?? 0, x?.trials ?? 0, x?.observational ?? 0])(meta.papersOf(s)) : []),
+      ...(meta.papersOf ? ((x) => [x?.n ?? 0, x?.trials ?? 0, x?.observational ?? 0, x?.unclear ?? 0])(meta.papersOf(s)) : []),
       ...(meta.papersLabel ? [s.papers ?? ""] : []),
       ...(meta.topicsOf ? [meta.topicsOf(s)] : []),
       s.sponsors.slice(0, 3).map((x) => `${x.name} (${x.n})`).join("; "),

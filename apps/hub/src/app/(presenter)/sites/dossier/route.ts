@@ -18,7 +18,7 @@ export interface Dossier {
 /** The papers part, asked apart: the publication databases can still be read when the trials are there. */
 export interface DossierPapers {
   /** null: no organisation of the papers was found to be this institution. */
-  papers: { ror: string; n: number; trials: number; observational: number; open: number; latest: StudyListItem[] } | null;
+  papers: { ror: string; n: number; trials: number; observational: number; unclear: number; open: number; latest: StudyListItem[] } | null;
   /** Not every paper found was read: the numbers are too low. */
   partial: boolean;
   failed?: string;

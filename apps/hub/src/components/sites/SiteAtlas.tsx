@@ -316,7 +316,7 @@ function Details({
   );
   const p = papers && !("error" in papers) ? papers : null;
   const mine = p?.papers;
-  const paperCount = (n: number, which: "confirmed" | "trials" | "observational", what: string) => (
+  const paperCount = (n: number, which: "confirmed" | "trials" | "observational" | "unclear", what: string) => (
     <StudyCount n={n} noun="paper" heading={`${x.name}: ${nf(n)} ${what}`} src={`/sites/publications?${query}&org=${encodeURIComponent(mine!.ror)}&which=${which}`} testId={`sx-papers-${which}`} />
   );
   const facts = [x.types.slice(0, 2).join(", "), x.beds].filter(Boolean).join(", ");
@@ -448,10 +448,12 @@ function Details({
         <dd>{count(x.recent, "recent")}</dd>
         {mine && (
           <>
-            <dt>Papers on clinical trials</dt>
-            <dd>{paperCount(mine.trials, "trials", "on clinical trials")}</dd>
+            <dt>Interventional papers</dt>
+            <dd>{paperCount(mine.trials, "trials", "interventional")}</dd>
             <dt>Observational papers</dt>
             <dd>{paperCount(mine.observational, "observational", "observational")}</dd>
+            <dt>Papers, design not stated</dt>
+            <dd>{paperCount(mine.unclear, "unclear", "with no stated design")}</dd>
           </>
         )}
         <dt>Real-world papers</dt>

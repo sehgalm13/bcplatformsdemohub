@@ -161,7 +161,7 @@ test("organisation rows: only the chosen countries; ranked only when every paper
   const csv = publicationsCsv({ query: "q", sources: ["PubMed"], read: "Read: 2026-12-24", partial: "" }, [paper({ title: "=1+1", types: ["randomised", "phase3"] }), paper({ id: "2", types: ["observational", "realworld"] })], new Map([["1", [{ label: "NCT90000001", bySponsor: true }]]]), shown);
   assert.match(csv, /no match found/);
   // Two confirmed papers: a trial and an observational study.
-  assert.match(csv, /Beispielstadt University Hospital,.*,2,1,1,1,/);
+  assert.match(csv, /Beispielstadt University Hospital,.*,2,1,1,0,1,/);
   assert.match(csv, /\n2,PubMed,Observational; Real-world,/);
   assert.match(csv, /NCT90000001 \(entered by the sponsor\)/);
   assert.ok(!/(^|,)"?=1\+1/m.test(csv));
@@ -184,7 +184,7 @@ test("papers per trial site: only confirmed ones, by the organisation the site w
   const org = (o: Partial<OrgShown>): OrgShown => ({ ror: "r1", name: "Example", city: "", cc: "DE", kind: "hospital", nameKeys: [], ids: ["1", "2", "3"], confirmed: ["1", "2"], site: { keys: ["a", "b"], name: "Example", studies: 2 }, ...o });
   const papers = [paper({ id: "1", types: ["phase3"] }), paper({ id: "2", types: ["observational"] }), paper({ id: "3", types: ["phase1"] })];
   const by = papersBySite([org({}), org({ ror: "r2", site: null }), org({ ror: "r3", confirmed: [], site: { keys: ["c"], name: "C", studies: 1 } })], papers);
-  assert.deepEqual([...by], [["a", { ror: "r1", n: 2, trials: 1, observational: 1, open: 1 }], ["b", { ror: "r1", n: 2, trials: 1, observational: 1, open: 1 }]]);
+  assert.deepEqual([...by], [["a", { ror: "r1", n: 2, trials: 1, observational: 1, unclear: 0, open: 1 }], ["b", { ror: "r1", n: 2, trials: 1, observational: 1, unclear: 0, open: 1 }]]);
 });
 
 test("a paper without a number shows the one of its registered study, only when it belongs to exactly one", () => {
@@ -195,4 +195,9 @@ test("a paper without a number shows the one of its registered study, only when 
   assert.equal(studyPeopleOf(paper({ id: "1" }), [own, { label: "NCT90000002" }]), undefined);
   assert.equal(studyPeopleOf(paper({ id: "1" }), [{ ...own, bySponsor: true }]), undefined);
   assert.equal(studyPeopleOf(paper({ id: "1" }), []), undefined);
+});
+
+test("interventional, observational and design not stated cover every paper once", () => {
+  const all = [["phase3", "randomised"], ["trial"], ["observational"], ["observational", "realworld"], ["unclear"]] as Paper["types"][];
+  for (const types of all) assert.equal([isTrial(paper({ types })), isChoice(paper({ types }), "observational"), isChoice(paper({ types }), "unclear")].filter(Boolean).length, 1);
 });

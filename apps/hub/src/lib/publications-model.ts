@@ -16,7 +16,7 @@ export const PAPERS_READ = 5000;
 /**
  * What kind of study a paper reports, by PubMed's own filing (a phase: the title's first), then the title, then plain
  * statements of the abstract.
- * A paper can have several (a randomised phase 3 trial). Clinical trials and observational studies never overlap; every
+ * A paper can have several (a randomised phase 3 trial). Interventional (`isTrial`), observational and "not stated" never overlap and cover every paper; every
  * real-world study is also an observational one. Nothing is guessed: without a design the paper says so.
  */
 export const PAPER_TYPES = {
@@ -25,10 +25,10 @@ export const PAPER_TYPES = {
   phase2: "Phase 2",
   phase3: "Phase 3",
   phase4: "Phase 4",
-  trial: "Other clinical trials",
+  trial: "Other interventional",
   observational: "Observational",
   realworld: "Real-world",
-  unclear: "Design not given",
+  unclear: "Design not stated",
 } as const;
 export type PaperType = keyof typeof PAPER_TYPES;
 /** The choices above the tables: a study type, or the papers that carry a registry number (registries list trials and observational studies). */
@@ -599,10 +599,11 @@ export function withTrialSites(rows: OrgRow[], sites: SiteLike[]): OrgShown[] {
 /** The papers an institution of the registry search co-wrote: only those whose author address names it. */
 export interface SitePapers {
   ror: string;
-  /** Papers with an author's own address naming it; of them clinical trials and observational studies. */
+  /** Papers with an author's own address naming it: interventional, observational and design not stated add up to it. */
   n: number;
   trials: number;
   observational: number;
+  unclear: number;
   /** Linked to it by OpenAlex only: not confirmed, never counted in. */
   open: number;
 }
@@ -613,7 +614,7 @@ export function papersBySite(rows: OrgShown[], papers: Paper[]): Map<string, Sit
   for (const r of rows) {
     if (!r.site || !r.confirmed.length) continue;
     const mine = r.confirmed.flatMap((x) => by.get(x) ?? []);
-    const x: SitePapers = { ror: r.ror, n: mine.length, trials: mine.filter(isTrial).length, observational: mine.filter((p) => isChoice(p, "observational")).length, open: unconfirmed(r).length };
+    const x: SitePapers = { ror: r.ror, n: mine.length, trials: mine.filter(isTrial).length, observational: mine.filter((p) => isChoice(p, "observational")).length, unclear: mine.filter((p) => isChoice(p, "unclear")).length, open: unconfirmed(r).length };
     for (const k of r.site.keys) if ((out.get(k)?.n ?? 0) < x.n) out.set(k, x);
   }
   return out;
@@ -629,10 +630,10 @@ export function publicationsCsv(meta: { query: string; sources: string[]; read: 
     [`# ${meta.read}. ${meta.query}`],
     ...(meta.partial ? [[`# ${meta.partial}`]] : []),
     ["# Authors' organisations: someone there co-wrote the paper; it does not show that patients were recruited there."],
-    ["Organisation", "Part of", "City", "Country", "Papers whose author address names it", "of them clinical trials", "of them observational", "Papers per OpenAlex only (not confirmed)", "Studies as a trial site in this search", ...(partners ? ["BC partner lists (internal)"] : []), "ROR", "PubMed numbers (confirmed)", "PubMed numbers (not confirmed)"],
+    ["Organisation", "Part of", "City", "Country", "Papers whose author address names it", "of them interventional", "of them observational", "of them design not stated", "Papers per OpenAlex only (not confirmed)", "Studies as a trial site in this search", ...(partners ? ["BC partner lists (internal)"] : []), "ROR", "PubMed numbers (confirmed)", "PubMed numbers (not confirmed)"],
     ...rows.map((r) => {
       const open = unconfirmed(r);
-      return [r.name, r.parent ?? "", r.city, countryName(r.cc), r.confirmed.length, count(r, isTrial), count(r, (p) => isChoice(p, "observational")), open.length, r.site?.studies ?? (r.parentSite ? `part of a trial site: ${r.parentSite.name} (${r.parentSite.studies})` : "no match found"), ...(partners ? [r.partners ?? ""] : []), r.ror, r.confirmed.join(" "), open.join(" ")];
+      return [r.name, r.parent ?? "", r.city, countryName(r.cc), r.confirmed.length, count(r, isTrial), count(r, (p) => isChoice(p, "observational")), count(r, (p) => isChoice(p, "unclear")), open.length, r.site?.studies ?? (r.parentSite ? `part of a trial site: ${r.parentSite.name} (${r.parentSite.studies})` : "no match found"), ...(partners ? [r.partners ?? ""] : []), r.ror, r.confirmed.join(" "), open.join(" ")];
     }),
     ["# Papers"],
     ["Paper", "Found in", "Study type", "Kind", "Title", "Journal", "Year", "Participants", "Participants: the paper's own words", "Participants read by", "Participants of its registered study, where the paper gives none", "Registered studies", "Link", "Free full article"],
