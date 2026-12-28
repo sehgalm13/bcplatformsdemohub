@@ -9,13 +9,25 @@ export interface PeopleCount {
   counts: number[];
   /** The words of the abstract the numbers stand in. */
   said: string;
+  /** What each number counts, when it is not people (Claude's reading only). */
+  units?: CountUnit[];
+  /** The numbers are targets: a design or protocol paper (Claude's reading only). */
+  planned?: true;
 }
+export type CountUnit = "people" | "pregnancies" | "samples" | "families";
 
 const UNITS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
 const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
 const WORD = `(?:${[...Object.keys(TENS), ...Object.keys(UNITS)].join("|")}|hundred|thousand)`;
 /** "304", "1,234", "1 234", "forty-two", "three hundred and two"; never a decimal, a percentage or a part of a code. */
 const NUM = `(?:(?<![\\w.,/–-])\\d{1,3}(?:[,  ]\\d{3})+(?![\\w%]|[.,]\\d)|(?<![\\w.,/–-])\\d+(?![\\w%]|[.,]\\d)|(?<![\\d.] |[\\p{L}\\d][-–])\\b${WORD}(?:(?:[- ]| and )${WORD})*\\b)`;
+
+/** Every whole number a text holds, in figures or words. */
+export function numbersIn(text: string): number[] {
+  const figures = [...text.matchAll(/\d{1,3}(?:[,.·'\s]\d{3})+(?!\d)|\d+/gu)].flatMap((m) => [Number(m[0].replace(/\D/g, "")), ...(m[0].match(/\d+/g) ?? []).map(Number)]);
+  const words = [...text.matchAll(new RegExp(`(?<![\\p{L}])${WORD}(?:(?:[-\\s]+(?:and\\s+)?)${WORD})*(?![\\p{L}])`, "giu"))].flatMap((m) => [numberOf(m[0]), ...m[0].split(/\s+(?:and\s+)?/).map(numberOf)]);
+  return [...figures, ...words.filter((n): n is number => n !== null)];
+}
 
 /** The value of a number in figures or words; null when it is none. */
 export function numberOf(text: string): number | null {

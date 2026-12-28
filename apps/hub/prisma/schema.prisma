@@ -335,6 +335,24 @@ model RegistrySnapshot {
   data      Bytes
 }
 
+/// Site Intelligence: how many participants a paper studied, as Claude read it from the public title and
+/// abstract (never kept). Read once per paper and version of the instructions; no counts: the paper gives none.
+model PaperReading {
+  /// PubMed number, "PMC…" or "PPR…"
+  id      String   @id
+  counts  Int[]
+  /// Per count, when it is not people: pregnancies, samples, families
+  units   String[]
+  planned Boolean  @default(false)
+  /// The paper's own words the numbers stand in
+  said    String   @default("")
+  version String
+  model   String
+  readAt  DateTime @default(now())
+
+  @@index([readAt])
+}
+
 
 // ---------------------------------------------------------------------------------------------------
 // Feasibility workflow (/feasibility): real customer protocols and, in Version 2, real aggregate counts

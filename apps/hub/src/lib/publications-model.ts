@@ -223,6 +223,8 @@ export interface Paper {
   kind?: PaperKind;
   /** The people it studied, as its title or abstract says; missing when they do not say it clearly. */
   people?: PeopleCount;
+  /** Claude read it: without `people`, the title and abstract give no number. */
+  read?: true;
   /** It names only the opposite of the disease searched: left out. */
   other?: boolean;
 }
@@ -482,7 +484,20 @@ export function countryName(cc: string): string {
 // ---------- trials and papers ----------
 
 /** "520", "328 and 150". */
-export const paperPeople = (p: PeopleCount, one: (n: number) => string = String) => p.counts.map(one).reduce((a, x, i, all) => (i === 0 ? x : `${a}${i === all.length - 1 ? " and " : ", "}${x}`), "");
+export function paperPeople(p: PeopleCount, one: (n: number) => string = String): string {
+  const unit = (i: number) => p.units?.[i] ?? "people";
+  const same = p.counts.every((_, i) => unit(i) === unit(0));
+  // One unit for all is said once, at the end; people need no word.
+  const parts = p.counts.map((n, i) => `${one(n)}${!same || (i === p.counts.length - 1 && unit(i) !== "people") ? ` ${unit(i)}` : ""}`);
+  return parts.reduce((a, x, i) => (i === 0 ? x : `${a}${i === parts.length - 1 ? " and " : ", "}${x}`), "") + (p.planned ? " planned" : "");
+}
+
+/** A paper with Claude's reading of its participants in place of the fixed rules' number; unread papers stay as they are. */
+export function withRead(p: Paper, read: { people: PeopleCount | null } | undefined): Paper {
+  if (!read) return p;
+  const { people: _, ...rest } = p;
+  return { ...rest, read: true, ...(read.people ? { people: read.people } : {}) };
+}
 
 export interface PaperTrial {
   label: string;
@@ -620,8 +635,8 @@ export function publicationsCsv(meta: { query: string; sources: string[]; read: 
       return [r.name, r.parent ?? "", r.city, countryName(r.cc), r.confirmed.length, count(r, isTrial), count(r, (p) => isChoice(p, "observational")), open.length, r.site?.studies ?? (r.parentSite ? `part of a trial site: ${r.parentSite.name} (${r.parentSite.studies})` : "no match found"), ...(partners ? [r.partners ?? ""] : []), r.ror, r.confirmed.join(" "), open.join(" ")];
     }),
     ["# Papers"],
-    ["Paper", "Found in", "Study type", "Kind", "Title", "Journal", "Year", "Participants", "Participants: the paper's own words", "Participants of its registered study, where the paper gives none", "Registered studies", "Link", "Free full article"],
-    ...papers.map((p) => [p.id, DATABASES[databaseOf(p.id)], p.types.map((t) => PAPER_TYPES[t]).join("; "), p.kind ? PAPER_KIND[p.kind] : "", p.title, p.journal, p.year, p.people ? paperPeople(p.people) : "not stated clearly", p.people?.said ?? "", ((t) => (t ? `${t.people!.n} ${peopleKind(t.people!)} (${t.label})` : ""))(studyPeopleOf(p, trials.get(p.id) ?? [])), (trials.get(p.id) ?? []).map((t) => t.label + (t.bySponsor ? " (entered by the sponsor)" : "")).join(" ") || "none recorded", paperUrl(p.id), p.pmc || p.id.startsWith("PMC") ? paperUrl(p.pmc ?? p.id) : ""]),
+    ["Paper", "Found in", "Study type", "Kind", "Title", "Journal", "Year", "Participants", "Participants: the paper's own words", "Participants read by", "Participants of its registered study, where the paper gives none", "Registered studies", "Link", "Free full article"],
+    ...papers.map((p) => [p.id, DATABASES[databaseOf(p.id)], p.types.map((t) => PAPER_TYPES[t]).join("; "), p.kind ? PAPER_KIND[p.kind] : "", p.title, p.journal, p.year, p.people ? paperPeople(p.people) : p.read ? "none in the abstract" : "not found", p.people?.said ?? "", p.read ? "Claude (AI)" : "fixed rules", ((t) => (t ? `${t.people!.n} ${peopleKind(t.people!)} (${t.label})` : ""))(studyPeopleOf(p, trials.get(p.id) ?? [])), (trials.get(p.id) ?? []).map((t) => t.label + (t.bySponsor ? " (entered by the sponsor)" : "")).join(" ") || "none recorded", paperUrl(p.id), p.pmc || p.id.startsWith("PMC") ? paperUrl(p.pmc ?? p.id) : ""]),
   ];
   return lines.map((row) => (row.length === 1 ? String(row[0]) : row.map(csvCell).join(","))).join("\n") + "\n";
 }

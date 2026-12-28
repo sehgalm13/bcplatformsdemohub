@@ -509,5 +509,31 @@
       ]
     },
     "note": "The protocol does not name the data sources."
-  }
+  },
+  "participants": [
+    {
+      "id": "97000004",
+      "text": "Fictional randomised phase 2 trial of lung cancer care. We followed 212 W&Gs and 38 pregnancies.",
+      "groups": [
+        {
+          "n": 212,
+          "unit": "people",
+          "planned": false,
+          "quote": "We followed 212 W&Gs"
+        }
+      ]
+    },
+    {
+      "id": "97000002",
+      "text": "Fictional cohort.",
+      "groups": [
+        {
+          "n": 999,
+          "unit": "people",
+          "planned": false,
+          "quote": "999 invented patients were included"
+        }
+      ]
+    }
+  ]
 }

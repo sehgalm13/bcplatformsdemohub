@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { PartnerBadges } from "@/components/partners/PartnerBadges";
 import { MoreRows } from "@/components/sites/MoreRows";
 import { Info, InfoTip } from "@/components/sites/Info";
@@ -6,10 +7,11 @@ import { NoResults } from "@/components/sites/SourceNote";
 import { StudyCount } from "@/components/sites/StudyCount";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { siteMarks, onLists, type PartnerIndex } from "@/lib/partner-match-model";
-import { paperPeople, studyPeopleOf, chosenNames, countryName, DATABASES, PAPER_KIND, isChoice, isTrial, PAPER_CHOICES, PAPER_TYPES, PAPERS_READ, paperUrl, PUBLICATION_YEARS, trialsOfPapers, trialUrl, unconfirmed, withTrialSites, type OrgShown, type TrialSite, type Paper, type PaperChoice, type PaperTrial } from "@/lib/publications-model";
+import { paperPeople, studyPeopleOf, chosenNames, countryName, DATABASES, PAPER_KIND, isChoice, isTrial, PAPER_CHOICES, PAPER_TYPES, PAPERS_READ, paperUrl, PUBLICATION_YEARS, trialsOfPapers, trialUrl, withRead, unconfirmed, withTrialSites, type OrgShown, type TrialSite, type Paper, type PaperChoice, type PaperTrial } from "@/lib/publications-model";
 import { PUBMED_LINK_MAX } from "@/lib/pubmed-model";
 import { MORE_READ } from "@/lib/more-papers-model";
 import { publicationSources, PublicationsError, runPublications, type Publications } from "@/lib/publications";
+import { readPapers, type PaperReads } from "@/lib/paper-reading";
 import type { RegStudy, Site, SiteQuery } from "@/lib/site-intel-model";
 
 type Params = Record<string, string | string[] | undefined>;
@@ -367,8 +369,29 @@ function NamesForm({ p, sp }: { p: Publications; sp: Params }) {
   );
 }
 
+/** One paper's participants: as Claude read them, else as the fixed rules did, else its registered study's number. */
+async function People({ reads, x, trials }: { reads: Promise<PaperReads>; x: Paper; trials: PaperTrial[] }) {
+  const p = withRead(x, (await reads).get(x.id));
+  if (p.people)
+    return (
+      <>
+        {paperPeople(p.people, nf)} <InfoTip title={p.read ? "In the paper's own words, found by Claude (AI)" : "In the paper's own words, found by fixed rules (not yet read by Claude)"} text={p.people.said} />
+      </>
+    );
+  const study = studyPeopleOf(p, trials);
+  if (study)
+    return (
+      <span className="small muted">
+        Its study: {nf(study.people!.n)} {study.people!.as}
+      </span>
+    );
+  return <span className="muted">–</span>;
+}
+
 /** The papers: those about a trial this search found come first, then PubMed's most relevant. */
 function PaperTable({ papers, trials }: { papers: Paper[]; trials: Map<string, PaperTrial[]> }) {
+  // Not waited for: the table shows at once, the numbers follow.
+  const reads = readPapers(papers.slice(0, PAPERS_TOP).map((x) => x.id));
   return (
     <MoreRows total={Math.min(papers.length, PAPERS_TOP)} shown={PAPERS_SHOWN} what="papers">
       <div className="table-scroll">
@@ -380,7 +403,7 @@ function PaperTable({ papers, trials }: { papers: Paper[]; trials: Map<string, P
               <th scope="col">Year</th>
               <th scope="col">
                 Participants{" "}
-                <InfoTip text="The people the paper studied, as its title or abstract says; the i beside a number shows the words. Two numbers are two groups the abstract counts apart; they are not added up. Healthy controls are left out where they are named apart. “Its study”: the paper gives no number, so the one its registered study has in the registry is shown. A dash: the abstract gives no number, or not clearly; many laboratory papers and descriptions of planned trials give none. Read by fixed rules: in a check by hand of 271 numbers about 1 in 17 was wrong, mostly a part of the study instead of all of it, so read the words before you rely on one." />
+                <InfoTip text="The people the paper studied, read by Claude (AI) from its title and abstract. A number is shown only when it stands there word for word: the i beside it shows the words. Several numbers are groups the paper counts apart, never added up; healthy controls are left out. Where a paper counts only pregnancies, samples or families, the word says so. “Its study”: the paper gives no number, so the one its registered study has in the registry is shown. A dash: the title and abstract give no number of participants; the full article may. AI can be wrong, so read the words before you rely on a number." />
               </th>
               <th scope="col">
                 Study type <InfoTip text="From PubMed's own filing where it has the paper, else the title or a plain statement in the abstract. A paper can have several." />
@@ -393,7 +416,6 @@ function PaperTable({ papers, trials }: { papers: Paper[]; trials: Map<string, P
           <tbody>
             {papers.slice(0, PAPERS_TOP).map((x, i) => {
               const t = trials.get(x.id) ?? [];
-              const study = studyPeopleOf(x, t);
               return (
                 <tr key={x.id} className={i >= PAPERS_SHOWN ? "si-extra" : undefined} data-testid="pub-paper-row">
                   <td>
@@ -414,17 +436,9 @@ function PaperTable({ papers, trials }: { papers: Paper[]; trials: Map<string, P
                   <td className="small">{x.journal}</td>
                   <td>{x.year}</td>
                   <td className="si-nowrap" data-testid="pub-people">
-                    {x.people ? (
-                      <>
-                        {paperPeople(x.people, nf)} <InfoTip title="In the paper's own words" text={x.people.said} />
-                      </>
-                    ) : study ? (
-                      <span className="small muted">
-                        Its study: {nf(study.people!.n)} {study.people!.as}
-                      </span>
-                    ) : (
-                      <span className="muted">–</span>
-                    )}
+                    <Suspense fallback={<span className="small muted">Claude is reading…</span>}>
+                      <People reads={reads} x={x} trials={t} />
+                    </Suspense>
                   </td>
                   <td className="small">{x.types.map((y) => PAPER_TYPES[y]).join(", ")}</td>
                   <td className="small">

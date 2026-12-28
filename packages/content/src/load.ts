@@ -151,15 +151,19 @@ export function loadReadingPrompts(root = findRepoRoot()): { common: { version: 
   return { common: versionedPrompt(root, "reading-prompt.md"), groups };
 }
 
-function versionedPrompt(root: string, file: string): { version: string; text: string } {
-  const raw = readFileSync(contentPath(root, "feasibility", file), "utf8");
+function versionedPrompt(root: string, file: string, area: "feasibility" | "sites" = "feasibility"): { version: string; text: string } {
+  const raw = readFileSync(contentPath(root, area, file), "utf8");
   const m = raw.match(/^<!--\s*version:\s*([\w.-]+)\s*-->\n/);
-  if (!m) throw new Error(`content/feasibility/${file} must start with <!-- version: N -->`);
+  if (!m) throw new Error(`content/${area}/${file} must start with <!-- version: N -->`);
   return { version: m[1], text: raw.slice(m[0].length).trim() };
 }
 /** The instructions Claude suggests ways to settle a blocker with (versioned by its first line). */
 export function loadSuggestPrompt(root = findRepoRoot()): { version: string; text: string } {
   return versionedPrompt(root, "suggest-prompt.md");
+}
+/** The instructions Claude reads the number of participants of a paper with (versioned by its first line; a new version reads every paper again). */
+export function loadParticipantsPrompt(root = findRepoRoot()): { version: string; text: string } {
+  return versionedPrompt(root, "participants-prompt.md", "sites");
 }
 /** The instructions Claude says what AI-suggested codes stand for with (versioned by its first line). */
 export function loadExplainPrompt(root = findRepoRoot()): { version: string; text: string } {

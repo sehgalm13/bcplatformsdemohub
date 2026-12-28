@@ -1573,7 +1573,12 @@ test("Publications: papers that name the condition, the hospitals behind them, k
   const said = (title: string) => papers.filter({ hasText: title }).getByTestId("pub-people");
   await expect(said("first results")).toContainText("1,240");
   await expect(said("in two hospitals")).toContainText("120 and 45");
-  await expect(said("randomised phase 2 trial")).toHaveText("–");
+  // Claude's reading (the fixture's) goes before the fixed rules; an answer whose words are not in the paper is not shown.
+  await expect(said("randomised phase 2 trial")).toContainText("212");
+  await said("randomised phase 2 trial").getByRole("button").click();
+  await expect(page.getByRole("dialog")).toContainText("We followed 212 W&Gs");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("body")).not.toContainText("999 invented patients");
   await said("first results").getByRole("button").click();
   await expect(page.getByRole("dialog")).toContainText("We included 1,240 patients from two hospitals.");
   await page.keyboard.press("Escape");

@@ -1,9 +1,10 @@
+import { storedReads, type PaperReads } from "@/lib/paper-reading";
 import { publishedStudiesCsv } from "@/lib/pmc-model";
 import { runStudiesSearch, studiesSourceLine } from "@/lib/pubmed";
 import { parseStudiesQuery } from "@/lib/pubmed-model";
 import { presenterOrNull } from "@/lib/session";
 import { publicationSources, PublicationsError, runPublications } from "@/lib/publications";
-import { chosenNames, DATABASES, papersBySite, countryName, PAPERS_READ, publicationsCsv, trialsOfPapers, withTrialSites } from "@/lib/publications-model";
+import { chosenNames, DATABASES, papersBySite, countryName, PAPERS_READ, publicationsCsv, trialsOfPapers, withRead, withTrialSites } from "@/lib/publications-model";
 import { MORE_READ } from "@/lib/more-papers-model";
 import { EMA_SOURCE_LINE, searchRwd } from "@/lib/ema-rwd";
 import { parseRwdQuery, rwdCsv, RwdQueryError } from "@/lib/rwd-model";
@@ -89,6 +90,9 @@ export async function GET(req: Request) {
     const csv = papersView
       ? await (async () => {
           const p = await runPublications(q, chosenNames(sp.names));
+          // Participants as Claude read them, where a page has shown the paper before; the file itself asks for nothing.
+          const reads = await storedReads(p.papers.map((x) => x.id)).catch(() => new Map() as PaperReads);
+          const papers = p.papers.map((x) => withRead(x, reads.get(x.id)));
           const idx = await loadPartnerIndex();
           const rows = withTrialSites(p.rows, r.sites).map((x) => ({ ...x, ...(idx ? { partners: siteMarks(idx, { name: x.name, city: x.city, country: countryName(x.cc) }).map((m) => m.text).join("; ") } : {}) }));
           return publicationsCsv(
@@ -98,8 +102,8 @@ export async function GET(req: Request) {
               read: `Read: ${p.readAt.slice(0, 10)}`,
               partial: [p.complete ? "" : `Only ${PAPERS_READ} of ${p.total} papers were read: the organisations are examples, not a ranking or a total`, p.orgsFailed ? `The organisations could not be read: ${p.orgsFailed}` : "", ...p.databases.map((d) => (d.failed ? `${DATABASES[d.id]} could not be read: ${d.failed}` : d.capped ? `${DATABASES[d.id]}: only the ${MORE_READ} most relevant of ${d.capped} records were read` : ""))].filter(Boolean).join(". "),
             },
-            p.papers,
-            trialsOfPapers(f.studies, p.papers),
+            papers,
+            trialsOfPapers(f.studies, papers),
             rows,
           );
         })()
