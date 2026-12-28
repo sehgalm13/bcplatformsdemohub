@@ -5,6 +5,17 @@ test("wrong password is rejected with a generic message", async ({ page }) => {
   await signInAs(page, "e2e-presenter", "definitely-not-the-password");
   await expect(page.getByTestId("login-error")).toBeVisible();
   await expect(page).toHaveURL(/\/login/);
+  // The username stays, only the password is typed again; it can be shown.
+  await expect(page.getByLabel("Username")).toHaveValue("e2e-presenter");
+  const password = page.getByLabel("Password");
+  await expect(password).toHaveValue("");
+  await expect(password).toBeFocused();
+  await password.fill("abc");
+  await expect(password).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: /^Show/ }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: /^Hide/ }).click();
+  await expect(password).toHaveAttribute("type", "password");
 });
 
 test("non-admins cannot open user management", async ({ page }) => {

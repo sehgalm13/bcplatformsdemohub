@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AuthScene } from "@/components/auth/AuthScene";
+import { AuthSubmit } from "@/components/auth/AuthSubmit";
+import { PasswordField } from "@/components/auth/PasswordField";
 import { db } from "@/lib/db";
 import { MIN_PASSWORD_LENGTH, hashPassword, passwordProblem, verifyPassword } from "@/lib/passwords";
 import { requireSignedIn } from "@/lib/session";
@@ -35,35 +38,27 @@ export default async function PasswordPage({ searchParams }: { searchParams: Pro
   const me = await requireSignedIn();
   const { error } = await searchParams;
   return (
-    <main>
-      <div className="card" style={{ maxWidth: 480, margin: "48px auto" }}>
-        <h1>Change password</h1>
-        <p className="muted">
-          Signed in as <strong>{me.username}</strong>.
-          {me.mustChangePassword && " Choose your own password before continuing."}
-        </p>
-        <form action={changePassword} className="stack">
-          <label>
-            Current password
-            <input name="current" type="password" autoComplete="current-password" required />
-          </label>
-          <label>
-            New password (at least {MIN_PASSWORD_LENGTH} characters)
-            <input name="next" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} required />
-          </label>
-          <label>
-            Repeat new password
-            <input name="confirm" type="password" autoComplete="new-password" required />
-          </label>
-          {error && ERRORS[error] && <p className="issue-error">{ERRORS[error]}</p>}
-          <button type="submit">Save password</button>
-        </form>
-        {!me.mustChangePassword && (
-          <p className="small">
-            <Link href="/">Back to the hub</Link>
+    <AuthScene>
+      <h1>Change password</h1>
+      <p className="auth-intro">
+        Signed in as <strong>{me.username}</strong>.{me.mustChangePassword && " Choose your own password before continuing."}
+      </p>
+      <form action={changePassword} className="auth-form">
+        <PasswordField label="Current password" name="current" autoComplete="current-password" required autoFocus />
+        <PasswordField label={`New password (at least ${MIN_PASSWORD_LENGTH} characters)`} name="next" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} required />
+        <PasswordField label="Repeat new password" name="confirm" autoComplete="new-password" required />
+        {error && ERRORS[error] && (
+          <p className="auth-error" role="alert">
+            {ERRORS[error]}
           </p>
         )}
-      </div>
-    </main>
+        <AuthSubmit label="Save password" busy="Saving…" />
+      </form>
+      {!me.mustChangePassword && (
+        <p className="auth-foot">
+          <Link href="/">Back to the hub</Link>
+        </p>
+      )}
+    </AuthScene>
   );
 }
