@@ -22,6 +22,12 @@ import { parseHdrQuery } from "./hdruk-model";
 import { HRI_SOURCE_LINE, searchHri } from "./hri";
 import { parseHriQuery } from "./hri-model";
 import { parseRwdQuery } from "./rwd-model";
+import { hospitalList } from "./hospital-index";
+import { cityPlace, prepareCountry, trimIndex } from "./hospital-match-model";
+import { rorPlaces } from "./ror-places";
+import { countryName } from "./publications-model";
+import { breather, shared } from "./shared";
+import { countryCode, rorShort } from "./site-intel-model";
 import {
   inText,
   fromBbmriRows,
@@ -157,7 +163,62 @@ function told(id: OverviewSourceId, q: OverviewQuery, r: Run): { state: StageSta
   return { state: "done", note: q.condition ? `${nf(c.strong)} name it${c.weak ? `, ${nf(c.weak)} weaker` : ""}` : `${nf(c.total)} records` };
 }
 
+/** The last results, for the lists behind their counts, the filter, the map and the CSV: the same search is not run again for each. */
+const recent = shared("rwd-overview.recent", () => new Map<string, { at: number; value: Overview }>());
+const RECENT_MS = 5 * 60 * 1000;
+/** A search without a condition can hold every record of every source: too much to keep on a small server. */
+const RECENT_RECORDS = 5000;
+
 export async function runOverview(q: OverviewQuery): Promise<Overview> {
+  const key = JSON.stringify([q.condition.toLowerCase(), [...q.countries].sort(), q.weak, q.holdersOnly]);
+  const known = recent.get(key);
+  if (known && Date.now() - known.at < RECENT_MS) {
+    plan(OVERVIEW_STEPS.filter((s) => s.id !== "names" || !!q.condition));
+    if (q.condition) over("names", namesFound(allNamesOf(q.condition)));
+    for (const c of known.value.cards) over(c.def.id, "searched a moment ago", c.status === "out-of-scope" ? "skipped" : "done");
+    over("institutions", `${nf(known.value.institutions.length)} institutions`);
+    return known.value;
+  }
+  const value = await search(q);
+  // A source that failed or is still being read is asked again next time.
+  if (value.records.length <= RECENT_RECORDS && value.cards.every((c) => c.status === "ok" || c.status === "out-of-scope" || c.status === "no-upload")) {
+    recent.delete(key);
+    recent.set(key, { at: Date.now(), value });
+    while (recent.size > 2) recent.delete(recent.keys().next().value!);
+  }
+  return value;
+}
+
+/**
+ * Where each institution is: at its ROR organisation's city, else at the city its source names (as ROR places that city's
+ * hospitals). Its country is that of the ROR organisation. Never guessed: without them it has no place.
+ */
+async function placed(rows: OverviewInstitution[]): Promise<OverviewInstitution[]> {
+  const list = await hospitalList().catch(() => null);
+  const byRor = await rorPlaces(rows.flatMap((i) => (i.ror ? [i.ror.id] : [])));
+  const rest = breather();
+  const out: OverviewInstitution[] = [];
+  for (const i of rows) {
+    await rest();
+    const org = i.ror ? byRor.get(rorShort(i.ror.id)) : undefined;
+    // ROR's own country goes first: a catalogue's country is where the data come from, not always where the holder is.
+    const countries = org ? [countryName(org.cc)] : i.countries;
+    let place = i.ror?.lat !== undefined && i.ror.lon !== undefined ? { lat: i.ror.lat, lon: i.ror.lon } : org?.lat !== undefined && org.lon !== undefined ? { lat: org.lat, lon: org.lon } : null;
+    if (!place && list && i.city && countries.length === 1) {
+      const code = countryCode(countries[0]);
+      if (code && list.index.countries.has(code)) {
+        for (const _ of prepareCountry(list.index, code)) await rest();
+        place = cityPlace({ name: i.name, city: i.city, country: countries[0] }, list.index);
+      }
+    }
+    const elsewhere = i.countries.filter((c) => !countries.includes(c));
+    out.push({ ...i, countries, ...(elsewhere.length ? { dataFrom: i.countries } : {}), ...(place ? { place } : {}) });
+  }
+  if (list) trimIndex(list.index);
+  return out;
+}
+
+async function search(q: OverviewQuery): Promise<Overview> {
   plan(OVERVIEW_STEPS.filter((s) => s.id !== "names" || !!q.condition));
   over("names", namesFound(allNamesOf(q.condition)));
   const runs: [OverviewSourceId, Run][] = [];
@@ -182,7 +243,7 @@ export async function runOverview(q: OverviewQuery): Promise<Overview> {
   const [ern, ehden] = await Promise.all([ernMembersByRor().catch(() => new Map()), ehdenPartnersByRor().catch(() => new Map())]);
   const cards = runs.map(([id, r]) => sourceCard(sourceDef(id), q, r));
   const links = runs.flatMap(([, r]) => r.links ?? []);
-  const institutions = overviewInstitutions(links, q, { ern, ehden });
+  const institutions = await placed(overviewInstitutions(links, q, { ern, ehden }));
   over("institutions", `${nf(institutions.length)} institutions`);
   return {
     cards,

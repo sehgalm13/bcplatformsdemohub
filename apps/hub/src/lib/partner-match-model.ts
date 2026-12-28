@@ -336,5 +336,9 @@ export function siteMarks(
   return sortMarks(partnerMarks(idx, { names: [site.name, ...(site.variants ?? []), site.ror?.name ?? ""], city: site.city, countries: site.countries ?? [site.country].filter(Boolean) }));
 }
 
+/** The marks of an institution of the real-world data overview: by its names, its city and the countries it is in. */
+export const rwdMarks = (idx: PartnerIndex | null, i: { name: string; listedAs: string[]; city: string; countries: string[]; ror: { name: string } | null }): PartnerMark[] =>
+  siteMarks(idx, { name: i.name, variants: i.listedAs, city: i.city, country: "", countries: i.countries, ror: i.ror ?? undefined });
+
 /** On one of the lists: a direct data partner, a data network or a named member (a network's name inside the name is a hint only). */
 export const onLists = (marks: PartnerMark[]) => marks.some((m) => m.kind !== "named");

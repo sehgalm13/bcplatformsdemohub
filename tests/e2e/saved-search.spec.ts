@@ -17,6 +17,7 @@ async function save(page: Page, customer: string, comment: string) {
   await page.getByTestId("ss-comment").fill(comment);
   await page.getByTestId("ss-submit").click();
   await page.waitForURL(/\/sites\/saved\/[a-z0-9]+\?v=1/);
+  await expect(page.getByTestId("ss-settings")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("ss-working")).toHaveCount(0, { timeout: 60_000 });
 }
 

@@ -56,7 +56,7 @@ export async function ClaimsMode({ sp }: { sp: Params }) {
 
   return (
     <>
-      <SearchBox open={!q.countries.length || !!error} summary={searchSummary("Claims and administrative databases", q.countries, [q.src !== "all" ? SRC_LABEL[q.src] : ""])}>
+      <SearchBox open={!!error} summary={searchSummary("Claims and administrative databases", q.countries, [q.src !== "all" ? SRC_LABEL[q.src] : ""])}>
         <form className="si-form" method="get" action="/sites" data-testid="claims-form">
           <input type="hidden" name="mode" value="rwd" />
           <input type="hidden" name="cat" value="claims" />

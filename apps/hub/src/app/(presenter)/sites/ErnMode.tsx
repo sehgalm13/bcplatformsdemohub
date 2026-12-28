@@ -47,10 +47,12 @@ export async function ErnMode({ sp }: { sp: Params }) {
 
   return (
     <>
-      <SearchBox open={!(q.text || q.countries.length || q.networks.length || q.fullOnly || q.hospital) || !!error} summary={searchSummary(q.networks.length ? q.networks.join(", ") : "all networks", q.countries, [q.fullOnly ? "full members only" : "", q.text ? `name: ${q.text}` : ""])}>
+      <SearchBox open={!!error} summary={searchSummary(q.networks.length ? q.networks.join(", ") : "all networks", q.countries, [q.fullOnly ? "full members only" : "", q.text ? `name: ${q.text}` : ""])}>
       <form className="si-form" method="get" action="/sites" data-testid="ern-form">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="ern" />
+        {/* Not searched here; kept for the other sources. */}
+        {typeof sp.condition === "string" && sp.condition && <input type="hidden" name="condition" value={sp.condition} />}
         <div className="si-row sx-menus">
           <label>
             Hospital name or city <span className="muted small">(optional)</span>

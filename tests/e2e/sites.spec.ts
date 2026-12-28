@@ -357,18 +357,23 @@ test("what is ticked is what is searched: defaults ticked, nothing ticked stops 
   await page.goto("/sites?mode=rwd&cat=all");
   const ov = page.getByTestId("ov-countries");
   await expect(ov.getByLabel("France", { exact: true })).toBeChecked();
-  await page.getByTestId("ov-countries-menu").click();
   await page.getByTestId("si-presets").getByRole("button", { name: "Clear" }).click();
-  await ov.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByTestId("si-presets")).toBeHidden();
   await page.getByTestId("si-submit").click();
-  // The closed menu opens again, or the message would have nothing to stand at.
-  await expect(page.getByTestId("si-presets")).toBeVisible();
   await expect(page).toHaveURL(/cat=all$/);
   expect(await ov.getByRole("checkbox").first().evaluate((b: HTMLInputElement) => b.validationMessage)).toBe("Tick at least one country.");
   await page.getByTestId("si-preset-all").click();
   await expect(ov.getByLabel("Germany", { exact: true })).toBeChecked();
   expect(await ov.getByRole("checkbox").first().evaluate((b: HTMLInputElement) => b.validationMessage)).toBe("");
+  // One source's countries are one field: nothing ticked opens it again, or the message would have nothing to stand at.
+  await page.goto("/sites?mode=rwd");
+  const one = page.getByTestId("rwd-countries");
+  await page.getByTestId("rwd-countries-menu").click();
+  await one.getByRole("button", { name: "Clear" }).click();
+  await one.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByTestId("si-presets")).toBeHidden();
+  await page.getByTestId("si-submit").click();
+  await expect(page.getByTestId("si-presets")).toBeVisible();
+  await expect(page).toHaveURL(/mode=rwd$/);
   // A tab whose countries come from its own copy groups them by region, like the registry search.
   await page.goto("/sites?mode=rwd&cat=ern");
   await expect(page.getByTestId("ern-countries").locator(".si-country-group p").first()).toHaveText("EU and EEA");
@@ -774,7 +779,7 @@ test("Claims and administrative data: EMA claims-type sources and the curated li
   expect(csv).toContain("Search: countries Germany, the curated list and the EMA catalogue, EMA catalogue export uploaded on");
   expect(csv).toContain("[our translation: Researchers submit an application to the example office.] (https://claims-de.example/antrag)");
   // The overview lists them on their own card, never as evidence for the condition.
-  await page.goto("/sites?mode=rwd&cat=all&go=1&condition=lung+cancer&countries=Germany");
+  await page.goto("/sites?mode=rwd&cat=all&go=1&condition=lung+cancer&countries=Germany&view=sources");
   const card = page.locator("[data-testid=ov-card][data-source=claims]");
   await expect(card.getByTestId("ov-card-count")).toHaveText("2");
   await expect(card.getByTestId("ov-refs")).toContainText("Musterland Hospital EHR Database (fictional)");
@@ -792,10 +797,8 @@ test("All sources overview: one search, each source's own count and link, instit
   await expect(page.getByTestId("ov-intro")).toContainText("Sources searched");
   await page.getByTestId("ov-condition").fill("lung cancer");
   // Every country starts ticked: clear them, then tick the four.
-  await page.getByTestId("ov-countries-menu").click();
   await page.getByTestId("si-presets").getByRole("button", { name: "Clear" }).click();
   for (const c of ["Germany", "France", "United Kingdom", "Netherlands"]) await page.getByTestId("ov-countries").getByLabel(c, { exact: true }).check();
-  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Search all sources" }).click();
   await page.waitForURL(/cat=all.*go=1/);
   await expect(page.getByTestId("ov-headline")).toHaveText(
@@ -803,17 +806,19 @@ test("All sources overview: one search, each source's own count and link, instit
   );
   // All names of the disease are looked for, whichever was typed.
   await expect(page.getByTestId("names-looked")).toContainText("Looked for: lung cancer, lung carcinoma.");
-  // Each card's count equals its tab with the same search, which its link opens.
+  // Each card's count equals its tab with the same search, which its link opens. The cards are the second view.
+  await page.getByTestId("si-views").getByRole("link", { name: "By source" }).click();
+  await page.waitForURL(/view=sources/);
   const card = (id: string) => page.locator(`[data-testid=ov-card][data-source=${id}]`);
   await expect(card("bbmri").getByTestId("ov-card-count")).toHaveText("2");
   await expect(card("ern").getByTestId("ov-card-count")).toHaveText("3");
   await expect(card("hri").getByTestId("ov-kinds")).toContainText("1 · In description only");
   await card("bbmri").getByTestId("ov-card-link").click();
-  await page.waitForURL(/cat=bbmri&go=1&condition=lung\+cancer&countries=France&countries=Germany/);
+  await page.waitForURL(/cat=bbmri&go=1&condition=lung\+cancer&countries=Germany&countries=France/);
   await expect(page.getByTestId("bbmri-count")).toHaveText("2");
   await page.goBack();
   // A national catalogue whose country is not chosen is not searched, and says so.
-  await page.goto("/sites?mode=rwd&cat=all&go=1&condition=lung+cancer&countries=Germany");
+  await page.goto("/sites?mode=rwd&cat=all&go=1&condition=lung+cancer&countries=Germany&view=sources");
   await expect(page.locator("[data-testid=ov-card][data-source=hri]")).toHaveCount(0);
   await expect(page.getByTestId("ov-off")).toContainText("Not searched, because their country is not chosen:");
   await expect(page.getByTestId("ov-off")).toContainText("Health-RI catalogue (Netherlands)");
@@ -826,7 +831,19 @@ test("All sources overview: one search, each source's own count and link, instit
   await expect(top.getByTestId("ov-source-count")).toHaveText("6");
   await expect(top.getByTestId("si-ern")).toBeVisible();
   await expect(top.getByTestId("si-ehden")).toBeVisible();
-  await top.locator("[data-testid=ov-ev][data-source=bbmri]").getByRole("link").click();
+  // Data it holds and studies it conducted stand side by side, never added up; each number opens its records.
+  await expect(top.getByTestId("ov-count-held")).toHaveText("6");
+  await expect(top.getByTestId("ov-count-conducted")).toHaveText("1");
+  await top.locator("[data-testid=ov-ev][data-source=bbmri]").getByRole("button").first().click();
+  await expect(top.locator("[data-testid=ov-ev][data-source=bbmri] li")).toHaveCount(2);
+  await expect(top.locator("[data-testid=ov-ev][data-source=bbmri]")).toContainText("Lung Tumour Collection (fictional)");
+  await page.keyboard.press("Escape");
+  // It is on the map, at the city of its ROR organisation, with its card beside it; the filter is one for map and table.
+  await expect(page.getByTestId("sm-card")).toContainText("University Hospital Beispielstadt (fictional)");
+  await expect(page.getByTestId("sm-card")).toContainText("Beispielstadt, Germany");
+  // Its box opens each source's own list of it.
+  await top.getByTestId("ov-inst-info-i").click();
+  await top.locator("[data-testid=ov-open][data-source=bbmri]").getByRole("link").click();
   await page.waitForURL(/cat=bbmri.*biobank=bbmri-eric%3AID%3ADE_BSX/);
   await expect(page.getByTestId("bbmri-count")).toHaveText("2");
   await page.goBack();
@@ -852,21 +869,18 @@ test("searching is quicker to read: the search folds into one line, quick picks 
   const box = page.getByTestId("si-searchbox");
   await expect(box).toHaveAttribute("open", "");
   await page.getByTestId("ov-condition").fill("lung cancer");
-  // The countries are one field that says what is ticked; its boxes open over the form.
-  const countries = page.getByTestId("ov-countries-menu");
-  await expect(countries).toHaveText("All 42 countries");
-  await countries.click();
+  // The same form as in "Studies and sites": the countries stand open, and say how many are ticked.
+  const countries = page.getByTestId("ov-countries").locator("legend");
+  await expect(countries).toHaveText("Countries (all 42)");
   await page.getByTestId("si-presets").getByRole("button", { name: "DACH" }).click();
-  await expect(countries).toHaveText("Austria, Germany, Switzerland");
   await expect(page.getByTestId("ov-countries").getByLabel("Germany", { exact: true })).toBeChecked();
   await expect(page.getByTestId("ov-countries").getByLabel("Switzerland", { exact: true })).toBeChecked();
   await expect(page.getByTestId("ov-countries").getByLabel("France", { exact: true })).not.toBeChecked();
   await expect(page).toHaveURL(/cat=all$/);
   await page.getByTestId("si-presets").getByRole("button", { name: "Clear" }).click();
   await expect(page.getByTestId("ov-countries").getByLabel("Germany", { exact: true })).not.toBeChecked();
-  await expect(countries).toHaveText("No countries ticked");
-  await page.getByTestId("ov-condition").click();
-  await expect(page.getByTestId("si-presets")).toBeHidden();
+  // Every source can be searched on its own, from the same page.
+  await expect(page.getByTestId("rwd-catalogues").getByRole("group", { name: "Biobanks and registries" })).toContainText("BBMRI-ERIC Directory");
   // After a search it folds into one line; "Edit search" opens it again.
   await page.goto("/sites?mode=rwd&cat=all&go=1&condition=lung+cancer&countries=Germany&countries=France&countries=United+Kingdom&countries=Netherlands");
   await expect(box).not.toHaveAttribute("open", "");
@@ -874,11 +888,18 @@ test("searching is quicker to read: the search folds into one line, quick picks 
   await box.locator("summary").first().click();
   await expect(page.getByTestId("ov-condition")).toBeVisible();
   // It lies over the results: a click elsewhere puts it away.
-  await page.getByTestId("rwd-catalogues").getByText("Data catalogues").click();
+  await page.mouse.click(1400, 700);
   await expect(page.getByTestId("ov-condition")).toBeHidden();
-  await box.locator("summary").first().click();
-  // The sources are grouped.
-  await expect(page.getByTestId("rwd-catalogues").getByRole("group", { name: "Biobanks and registries" })).toContainText("BBMRI-ERIC Directory");
+  // The sources are views in their groups, and keep the search.
+  await page.getByTestId("si-views").getByRole("link", { name: "Biobanks and registries" }).click();
+  await page.waitForURL(/cat=bbmri/);
+  await expect(page.getByTestId("bbmri-count")).toHaveText("2");
+  await expect(page.getByTestId("rwd-catalogues")).toContainText("ERDRI");
+  await page.getByTestId("si-views").getByRole("link", { name: "Networks and partners" }).click();
+  await page.waitForURL(/cat=ern/);
+  await page.getByTestId("si-views").getByRole("link", { name: "Institutions" }).click();
+  await page.waitForURL(/condition=lung\+cancer.*cat=all&go=1/);
+  await expect(page.getByTestId("ov-row")).toHaveCount(3);
   // The overview table's own filters, and the CSV follows them.
   await page.goto("/sites?mode=rwd&cat=all&go=1&condition=lung+cancer&countries=Germany&countries=France&countries=United+Kingdom&countries=Netherlands&src=emaStudies");
   await expect(page.getByTestId("ov-shown")).toHaveText("2 of 3 institutions");
@@ -983,7 +1004,7 @@ test("Admin uploads: one page for every file; admins only; the EMA exports are r
 test("HMA-EMA catalogue studies: who ran real-world studies on which data, never the contacts", async ({ page }) => {
   await signIn(page);
   await page.goto("/sites?mode=rwd&condition=lung+cancer");
-  await page.getByTestId("ema-views").getByRole("link", { name: "Studies" }).click();
+  await page.getByTestId("rwd-catalogues").getByRole("link", { name: /HMA-EMA studies/ }).click();
   await page.waitForURL(/view=studies/);
   await expect(page.getByTestId("study-data-note")).toContainText("The following results are per the last uploaded HMA-EMA catalogue study export, which was uploaded on 1 December 2026 (3 studies)");
   await page.getByRole("button", { name: "Find studies" }).click();

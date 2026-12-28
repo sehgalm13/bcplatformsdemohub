@@ -109,7 +109,6 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
   if (sp.view === "studies")
     return (
       <>
-        <EmaViewTabs sp={sp} view="studies" />
         <EmaStudiesMode sp={sp} conditions={conditions} />
       </>
     );
@@ -130,7 +129,6 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
 
   return (
     <>
-      <EmaViewTabs sp={sp} view="sources" />
       <SearchBox key={JSON.stringify(sp)} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [])}>
       <form className="si-form" method="get" action="/sites" data-testid="rwd-form" data-follow="" data-steps={stepsAhead(tabSteps(SOURCE))}>
         <input type="hidden" name="mode" value="rwd" />
@@ -226,21 +224,6 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
       {!searched && !f.importedAt && <DataNote f={f} isAdmin={isAdmin} />}
 
     </>
-  );
-}
-
-/** Data sources or studies of the HMA-EMA catalogue. */
-function EmaViewTabs({ sp, view }: { sp: Params; view: "sources" | "studies" }) {
-  const keep: Params = { mode: "rwd", condition: sp.condition };
-  return (
-    <nav className="si-views" aria-label="Data sources or studies" data-testid="ema-views">
-      <Link href={`/sites?${withParams(keep, {})}`} aria-current={view === "sources" ? "page" : undefined}>
-        Data sources
-      </Link>
-      <Link href={`/sites?${withParams(keep, { view: "studies" })}`} aria-current={view === "studies" ? "page" : undefined}>
-        Studies
-      </Link>
-    </nav>
   );
 }
 

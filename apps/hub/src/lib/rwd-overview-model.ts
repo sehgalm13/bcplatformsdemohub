@@ -202,6 +202,8 @@ export interface HolderLink {
   ror: RorMatch | null;
   /** The holder's country when the source says it ("" when it does not, e.g. a study's institution). */
   country: string;
+  /** Its city, from the sources that give one (biobanks, rare disease registries). */
+  city?: string;
 }
 
 const nf = (n: number) => n.toLocaleString("en-GB");
@@ -318,7 +320,7 @@ export function fromBbmriRows(rows: BbmriRow[]): { records: OverviewRecord[]; li
     })),
     links: rows
       .filter((r) => r.biobank && r.biobankId)
-      .map((r) => ({ source: "bbmri" as const, recordId: r.id, strong: matchKind("bbmri", r.match).strong, holder: r.biobank, holderKey: r.biobankId, ror: r.ror ?? null, country: r.country })),
+      .map((r) => ({ source: "bbmri" as const, recordId: r.id, strong: matchKind("bbmri", r.match).strong, holder: r.biobank, holderKey: r.biobankId, ror: r.ror ?? null, country: r.country, city: r.city })),
   };
 }
 
@@ -336,7 +338,7 @@ export function fromErdriRows(rows: ErdriRow[]): { records: OverviewRecord[]; li
     })),
     links: rows
       .filter((r) => r.holderId && (r.institution || r.facility))
-      .map((r) => ({ source: "erdri" as const, recordId: r.id, strong: matchKind("erdri", r.match).strong, holder: r.institution || r.facility, holderKey: r.holderId, ror: r.holderRor ?? null, country: r.country })),
+      .map((r) => ({ source: "erdri" as const, recordId: r.id, strong: matchKind("erdri", r.match).strong, holder: r.institution || r.facility, holderKey: r.holderId, ror: r.holderRor ?? null, country: r.country, city: r.city })),
   };
 }
 
@@ -403,6 +405,11 @@ export interface InstitutionSource {
   ids: { strong: string[]; weak: string[] };
 }
 
+export interface InstitutionPlace {
+  lat: number;
+  lon: number;
+}
+
 export interface OverviewInstitution {
   /** "ror:<id>" or "<source>|<holder key>" for holders not matched to ROR. */
   key: string;
@@ -411,6 +418,12 @@ export interface OverviewInstitution {
   /** The names the sources use, when they differ from `name`. */
   listedAs: string[];
   countries: string[];
+  /** The countries its sources name for the data, when ROR places the organisation itself elsewhere. */
+  dataFrom?: string[];
+  /** Its city as the source gives it, for a holder not matched to ROR. */
+  city: string;
+  /** Where it is, for the map and the regions (`rwd-overview.ts`); without it, it is in the table only. */
+  place?: InstitutionPlace;
   sources: InstitutionSource[];
   /** Sources with counted evidence (strong, or weak too when the query counts it). */
   sourceCount: number;
@@ -434,14 +447,15 @@ export function overviewInstitutions(
   q: OverviewQuery,
   badges: { ern?: Map<string, ErnBadgeInfo>; ehden?: Map<string, string[]> } = {},
 ): OverviewInstitution[] {
-  type Acc = { ror: RorMatch | null; names: Map<string, number>; countries: Map<string, number>; per: Map<EvidenceSource, { strong: Set<string>; weak: Set<string>; holders: Map<string, { name: string; recs: Set<string> }> }> };
+  type Acc = { ror: RorMatch | null; names: Map<string, number>; countries: Map<string, number>; city: string; per: Map<EvidenceSource, { strong: Set<string>; weak: Set<string>; holders: Map<string, { name: string; recs: Set<string> }> }> };
   const groups = new Map<string, Acc>();
   for (const l of links) {
     const key = l.ror ? `ror:${l.ror.id}` : `${l.source}|${l.holderKey}`;
-    const g = groups.get(key) ?? { ror: l.ror, names: new Map(), countries: new Map(), per: new Map() };
+    const g = groups.get(key) ?? { ror: l.ror, names: new Map(), countries: new Map(), city: "", per: new Map() };
     groups.set(key, g);
     g.names.set(l.holder, (g.names.get(l.holder) ?? 0) + 1);
     if (l.country) g.countries.set(l.country, (g.countries.get(l.country) ?? 0) + 1);
+    if (l.city && !g.city) g.city = l.city;
     const p = g.per.get(l.source) ?? { strong: new Set<string>(), weak: new Set<string>(), holders: new Map() };
     g.per.set(l.source, p);
     (l.strong ? p.strong : p.weak).add(l.recordId);
@@ -478,6 +492,7 @@ export function overviewInstitutions(
       ror: g.ror,
       listedAs: byUse.filter((n) => n.toLowerCase() !== name.toLowerCase()).slice(0, 4),
       countries: [...g.countries.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([c]) => c),
+      city: g.ror?.city || g.city,
       sources,
       sourceCount: counted.length,
       studiesOnly,
@@ -539,7 +554,12 @@ export function overviewSummary(
   const points: string[] = [];
   if (parts.length) {
     const multi = institutions.filter((i) => i.sourceCount > 1).length;
-    points.push(
+    // Beside the cards the number of institutions stands in the line above.
+    if (opts.withCards) {
+      if (multi) points.push(`${plural(multi, ["institution appears", "institutions appear"])} in two or more sources${q.weak ? " (weaker matches counted)" : ""}${q.holdersOnly ? "; institutions that only conducted studies are left out" : ""}.`);
+      else if (q.holdersOnly) points.push("Institutions that only conducted studies are left out.");
+    } else
+      points.push(
       `${plural(institutions.length, ["institution holds or conducted", "institutions hold or conducted"])} at least one of them${q.weak ? " (weaker matches counted)" : ""}${q.holdersOnly ? ", institutions that only conducted studies left out" : ""}; ${nf(multi)} ${multi === 1 ? "appears" : "appear"} in two or more sources.`,
     );
   }
@@ -562,20 +582,21 @@ export function overviewSummary(
 
 // ---------- CSV ----------
 
-export function overviewCsv(q: OverviewQuery, cards: SourceCard[], institutions: OverviewInstitution[], meta: { sourceLines: string[] }): string {
+export function overviewCsv(q: OverviewQuery, cards: SourceCard[], institutions: OverviewInstitution[], meta: { sourceLines: string[]; /** What the table was filtered to. */ filtered?: string; /** Our partner marks (internal). */ partnersOf?: (i: OverviewInstitution) => string }): string {
   const ev = OVERVIEW_SOURCES.filter((s) => !s.attribute);
   const lines: (string | number)[][] = [
     ["Real public catalogue and directory metadata, not patient data and not the BC Platforms partner network. Internal use only."],
     [`Search: ${q.condition ? `condition: ${q.condition}${(q.names?.length ?? 0) > 1 ? ` (looked for: ${q.names!.join(", ")})` : ""}` : "any condition"}; ${q.countries.length ? `countries: ${q.countries.join(", ")}` : "all countries"}; ${q.weak ? "weaker matches counted" : "strong matches counted"}${q.holdersOnly ? "; data holders only (study-only institutions left out)" : ""}`],
     ...meta.sourceLines.map((l) => [`Source: ${l}`]),
     ["Sources by status: " + cards.map((c) => `${c.def.short}: ${c.status === "ok" ? (c.def.attribute ? `${c.total} in the chosen countries` : `${c.strong} strong, ${c.weak} weaker`) : c.status}`).join("; ")],
+    ...(meta.filtered ? [[`Table filtered to: ${meta.filtered}`]] : []),
     ["Institutions are combined across sources only where their holders were matched to the same ROR organisation."],
     [],
     [
       "Institution",
       "ROR ID",
-      "ROR city",
-      "Countries (as the sources give them)",
+      "City",
+      "Country (of the organisation in ROR, else as the sources give it)",
       "Listed as",
       "Sources with evidence",
       "Only conducted studies",
@@ -584,11 +605,12 @@ export function overviewCsv(q: OverviewQuery, cards: SourceCard[], institutions:
       ...ev.flatMap((s) => [`${s.short}: strong`, `${s.short}: weaker`]),
       "ERN networks",
       "EHDEN data partner",
+      ...(meta.partnersOf ? ["BC partner lists (internal)"] : []),
     ],
     ...institutions.map((i) => [
       i.name,
       i.ror?.id ?? "",
-      i.ror?.city ?? "",
+      i.city,
       i.countries.join("; "),
       i.listedAs.join("; "),
       i.sourceCount,
@@ -601,6 +623,7 @@ export function overviewCsv(q: OverviewQuery, cards: SourceCard[], institutions:
       }),
       i.ern ? i.ern.members.map((m) => `${m.network} (${m.type})`).join("; ") : "",
       i.ehden ? i.ehden.join("; ") : "",
+      ...(meta.partnersOf ? [meta.partnersOf(i)] : []),
     ]),
   ];
   return lines.map((row) => (row.length === 1 ? String(row[0]) : row.map(csvCell).join(","))).join("\n") + "\n";
@@ -608,12 +631,27 @@ export function overviewCsv(q: OverviewQuery, cards: SourceCard[], institutions:
 
 // ---------- filtering the institution table ----------
 
-export type TableSort = "sources" | "records" | "name";
+export type TableSort = "sources" | "records" | "data" | "studies" | "name";
+export const TABLE_SORTS: Record<TableSort, string> = {
+  sources: "Most sources",
+  data: "Most data records",
+  studies: "Most studies conducted",
+  records: "Most records of any kind",
+  name: "Name",
+};
+
+/** Records of an institution that count under the search's own rule (weaker matches only when it counts them). */
+const countedOf = (s: InstitutionSource, weak: boolean) => s.strong + (weak ? s.weak : 0);
+/** Records of data it holds (data sources, datasets, sample collections, registries), never mixed with studies it conducted. */
+export const dataHeld = (i: OverviewInstitution, weak: boolean) => i.sources.reduce((a, s) => a + (s.source === "emaStudies" ? 0 : countedOf(s, weak)), 0);
+export const studiesConducted = (i: OverviewInstitution, weak: boolean) => i.sources.reduce((a, s) => a + (s.source === "emaStudies" ? countedOf(s, weak) : 0), 0);
 export interface TableFilter {
   /** Only institutions with counted evidence in every one of these sources. */
   sources: EvidenceSource[];
   /** Words in the institution's name, the names the sources use, or its countries. */
   find: string;
+  /** One country of the results, "" for all. */
+  country: string;
   sort: TableSort;
 }
 
@@ -623,8 +661,8 @@ export function parseTableFilter(q: Record<string, string | string[] | undefined
   const sources = [...new Set(many("src"))].filter((s): s is EvidenceSource => (EVIDENCE_SOURCES as string[]).includes(s));
   const find = one("find").trim().slice(0, 80);
   if (find && !TEXT_RE.test(find)) throw new OverviewQueryError("Name filter can use letters, digits, spaces and . , ' ( ) - / + only.");
-  const sort = (["sources", "records", "name"] as const).find((s) => s === one("sort")) ?? "sources";
-  return { sources, find, sort };
+  const sort = (Object.keys(TABLE_SORTS) as TableSort[]).find((s) => s === one("sort")) ?? "sources";
+  return { sources, find, country: one("country").trim().slice(0, 60), sort };
 }
 
 const fold = (s: string) =>
@@ -639,14 +677,17 @@ export function filterInstitutions(rows: OverviewInstitution[], f: TableFilter, 
   const counted = (i: OverviewInstitution, s: EvidenceSource) => i.sources.some((x) => x.source === s && (x.strong > 0 || (q.weak && x.weak > 0)));
   const out = rows.filter((i) => {
     if (f.sources.length && !f.sources.every((s) => counted(i, s))) return false;
+    if (f.country && !i.countries.includes(f.country)) return false;
     if (words.length) {
-      const hay = fold([i.name, ...i.listedAs, i.ror?.name ?? "", ...i.countries].join(" "));
+      const hay = fold([i.name, ...i.listedAs, i.ror?.name ?? "", i.city, ...i.countries].join(" "));
       if (!words.every((w) => hay.includes(w))) return false;
     }
     return true;
   });
   const records = (i: OverviewInstitution) => i.strong + (q.weak ? i.weak : 0);
   if (f.sort === "records") return [...out].sort((a, b) => records(b) - records(a) || b.sourceCount - a.sourceCount || a.name.localeCompare(b.name));
+  const by = f.sort === "data" ? dataHeld : f.sort === "studies" ? studiesConducted : null;
+  if (by) return [...out].sort((a, b) => by(b, q.weak) - by(a, q.weak) || b.sourceCount - a.sourceCount || records(b) - records(a) || a.name.localeCompare(b.name));
   if (f.sort === "name") return [...out].sort((a, b) => a.name.localeCompare(b.name));
   return out;
 }

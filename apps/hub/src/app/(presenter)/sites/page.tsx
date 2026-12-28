@@ -13,7 +13,7 @@ import { askedRegion, atlasItems, REGIONS, siteRegions, strongestMark, type Regi
 import { db } from "@/lib/db";
 import { addToShortlist } from "./shortlists/actions";
 import { RwdMode } from "./RwdMode";
-import { ModeTabs, rwdCat, SiShell } from "./SiShell";
+import { ModeTabs, rwdCat, SiShell, rwdSearched } from "./SiShell";
 import { loadPartnerIndex } from "@/lib/partner-network";
 import { onLists, siteMarks, type PartnerIndex } from "@/lib/partner-match-model";
 import { PartnerBadges } from "@/components/partners/PartnerBadges";
@@ -21,7 +21,6 @@ import { getContent } from "@/lib/content";
 import { currentPresenter, requirePresenter } from "@/lib/session";
 import {
   ALL_COUNTRIES,
-  COUNTRY_GROUPS,
   ctgovSearchUrl,
   EU27,
   openalexWorksUrl,
@@ -59,8 +58,8 @@ import {
 } from "@/lib/site-intel-model";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { ViewTabs } from "@/components/sites/ViewTabs";
-import { CountryPresets } from "@/components/sites/CountryPresets";
-import { isTicked, tickNote } from "@/lib/tick-model";
+import { CountryField } from "@/components/sites/CountryField";
+import { isTicked } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { Info, InfoTip } from "@/components/sites/Info";
 import { TickAll } from "@/components/sites/TickAll";
@@ -85,9 +84,6 @@ const ALL_SOURCES = inWords([...REGISTRY_ORDER.map((x) => REGISTRIES[x].label), 
 
 /** Institutions on the map (in table order). */
 const MAP_TOP = 1000;
-/** The countries asked about most stand first; the others, by region, open under them. */
-const FIRST_COUNTRIES = ["Germany", "France", "Italy", "Spain", "United Kingdom", "Netherlands", "Switzerland"];
-const MORE_COUNTRIES = ALL_COUNTRIES.filter((c) => !FIRST_COUNTRIES.includes(c));
 /** Rows shown on the page; the CSV has every site. */
 const SHOWN = 150;
 const nf = (n: number) => n.toLocaleString("en-GB");
@@ -138,9 +134,11 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
     );
   if (sp.mode === "rwd")
     return (
-      <SiShell sp={sp} mode="rwd" cat={rwdCat(sp)} name="Real-world data sources" intro={INTRO} testid="si-band">
-        <RwdMode sp={sp} conditions={conditions} isAdmin={!!(await currentPresenter())?.isAdmin} />
-      </SiShell>
+      <ViewTransition key={`${rwdCat(sp)}|${sp.view ?? ""}`} {...PAGE_MOVE}>
+        <SiShell sp={sp} mode="rwd" cat={rwdCat(sp)} name="Real-world data sources" intro={INTRO} testid="si-band" start={!rwdSearched(sp)}>
+          <RwdMode sp={sp} conditions={conditions} isAdmin={!!(await currentPresenter())?.isAdmin} />
+        </SiShell>
+      </ViewTransition>
     );
   const sort = (typeof sp.sort === "string" && sp.sort in SORTS ? sp.sort : "studies") as SiteSort;
   const recentFrom = new Date().getUTCFullYear() - 4;
@@ -216,32 +214,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
             <input name="terms" maxLength={120} defaultValue={q?.terms ?? ""} placeholder="e.g. EGFR, real-world, registry" />
           </label>
         </div>
-        <fieldset className="si-countries" data-testid="si-countries" data-need="country">
-          <legend>
-            Countries <span className="muted small">({tickNote(chosen, ALL_COUNTRIES)})</span>
-          </legend>
-          <div className="chips">
-            {FIRST_COUNTRIES.map((c) => (
-              <CountryBox key={c} c={c} chosen={chosen} />
-            ))}
-          </div>
-          <details className="sx-countries-more" data-more="" open={MORE_COUNTRIES.some((c) => isTicked(chosen, c))}>
-            <summary data-testid="si-more-countries">{MORE_COUNTRIES.length} more countries</summary>
-            {COUNTRY_GROUPS.map((g) => (
-              <div key={g.label} className="si-country-group">
-                <p className="small strong">{g.label}</p>
-                <div className="chips">
-                  {g.countries
-                    .filter((c) => !FIRST_COUNTRIES.includes(c))
-                    .map((c) => (
-                      <CountryBox key={c} c={c} chosen={chosen} />
-                    ))}
-                </div>
-              </div>
-            ))}
-          </details>
-          <CountryPresets />
-        </fieldset>
+        <CountryField chosen={chosen} testid="si-countries" />
         <div className="sx-form-row">
           <fieldset className="si-types" data-testid="si-types" data-need="study type">
             <legend>
@@ -335,14 +308,6 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
 /** How one view gives way to the next (styles: "Moving between the views" in globals.css). */
 const PAGE_MOVE = { enter: "sx-page", exit: "sx-page", default: "none" } as const;
 const BODY_MOVE = { "sx-forward": "sx-body-forward", "sx-back": "sx-body-back", default: "sx-body" };
-
-function CountryBox({ c, chosen }: { c: string; chosen: Set<string> }) {
-  return (
-    <label className="chip">
-      <input type="checkbox" name="countries" value={c} defaultChecked={isTicked(chosen, c)} /> {c}
-    </label>
-  );
-}
 
 async function Results({
   q,

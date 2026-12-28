@@ -1,7 +1,8 @@
 import "server-only";
-import { overviewSummary, parseOverviewQuery, filterInstitutions, parseTableFilter, EVIDENCE_SOURCES, sourceDef } from "./rwd-overview-model";
+import { overviewSummary, parseOverviewQuery, EVIDENCE_SOURCES, sourceDef, TABLE_SORTS } from "./rwd-overview-model";
 import { runOverview } from "./rwd-overview";
-import { siteMarks, onLists } from "./partner-match-model";
+import { chosenInstitutions } from "./rwd-map-model";
+import { rwdMarks, siteMarks, onLists } from "./partner-match-model";
 import { loadPartnerIndex } from "./partner-network";
 import { storedReads, type PaperReads } from "./paper-reading";
 import { chosenNames, countryName, isTrial, PAPER_KIND, PAPER_TYPES, paperPeople, papersBySite, PAPERS_READ, paperUrl, withRead, withTrialSites } from "./publications-model";
@@ -185,18 +186,19 @@ async function overviewSnapshot(query: string): Promise<SearchSnapshot> {
   const q = parseOverviewQuery(sp);
   const [o, idx] = await Promise.all([runOverview(q), loadPartnerIndex()]);
   if (!o.cards.some((c) => c.status === "ok")) throw new SnapshotError("No source could be searched just now. Try again in a few minutes.");
-  const marks = new Map(o.institutions.map((i) => [i.key, siteMarks(idx, { name: i.name, variants: i.listedAs, city: i.ror?.city ?? "", country: "", countries: i.countries, ror: i.ror ?? undefined })]));
-  const rows = filterInstitutions(o.institutions, parseTableFilter(sp), q).filter((i) => sp.partners?.[0] !== "1" || !idx || marks.get(i.key)!.length > 0);
+  const marks = new Map(o.institutions.map((i) => [i.key, rwdMarks(idx, i)]));
+  const { rows, filter } = chosenInstitutions(o.institutions, sp, q, idx ? (i) => marks.get(i.key)!.length > 0 : undefined);
   const ok = o.cards.filter((c) => c.status === "ok");
   const tables: SnapTable[] = [
     {
       id: "institutions",
       title: "Institutions",
       total: rows.length,
-      order: "those in most sources first",
-      columns: [col("Institution", "email"), col("Countries", "email"), col("Sources", "num", "email"), col("Records", "num", "email"), col("Found in"), col("Networks"), col("BC Platforms partner", "email")],
+      order: `${TABLE_SORTS[filter.sort].toLowerCase()}${filter.sort === "name" ? "" : " first"}`,
+      columns: [col("Institution", "email"), col("City"), col("Countries", "email"), col("Sources", "num", "email"), col("Records", "num", "email"), col("Found in"), col("Networks"), col("BC Platforms partner", "email")],
       rows: rows.slice(0, ROWS_KEPT).map((i) => [
         i.ror ? { t: i.name, href: i.ror.id } : i.name,
+        i.city,
         i.countries.join(", "),
         i.sourceCount,
         i.strong + (q.weak ? i.weak : 0),

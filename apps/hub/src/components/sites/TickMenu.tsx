@@ -8,13 +8,13 @@ import { tickedLabel } from "@/lib/tick-model";
  * form. The boxes are part of the form whether it is open or not; with nothing ticked the search button opens it and says so
  * (`SubmitButton`). "Done", a click elsewhere or Escape closes it.
  */
-export function TickMenu({ legend, need, noun, ticked, total, testid, children }: { legend: ReactNode; /** "country" in "Tick at least one country." */ need: string; /** "countries" in "All 42 countries". */ noun: string; /** What the server drew ticked. */ ticked: string[]; total: number; testid?: string; children: ReactNode }) {
+export function TickMenu({ legend, need, noun, none, ticked, total, testid, children }: { legend: ReactNode; /** "country" in "Tick at least one country." */ need?: string; /** Said when nothing is ticked, in a group where that is allowed. */ none?: string; /** "countries" in "All 42 countries". */ noun: string; /** What the server drew ticked. */ ticked: string[]; total: number; testid?: string; children: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
   const [now, setNow] = useState(ticked);
   useEffect(() => {
     const menu = ref.current!;
     const form = menu.closest("form");
-    const count = () => setNow([...menu.querySelectorAll<HTMLInputElement>("input:checked")].map((b) => b.value));
+    const count = () => setNow([...menu.querySelectorAll<HTMLInputElement>("input:checked")].map((b) => b.dataset.name ?? b.value));
     const outside = (e: Event) => {
       if (menu.open && !menu.contains(e.target as Node)) menu.open = false;
     };
@@ -40,7 +40,7 @@ export function TickMenu({ legend, need, noun, ticked, total, testid, children }
       <legend>{legend}</legend>
       <details ref={ref}>
         <summary data-testid={testid && `${testid}-menu`}>
-          <span>{tickedLabel(now, total, noun)}</span>
+          <span>{none && now.length === 0 ? none : tickedLabel(now, total, noun)}</span>
         </summary>
         <div className="sx-menu-box">
           {children}

@@ -42,10 +42,12 @@ export async function EhdenMode({ sp }: { sp: Params }) {
 
   return (
     <>
-      <SearchBox open={!(q.text || q.countries.length) || !!error} summary={searchSummary("All data partners", q.countries, [q.text ? `name or region: ${q.text}` : ""])}>
+      <SearchBox open={!!error} summary={searchSummary("All data partners", q.countries, [q.text ? `name or region: ${q.text}` : ""])}>
       <form className="si-form" method="get" action="/sites" data-testid="ehden-form">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="ehden" />
+        {/* Not searched here; kept for the other sources. */}
+        {typeof sp.condition === "string" && sp.condition && <input type="hidden" name="condition" value={sp.condition} />}
         <div className="si-row sx-menus">
           <label>
             Name or region <span className="muted small">(optional)</span>

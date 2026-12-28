@@ -56,7 +56,7 @@ const PAGE_ONLY = ["refresh", "map", "page", "ptype", "shortlistError", "saved",
 export function cleanQuery(search: string): string {
   const p = new URLSearchParams(search.replace(/^\?/, ""));
   for (const k of PAGE_ONLY) p.delete(k);
-  if (p.get("mode") !== "rwd") p.delete("view");
+  if (p.get("mode") !== "rwd" || p.get("cat") === "all") p.delete("view");
   for (const [k, v] of [...p]) if (!v.trim()) p.delete(k, v);
   return p.toString();
 }
@@ -167,7 +167,8 @@ export function settingsOf(p: Params, words: { status?: Record<string, string>; 
     add("Types", (p.types ?? []).join("; "));
     if (one("since")) add("Started", `${one("since")} or later`);
   }
-  for (const [key, label, w] of [...EXTRA, ...(kind === "sites" ? LIST : [])]) {
+  const extra = kind === "all" ? [...EXTRA.filter(([k]) => k !== "src"), ["src", "Institutions with evidence in", SOURCE_NAMES] as (typeof EXTRA)[number], ...LIST] : [...EXTRA, ...(kind === "sites" ? LIST : [])];
+  for (const [key, label, w] of extra) {
     // Words the person typed may hold a comma; lists come as repeated keys.
     const v = (p[key] ?? []).map((x) => w?.[x] ?? (w && !/[a-z]/i.test(x) ? "" : x)).filter(Boolean).join(", ");
     add(label, v);

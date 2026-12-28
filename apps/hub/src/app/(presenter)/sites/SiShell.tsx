@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Info } from "@/components/sites/Info";
 import { ViewTransition, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/brand/Icon";
+import { ViewTabs } from "@/components/sites/ViewTabs";
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -19,34 +20,58 @@ const CATS: Cat[] = ["all", "ema", "hdruk", "ehden", "hdhfr", "bbmri", "erdri", 
 /** The real-world data source a request shows (the HMA-EMA catalogue when none or an unknown one is named). */
 export const rwdCat = (sp: Params): Cat => (CATS.find((c) => c === sp.cat) ?? "ema");
 
-/** The sources in groups: the overview, data catalogues, biobanks and registries, networks and partners. */
-const CAT_GROUPS: { label: string; tabs: { cat: Cat; name: string; hint: string; keepCondition: boolean }[] }[] = [
-  { label: "Overview", tabs: [{ cat: "all", name: "All sources", hint: "one search", keepCondition: true }] },
+/** A source as the tabs name it: its own page (`cat`), or the studies of the HMA-EMA catalogue. */
+interface SourceTab {
+  cat: Cat;
+  studies?: true;
+  name: string;
+  hint: string;
+}
+/**
+ * The views of a real-world data search, in the place where "Studies and sites" has its own (the user's request, 28 December
+ * 2026: the two pages alike): the institutions, what each source found, then the sources themselves in their groups.
+ */
+const GROUPS: { id: string; label: string; sources: SourceTab[] }[] = [
   {
+    id: "catalogues",
     label: "Data catalogues",
-    tabs: [
-      { cat: "ema", name: "HMA-EMA catalogue", hint: "Europe", keepCondition: true },
-      { cat: "hdruk", name: "HDR UK Gateway", hint: "UK", keepCondition: true },
-      { cat: "hdhfr", name: "French national catalogue", hint: "Health Data Hub", keepCondition: true },
-      { cat: "hri", name: "Health-RI catalogue", hint: "Netherlands", keepCondition: true },
-      { cat: "claims", name: "Claims and administrative data", hint: "by country", keepCondition: true },
+    sources: [
+      { cat: "ema", name: "HMA-EMA catalogue", hint: "Europe" },
+      { cat: "ema", studies: true, name: "HMA-EMA studies", hint: "Europe" },
+      { cat: "hdruk", name: "HDR UK Gateway", hint: "UK" },
+      { cat: "hdhfr", name: "French national catalogue", hint: "Health Data Hub" },
+      { cat: "hri", name: "Health-RI catalogue", hint: "Netherlands" },
+      { cat: "claims", name: "Claims and administrative data", hint: "by country" },
     ],
   },
   {
+    id: "biobanks",
     label: "Biobanks and registries",
-    tabs: [
-      { cat: "bbmri", name: "BBMRI-ERIC Directory", hint: "biobanks", keepCondition: true },
-      { cat: "erdri", name: "ERDRI", hint: "rare disease registries", keepCondition: true },
+    sources: [
+      { cat: "bbmri", name: "BBMRI-ERIC Directory", hint: "biobanks" },
+      { cat: "erdri", name: "ERDRI", hint: "rare disease registries" },
     ],
   },
   {
+    id: "networks",
     label: "Networks and partners",
-    tabs: [
-      { cat: "ern", name: "European Reference Networks", hint: "hospitals", keepCondition: false },
-      { cat: "ehden", name: "EHDEN data partners", hint: "OMOP", keepCondition: false },
+    sources: [
+      { cat: "ern", name: "European Reference Networks", hint: "hospitals" },
+      { cat: "ehden", name: "EHDEN data partners", hint: "OMOP" },
     ],
   },
 ];
+/** Lists without a condition: they show at once, whole, and can be narrowed. */
+const LISTS: Cat[] = ["claims", "ern", "ehden"];
+/** Whether a real-world data page shows results (else its form stands over the map). */
+export const rwdSearched = (sp: Params) => sp.go === "1" || LISTS.includes(rwdCat(sp));
+
+/** The same search in another source or view: the condition and countries go along, also through the lists that have no condition. */
+function sourceHref(sp: Params, change: Params): string {
+  const keep = { mode: "rwd", condition: sp.condition, countries: sp.countries, weak: sp.weak, holders: sp.holders };
+  return `/sites?${withParams({ ...keep, ...change }, rwdSearched(sp) ? { go: "1" } : {})}`;
+}
+const toSource = (sp: Params, t: SourceTab) => sourceHref(sp, { ...(t.cat === "ema" ? {} : { cat: t.cat }), ...(t.studies ? { view: "studies" } : {}) });
 
 type Mode = "registries" | "rwd" | "epi" | "studies" | "saved";
 
@@ -89,34 +114,77 @@ export function ModeTabs({ mode, about }: { mode?: Mode | null; about?: ReactNod
   );
 }
 
-/** The real-world data sources, searched one at a time on their own tabs (their fields differ), or all at once on the overview. */
-function CatalogueTabs({ sp, cat }: { sp: Params; cat: Cat }) {
+/** The views of a real-world data search: the same tabs as in "Studies and sites", in the same place. */
+function RwdTabs({ sp, cat }: { sp: Params; cat: Cat }) {
+  const group = GROUPS.find((g) => g.sources.some((t) => t.cat === cat));
+  const all = { cat: "all" };
   return (
-    <nav className="si-cat-groups" aria-label="Which source" data-testid="rwd-catalogues">
-      {CAT_GROUPS.map((g) => (
-        <div key={g.label} className="si-cat-group" role="group" aria-label={g.label}>
-          <span className="si-cat-label">{g.label}</span>
-          <div className="si-views si-wrap">
-            {g.tabs.map((t) => (
-              <Link
-                key={t.cat}
-                href={`/sites?${withParams(t.keepCondition ? { mode: "rwd", condition: sp.condition, countries: sp.countries } : { mode: "rwd", countries: sp.countries }, t.cat === "ema" ? {} : { cat: t.cat })}`}
-                className={cat === t.cat ? "active" : ""}
-                aria-current={cat === t.cat ? "page" : undefined}
-              >
-                {t.name} <span className="muted small">({t.hint})</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      ))}
+    <ViewTransition name="sx-tabs" share="sx-tabs" default="none">
+      <div className="rw-tabs">
+        <ViewTabs
+          current={cat === "all" ? (sp.view === "sources" ? "sources" : "institutions") : (group?.id ?? "")}
+          tabs={[
+            { id: "institutions", label: "Institutions", href: sourceHref(sp, all) },
+            { id: "sources", label: "By source", href: sourceHref(sp, { ...all, view: "sources" }) },
+            ...GROUPS.map((g) => ({ id: g.id, label: g.label, href: toSource(sp, g.sources[0]) })),
+          ]}
+        />
+      </div>
+    </ViewTransition>
+  );
+}
+
+const isOpen = (sp: Params, cat: Cat, t: SourceTab) => t.cat === cat && (cat !== "ema" || !!t.studies === (sp.view === "studies"));
+function SourceLinks({ sp, cat, sources }: { sp: Params; cat: Cat; sources: SourceTab[] }) {
+  return sources.map((t) => (
+    <Link key={t.name} href={toSource(sp, t)} aria-current={isOpen(sp, cat, t) ? "page" : undefined}>
+      {t.name} <span className="muted small">({t.hint})</span>
+    </Link>
+  ));
+}
+
+/** The sources of the group that is open, as the study types of the papers are in "Studies and sites". */
+function SourceChips({ sp, cat }: { sp: Params; cat: Cat }) {
+  const group = GROUPS.find((g) => g.sources.some((t) => t.cat === cat));
+  if (!group) return null;
+  return (
+    <nav className="si-views rw-chips" aria-label={`Sources: ${group.label}`} data-testid="rwd-catalogues">
+      <SourceLinks sp={sp} cat={cat} sources={group.sources} />
     </nav>
   );
 }
 
+const nameOf = (sp: Params, cat: Cat) => GROUPS.flatMap((g) => g.sources).find((t) => isOpen(sp, cat, t));
+
+/** Under the first form: every source on its own, for who wants one of them only. */
+function OneSource({ sp, cat }: { sp: Params; cat: Cat }) {
+  return (
+    <div className="sx-start-foot">
+      <p className="small strong">{cat === "all" ? "Or search one source" : "Other sources"}</p>
+      <nav aria-label="Which source" data-testid="rwd-catalogues">
+        {cat !== "all" && (
+          <div className="rw-group">
+            <div>
+              <Link href={sourceHref(sp, { cat: "all" })}>All sources at once</Link>
+            </div>
+          </div>
+        )}
+        {GROUPS.map((g) => (
+          <div key={g.id} className="rw-group" role="group" aria-label={g.label}>
+            <span className="muted small">{g.label}</span>
+            <div>
+              <SourceLinks sp={sp} cat={cat} sources={g.sources} />
+            </div>
+          </div>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
 /**
- * The frame of every Site Intelligence page: the modes in a slim bar on top and, in real-world data mode, every source in
- * its group at the side. No page title (the user's decision, December 2026: the menu already says where you are, and the space
+ * The frame of every Site Intelligence page: the modes in a slim bar on top and, in real-world data mode, the views and
+ * sources in the head, as "Studies and sites" has its own. No page title (the user's decision, December 2026: the menu already says where you are, and the space
  * belongs to the results); only a single shortlist shows its name. The empty search stands over a map.
  */
 export function SiShell({
@@ -173,12 +241,17 @@ export function SiShell({
             {actions && <div className="sx-actions">{actions}</div>}
           </header>
         )}
-        {mode === "rwd" && cat ? (
-          <div className="sx-cols">
-            <aside className="sx-panel sx-sources" aria-label="Sources">
-              <CatalogueTabs sp={sp} cat={cat} />
-            </aside>
-            <div className="sx-col">{children}</div>
+        {mode === "rwd" && cat && start ? (
+          <section className="sx-panel sx-start rw-start">
+            <h1>{cat === "all" ? "Who holds real-world data on this disease?" : nameOf(sp, cat)?.name}</h1>
+            {children}
+            <OneSource sp={sp} cat={cat} />
+          </section>
+        ) : mode === "rwd" && cat ? (
+          <div className="rw">
+            <RwdTabs sp={sp} cat={cat} />
+            <SourceChips sp={sp} cat={cat} />
+            {children}
           </div>
         ) : (
           children

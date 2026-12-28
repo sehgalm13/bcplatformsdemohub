@@ -11,15 +11,14 @@ import { relax } from "@/lib/partner-map-model";
 import { countryKey } from "@/lib/partner-match-model";
 import {
   categoryCounts,
-  categoryOf,
-  COLOUR_BY,
   countryTotals,
   dotSizes,
   fitLabels,
   placeApart,
   radiusFor,
-  type AtlasItem,
-  type ColourBy,
+  type Lens,
+  type MapDot,
+  type MapLook,
   type Region,
 } from "@/lib/site-map-model";
 import { cityNorm } from "@/lib/site-intel-model";
@@ -28,7 +27,6 @@ type View = { k: number; x: number; y: number };
 /** The region chosen in the filter above ("world" for all of them). */
 export type Preset = "world" | Region;
 type Show = "institutions" | "countries";
-const LENS_STORE = "bc-site-map-lens-v1";
 /** A region as a whole (corners in degrees), shown when none of its institutions is among the points yet. */
 const REGION_BOX: Record<Region, [[number, number], [number, number]]> = {
   europe: [[-11, 35], [32, 70]],
@@ -45,7 +43,7 @@ const PARTNER_COLOUR: Record<string, string> = {
 };
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const clampK = (k: number) => Math.min(64, Math.max(1, k));
-const onOurLists = (p: AtlasItem) => p.partner === "direct" || p.partner === "network" || p.partner === "member";
+const onOurLists = (p: MapDot) => p.partner === "direct" || p.partner === "network" || p.partner === "member";
 const nf = (n: number) => n.toLocaleString("en-GB");
 const LABELS = 16;
 /** With so few institutions in view, each dot carries its own name; else the names of the cities. */
@@ -53,8 +51,8 @@ const NAMED = 14;
 const short = (s: string) => (s.length > 34 ? `${s.slice(0, 33).trimEnd()}…` : s);
 
 /** The colour of a category under a lens: grey for "nothing found", the brand teal for direct partners, else a series colour. */
-export function colourFor(by: ColourBy, id: string): string {
-  const cats = COLOUR_BY[by].cats;
+function colourFor(lenses: Record<string, Lens>, by: string, id: string): string {
+  const cats = lenses[by].cats;
   const cat = cats.find((c) => c.id === id);
   if (!cat || cat.muted) return MUTED;
   if (by === "partners") return PARTNER_COLOUR[id] ?? MUTED;
@@ -71,11 +69,12 @@ let countries: FeatureCollection<Geometry> | null = null;
 /**
  * The institutions of a search on a map, each as a dot of its own at every zoom (the user's decision, December 2026: never
  * combined into a numbered bubble); those that would cover each other stand side by side. Lenses: colour by partner lists,
- * study design or institution type, with a legend; dots sized by their studies; as institutions or country totals. The map
+ * study design, institution type or what an institution has (`look`), with a legend; as institutions or country totals. The map
  * has no filter of its own: the one filter above it, with the regions, changes the map and the table together (the user's
  * decision, December 2026). Partner marks are internal.
  */
-export function SiteMap({
+export function SiteMap<P extends MapDot>({
+  look,
   points,
   withoutPlace,
   total,
@@ -88,8 +87,10 @@ export function SiteMap({
   bring,
   onSelect,
 }: {
+  /** What this search's map shows: how dots are coloured and sized, and the words. */
+  look: MapLook<P>;
   /** The placed institutions of the table. */
-  points: AtlasItem[];
+  points: P[];
   withoutPlace: number;
   /** All rows of the table, and how many of them are beyond what the map holds. */
   total: number;
@@ -114,7 +115,7 @@ export function SiteMap({
   const H = useHeight(wrap, 420, 240);
   const [world, setWorld] = useState(countries);
   const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 });
-  const [colour, setColour] = useState<ColourBy>(points.some((p) => p.partner && p.partner !== "hint") ? "partners" : "design");
+  const [colour, setColour] = useState(points.some((p) => p.partner && p.partner !== "hint") ? "partners" : Object.keys(look.lenses)[1]);
   const [show, setShow] = useState<Show>("institutions");
   const [hint, setHint] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -140,20 +141,20 @@ export function SiteMap({
   // The lens is kept in this browser, so the map opens as it was left.
   useLayoutEffect(() => {
     try {
-      const raw = localStorage.getItem(LENS_STORE);
+      const raw = localStorage.getItem(look.store);
       if (raw) {
-        const s = JSON.parse(raw) as { colour?: ColourBy; show?: Show };
-        if (s.colour && COLOUR_BY[s.colour]) setColour(s.colour);
+        const s = JSON.parse(raw) as { colour?: string; show?: Show };
+        if (s.colour && look.lenses[s.colour]) setColour(s.colour);
         if (s.show === "countries" || s.show === "institutions") setShow(s.show);
       }
     } catch {
       /* nothing kept yet */
     }
     setLoaded(true);
-  }, []);
+  }, [look]);
   useEffect(() => {
-    if (loaded) localStorage.setItem(LENS_STORE, JSON.stringify({ colour, show }));
-  }, [colour, show, loaded]);
+    if (loaded) localStorage.setItem(look.store, JSON.stringify({ colour, show }));
+  }, [colour, show, loaded, look]);
 
   const projection = useMemo(() => geoNaturalEarth1().fitExtent([[6, 6], [W - 6, H - 6]], { type: "Sphere" }), [W, H]);
   const path = useMemo(() => geoPath(projection), [projection]);
@@ -169,7 +170,7 @@ export function SiteMap({
   // ---- what is shown ------------------------------------------------------------------------------------------------
   // A region hides the others at once, before the page has filtered the table by it.
   const visible = useMemo(() => (region === "world" ? points : points.filter((p) => p.region === region)), [points, region]);
-  const cats = useMemo(() => categoryCounts(visible, colour), [visible, colour]);
+  const cats = useMemo(() => categoryCounts(visible, colour, look), [visible, colour, look]);
 
   // ---- view changes -------------------------------------------------------------------------------------------------
   const animateTo = useCallback(
@@ -205,7 +206,7 @@ export function SiteMap({
   );
   /** The view that frames these points (a little room around them; one city zooms in, but not endlessly). */
   const fitPoints = useCallback(
-    (list: AtlasItem[], maxK = 24): View => {
+    (list: P[], maxK = 24): View => {
       const xy = list.map((p) => base.get(p.key)).filter((v): v is [number, number] => !!v);
       if (!xy.length) return { k: 1, x: 0, y: 0 };
       // The outermost 2% on each side do not decide the frame, so one odd coordinate does not shrink the map.
@@ -348,7 +349,7 @@ export function SiteMap({
   );
 
   // With few studies each, the dots stay small: the scale starts at a dozen.
-  const sizeMax = Math.max(12, ...points.map((p) => p.studies));
+  const sizeMax = Math.max(12, ...points.map(look.size));
   // Placed for exactly the zoom the map rests at; while it glides the dots keep their places beside each other, so nothing is worked out per frame.
   // Only in the browser, once it knows its frame (null until then): on the small live server the thousand dots of a large search
   // had held up its page for half a minute (28 December 2026).
@@ -367,14 +368,14 @@ export function SiteMap({
       return [a[0] * rest, a[1] * rest];
     });
     // The ring of a listed partner needs its own room.
-    return placeApart(at, visible.map((p) => radius(p.studies) + (onOurLists(p) ? 3.5 : 0)));
-  }, [visible, base, rest, placedAt, radius]);
+    return placeApart(at, visible.map((p) => radius(look.size(p)) + (onOurLists(p) ? 3.5 : 0)));
+  }, [visible, base, rest, placedAt, radius, look]);
   const dots = (placedAt === null ? [] : visible)
     .flatMap((p, i) => {
       const a = base.get(p.key);
       if (!a) return [];
       const [cx, cy] = screen(a);
-      const d = { p, r: radius(p.studies), cx: cx + apart[i][0], cy: cy + apart[i][1] };
+      const d = { p, r: radius(look.size(p)), cx: cx + apart[i][0], cy: cy + apart[i][1] };
       return d.cx < -20 || d.cy < -20 || d.cx > W + 20 || d.cy > H + 20 ? [] : [d];
     })
     .sort((a, b) => b.r - a.r);
@@ -420,7 +421,7 @@ export function SiteMap({
   /** A label stands clear of the ring around the chosen institution. */
   const gapOf = (l: { x: number; y: number }) => (ringAt && ringAt.x === l.x && ringAt.y === l.y ? 12 : 5);
 
-  const totals = show === "countries" ? countryTotals(visible, colour) : [];
+  const totals = show === "countries" ? countryTotals(visible, colour, look) : [];
   const totalMax = Math.max(1, ...totals.map((t) => t.institutions));
   const rawBubbles = totals.map((t) => {
     const a = projection([t.lon, t.lat]);
@@ -430,11 +431,12 @@ export function SiteMap({
   const moved = relax(rawBubbles, 8);
   const bubbles = rawBubbles.map((b, i) => ({ ...b, at: moved[i] }));
 
-  const catLabel = (p: AtlasItem) => COLOUR_BY[colour].cats.find((c) => c.id === categoryOf(p, colour))?.label ?? "";
-  const sizeWords = (n: number) => `${nf(n)} ${n === 1 ? "study" : "studies"}`;
+  const catLabel = (p: P) => look.lenses[colour].cats.find((c) => c.id === look.of(p, colour))?.label ?? "";
+  const unit = (n: number) => look.unit[n === 1 ? 0 : 1];
+  const paint = (id: string) => colourFor(look.lenses, colour, id);
   const legendSizes = [Math.round(sizeMax / 4), sizeMax];
 
-  const outline = (id: string) => (colourFor(colour, id) === MUTED ? "var(--bc-chart-axis)" : colourFor(colour, id));
+  const outline = (id: string) => (paint(id) === MUTED ? "var(--bc-chart-axis)" : paint(id));
 
   return (
     <div className="pm sm sx-mapbox" data-testid="si-map">
@@ -445,7 +447,7 @@ export function SiteMap({
           viewBox={`0 0 ${W} ${H}`}
           className="pm-svg"
           role="img"
-          aria-label="Map of candidate institutions from public registries"
+          aria-label={look.aria}
           onPointerDown={onPointerDown}
           onDoubleClick={(e) => {
             const r = svgRef.current!.getBoundingClientRect();
@@ -483,8 +485,8 @@ export function SiteMap({
                 <circle key={p.key} cx={cx} cy={cy} r={Math.max(r + 2, 9)} fill="transparent" className="sx-hit" onClick={() => !wasDrag() && onSelect(p.key)} />
               ))}
               {dots.map(({ p, r, cx, cy }) => {
-                  const cat = categoryOf(p, colour);
-                  const muted = colourFor(colour, cat) === MUTED;
+                  const cat = look.of(p, colour);
+                  const muted = paint(cat) === MUTED;
                   return (
                     <g
                       key={p.key}
@@ -503,10 +505,10 @@ export function SiteMap({
                         <>
                           <div className="pm-tip-title">{p.name}</div>
                           <div className="pm-tip-line muted">{[p.city, p.country].filter(Boolean).join(", ")}</div>
-                          <TipRow value={nf(p.studies)} label={p.studies === 1 ? "study" : "studies"} />
+                          <TipRow value={nf(look.size(p))} label={unit(look.size(p))} />
                           {colour !== "none" && (
                             <div className="pm-tip-line">
-                              <i style={{ background: colourFor(colour, cat) }} /> {catLabel(p)}
+                              <i style={{ background: paint(cat) }} /> {catLabel(p)}
                             </div>
                           )}
                           {p.partnerText && colour !== "partners" && <div className="pm-tip-line">{p.partnerText} (internal)</div>}
@@ -520,7 +522,7 @@ export function SiteMap({
                         cy={cy}
                         r={r}
                         className={muted ? "sx-dot-off" : "sx-dot-on"}
-                        style={muted ? undefined : { fill: colourFor(colour, cat) }}
+                        style={muted ? undefined : { fill: paint(cat) }}
                         strokeDasharray={p.precision === "city" ? "2 1.5" : undefined}
                       />
                     </g>
@@ -562,7 +564,7 @@ export function SiteMap({
                           <TipRow value={nf(t.institutions)} label={t.institutions === 1 ? "institution" : "institutions"} />
                           {colour !== "none" &&
                             t.cats.map((c) => (
-                              <TipRow key={c.id} value={`${nf(c.n)} of ${nf(t.institutions)}`} label={COLOUR_BY[colour].cats.find((x) => x.id === c.id)?.label ?? c.id} color={colourFor(colour, c.id)} />
+                              <TipRow key={c.id} value={`${nf(c.n)} of ${nf(t.institutions)}`} label={look.lenses[colour].cats.find((x) => x.id === c.id)?.label ?? c.id} color={paint(c.id)} />
                             ))}
                           <div className="pm-tip-hint">Click to see its institutions</div>
                         </>,
@@ -573,7 +575,7 @@ export function SiteMap({
                         t.cats.map((c) => {
                           const len = (circ * c.n) / t.institutions;
                           const el = (
-                            <circle key={c.id} r={ring} fill="none" stroke={colourFor(colour, c.id)} strokeWidth={4} strokeDasharray={`${len} ${circ}`} strokeDashoffset={-done} transform="rotate(-90)" />
+                            <circle key={c.id} r={ring} fill="none" stroke={paint(c.id)} strokeWidth={4} strokeDasharray={`${len} ${circ}`} strokeDashoffset={-done} transform="rotate(-90)" />
                           );
                           done += len;
                           return el;
@@ -611,10 +613,10 @@ export function SiteMap({
         <div className="sx-mapbar-row">
           <label className="sm-lenses">
             Colour by
-            <select value={colour} onChange={(e) => setColour(e.target.value as ColourBy)} data-testid="sm-colour">
-              {(Object.keys(COLOUR_BY) as ColourBy[]).map((c) => (
+            <select value={colour} onChange={(e) => setColour(e.target.value)} data-testid="sm-colour">
+              {Object.keys(look.lenses).map((c) => (
                 <option key={c} value={c}>
-                  {COLOUR_BY[c].label}
+                  {look.lenses[c].label}
                 </option>
               ))}
             </select>
@@ -650,7 +652,7 @@ export function SiteMap({
                   <svg width={radius(v) * 2 + 4} height={radius(v) * 2 + 4} aria-hidden="true">
                     <circle cx={radius(v) + 2} cy={radius(v) + 2} r={radius(v)} fill="none" stroke="var(--bc-color-brand-700)" strokeWidth={1.2} />
                   </svg>
-                  {sizeWords(v)}
+                  {nf(v)} {unit(v)}
                 </span>
               ))}
             {points.some(onOurLists) && (
@@ -663,18 +665,17 @@ export function SiteMap({
             )}
           </div>
           <p>
-            The same institutions as in the table below: the filter above the map changes both. Placed by the registry&apos;s coordinates (often the city&apos;s), or at the city of the ROR organisation
-            (dashed outline). Every institution is a dot of its own. Where several would cover each other they stand side by side, so a dot can be a little off its place: zoom in and they move to it. Drag to move; click a country, double-click or Ctrl + scroll to zoom.
+            The same institutions as in the table below: the filter above the map changes both. {look.placed} Every institution is a dot of its own. Where several would cover each other they stand side by side, so a dot can be a little off its place: zoom in and they move to it. Drag to move; click a country, double-click or Ctrl + scroll to zoom.
           </p>
           </Info>
         </span>
         </div>
         {/* What the colours mean, with every group (0 where empty). Hospitals are filtered above, for the map and the table alike. */}
         {colour !== "none" && (
-          <ul className="sm-legend" aria-label={`Colours: ${COLOUR_BY[colour].label}`} data-testid="sm-legend">
+          <ul className="sm-legend" aria-label={`Colours: ${look.lenses[colour].label}`} data-testid="sm-legend">
             {cats.map((c) => (
               <li key={c.id} className={c.n === 0 ? "zero" : undefined} data-testid={`sm-cat-${c.id}`}>
-                <i style={{ background: colourFor(colour, c.id) === MUTED ? "var(--bc-color-paper)" : colourFor(colour, c.id), borderColor: outline(c.id) }} aria-hidden />
+                <i style={{ background: paint(c.id) === MUTED ? "var(--bc-color-paper)" : paint(c.id), borderColor: outline(c.id) }} aria-hidden />
                 {c.label} <span>{nf(c.n)}</span>
               </li>
             ))}

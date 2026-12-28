@@ -157,7 +157,7 @@ test("the summary is a fixed template over the numbers: strong per kind, institu
   const beside = overviewSummary(q(), cards, inst, { withCards: true });
   // The page's title line names the condition and the countries.
   assert.equal(beside.headline, "1 data source or dataset, 1 real-world study and 1 rare disease registry name or list it.");
-  assert.deepEqual(beside.points, s.points.slice(0, 2));
+  assert.deepEqual(beside.points, ["1 institution appears in two or more sources.", s.points[1]], "their number stands in the line above");
 });
 
 test("beside the source cards, the per-source figures are left out of the headline", () => {
@@ -175,7 +175,7 @@ test("the CSV: one row per institution with strong and weaker counts per source,
   const csv = overviewCsv(q(), [sourceCard(sourceDef("ema"), q(), { status: "ok", records: fromEmaRows(EMA).records })], inst, { sourceLines: ["Test source line"] });
   assert.match(csv, /^Real public catalogue and directory metadata/);
   assert.match(csv, /Source: Test source line/);
-  assert.match(csv, /Institution,ROR ID,ROR city,/);
+  assert.match(csv, /Institution,ROR ID,City,/);
   assert.match(csv, /University Hospital Example \(fictional\),https:\/\/ror\.org\/0exampl01,Exampleburg,Germany,Example Biobank; Uniklinik Example,2,,2,1,1,0,(,){8}1,1,,,EURACAN \(Full Member\)/);
   assert.match(csv, /EURACAN \(Full Member\)/);
   assert.match(csv, /,'=Example partner\n/, "formula-like text is neutralised");
@@ -192,6 +192,37 @@ test("the table's own filters: sources (all of them), name words, sort, one inst
   assert.deepEqual(names({ find: "uniklinik" }), ["University Hospital Example (fictional)"], "the names the sources use count");
   assert.deepEqual(names({ find: "netherlands" }), ["Example UMC (fictional)"]);
   assert.deepEqual(names({ sort: "name" }), ["Example CRO (fictional)", "Example UMC (fictional)", "University Hospital Example (fictional)"]);
-  assert.deepEqual(parseTableFilter({ src: ["bbmri", "nonsense"], sort: "bogus" }), { sources: ["bbmri"], find: "", sort: "sources" });
+  assert.deepEqual(names({ country: "Netherlands" }), ["Example UMC (fictional)"]);
+  assert.equal(names({ sort: "studies" })[2], "Example UMC (fictional)", "it conducted none");
+  assert.deepEqual(parseTableFilter({ src: ["bbmri", "nonsense"], sort: "bogus" }), { sources: ["bbmri"], find: "", country: "", sort: "sources" });
 });
 
+
+test("on the map: data held and studies conducted apart, places never guessed, one filter for map, table and CSV", async () => {
+  const { chosenInstitutions, dataItems, DATA_LOOK } = await import("../src/lib/rwd-map-model");
+  const links = [...fromEmaRows(EMA).links, ...fromStudyRows(STUDIES, { "i:uniklinik-example": UH }).links, ...fromBbmriRows(BBMRI).links, ...fromHriRows(HRI).links];
+  const rows = overviewInstitutions(links, q()).map((i) => (i.ror ? { ...i, place: { lat: 50, lon: 9 } } : i));
+  const c = chosenInstitutions(rows, {}, q());
+  assert.equal(c.filtered, false);
+  const { items, withoutPlace } = dataItems(c.rows, 10, false, () => [], c.regions);
+  const uni = items.find((x) => x.name.startsWith("University Hospital"))!;
+  const cro = items.find((x) => x.name.startsWith("Example CRO"))!;
+  assert.equal(uni.held, uni.kinds.dataset + uni.kinds.biobank + uni.kinds.registry);
+  assert.equal(uni.held + uni.conducted, uni.sources.reduce((a, s) => a + s.n, 0));
+  assert.ok(uni.conducted > 0 && uni.held > 0);
+  assert.equal(DATA_LOOK.of(uni, "evidence"), "both");
+  assert.equal(DATA_LOOK.of(uni, "kind"), "several");
+  assert.equal(DATA_LOOK.of(cro, "evidence"), "conducted");
+  assert.equal(cro.held, 0);
+  assert.equal(cro.placed, false);
+  assert.equal(cro.region, "");
+  assert.equal(withoutPlace, items.filter((x) => !x.placed).length);
+  // Every category an institution can get is in the legend.
+  for (const [by, lens] of Object.entries(DATA_LOOK.lenses)) for (const x of items) assert.ok(lens.cats.some((k) => k.id === DATA_LOOK.of(x, by)), by);
+  // A region keeps only what lies in it; one without a place is in the world view only.
+  const europe = chosenInstitutions(rows, { region: "europe" }, q());
+  assert.deepEqual(europe.rows.map((r) => r.key), rows.filter((r) => c.regions.get(r.key) === "europe").map((r) => r.key));
+  assert.equal(europe.filtered, true);
+  assert.equal(chosenInstitutions(rows, { partners: "1" }, q()).rows.length, rows.length, "without partner lists nothing is filtered");
+  assert.deepEqual(chosenInstitutions(rows, { partners: "1" }, q(), (i) => i.key === cro.key).rows.map((r) => r.key), [cro.key]);
+});

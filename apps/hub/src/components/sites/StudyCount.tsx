@@ -27,9 +27,9 @@ export function StudyCount({
   refs?: StudyRef[];
   testId?: string;
   /** What is counted: the wording of the tooltip and messages. */
-  noun?: "study" | "paper";
+  noun?: "study" | "paper" | "record";
 }) {
-  const many = noun === "paper" ? "papers" : "studies";
+  const many = noun === "study" ? "studies" : `${noun}s`;
   const id = useId().replace(/:/g, "");
   // The list is drawn only once opened, so a closed count is just its number (in the page's text and its size).
   const [opened, setOpened] = useState(false);

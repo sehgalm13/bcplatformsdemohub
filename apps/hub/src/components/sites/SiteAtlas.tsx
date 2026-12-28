@@ -9,7 +9,7 @@ import { Info } from "@/components/sites/Info";
 import { StudyCount } from "@/components/sites/StudyCount";
 import type { PartnerMark } from "@/lib/partner-match-model";
 import { openalexWorksUrl, STUDY_WHICH, type StudyListItem, type StudyWhich } from "@/lib/site-intel-model";
-import type { AtlasItem } from "@/lib/site-map-model";
+import { TRIAL_LOOK, type AtlasItem, type MapDot, type MapLook } from "@/lib/site-map-model";
 
 const nf = (n: number) => n.toLocaleString("en-GB");
 const REGISTRY_NAME: Record<string, string> = { ctgov: "ClinicalTrials.gov", ctis: "EU CTIS", isrctn: "ISRCTN", drks: "DRKS" };
@@ -62,42 +62,15 @@ export function RegionButtons({ given, regions }: { given: Preset; regions: { id
 /** The institution chosen when the map was last left, so coming back from another view finds it again. Set in the browser only. */
 let left: { query: string; picked: string } | null = null;
 
-/**
- * The hospitals of a search on one page: a map with the chosen one beside it (its studies and papers), and under it the
- * table of all of them (`children`), which is the only list. One filter above both (`filters`) changes the map and the table.
- * A numbered bubble on the map lists its hospitals beside the map; a row of the table can be shown on the map, and the
- * chosen hospital's row is marked.
- */
-export function SiteAtlas({
-  items,
-  withoutPlace,
-  marks,
-  total,
-  query,
-  names,
-  years,
-  partnersKnown,
-  shortlists,
-  onShortlists,
-  region: given,
-  stamp,
-  filters,
-  children,
-}: {
-  items: AtlasItem[];
+/** What the two searches with a map (studies and sites, real-world data) share on their page of institutions. */
+export interface AtlasFrame<P> {
+  items: P[];
   withoutPlace: number;
-  marks: Record<string, PartnerMark[]>;
   /** All rows of the table: the map holds the first 1,000. */
   total: number;
   /** The search as the page's address has it: every count opens its list from the same search. */
   query: string;
-  /** All names of the disease that were looked for. */
-  names: string[];
-  /** The years of the real-world papers. */
-  years: [number, number];
   partnersKnown: boolean;
-  shortlists: AtlasLists[];
-  onShortlists: Record<string, AtlasLists[]>;
   /** The region the page was filtered to. */
   region: Preset;
   /** Changes with every answer of the page (its address). */
@@ -106,7 +79,55 @@ export function SiteAtlas({
   filters: ReactNode;
   /** The table under the map. */
   children: ReactNode;
+}
+
+/** The hospitals of a search of studies and sites: beside the map the chosen one's studies and papers. */
+export function SiteAtlas({
+  marks,
+  names,
+  years,
+  shortlists,
+  onShortlists,
+  ...frame
+}: AtlasFrame<AtlasItem> & {
+  marks: Record<string, PartnerMark[]>;
+  /** All names of the disease that were looked for. */
+  names: string[];
+  /** The years of the real-world papers. */
+  years: [number, number];
+  shortlists: AtlasLists[];
+  onShortlists: Record<string, AtlasLists[]>;
 }) {
+  return (
+    <Atlas
+      {...frame}
+      look={TRIAL_LOOK}
+      details={(x, close) => (
+        <Details key={x.key} x={x} query={frame.query} names={names} years={years} marks={marks[x.key]} shortlists={shortlists} on={onShortlists[x.pick]} onClose={close} />
+      )}
+    />
+  );
+}
+
+/**
+ * The institutions of a search on one page: a map with the chosen one beside it (`details`), and under it the table of all of
+ * them (`children`), which is the only list. One filter above both (`filters`) changes the map and the table. A row of the
+ * table can be shown on the map, and the chosen institution's row is marked. One frame for both searches with a map, so the
+ * two pages stay alike (the user's request, December 2026).
+ */
+export function Atlas<P extends MapDot & { placed: boolean }>({
+  look,
+  details,
+  items,
+  withoutPlace,
+  total,
+  query,
+  partnersKnown,
+  region: given,
+  stamp,
+  filters,
+  children,
+}: AtlasFrame<P> & { look: MapLook<P>; details: (x: P, close: () => void) => ReactNode }) {
   const [picked, setPicked] = useState<string | null>(() => (left?.query === query ? left.picked : null));
   const [bring, setBring] = useState<{ key: string; n: number } | null>(null);
   const [closed, setClosed] = useState(false);
@@ -144,6 +165,7 @@ export function SiteAtlas({
           {filters}
           <section className="sx-panel sx-mapcard" aria-label="Map" data-side={chosen ? "" : undefined} data-testid="si-map-section">
             <SiteMap
+              look={look}
               points={placed}
               withoutPlace={withoutPlace}
               total={total}
@@ -157,19 +179,7 @@ export function SiteAtlas({
               onSelect={pick}
             />
             {chosen && (
-              <div className="sx-side">
-                <Details
-                  key={chosen.key}
-                  x={chosen}
-                  query={query}
-                  names={names}
-                  years={years}
-                  marks={marks[chosen.key]}
-                  shortlists={shortlists}
-                  on={onShortlists[chosen.pick]}
-                  onClose={() => setClosed(true)}
-                />
-              </div>
+              <div className="sx-side">{details(chosen, () => setClosed(true))}</div>
             )}
           </section>
         {children}
@@ -203,7 +213,7 @@ type Got<T> = T | { error: string } | null;
 /** The institutions' details already loaded in this window. */
 const answers = new Map<string, unknown>();
 
-function useDetails<T>(src: string): Got<T> {
+export function useDetails<T>(src: string): Got<T> {
   const [got, setGot] = useState<Got<T>>(() => (answers.get(src) as T | undefined) ?? null);
   useEffect(() => {
     if (answers.has(src)) return;
@@ -439,7 +449,7 @@ function Details({
   );
 }
 
-function Latest({ title, list }: { title: string; list: StudyListItem[] }) {
+export function Latest({ title, list }: { title: string; list: StudyListItem[] }) {
   return (
     <div className="sx-latest">
       <h3>{title}</h3>

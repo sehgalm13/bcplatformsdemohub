@@ -3,7 +3,8 @@
  * colour it (partners, study design, institution type; recruiting, recent activity and registries were taken out in December 2026; dots
  * are sized by their studies, there is no size choice: the user's review, December 2026), totals per country, and spreading
  * institutions that share one place (registries often give the city's coordinates). Real public registry data, not the
- * partner network; partner marks are internal.
+ * partner network; partner marks are internal. The map itself is one for both searches (studies and sites, real-world data):
+ * what differs between them is its `MapLook`.
  */
 import { regionOf, type Region } from "./partner-map-model";
 import { shortlistKey, studyDesign, STUDY_DESIGNS, type Site } from "./site-intel-model";
@@ -84,6 +85,38 @@ export function institutionType(types: string[]): "hospital" | "university" | "r
   return "other";
 }
 
+/** One way to colour the map: its name and its groups, in legend order. */
+export interface Lens {
+  label: string;
+  cats: { id: string; label: string; muted?: boolean }[];
+}
+/** What the map needs to know of an institution, whichever search found it. */
+export interface MapDot {
+  key: string;
+  name: string;
+  city: string;
+  country: string;
+  lat: number;
+  lon: number;
+  precision: "site" | "city";
+  region: Region | "";
+  partner: SiteMapPoint["partner"];
+  partnerText: string;
+}
+/** What differs between the maps of the two searches: how dots are sized and coloured, and the words. */
+export interface MapLook<P> {
+  /** Where the browser keeps the chosen lens. */
+  store: string;
+  aria: string;
+  lenses: Record<string, Lens>;
+  of: (p: P, by: string) => string;
+  /** What a dot's size stands for, and its unit. */
+  size: (p: P) => number;
+  unit: [string, string];
+  /** How the institutions got their places, for "About the map". */
+  placed: string;
+}
+
 /** The category of a point under a colour lens (an id from `COLOUR_BY[by].cats`). */
 export function categoryOf(p: SiteMapPoint, by: ColourBy): string {
   switch (by) {
@@ -98,12 +131,23 @@ export function categoryOf(p: SiteMapPoint, by: ColourBy): string {
   }
 }
 
+/** The look of the map of studies and sites. */
+export const TRIAL_LOOK: MapLook<SiteMapPoint> = {
+  store: "bc-site-map-lens-v1",
+  aria: "Map of candidate institutions from public registries",
+  lenses: COLOUR_BY,
+  of: (p, by) => categoryOf(p, by as ColourBy),
+  size: (p) => p.studies,
+  unit: ["study", "studies"],
+  placed: "Placed by the registry's coordinates (often the city's), or at the city of the ROR organisation (dashed outline).",
+};
+
 /** Points counted per category, in legend order (categories with none left out). */
-export function categoryCounts(points: SiteMapPoint[], by: ColourBy): { id: string; label: string; muted: boolean; n: number }[] {
+export function categoryCounts<P>(points: P[], by: string, look: Pick<MapLook<P>, "lenses" | "of">): { id: string; label: string; muted: boolean; n: number }[] {
   const n = new Map<string, number>();
-  for (const p of points) n.set(categoryOf(p, by), (n.get(categoryOf(p, by)) ?? 0) + 1);
+  for (const p of points) n.set(look.of(p, by), (n.get(look.of(p, by)) ?? 0) + 1);
   // Every group, with 0 where no institution falls in it, so the legend is the same from search to search.
-  return COLOUR_BY[by].cats.map((c) => ({ id: c.id, label: c.label, muted: !!c.muted, n: n.get(c.id) ?? 0 }));
+  return look.lenses[by].cats.map((c) => ({ id: c.id, label: c.label, muted: !!c.muted, n: n.get(c.id) ?? 0 }));
 }
 
 /** The map region of a point (Europe, the Americas, Asia-Pacific; "" for the rest), as on the partner map. */
@@ -155,14 +199,15 @@ export interface CountryTotal {
 }
 
 /** One total per country: institutions and the colour lens's categories; largest first. */
-export function countryTotals(points: SiteMapPoint[], colour: ColourBy): CountryTotal[] {
-  const by = new Map<string, SiteMapPoint[]>();
-  for (const p of points) by.set(p.country, [...(by.get(p.country) ?? []), p]);
-  const order = COLOUR_BY[colour].cats.map((c) => c.id);
+export function countryTotals<P extends { country: string; lat: number; lon: number }>(points: P[], colour: string, look: Pick<MapLook<P>, "lenses" | "of">): CountryTotal[] {
+  const by = new Map<string, P[]>();
+  // An institution whose country no source gives is in no total.
+  for (const p of points) if (p.country) by.set(p.country, [...(by.get(p.country) ?? []), p]);
+  const order = look.lenses[colour].cats.map((c) => c.id);
   return [...by]
     .map(([country, list]) => {
       const cat = new Map<string, number>();
-      for (const p of list) cat.set(categoryOf(p, colour), (cat.get(categoryOf(p, colour)) ?? 0) + 1);
+      for (const p of list) cat.set(look.of(p, colour), (cat.get(look.of(p, colour)) ?? 0) + 1);
       return {
         country,
         lat: list.reduce((a, p) => a + p.lat, 0) / list.length,

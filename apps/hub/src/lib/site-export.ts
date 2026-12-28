@@ -26,7 +26,8 @@ import { claimsCsv, ClaimsQueryError, parseClaimsQuery } from "./claims-model";
 import { runOverview } from "./rwd-overview";
 import { epiSourceLines, runEpiSearch } from "./epi";
 import { EPI_SOURCE_NAME, epiCsv, EpiQueryError, parseEpiQuery } from "./epi-model";
-import { filterInstitutions, overviewCsv, OverviewQueryError, parseOverviewQuery, parseTableFilter } from "./rwd-overview-model";
+import { overviewCsv, OverviewQueryError, parseOverviewQuery, sourceDef } from "./rwd-overview-model";
+import { chosenInstitutions } from "./rwd-map-model";
 import { HRI_SOURCE_LINE, searchHri } from "./hri";
 import { dutchTerms, hriCsv, HriQueryError, parseHriQuery } from "./hri-model";
 import { ernCsv, ErnQueryError, parseErnQuery } from "./ern-model";
@@ -34,7 +35,7 @@ import { ERDRI_SOURCE_LINE, searchErdri } from "./erdri";
 import { erdriCsv, ErdriQueryError, parseErdriQuery } from "./erdri-model";
 import { runSiteSearch, siteTopicGroups, siteTopicList, sourceLines } from "./site-intel";
 import { loadPartnerIndex } from "./partner-network";
-import { siteMarks } from "./partner-match-model";
+import { rwdMarks, siteMarks } from "./partner-match-model";
 import { askedRegion, REGIONS, siteRegions } from "./site-map-model";
 import { siteTopicsByGroup, filterSites, STUDY_DESIGNS, parseSiteTableFilter, sponsorRows, studyRows, topicMatcher, viewCsv, RWE_TERMS, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "./site-intel-model";
 
@@ -521,11 +522,22 @@ async function hriExport(sp: Record<string, string[]>): Promise<Response> {
 async function overviewExport(sp: Record<string, string[]>): Promise<Response> {
   try {
     const q = parseOverviewQuery(sp);
-    const filter = parseTableFilter(sp);
-    const o = await runOverview(q);
-    o.institutions = filterInstitutions(o.institutions, filter, q);
+    const [o, idx] = await Promise.all([runOverview(q), loadPartnerIndex()]);
+    // The same rows as in the table under the map, its filter included.
+    const c = chosenInstitutions(o.institutions, sp, q, idx ? (i) => rwdMarks(idx, i).length > 0 : undefined);
+    const filters = [
+      c.region !== "world" && REGIONS[c.region],
+      c.filter.find && `name, city or country "${c.filter.find}"`,
+      c.filter.country && `country ${c.filter.country}`,
+      c.filter.sources.length && `evidence in ${c.filter.sources.map((x) => sourceDef(x).short).join(" and ")}`,
+      sp.partners?.[0] === "1" && idx && "our partners",
+    ].filter(Boolean);
     const slug = q.condition.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    return new Response("\ufeff" + overviewCsv({ ...q, names: allNamesOf(q.condition) }, o.cards, o.institutions, { sourceLines: o.sourceLines }), {
+    return new Response("\ufeff" + overviewCsv({ ...q, names: allNamesOf(q.condition) }, o.cards, c.rows, {
+        sourceLines: o.sourceLines,
+        ...(filters.length ? { filtered: `${filters.join(", ")} (${c.rows.length} of ${o.institutions.length} institutions)` } : {}),
+        ...(idx ? { partnersOf: (i) => rwdMarks(idx, i).map((m) => m.text).join("; ") } : {}),
+      }), {
       headers: {
         "content-type": "text/csv; charset=utf-8",
         "content-disposition": `attachment; filename="rwd-overview-${slug || "all"}.csv"`,
