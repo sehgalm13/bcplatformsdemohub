@@ -350,7 +350,10 @@ export function SiteMap({
   // With few studies each, the dots stay small: the scale starts at a dozen.
   const sizeMax = Math.max(12, ...points.map((p) => p.studies));
   // Placed for exactly the zoom the map rests at; while it glides the dots keep their places beside each other, so nothing is worked out per frame.
-  const [rest, setRest] = useState(k);
+  // Only in the browser, once it knows its frame (null until then): on the small live server the thousand dots of a large search
+  // had held up its page for half a minute (28 December 2026).
+  const [placedAt, setRest] = useState<number | null>(null);
+  const rest = placedAt ?? k;
   useEffect(() => {
     const t = setTimeout(() => setRest(k), 90);
     return () => clearTimeout(t);
@@ -358,14 +361,15 @@ export function SiteMap({
   const [minR, maxR] = dotSizes(visible.length, Math.log2(rest));
   const radius = useCallback((n: number) => radiusFor(n, sizeMax, minR, maxR), [sizeMax, minR, maxR]);
   const apart = useMemo(() => {
+    if (placedAt === null) return [];
     const at = visible.map((p): [number, number] => {
       const a = base.get(p.key) ?? [0, 0];
       return [a[0] * rest, a[1] * rest];
     });
     // The ring of a listed partner needs its own room.
     return placeApart(at, visible.map((p) => radius(p.studies) + (onOurLists(p) ? 3.5 : 0)));
-  }, [visible, base, rest, radius]);
-  const dots = visible
+  }, [visible, base, rest, placedAt, radius]);
+  const dots = (placedAt === null ? [] : visible)
     .flatMap((p, i) => {
       const a = base.get(p.key);
       if (!a) return [];

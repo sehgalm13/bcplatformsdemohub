@@ -182,37 +182,48 @@ export function countryTotals(points: SiteMapPoint[], colour: ColourBy): Country
 export function placeApart(xy: [number, number][], radii: number[], gap = 1): [number, number][] {
   const out: [number, number][] = xy.map(() => [0, 0]);
   const cell = 2 * Math.max(1, ...radii) + gap;
-  const grid = new Map<string, number[]>();
-  const at = (i: number): [number, number] => [xy[i][0] + out[i][0], xy[i][1] + out[i][1]];
+  /** The dots placed so far by square of the map (x, y and radius, one after the other). */
+  const grid = new Map<number, number[]>();
+  const square = (a: number, b: number) => (a + 50_000) * 100_000 + b + 50_000;
   const free = (x: number, y: number, r: number) => {
     const a = Math.floor(x / cell);
     const b = Math.floor(y / cell);
     for (let i = a - 1; i <= a + 1; i++)
-      for (let j = b - 1; j <= b + 1; j++)
-        for (const o of grid.get(`${i},${j}`) ?? []) {
-          const [ox, oy] = at(o);
-          if (Math.hypot(ox - x, oy - y) < radii[o] + r + gap - 1e-6) return false;
+      for (let j = b - 1; j <= b + 1; j++) {
+        const l = grid.get(square(i, j));
+        if (!l) continue;
+        for (let k = 0; k < l.length; k += 3) {
+          const room = l[k + 2] + r + gap - 1e-6;
+          const dx = l[k] - x;
+          const dy = l[k + 1] - y;
+          if (dx * dx + dy * dy < room * room) return false;
         }
+      }
     return true;
   };
   const golden = Math.PI * (3 - Math.sqrt(5));
-  // Where the last dot of the same place and size found room: the next one starts there, not at the crowded middle.
+  // How far out the last dot of this neighbourhood and size found room: around a dot a few pixels away the same circle is full,
+  // less those few pixels, so the search starts there and not at the crowded middle.
+  const NEAR = 4;
   const last = new Map<string, number>();
   const order = xy.map((_, i) => i).sort((a, b) => radii[b] - radii[a] || a - b);
   for (const i of order) {
     const [x, y] = xy[i];
     const r = radii[i];
-    const place = `${Math.round(x)},${Math.round(y)},${r.toFixed(1)}`;
-    const turn = (r + gap / 2) * 0.35;
-    for (let t = last.get(place) ?? 0; ; t++) {
+    const place = `${Math.floor(x / NEAR)},${Math.floor(y / NEAR)},${Math.floor(r)}`;
+    const turn = (r + gap / 2) * 0.55;
+    const from = Math.max(0, (last.get(place) ?? 0) - NEAR * Math.SQRT2);
+    for (let t = Math.floor((from / turn) ** 2); ; t++) {
       const d = turn * Math.sqrt(t);
       const dx = d * Math.cos(t * golden);
       const dy = d * Math.sin(t * golden);
       if (!free(x + dx, y + dy, r)) continue;
       out[i] = [dx, dy];
-      last.set(place, t);
-      const k = `${Math.floor((x + dx) / cell)},${Math.floor((y + dy) / cell)}`;
-      grid.set(k, [...(grid.get(k) ?? []), i]);
+      last.set(place, d);
+      const k = square(Math.floor((x + dx) / cell), Math.floor((y + dy) / cell));
+      const l = grid.get(k);
+      if (l) l.push(x + dx, y + dy, r);
+      else grid.set(k, [x + dx, y + dy, r]);
       break;
     }
   }
