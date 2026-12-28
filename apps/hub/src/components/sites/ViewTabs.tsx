@@ -34,6 +34,7 @@ export function ViewTabs({ tabs, current }: { tabs: ViewTab[]; current: string }
       Object.assign(pill.current.style, { width: `${a.offsetWidth}px`, height: `${a.offsetHeight}px`, transform: `translate(${a.offsetLeft}px, ${a.offsetTop}px)` });
     };
     place();
+    void pill.current?.offsetWidth; // its place is known before it may glide
     const ro = new ResizeObserver(place);
     ro.observe(box);
     // It moves only after it has a place: no glide from the corner when the page opens.

@@ -51,7 +51,9 @@ export function StudyCount({
   if (!n) return <>{n}</>;
   const load = () => {
     setOpened(true);
-    if (data || !src) return;
+    // A list that could not be loaded is asked for again when it is opened again.
+    if ((data && !("error" in data)) || !src) return;
+    setData(null);
     fetch(src, { headers: { accept: "application/json" } })
       .then(async (res) => setData((await res.json()) as Loaded))
       .catch(() =>

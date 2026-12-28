@@ -113,6 +113,8 @@ export interface MapLook<P> {
   /** What a dot's size stands for, and its unit. */
   size: (p: P) => number;
   unit: [string, string];
+  /** The numbers a dot tells when pointed at, each on its own line: what must not be added up stays apart. Without it, the size. */
+  told?: (p: P) => { n: number; label: string }[];
   /** How the institutions got their places, for "About the map". */
   placed: string;
 }

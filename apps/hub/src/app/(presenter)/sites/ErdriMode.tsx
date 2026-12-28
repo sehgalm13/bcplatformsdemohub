@@ -15,6 +15,7 @@ import { ErnBadge } from "./ErnBadge";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { choicesWith, isTicked, tickedOf } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
+import { Carried } from "./SiShell";
 
 /** As the steps of a running search name it. */
 const SOURCE = "ERDRI (rare disease registries)";
@@ -63,6 +64,7 @@ export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: st
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="erdri" />
         <input type="hidden" name="go" value="1" />
+        <Carried sp={sp} own={["go", "condition", "countries"]} />
         {q?.holder && <input type="hidden" name="holder" value={q.holder} />}
         <div className="si-row">
           <label>
@@ -194,7 +196,7 @@ function ErdriResults({ q, sp, f, ern }: { q: ErdriQuery; sp: Params; f: Fetch; 
         <dl className="si-kpis">
           <div>
             <dt data-testid="erdri-count">{nf(f.rows.length)}</dt>
-            <dd>registries</dd>
+            <dd>{f.rows.length === 1 ? "registry" : "registries"}</dd>
           </div>
           {q.condition && (
             <>

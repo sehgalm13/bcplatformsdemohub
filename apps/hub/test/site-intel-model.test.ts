@@ -782,6 +782,10 @@ test("registry numbers in ClinicalTrials.gov's secondary ids merge studies acros
     assert.equal(merged[0].sites.length, 2);
   }
   assert.match(studyRows([dr], ["Germany"])[0].title, /^Title not shown/);
+  // A study whose record names no institution is counted by the search, so it is in the list too, under no hospital.
+  const bare = { ...dr, sites: [] };
+  assert.deepEqual(studyRows([bare], ["Germany"]).map((r) => [r.sites, r.countries]), [[0, ["Germany"]]]);
+  assert.equal(studyRows([bare], ["Spain"]).length, 0);
 });
 
 import { filterSites, pageOf, parseSiteTableFilter, tableFilterActive, type Site } from "../src/lib/site-intel-model";

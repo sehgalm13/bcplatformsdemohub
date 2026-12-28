@@ -180,13 +180,13 @@ export interface HriQuery {
 }
 
 export class HriQueryError extends Error {}
-const TEXT_RE = /^[\p{L}\p{N} .,'()\-/+]*$/u;
+const TEXT_RE = /^[\p{L}\p{N} .,'()\-/+&]*$/u;
 
 export function parseHriQuery(q: Record<string, string | string[] | undefined>): HriQuery {
   const one = (k: string) => (Array.isArray(q[k]) ? (q[k] as string[])[0] : (q[k] as string | undefined)) ?? "";
   const many = (k: string) => (Array.isArray(q[k]) ? (q[k] as string[]) : q[k] ? String(q[k]).split(",") : []).map((s) => s.trim()).filter(Boolean);
   const condition = one("condition").trim();
-  if (condition.length > 120 || !TEXT_RE.test(condition)) throw new HriQueryError("Condition can use letters, digits, spaces and . , ' ( ) - / + only (120 characters at most).");
+  if (condition.length > 120 || !TEXT_RE.test(condition)) throw new HriQueryError("Condition can use letters, digits, spaces and . , ' ( ) - / + & only (120 characters at most).");
   const minRaw = one("minpop").trim();
   if (minRaw && !/^\d{1,9}$/.test(minRaw)) throw new HriQueryError("Minimum number of individuals must be a whole number.");
   const access = [...new Set(many("access"))];

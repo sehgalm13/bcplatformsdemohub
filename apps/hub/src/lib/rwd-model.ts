@@ -169,6 +169,7 @@ export function fromEmaExport(sheets: Map<string, string[][]>): { sources: EmaSo
   }));
   const links = byId("Data_source_linkage", (r, h) => yesNo(cell(r, h, "Linkage")));
   const pops = byId("Population_Size_By_Age_Group", (r, h) => ({ group: cell(r, h, "Age group"), size: parseCount(cell(r, h, "Population size")), active: parseCount(cell(r, h, "Active population size")) }));
+  const written = (v: string) => (/^undefined$/i.test(v) ? "" : v); // the export prints an empty field so
   const blank = (v: string) => !v || /^(undefined|not applicable|other|other cdm)$/i.test(v);
   const sources: EmaSource[] = [];
   for (const r of main.slice(1)) {
@@ -198,7 +199,7 @@ export function fromEmaExport(sheets: Map<string, string[][]>): { sources: EmaSo
       firstCollection: dmyToIso(col(r, "First collection")).slice(0, 10),
       diseaseFocus: yesNo(col(r, "Disease information")),
       diseases: split(col(r, "Disease information collected")),
-      diseaseOther: col(r, "Disease information collected, other"),
+      diseaseOther: written(col(r, "Disease information collected, other")),
       rare: yesNo(col(r, "Rare diseases")),
       genetic: yesNo(col(r, "Genetic data")),
       biomarker: yesNo(col(r, "Biomarker data")),
@@ -316,13 +317,13 @@ export interface RwdQuery {
 }
 
 export class RwdQueryError extends Error {}
-const TEXT_RE = /^[\p{L}\p{N} .,'()\-/+]*$/u;
+const TEXT_RE = /^[\p{L}\p{N} .,'()\-/+&]*$/u;
 
 export function parseRwdQuery(q: Record<string, string | string[] | undefined>): RwdQuery {
   const one = (k: string) => (Array.isArray(q[k]) ? (q[k] as string[])[0] : (q[k] as string | undefined)) ?? "";
   const many = (k: string) => (Array.isArray(q[k]) ? (q[k] as string[]) : q[k] ? String(q[k]).split(",") : []).map((s) => s.trim()).filter(Boolean);
   const condition = one("condition").trim();
-  if (condition.length > 120 || !TEXT_RE.test(condition)) throw new RwdQueryError("Condition can use letters, digits, spaces and . , ' ( ) - / + only (120 characters at most).");
+  if (condition.length > 120 || !TEXT_RE.test(condition)) throw new RwdQueryError("Condition can use letters, digits, spaces and . , ' ( ) - / + & only (120 characters at most).");
   const countries = [...new Set(many("countries"))];
   for (const c of countries) if (!ALL_COUNTRIES.includes(c)) throw new RwdQueryError(`Unknown country: ${c}`);
   // Not split on commas: the catalogue's own type names contain them ("Administrative healthcare records (e.g., claims)").

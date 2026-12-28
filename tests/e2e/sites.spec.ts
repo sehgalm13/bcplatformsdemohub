@@ -783,11 +783,11 @@ test("Claims and administrative data: EMA claims-type sources and the curated li
   const card = page.locator("[data-testid=ov-card][data-source=claims]");
   await expect(card.getByTestId("ov-card-count")).toHaveText("2");
   await expect(card.getByTestId("ov-refs")).toContainText("Musterland Hospital EHR Database (fictional)");
-  await expect(card).toContainText("Not counted as evidence below.");
+  await expect(card).toContainText("Not counted as evidence for the institutions.");
   // The summary does not repeat what the card says.
   await expect(page.getByTestId("ov-points")).not.toContainText("claims");
   await card.getByTestId("ov-card-link").click();
-  await page.waitForURL(/cat=claims&condition=lung\+cancer&countries=Germany/);
+  await page.waitForURL(/cat=claims&go=1&condition=lung\+cancer&countries=Germany/);
   await expect(page.getByTestId("claims-count")).toHaveText("2");
 });
 
@@ -899,9 +899,23 @@ test("searching is quicker to read: the search folds into one line, quick picks 
   await expect(page.getByTestId("rwd-catalogues")).toContainText("ERDRI");
   await page.getByTestId("si-views").getByRole("link", { name: "Networks and partners" }).click();
   await page.waitForURL(/cat=ern/);
+  // A list without a condition carries the search back, also when it was opened from its card.
+  await page.getByTestId("si-views").getByRole("link", { name: "By source" }).click();
+  await page.locator("[data-testid=ov-card][data-source=ern]").getByTestId("ov-card-link").click();
+  await page.waitForURL(/cat=ern&go=1&condition=lung\+cancer/);
   await page.getByTestId("si-views").getByRole("link", { name: "Institutions" }).click();
   await page.waitForURL(/condition=lung\+cancer.*cat=all&go=1/);
   await expect(page.getByTestId("ov-row")).toHaveCount(3);
+  // Opened on its own it is no search yet: the other tabs open their form instead of searching everything.
+  await page.goto("/sites?mode=rwd&cat=ern");
+  await page.getByTestId("si-views").getByRole("link", { name: "Institutions" }).click();
+  await expect(page.getByRole("heading", { name: "Who holds real-world data on this disease?" })).toBeVisible();
+  // What only one source knows does not stop the others: an Orphanet code goes on as the disease's name, a place that is no country stays behind.
+  await page.goto("/sites?mode=rwd&view=studies&go=1&condition=lung+cancer&countries=European+Union&countries=Germany");
+  await page.getByTestId("si-views").getByRole("link", { name: "Institutions" }).click();
+  await page.waitForURL(/cat=all/);
+  await expect(page.getByTestId("si-error")).toHaveCount(0);
+  await expect(page.getByTestId("si-searchbox").locator("summary").first()).toContainText("Lung cancer Germany");
   // The overview table's own filters, and the CSV follows them.
   await page.goto("/sites?mode=rwd&cat=all&go=1&condition=lung+cancer&countries=Germany&countries=France&countries=United+Kingdom&countries=Netherlands&src=emaStudies");
   await expect(page.getByTestId("ov-shown")).toHaveText("2 of 3 institutions");
@@ -1382,7 +1396,7 @@ test("map, chosen institution and table belong together; details, papers and sho
   await page.getByTestId("si-refine-apply").click();
   await page.waitForURL(/country=France/);
   await expect(rows).toHaveCount(1);
-  await expect(page.getByTestId("si-csv")).toContainText("1 institutions shown");
+  await expect(page.getByTestId("si-csv")).toContainText("1 institution shown");
   // Closing the details leaves the map; a refused shortlist says why.
   await card.getByRole("button", { name: "Add to shortlist" }).click();
   await page.waitForURL(/shortlist/);

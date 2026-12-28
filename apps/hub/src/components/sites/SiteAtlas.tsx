@@ -39,8 +39,8 @@ export function RegionButtons({ given, regions }: { given: Preset; regions: { id
           type="button"
           className={region === r.id ? "on" : ""}
           aria-pressed={region === r.id}
-          disabled={r.n === 0}
-          title={r.n === 0 ? `${r.label}: no institution in these results` : undefined}
+          disabled={r.n === 0 && r.id !== "world"}
+          title={r.n === 0 && r.id !== "world" ? `${r.label}: no institution in these results` : undefined}
           onClick={() => {
             const form = field.current?.form;
             if (!form || !field.current) return;

@@ -10,7 +10,7 @@ import { withWikidata, type WikidataInfo } from "./wikidata";
 import { loadSiteAliases, loadSiteTopics } from "@demo-hub/content";
 import { aggregateSites, aliasIndex, type AliasLookup, SiteQueryError, topicMatcher, type TopicDef, COUNTRY_GROUPS, mergeStudies, namesOf, REGISTRIES, type RegStudy, type Registry, type SiteQuery, type SiteResult, withNames } from "./site-intel-model";
 import { joinWork, NAMES_STEP, namesFound, nf, over, plan, say, sharedWork, step, testPause, type Planned, type Track } from "./progress";
-import { readOnce, shared, trimCache } from "./shared";
+import { readOnce, shared, trimCache, releaseCopies } from "./shared";
 
 /** EU and EEA countries: the only ones CTIS covers. */
 const EEA = new Set(COUNTRY_GROUPS[0].countries);
@@ -204,6 +204,7 @@ function groupedSearch(typed: SiteQuery, opts: { refresh?: boolean } = {}): Prom
     joinWork(hit.track);
     return hit.value;
   }
+  releaseCopies();
   const { value, track } = sharedWork(() => group(q, opts));
   if (process.env.CTGOV_FIXTURE) return value;
   const mine = { until: Date.now() + GROUPED_MS, weight: 0, value, track };

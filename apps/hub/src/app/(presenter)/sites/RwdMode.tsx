@@ -27,6 +27,8 @@ import { cdmLabel, emaSourceUrl, parseRwdQuery, RwdQueryError, type RwdQuery, ty
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { choicesWith, isTicked, tickedOf } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
+import { Carried } from "./SiShell";
+import { usingCopies } from "@/lib/shared";
 
 /** As the steps of a running search name it. */
 const SOURCE = "HMA-EMA catalogue: data sources";
@@ -52,6 +54,7 @@ function withParams(base: Params, change: Params): string {
  */
 
 export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditions: string[]; isAdmin: boolean }) {
+  usingCopies();
   if (sp.cat === "all")
     return (
       <>
@@ -133,6 +136,7 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
       <form className="si-form" method="get" action="/sites" data-testid="rwd-form" data-follow="" data-steps={stepsAhead(tabSteps(SOURCE))}>
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="go" value="1" />
+        <Carried sp={sp} own={["go", "condition", "countries"]} />
         {q?.holder && <input type="hidden" name="holder" value={q.holder} />}
         {q?.source && <input type="hidden" name="source" value={q.source} />}
         <div className="si-row">
@@ -283,7 +287,7 @@ function RwdResults({ q, sp, f, ehden, usage }: { q: RwdQuery; sp: Params; f: Aw
         <dl className="si-kpis">
           <div>
             <dt data-testid="rwd-count">{nf(f.rows.length)}</dt>
-            <dd>data sources</dd>
+            <dd>{f.rows.length === 1 ? "data source" : "data sources"}</dd>
           </div>
           <div>
             <dt data-testid="rwd-disease-count">{nf(disease)}</dt>
@@ -415,7 +419,7 @@ function Row({ r, ehden, studies, condition }: { r: RwdRow; ehden?: string[]; st
       <td className="small">
         {yn(r.genetic)} / {yn(r.biomarker)}
       </td>
-      <td className="small">{r.updated || "not given"}</td>
+      <td className="small si-nowrap">{r.updated || "not given"}</td>
     </tr>
   );
 }

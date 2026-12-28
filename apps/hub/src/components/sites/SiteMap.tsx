@@ -505,7 +505,9 @@ export function SiteMap<P extends MapDot>({
                         <>
                           <div className="pm-tip-title">{p.name}</div>
                           <div className="pm-tip-line muted">{[p.city, p.country].filter(Boolean).join(", ")}</div>
-                          <TipRow value={nf(look.size(p))} label={unit(look.size(p))} />
+                          {(look.told?.(p) ?? [{ n: look.size(p), label: unit(look.size(p)) }]).map((x) => (
+                            <TipRow key={x.label} value={nf(x.n)} label={x.label} />
+                          ))}
                           {colour !== "none" && (
                             <div className="pm-tip-line">
                               <i style={{ background: paint(cat) }} /> {catLabel(p)}
@@ -530,7 +532,7 @@ export function SiteMap<P extends MapDot>({
                 })}
               {ringAt && <circle cx={ringAt.x} cy={ringAt.y} r={ringAt.r + 6} className="sx-chosen" data-testid="sm-chosen" />}
               {labels.map((l) => (
-                <text key={`${l.text}${Math.round(l.x)}`} x={l.side === "right" ? l.x + l.r + gapOf(l) : l.x - l.r - gapOf(l)} y={l.y + 4} textAnchor={l.side === "right" ? "start" : "end"} className="sx-label">
+                <text key={`${l.text}|${l.x}|${l.y}`} x={l.side === "right" ? l.x + l.r + gapOf(l) : l.x - l.r - gapOf(l)} y={l.y + 4} textAnchor={l.side === "right" ? "start" : "end"} className="sx-label">
                   {l.text}
                 </text>
               ))}

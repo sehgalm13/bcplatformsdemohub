@@ -56,9 +56,9 @@ test("each source's tab link carries the same search; national catalogues have n
   const query = q({ countries: ["Germany", "France"] });
   assert.equal(tabParams("ema", query), "mode=rwd&go=1&condition=lung+cancer&countries=Germany&countries=France");
   assert.equal(tabParams("emaStudies", query, { inst: "i:x" }), "mode=rwd&view=studies&go=1&condition=lung+cancer&countries=Germany&countries=France&inst=i%3Ax");
-  assert.equal(tabParams("hdhfr", query), "mode=rwd&cat=hdhfr&go=1&condition=lung+cancer");
+  assert.equal(tabParams("hdhfr", query), "mode=rwd&cat=hdhfr&go=1&condition=lung+cancer&countries=Germany&countries=France");
   assert.equal(tabParams("bbmri", query, { biobank: "bbmri-eric:ID:DE_X" }), "mode=rwd&cat=bbmri&go=1&condition=lung+cancer&countries=Germany&countries=France&biobank=bbmri-eric%3AID%3ADE_X");
-  assert.equal(tabParams("ern", query), "mode=rwd&cat=ern&countries=Germany&countries=France");
+  assert.equal(tabParams("ern", query), "mode=rwd&cat=ern&go=1&condition=lung+cancer&countries=Germany&countries=France", "a list without a condition carries the search back to the other tabs");
   // A national catalogue is searched only when its country is chosen, or none is.
   assert.equal(inScope(sourceDef("hdhfr"), query), true);
   assert.equal(inScope(sourceDef("hri"), query), false);
@@ -210,6 +210,7 @@ test("on the map: data held and studies conducted apart, places never guessed, o
   assert.equal(uni.held, uni.kinds.dataset + uni.kinds.biobank + uni.kinds.registry);
   assert.equal(uni.held + uni.conducted, uni.sources.reduce((a, s) => a + s.n, 0));
   assert.ok(uni.conducted > 0 && uni.held > 0);
+  assert.deepEqual(DATA_LOOK.told!(uni).map((x) => x.n), [uni.held, uni.conducted], "never one number");
   assert.equal(DATA_LOOK.of(uni, "evidence"), "both");
   assert.equal(DATA_LOOK.of(uni, "kind"), "several");
   assert.equal(DATA_LOOK.of(cro, "evidence"), "conducted");

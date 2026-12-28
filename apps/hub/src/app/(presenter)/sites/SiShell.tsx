@@ -3,6 +3,8 @@ import { Info } from "@/components/sites/Info";
 import { ViewTransition, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/brand/Icon";
 import { ViewTabs } from "@/components/sites/ViewTabs";
+import { orphaName } from "@/lib/erdri";
+import { ALL_COUNTRIES } from "@/lib/site-intel-model";
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -63,13 +65,30 @@ const GROUPS: { id: string; label: string; sources: SourceTab[] }[] = [
 ];
 /** Lists without a condition: they show at once, whole, and can be narrowed. */
 const LISTS: Cat[] = ["claims", "ern", "ehden"];
+/** Sources whose countries come from their own copy, whatever they are called there. */
+const OWN_COUNTRIES: Cat[] = ["hdruk", "bbmri", "erdri", "ern", "ehden"];
 /** Whether a real-world data page shows results (else its form stands over the map). */
 export const rwdSearched = (sp: Params) => sp.go === "1" || LISTS.includes(rwdCat(sp));
 
-/** The same search in another source or view: the condition and countries go along, also through the lists that have no condition. */
+/**
+ * The same search in another source or view: the condition and countries go along, also through the lists that have no
+ * condition. A list opened on its own is no search yet: the other tabs then open their forms instead of searching everything.
+ */
 function sourceHref(sp: Params, change: Params): string {
-  const keep = { mode: "rwd", condition: sp.condition, countries: sp.countries, weak: sp.weak, holders: sp.holders };
-  return `/sites?${withParams({ ...keep, ...change }, rwdSearched(sp) ? { go: "1" } : {})}`;
+  const list = (Array.isArray(sp.countries) ? sp.countries : (sp.countries ?? "").split(",")).filter(Boolean);
+  // Some catalogues name places the other sources do not know ("European Union").
+  const countries = OWN_COUNTRIES.includes(change.cat as Cat) || change.view === "studies" ? list : list.filter((c) => ALL_COUNTRIES.includes(c));
+  const typed = typeof sp.condition === "string" ? sp.condition : "";
+  const condition = (change.cat !== "erdri" && orphaName(typed)) || typed;
+  const keep = { mode: "rwd", condition, countries, weak: sp.weak, holders: sp.holders };
+  return `/sites?${withParams({ ...keep, ...change }, sp.go === "1" ? { go: "1" } : {})}`;
+}
+
+/** What a source's own form does not ask, kept with it for the other tabs: `own` are the fields the form has. */
+export function Carried({ sp, own }: { sp: Params; own: string[] }) {
+  return ["go", "condition", "countries", "weak", "holders"]
+    .filter((k) => !own.includes(k))
+    .flatMap((k) => (Array.isArray(sp[k]) ? sp[k] : [sp[k]]).filter((v): v is string => !!v).map((v) => <input key={`${k}:${v}`} type="hidden" name={k} value={v} />));
 }
 const toSource = (sp: Params, t: SourceTab) => sourceHref(sp, { ...(t.cat === "ema" ? {} : { cat: t.cat }), ...(t.studies ? { view: "studies" } : {}) });
 

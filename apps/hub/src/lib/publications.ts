@@ -9,7 +9,7 @@ import { addressNames, addressParts, countryName, databaseOf, inCityOf, INDEXED_
 import { pubmedSearchUrl, titleNames } from "./pubmed-model";
 import { countryCode, type SiteQuery } from "./site-intel-model";
 import { nf, over, plan, say, sharedWork, step, testPause, type Track } from "./progress";
-import { shared } from "./shared";
+import { shared, releaseCopies } from "./shared";
 import { pause } from "./snapshot-io";
 
 /**
@@ -376,6 +376,7 @@ export function runPublications(q: SiteQuery, ticked: string[] | null): Promise<
 }
 
 async function read(q: SiteQuery, ticked: string[] | null): Promise<Publications> {
+  releaseCopies();
   const fx = await fixture();
   const group = titleNames(q.condition, epiFile().title_names);
   plan([

@@ -214,12 +214,12 @@ export interface HdhQuery {
 }
 
 export class HdhQueryError extends Error {}
-const TEXT_RE = /^[\p{L}\p{N} .,'()\-/+]*$/u;
+const TEXT_RE = /^[\p{L}\p{N} .,'()\-/+&]*$/u;
 
 export function parseHdhQuery(q: Record<string, string | string[] | undefined>): HdhQuery {
   const one = (k: string) => (Array.isArray(q[k]) ? (q[k] as string[])[0] : (q[k] as string | undefined)) ?? "";
   const condition = one("condition").trim();
-  if (condition.length > 120 || !TEXT_RE.test(condition)) throw new HdhQueryError("Condition can use letters, digits, spaces and . , ' ( ) - / + only (120 characters at most).");
+  if (condition.length > 120 || !TEXT_RE.test(condition)) throw new HdhQueryError("Condition can use letters, digits, spaces and . , ' ( ) - / + & only (120 characters at most).");
   const minRaw = one("minpop");
   const minIndividuals = minRaw ? Number(minRaw) : null;
   if (minIndividuals !== null && (!Number.isInteger(minIndividuals) || minIndividuals < 0)) throw new HdhQueryError("Minimum number of individuals must be a whole number.");

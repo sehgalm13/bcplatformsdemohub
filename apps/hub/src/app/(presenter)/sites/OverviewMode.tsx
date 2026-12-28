@@ -510,7 +510,7 @@ function Card({ c, q }: { c: SourceCard; q: OverviewQuery }) {
               ))}
             </ul>
           )}
-          <p className="small muted">Not counted as evidence below.</p>
+          <p className="small muted">Not counted as evidence for the institutions.</p>
         </>
       ) : d.attribute ? (
         <>
@@ -670,7 +670,7 @@ function Row({ i, n, q, query, lists, marks, onMap, topHeld, topStudies }: { i: 
           {onMap && <ShowOnMap id={i.key} />}
         </Info>
         <span className="si-place">
-          {[i.city, i.countries.slice(0, 3).join(", ")].filter(Boolean).join(", ") || "Place not given"}
+          {[i.city, i.countries.slice(0, 3).join(", ") + (i.countries.length > 3 ? ` and ${i.countries.length - 3} more` : "")].filter(Boolean).join(", ") || "Place not given"}
           {i.sourceCount > 1 && (
             <>
               {" · "}

@@ -304,7 +304,8 @@ export function parseStudyQuery(q: Record<string, string | string[] | undefined>
 export type StudyMatchKind = "named" | "description" | "any";
 
 export function studyMatch(s: EmaStudy, q: StudyQuery): StudyMatchKind | null {
-  if (q.inst && ![...s.institutions, ...s.otherInstitutions].some((i) => nameKey(i) === q.inst)) return null;
+  // The studies it conducted, as every link here counts them; being named as an additional institution is not that.
+  if (q.inst && !s.institutions.some((i) => nameKey(i) === q.inst)) return null;
   if (q.ds && !s.dataSources.some((d) => nameKey(d) === q.ds)) return null;
   if (q.countries.length && !s.countries.some((c) => q.countries.includes(c))) return null;
   if (q.status === "ongoing" && !/^(ongoing|planned)$/i.test(s.status)) return null;
@@ -344,8 +345,8 @@ export function studyLeaders(rows: EmaStudy[]): { institutions: { key: string; n
   const tally = (f: (s: EmaStudy) => string[]) => {
     const m = new Map<string, { key: string; name: string; n: number }>();
     for (const s of rows)
-      for (const name of new Set(f(s))) {
-        const key = nameKey(name);
+      // Two spellings of one name on a study are one institution.
+      for (const [key, name] of new Map(f(s).map((n) => [nameKey(n), n]))) {
         const e = m.get(key) ?? { key, name, n: 0 };
         e.n++;
         m.set(key, e);

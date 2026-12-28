@@ -432,6 +432,8 @@ export interface RegStudy {
   sponsor: string;
   sponsorClass: string;
   sites: RegSite[];
+  /** The countries its record gives where it names no institution (DRKS): such a study is listed too, without sites. */
+  covers?: string[];
   /** Papers the trial's record lists by PubMed number; missing for registries that do not give them (never "none"). */
   papers?: TrialPaper[];
   /** How many people it has or plans, by the registries that say so. */
@@ -746,6 +748,7 @@ export function mergeStudies(...lists: RegStudy[][]): RegStudy[] {
         }
         match.registries = REGISTRY_ORDER.filter((r) => match.registries.includes(r) || st.registries.includes(r));
         match.sites.push(...st.sites);
+        if (st.covers) match.covers = [...new Set([...(match.covers ?? []), ...st.covers])];
         if (st.participants?.length) match.participants = [...(match.participants ?? []), ...st.participants.filter((p) => !match.participants?.some((x) => x.registry === p.registry))];
         if (st.papers) match.papers = [...(match.papers ?? []), ...st.papers.filter((p) => !match.papers?.some((x) => x.pmid === p.pmid))];
         remember(match);
@@ -1854,12 +1857,13 @@ export function fromDrks(r: DrksRecord): RegStudy {
     phase: DRKS_PHASE[r.phase] ?? "",
     status: st.text,
     start: r.start,
-    sponsor: r.sponsor,
+    sponsor: r.sponsor.replace(/\s+/g, " ").trim(), // some are written over several lines
     sponsorClass: "",
     participants: [...peopleOf("drks", r.took, "actual"), ...peopleOf("drks", r.planned, "planned")].slice(0, 1),
     sites: r.sites
       .filter((i) => only ?? i.country)
-      .map((i) => ({ name: i.name, city: i.city, country: ISO_COUNTRY[only ?? i.country!] ?? only ?? i.country!, status: st.text, recruiting: st.recruiting, scope: "study" as const, registry: "drks" as const })),
+      .map((i) => ({ name: i.name?.replace(/\s+/g, " "), city: i.city, country: ISO_COUNTRY[only ?? i.country!] ?? only ?? i.country!, status: st.text, recruiting: st.recruiting, scope: "study" as const, registry: "drks" as const })),
+    covers: r.countries.map((c) => ISO_COUNTRY[c] ?? c),
   };
 }
 export const unplacedSites = (r: DrksRecord) => (r.countries.length === 1 ? 0 : r.sites.filter((s) => !s.country).length);
@@ -2187,13 +2191,14 @@ export function studyRows(studies: RegStudy[], countries: string[]): StudyRow[] 
         registries: st.registries,
         sites: here.length,
         recruitingSites: here.filter((l) => l.recruiting).length,
-        countries: [...new Set(here.map((l) => l.country!))].sort(),
+        // Without a named institution: where its record says it runs.
+        countries: (here.length ? [...new Set(here.map((l) => l.country!))] : (st.covers ?? []).filter(inScope)).sort(),
         people: studyPeople(st),
         participants: st.participants ?? [],
         ...(st.papers ? { papers: { named: pmidsOf(st, "named"), sponsor: pmidsOf(st, "sponsor"), background: pmidsOf(st, "background") } } : {}),
       };
     })
-    .filter((r) => r.sites > 0)
+    .filter((r) => r.countries.length > 0)
     .sort((a, b) => b.start.localeCompare(a.start) || a.key.localeCompare(b.key));
 }
 

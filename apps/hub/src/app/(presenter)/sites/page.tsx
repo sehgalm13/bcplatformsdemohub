@@ -687,10 +687,10 @@ async function Results({
             <a href={`/sites/export?${query}`} data-testid="si-csv">
               Download CSV (
               {view === "sponsors"
-                ? `${nf(sponsorList.length)} sponsors`
+                ? `${nf(sponsorList.length)} ${sponsorList.length === 1 ? "sponsor" : "sponsors"}`
                 : view === "studies"
-                  ? `${nf(studyList.length)} studies`
-                  : `${nf(sites.length)} ${sites.length < r.sites.length ? "institutions shown" : "institutions"}`}
+                  ? `${nf(studyList.length)} ${studyList.length === 1 ? "study" : "studies"}`
+                  : `${nf(sites.length)} ${sites.length === 1 ? "institution" : "institutions"}${sites.length < r.sites.length ? " shown" : ""}`}
               )
             </a>
           )}
@@ -711,13 +711,18 @@ async function Results({
           <details data-testid="si-unnamed">
             <summary>
               <h2 id="si-unnamed-h" className="si-inline-h">
-                Sites without an institution name ({nf(r.unnamedRecords)} records)
+                Sites without an institution name ({nf(r.unnamedRecords)} {r.unnamedRecords === 1 ? "record" : "records"})
               </h2>
               <InfoTip
                 title="Sites without an institution name"
                 text='Some sponsors register sites as "Research Site", "Investigative Site" or a site number, or leave the name empty. They are grouped here by country, city and lead sponsor; the study pages or the sponsor may say which institution it is.'
               />
             </summary>
+            {r.unnamed.length > SHOWN && (
+              <p className="small muted">
+                First {SHOWN} of {nf(r.unnamed.length)} groups shown; the CSV has all.
+              </p>
+            )}
             <div className="table-scroll">
               <table>
                 <thead>
@@ -1287,9 +1292,10 @@ function StudyTable({ rows }: { rows: StudyRow[] }) {
         <h2 id="si-studies-h">Studies ({nf(rows.length)})</h2>
         <InfoTip
           title="Studies"
-          text={`Every study with at least one site in the chosen countries, latest start first. Sites counts include sites without an institution name.${rows.length > VIEW_SHOWN ? ` The first ${VIEW_SHOWN} are shown; the studies CSV has all ${nf(rows.length)}.` : ""}`}
+          text={`Every study in the chosen countries, latest start first. Sites counts include sites without an institution name; "none named": the registry (DRKS) gives the country only, so the study is under no hospital.`}
         />
       </div>
+      {rows.length > VIEW_SHOWN && <p className="small muted">First {VIEW_SHOWN} of {nf(rows.length)} shown; the CSV has all.</p>}
       <div className="table-scroll">
         <table className="si-table" data-testid="si-study-table">
           <thead>
@@ -1330,7 +1336,7 @@ function StudyTable({ rows }: { rows: StudyRow[] }) {
                   <StudyPapers r={r} />
                 </td>
                 <td>
-                  {r.sites}
+                  {r.sites || <span className="muted">none named</span>}
                   {r.recruitingSites > 0 && <span className="si-place si-flush si-nowrap">{r.recruitingSites} recruiting</span>}
                 </td>
                 <td className="small">{r.sponsor}</td>
@@ -1351,9 +1357,10 @@ function SponsorTable({ rows, query }: { rows: SponsorRow[]; query: string }) {
         <h2 id="si-sponsors-h">Lead sponsors ({nf(rows.length)})</h2>
         <InfoTip
           title="Lead sponsors"
-          text={`Lead sponsors of the studies in the chosen countries, spellings merged (e.g. "F. Hoffmann-La Roche AG" and "Hoffmann-La Roche"). "Recruiting": studies with at least one site recruiting there. Internal view: keep sponsor commentary off account pages.${rows.length > VIEW_SHOWN ? ` The first ${VIEW_SHOWN} are shown; the sponsors CSV has all ${nf(rows.length)}.` : ""}`}
+          text={`Lead sponsors of the studies in the chosen countries, spellings merged (e.g. "F. Hoffmann-La Roche AG" and "Hoffmann-La Roche"). "Recruiting": studies with at least one site recruiting there. Internal view: keep sponsor commentary off account pages.`}
         />
       </div>
+      {rows.length > VIEW_SHOWN && <p className="small muted">First {VIEW_SHOWN} of {nf(rows.length)} shown; the CSV has all.</p>}
       <div className="table-scroll">
         <table className="si-table" data-testid="si-sponsor-table">
           <thead>

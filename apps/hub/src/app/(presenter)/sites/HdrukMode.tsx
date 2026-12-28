@@ -15,6 +15,7 @@ import { choicesWith, isTicked, tickedOf } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { Info } from "@/components/sites/Info";
 import { NoResults, SourceNote, RowInfo, RorLink } from "@/components/sites/SourceNote";
+import { Carried } from "./SiShell";
 
 /** As the steps of a running search name it. */
 const SOURCE = "HDR UK Innovation Gateway";
@@ -67,6 +68,7 @@ export async function HdrukMode({ sp, conditions }: { sp: Params; conditions: st
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="hdruk" />
         <input type="hidden" name="go" value="1" />
+        <Carried sp={sp} own={["go", "condition", "countries"]} />
         {q?.holder && <input type="hidden" name="holder" value={q.holder} />}
         <div className="si-row">
           <label>
@@ -212,7 +214,9 @@ function HdrResults({ q, sp, f, ehden }: { q: HdrQuery; sp: Params; f: Fetch; eh
         <dl className="si-kpis">
           <div>
             <dt data-testid="hdr-count">{nf(f.rows.length)}</dt>
-            <dd>datasets from {nf(custodians)} data custodians</dd>
+            <dd>
+              {f.rows.length === 1 ? "dataset" : "datasets"} from {nf(custodians)} data {custodians === 1 ? "custodian" : "custodians"}
+            </dd>
           </div>
           {q.condition && (
             <>
@@ -319,7 +323,7 @@ function Row({ r, sp, ehden }: { r: HdrRow; sp: Params; ehden?: string[] }) {
       </td>
       <td className="small">{r.types.length ? r.types.slice(0, 3).join("; ") + (r.types.length > 3 ? ` and ${r.types.length - 3} more` : "") : "not given"}</td>
       <td className="small">
-        {r.countries.length ? r.countries.slice(0, 4).join(", ") : <span className="muted">country not stated</span>}
+        {r.countries.length ? r.countries.slice(0, 4).join(", ") + (r.countries.length > 4 ? ` and ${r.countries.length - 4} more` : "") : <span className="muted">country not stated</span>}
       </td>
       <td className="small">
         {r.population !== null ? nf(r.population) : "not given"}
@@ -330,7 +334,7 @@ function Row({ r, sp, ehden }: { r: HdrRow; sp: Params; ehden?: string[] }) {
       <td className="small">
         {r.access || "not given"}
       </td>
-      <td className="small">{r.updated || "not given"}</td>
+      <td className="small si-nowrap">{r.updated || "not given"}</td>
     </tr>
   );
 }

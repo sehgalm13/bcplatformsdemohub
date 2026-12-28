@@ -17,6 +17,7 @@ import { uploadDate } from "@/lib/ema-rwd";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { choicesWith } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
+import { Carried } from "./SiShell";
 
 type Params = Record<string, string | string[] | undefined>;
 const SHOWN = 300;
@@ -60,7 +61,7 @@ export async function ClaimsMode({ sp }: { sp: Params }) {
         <form className="si-form" method="get" action="/sites" data-testid="claims-form">
           <input type="hidden" name="mode" value="rwd" />
           <input type="hidden" name="cat" value="claims" />
-          {condition && <input type="hidden" name="condition" value={condition} />}
+          <Carried sp={sp} own={["countries"]} />
           <div className="si-row sx-menus">
             <label>
               From
@@ -130,7 +131,7 @@ export async function ClaimsMode({ sp }: { sp: Params }) {
         <dl className="si-kpis">
           <div>
             <dt data-testid="claims-count">{nf(f.rows.length)}</dt>
-            <dd>databases{chosen.size ? " in the chosen countries" : ""}</dd>
+            <dd>{f.rows.length === 1 ? "database" : "databases"}{chosen.size ? " in the chosen countries" : ""}</dd>
           </div>
           <div>
             <dt>{nf(f.rows.filter((r) => r.curated).length)}</dt>
@@ -142,7 +143,7 @@ export async function ClaimsMode({ sp }: { sp: Params }) {
           </div>
           <div>
             <dt>{nf(new Set(f.rows.flatMap((r) => r.countries.filter((c) => !chosen.size || chosen.has(c)))).size)}</dt>
-            <dd>countries</dd>
+            <dd>{new Set(f.rows.flatMap((r) => r.countries.filter((c) => !chosen.size || chosen.has(c)))).size === 1 ? "country" : "countries"}</dd>
           </div>
         </dl>
         <p className="small">
@@ -252,7 +253,7 @@ function Row({ r }: { r: ClaimsRow }) {
             )}
             <details data-testid="claims-statements">
               <summary>
-                All {d.statements.length} quoted statements ({[...new Set(d.statements.map((s) => ABOUT_LABEL[s.about].toLowerCase()))].join(", ")})
+                {d.statements.length === 1 ? "The quoted statement" : `All ${d.statements.length} quoted statements`} ({[...new Set(d.statements.map((s) => ABOUT_LABEL[s.about].toLowerCase()))].join(", ")})
               </summary>
               <ul>
                 {d.statements.map((s, i) => (

@@ -17,6 +17,7 @@ import { ernMembersByRor } from "@/lib/ern";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { choicesWith, isTicked, tickedOf } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
+import { Carried } from "./SiShell";
 
 /** As the steps of a running search name it. */
 const SOURCE = "Health-RI catalogue (Netherlands)";
@@ -65,6 +66,7 @@ export async function HriMode({ sp, conditions }: { sp: Params; conditions: stri
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="hri" />
         <input type="hidden" name="go" value="1" />
+        <Carried sp={sp} own={["go", "condition"]} />
         {q?.holder && <input type="hidden" name="holder" value={q.holder} />}
         <div className="si-row">
           <label>
@@ -190,7 +192,7 @@ function HriResults({ q, sp, f, ehden, ern }: { q: HriQuery; sp: Params; f: Fetc
         <dl className="si-kpis">
           <div>
             <dt data-testid="hri-count">{nf(f.rows.length)}</dt>
-            <dd>datasets</dd>
+            <dd>{f.rows.length === 1 ? "dataset" : "datasets"}</dd>
           </div>
           {q.condition && (
             <>

@@ -143,5 +143,9 @@ export const DATA_LOOK: MapLook<DataItem> = {
   },
   size: (p) => p.held + p.conducted,
   unit: ["record", "records"],
+  told: (p) => [
+    { n: p.held, label: p.held === 1 ? "record of data it holds" : "records of data it holds" },
+    { n: p.conducted, label: p.conducted === 1 ? "study it conducted" : "studies it conducted" },
+  ],
   placed: "Placed at the city of the ROR organisation, or the city its catalogue names.",
 };

@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { readJsonGz, writeJsonGz } from "./snapshot-io";
+import { forgetOverviews } from "./shared";
 import { importEmaExport } from "./ema-rwd";
 import { importEmaStudies } from "./ema-studies";
 import { importNetworkList, importNetworkMembers, NETWORK_FILE_MAX } from "./partner-network";
@@ -112,6 +113,7 @@ export function uploadKinds(): UploadKind[] {
       unit: "data sources",
       run: async (file) => {
         const r = await importEmaExport(Buffer.from(await file.arrayBuffer()));
+        forgetOverviews();
         if (!r.loaded) throw new UploadError(r.problems.join(" ") || "Nothing could be read from the file.");
         return { message: `Loaded ${r.loaded} human data sources from ${file.name} (${r.added} not in the previous upload). It replaces the previous copy; data holders are matched to ROR in the background.`, summary: `${r.loaded} data sources` };
       },
@@ -130,6 +132,7 @@ export function uploadKinds(): UploadKind[] {
       unit: "studies",
       run: async (file) => {
         const r = await importEmaStudies(await file.text());
+        forgetOverviews();
         if (!r.loaded) throw new UploadError(r.problems.join(" ") || "Nothing could be read from the file.");
         return { message: `Loaded ${r.loaded} studies from ${file.name} (${r.added} not in the previous upload). It replaces the previous copy; institutions are matched to ROR in the background.`, summary: `${r.loaded} studies` };
       },

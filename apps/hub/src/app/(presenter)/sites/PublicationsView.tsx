@@ -95,7 +95,7 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
           <About p={p} filtered={q.types.length > 0 || q.status !== "any" || !!q.since || !!q.topic} />
           {p.papers.length > 0 && (
             <a className="sx-link" href={`/sites/export?${query}`} data-testid="si-csv">
-              Download CSV ({nf(p.papers.length)} papers, {nf(p.rows.length)} organisations)
+              Download CSV ({nf(p.papers.length)} {p.papers.length === 1 ? "paper" : "papers"}, {nf(p.rows.length)} {p.rows.length === 1 ? "organisation" : "organisations"})
             </a>
           )}
         </div>

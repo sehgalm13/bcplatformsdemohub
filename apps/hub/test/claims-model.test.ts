@@ -97,7 +97,7 @@ test("the overview's claims card is a reference list: its own tab link, never ev
   const q = parseOverviewQuery({ condition: "lung cancer", countries: ["Germany", "France"] });
   const p = new URLSearchParams(tabParams("claims", q));
   assert.equal(p.get("cat"), "claims");
-  assert.equal(p.get("go"), null);
+  assert.equal(p.get("go"), "1", "the search goes along, back to the other tabs");
   assert.equal(p.get("condition"), "lung cancer");
   assert.deepEqual(p.getAll("countries"), ["Germany", "France"]);
   const card = sourceCard(sourceDef("claims"), q, { status: "ok", total: 4, refs: [{ key: "c:x", title: "X", url: "https://example.org", holder: "", note: "" }] });

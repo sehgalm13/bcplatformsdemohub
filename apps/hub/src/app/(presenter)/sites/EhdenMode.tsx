@@ -6,6 +6,7 @@ import { EhdenQueryError, parseEhdenQuery, type EhdenQuery } from "@/lib/ehden-m
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { choicesWith } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
+import { Carried } from "./SiShell";
 
 type Params = Record<string, string | string[] | undefined>;
 const nf = (n: number) => n.toLocaleString("en-GB");
@@ -46,8 +47,7 @@ export async function EhdenMode({ sp }: { sp: Params }) {
       <form className="si-form" method="get" action="/sites" data-testid="ehden-form">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="ehden" />
-        {/* Not searched here; kept for the other sources. */}
-        {typeof sp.condition === "string" && sp.condition && <input type="hidden" name="condition" value={sp.condition} />}
+        <Carried sp={sp} own={["countries"]} />
         <div className="si-row sx-menus">
           <label>
             Name or region <span className="muted small">(optional)</span>
@@ -100,11 +100,11 @@ export async function EhdenMode({ sp }: { sp: Params }) {
             <dl className="si-kpis">
               <div>
                 <dt data-testid="ehden-count">{nf(f.rows.length)}</dt>
-                <dd>partners shown</dd>
+                <dd>{f.rows.length === 1 ? "partner" : "partners"} shown</dd>
               </div>
               <div>
                 <dt>{nf(new Set(f.rows.map((r) => r.country)).size)}</dt>
-                <dd>countries</dd>
+                <dd>{new Set(f.rows.map((r) => r.country)).size === 1 ? "country" : "countries"}</dd>
               </div>
               <div>
                 <dt>{nf(matched)}</dt>

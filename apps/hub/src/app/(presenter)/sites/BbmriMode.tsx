@@ -16,6 +16,7 @@ import { ehdenPartnersByRor } from "@/lib/ehden";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { choicesWith, isTicked, tickedOf } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
+import { Carried } from "./SiShell";
 
 /** As the steps of a running search name it. */
 const SOURCE = "BBMRI-ERIC Directory (biobanks)";
@@ -68,6 +69,7 @@ export async function BbmriMode({ sp, conditions }: { sp: Params; conditions: st
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="bbmri" />
         <input type="hidden" name="go" value="1" />
+        <Carried sp={sp} own={["go", "condition", "countries"]} />
         {q?.biobank && <input type="hidden" name="biobank" value={q.biobank} />}
         <div className="si-row">
           <label>
@@ -212,7 +214,9 @@ function BbmriResults({ q, sp, f, ehden }: { q: BbmriQuery; sp: Params; f: Fetch
         <dl className="si-kpis">
           <div>
             <dt data-testid="bbmri-count">{nf(f.rows.length)}</dt>
-            <dd>collections in {nf(biobanks)} biobanks</dd>
+            <dd>
+              {f.rows.length === 1 ? "collection" : "collections"} in {nf(biobanks)} {biobanks === 1 ? "biobank" : "biobanks"}
+            </dd>
           </div>
           {q.condition && (
             <div>
@@ -314,8 +318,8 @@ function Row({ r, sp, ehden }: { r: BbmriRow; sp: Params; ehden?: string[] }) {
         )}
       </td>
       <td className="small" data-testid="bbmri-size-cell">
-        {r.samples !== null ? `${nf(r.samples)} samples` : "samples not given"}
-        {r.donors !== null && <span className="si-place muted">{nf(r.donors)} donors</span>}
+        {r.samples !== null ? `${nf(r.samples)} ${r.samples === 1 ? "sample" : "samples"}` : "samples not given"}
+        {r.donors !== null && <span className="si-place muted">{nf(r.donors)} {r.donors === 1 ? "donor" : "donors"}</span>}
       </td>
       <td className="small" data-testid="bbmri-icd-cell">
         {r.icd.length === 0 ? <span className="muted">none listed</span> : r.icd.length > 8 ? `${r.icd.slice(0, 6).join(", ")} and ${r.icd.length - 6} more` : r.icd.join(", ")}

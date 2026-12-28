@@ -85,13 +85,13 @@ export interface OverviewQuery {
 }
 
 export class OverviewQueryError extends Error {}
-const TEXT_RE = /^[\p{L}\p{N} .,'()\-/+]*$/u;
+const TEXT_RE = /^[\p{L}\p{N} .,'()\-/+&]*$/u;
 
 export function parseOverviewQuery(q: Record<string, string | string[] | undefined>): OverviewQuery {
   const one = (k: string) => (Array.isArray(q[k]) ? (q[k] as string[])[0] : (q[k] as string | undefined)) ?? "";
   const many = (k: string) => (Array.isArray(q[k]) ? (q[k] as string[]) : q[k] ? String(q[k]).split(",") : []).map((s) => s.trim()).filter(Boolean);
   const condition = one("condition").trim();
-  if (condition.length > 120 || !TEXT_RE.test(condition)) throw new OverviewQueryError("Condition can use letters, digits, spaces and . , ' ( ) - / + only (120 characters at most).");
+  if (condition.length > 120 || !TEXT_RE.test(condition)) throw new OverviewQueryError("Condition can use letters, digits, spaces and . , ' ( ) - / + & only (120 characters at most).");
   const countries = [...new Set(many("countries"))];
   for (const c of countries) if (!ALL_COUNTRIES.includes(c)) throw new OverviewQueryError(`Unknown country: ${c}`);
   return { condition, countries, weak: one("weak") === "1", holdersOnly: one("holders") === "1" };
@@ -107,14 +107,11 @@ export function tabParams(id: OverviewSourceId, q: Pick<OverviewQuery, "conditio
   const cat: Partial<Record<OverviewSourceId, string>> = { hdruk: "hdruk", hdhfr: "hdhfr", hri: "hri", bbmri: "bbmri", erdri: "erdri", ern: "ern", ehden: "ehden", claims: "claims" };
   if (cat[id]) p.set("cat", cat[id]!);
   if (id === "emaStudies") p.set("view", "studies");
-  if (id !== "ern" && id !== "ehden" && id !== "claims") {
-    p.set("go", "1");
-    if (q.condition) p.set("condition", q.condition);
-  }
-  // The claims tab has no condition search; it keeps the condition only to carry it back to the other tabs.
-  if (id === "claims" && q.condition) p.set("condition", q.condition);
-  // The national catalogues have no country filter: they cover one country.
-  if (id !== "hdhfr" && id !== "hri") for (const c of q.countries) p.append("countries", c);
+  // Networks, partners and claims have no condition search, and the national catalogues cover one country: they keep the
+  // whole search all the same, to carry it back to the other tabs.
+  p.set("go", "1");
+  if (q.condition) p.set("condition", q.condition);
+  for (const c of q.countries) p.append("countries", c);
   for (const [k, v] of Object.entries(extra)) if (v) p.set(k, v);
   return p.toString();
 }
@@ -400,7 +397,7 @@ export interface InstitutionSource {
   strong: number;
   weak: number;
   /** The holder spellings in that source, each with its record count and a link to the tab filtered to it. */
-  holders: { name: string; n: number; href: string }[];
+  holders: { name: string; /** Its records in the source's own list, weaker matches included. */ n: number; href: string }[];
   /** The records' IDs in the source (strong and weaker apart), for shortlist snapshots. */
   ids: { strong: string[]; weak: string[] };
 }
@@ -660,7 +657,7 @@ export function parseTableFilter(q: Record<string, string | string[] | undefined
   const many = (k: string) => (Array.isArray(q[k]) ? (q[k] as string[]) : q[k] ? String(q[k]).split(",") : []).map((s) => s.trim()).filter(Boolean);
   const sources = [...new Set(many("src"))].filter((s): s is EvidenceSource => (EVIDENCE_SOURCES as string[]).includes(s));
   const find = one("find").trim().slice(0, 80);
-  if (find && !TEXT_RE.test(find)) throw new OverviewQueryError("Name filter can use letters, digits, spaces and . , ' ( ) - / + only.");
+  if (find && !TEXT_RE.test(find)) throw new OverviewQueryError("Name filter can use letters, digits, spaces and . , ' ( ) - / + & only.");
   const sort = (Object.keys(TABLE_SORTS) as TableSort[]).find((s) => s === one("sort")) ?? "sources";
   return { sources, find, country: one("country").trim().slice(0, 60), sort };
 }

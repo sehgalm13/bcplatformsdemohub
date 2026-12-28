@@ -8,6 +8,7 @@ import { ERN_TOOL_URL, ErnQueryError, memberLabel, parseErnQuery, type ErnQuery 
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { choicesWith, isTicked, tickedOf } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
+import { Carried } from "./SiShell";
 
 type Params = Record<string, string | string[] | undefined>;
 const nf = (n: number) => n.toLocaleString("en-GB");
@@ -51,8 +52,7 @@ export async function ErnMode({ sp }: { sp: Params }) {
       <form className="si-form" method="get" action="/sites" data-testid="ern-form">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="ern" />
-        {/* Not searched here; kept for the other sources. */}
-        {typeof sp.condition === "string" && sp.condition && <input type="hidden" name="condition" value={sp.condition} />}
+        <Carried sp={sp} own={["countries"]} />
         <div className="si-row sx-menus">
           <label>
             Hospital name or city <span className="muted small">(optional)</span>
@@ -128,15 +128,15 @@ export async function ErnMode({ sp }: { sp: Params }) {
             <dl className="si-kpis">
               <div>
                 <dt data-testid="ern-count">{nf(f.rows.length)}</dt>
-                <dd>hospitals shown</dd>
+                <dd>{f.rows.length === 1 ? "hospital" : "hospitals"} shown</dd>
               </div>
               <div>
                 <dt data-testid="ern-memberships">{nf(memberships)}</dt>
-                <dd>memberships{nets.size ? " in the chosen networks" : ""}</dd>
+                <dd>{memberships === 1 ? "membership" : "memberships"}{nets.size ? " in the chosen networks" : ""}</dd>
               </div>
               <div>
                 <dt>{nf(new Set(f.rows.map((r) => r.country)).size)}</dt>
-                <dd>countries</dd>
+                <dd>{new Set(f.rows.map((r) => r.country)).size === 1 ? "country" : "countries"}</dd>
               </div>
               <div>
                 <dt>{nf(f.rows.filter((r) => r.ror).length)}</dt>

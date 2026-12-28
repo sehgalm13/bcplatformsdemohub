@@ -238,13 +238,13 @@ export interface HdrQuery {
 }
 
 export class HdrQueryError extends Error {}
-const TEXT_RE = /^[\p{L}\p{N} .,'()\-/+]*$/u;
+const TEXT_RE = /^[\p{L}\p{N} .,'()\-/+&]*$/u;
 
 export function parseHdrQuery(q: Record<string, string | string[] | undefined>): HdrQuery {
   const one = (k: string) => (Array.isArray(q[k]) ? (q[k] as string[])[0] : (q[k] as string | undefined)) ?? "";
   const many = (k: string) => (Array.isArray(q[k]) ? (q[k] as string[]) : q[k] ? String(q[k]).split(",") : []).map((s) => s.trim()).filter(Boolean);
   const condition = one("condition").trim();
-  if (condition.length > 120 || !TEXT_RE.test(condition)) throw new HdrQueryError("Condition can use letters, digits, spaces and . , ' ( ) - / + only (120 characters at most).");
+  if (condition.length > 120 || !TEXT_RE.test(condition)) throw new HdrQueryError("Condition can use letters, digits, spaces and . , ' ( ) - / + & only (120 characters at most).");
   const text = (list: string[], what: string) => {
     for (const x of list) if (x.length > 80 || !TEXT_RE.test(x)) throw new HdrQueryError(`Unknown ${what}.`);
     return [...new Set(list)];

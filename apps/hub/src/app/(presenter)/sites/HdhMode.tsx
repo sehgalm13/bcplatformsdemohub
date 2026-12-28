@@ -13,6 +13,7 @@ import { ehdenPartnersByRor } from "@/lib/ehden";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
+import { Carried } from "./SiShell";
 
 /** As the steps of a running search name it. */
 const SOURCE = "French national catalogue (Health Data Hub)";
@@ -56,6 +57,7 @@ export async function HdhMode({ sp, conditions }: { sp: Params; conditions: stri
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="hdhfr" />
         <input type="hidden" name="go" value="1" />
+        <Carried sp={sp} own={["go", "condition"]} />
         {q?.holder && <input type="hidden" name="holder" value={q.holder} />}
         <div className="si-row">
           <label>
@@ -175,7 +177,7 @@ function HdhResults({ q, sp, f, ehden }: { q: HdhQuery; sp: Params; f: Fetch; eh
         <dl className="si-kpis">
           <div>
             <dt data-testid="hdh-count">{nf(f.rows.length)}</dt>
-            <dd>datasets</dd>
+            <dd>{f.rows.length === 1 ? "dataset" : "datasets"}</dd>
           </div>
           {q.condition && (
             <>
@@ -277,7 +279,7 @@ function Row({ r, sp, ehden }: { r: HdhRow; sp: Params; ehden?: string[] }) {
         )}
       </td>
       <td className="small" data-testid="hdh-pop-cell">
-        {r.individuals !== null ? `${nf(r.individuals)} individuals` : "individuals not given"}
+        {r.individuals !== null ? `${nf(r.individuals)} ${r.individuals === 1 ? "individual" : "individuals"}` : "individuals not given"}
       </td>
       <td className="small">
         {hdhPeriod(r) || "not given"}

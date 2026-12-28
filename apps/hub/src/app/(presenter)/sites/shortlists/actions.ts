@@ -12,6 +12,9 @@ import { rwdSiteKey, rwdSnapshot } from "@/lib/rwd-shortlist-model";
 
 const text = (v: FormDataEntryValue | null, max: number) => String(v ?? "").trim().slice(0, max);
 
+/** More than anyone ticks by hand: the header box over several pages of 150. */
+const TICKS_TOP = 5000;
+
 /** The overview search to keep with a shortlist: the search itself, not the table's filters. */
 function cleanRwdSearch(search: string) {
   const p = new URLSearchParams(search);
@@ -27,7 +30,7 @@ function cleanRwdSearch(search: string) {
 function cleanSearch(search: string) {
   const p = new URLSearchParams(search);
   // Page-only parameters, including the institutions table's filters: the stored search is the search itself.
-  for (const k of ["refresh", "sort", "map", "shortlistError", "page", "find", "country", "recruiting", "observational", "design", "partners", "view", "region"]) p.delete(k);
+  for (const k of ["refresh", "sort", "map", "shortlistError", "page", "find", "country", "recruiting", "observational", "design", "partners", "view", "region", "ptype", "names"]) p.delete(k);
   return p.toString();
 }
 
@@ -36,7 +39,7 @@ export async function addToShortlist(formData: FormData) {
   const username = await requirePresenter();
   const page = text(formData.get("search"), 2000);
   const search = cleanSearch(page);
-  const keys = formData.getAll("site").map((k) => String(k)).slice(0, 300);
+  const keys = formData.getAll("site").map((k) => String(k)).slice(0, TICKS_TOP);
   if (!keys.length) redirect(`/sites?${page}&shortlistError=${encodeURIComponent("Tick at least one institution.")}#si-sites-h`);
   // A name typed in the box creates a new shortlist, whichever list the menu shows.
   let shortlistId = text(formData.get("newName"), 120) ? "new" : text(formData.get("shortlist"), 40);
@@ -72,7 +75,7 @@ export async function addRwdToShortlist(formData: FormData) {
   const page = text(formData.get("page"), 2000);
   const rwdSearch = cleanRwdSearch(page);
   const back = (msg: string) => redirect(`/sites?${page}&shortlistError=${encodeURIComponent(msg)}#ov-institutions`);
-  const keys = formData.getAll("inst").map((k) => String(k)).slice(0, 300);
+  const keys = formData.getAll("inst").map((k) => String(k)).slice(0, TICKS_TOP);
   if (!keys.length) back("Tick at least one institution.");
   let shortlistId = text(formData.get("newName"), 120) ? "new" : text(formData.get("shortlist"), 40);
   if (!shortlistId || shortlistId === "new") {

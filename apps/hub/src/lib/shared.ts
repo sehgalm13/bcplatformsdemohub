@@ -41,5 +41,27 @@ export function trimCache<T>(cache: Map<string, T>, weigh: (value: T) => number,
   }
 }
 
+/** The catalogue copies of the real-world data pages: about 60 MB in memory, read again from the database when next needed. */
+const COPIES = ["ema-rwd", "ema-studies", "hdruk", "bbmri", "erdri", "hri"];
+const used = () => shared("copies.used", () => ({ at: 0 }));
+export const usingCopies = () => void (used().at = Date.now());
+/** The overviews of a moment ago (`rwd-overview.ts`), let go when their sources changed. */
+export const forgetOverviews = () => shared("rwd-overview.recent", () => new Map()).clear();
+/** From here on a large registry search needs their room: the server's heap ends at 300 MB. */
+const TIGHT = 170 * 1024 * 1024;
+const IDLE_MS = 15_000;
+/** Lets go of the copies when memory is short and nobody is using them; one still being read or matched stays. */
+export function releaseCopies(heap = process.memoryUsage().heapUsed): boolean {
+  if (heap < TIGHT || Date.now() - used().at < IDLE_MS) return false;
+  // Looked up, never made here: a copy no page has asked for yet is made by its own module.
+  const store = (globalThis as { __hubShared?: Map<string, unknown> }).__hubShared;
+  for (const name of COPIES) {
+    const m = store?.get(name) as { state?: unknown; matching?: unknown; refreshing?: unknown } | undefined;
+    if (m?.state && !m.matching && !m.refreshing) m.state = null;
+  }
+  forgetOverviews();
+  return true;
+}
+
 /** How much one registry's stored searches may weigh: site records plus ten per study (about 25 MB). */
 export const KEEP_WEIGHT = 60_000;

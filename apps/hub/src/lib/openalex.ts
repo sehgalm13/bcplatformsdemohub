@@ -117,6 +117,18 @@ async function institutionIds(rors: string[]): Promise<Map<string, string | null
 
 type Group = { key: string; count: number };
 
+/**
+ * OpenAlex lets a search with more than five boolean operators (a disease with several names) through only once a second, twice
+ * with a key; four at a time were refused and lost their counts (December 2026). They start one after the other instead.
+ */
+const heavy = shared("openalex.heavy", () => ({ next: 0 }));
+async function itsTurn(filter: string) {
+  if ((filter.match(/\b(OR|AND|NOT)\b/g) ?? []).length <= 5) return;
+  const at = Math.max(Date.now(), heavy.next);
+  heavy.next = at + (process.env.OPENALEX_API_KEY ? 550 : 1_100);
+  await new Promise((r) => setTimeout(r, at - Date.now()));
+}
+
 /** Paper counts per OpenAlex institution id (with sub-units); null where not counted. */
 async function countByInstitution(ids: string[], condition: string[], from: number, to: number): Promise<Map<string, number | null>> {
   const cacheKey = JSON.stringify([condition, from, to, [...ids].sort()]);
@@ -129,7 +141,9 @@ async function countByInstitution(ids: string[], condition: string[], from: numb
   // again in smaller groups (50, 10, 2, 1), which costs a fraction of asking one by one and gives the same numbers.
   const countBatch = async (batch: string[], again: boolean): Promise<void> => {
     if (++asked > REQUESTS_MAX) return batch.forEach((id) => counts.set(id, null));
-    const filter = encodeURIComponent(openalexFilter(condition, from, to, batch));
+    const wanted = openalexFilter(condition, from, to, batch);
+    const filter = encodeURIComponent(wanted);
+    await itsTurn(wanted);
     let groups: Group[];
     try {
       groups = (await openalexGet<{ group_by?: Group[] }>(`/works?filter=${filter}&group_by=authorships.institutions.lineage&per_page=200`)).group_by ?? [];

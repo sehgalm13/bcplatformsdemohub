@@ -71,6 +71,8 @@ async function loadState(): Promise<EmaState> {
   const s: EmaState = raw.importedAt
     ? { sources, institutions: raw.institutions ?? {}, importedAt: raw.importedAt, imported: raw.imported, rorRules: raw.rorRules }
     : { sources: {}, institutions: raw.institutions ?? {}, rorRules: raw.rorRules };
+  // Copies stored before December 2026 hold the export's "undefined" for an empty field.
+  for (const x of Object.values(s.sources)) if (/^undefined$/i.test(x.diseaseOther ?? "")) x.diseaseOther = "";
   mem.state = s;
   if (retryNoMatches(s, Object.values(s.institutions)))
     mem.matching ??= matchHolders()

@@ -26,7 +26,7 @@ import { hospitalList } from "./hospital-index";
 import { cityPlace, prepareCountry, trimIndex } from "./hospital-match-model";
 import { rorPlaces } from "./ror-places";
 import { countryName } from "./publications-model";
-import { breather, shared } from "./shared";
+import { breather, shared, usingCopies } from "./shared";
 import { countryCode, rorShort } from "./site-intel-model";
 import {
   inText,
@@ -170,6 +170,7 @@ const RECENT_MS = 5 * 60 * 1000;
 const RECENT_RECORDS = 5000;
 
 export async function runOverview(q: OverviewQuery): Promise<Overview> {
+  usingCopies();
   const key = JSON.stringify([q.condition.toLowerCase(), [...q.countries].sort(), q.weak, q.holdersOnly]);
   const known = recent.get(key);
   if (known && Date.now() - known.at < RECENT_MS) {

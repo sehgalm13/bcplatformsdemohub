@@ -12,6 +12,7 @@ import { emaStudyUrl, nameKey, parseStudyQuery, StudyQueryError, studyLeaders, t
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { choicesWith } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
+import { Carried } from "./SiShell";
 
 /** As the steps of a running search name it. */
 const SOURCE = "HMA-EMA catalogue: studies";
@@ -59,6 +60,7 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="view" value="studies" />
         <input type="hidden" name="go" value="1" />
+        <Carried sp={sp} own={["go", "condition", "countries"]} />
         {q?.inst && <input type="hidden" name="inst" value={q.inst} />}
         {q?.ds && <input type="hidden" name="ds" value={q.ds} />}
         <div className="si-row">
@@ -200,7 +202,7 @@ function StudyResults({ q, sp, f, sources }: { q: StudyQuery; sp: Params; f: Fet
         <dl className="si-kpis">
           <div>
             <dt data-testid="study-count">{nf(f.rows.length)}</dt>
-            <dd>studies</dd>
+            <dd>{f.rows.length === 1 ? "study" : "studies"}</dd>
           </div>
           {q.condition && (
             <div>

@@ -95,7 +95,8 @@ test("search: condition, status, data model, start year, institution and data so
   assert.deepEqual(ids({ scdm: "omop" }).sort(), ["900001", "900003"]);
   assert.deepEqual(ids({ since: "2024" }).sort(), ["900001", "900003"]);
   assert.deepEqual(ids({ ds: nameKey("Example EHR Database (fictional)") }).sort(), ["900001", "900003"]);
-  assert.deepEqual(ids({ inst: nameKey("Example CRO (fictional)") }).length, 3);
+  assert.equal(ids({ inst: nameKey("Example University Hospital (fictional)") }).length, 3);
+  assert.equal(ids({ inst: nameKey("Example CRO (fictional)") }).length, 0, "named as an additional institution only: it conducted none");
   assert.throws(() => parseStudyQuery({ inst: "x" }), StudyQueryError);
   const lead = studyLeaders(studyRowsOf(studies, parseStudyQuery({})));
   assert.equal(lead.institutions[0].n, 3);

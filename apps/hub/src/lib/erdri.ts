@@ -171,6 +171,14 @@ async function current(read: boolean): Promise<{ s: ErdriState | null; fixture: 
   return { s: mem.state, fixture: false };
 }
 
+/** The Orphanet name of an Orphacode in the copy at hand ("ORPHA:586"): only ERDRI is searched by code, so the other sources take the name. */
+export function orphaName(condition: string): string {
+  const code = /^orpha(?:code)?[:\s]*(\d{2,7})$/i.exec(condition.trim())?.[1];
+  if (!code) return "";
+  for (const r of mem.state?.registries ?? []) for (const o of r.orpha) if (o.code === code) return o.name;
+  return "";
+}
+
 export async function searchErdri(q: ErdriQuery): Promise<ErdriFetch> {
   const { s, fixture } = await current(true);
   if (!s)
