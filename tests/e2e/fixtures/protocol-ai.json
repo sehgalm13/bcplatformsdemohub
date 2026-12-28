@@ -535,5 +535,37 @@
         }
       ]
     }
-  ]
+  ],
+  "searchSummary": {
+    "headline": "{FIRST} is the first of {TOTAL} institutions in this fictional search for {TITLE}.",
+    "overview": "This fictional search looked for {TITLE}. An invented total of 987654 patients must not be shown.",
+    "sections": [
+      {
+        "heading": "What to be careful about",
+        "points": [
+          {
+            "text": "Registered studies show experience, not numbers of patients.",
+            "names": []
+          }
+        ]
+      },
+      {
+        "heading": "Leading institutions",
+        "points": [
+          {
+            "text": "{FIRST} leads the list.",
+            "names": [
+              "{FIRST}"
+            ]
+          },
+          {
+            "text": "Invented Hospital of Nowhere also takes part.",
+            "names": [
+              "Invented Hospital of Nowhere"
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }

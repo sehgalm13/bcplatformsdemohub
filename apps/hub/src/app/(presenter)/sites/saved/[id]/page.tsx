@@ -1,0 +1,210 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { SiShell } from "../../SiShell";
+import { AutoRefresh } from "@/components/feasibility/AutoRefresh";
+import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
+import { SavedSearchView } from "@/components/sites/SavedSearchView";
+import { ChangeSearch, ForgetChange } from "@/components/sites/SaveSearch";
+import { ShareSearch } from "@/components/sites/ShareSearch";
+import { db } from "@/lib/db";
+import { longDate } from "@/lib/leave-behind-email";
+import { changesBetween, versionStatus, type SearchSnapshot } from "@/lib/saved-search-model";
+import { addMember, searchFor, versionContent } from "@/lib/saved-search";
+import { requirePresenter, requireSignedIn } from "@/lib/session";
+import { addComment, deleteSearch, renameCustomer, switchOffLink, tryAgain } from "../actions";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Saved search · BC Platforms Demo Hub" };
+
+const day = (d: Date) => d.toISOString().slice(0, 10);
+
+export default async function SavedSearchPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ v?: string }> }) {
+  const me = await requirePresenter();
+  const { isAdmin } = await requireSignedIn();
+  const [{ id }, { v: asked }] = await Promise.all([params, searchParams]);
+  const s = await searchFor(me, id);
+  if (!s || !s.versions.length)
+    return (
+      <SiShell mode="saved" name="Saved search">
+        <p className="card" data-testid="ss-none">
+          This saved search was deleted, or it is not shared with you. <Link href="/sites/saved">Your saved searches</Link>
+        </p>
+      </SiShell>
+    );
+  const v = s.versions.find((x) => x.number === Number(asked)) ?? s.versions[s.versions.length - 1];
+  const before = s.versions.filter((x) => x.number < v.number).pop();
+  const [full, prev, hubUsers] = await Promise.all([
+    db.savedSearchVersion.findUniqueOrThrow({ where: { id: v.id }, select: { snapshot: true, summary: true } }),
+    before ? db.savedSearchVersion.findUnique({ where: { id: before.id }, select: { snapshot: true } }) : null,
+    db.presenter.findMany({ where: { disabledAt: null, username: { not: me } }, orderBy: { username: "asc" }, select: { username: true } }),
+    addMember(s.id, me, true),
+  ]);
+  const { snapshot, summary } = versionContent(full);
+  const status = versionStatus(v);
+  const running = status === "results" || status === "summary";
+  const old = prev?.snapshot as unknown as SearchSnapshot | null;
+  const changes = snapshot && old ? changesBetween(old, snapshot) : null;
+  const retry = (label: string) => (
+    <form action={tryAgain}>
+      <input type="hidden" name="searchId" value={s.id} />
+      <input type="hidden" name="versionId" value={v.id} />
+      <button type="submit" className="secondary" data-testid="ss-again">
+        {label}
+      </button>
+    </form>
+  );
+  const note = running ? (
+    <p role="status" data-testid="ss-working">
+      {snapshot ? "Claude is writing the summary. This takes about a minute; the page updates by itself." : "The results are being put together. The page updates by itself."}
+    </p>
+  ) : (
+    <>
+      <p className="issue-warning" data-testid="ss-failed">
+        {v.error || "The work on this version was interrupted."}
+      </p>
+      {retry(snapshot ? "Write the summary" : "Try again")}
+    </>
+  );
+  const names = [...new Set([s.createdBy, ...s.members.map((m) => m.username)])];
+  const active = s.links.filter((l) => !l.revokedAt && l.expiresAt > new Date());
+
+  return (
+    <SiShell
+      mode="saved"
+      title={s.title}
+      crumb={<Link href="/sites/saved">Saved searches</Link>}
+      actions={
+        <>
+          <ChangeSearch into={{ id: s.id, title: s.title, customer: s.customer }} query={v.query}>
+            Change the search
+          </ChangeSearch>
+          {snapshot && <ShareSearch searchId={s.id} version={v.number} colleagues={hubUsers.map((u) => u.username)} />}
+        </>
+      }
+    >
+      <ForgetChange />
+      {running && <AutoRefresh seconds={4} />}
+      <div className="ss-under">
+        <p data-testid="ss-for">
+          For <strong>{s.customer}</strong>
+        </p>
+        {s.versions.length > 1 ? (
+          <nav className="ss-tabs" aria-label="Versions" data-testid="ss-versions">
+            {s.versions.map((x) => (
+              <Link key={x.id} href={`/sites/saved/${s.id}?v=${x.number}`} aria-current={x.id === v.id ? "page" : undefined} title={`Saved by ${x.createdBy} on ${day(x.createdAt)}`}>
+                Version {x.number}{" "}
+                <span>
+                  {x.createdBy === me ? "you" : x.createdBy}, {day(x.createdAt)}
+                </span>
+              </Link>
+            ))}
+          </nav>
+        ) : (
+          <p className="muted">
+            Saved by {v.createdBy === me ? "you" : v.createdBy} on {longDate(day(v.createdAt))}
+          </p>
+        )}
+      </div>
+      {changes && before && (
+        <section className="card ss-changes" aria-label={`Changed since version ${before.number}`} data-testid="ss-changes">
+          <strong>Changed since version {before.number}</strong>
+          {changes.settings.length + changes.figures.length === 0 ? (
+            <span>Nothing: the same settings and the same numbers.</span>
+          ) : (
+            [...changes.settings, ...changes.figures].map((c) => (
+              <span key={c.label}>
+                {c.label}: <del>{c.from}</del> <ins>{c.to}</ins>
+              </span>
+            ))
+          )}
+        </section>
+      )}
+      <SavedSearchView
+        snapshot={snapshot}
+        summary={summary}
+        summaryNote={note}
+        comments={s.comments}
+        versions={s.versions.length}
+        commentForm={
+          <form action={addComment} className="ss-form" key={s.comments.length}>
+            <input type="hidden" name="searchId" value={s.id} />
+            <input type="hidden" name="version" value={v.number} />
+            <textarea name="comment" required rows={2} maxLength={4000} aria-label="Add a comment" placeholder="Add a comment" data-testid="ss-new-comment" />
+            <button type="submit" className="secondary">
+              Add comment
+            </button>
+          </form>
+        }
+      />
+      <section className="card" aria-labelledby="ss-sharing-h" data-testid="ss-sharing">
+        <h2 id="ss-sharing-h">Sharing</h2>
+        <p>
+          In the hub: {names.map((n) => (n === me ? "you" : n)).join(", ")}.
+        </p>
+        {s.links.length > 0 && (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Link for</th>
+                  <th scope="col">Version</th>
+                  <th scope="col">Shared by</th>
+                  <th scope="col">Opened</th>
+                  <th scope="col">Works until</th>
+                  <th scope="col">
+                    <span className="sr-only">Switch off</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {s.links.map((l) => (
+                  <tr key={l.id} data-testid="ss-link-row">
+                    <th scope="row">{l.forName || "Not named"}</th>
+                    <td>{l.version}</td>
+                    <td>
+                      {l.createdBy === me ? "You" : l.createdBy}, {day(l.createdAt)}
+                    </td>
+                    <td>{l._count.views === 0 ? "Not yet" : `${l._count.views} time${l._count.views === 1 ? "" : "s"}, last ${day(l.views[0].viewedAt)}`}</td>
+                    <td>{l.revokedAt ? "Switched off" : l.expiresAt <= new Date() ? "Expired" : day(l.expiresAt)}</td>
+                    <td>
+                      {active.includes(l) && (
+                        <form action={switchOffLink}>
+                          <input type="hidden" name="searchId" value={s.id} />
+                          <input type="hidden" name="linkId" value={l.id} />
+                          <ConfirmButton className="secondary" confirm="Switch this link off? Whoever has it can no longer open the search." testid="ss-off">
+                            Switch off
+                          </ConfirmButton>
+                        </form>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {(s.createdBy === me || isAdmin) && (
+          <div className="ss-manage">
+            {s.createdBy === me && (
+              <form action={renameCustomer} key={s.customer}>
+                <input type="hidden" name="searchId" value={s.id} />
+                <label>
+                  Customer <input name="customer" required maxLength={160} defaultValue={s.customer} />
+                </label>
+                <button type="submit" className="secondary">
+                  Rename
+                </button>
+              </form>
+            )}
+            <form action={deleteSearch}>
+              <input type="hidden" name="searchId" value={s.id} />
+              <ConfirmButton className="secondary" confirm="Delete this saved search with all its versions and comments? Its links stop working. This cannot be undone." testid="ss-delete">
+                Delete this search
+              </ConfirmButton>
+            </form>
+          </div>
+        )}
+      </section>
+    </SiShell>
+  );
+}

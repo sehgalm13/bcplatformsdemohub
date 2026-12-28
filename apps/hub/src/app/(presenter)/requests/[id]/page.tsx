@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { StorylineRequestSchema, checkRequestChoices, questionInWords, requestBrief, type StorylineRequestInput } from "@demo-hub/content";
 import { getContent } from "@/lib/content";
 import { sitesSearchHref } from "@/lib/site-intel-model";
 import { db } from "@/lib/db";
+import { origin } from "@/lib/origin";
 import { requirePresenter, requireSignedIn } from "@/lib/session";
 import { deleteDraft, setRequestStatus, withdrawRequest } from "../actions";
 import { RequestForm } from "../RequestForm";
@@ -13,13 +13,6 @@ import { STATUS_LABEL } from "../status";
 import { BriefActions } from "./BriefActions";
 
 export const dynamic = "force-dynamic";
-
-async function origin() {
-  if (process.env.HUB_PUBLIC_URL) return process.env.HUB_PUBLIC_URL.replace(/\/$/, "");
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  return `${h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https")}://${host}`;
-}
 
 export default async function RequestPage({
   params,

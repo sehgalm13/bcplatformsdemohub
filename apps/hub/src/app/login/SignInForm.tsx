@@ -5,7 +5,7 @@ import { AuthSubmit } from "@/components/auth/AuthSubmit";
 import { PasswordField } from "@/components/auth/PasswordField";
 import { passwordSignIn, type SignInState } from "./actions";
 
-export function SignInForm({ failed, lockedAfter, lockMinutes }: { failed: SignInState["failed"]; lockedAfter: number; lockMinutes: number }) {
+export function SignInForm({ failed, lockedAfter, lockMinutes, next }: { failed: SignInState["failed"]; lockedAfter: number; lockMinutes: number; next?: string }) {
   const [state, action] = useActionState(passwordSignIn, { failed, username: "" });
   const form = useRef<HTMLFormElement>(null);
   // Only the password has to be typed again.
@@ -14,6 +14,7 @@ export function SignInForm({ failed, lockedAfter, lockMinutes }: { failed: SignI
   }, [state]);
   return (
     <form ref={form} action={action} className="auth-form">
+      {next && <input type="hidden" name="next" value={next} />}
       <div className="auth-field">
         <label htmlFor="auth-username">Username</label>
         <input key={state.username} id="auth-username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus={!state.username} defaultValue={state.username} />

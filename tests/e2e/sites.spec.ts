@@ -342,7 +342,7 @@ test("what is ticked is what is searched: defaults ticked, nothing ticked stops 
   expect(page.url()).not.toContain("types=");
   expect(page.url()).not.toContain("registries=");
   await expect(page.getByTestId("si-row").first()).toBeVisible();
-  await page.getByTestId("si-searchbox").locator("summary").first().click();
+  await page.getByTestId("si-searchbox").locator(".si-searchbox-edit").first().click();
   await expect(types.getByLabel("Observational")).toBeChecked();
   await expect(types.getByLabel("Interventional")).toBeChecked();
   // One type ticked is sent as it is.
@@ -936,6 +936,8 @@ test("real-world data institutions go on shortlists from the overview, with thei
   const bar = page.getByTestId("ov-shortlist-form").getByRole("button", { name: "Add to shortlist" });
   await expect(page.getByTestId("ov-shortlist-form")).toBeVisible();
   await expect(bar).toBeHidden();
+  // Sent by script, faster than anyone clicks: a form sent before the page's own script runs is refused by the server.
+  await page.waitForLoadState("networkidle");
   await page.getByTestId("ov-shortlist-form").evaluate((f: HTMLFormElement) => f.requestSubmit());
   await expect(page.getByTestId("ov-shortlist-form")).toContainText("Tick at least one institution.");
   await expect(page.getByTestId("ov-headline")).toBeVisible();
@@ -1716,7 +1718,7 @@ test("A running search shows its steps live: registries, papers and the data sou
   await expect(page).toHaveURL(/condition=fibromyalgia/);
 
   // The same search again: the form folds and its button is ready.
-  await page.getByTestId("si-searchbox").locator("summary").first().click();
+  await page.getByTestId("si-searchbox").locator(".si-searchbox-edit").first().click();
   await page.getByTestId("si-submit").click();
   await expect(page.getByTestId("searching")).toHaveCount(0);
   await expect(page.getByTestId("si-searchbox")).not.toHaveAttribute("open", "");

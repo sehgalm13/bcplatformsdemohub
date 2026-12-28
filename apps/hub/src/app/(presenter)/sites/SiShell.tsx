@@ -48,13 +48,13 @@ const CAT_GROUPS: { label: string; tabs: { cat: Cat; name: string; hint: string;
   },
 ];
 
-type Mode = "registries" | "rwd" | "epi" | "studies";
+type Mode = "registries" | "rwd" | "epi" | "studies" | "saved";
 
 /**
  * The four modes, fully isolated (the user's decision, December 2026): each opens its own empty search; nothing is carried
- * over. Shortlists stand beside them.
+ * over. Saved searches and shortlists stand beside them.
  */
-/** `mode`: the page's own; null for the shortlists, left out while it is not known yet (the waiting screen). `about`: the page's "i". */
+/** `mode`: the page's own ("saved" for saved searches); null for the shortlists, left out while it is not known yet (the waiting screen). `about`: the page's "i". */
 export function ModeTabs({ mode, about }: { mode?: Mode | null; about?: ReactNode }) {
   const tabs: { mode: Mode; href: string; icon: IconName; label: string }[] = [
     { mode: "registries", href: "/sites", icon: "sites", label: "Studies and sites" },
@@ -75,6 +75,10 @@ export function ModeTabs({ mode, about }: { mode?: Mode | null; about?: ReactNod
       </nav>
       {about}
       <nav aria-label="Saved" data-testid="si-saved">
+        <Link href="/sites/saved" aria-current={mode === "saved" ? "page" : undefined}>
+          <Icon name="requests" size={16} />
+          Saved searches
+        </Link>
         <Link href="/sites/shortlists" aria-current={mode === null ? "page" : undefined}>
           <Icon name="accounts" size={16} />
           Shortlists
@@ -129,7 +133,7 @@ export function SiShell({
   children,
 }: {
   sp?: Params;
-  /** The mode the page belongs to; null on shortlist pages. */
+  /** The mode the page belongs to; null on shortlist pages, "saved" on saved searches. */
   mode: Mode | null;
   cat?: Cat;
   /** What the page is, for screen readers only. */

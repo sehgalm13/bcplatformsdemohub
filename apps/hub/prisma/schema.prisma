@@ -326,6 +326,97 @@ model SiteShortlistEntry {
 }
 
 
+/// A Site Intelligence search saved for a customer: its settings and results as they were, Claude's summary and the team's
+/// comments. Seen by its author, those it was shared with (members) and, view-only, whoever holds one of its links.
+model SavedSearch {
+  id        String               @id @default(cuid())
+  /// What was searched, in a few words ("Vitiligo")
+  title     String
+  /// The customer the search was made for; never sent to Claude
+  customer  String
+  createdBy String
+  createdAt DateTime             @default(now())
+  /// The last version or comment, and whose it was
+  updatedAt DateTime             @default(now())
+  updatedBy String
+  versions  SavedSearchVersion[]
+  comments  SavedSearchComment[]
+  members   SavedSearchMember[]
+  links     SavedSearchLink[]
+
+  @@index([createdBy])
+}
+
+/// One state of a saved search. Never changed once complete: other settings make a new version.
+model SavedSearchVersion {
+  id        String      @id @default(cuid())
+  searchId  String
+  search    SavedSearch @relation(fields: [searchId], references: [id], onDelete: Cascade)
+  number    Int
+  /// The search's address (query string), to open it again
+  query     String
+  /// results | summary | done | failed: what the background work is at
+  status    String      @default("results")
+  startedAt DateTime    @default(now())
+  error     String      @default("")
+  /// SearchSnapshot (saved-search-model.ts): settings, figures, tables, sources
+  snapshot  Json?
+  /// StoredSearchSummary: Claude's summary after the hub's checks
+  summary   Json?
+  createdBy String
+  createdAt DateTime    @default(now())
+
+  @@unique([searchId, number])
+}
+
+model SavedSearchComment {
+  id        String      @id @default(cuid())
+  searchId  String
+  search    SavedSearch @relation(fields: [searchId], references: [id], onDelete: Cascade)
+  /// The version it was written about
+  version   Int
+  author    String
+  body      String
+  createdAt DateTime    @default(now())
+}
+
+/// A hub user the search is shared with.
+model SavedSearchMember {
+  searchId String
+  search   SavedSearch @relation(fields: [searchId], references: [id], onDelete: Cascade)
+  username String
+  addedAt  DateTime    @default(now())
+  /// When they last opened it: anything later is new to them
+  seenAt   DateTime?
+
+  @@id([searchId, username])
+}
+
+/// A private link to one version. Without a hub account it only shows; only its hash is stored. No email address is kept.
+model SavedSearchLink {
+  id        String            @id @default(cuid())
+  searchId  String
+  search    SavedSearch       @relation(fields: [searchId], references: [id], onDelete: Cascade)
+  version   Int
+  tokenHash String            @unique
+  /// The name it was made for, as typed ("Dear ...")
+  forName   String            @default("")
+  createdBy String
+  createdAt DateTime          @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+  views     SavedSearchView[]
+}
+
+model SavedSearchView {
+  id       String          @id @default(cuid())
+  linkId   String
+  link     SavedSearchLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  viewedAt DateTime        @default(now())
+  /// ok | expired | revoked
+  outcome  String
+}
+
 /// A compact copy of a public registry's bulk export for Site Intelligence (DRKS has no search API):
 /// gzipped JSON of the fields the tool reads, refreshed daily. Public study data, no contact people.
 model RegistrySnapshot {

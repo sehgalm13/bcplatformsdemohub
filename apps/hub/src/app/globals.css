@@ -3679,3 +3679,68 @@ button.auth-submit:disabled { opacity: 0.85; cursor: progress; }
 /* Low windows: the message stays above the globe */
 @media (max-height: 700px) and (min-width: 941px) { .auth-title { font-size: clamp(1.8rem, 2.9vw, 2.5rem); } .auth-card { padding-block: 26px 22px; } .auth-intro { margin-bottom: 18px; } .auth-form { gap: 14px; } }
 @media (prefers-reduced-motion: reduce) { .auth-pulse { display: none; } .auth-spinner { animation-duration: 2.4s; } }
+
+/* ---- Saved searches: one search with its summary, comments and results; the same behind a link (December 2026) ---- */
+.si-atlas .si-searchbox .ss-save { flex: none; font-size: 0.88rem; font-weight: 600; min-height: 0; }
+.ss-dialog { width: min(560px, calc(100vw - 32px)); }
+.ss-form { display: grid; gap: 14px; }
+.si-dialog-body.ss-form > * { margin: 0; }
+.ss-form label { display: grid; gap: 5px; font-size: 0.88rem; font-weight: 600; }
+.ss-form :is(input:not([type="hidden"]), select, textarea) { width: 100%; min-width: 0; font-size: 0.95rem; font-weight: 400; }
+.ss-form textarea { resize: vertical; }
+.ss-form > button { justify-self: start; }
+.ss-form .link-box { overflow-wrap: anywhere; }
+.ss-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.ss-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.sx-title .sx-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.ss-under { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; margin: -10px 0 18px; }
+.ss-under p { margin: 0; }
+.ss-tabs { display: flex; flex-wrap: wrap; gap: 2px; width: fit-content; max-width: 100%; padding: 3px; background: var(--bc-color-brand-50); border-radius: 9px; }
+.ss-tabs :is(a, button), .si-atlas .ss-tabs button { min-height: 0; padding: 7px 12px; border: 0; border-radius: 7px; background: none; box-shadow: none; font-size: 0.85rem; font-weight: 500; line-height: 1.2; color: var(--bc-color-brand-700); text-decoration: none; cursor: pointer; }
+.ss-tabs :is(a, button):hover, .si-atlas .ss-tabs button:hover { color: var(--bc-color-ink); }
+.ss-tabs :is(a[aria-current="page"], button[aria-selected="true"]), .si-atlas .ss-tabs button[aria-selected="true"] { background: var(--bc-color-paper); box-shadow: var(--bc-shadow-sm); color: var(--bc-color-ink); font-weight: 600; }
+.ss-tabs span { margin-left: 4px; font-weight: 400; color: var(--bc-color-muted); }
+.ss-changes { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 0.92rem; }
+.ss-changes del { color: var(--bc-color-muted); }
+.ss-changes ins { font-weight: 600; text-decoration: none; }
+.ss-changes ins::before { content: "→ "; font-weight: 400; }
+.ss-top { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(300px, 1fr); align-items: start; gap: 18px; }
+.ss-side { display: grid; gap: 18px; }
+.si-atlas .ss-top .card { margin: 0; }
+.ss-top h2 { margin-top: 0; font-size: 1.1rem; }
+.ss-summary h3 { margin: 18px 0 6px; font-size: 0.95rem; }
+.ss-summary :is(p, li) { max-width: 90ch; line-height: 1.6; }
+.ss-summary ul { margin: 0; padding-left: 1.2em; }
+.ss-summary li + li { margin-top: 4px; }
+.ss-summary > p:last-child { margin: 18px 0 0; }
+.ss-headline { font-size: 1.12rem; font-weight: 600; line-height: 1.45; }
+.ss-comment { margin-bottom: 14px; }
+.ss-comment p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.ss-pairs { display: grid; gap: 8px; margin: 0; font-size: 0.92rem; }
+.ss-pairs div { display: grid; grid-template-columns: 8.5em minmax(0, 1fr); gap: 12px; }
+.ss-pairs dt { color: var(--bc-color-muted); }
+.ss-pairs dd { margin: 0; overflow-wrap: anywhere; }
+.ss-results { margin: 28px 0 24px; }
+.ss-results .chart-head h2 { margin: 0; font-size: 1.25rem; }
+.ss-figures { display: flex; flex-wrap: wrap; gap: 8px 34px; margin: 10px 0 18px; }
+.ss-figures div { display: flex; align-items: baseline; gap: 8px; flex-direction: row-reverse; justify-content: flex-end; }
+.ss-figures dd { margin: 0; font-size: 1.3rem; font-weight: 700; }
+.ss-figures dd small { font-size: 0.88rem; font-weight: 400; }
+.ss-figures dt { font-size: 0.88rem; color: var(--bc-color-muted); }
+.ss-gaps ul { margin: 4px 0 0; padding-left: 1.2em; }
+.si-atlas .ss-tables .card { margin-top: 12px; }
+.ss-order { margin: 0 0 8px; }
+.ss-tables th[scope="row"], .si-atlas .ss-tables th[scope="row"] { min-width: 220px; font-size: inherit; font-weight: 500; color: var(--bc-color-ink); }
+.ss-tables :is(td, th[scope="row"]) { vertical-align: top; overflow-wrap: break-word; }
+.ss-tables :is(td, th).ss-num { text-align: right; font-variant-numeric: tabular-nums; }
+.ss-more { margin-top: 14px; }
+[data-testid="ss-sharing"] h2 { margin: 0 0 10px; font-size: 1.1rem; }
+.ss-manage { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-top: 18px; }
+.ss-manage form:has(label) { display: flex; align-items: flex-end; gap: 10px; }
+.ss-manage label { display: grid; gap: 5px; font-size: 0.88rem; font-weight: 600; }
+.ss-manage input:not([type="hidden"]) { width: 260px; font-weight: 400; }
+.ss-public .prospect-brand { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: var(--bc-space-4) var(--hub-gutter); }
+.ss-public .prospect-brand a { color: var(--bc-color-brand-ink); font-size: 0.9rem; }
+@media (max-width: 900px) { .ss-top { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .ss-two { grid-template-columns: 1fr; } .ss-tables th[scope="row"] { min-width: 150px; } }
+@media print { .ss-tabs, .ss-more, .sx-actions, [data-testid="ss-sharing"], .ss-comment + form { display: none; } }

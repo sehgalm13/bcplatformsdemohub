@@ -10,10 +10,13 @@ export interface SignInState {
   username: string;
 }
 
+/** Where signing in may lead besides the home page: a shared search. Never an address from outside. */
+const after = (next: unknown) => (typeof next === "string" && /^\/s\/[A-Za-z0-9_-]{43}$/.test(next) ? next : "/");
+
 export async function passwordSignIn(_: SignInState, formData: FormData): Promise<SignInState> {
   const username = String(formData.get("username") ?? "");
   try {
-    await signIn("password", { username, password: formData.get("password"), redirectTo: "/" });
+    await signIn("password", { username, password: formData.get("password"), redirectTo: after(formData.get("next")) });
   } catch (e) {
     if (e instanceof AuthError) return { failed: e instanceof CredentialsSignin ? "wrong" : "down", username: username.slice(0, 200) };
     throw e; // the redirect into the hub

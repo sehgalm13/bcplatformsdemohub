@@ -165,6 +165,10 @@ export function loadSuggestPrompt(root = findRepoRoot()): { version: string; tex
 export function loadParticipantsPrompt(root = findRepoRoot()): { version: string; text: string } {
   return versionedPrompt(root, "participants-prompt.md", "sites");
 }
+/** The instructions Claude writes the summary of a saved Site Intelligence search with (versioned by its first line). */
+export function loadSearchSummaryPrompt(root = findRepoRoot()): { version: string; text: string } {
+  return versionedPrompt(root, "search-summary-prompt.md", "sites");
+}
 /** The instructions Claude says what AI-suggested codes stand for with (versioned by its first line). */
 export function loadExplainPrompt(root = findRepoRoot()): { version: string; text: string } {
   return versionedPrompt(root, "explain-prompt.md");

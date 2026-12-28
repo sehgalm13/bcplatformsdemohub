@@ -17,6 +17,7 @@ export const SENTINEL = "INTERNAL-NOTE-SENTINEL";
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
 
 await db.siteShortlist.deleteMany({ where: { name: { startsWith: "E2E " } } });
+await db.savedSearch.deleteMany({ where: { customer: { startsWith: "E2E " } } });
 await db.account.deleteMany({ where: { name: { startsWith: "E2E " } } });
 await db.dataPartner.deleteMany({ where: { name: { startsWith: "E2E " } } });
 await db.presenter.deleteMany({ where: { username: { startsWith: "e2e-" } } });

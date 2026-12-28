@@ -1,0 +1,162 @@
+import { expect, test, type Page } from "@playwright/test";
+import { fixtures, signIn } from "./helpers";
+
+// The dev server runs offline: fictional registry records (CTGOV_FIXTURE) and a fictional answer of Claude (PROTOCOL_AI_FIXTURE).
+const SEARCH = "/sites?condition=lung+cancer&countries=Germany&countries=France&status=any";
+
+/** On the sign-in page that is open. */
+async function signInHere(page: Page, username: "e2e-admin") {
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Password").fill(fixtures().adminPassword);
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+async function save(page: Page, customer: string, comment: string) {
+  await page.getByTestId("ss-save").click();
+  await page.getByTestId("ss-customer").fill(customer);
+  await page.getByTestId("ss-comment").fill(comment);
+  await page.getByTestId("ss-submit").click();
+  await page.waitForURL(/\/sites\/saved\/[a-z0-9]+\?v=1/);
+  await expect(page.getByTestId("ss-working")).toHaveCount(0, { timeout: 60_000 });
+}
+
+test("a search is saved with its results and a checked summary, changed into a new version, and shared by link and email", async ({ page, browser, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await signIn(page);
+  await page.goto(SEARCH);
+  await save(page, "E2E Fictional Pharma", "Which E2E hospitals have done this?");
+
+  // What was searched, in words; the results as the page showed them.
+  await expect(page.getByTestId("ss-for")).toContainText("E2E Fictional Pharma");
+  await expect(page.getByTestId("ss-settings")).toContainText("Germany, France");
+  await expect(page.getByTestId("ss-settings")).toContainText("Any status");
+  await expect(page.getByTestId("ss-figures")).toContainText("Institutions");
+  await expect(page.getByTestId("ss-table-hospitals").locator("tbody tr")).toHaveCount(4);
+  await page.getByRole("tab", { name: /Registered studies/ }).click();
+  await expect(page.getByTestId("ss-table-studies").locator("tbody tr")).toHaveCount(4);
+  await page.getByRole("tab", { name: /Study papers/ }).click();
+  await expect(page.getByTestId("ss-table-papers").locator("tbody tr")).toHaveCount(5);
+  // Claude's summary, without the number and the hospital it made up.
+  const summary = page.getByTestId("ss-summary");
+  await expect(summary).toContainText("is the first of 4 institutions in this fictional search for Lung cancer.");
+  await expect(summary).toContainText("Written by Claude (AI)");
+  await expect(summary).not.toContainText("987654");
+  await expect(summary).not.toContainText("Invented Hospital");
+  await expect(page.getByTestId("ss-comments")).toContainText("Which E2E hospitals have done this?");
+
+  // Changed and run again: a further version; the first stays.
+  await page.getByTestId("ss-change").click();
+  await page.waitForURL(/\/sites\?condition=lung/);
+  await page.goto("/sites?condition=lung+cancer&countries=Germany&status=any");
+  await expect(page.getByTestId("ss-save")).toHaveText("Save as new version");
+  await page.getByTestId("ss-save").click();
+  await expect(page.getByTestId("ss-save-box")).toContainText("Added to Lung cancer for E2E Fictional Pharma");
+  await page.getByTestId("ss-comment").fill("E2E: Germany only.");
+  await page.getByTestId("ss-submit").click();
+  await page.waitForURL(/\?v=2/);
+  await expect(page.getByTestId("ss-working")).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.getByTestId("ss-changes")).toContainText("Countries: Germany, France Germany");
+  await expect(page.getByTestId("ss-versions").getByRole("link")).toHaveCount(2);
+  await page.getByTestId("ss-versions").getByRole("link", { name: /Version 1/ }).click();
+  await expect(page.getByTestId("ss-settings")).toContainText("Germany, France");
+  await page.getByTestId("ss-versions").getByRole("link", { name: /Version 2/ }).click();
+  await page.waitForURL(/\?v=2/);
+
+  // Share and email: one click makes the link and copies the formatted email.
+  await page.getByTestId("ss-share").click();
+  await expect(page.getByTestId("ss-warning")).toContainText("Anyone with the link sees everything");
+  await page.getByTestId("ss-name").fill("Alex");
+  await page.getByTestId("ss-email").fill("alex@example.com");
+  await page.getByTestId("ss-user").selectOption("e2e-admin");
+  const sent = page.waitForRequest((r) => r.method() === "POST" && r.url().includes("/sites/saved/"));
+  await page.getByTestId("ss-share-send").click();
+  expect((await sent).postData() ?? "", "the recipient's address never reaches the hub").not.toContain("alex@example.com");
+  await expect(page.getByTestId("ss-copied")).toBeVisible();
+  const url = (await page.getByTestId("ss-link").textContent())!.trim();
+  expect(url).toMatch(/\/s\/[A-Za-z0-9_-]{43}$/);
+  const mail = await page.evaluate(async () => {
+    const [item] = await navigator.clipboard.read();
+    return { html: await (await item.getType("text/html")).text(), text: await (await item.getType("text/plain")).text() };
+  });
+  for (const m of [mail.html, mail.text]) {
+    expect(m).toContain("Dear Alex,");
+    expect(m).toContain("I have shared the search with you on Demo Hub.");
+    expect(m).toContain(url);
+    expect(m).toContain("E2E: Germany only.");
+    expect(m).toContain("is the first of");
+    expect(m).toContain("Confidential.");
+  }
+  await page.getByTestId("ss-share-box").getByLabel("Close").click();
+  // A comment written after sharing stays in the hub.
+  await page.getByTestId("ss-new-comment").fill("E2E: only for us.");
+  await page.getByRole("button", { name: "Add comment" }).click();
+  await expect(page.getByTestId("ss-comments")).toContainText("E2E: only for us.");
+
+  // Without an account: everything as saved, and nothing to do but look.
+  const guest = await browser.newContext();
+  const g = await guest.newPage();
+  const answer = await g.goto(url);
+  expect(answer!.headers()["cache-control"]).toContain("no-store");
+  expect(answer!.headers()["x-robots-tag"]).toContain("noindex");
+  await expect(g.getByRole("heading", { level: 1 })).toHaveText("Lung cancer");
+  await expect(g.getByTestId("ss-shared-page")).toContainText("E2E Fictional Pharma");
+  await expect(g.getByTestId("ss-comments")).toContainText("E2E: Germany only.");
+  await expect(g.getByTestId("ss-comments")).not.toContainText("only for us");
+  await expect(g.getByTestId("ss-summary")).toContainText("in this fictional search");
+  await expect(g.getByTestId("ss-table-hospitals")).toBeVisible();
+  await expect(g.locator("form, [data-testid=ss-change], [data-testid=ss-share]")).toHaveCount(0);
+  await g.goto(page.url());
+  await expect(g).toHaveURL(/\/login/);
+
+  // With an account: signing in from the link leads to the search in the hub, where it can be changed.
+  await g.goto(url);
+  await g.getByTestId("ss-signin").click();
+  await signInHere(g, "e2e-admin");
+  await g.waitForURL(/\/sites\/saved\/[a-z0-9]+\?v=2/);
+  await expect(g.getByTestId("ss-change")).toBeVisible();
+  await guest.close();
+
+  // Switched off, it opens nothing.
+  await page.reload();
+  await expect(page.getByTestId("ss-link-row")).toContainText("Alex");
+  await expect(page.getByTestId("ss-link-row")).toContainText("times");
+  page.once("dialog", (d) => d.accept());
+  await page.getByTestId("ss-off").click();
+  await expect(page.getByTestId("ss-link-row")).toContainText("Switched off");
+  const late = await browser.newContext();
+  const l = await late.newPage();
+  await l.goto(url);
+  await expect(l.getByTestId("link-unavailable")).toBeVisible();
+  await late.close();
+
+  page.once("dialog", (d) => d.accept());
+  await page.getByTestId("ss-delete").click();
+  await page.waitForURL(/deleted=1/);
+});
+
+test("a real-world data search is saved too, and only its people see it", async ({ page, browser }) => {
+  await signIn(page);
+  await page.goto("/sites?mode=rwd&cat=all&go=1&condition=lung+cancer");
+  await save(page, "E2E Data Customer", "");
+  await expect(page.getByTestId("ss-settings")).toContainText("All real-world data sources");
+  await expect(page.getByTestId("ss-table-institutions")).toBeVisible();
+  await expect(page.getByTestId("ss-summary")).toContainText("fictional search");
+  const at = page.url();
+  await page.goto("/sites/saved");
+  await expect(page.getByTestId("ss-row").filter({ hasText: "E2E Data Customer" })).toHaveCount(1);
+
+  // One source's own list.
+  await page.goto("/sites?mode=rwd&cat=bbmri&go=1&condition=lung+cancer");
+  await save(page, "E2E Biobank Customer", "");
+  await expect(page.getByTestId("ss-settings")).toContainText("BBMRI-ERIC Directory (biobanks)");
+  await expect(page.getByTestId("ss-table-collections").locator("tbody tr").first()).toBeVisible();
+
+  const other = await browser.newContext();
+  const o = await other.newPage();
+  await o.goto("/login");
+  await signInHere(o, "e2e-admin");
+  await o.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await o.goto(at);
+  await expect(o.getByTestId("ss-none")).toBeVisible();
+  await other.close();
+});

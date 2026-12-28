@@ -2,11 +2,11 @@
 
 import type { Issue } from "@demo-hub/content";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { lintAccountPage, parseNextSteps } from "@/lib/account-page";
 import { getContent } from "@/lib/content";
 import { db } from "@/lib/db";
+import { origin } from "@/lib/origin";
 import { requirePresenter } from "@/lib/session";
 import { linkTtlDays, newLinkToken } from "@/lib/tokens";
 import { accountPageEmail } from "@/lib/account-email";
@@ -83,14 +83,6 @@ export interface LinkState {
   error?: string;
   /** The leave-behind as an email with this link: subject, formatted and plain text, and an Outlook draft (.eml). */
   email?: { subject: string; html: string; text: string; eml: string };
-}
-
-async function origin(): Promise<string> {
-  if (process.env.HUB_PUBLIC_URL) return process.env.HUB_PUBLIC_URL.replace(/\/$/, "");
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
 }
 
 /** Creates a link and returns it once. Only the hash is stored, so it cannot be shown again. */

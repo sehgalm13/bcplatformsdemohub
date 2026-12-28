@@ -2,10 +2,10 @@
 
 import { allQuestions } from "@demo-hub/content";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { origin } from "@/lib/origin";
 import { getEhds } from "@/lib/ehds";
 import { STATUSES, loadEngagement, publishIssues, resetDemoEngagement } from "@/lib/readiness";
 import { requireAdmin, requirePresenter } from "@/lib/session";
@@ -158,14 +158,6 @@ export async function resetDemo() {
 
 export type PreLinkState = { url?: string; expiresAt?: string; error?: string };
 
-async function hubOrigin(): Promise<string> {
-  if (process.env.HUB_PUBLIC_URL) return process.env.HUB_PUBLIC_URL.replace(/\/$/, "");
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
-}
-
 /** A private pre-assessment link for client staff, shown once. Blocked for real engagements while the model is DRAFT. */
 export async function createPreLink(_prev: PreLinkState, f: FormData): Promise<PreLinkState> {
   const by = await requirePresenter();
@@ -180,7 +172,7 @@ export async function createPreLink(_prev: PreLinkState, f: FormData): Promise<P
   const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
   await db.preAssessmentLink.create({ data: { engagementId: id, tokenHash: hash, expiresAt, createdBy: by } });
   revalidatePath(back(id));
-  return { url: `${await hubOrigin()}/q/${raw}`, expiresAt: expiresAt.toISOString().slice(0, 10) };
+  return { url: `${await origin()}/q/${raw}`, expiresAt: expiresAt.toISOString().slice(0, 10) };
 }
 
 export async function revokePreLink(f: FormData) {

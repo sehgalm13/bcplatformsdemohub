@@ -1,0 +1,141 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { db } from "@/lib/db";
+import { origin } from "@/lib/origin";
+import { emlDraft } from "@/lib/leave-behind-email";
+import { searchEmail, type SearchEmail } from "@/lib/saved-search-email";
+import { cleanQuery, kindOf, versionStatus } from "@/lib/saved-search-model";
+import { addMember, buildVersion, paramsOf, searchFor, startVersion, titleOf, touch, versionContent } from "@/lib/saved-search";
+import { presenterOrNull, requireAdmin, requirePresenter } from "@/lib/session";
+import { linkTtlDays, newLinkToken } from "@/lib/tokens";
+
+const text = (f: FormData, k: string, max: number) => String(f.get(k) ?? "").trim().slice(0, max);
+const COMMENT_MAX = 4000;
+
+export interface SaveState {
+  error?: string;
+}
+
+/** Saves the open search: a new one for a customer, or (with `searchId`) a further version of a saved one. */
+export async function saveSearch(_: SaveState, formData: FormData): Promise<SaveState> {
+  const me = await requirePresenter();
+  const query = cleanQuery(text(formData, "query", 6000));
+  const p = paramsOf(query);
+  if (kindOf(p) === "sites" && !p.condition?.[0]) return { error: "Run a search first, then save it." };
+  const comment = text(formData, "comment", COMMENT_MAX);
+  const into = text(formData, "searchId", 40);
+  let id = into;
+  if (into) {
+    if (!(await searchFor(me, into))) return { error: "This saved search no longer exists, or it was not shared with you. Save it as a new one." };
+  } else {
+    const customer = text(formData, "customer", 160);
+    if (!customer) return { error: "Say which customer the search is for." };
+    id = (await db.savedSearch.create({ data: { title: titleOf(p), customer, createdBy: me, updatedBy: me } })).id;
+  }
+  const v = await startVersion(id, query, me);
+  if (comment) await db.savedSearchComment.create({ data: { searchId: id, version: v.number, author: me, body: comment } });
+  if (into) await db.savedSearch.update({ where: { id }, data: { title: titleOf(p), updatedAt: new Date(), updatedBy: me } });
+  await addMember(id, me, true);
+  after(() => buildVersion(v.id));
+  revalidatePath("/sites/saved");
+  redirect(`/sites/saved/${id}?v=${v.number}`);
+}
+
+/** Starts the work on a version again: its results when they failed, else Claude's summary only. */
+export async function tryAgain(formData: FormData) {
+  const me = await requirePresenter();
+  const s = await searchFor(me, text(formData, "searchId", 40));
+  const v = s?.versions.find((x) => x.id === text(formData, "versionId", 40));
+  if (!s || !v || !["failed", "done"].includes(versionStatus(v))) return;
+  const full = await db.savedSearchVersion.findUniqueOrThrow({ where: { id: v.id }, select: { snapshot: true, summary: true } });
+  if (full.summary) return;
+  await db.savedSearchVersion.update({ where: { id: v.id }, data: { status: full.snapshot ? "summary" : "results", startedAt: new Date(), error: "" } });
+  after(() => buildVersion(v.id));
+  revalidatePath(`/sites/saved/${s.id}`);
+}
+
+export async function addComment(formData: FormData) {
+  const me = await requirePresenter();
+  const s = await searchFor(me, text(formData, "searchId", 40));
+  const body = text(formData, "comment", COMMENT_MAX);
+  const version = s?.versions.find((v) => v.number === Number(formData.get("version")));
+  if (!s || !version || !body) return;
+  await db.savedSearchComment.create({ data: { searchId: s.id, version: version.number, author: me, body } });
+  await touch(s.id, me);
+  revalidatePath(`/sites/saved/${s.id}`);
+}
+
+export async function renameCustomer(formData: FormData) {
+  const me = await requirePresenter();
+  const s = await searchFor(me, text(formData, "searchId", 40));
+  const customer = text(formData, "customer", 160);
+  if (!s || s.createdBy !== me || !customer) return;
+  await db.savedSearch.update({ where: { id: s.id }, data: { customer } });
+  revalidatePath(`/sites/saved/${s.id}`);
+}
+
+export interface Shared {
+  error?: string;
+  url?: string;
+  expiresAt?: string;
+  email?: SearchEmail & { eml: string };
+}
+
+/**
+ * Shares one version: a private link (only its hash is stored, so this answer is the only place it is ever shown) and the email
+ * that goes with it. The recipient's email address stays in the sender's browser: the hub is never told it.
+ */
+export async function shareSearch(formData: FormData): Promise<Shared> {
+  const me = await presenterOrNull();
+  if (!me) return { error: "You are signed out. Sign in again to share." };
+  const s = await searchFor(me, text(formData, "searchId", 40));
+  const number = Number(formData.get("version"));
+  if (!s) return { error: "This saved search no longer exists." };
+  const v = await db.savedSearchVersion.findUnique({ where: { searchId_number: { searchId: s.id, number } } });
+  const { snapshot, summary } = v ? versionContent(v) : { snapshot: null, summary: null };
+  if (!v || !snapshot) return { error: "The results of this version are not ready yet." };
+  const colleague = text(formData, "username", 120);
+  if (colleague) {
+    if (!(await db.presenter.findFirst({ where: { username: colleague, disabledAt: null } }))) return { error: "That hub user no longer exists." };
+    await addMember(s.id, colleague, false);
+  }
+  const forName = text(formData, "name", 120);
+  const { raw, hash } = newLinkToken();
+  const expires = new Date(Date.now() + linkTtlDays() * 24 * 60 * 60 * 1000);
+  const link = await db.savedSearchLink.create({ data: { searchId: s.id, version: number, tokenHash: hash, forName, createdBy: me, expiresAt: expires } });
+  const url = `${await origin()}/s/${raw}`;
+  const expiresAt = expires.toISOString().slice(0, 10);
+  const email = searchEmail({
+    to: forName,
+    customer: s.customer,
+    snapshot,
+    summary,
+    comments: s.comments.filter((c) => c.version <= number && c.createdAt <= link.createdAt).map((c) => ({ author: c.author, at: c.createdAt.toISOString(), body: c.body })),
+    link: { url, expiresAt },
+  });
+  revalidatePath(`/sites/saved/${s.id}`);
+  return { url, expiresAt, email: { ...email, eml: emlDraft(email) } };
+}
+
+export async function switchOffLink(formData: FormData) {
+  const me = await requirePresenter();
+  const s = await searchFor(me, text(formData, "searchId", 40));
+  const link = s?.links.find((l) => l.id === text(formData, "linkId", 40));
+  if (!s || !link) return;
+  await db.savedSearchLink.update({ where: { id: link.id }, data: { revokedAt: new Date() } });
+  revalidatePath(`/sites/saved/${s.id}`);
+}
+
+/** Deletes a saved search with its versions, comments and links: by the person who saved it, or an admin. */
+export async function deleteSearch(formData: FormData) {
+  const me = await requirePresenter();
+  const s = await searchFor(me, text(formData, "searchId", 40));
+  if (!s) redirect("/sites/saved");
+  if (s.createdBy !== me) await requireAdmin();
+  await db.savedSearch.delete({ where: { id: s.id } });
+  revalidatePath("/sites/saved");
+  redirect("/sites/saved?deleted=1");
+}

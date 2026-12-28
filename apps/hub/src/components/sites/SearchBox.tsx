@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
+import { SaveSearch } from "./SaveSearch";
 
 /**
  * A search form that folds into one line once a search has run ("Lung cancer · 6 countries · Edit
- * search"), so the results start near the top of the page. Before a search, or with an error, it stays
+ * search"), so the results start near the top of the page; "Save search" stands in the same line, on every source's page. Before a search, or with an error, it stays
  * open. Native <details>: no script, keyboard and screen-reader friendly.
  */
 export function SearchBox({ open, summary, children, testid }: { open: boolean; summary: ReactNode; children: ReactNode; testid?: string }) {
@@ -14,6 +15,7 @@ export function SearchBox({ open, summary, children, testid }: { open: boolean; 
           <span className="when-closed">Edit search</span>
           <span className="when-open">Hide search</span>
         </span>
+        {!open && <SaveSearch />}
       </summary>
       {children}
     </details>
