@@ -54,8 +54,8 @@ type Mode = "registries" | "rwd" | "epi" | "studies";
  * The four modes, fully isolated (the user's decision, December 2026): each opens its own empty search; nothing is carried
  * over. Shortlists stand beside them.
  */
-/** `mode`: the page's own; null for the shortlists, left out while it is not known yet (the waiting screen). */
-export function ModeTabs({ mode }: { mode?: Mode | null }) {
+/** `mode`: the page's own; null for the shortlists, left out while it is not known yet (the waiting screen). `about`: the page's "i". */
+export function ModeTabs({ mode, about }: { mode?: Mode | null; about?: ReactNode }) {
   const tabs: { mode: Mode; href: string; icon: IconName; label: string }[] = [
     { mode: "registries", href: "/sites", icon: "sites", label: "Studies and sites" },
     { mode: "rwd", href: "/sites?mode=rwd&cat=all", icon: "data", label: "Real-world data sources" },
@@ -73,6 +73,7 @@ export function ModeTabs({ mode }: { mode?: Mode | null }) {
           </Link>
         ))}
       </nav>
+      {about}
       <nav aria-label="Saved" data-testid="si-saved">
         <Link href="/sites/shortlists" aria-current={mode === null ? "page" : undefined}>
           <Icon name="accounts" size={16} />
@@ -110,13 +111,15 @@ function CatalogueTabs({ sp, cat }: { sp: Params; cat: Cat }) {
 }
 
 /**
- * The frame of every Site Intelligence page: its title and the modes on top and, in real-world data mode, every source in
- * its group at the side. The empty search stands over a map.
+ * The frame of every Site Intelligence page: the modes in a slim bar on top and, in real-world data mode, every source in
+ * its group at the side. No page title (the user's decision, December 2026: the menu already says where you are, and the space
+ * belongs to the results); only a single shortlist shows its name. The empty search stands over a map.
  */
 export function SiShell({
   sp = {},
   mode,
   cat,
+  name,
   title,
   crumb,
   intro,
@@ -129,6 +132,9 @@ export function SiShell({
   /** The mode the page belongs to; null on shortlist pages. */
   mode: Mode | null;
   cat?: Cat;
+  /** What the page is, for screen readers only. */
+  name?: string;
+  /** Shown on top: the name of one shortlist. */
   title?: ReactNode;
   crumb?: ReactNode;
   intro?: ReactNode;
@@ -140,11 +146,19 @@ export function SiShell({
 }) {
   return (
     <div className="si-app si-atlas" data-mode={mode ?? "shortlists"} data-layout={start ? "start" : "page"}>
+      <ModeTabs
+        mode={mode}
+        about={
+          !title &&
+          intro && (
+            <Info title="About this page" testid={testid}>
+              {intro}
+            </Info>
+          )
+        }
+      />
       <div className="sx-doc">
-        <div className="sx-topline">
-          {!title && <p>Site Intelligence</p>}
-          <ModeTabs mode={mode} />
-        </div>
+        {name && <h1 className="sr-only">{name}</h1>}
         {title && (
           <header className="sx-title" data-testid={testid}>
             <div>

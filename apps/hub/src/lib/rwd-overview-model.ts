@@ -532,7 +532,9 @@ export function overviewSummary(
   const headline = !parts.length
     ? "No source could be searched for this question (see the source cards)."
     : q.condition
-      ? `For ${q.condition}${where ? ` in ${where}` : ""}: ${list(parts)} name or list it.`
+      ? opts.withCards // the page's title line names the condition and the countries
+        ? `${list(parts)} name or list it.`
+        : `For ${q.condition}${where ? ` in ${where}` : ""}: ${list(parts)} name or list it.`
       : `${where ? `In ${where}` : "Across all countries"}, the hub's copies hold ${list(parts)}.`;
   const points: string[] = [];
   if (parts.length) {

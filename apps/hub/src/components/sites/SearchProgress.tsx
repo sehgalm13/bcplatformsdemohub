@@ -34,6 +34,25 @@ export function SearchProgress() {
     document.addEventListener("submit", onSubmit);
     return () => document.removeEventListener("submit", onSubmit);
   }, [router]);
+  // "Edit search" opens its form over the results: a click elsewhere or Escape puts it away.
+  useEffect(() => {
+    const open = () => document.querySelector<HTMLDetailsElement>("details.si-searchbox[data-shut][open]");
+    const outside = (e: Event) => {
+      const box = open();
+      const at = e.target as Element;
+      if (box && !box.contains(at) && !at.closest?.("dialog")) box.open = false;
+    };
+    const escape = (e: KeyboardEvent) => {
+      const box = e.key === "Escape" && !document.querySelector("dialog[open]") && open();
+      if (box) box.open = false;
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, []);
   // The results are there (or it was the same search again): the button and the bar at the top of the window stop waiting.
   const waited = useRef(false);
   useEffect(() => {

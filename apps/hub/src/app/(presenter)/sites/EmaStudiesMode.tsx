@@ -1,3 +1,4 @@
+import { CountryMenu } from "@/components/sites/CountryMenu";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
 import { NamesLooked } from "@/components/sites/NamesLooked";
@@ -9,9 +10,7 @@ import { EMA_STUDIES_SOURCE_LINE, searchEmaStudies } from "@/lib/ema-studies";
 import { emaSourceIdsByName, uploadDate } from "@/lib/ema-rwd";
 import { emaStudyUrl, nameKey, parseStudyQuery, StudyQueryError, studyLeaders, type StudyQuery, type StudyRow } from "@/lib/ema-studies-model";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
-import { choicesWith, tickNote } from "@/lib/tick-model";
-import { CountryChoices } from "@/components/sites/CountryChoices";
-import { CountryPresets } from "@/components/sites/CountryPresets";
+import { choicesWith } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 
 /** As the steps of a running search name it. */
@@ -93,6 +92,9 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
             <input name="since" type="number" min={1990} max={2100} step={1} defaultValue={q?.since ?? ""} placeholder="e.g. 2020" />
           </label>
         </div>
+        <div className="si-row sx-menus">
+          <CountryMenu testid="study-countries" legend="Study countries" chosen={chosen} choices={countryChoices} />
+        </div>
         <fieldset className="si-types">
           <legend>Also</legend>
           <label className="chip">
@@ -101,13 +103,6 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
           <label className="chip">
             <input type="checkbox" name="desc" value="0" defaultChecked={q?.description === false} /> Leave out studies that mention it only in their description
           </label>
-        </fieldset>
-        <fieldset className="si-countries" data-testid="study-countries" data-need="country">
-          <legend>
-            Study countries <span className="muted small">({tickNote(chosen, countryChoices.map((c) => c.v))})</span>
-          </legend>
-        <CountryPresets />
-          <CountryChoices choices={countryChoices} chosen={chosen} />
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find studies" hint={"The first search of a source can take a few seconds."} />
@@ -175,9 +170,9 @@ function StudyResults({ q, sp, f, sources }: { q: StudyQuery; sp: Params; f: Fet
   const filterLink = (change: Params) => `/sites?${withParams({ mode: "rwd", view: "studies", go: "1", condition: sp.condition, countries: sp.countries }, change)}`;
   return (
     <>
-      <section className="card" data-testid="study-summary" aria-labelledby="study-sum-h">
+      <section className="sx-sum" data-testid="study-summary" aria-labelledby="study-sum-h">
         <div className="chart-head">
-          <h2 id="study-sum-h">Real-world studies{q.condition ? ` on ${q.condition}` : ""}</h2>
+          <h2 id="study-sum-h">Real-world studies</h2>
 <StudyNote f={f}>
           <NamesLooked condition={q.condition} />
           <p>
@@ -255,7 +250,7 @@ function StudyResults({ q, sp, f, sources }: { q: StudyQuery; sp: Params; f: Fet
       </section>
 
       <section className="card" aria-labelledby="study-tab-h">
-        <h2 id="study-tab-h">Studies</h2>
+        <h2 id="study-tab-h" className="sr-only">Studies</h2>
         {f.rows.length > SHOWN && <p className="small muted">The first {SHOWN} are shown; the CSV has all {nf(f.rows.length)}.</p>}
         {f.rows.length === 0 && <NoResults testid="study-none" what="studies" tips={NO_RESULT_TIPS} />}
         {f.rows.length > 0 && (

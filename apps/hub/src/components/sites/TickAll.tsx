@@ -48,7 +48,7 @@ export function TickCount({ name }: { name: string }) {
     return () => form?.removeEventListener("change", sync);
   }, [name]);
   return (
-    <span ref={ref} className="small muted" aria-live="polite" data-testid="si-ticked">
+    <span ref={ref} className="si-ticked small" data-n={n} aria-live="polite" data-testid="si-ticked">
       {n} ticked
     </span>
   );

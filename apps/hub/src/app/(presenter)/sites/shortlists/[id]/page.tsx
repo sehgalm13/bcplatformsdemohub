@@ -84,7 +84,7 @@ export default async function ShortlistPage({
         title={list.name}
         crumb={
           <>
-            Prepare · <Link href="/sites">Site Intelligence</Link> / <Link href="/sites/shortlists">Shortlists</Link>
+            <Link href="/sites/shortlists">← Shortlists</Link>
           </>
         }
         testid="sl-detail-band"

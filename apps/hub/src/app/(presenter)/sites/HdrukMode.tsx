@@ -1,3 +1,6 @@
+import { InfoTip } from "@/components/sites/Info";
+import { CountryMenu } from "@/components/sites/CountryMenu";
+import { TickMenu } from "@/components/sites/TickMenu";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
 import { NamesLooked } from "@/components/sites/NamesLooked";
@@ -8,9 +11,7 @@ import { ehdenPartnersByRor } from "@/lib/ehden";
 import { HDR_SOURCE_LINE, searchHdr } from "@/lib/hdruk";
 import { hdrDatasetUrl, hdrPeriod, hdrStandardLabel, HdrQueryError, parseHdrQuery, type HdrQuery, type HdrRow } from "@/lib/hdruk-model";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
-import { choicesWith, isTicked, tickNote } from "@/lib/tick-model";
-import { CountryChoices } from "@/components/sites/CountryChoices";
-import { CountryPresets } from "@/components/sites/CountryPresets";
+import { choicesWith, isTicked, tickedOf } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { Info } from "@/components/sites/Info";
 import { NoResults, SourceNote, RowInfo, RorLink } from "@/components/sites/SourceNote";
@@ -78,7 +79,9 @@ export async function HdrukMode({ sp, conditions }: { sp: Params; conditions: st
             </datalist>
           </label>
           <label>
-            Datasets that mention it only in their description
+            <span>
+              Description-only matches <InfoTip title="Description-only matches" text="Datasets that mention the condition only in their description, not in their title or keywords." />
+            </span>
             <select name="desc" defaultValue={q?.description === false ? "0" : "1"} data-testid="hdr-desc">
               <option value="1">Include</option>
               <option value="0">Leave out</option>
@@ -96,35 +99,29 @@ export async function HdrukMode({ sp, conditions }: { sp: Params; conditions: st
             <input name="minpop" type="number" min={0} step={1} defaultValue={q?.minPopulation ?? ""} placeholder="e.g. 10000" />
           </label>
         </div>
-        <div className="si-pair">
-          <fieldset className="si-types" data-testid="hdr-types" data-need="dataset type">
-            <legend>
-              Dataset type <span className="muted small">({tickNote(types, typeChoices.map((t) => t.v))})</span>
-            </legend>
+        <div className="si-row sx-menus">
+          <CountryMenu testid="hdr-countries" legend="Countries covered" chosen={chosen} choices={countryChoices} />
+          <TickMenu testid="hdr-types" legend="Dataset type" need="dataset type" noun="types" ticked={tickedOf(types, typeChoices.map((t) => t.v))} total={typeChoices.length}>
+<div className="chips">
             {typeChoices.map((t) => (
               <label key={t.v} className="chip">
                 <input type="checkbox" name="htypes" value={t.v} defaultChecked={isTicked(types, t.v)} /> {t.v} <span className="muted small">({t.n})</span>
               </label>
             ))}
-          </fieldset>
-          <fieldset className="si-types" data-testid="hdr-access" data-need="access category">
-            <legend>
-              Access <span className="muted small">({tickNote(access, accessChoices.map((t) => t.v))})</span>
-            </legend>
+          
+</div>
+          </TickMenu>
+          <TickMenu testid="hdr-access" legend="Access" need="access category" noun="categories" ticked={tickedOf(access, accessChoices.map((t) => t.v))} total={accessChoices.length}>
+<div className="chips">
             {accessChoices.map((t) => (
               <label key={t.v} className="chip">
                 <input type="checkbox" name="access" value={t.v} defaultChecked={isTicked(access, t.v)} /> {t.v} <span className="muted small">({t.n})</span>
               </label>
             ))}
-          </fieldset>
+          
+</div>
+          </TickMenu>
         </div>
-        <fieldset className="si-countries" data-testid="hdr-countries" data-need="country">
-          <legend>
-            Countries covered <span className="muted small">({tickNote(chosen, countryChoices.map((c) => c.v))})</span>
-          </legend>
-        <CountryPresets />
-          <CountryChoices choices={countryChoices} chosen={chosen} />
-        </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find datasets" hint={"The first search of a source can take a few seconds."} />
 {!searched && (
@@ -185,9 +182,9 @@ function HdrResults({ q, sp, f, ehden }: { q: HdrQuery; sp: Params; f: Fetch; eh
   const custodians = new Set(f.rows.map((r) => r.holderId)).size;
   return (
     <>
-      <section className="card" data-testid="hdr-summary" aria-labelledby="hdr-sum-h">
+      <section className="sx-sum" data-testid="hdr-summary" aria-labelledby="hdr-sum-h">
         <div className="chart-head">
-          <h2 id="hdr-sum-h">HDR UK Gateway datasets{q.condition ? ` for ${q.condition}` : ""}</h2>
+          <h2 id="hdr-sum-h">HDR UK Gateway datasets</h2>
 <DataNote f={f}>
           <NamesLooked condition={q.condition} />
           <p>Datasets that name the condition come first, then those that mention it only in their description; then by population size.</p>
@@ -246,7 +243,7 @@ function HdrResults({ q, sp, f, ehden }: { q: HdrQuery; sp: Params; f: Fetch; eh
       </section>
 
       <section className="card" aria-labelledby="hdr-tab-h">
-        <h2 id="hdr-tab-h">Datasets</h2>
+        <h2 id="hdr-tab-h" className="sr-only">Datasets</h2>
         {f.rows.length > SHOWN && <p className="small muted">The first {SHOWN} are shown; the CSV has all {nf(f.rows.length)}.</p>}
         {f.rows.length === 0 && (
           <NoResults

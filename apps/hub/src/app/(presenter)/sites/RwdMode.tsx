@@ -1,3 +1,6 @@
+import { InfoTip } from "@/components/sites/Info";
+import { CountryMenu } from "@/components/sites/CountryMenu";
+import { TickMenu } from "@/components/sites/TickMenu";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
 import { NamesLooked } from "@/components/sites/NamesLooked";
@@ -6,7 +9,6 @@ import type { ReactNode } from "react";
 import { Info } from "@/components/sites/Info";
 import { NO_RESULT_TIPS, NoResults, SourceNote, RowInfo, RorLink } from "@/components/sites/SourceNote";
 import { EMA_SOURCE_LINE, searchRwd, uploadDate } from "@/lib/ema-rwd";
-import { ALL_COUNTRIES, COUNTRY_GROUPS } from "@/lib/site-intel-model";
 import { HdrukMode } from "./HdrukMode";
 import { EhdenMode } from "./EhdenMode";
 import { HdhMode } from "./HdhMode";
@@ -23,8 +25,7 @@ import { EhdenBadge } from "./EhdenBadge";
 import { ehdenPartnersByRor } from "@/lib/ehden";
 import { cdmLabel, emaSourceUrl, parseRwdQuery, RwdQueryError, type RwdQuery, type RwdRow } from "@/lib/rwd-model";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
-import { choicesWith, isTicked, tickNote } from "@/lib/tick-model";
-import { CountryPresets } from "@/components/sites/CountryPresets";
+import { choicesWith, isTicked, tickedOf } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 
 /** As the steps of a running search name it. */
@@ -148,7 +149,7 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
           </label>
           <label>
             <span>
-              Sources without a disease focus <span className="muted small">(EHR, claims, primary care)</span>
+              Without a disease focus <InfoTip title="Sources without a disease focus" text="Electronic health records, claims and primary care databases: they may hold any condition, which is not checked here." />
             </span>
             <select name="general" defaultValue={q?.general === false ? "0" : "1"} data-testid="rwd-general">
               <option value="1">Include (may hold any condition)</option>
@@ -168,7 +169,19 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
             <input name="minpop" type="number" min={0} step={1} defaultValue={q?.minPopulation ?? ""} placeholder="e.g. 10000" />
           </label>
         </div>
-        <div className="si-pair">
+        <div className="si-row sx-menus">
+          <CountryMenu testid="rwd-countries" legend="Countries covered" chosen={chosen} />
+          <TickMenu testid="rwd-types" legend="Data source type" need="data source type" noun="types" ticked={tickedOf(types, typeChoices.map((t) => t.v))} total={typeChoices.length}>
+<div className="chips">
+            {typeChoices.map((t) => (
+              <label key={t.v} className="chip">
+                <input type="checkbox" name="rtypes" value={t.v} defaultChecked={isTicked(types, t.v)} /> {t.v} <span className="muted small">({t.n})</span>
+              </label>
+            ))}
+          
+</div>
+          </TickMenu>
+        </div>
           <fieldset className="si-types">
             <legend>Narrow the list</legend>
             <label className="chip">
@@ -184,35 +197,6 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
               <input type="checkbox" name="outdated" value="0" defaultChecked={q?.outdated === false} /> Leave out outdated records
             </label>
           </fieldset>
-          <fieldset className="si-types" data-testid="rwd-types" data-need="data source type">
-            <legend>
-              Data source type <span className="muted small">({tickNote(types, typeChoices.map((t) => t.v))})</span>
-            </legend>
-            {typeChoices.map((t) => (
-              <label key={t.v} className="chip">
-                <input type="checkbox" name="rtypes" value={t.v} defaultChecked={isTicked(types, t.v)} /> {t.v} <span className="muted small">({t.n})</span>
-              </label>
-            ))}
-          </fieldset>
-        </div>
-        <fieldset className="si-countries" data-testid="rwd-countries" data-need="country">
-          <legend>
-            Countries covered <span className="muted small">({tickNote(chosen, ALL_COUNTRIES)})</span>
-          </legend>
-        <CountryPresets />
-          {COUNTRY_GROUPS.map((g) => (
-            <div key={g.label} className="si-country-group">
-              <p className="small strong">{g.label}</p>
-              <div className="chips">
-                {g.countries.map((c) => (
-                  <label key={c} className="chip">
-                    <input type="checkbox" name="countries" value={c} defaultChecked={isTicked(chosen, c)} /> {c}
-                  </label>
-                ))}
-              </div>
-            </div>
-          ))}
-        </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find data sources" hint={"The first search of a source can take a few seconds."} />
 {!searched && (
@@ -286,9 +270,9 @@ function RwdResults({ q, sp, f, ehden, usage }: { q: RwdQuery; sp: Params; f: Aw
   const omop = f.rows.filter((r) => /omop/i.test(r.cdm ?? "")).length;
   return (
     <>
-      <section className="card" data-testid="rwd-summary" aria-labelledby="rwd-sum-h">
+      <section className="sx-sum" data-testid="rwd-summary" aria-labelledby="rwd-sum-h">
         <div className="chart-head">
-          <h2 id="rwd-sum-h">Real-world data sources{q.condition ? ` for ${q.condition}` : ""}</h2>
+          <h2 id="rwd-sum-h">Real-world data sources</h2>
 <DataNote f={f} isAdmin={false}>
           <NamesLooked condition={q.condition} />
           <p>Sources that name the condition come first, then by population size. &quot;≥&quot; marks a source that declared sizes by age group only (the largest group is shown, so the total is at least that). &quot;Outdated&quot; is EMA&apos;s flag for a record its holder has not reviewed in the last twelve months.</p>
@@ -343,7 +327,7 @@ function RwdResults({ q, sp, f, ehden, usage }: { q: RwdQuery; sp: Params; f: Aw
       </section>
 
       <section className="card" aria-labelledby="rwd-tab-h">
-        <h2 id="rwd-tab-h">Data sources</h2>
+        <h2 id="rwd-tab-h" className="sr-only">Data sources</h2>
         {f.rows.length > SHOWN && <p className="small muted">First {SHOWN} of {nf(f.rows.length)} shown; the CSV has all.</p>}
         {f.rows.length === 0 && <NoResults testid="rwd-none" what="data sources" tips={NO_RESULT_TIPS} />}
         {f.rows.length > 0 && (

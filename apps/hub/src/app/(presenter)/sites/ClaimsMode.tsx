@@ -1,3 +1,4 @@
+import { CountryMenu } from "@/components/sites/CountryMenu";
 import { InfoTip } from "@/components/sites/Info";
 import { SourceNote } from "@/components/sites/SourceNote";
 import { claimsSourceLines, searchClaims } from "@/lib/claims";
@@ -14,9 +15,7 @@ import {
 } from "@/lib/claims-model";
 import { uploadDate } from "@/lib/ema-rwd";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
-import { choicesWith, tickNote } from "@/lib/tick-model";
-import { CountryChoices } from "@/components/sites/CountryChoices";
-import { CountryPresets } from "@/components/sites/CountryPresets";
+import { choicesWith } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 
 type Params = Record<string, string | string[] | undefined>;
@@ -62,14 +61,7 @@ export async function ClaimsMode({ sp }: { sp: Params }) {
           <input type="hidden" name="mode" value="rwd" />
           <input type="hidden" name="cat" value="claims" />
           {condition && <input type="hidden" name="condition" value={condition} />}
-          <fieldset className="si-countries" data-testid="claims-countries" data-need="country">
-            <legend>
-              Countries <span className="muted small">({tickNote(chosen, countryChoices.map((c) => c.v))})</span>
-            </legend>
-            <CountryPresets />
-            <CountryChoices choices={countryChoices} chosen={chosen} />
-          </fieldset>
-          <div className="si-row">
+          <div className="si-row sx-menus">
             <label>
               From
               <select name="src" defaultValue={q.src} data-testid="claims-src">
@@ -78,6 +70,7 @@ export async function ClaimsMode({ sp }: { sp: Params }) {
                 <option value="ema">The EMA catalogue only</option>
               </select>
             </label>
+          <CountryMenu testid="claims-countries" chosen={chosen} choices={countryChoices} />
           </div>
           <div className="si-actions">
             <SubmitButton label="Show databases" />
@@ -92,9 +85,9 @@ export async function ClaimsMode({ sp }: { sp: Params }) {
         </p>
       )}
 
-      <section className="card" data-testid="claims-summary" aria-labelledby="claims-sum-h">
+      <section className="sx-sum" data-testid="claims-summary" aria-labelledby="claims-sum-h">
         <div className="chart-head">
-          <h2 id="claims-sum-h">Claims and administrative databases</h2>
+          <h2 id="claims-sum-h">Databases</h2>
 <SourceNote testid="claims-data-note" stamp="the condition is not checked here (claims data are not described by condition)">
         <p>
           From two places, kept apart on every row: the <strong>HMA-EMA catalogue</strong>&apos;s sources of the type &quot;Administrative healthcare records
@@ -160,7 +153,7 @@ export async function ClaimsMode({ sp }: { sp: Params }) {
       </section>
 
       <section className="card" aria-labelledby="claims-tab-h">
-        <h2 id="claims-tab-h">Databases</h2>
+        <h2 id="claims-tab-h" className="sr-only">Databases</h2>
         {f.rows.length > SHOWN && <p className="small muted">First {SHOWN} of {nf(f.rows.length)} shown; the CSV has all.</p>}
         {f.rows.length ? (
           <div className="table-scroll">

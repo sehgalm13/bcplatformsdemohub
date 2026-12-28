@@ -1,3 +1,5 @@
+import { CountryMenu } from "@/components/sites/CountryMenu";
+import { TickMenu } from "@/components/sites/TickMenu";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
 import { NamesLooked } from "@/components/sites/NamesLooked";
@@ -11,9 +13,7 @@ import { BROAD_DISEASES, erdriMatchLabel, erdriRegistryUrl, ErdriQueryError, par
 import type { ErnBadgeInfo } from "@/lib/ern-model";
 import { ErnBadge } from "./ErnBadge";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
-import { choicesWith, isTicked, tickNote } from "@/lib/tick-model";
-import { CountryChoices } from "@/components/sites/CountryChoices";
-import { CountryPresets } from "@/components/sites/CountryPresets";
+import { choicesWith, isTicked, tickedOf } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 
 /** As the steps of a running search name it. */
@@ -93,6 +93,19 @@ export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: st
             <input name="mincases" type="number" min={0} step={1} defaultValue={q?.minCases ?? ""} placeholder="e.g. 100" />
           </label>
         </div>
+        <div className="si-row sx-menus">
+          <CountryMenu testid="erdri-countries" chosen={chosen} choices={countryChoices} />
+          <TickMenu testid="erdri-types" legend="Registry types" need="registry type" noun="types" ticked={tickedOf(types, typeChoices.map((t) => t.v))} total={typeChoices.length}>
+<div className="chips">
+          {typeChoices.map((t) => (
+            <label key={t.v} className="chip">
+              <input type="checkbox" name="types" value={t.v} defaultChecked={isTicked(types, t.v)} /> {t.v} <span className="muted small">({t.n})</span>
+            </label>
+          ))}
+        
+</div>
+          </TickMenu>
+        </div>
         <fieldset className="si-types">
           <legend>Only registries</legend>
           <label className="chip">
@@ -101,23 +114,6 @@ export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: st
           <label className="chip">
             <input type="checkbox" name="biobank" value="1" defaultChecked={q?.biobank} data-testid="erdri-biobank" /> with a biobank
           </label>
-        </fieldset>
-        <fieldset className="si-types" data-testid="erdri-types" data-need="registry type">
-          <legend>
-            Registry types <span className="muted small">({tickNote(types, typeChoices.map((t) => t.v))})</span>
-          </legend>
-          {typeChoices.map((t) => (
-            <label key={t.v} className="chip">
-              <input type="checkbox" name="types" value={t.v} defaultChecked={isTicked(types, t.v)} /> {t.v} <span className="muted small">({t.n})</span>
-            </label>
-          ))}
-        </fieldset>
-        <fieldset className="si-countries" data-testid="erdri-countries" data-need="country">
-          <legend>
-            Countries <span className="muted small">({tickNote(chosen, countryChoices.map((c) => c.v))})</span>
-          </legend>
-        <CountryPresets />
-          <CountryChoices choices={countryChoices} chosen={chosen} />
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find registries" hint={"The first search of a source can take a few seconds."} />
@@ -174,9 +170,9 @@ function ErdriResults({ q, sp, f, ern }: { q: ErdriQuery; sp: Params; f: Fetch; 
   const by = (k: ErdriRow["match"]) => f.rows.filter((r) => r.match === k).length;
   return (
     <>
-      <section className="card" data-testid="erdri-summary" aria-labelledby="erdri-sum-h">
+      <section className="sx-sum" data-testid="erdri-summary" aria-labelledby="erdri-sum-h">
         <div className="chart-head">
-          <h2 id="erdri-sum-h">Rare disease registries{q.condition ? ` for ${q.condition}` : ""}</h2>
+          <h2 id="erdri-sum-h">Rare disease registries</h2>
 <DataNote f={f}>
           <NamesLooked condition={q.condition} />
 <h3>Read before using the list</h3>
@@ -233,7 +229,7 @@ function ErdriResults({ q, sp, f, ern }: { q: ErdriQuery; sp: Params; f: Fetch; 
       </section>
 
       <section className="card" aria-labelledby="erdri-tab-h">
-        <h2 id="erdri-tab-h">Registries</h2>
+        <h2 id="erdri-tab-h" className="sr-only">Registries</h2>
         {f.rows.length > SHOWN && (
           <p className="small muted">
             First {SHOWN} of {nf(f.rows.length)} shown; the CSV has all.

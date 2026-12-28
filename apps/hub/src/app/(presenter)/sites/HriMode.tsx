@@ -1,3 +1,5 @@
+import { InfoTip } from "@/components/sites/Info";
+import { TickMenu } from "@/components/sites/TickMenu";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
 import { NamesLooked } from "@/components/sites/NamesLooked";
@@ -13,8 +15,7 @@ import { ErnBadge } from "./ErnBadge";
 import { ehdenPartnersByRor } from "@/lib/ehden";
 import { ernMembersByRor } from "@/lib/ern";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
-import { choicesWith, isTicked, tickNote } from "@/lib/tick-model";
-import { CountryPresets } from "@/components/sites/CountryPresets";
+import { choicesWith, isTicked, tickedOf } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 
 /** As the steps of a running search name it. */
@@ -76,7 +77,9 @@ export async function HriMode({ sp, conditions }: { sp: Params; conditions: stri
             </datalist>
           </label>
           <label>
-            Datasets that mention it only in their description
+            <span>
+              Description-only matches <InfoTip title="Description-only matches" text="Datasets that mention the condition only in their description, not in their title or keywords." />
+            </span>
             <select name="desc" defaultValue={q?.description === false ? "0" : "1"} data-testid="hri-desc">
               <option value="1">Include</option>
               <option value="0">Leave out</option>
@@ -87,16 +90,18 @@ export async function HriMode({ sp, conditions }: { sp: Params; conditions: stri
             <input name="minpop" type="number" min={0} step={1} defaultValue={q?.minIndividuals ?? ""} placeholder="e.g. 1000" />
           </label>
         </div>
-        <fieldset className="si-types" data-testid="hri-access" data-need="access category">
-          <legend>
-            Access rights (as declared) <span className="muted small">({tickNote(access, accessChoices.map((a) => a.v))})</span>
-          </legend>
+        <div className="si-row sx-menus">
+          <TickMenu testid="hri-access" legend="Access rights (as declared)" need="access category" noun="categories" ticked={tickedOf(access, accessChoices.map((a) => a.v))} total={accessChoices.length}>
+<div className="chips">
           {accessChoices.map((a) => (
             <label key={a.v} className="chip">
               <input type="checkbox" name="access" value={a.v} defaultChecked={isTicked(access, a.v)} /> {a.v} <span className="muted small">({a.n})</span>
             </label>
           ))}
-        </fieldset>
+        
+</div>
+          </TickMenu>
+        </div>
         <div className="si-actions">
           <SubmitButton label="Find datasets" hint={"The first search of a source can take a few seconds."} />
 {!searched && (
@@ -151,9 +156,9 @@ function HriResults({ q, sp, f, ehden, ern }: { q: HriQuery; sp: Params; f: Fetc
   const nl = q.condition ? dutchTerms(allNamesOf(q.condition)) : [];
   return (
     <>
-      <section className="card" data-testid="hri-summary" aria-labelledby="hri-sum-h">
+      <section className="sx-sum" data-testid="hri-summary" aria-labelledby="hri-sum-h">
         <div className="chart-head">
-          <h2 id="hri-sum-h">Health-RI catalogue datasets{q.condition ? ` for ${q.condition}` : ""}</h2>
+          <h2 id="hri-sum-h">Health-RI catalogue datasets</h2>
 <DataNote f={f}>
           <NamesLooked condition={q.condition} />
           <p>Named datasets first, then those that mention the condition only in their description; then by number of individuals.</p>
@@ -213,7 +218,7 @@ function HriResults({ q, sp, f, ehden, ern }: { q: HriQuery; sp: Params; f: Fetc
       </section>
 
       <section className="card" aria-labelledby="hri-tab-h">
-        <h2 id="hri-tab-h">Datasets</h2>
+        <h2 id="hri-tab-h" className="sr-only">Datasets</h2>
         {f.rows.length > SHOWN && <p className="small muted">First {SHOWN} of {nf(f.rows.length)} shown; the CSV has all.</p>}
         {f.rows.length === 0 && <NoResults testid="hri-none" what="datasets" tips={NO_RESULT_TIPS} />}
         {f.rows.length > 0 && (

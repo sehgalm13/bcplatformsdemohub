@@ -419,6 +419,7 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-proposal")).toHaveCount(before - 1);
     await expect(page.getByTestId("fz-glance-changed")).toHaveCount(0);
     await page.getByTestId("fz-proposal").first().getByTestId("fz-drop").click();
+    await expect(page.getByTestId("fz-proposal")).toHaveCount(before - 2); // saved, before the page is left
     await page.goto(`${base}?tab=overview`);
     await expect(page.getByTestId("fz-glance-changed")).toBeVisible();
   });

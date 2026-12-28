@@ -1,3 +1,4 @@
+import { InfoTip } from "@/components/sites/Info";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
 import { NamesLooked } from "@/components/sites/NamesLooked";
@@ -67,7 +68,9 @@ export async function HdhMode({ sp, conditions }: { sp: Params; conditions: stri
             </datalist>
           </label>
           <label>
-            Datasets that mention it only in their description
+            <span>
+              Description-only matches <InfoTip title="Description-only matches" text="Datasets that mention the condition only in their description, not in their title or keywords." />
+            </span>
             <select name="desc" defaultValue={q?.description === false ? "0" : "1"}>
               <option value="1">Include</option>
               <option value="0">Leave out</option>
@@ -138,9 +141,9 @@ function HdhResults({ q, sp, f, ehden }: { q: HdhQuery; sp: Params; f: Fetch; eh
   const fr = q.condition ? frenchTerms(allNamesOf(q.condition)) : [];
   return (
     <>
-      <section className="card" data-testid="hdh-summary" aria-labelledby="hdh-sum-h">
+      <section className="sx-sum" data-testid="hdh-summary" aria-labelledby="hdh-sum-h">
         <div className="chart-head">
-          <h2 id="hdh-sum-h">French national catalogue datasets{q.condition ? ` for ${q.condition}` : ""}</h2>
+          <h2 id="hdh-sum-h">French national catalogue datasets</h2>
 <DataNote f={f}>
           <NamesLooked condition={q.condition} />
           <p>Named datasets first, then those that mention the condition only in their description; then by number of individuals.</p>
@@ -200,7 +203,7 @@ function HdhResults({ q, sp, f, ehden }: { q: HdhQuery; sp: Params; f: Fetch; eh
       </section>
 
       <section className="card" aria-labelledby="hdh-tab-h">
-        <h2 id="hdh-tab-h">Datasets</h2>
+        <h2 id="hdh-tab-h" className="sr-only">Datasets</h2>
         {f.rows.length === 0 && <NoResults testid="hdh-none" what="datasets" tips={NO_RESULT_TIPS} />}
         {f.rows.length > 0 && (
           <div className="table-scroll">

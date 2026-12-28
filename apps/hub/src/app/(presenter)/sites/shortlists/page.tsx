@@ -32,12 +32,7 @@ export default async function ShortlistsPage({
     <>
       <SiShell
         mode={null}
-        title="Site shortlists"
-        crumb={
-          <>
-            Prepare · <Link href="/sites">Site Intelligence</Link>
-          </>
-        }
+        name="Site shortlists"
         testid="sl-band"
         intro={
           <p>
@@ -71,7 +66,7 @@ export default async function ShortlistsPage({
         )}
         {lists.length === 0 ? (
           <p data-testid="sl-empty">
-            No shortlists yet. Run a search in <Link href="/sites">Site Intelligence</Link>, tick institutions and add them to a new shortlist.
+            No shortlists yet. Run a search in <Link href="/sites">Studies and sites</Link>, tick institutions and add them to a new shortlist.
           </p>
         ) : (
           <div className="table-scroll">
@@ -138,7 +133,9 @@ export default async function ShortlistsPage({
             <input name="name" required maxLength={120} placeholder="e.g. NSCLC RWE study, Germany" />
           </label>
           <label>
-            For <span className="muted small">(optional)</span>
+            <span>
+              For <span className="muted small">(optional)</span>
+            </span>
             <input name="purpose" maxLength={300} placeholder="study, question or account" />
           </label>
           <button type="submit" className="secondary">

@@ -9,7 +9,7 @@ export function SearchBox({ open, summary, children, testid }: { open: boolean; 
   return (
     <details className="card si-searchbox" open={open} data-shut={open ? undefined : ""} data-testid={testid ?? "si-searchbox"}>
       <summary>
-        <span className="si-searchbox-what">{summary}</span>
+        <span className="si-searchbox-what">{typeof summary === "string" ? <Line text={summary} /> : summary}</span>
         <span className="si-searchbox-edit">
           <span className="when-closed">Edit search</span>
           <span className="when-open">Hide search</span>
@@ -17,6 +17,16 @@ export function SearchBox({ open, summary, children, testid }: { open: boolean; 
       </summary>
       {children}
     </details>
+  );
+}
+
+/** The disease in bold, the rest quieter. */
+function Line({ text }: { text: string }) {
+  const [first, ...rest] = text.split(" · ");
+  return (
+    <>
+      {first} {rest.length > 0 && <small>{rest.join(" · ")}</small>}
+    </>
   );
 }
 

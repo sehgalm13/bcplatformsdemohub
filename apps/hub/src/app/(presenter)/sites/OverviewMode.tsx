@@ -1,3 +1,4 @@
+import { CountryMenu } from "@/components/sites/CountryMenu";
 import { stepsAhead, tracked } from "@/lib/progress";
 import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
@@ -25,12 +26,9 @@ import {
   type OverviewQuery,
   type SourceCard,
 } from "@/lib/rwd-overview-model";
-import { ALL_COUNTRIES, COUNTRY_GROUPS } from "@/lib/site-intel-model";
 import { ErnBadge } from "./ErnBadge";
 import { EhdenBadge } from "./EhdenBadge";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
-import { isTicked, tickNote } from "@/lib/tick-model";
-import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { TickAll, TickCount } from "@/components/sites/TickAll";
 
@@ -75,9 +73,9 @@ export async function OverviewMode({ sp, conditions }: { sp: Params; conditions:
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="all" />
         <input type="hidden" name="go" value="1" />
-        <div className="si-row ov-row">
+        <div className="si-row ov-row sx-menus">
           <label>
-            Condition <span className="muted small">(optional; each source matches it in its own way)</span>
+            Condition <span className="muted small">(optional)</span>
             <input name="condition" maxLength={120} defaultValue={q?.condition ?? ""} list="ov-conditions" placeholder="e.g. lung cancer" data-testid="ov-condition" />
             <datalist id="ov-conditions">
               {conditions.map((c) => (
@@ -99,25 +97,8 @@ export async function OverviewMode({ sp, conditions }: { sp: Params; conditions:
               <option value="1">Data holders only</option>
             </select>
           </label>
+          <CountryMenu testid="ov-countries" chosen={chosen} />
         </div>
-        <fieldset className="si-countries" data-testid="ov-countries" data-need="country">
-          <legend>
-            Countries <span className="muted small">({tickNote(chosen, ALL_COUNTRIES)})</span>
-          </legend>
-        <CountryPresets />
-          {COUNTRY_GROUPS.map((g) => (
-            <div key={g.label} className="si-country-group">
-              <p className="small strong">{g.label}</p>
-              <div className="chips">
-                {g.countries.map((c) => (
-                  <label key={c} className="chip">
-                    <input type="checkbox" name="countries" value={c} defaultChecked={isTicked(chosen, c)} /> {c}
-                  </label>
-                ))}
-              </div>
-            </div>
-          ))}
-        </fieldset>
         <div className="si-actions">
           <SubmitButton label="Search all sources" hint={"The first search of a source can take a few seconds."} />
           {!searched && <Intro />}
@@ -185,9 +166,9 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
   const exportQ = withParams({ ...base, go: undefined }, { src: filter.sources, find: filter.find || undefined, sort: filter.sort === "sources" ? undefined : filter.sort });
   return (
     <>
-      <section className="card" data-testid="ov-summary" aria-labelledby="ov-sum-h">
+      <section className="sx-sum" data-testid="ov-summary" aria-labelledby="ov-sum-h">
         <div className="chart-head">
-          <h2 id="ov-sum-h">All real-world data sources{q.condition ? ` for ${q.condition}` : ""}</h2>
+          <h2 id="ov-sum-h">All sources</h2>
           <Info title="About these results" testid="ov-about">
             <p>{REAL_DATA}</p>
             <NamesLooked condition={q.condition} />
@@ -223,7 +204,7 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
         </ul>
         <p className="small">
           <a href={`/sites/export?${exportQ}`} data-testid="ov-csv">
-            Download the institution table (CSV, {filtered ? `the ${nf(shown.length)} shown` : `all ${nf(o.institutions.length)}`})
+            Download CSV ({nf(shown.length)} {shown.length === 1 ? "institution" : "institutions"}{filtered ? " shown" : ""})
           </a>
         </p>
       </section>
@@ -233,10 +214,22 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
           By source
         </h2>
         <div className="ov-cards" data-testid="ov-cards">
-          {o.cards.map((c) => (
-            <Card key={c.def.id} c={c} q={q} />
-          ))}
+          {o.cards
+            .filter((c) => c.status !== "out-of-scope")
+            .map((c) => (
+              <Card key={c.def.id} c={c} q={q} />
+            ))}
         </div>
+        {o.cards.some((c) => c.status === "out-of-scope") && (
+          <p className="small muted ov-off" data-testid="ov-off">
+            Not searched, because their country is not chosen:{" "}
+            {o.cards
+              .filter((c) => c.status === "out-of-scope")
+              .map((c) => `${c.def.label}${c.def.country && !c.def.label.includes(c.def.country) ? ` (${c.def.country})` : ""}`)
+              .join(", ")}
+            .
+          </p>
+        )}
       </section>
 
       <section className="card" id="ov-institutions" aria-labelledby="ov-inst-h" data-testid="ov-institutions">
@@ -297,7 +290,7 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
           <form action={addRwdToShortlist} data-testid="ov-shortlist-form">
             <input type="hidden" name="page" value={pageQ} />
             <div className="si-add-bar">
-              <span className="small strong">Add ticked institutions to</span>
+              <span className="small">Add to</span>
               <select name="shortlist" defaultValue={shortlists[0]?.id ?? "new"} aria-label="Shortlist">
                 <option value="new">a new shortlist named…</option>
                 {shortlists.map((l) => (
@@ -401,7 +394,10 @@ function Card({ c, q }: { c: SourceCard; q: OverviewQuery }) {
           </p>
           {q.condition && c.kinds.some((k) => !k.kind.strong) && (
             <ul className="ov-kinds small" data-testid="ov-kinds">
-              {c.kinds.map((k) => (
+              {/* One strong kind is the number above. */}
+              {c.kinds
+                .filter((k) => !k.kind.strong || c.kinds.filter((x) => x.kind.strong).length > 1)
+                .map((k) => (
                 <li key={k.kind.key} className={k.kind.strong ? "" : "muted"}>
                   {nf(k.n)} · {k.kind.label}
                 </li>
@@ -426,16 +422,9 @@ function Card({ c, q }: { c: SourceCard; q: OverviewQuery }) {
         </>
       )}
       <p className="small ov-card-foot">
-        {c.asOf && (
-          <span className="muted">
-            {c.asOfWord === "uploaded" ? "Uploaded" : "Read"} {day(c.asOf)}.{" "}
-          </span>
-        )}
-        {c.status !== "out-of-scope" && (
-          <Link href={c.href} data-testid="ov-card-link">
-            Open in its tab →
-          </Link>
-        )}
+        <Link href={c.href} data-testid="ov-card-link" title={c.asOf ? `${c.asOfWord === "uploaded" ? "Uploaded" : "Read"} ${day(c.asOf)}` : undefined}>
+          Open in its tab →
+        </Link>
       </p>
     </article>
   );

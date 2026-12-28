@@ -1,4 +1,4 @@
-import { CountryPresets } from "@/components/sites/CountryPresets";
+import { CountryMenu } from "@/components/sites/CountryMenu";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { InfoTip } from "@/components/sites/Info";
 import { SourceNote } from "@/components/sites/SourceNote";
@@ -8,8 +8,7 @@ import { EpiQueryError } from "@/lib/epi-model";
 import { pmcUrl } from "@/lib/pmc-model";
 import { runStudiesSearch, studiesSourceLine, type PubmedResult } from "@/lib/pubmed";
 import { parseStudiesQuery, pubmedUrl, type PubmedStudy, type StudiesQuery } from "@/lib/pubmed-model";
-import { ALL_COUNTRIES, COUNTRY_GROUPS } from "@/lib/site-intel-model";
-import { isTicked, tickNote } from "@/lib/tick-model";
+import { ALL_COUNTRIES } from "@/lib/site-intel-model";
 
 type Params = Record<string, string | string[] | undefined>;
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -48,7 +47,7 @@ export async function StudiesMode({ sp }: { sp: Params }) {
       <SearchBox open={!q || !!error} summary={searchSummary(typed, q && q.countries.length < ALL_COUNTRIES.length ? q.countries : [], [])}>
         <form className="si-form" method="get" action="/sites" data-testid="pm-form" key={withParams(sp, {})}>
           <input type="hidden" name="mode" value="studies" />
-          <div className="si-row">
+          <div className="si-row sx-menus">
             <label>
               Condition <InfoTip text="Any condition: PubMed is searched for it in study titles, over the last ten years. Common conditions are also searched by their other names (e.g. NSCLC). An ORPHAcode (e.g. ORPHA:586) is searched by Orphanet's name for the disease." />
               <input name="condition" required minLength={2} maxLength={120} defaultValue={typed} list="pm-conditions" placeholder="e.g. lung cancer, NSCLC, asthma" data-testid="pm-condition" />
@@ -58,26 +57,8 @@ export async function StudiesMode({ sp }: { sp: Params }) {
                 ))}
               </datalist>
             </label>
+          <CountryMenu testid="pm-countries" legend={<>Countries <InfoTip title="Countries" text="Studies of Europe or worldwide are included." /></>} chosen={chosen} />
           </div>
-          <fieldset className="si-countries" data-testid="pm-countries" data-need="country">
-            <legend>
-              Countries <span className="muted small">({tickNote(chosen, ALL_COUNTRIES)})</span>
-              <InfoTip title="Countries" text="Studies of Europe or worldwide are included." />
-            </legend>
-            <CountryPresets />
-            {COUNTRY_GROUPS.map((g) => (
-              <div key={g.label} className="si-country-group">
-                <p className="small strong">{g.label}</p>
-                <div className="chips">
-                  {g.countries.map((c) => (
-                    <label key={c} className="chip">
-                      <input type="checkbox" name="countries" value={c} defaultChecked={isTicked(chosen, c)} /> {c}
-                    </label>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </fieldset>
           <div className="si-actions">
             <SubmitButton label="Find studies" hint="Searching PubMed and reading the studies; a first search takes about 10 seconds." />
           </div>
@@ -103,7 +84,8 @@ function Results({ p, q, sp }: { p: PubmedResult; q: StudiesQuery; sp: Params })
     <>
       <section className="card" data-testid="pm-summary" aria-labelledby="pm-h">
         <div className="chart-head">
-          <h2 id="pm-h">{(p.names[0] ?? q.condition).replace(/^\p{Ll}/u, (x) => x.toUpperCase())}</h2>
+          {/* The title line says what was typed: here the name searched, when it is another. */}
+          <h2 id="pm-h">{(p.names[0] ?? q.condition).toLowerCase() === q.condition.toLowerCase() ? "Studies" : p.names[0].replace(/^\p{Ll}/u, (x) => x.toUpperCase())}</h2>
         {p.status === "ok" && (
           <SourceNote testid="pm-note" stamp={<>searched {day(p.read)}</>}>
             <p>

@@ -1,12 +1,11 @@
+import { CountryMenu } from "@/components/sites/CountryMenu";
 import { Info, InfoTip } from "@/components/sites/Info";
 import { REAL_DATA, SourceNote } from "@/components/sites/SourceNote";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
-import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { epiConditions, epiSourceLines, runEpiSearch, type EpiResult, type EpiSourceResult, type OrphaResult } from "@/lib/epi";
 import { EPI_SOURCE_HINT, EPI_SOURCE_NAME, EPI_SOURCES, emptyCountries, EpiQueryError, epiTable, formatValue, parseEpiQuery, type EpiQuery, type EpiSource } from "@/lib/epi-model";
-import { ALL_COUNTRIES, COUNTRY_GROUPS } from "@/lib/site-intel-model";
-import { isTicked, tickNote } from "@/lib/tick-model";
+import { ALL_COUNTRIES } from "@/lib/site-intel-model";
 
 type Params = Record<string, string | string[] | undefined>;
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -46,7 +45,7 @@ export async function EpiMode({ sp }: { sp: Params }) {
       <SearchBox open={!q || !!error} summary={searchSummary(typed, q && q.countries.length < ALL_COUNTRIES.length ? q.countries : [], [sources.size < EPI_SOURCES.length ? [...sources].map((s) => EPI_SOURCE_NAME[s as EpiSource]).join(", ") : ""])}>
         <form className="si-form" method="get" action="/sites" data-testid="epi-form" key={withParams(sp, {})}>
           <input type="hidden" name="mode" value="epi" />
-          <div className="si-row">
+          <div className="si-row sx-menus">
             <label>
               Condition <InfoTip text="Common conditions come from the mapping list (each source's own code, so nothing is guessed). Any other name is looked up in Orphanet as a rare disease, by its exact name or ORPHAcode (e.g. ORPHA:586)." />
               <input name="condition" required minLength={2} maxLength={120} defaultValue={typed} list="epi-conditions" placeholder="e.g. type 2 diabetes, asthma, cystic fibrosis" data-testid="epi-condition" />
@@ -56,6 +55,7 @@ export async function EpiMode({ sp }: { sp: Params }) {
                 ))}
               </datalist>
             </label>
+          <CountryMenu testid="epi-countries" legend={<>Countries <InfoTip title="Countries" text="EU, WHO Europe and world totals are added where a source gives them." /></>} chosen={chosen} />
           </div>
           <fieldset className="si-registries" data-testid="epi-sources" data-need="source">
             <legend>Sources</legend>
@@ -63,25 +63,6 @@ export async function EpiMode({ sp }: { sp: Params }) {
               <label key={s} className="chip">
                 <input type="checkbox" name="sources" value={s} defaultChecked={sources.has(s)} /> {EPI_SOURCE_NAME[s]} <span className="muted small">({EPI_SOURCE_HINT[s]})</span>
               </label>
-            ))}
-          </fieldset>
-          <fieldset className="si-countries" data-testid="epi-countries" data-need="country">
-            <legend>
-              Countries <span className="muted small">({tickNote(chosen, ALL_COUNTRIES)})</span>
-              <InfoTip title="Countries" text="EU, WHO Europe and world totals are added where a source gives them." />
-            </legend>
-            <CountryPresets />
-            {COUNTRY_GROUPS.map((g) => (
-              <div key={g.label} className="si-country-group">
-                <p className="small strong">{g.label}</p>
-                <div className="chips">
-                  {g.countries.map((c) => (
-                    <label key={c} className="chip">
-                      <input type="checkbox" name="countries" value={c} defaultChecked={isTicked(chosen, c)} /> {c}
-                    </label>
-                  ))}
-                </div>
-              </div>
             ))}
           </fieldset>
           <div className="si-actions">
@@ -103,15 +84,17 @@ export async function EpiMode({ sp }: { sp: Params }) {
 
 function Results({ r, sp }: { r: EpiResult; sp: Params }) {
   const c = r.condition;
+  const name = c ? c.name : r.orpha.disease ? r.orpha.disease.term : r.q.condition;
   const lines = epiSourceLines(r);
   // No national statistic or Orphanet record: the summary says so once, without an empty card per source.
   const unanswered = !c && !r.orpha.disease && (r.orpha.status === "none" || r.orpha.status === "skipped");
   const anything = EPI_SOURCES.some((s) => (s === "orpha" ? r[s].status === "ok" : r.sources[s].status === "ok"));
   return (
     <>
-      <section className="card" data-testid="epi-summary" aria-labelledby="epi-h">
+      <section className="sx-sum" data-testid="epi-summary" aria-labelledby="epi-h">
         <div className="chart-head">
-          <h2 id="epi-h">{c ? c.name : r.orpha.disease ? r.orpha.disease.term : r.q.condition}</h2>
+          {/* The title line says what was typed: here the name the sources use, when it is another. */}
+          <h2 id="epi-h">{name.toLowerCase() === r.q.condition.trim().toLowerCase() ? "Statistics" : name}</h2>
           <Info title="About these results" testid="epi-about">
             {c ? (
               <p data-testid="epi-covers">
@@ -178,14 +161,40 @@ function Results({ r, sp }: { r: EpiResult; sp: Params }) {
         {anything && (
           <p className="small">
             <a href={`/sites/export?${withParams(sp, { mode: "epi" })}`} data-testid="epi-csv">
-              Download CSV (everything found, with the source lines)
+              Download CSV
             </a>
           </p>
         )}
       </section>
 
-      {(["eurostat", "who"] as const).map((s) => (unanswered || r.sources[s].status === "skipped" ? null : <SourceCard key={s} res={r.sources[s]} countries={r.q.countries} />))}
-      {!unanswered && r.orpha.status !== "skipped" && <OrphaCard o={r.orpha} />}
+      {(["eurostat", "who"] as const).map((s) => (unanswered || r.sources[s].status === "skipped" || r.sources[s].status === "none" ? null : <SourceCard key={s} res={r.sources[s]} countries={r.q.countries} />))}
+      {!unanswered && r.orpha.status !== "skipped" && r.orpha.status !== "none" && <OrphaCard o={r.orpha} />}
+      {/* Sources with nothing to show: a line each, no box. */}
+      {!unanswered && (
+        <div className="sx-nothing small muted">
+          {(["eurostat", "who"] as const).map(
+            (s) =>
+              r.sources[s].status === "none" && (
+                <p key={s} data-testid={`epi-none-${s}`}>
+                  <strong>{EPI_SOURCE_NAME[s]}:</strong> {r.sources[s].message}
+                </p>
+              ),
+          )}
+          {r.orpha.status === "none" && (
+            <p data-testid="epi-none-orpha">
+              <strong>{EPI_SOURCE_NAME.orpha}:</strong> {r.orpha.message}
+              {r.orpha.disease && (
+                <>
+                  {" "}
+                  <a href={r.orpha.disease.url} target="_blank" rel="noreferrer">
+                    {r.orpha.disease.term} in Orphanet
+                  </a>
+                </>
+              )}
+            </p>
+          )}
+        </div>
+      )}
     </>
   );
 }
@@ -230,11 +239,6 @@ function SourceCard({ res, countries }: { res: EpiSourceResult; countries: strin
               .
             </>
           )}
-        </p>
-      )}
-      {res.status === "none" && (
-        <p className="small muted" data-testid={`epi-none-${res.source}`}>
-          {res.message}
         </p>
       )}
       {res.status === "ok" && (
@@ -308,19 +312,6 @@ function OrphaCard({ o }: { o: OrphaResult }) {
       {o.status === "failed" && (
         <p className="issue-error small" role="alert" data-testid="epi-failed-orpha">
           Orphadata could not be read: {o.message}. The other sources&apos; figures are shown.
-        </p>
-      )}
-      {o.status === "none" && (
-        <p className="small muted" data-testid="epi-none-orpha">
-          {o.message}
-          {o.disease && (
-            <>
-              {" "}
-              <a href={o.disease.url} target="_blank" rel="noreferrer">
-                {o.disease.term} in Orphanet
-              </a>
-            </>
-          )}
         </p>
       )}
       {o.status === "ok" && o.disease && (

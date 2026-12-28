@@ -1,3 +1,6 @@
+import { InfoTip } from "@/components/sites/Info";
+import { CountryMenu } from "@/components/sites/CountryMenu";
+import { TickMenu } from "@/components/sites/TickMenu";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
@@ -11,9 +14,7 @@ import { allNamesOf } from "@/lib/epi-fetch";
 import { EhdenBadge } from "./EhdenBadge";
 import { ehdenPartnersByRor } from "@/lib/ehden";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
-import { choicesWith, isTicked, tickNote } from "@/lib/tick-model";
-import { CountryChoices } from "@/components/sites/CountryChoices";
-import { CountryPresets } from "@/components/sites/CountryPresets";
+import { choicesWith, isTicked, tickedOf } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 
 /** As the steps of a running search name it. */
@@ -79,7 +80,9 @@ export async function BbmriMode({ sp, conditions }: { sp: Params; conditions: st
             </datalist>
           </label>
           <label>
-            Broad collections and description-only matches
+            <span>
+              Weaker matches <InfoTip title="Weaker matches" text="Broad collections, and collections that mention the condition only in their description." />
+            </span>
             <select name="broad" defaultValue={q?.broad === false ? "0" : "1"} data-testid="bbmri-broad">
               <option value="1">Include</option>
               <option value="0">Leave out</option>
@@ -94,40 +97,34 @@ export async function BbmriMode({ sp, conditions }: { sp: Params; conditions: st
             <input name="mindonors" type="number" min={0} step={1} defaultValue={q?.minDonors ?? ""} placeholder="e.g. 200" />
           </label>
         </div>
-        <fieldset className="si-types">
-          <legend>Collaboration</legend>
-          <label className="chip">
-            <input type="checkbox" name="commercial" value="1" defaultChecked={q?.commercial} data-testid="bbmri-commercial" /> Only collections open to collaboration with commercial partners
-          </label>
-        </fieldset>
-        <div className="si-pair">
-          <fieldset className="si-types" data-testid="bbmri-materials" data-need="material">
-            <legend>
-              Materials <span className="muted small">({tickNote(mats, matChoices.map((t) => t.v))})</span>
-            </legend>
+        <div className="si-row sx-menus">
+          <CountryMenu testid="bbmri-countries" chosen={chosen} choices={countryChoices} />
+          <TickMenu testid="bbmri-materials" legend="Materials" need="material" noun="materials" ticked={tickedOf(mats, matChoices.map((t) => t.v))} total={matChoices.length}>
+<div className="chips">
             {matChoices.map((t) => (
               <label key={t.v} className="chip">
                 <input type="checkbox" name="materials" value={t.v} defaultChecked={isTicked(mats, t.v)} /> {t.v} <span className="muted small">({t.n})</span>
               </label>
             ))}
-          </fieldset>
-          <fieldset className="si-types" data-testid="bbmri-datacats" data-need="kind of data">
-            <legend>
-              Data available <span className="muted small">({tickNote(cats, catChoices.map((t) => t.v))})</span>
-            </legend>
+          
+</div>
+          </TickMenu>
+          <TickMenu testid="bbmri-datacats" legend="Data available" need="kind of data" noun="kinds of data" ticked={tickedOf(cats, catChoices.map((t) => t.v))} total={catChoices.length}>
+<div className="chips">
             {catChoices.map((t) => (
               <label key={t.v} className="chip">
                 <input type="checkbox" name="datacats" value={t.v} defaultChecked={isTicked(cats, t.v)} /> {t.v} <span className="muted small">({t.n})</span>
               </label>
             ))}
-          </fieldset>
+          
+</div>
+          </TickMenu>
         </div>
-        <fieldset className="si-countries" data-testid="bbmri-countries" data-need="country">
-          <legend>
-            Countries <span className="muted small">({tickNote(chosen, countryChoices.map((c) => c.v))})</span>
-          </legend>
-        <CountryPresets />
-          <CountryChoices choices={countryChoices} chosen={chosen} />
+        <fieldset className="si-types">
+          <legend>Collaboration</legend>
+          <label className="chip">
+            <input type="checkbox" name="commercial" value="1" defaultChecked={q?.commercial} data-testid="bbmri-commercial" /> Only collections open to collaboration with commercial partners
+          </label>
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find collections" hint={"The first search of a source can take a few seconds."} />
@@ -183,9 +180,9 @@ function BbmriResults({ q, sp, f, ehden }: { q: BbmriQuery; sp: Params; f: Fetch
   const biobanks = new Set(f.rows.map((r) => r.biobankId)).size;
   return (
     <>
-      <section className="card" data-testid="bbmri-summary" aria-labelledby="bbmri-sum-h">
+      <section className="sx-sum" data-testid="bbmri-summary" aria-labelledby="bbmri-sum-h">
         <div className="chart-head">
-          <h2 id="bbmri-sum-h">BBMRI-ERIC collections{q.condition ? ` for ${q.condition}` : ""}</h2>
+          <h2 id="bbmri-sum-h">BBMRI-ERIC collections</h2>
 <DataNote f={f}>
           <NamesLooked condition={q.condition} />
           <p>Collections that name the condition come first (those with it in their own name before those that list it among other diagnoses), then ICD-10 blocks, broad collections (more than {BROAD_DIAGNOSES} diagnoses) and description-only matches; then by number of samples.</p>
@@ -246,7 +243,7 @@ function BbmriResults({ q, sp, f, ehden }: { q: BbmriQuery; sp: Params; f: Fetch
       </section>
 
       <section className="card" aria-labelledby="bbmri-tab-h">
-        <h2 id="bbmri-tab-h">Collections</h2>
+        <h2 id="bbmri-tab-h" className="sr-only">Collections</h2>
         {f.rows.length > SHOWN && <p className="small muted">First {SHOWN} of {nf(f.rows.length)} shown; the CSV has all.</p>}
         {f.rows.length === 0 && <NoResults testid="bbmri-none" what="collections" tips={NO_RESULT_TIPS} />}
         {f.rows.length > 0 && (

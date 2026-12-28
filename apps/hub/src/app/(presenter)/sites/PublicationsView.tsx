@@ -91,9 +91,13 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
     <>
       <section className="card" aria-labelledby="pub-h" data-testid="pub-summary">
         <div className="chart-head">
-          <h2 id="pub-h">Publications on {q.condition}</h2>
+          <h2 id="pub-h">Publications</h2>
           <About p={p} filtered={q.types.length > 0 || q.status !== "any" || !!q.since || !!q.topic} />
-          <span className="si-source">Real data</span>
+          {p.papers.length > 0 && (
+            <a className="sx-link" href={`/sites/export?${query}`} data-testid="si-csv">
+              Download CSV ({nf(p.papers.length)} papers, {nf(p.rows.length)} organisations)
+            </a>
+          )}
         </div>
         <NamesForm p={p} sp={sp} />
         {p.papers.length > 0 && (
@@ -111,7 +115,7 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
                 )}
               </dt>
               <dd>
-                {p.complete ? `study papers of every design, last ${PUBLICATION_YEARS} years` : "study papers read, PubMed's most relevant first"}
+                {p.complete ? `study papers, last ${PUBLICATION_YEARS} years` : "study papers read, PubMed's most relevant first"}
                 <span className="muted si-kpi-sub" data-testid="pub-databases">
                   {p.databases.map((d, i) => (
                     <span key={d.id}>
@@ -127,7 +131,7 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
                 <div>
                   <dt data-testid="pub-orgs-total">{nf(confirmed.length)}</dt>
                   <dd>
-                    organisations whose staff co-wrote them
+                    organisations co-wrote them
                     <span className="muted si-kpi-sub">
                       in {nf(new Set(confirmed.map((r) => r.cc)).size)} {new Set(confirmed.map((r) => r.cc)).size === 1 ? "country" : "countries"}
                     </span>
@@ -135,12 +139,12 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
                 </div>
                 <div>
                   <dt data-testid="pub-also">{nf(confirmed.filter((r) => r.site).length)}</dt>
-                  <dd>of them also found as trial sites</dd>
+                  <dd>also trial sites</dd>
                 </div>
                 {partnerIdx && (
                   <div>
                     <dt data-testid="pub-partners">{nf(confirmed.filter((r) => onLists(marks.get(r.ror || r.name)!)).length)}</dt>
-                    <dd>of them on our partner lists</dd>
+                    <dd>on our partner lists</dd>
                   </div>
                 )}
               </>
@@ -161,13 +165,6 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
             There are {nf(p.total)} papers and only {nf(p.papers.length)} were read, so the organisations below are examples, listed by country and name, not ranked or totalled. Choose fewer
             countries or add other terms for a complete list.
           </p>
-        )}
-        {p.papers.length > 0 && (
-          <div className="si-toolbar">
-            <a className="btn secondary" href={`/sites/export?${query}`} data-testid="si-csv">
-              Download CSV ({nf(p.papers.length)} papers, {nf(p.rows.length)} organisations)
-            </a>
-          </div>
         )}
         {p.papers.length > 0 && (
           <nav className="si-views si-wrap no-print" aria-label="Study type" data-testid="pub-types">

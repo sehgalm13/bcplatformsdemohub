@@ -1,12 +1,12 @@
+import { CountryMenu } from "@/components/sites/CountryMenu";
+import { TickMenu } from "@/components/sites/TickMenu";
 import Link from "next/link";
 import { InfoTip } from "@/components/sites/Info";
 import { NoResults, SourceNote } from "@/components/sites/SourceNote";
 import { ERN_SOURCE_LINE, searchErn } from "@/lib/ern";
 import { ERN_TOOL_URL, ErnQueryError, memberLabel, parseErnQuery, type ErnQuery } from "@/lib/ern-model";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
-import { choicesWith, isTicked, tickNote } from "@/lib/tick-model";
-import { CountryChoices } from "@/components/sites/CountryChoices";
-import { CountryPresets } from "@/components/sites/CountryPresets";
+import { choicesWith, isTicked, tickedOf } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 
 type Params = Record<string, string | string[] | undefined>;
@@ -51,23 +51,21 @@ export async function ErnMode({ sp }: { sp: Params }) {
       <form className="si-form" method="get" action="/sites" data-testid="ern-form">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="ern" />
-        <fieldset className="si-types" data-testid="ern-networks" data-need="network">
-          <legend>
-            Networks <span className="muted small">({tickNote(nets, f.networks.map((n) => n.code))})</span>
-          </legend>
-          <div className="chips">
+        <div className="si-row sx-menus">
+          <label>
+            Hospital name or city <span className="muted small">(optional)</span>
+            <input name="q" maxLength={120} defaultValue={q.text} placeholder="e.g. Charité" />
+          </label>
+          <CountryMenu testid="ern-countries" chosen={chosen} choices={countryChoices} />
+          <TickMenu testid="ern-networks" legend="Networks" need="network" noun="networks" ticked={tickedOf(nets, f.networks.map((n) => n.code))} total={f.networks.length}>
+<div className="chips">
             {f.networks.map((n) => (
               <label key={n.code} className="chip" title={n.code}>
                 <input type="checkbox" name="networks" value={n.code} defaultChecked={isTicked(nets, n.code)} /> {n.area} <span className="muted small">({n.code}, {n.n})</span>
               </label>
             ))}
           </div>
-        </fieldset>
-        <div className="si-row">
-          <label>
-            Hospital name or city <span className="muted small">(optional)</span>
-            <input name="q" maxLength={120} defaultValue={q.text} placeholder="e.g. Charité" />
-          </label>
+          </TickMenu>
         </div>
         <div className="si-row">
           <label className="chip">
@@ -75,13 +73,6 @@ export async function ErnMode({ sp }: { sp: Params }) {
             <InfoTip title="Full members only" text="Not associated national centres or coordination hubs." />
           </label>
         </div>
-        <fieldset className="si-countries" data-testid="ern-countries" data-need="country">
-          <legend>
-            Countries <span className="muted small">({tickNote(chosen, countryChoices.map((c) => c.v))})</span>
-          </legend>
-        <CountryPresets />
-          <CountryChoices choices={countryChoices} chosen={chosen} />
-        </fieldset>
         <div className="si-actions">
           <SubmitButton label="Show hospitals" />
 <InfoTip title="About this search" text="ERNs are organised by disease area, not by condition: choose the networks that cover the study's condition. A hospital in any of the ticked networks is shown." />
@@ -97,7 +88,7 @@ export async function ErnMode({ sp }: { sp: Params }) {
 
       {f.readAt && (
         <>
-          <section className="card" data-testid="ern-summary" aria-labelledby="ern-sum-h">
+          <section className="sx-sum" data-testid="ern-summary" aria-labelledby="ern-sum-h">
             <div className="chart-head">
               <h2 id="ern-sum-h">{one ? one.name : "ERN member hospitals"}</h2>
 <SourceNote testid="ern-data-note" stamp={`ERN member list read on ${day(f.readAt)}`}>
@@ -162,7 +153,7 @@ export async function ErnMode({ sp }: { sp: Params }) {
           </section>
 
           <section className="card" aria-labelledby="ern-tab-h">
-            <h2 id="ern-tab-h">Hospitals</h2>
+            <h2 id="ern-tab-h" className="sr-only">Hospitals</h2>
             {f.rows.length === 0 && <NoResults testid="ern-none" what="hospitals" tips={["Tick more countries or networks.", "Clear the name or city words, or untick Full members only."]} />}
             {f.rows.length > 0 && (
               <div className="table-scroll">

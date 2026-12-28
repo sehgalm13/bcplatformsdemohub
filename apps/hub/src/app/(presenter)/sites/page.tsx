@@ -107,7 +107,7 @@ function withParams(base: Params, change: Params): string {
   return p.toString();
 }
 
-/** The title bar's text, the same on every Site Intelligence search page (Shortlists are in the sidebar). */
+/** What the search is, behind the page's "i". */
 const INTRO = (
   <p>
     Candidate sites and data holders for an RWE study. Real public data: not synthetic, not the BC Platforms partner network. Internal only.
@@ -126,19 +126,19 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   const conditions = getContent().synthetic.indications.map((i) => i.name);
   if (sp.mode === "epi")
     return (
-      <SiShell sp={sp} mode="epi" title="Site Intelligence" intro={INTRO_EPI} testid="si-band">
+      <SiShell sp={sp} mode="epi" name="Disease epidemiology" intro={INTRO_EPI} testid="si-band">
         <EpiMode sp={sp} />
       </SiShell>
     );
   if (sp.mode === "studies")
     return (
-      <SiShell sp={sp} mode="studies" title="Site Intelligence" intro={INTRO_STUDIES} testid="si-band">
+      <SiShell sp={sp} mode="studies" name="Published studies" intro={INTRO_STUDIES} testid="si-band">
         <StudiesMode sp={sp} />
       </SiShell>
     );
   if (sp.mode === "rwd")
     return (
-      <SiShell sp={sp} mode="rwd" cat={rwdCat(sp)} title="Site Intelligence" intro={INTRO} testid="si-band">
+      <SiShell sp={sp} mode="rwd" cat={rwdCat(sp)} name="Real-world data sources" intro={INTRO} testid="si-band">
         <RwdMode sp={sp} conditions={conditions} isAdmin={!!(await currentPresenter())?.isAdmin} />
       </SiShell>
     );
@@ -488,7 +488,14 @@ async function Results({
           .filter((n) => n.kind !== "skipped")
           .map((n) => (
           <p key={n.registry + n.kind} className={`small ${n.kind === "error" ? "issue-error" : "issue-warning"}`} data-testid={`si-note-${n.registry}`}>
-            {n.kind === "error" ? `${REGISTRIES[n.registry].label} could not be searched: ${n.message} The results are from the other registries.` : n.message}
+            {n.kind === "error" ? (
+              <>
+                {REGISTRIES[n.registry].label} could not be searched. The results are from the other registries.
+                <InfoTip title={`${REGISTRIES[n.registry].label} could not be searched`} text={n.message} />
+              </>
+            ) : (
+              n.message
+            )}
           </p>
         ))}
         {fetched.ctgov?.capped && (
@@ -515,23 +522,6 @@ async function Results({
             <Link href={href({ topic: undefined })}>Any topic</Link>
           </p>
         )}
-        <div className="si-toolbar">
-          {view !== "publications" && (
-            <a className="btn secondary" href={`/sites/export?${query}`} data-testid="si-csv">
-              Download CSV (
-              {view === "sponsors"
-                ? `${nf(sponsorList.length)} sponsors`
-                : view === "studies"
-                  ? `${nf(studyList.length)} studies`
-                  : `${nf(sites.length)} ${sites.length < r.sites.length ? "institutions shown" : "institutions"}`}
-              )
-            </a>
-          )}
-          {/* A plain link: the whole page is loaded anew, so no view the browser kept shows the earlier results. */}
-          <a className="btn secondary" href={`${href({})}&refresh=1`} data-testid="si-refresh">
-            Read again now
-          </a>
-        </div>
     </>
   );
   // One filter for the map and the table, above both.
@@ -550,12 +540,12 @@ async function Results({
               : (Array.isArray(v) ? v : [v]).map((x, i) => <input key={`${k}${i}`} type="hidden" name={k} value={x} />),
           )}
           <label className="si-refine-find">
-            Find
-            <input name="find" type="search" maxLength={80} defaultValue={tf.find} placeholder="name or city" data-testid="si-find" />
+            <span className="sr-only">Find</span>
+            <input name="find" type="search" maxLength={80} defaultValue={tf.find} placeholder="Name or city" data-testid="si-find" />
           </label>
           {countryOptions.length > 1 && (
             <label>
-              Country
+              <span className="sr-only">Country</span>
               <select name="country" defaultValue={tf.country} data-testid="si-country">
                 <option value="">All {countryOptions.length} countries</option>
                 {countryOptions.map((c) => (
@@ -567,7 +557,7 @@ async function Results({
             </label>
           )}
           <label className="sx-design" title="Studies whose type the registry does not give are not counted.">
-            Study design
+            <span className="sr-only">Study design</span>
             <select name="design" defaultValue={tf.design} data-testid="si-design">
               <option value="">Any design</option>
               {Object.entries(STUDY_DESIGNS).map(([k, v]) => (
@@ -726,6 +716,29 @@ async function Results({
       <Attribution fetched={fetched} />
     </Info>
   );
+  const actions = (
+        <div className="sx-tools">
+          {view !== "publications" && (
+            <a href={`/sites/export?${query}`} data-testid="si-csv">
+              Download CSV (
+              {view === "sponsors"
+                ? `${nf(sponsorList.length)} sponsors`
+                : view === "studies"
+                  ? `${nf(studyList.length)} studies`
+                  : `${nf(sites.length)} ${sites.length < r.sites.length ? "institutions shown" : "institutions"}`}
+              )
+            </a>
+          )}
+          {/* A plain link: the whole page is loaded anew, so no view the browser kept shows the earlier results. */}
+          <a href={`${href({})}&refresh=1`} data-testid="si-refresh">
+            Read again now
+          </a>
+          <span className="sx-real">
+            <span className="si-source">Real data</span>
+            {about}
+          </span>
+        </div>
+  );
   const below = (
     <>
       {r.unnamed.length > 0 && (
@@ -801,12 +814,12 @@ async function Results({
       <div key={`${query}|${pg.page}`}>
         <div className="bt-head">
           <h2 id="si-sites-h">
-            Trials on the left, papers on the right
+            Institutions
             {filtering && <span className="muted si-h-count"> {nf(sites.length)} of {nf(r.sites.length)} institutions</span>}
           </h2>
           <InfoTip
             title="Trials on the left, papers on the right"
-            text="A registry lists the hospital as a trial site, or someone there co-wrote a paper. A paper does not show that patients were recruited there, so the two are never added up. Each side has its own scale. Interventional: the researchers assigned a treatment and tested it (a clinical trial). Observational: they followed patients or read their records. Real-world papers are a separate count from OpenAlex, of the last five years only; do not add them to the bar."
+            text="Tick institutions to add them to a shortlist. Left: a registry lists the hospital as a trial site. Right: someone there co-wrote a paper. A paper does not show that patients were recruited there, so the two are never added up. Each side has its own scale. Interventional: the researchers assigned a treatment and tested it (a clinical trial). Observational: they followed patients or read their records. Real-world papers are a separate count from OpenAlex, of the last five years only; do not add them to the bar."
           />
           {/* Part of the filter form above, so another order never drops a filter that was filled in but not yet applied. */}
           <label className="bt-sort">
@@ -834,7 +847,7 @@ async function Results({
           <form action={addToShortlist} data-testid="si-shortlist-form">
             <input type="hidden" name="search" value={withParams(sp, { page: undefined, shortlistError: undefined })} />
             <div className="si-add-bar">
-              <span className="small strong">Add ticked institutions to</span>
+              <span className="small">Add to</span>
               <select name="shortlist" defaultValue={shortlists[0]?.id ?? "new"} aria-label="Shortlist">
                 <option value="new">a new shortlist named…</option>
                 {shortlists.map((l) => (
@@ -1061,13 +1074,11 @@ async function Results({
         <p>
           <strong>
             <span data-testid="si-sites">{nf(r.sites.length)}</span> {r.sites.length === 1 ? "named institution" : "named institutions"}
-          </strong>{" "}
-          in {where}, {numbers}
+          </strong>
+          {/* The title line names the countries searched; here only when some of them have none. */}
+          {where && ` in ${where}`}, {numbers}
         </p>
-        <span className="sx-real">
-          <span className="si-source">Real data</span>
-          {about}
-        </span>
+        {actions}
         {views}
         <div className="sx-notes small">{notes}</div>
       </section>
@@ -1112,9 +1123,10 @@ async function Results({
   );
 }
 
-/** "Spain and Switzerland", or "33 countries": where the named institutions are. */
+/** "Spain and Switzerland", or "33 countries": where the named institutions are; "" when in every country searched. */
 function placesOf(r: SiteResult, q: SiteQuery): string {
   const names = r.byCountry.filter((c) => c.sites > 0).map((c) => c.country);
+  if (names.length === q.countries.length) return "";
   const list = names.length ? names : q.countries;
   return list.length && list.length <= 3 ? inWords(list) : `${nf(list.length)} countries`;
 }
@@ -1192,7 +1204,7 @@ async function PapersLink({ read, href }: { read: Promise<Publications | string>
       <Link href={href} prefetch={false} title="Open the papers and the organisations behind them">
         {p.complete ? nf(p.papers.length) : `${nf(p.papers.length)} of ${nf(p.total)}`} study {p.papers.length === 1 ? "paper" : "papers"}
       </Link>{" "}
-      of the last {PUBLICATION_YEARS} years
+      (last {PUBLICATION_YEARS} years)
     </>
   );
 }
@@ -1354,7 +1366,7 @@ function StudyTable({ rows }: { rows: StudyRow[] }) {
                 </td>
                 <td>
                   {r.sites}
-                  {r.recruitingSites > 0 && <span className="si-place si-flush">{r.recruitingSites} recruiting</span>}
+                  {r.recruitingSites > 0 && <span className="si-place si-flush si-nowrap">{r.recruitingSites} recruiting</span>}
                 </td>
                 <td className="small">{r.sponsor}</td>
                 <td className="small">{r.countries.join(", ")}</td>

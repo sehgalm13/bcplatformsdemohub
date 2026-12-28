@@ -1,11 +1,10 @@
+import { CountryMenu } from "@/components/sites/CountryMenu";
 import { InfoTip } from "@/components/sites/Info";
 import { NoResults, SourceNote } from "@/components/sites/SourceNote";
 import { EHDEN_SOURCE_LINE, searchEhden } from "@/lib/ehden";
 import { EhdenQueryError, parseEhdenQuery, type EhdenQuery } from "@/lib/ehden-model";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
-import { choicesWith, tickNote } from "@/lib/tick-model";
-import { CountryChoices } from "@/components/sites/CountryChoices";
-import { CountryPresets } from "@/components/sites/CountryPresets";
+import { choicesWith } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 
 type Params = Record<string, string | string[] | undefined>;
@@ -47,19 +46,13 @@ export async function EhdenMode({ sp }: { sp: Params }) {
       <form className="si-form" method="get" action="/sites" data-testid="ehden-form">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="ehden" />
-        <div className="si-row">
+        <div className="si-row sx-menus">
           <label>
             Name or region <span className="muted small">(optional)</span>
             <input name="q" maxLength={120} defaultValue={q.text} placeholder="e.g. university hospital" />
           </label>
+          <CountryMenu testid="ehden-countries" chosen={chosen} choices={countryChoices} />
         </div>
-        <fieldset className="si-countries" data-testid="ehden-countries" data-need="country">
-          <legend>
-            Countries <span className="muted small">({tickNote(chosen, countryChoices.map((c) => c.v))})</span>
-          </legend>
-        <CountryPresets />
-          <CountryChoices choices={countryChoices} chosen={chosen} />
-        </fieldset>
         <div className="si-actions">
           <SubmitButton label="Show partners" />
 <InfoTip title="About this search" text="The EHDEN list has names, countries and regions only: no conditions or population sizes." />
@@ -75,7 +68,7 @@ export async function EhdenMode({ sp }: { sp: Params }) {
 
       {f.readAt && (
         <>
-          <section className="card" data-testid="ehden-summary" aria-labelledby="ehden-sum-h">
+          <section className="sx-sum" data-testid="ehden-summary" aria-labelledby="ehden-sum-h">
             <div className="chart-head">
               <h2 id="ehden-sum-h">EHDEN data partners</h2>
 <SourceNote testid="ehden-data-note" stamp={`EHDEN partner list read on ${day(f.readAt)}`}>
@@ -124,7 +117,7 @@ export async function EhdenMode({ sp }: { sp: Params }) {
           </section>
 
           <section className="card" aria-labelledby="ehden-tab-h">
-            <h2 id="ehden-tab-h">Partners</h2>
+            <h2 id="ehden-tab-h" className="sr-only">Partners</h2>
             {f.rows.length === 0 && <NoResults testid="ehden-none" what="partners" tips={["Tick more countries.", "Clear the name or region words."]} />}
             {f.rows.length > 0 && (
               <div className="table-scroll">

@@ -8,13 +8,13 @@ import { ModeTabs } from "./SiShell";
 export default function Loading() {
   return (
     <div className="si-app si-atlas" data-layout="page">
+      <div aria-hidden="true">
+        <ModeTabs />
+      </div>
       <div className="sx-doc">
-        <div className="sx-topline" aria-hidden="true">
-          <ModeTabs />
-        </div>
         <section className="card si-loading" data-testid="si-loading">
           <ProgressSlot part="search" title="Searching">
-            <strong>Loading Site Intelligence…</strong>
+            <strong>Loading…</strong>
             <div className="bar" style={{ width: "70%" }} />
             <div className="bar" style={{ width: "90%" }} />
             <div className="bar" style={{ width: "55%" }} />

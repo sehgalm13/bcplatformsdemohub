@@ -46,11 +46,18 @@ export function SubmitButton({ label, busyLabel = "Searching…", hint }: { labe
       setBusy(false);
       check();
     };
+    // A box in a closed menu cannot show the message: open it first.
+    const onInvalid = (e: Event) => {
+      const menu = (e.target as Element).closest("details");
+      if (menu) menu.open = true;
+    };
     check();
+    form.addEventListener("invalid", onInvalid, true);
     form.addEventListener("change", check);
     form.addEventListener("submit", onSubmit);
     window.addEventListener("pageshow", onShow);
     return () => {
+      form.removeEventListener("invalid", onInvalid, true);
       form.removeEventListener("change", check);
       form.removeEventListener("submit", onSubmit);
       window.removeEventListener("pageshow", onShow);

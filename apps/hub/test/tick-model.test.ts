@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { byRegion, choicesWith, isTicked, regionOfCountry, tickNote } from "../src/lib/tick-model";
+import { byRegion, choicesWith, isTicked, regionOfCountry, tickNote, tickedLabel, tickedOf } from "../src/lib/tick-model";
 
 test("nothing named means all was searched, so every box is ticked", () => {
   assert.equal(isTicked(new Set(), "Germany"), true);
@@ -34,4 +34,13 @@ test("country boxes are grouped by region in a fixed order, keeping each list's 
     ["Rest of the world", ["United States"]],
     ["Other entries", ["Other"]],
   ]);
+});
+
+test("a closed tick group says what is ticked", () => {
+  assert.equal(tickedLabel(tickedOf(new Set(), ["Germany", "Spain"]), 2, "countries"), "All 2 countries");
+  assert.equal(tickedLabel(tickedOf(new Set(["Spain"]), ["Germany", "Spain"]), 2, "countries"), "Spain");
+  assert.equal(tickedLabel(["Germany", "Spain", "France", "Italy"], 42, "countries"), "4 of 42 countries");
+  // Three names too long for the field are counted.
+  assert.equal(tickedLabel(["Hospital inpatient records", "Primary care medical records"], 22, "types"), "2 of 22 types");
+  assert.equal(tickedLabel([], 42, "countries"), "No countries ticked");
 });

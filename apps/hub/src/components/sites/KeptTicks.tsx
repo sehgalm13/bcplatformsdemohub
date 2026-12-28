@@ -65,7 +65,7 @@ export function KeptTicks({ name, scope, rows, refused }: { name: string; scope:
   }, [name, scope, rows, refused]);
   return (
     <>
-      <span ref={ref} className="small muted" aria-live="polite" data-testid="si-ticked">
+      <span ref={ref} className="si-ticked small" data-n={n} aria-live="polite" data-testid="si-ticked">
         {n} ticked
       </span>
       {n > 0 && (

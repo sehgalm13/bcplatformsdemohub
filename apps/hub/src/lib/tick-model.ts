@@ -29,6 +29,16 @@ export function tickNote(chosen: ReadonlySet<string>, values: string[]): string 
   return n >= values.length ? `all ${values.length}` : `${n} of ${values.length} ticked`;
 }
 
+/** What a closed tick group says: "All 42 countries", "Germany, Spain", "12 of 42 countries". */
+export function tickedLabel(ticked: string[], total: number, noun: string): string {
+  if (ticked.length === 0) return `No ${noun} ticked`;
+  if (ticked.length >= total) return `All ${total} ${noun}`;
+  return ticked.length <= 3 && ticked.join(", ").length <= 44 ? ticked.join(", ") : `${ticked.length} of ${total} ${noun}`;
+}
+
+/** The values drawn ticked: the chosen ones, or all when nothing was named. */
+export const tickedOf = (chosen: ReadonlySet<string>, values: string[]): string[] => values.filter((v) => isTicked(chosen, v));
+
 // ---------- country boxes grouped by region ----------
 
 /** Regions in the order the forms show them (as on the registry search). */

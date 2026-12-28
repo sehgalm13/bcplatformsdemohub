@@ -155,7 +155,8 @@ test("the summary is a fixed template over the numbers: strong per kind, institu
   assert.match(none.headline, /^In Germany, the hub's copies hold /);
   // Beside the source cards, what the cards say is not said again.
   const beside = overviewSummary(q(), cards, inst, { withCards: true });
-  assert.equal(beside.headline, s.headline);
+  // The page's title line names the condition and the countries.
+  assert.equal(beside.headline, "1 data source or dataset, 1 real-world study and 1 rare disease registry name or list it.");
   assert.deepEqual(beside.points, s.points.slice(0, 2));
 });
 
