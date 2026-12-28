@@ -1,6 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { loadSiteAliases } from "@demo-hub/content";
+import { withAllNames } from "./epi-fetch";
 import { db } from "./db";
 import { readJsonGz, writeJsonGz, RETRY_AFTER_FAILURE_MS } from "./snapshot-io";
 import { rorCandidates, retryNoMatches, ROR_RULES } from "./ror";
@@ -177,7 +178,7 @@ export async function searchHdr(q: HdrQuery): Promise<HdrFetch> {
         ? `The HDR UK Gateway could not be read (${mem.lastError}). It is tried again on the next search.`
         : "The HDR UK Gateway is being read for the first time (about 1,400 datasets, a minute or two); search again shortly.",
     };
-  return { rows: hdrRows(s.datasets, s.institutions, q), choices: hdrChoices(s.datasets), read: s.datasets.length, readAt: s.readAt, fixture };
+  return { rows: hdrRows(s.datasets, s.institutions, withAllNames(q)), choices: hdrChoices(s.datasets), read: s.datasets.length, readAt: s.readAt, fixture };
 }
 
 /** Datasets per ROR organisation of their publisher, for registry mode's cross-reference (never starts a read). */

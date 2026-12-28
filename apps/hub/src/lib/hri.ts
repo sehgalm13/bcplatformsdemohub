@@ -1,6 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { loadSiteAliases } from "@demo-hub/content";
+import { withAllNames } from "./epi-fetch";
 import { db } from "./db";
 import { readJsonGz, writeJsonGz, RETRY_SMALL_MS } from "./snapshot-io";
 import { rorById, rorCandidates, retryNoMatches, ROR_RULES } from "./ror";
@@ -174,7 +175,7 @@ async function current(read: boolean): Promise<{ s: HriState | null; fixture: bo
 export async function searchHri(q: HriQuery): Promise<HriFetch> {
   const { s, fixture } = await current(true);
   if (!s) return { rows: [], access: [], read: 0, fixture, error: `The Health-RI catalogue could not be read (${mem.lastError ?? "unknown error"}). It is tried again on the next search.` };
-  return { rows: hriRows(s.datasets, s.ror, q), access: hriAccessChoices(s.datasets), read: s.datasets.length, readAt: s.readAt, fixture };
+  return { rows: hriRows(s.datasets, s.ror, withAllNames(q)), access: hriAccessChoices(s.datasets), read: s.datasets.length, readAt: s.readAt, fixture };
 }
 
 /** Datasets per ROR organisation of their holder, for registry mode's cross-reference (never starts a read). */

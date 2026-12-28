@@ -75,6 +75,8 @@ export const EVIDENCE_SOURCES = OVERVIEW_SOURCES.filter((s) => !s.attribute).map
 
 export interface OverviewQuery {
   condition: string;
+  /** All names of the disease (`allNamesOf`), for the CSV. */
+  names?: string[];
   countries: string[];
   /** Count weaker matches (general sources, description-only, broad, ICD-10 block) in the institution table. */
   weak: boolean;
@@ -562,7 +564,7 @@ export function overviewCsv(q: OverviewQuery, cards: SourceCard[], institutions:
   const ev = OVERVIEW_SOURCES.filter((s) => !s.attribute);
   const lines: (string | number)[][] = [
     ["Real public catalogue and directory metadata, not patient data and not the BC Platforms partner network. Internal use only."],
-    [`Search: ${q.condition ? `condition: ${q.condition}` : "any condition"}; ${q.countries.length ? `countries: ${q.countries.join(", ")}` : "all countries"}; ${q.weak ? "weaker matches counted" : "strong matches counted"}${q.holdersOnly ? "; data holders only (study-only institutions left out)" : ""}`],
+    [`Search: ${q.condition ? `condition: ${q.condition}${(q.names?.length ?? 0) > 1 ? ` (looked for: ${q.names!.join(", ")})` : ""}` : "any condition"}; ${q.countries.length ? `countries: ${q.countries.join(", ")}` : "all countries"}; ${q.weak ? "weaker matches counted" : "strong matches counted"}${q.holdersOnly ? "; data holders only (study-only institutions left out)" : ""}`],
     ...meta.sourceLines.map((l) => [`Source: ${l}`]),
     ["Sources by status: " + cards.map((c) => `${c.def.short}: ${c.status === "ok" ? (c.def.attribute ? `${c.total} in the chosen countries` : `${c.strong} strong, ${c.weak} weaker`) : c.status}`).join("; ")],
     ["Institutions are combined across sources only where their holders were matched to the same ROR organisation."],

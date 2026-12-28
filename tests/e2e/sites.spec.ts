@@ -795,6 +795,8 @@ test("All sources overview: one search, each source's own count and link, instit
   await expect(page.getByTestId("ov-headline")).toHaveText(
     "For lung cancer in France, Germany, the Netherlands and the United Kingdom: 5 data sources and datasets, 2 real-world studies, 2 sample collections and 0 rare disease registries name or list it.",
   );
+  // All names of the disease are looked for, whichever was typed.
+  await expect(page.getByTestId("names-looked")).toContainText("Looked for: lung cancer, lung carcinoma.");
   // Each card's count equals its tab with the same search, which its link opens.
   const card = (id: string) => page.locator(`[data-testid=ov-card][data-source=${id}]`);
   await expect(card("bbmri").getByTestId("ov-card-count")).toHaveText("2");
@@ -828,7 +830,7 @@ test("All sources overview: one search, each source's own count and link, instit
   // People never appear; the CSV has the institution table and every source line.
   await expect(page.locator("main")).not.toContainText(/Jan Voorbeeld|Anna de Vries|Mustermann|example\.org/);
   const csv = await (await page.request.get("/sites/export?mode=rwd&cat=all&condition=lung+cancer&countries=Germany&countries=France&countries=United+Kingdom&countries=Netherlands")).text();
-  expect(csv).toContain("Search: condition: lung cancer; countries: Germany, France, United Kingdom, Netherlands; strong matches counted");
+  expect(csv).toContain("Search: condition: lung cancer (looked for: lung cancer, lung carcinoma); countries: Germany, France, United Kingdom, Netherlands; strong matches counted");
   expect(csv).toContain("Source: Health-RI, national health data catalogue of the Netherlands");
   expect(csv).toMatch(/University Hospital Beispielstadt \(fictional\),https:\/\/ror\.org\/0example01,Beispielstadt,/);
   expect(csv).not.toMatch(/Jan Voorbeeld|Anna de Vries|Mustermann|example\.org/);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { acceptRorForStudyInstitution, fromStudiesExport, nameKey, orgOnly, orgsInText, parseCsv, parseStudyQuery, STUDY_COLUMNS, studiesByDataSource, studiesByRor, studiesCsv, studyLeaders, studyRowsOf, StudyQueryError } from "../src/lib/ema-studies-model";
+import { acceptRorForStudyInstitution, fromStudiesExport, nameKey, orgOnly, orgsInText, parseCsv, parseStudyQuery, STUDY_COLUMNS, studiesByDataSource, studiesByRor, studiesCsv, studyLeaders, studyMatch, studyRowsOf, StudyQueryError } from "../src/lib/ema-studies-model";
 import type { RorCandidate } from "../src/lib/site-intel-model";
 import { fictionalStudyCsv } from "./study-csv-write";
 
@@ -84,6 +84,13 @@ test("search: condition, status, data model, start year, institution and data so
   const ids = (q: Record<string, string>) => studyRowsOf(studies, parseStudyQuery(q)).map((r) => r.id);
   assert.deepEqual(ids({ condition: "lung cancer" }), ["900001", "900003"]);
   assert.deepEqual(ids({ condition: "lung cancer", desc: "0" }), ["900001"]);
+  // All names of the disease; the words of a name apart are a weak match; only the opposite is none.
+  const [s1] = studies;
+  const kind = (over: Partial<typeof s1>, ...names: string[]) => studyMatch({ ...s1, title: "Fictional study", conditions: [], matchWords: "", descWords: "", ...over }, { ...parseStudyQuery({ condition: names[0] }), names });
+  assert.equal(kind({ conditions: ["Myocardial infarction"] }, "heart attack"), null);
+  assert.equal(kind({ conditions: ["Myocardial infarction"] }, "heart attack", "myocardial infarction"), "named");
+  assert.equal(kind({ conditions: ["Heart failure"], matchWords: "Heart failure renal disease without active cancer" }, "renal cancer"), "description");
+  assert.equal(kind({ conditions: ["Non-small cell lung cancer"], matchWords: "Non small cell lung cancer" }, "small cell lung cancer"), null);
   assert.deepEqual(ids({ sstatus: "finalised" }), ["900002"]);
   assert.deepEqual(ids({ scdm: "omop" }).sort(), ["900001", "900003"]);
   assert.deepEqual(ids({ since: "2024" }).sort(), ["900001", "900003"]);

@@ -702,7 +702,8 @@ export function ctisNames(row: CtisSearchRow, condition: string | string[]): boo
   const n = ctisNaming(row, condition);
   return n === "named" || (n === "unnamed" && !row.conditions);
 }
-const ctisNaming = (row: CtisSearchRow, condition: string | string[]) => naming([condition].flat(), `${(row.ctTitle ?? "").replace(/\s+/g, " ")} | ${row.shortTitle ?? ""} | ${row.conditions ?? ""}`);
+/** A condition typed over several lines is one statement where the next line goes on in small letters ("heart\nfailure"). */
+const ctisNaming = (row: CtisSearchRow, condition: string | string[]) => naming([condition].flat(), `${(row.ctTitle ?? "").replace(/\s+/g, " ")} | ${row.shortTitle ?? ""} | ${(row.conditions ?? "").replace(/[ \t]*\r?\n[ \t]*(?=[a-z])/g, " ")}`);
 /** Whether the title or condition itself says so: asked of trials that CTIS found by their whole record. */
 export const ctisNamed = (row: CtisSearchRow, condition: string | string[]) => ctisNaming(row, condition) === "named";
 /** Whether a CTIS search row fits the search (countries, status, start year is checked later). */

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadSiteEpidemiology } from "@demo-hub/content";
-import { allWordsIn, conditionIcd, diseaseNames, hasIcd, isShortForm, naming, shortestNames, spellings } from "../src/lib/disease-names";
+import { allWordsIn, collectionIcd, conditionIcd, diseaseNames, hasIcd, isShortForm, namedInWords, naming, shortestNames, spellings } from "../src/lib/disease-names";
 import { ctgovCondition, ctgovNames, ctgovOwnWords, ctisNames, drksMatches, openalexSearch, parseSiteQuery, withNames, type CtStudy, type DrksRecord } from "../src/lib/site-intel-model";
 
 test("a name is found in every usual spelling and word order", () => {
@@ -102,6 +102,7 @@ test("a trial counts when its own words name the disease", () => {
   assert.ok(ctisNames({ ctNumber: "x", ctTitle: "Fictional", conditions: "Parkinson’s Disease" }, "Parkinson disease"));
   assert.ok(!ctisNames({ ctNumber: "x", ctTitle: "Fictional", conditions: "Non-Hodgkin lymphoma" }, "Hodgkin lymphoma"));
   assert.ok(ctisNames({ ctNumber: "x", ctTitle: "Fictional" }, "Hodgkin lymphoma"));
+  assert.ok(ctisNames({ ctNumber: "x", ctTitle: "Fictional", conditions: "Cardiomyopathy despite treatment for heart\nfailure" }, "heart failure"));
 });
 
 test("every name of a disease gives the same names, the full one first", () => {
@@ -142,4 +143,15 @@ test("the registries are asked for all names; synonyms only for the full one", (
   assert.ok(drksMatches(drks("Fictional study of ALS"), als) && !drksMatches(drks("Musik als Therapie bei Schmerzen"), als));
   assert.equal(openalexSearch(als.names!), openalexSearch("amyotrophic lateral sclerosis"));
   assert.match(openalexSearch(q.names!), /^\("neonatal alloimmune thrombocytopenia" OR "fetal alloimmune .*"\) AND /);
+});
+
+test("a list of words names a disease only when its words stand together", () => {
+  assert.ok(namedInWords(["kidney cancer", "renal cancer"], "Patients with metastatic renal cell carcinoma"));
+  assert.ok(!namedInWords(["kidney cancer", "renal cancer"], "Heart failure renal disease excluded active cancer"));
+  // Apart, they are a weak match only.
+  assert.ok(allWordsIn(["kidney cancer", "renal cancer"], "Heart failure renal disease excluded active cancer"));
+  assert.ok(namedInWords(["systemic lupus erythematosus"], "Adults with SLE") && allWordsIn("SLE", "Adults with systemic lupus erythematosus"));
+  assert.ok(!allWordsIn(["type 1 diabetes"], "Asthma in children"));
+  assert.deepEqual(collectionIcd(["renal cancer"]), ["C64"]);
+  assert.deepEqual(collectionIcd(["lung cancer"]), ["C34"]);
 });

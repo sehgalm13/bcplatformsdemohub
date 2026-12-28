@@ -8,7 +8,7 @@
  */
 import { acceptRorForPartner } from "./ehden-model";
 import { textWords } from "./hdruk-model";
-import { allWordsIn, naming } from "./disease-names";
+import { allWordsIn, naming, queryNames } from "./disease-names";
 import { csvCell, normaliseName, type RorCandidate, type RorMatch } from "./site-intel-model";
 
 export const HDH_CATALOGUE = "https://catalogue-metadonnees.health-data-hub.fr/";
@@ -197,12 +197,14 @@ const FRENCH: [RegExp, string[][]][] = [
   [/\basthma\b/i, [["asthme"]]],
   [/\bcopd\b|\bchronic obstructive pulmonary\b/i, [["bpco"]]],
 ];
-export function frenchTerms(condition: string): string[][] {
-  return FRENCH.filter(([re]) => re.test(condition.trim())).flatMap(([, t]) => t);
+export function frenchTerms(condition: string | string[]): string[][] {
+  return FRENCH.filter(([re]) => [condition].flat().some((n) => re.test(n.trim()))).flatMap(([, t]) => t);
 }
 
 export interface HdhQuery {
   condition: string;
+  /** All names of the disease (`withAllNames`). */
+  names?: string[];
   /** Keep datasets that mention the condition only in their description, purpose or population. */
   description: boolean;
   minIndividuals: number | null;
@@ -237,10 +239,13 @@ export function hdhMatch(d: HdhDataset, q: HdhQuery): HdhMatchKind | null {
   if (q.pds && !d.viaPds) return null;
   if (q.minIndividuals !== null && !(d.individuals !== null && d.individuals >= q.minIndividuals)) return null;
   if (!q.condition) return "any";
-  const fr = frenchTerms(q.condition);
+  const fr = frenchTerms(queryNames(q));
   const named = [d.title, d.titleFr, d.acronym, ...d.keywords].join(" ; ");
-  if (naming([q.condition], named) === "named" || anyFrench(fr, named)) return "named";
-  if (q.description && (allWordsIn(q.condition, d.descWords) || anyFrench(fr, d.descWords))) return "description";
+  const own = naming(queryNames(q), named);
+  if (own === "named" || anyFrench(fr, named)) return "named";
+  // Only the opposite, or another type of it, is another disease.
+  if (own === "other") return null;
+  if (q.description && (allWordsIn(queryNames(q), d.descWords) || anyFrench(fr, d.descWords))) return "description";
   return null;
 }
 

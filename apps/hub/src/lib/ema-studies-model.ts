@@ -7,7 +7,7 @@
  */
 import { textWords } from "./hdruk-model";
 import { dmyToIso, emaCountry } from "./rwd-model";
-import { allWordsIn } from "./disease-names";
+import { allWordsIn, namedInWords, naming, queryNames } from "./disease-names";
 import { ALL_COUNTRIES, csvCell, normaliseName, type RorCandidate, type RorMatch } from "./site-intel-model";
 
 /**
@@ -260,6 +260,8 @@ export const nameKey = (name: string) => `i:${normaliseName(name).replace(/ /g, 
 export type StudyStatusChoice = "any" | "ongoing" | "finalised";
 export interface StudyQuery {
   condition: string;
+  /** All names of the disease (`withAllNames`). */
+  names?: string[];
   countries: string[];
   status: StudyStatusChoice;
   /** Only studies that used a common data model; "omop" only OMOP. */
@@ -312,8 +314,14 @@ export function studyMatch(s: EmaStudy, q: StudyQuery): StudyMatchKind | null {
   if (q.darwin && !s.darwin) return null;
   if (q.since !== null && !(s.start && Number(s.start.slice(0, 4)) >= q.since)) return null;
   if (!q.condition) return "any";
-  if (allWordsIn(q.condition, s.matchWords)) return "named";
-  if (q.description && allWordsIn(q.condition, s.descWords)) return "description";
+  const names = queryNames(q);
+  const own = naming(names, [s.title, ...s.conditions].join(" | "));
+  if (own === "named") return "named";
+  // Only the opposite, or another type of it.
+  if (own === "other") return null;
+  // The population text is kept as words in their order: side by side they are the name, apart they may belong to different things.
+  if (namedInWords(names, s.matchWords)) return "named";
+  if (q.description && (allWordsIn(names, s.matchWords) || allWordsIn(names, s.descWords))) return "description";
   return null;
 }
 
@@ -417,7 +425,7 @@ export function studiesCsv(rows: StudyRow[], meta: { query: string; source: stri
       r.title,
       r.euPas,
       emaStudyUrl(r.id),
-      r.match === "named" ? "Names it (title, conditions or population)" : r.match === "description" ? "Mentioned in its description only" : "",
+      r.match === "named" ? "Names it (title, conditions or population)" : r.match === "description" ? "Mentioned in its description, or its words apart" : "",
       r.status,
       r.start,
       r.start ? (r.startPlanned ? "planned" : "actual") : "",

@@ -1,3 +1,4 @@
+import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Info } from "@/components/sites/Info";
@@ -172,6 +173,7 @@ function ErdriResults({ q, sp, f, ern }: { q: ErdriQuery; sp: Params; f: Fetch; 
         <div className="chart-head">
           <h2 id="erdri-sum-h">Rare disease registries{q.condition ? ` for ${q.condition}` : ""}</h2>
 <DataNote f={f}>
+          <NamesLooked condition={q.condition} />
 <h3>Read before using the list</h3>
 <div data-testid="si-limits">
 <ErdriLimits />

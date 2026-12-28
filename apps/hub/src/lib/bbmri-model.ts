@@ -9,7 +9,7 @@
 import { acceptRorForPartner } from "./ehden-model";
 import { textWords } from "./hdruk-model";
 import { emaCountry } from "./rwd-model";
-import { allWordsIn, conditionIcd, naming } from "./disease-names";
+import { allWordsIn, collectionIcd, namedInWords, naming, queryNames } from "./disease-names";
 import { csvCell, type RorCandidate, type RorMatch } from "./site-intel-model";
 
 const DIRECTORY = "https://directory.bbmri-eric.eu/ERIC/directory/#";
@@ -193,6 +193,8 @@ export function icdRelation(codes: string[], categories: string[]): "category" |
 
 export interface BbmriQuery {
   condition: string;
+  /** All names of the disease (`withAllNames`). */
+  names?: string[];
   countries: string[];
   materials: string[];
   dataCategories: string[];
@@ -257,14 +259,17 @@ export function bbmriMatch(c: BbmriCollection, q: BbmriQuery): BbmriMatchKind | 
   if (q.commercial && c.commercial !== true) return null;
   if (!q.condition) return "any";
   const broad = c.icd.length > BROAD_DIAGNOSES;
-  const nameHit = naming([q.condition], `${c.name} ; ${c.acronym}`) === "named";
-  const rel = icdRelation(c.icd, conditionIcd(q.condition));
-  const wordsHit = allWordsIn(q.condition, c.matchWords);
+  const names = queryNames(q);
+  const own = naming(names, `${c.name} ; ${c.acronym}`);
+  const nameHit = own === "named";
+  const rel = icdRelation(c.icd, collectionIcd(names));
+  // Its diagnoses and keywords are kept as words in their order: side by side they are the name; apart only with few diagnoses.
+  const wordsHit = namedInWords(names, c.matchWords) || (c.icd.length <= 3 && allWordsIn(names, c.matchWords));
   let kind: BbmriMatchKind | null = null;
   if (nameHit) kind = "named";
-  else if (rel === "category" || wordsHit) kind = broad ? "broad" : "named";
+  else if (rel === "category" || (wordsHit && own !== "other")) kind = broad ? "broad" : "named";
   else if (rel === "block") kind = broad ? "broad" : "block";
-  else if (allWordsIn(q.condition, c.descWords)) kind = "description";
+  else if (own !== "other" && (allWordsIn(names, c.matchWords) || allWordsIn(names, c.descWords))) kind = "description";
   if (!kind) return null;
   if (!q.broad && (kind === "broad" || kind === "description")) return null;
   return kind;
@@ -284,7 +289,7 @@ export function bbmriRows(collections: BbmriCollection[], ror: Record<string, Ro
   const rows: BbmriRow[] = [];
   for (const c of collections) {
     const match = bbmriMatch(c, q);
-    if (match) rows.push({ ...c, match, inName: !!q.condition && naming([q.condition], `${c.name} ; ${c.acronym}`) === "named", ror: ror[c.biobankId] ?? null });
+    if (match) rows.push({ ...c, match, inName: !!q.condition && naming(queryNames(q), `${c.name} ; ${c.acronym}`) === "named", ror: ror[c.biobankId] ?? null });
   }
   return rows.sort(
     (a, b) => RANK[a.match] - RANK[b.match] || Number(b.inName) - Number(a.inName) || (b.samples ?? b.donors ?? -1) - (a.samples ?? a.donors ?? -1) || a.name.localeCompare(b.name),
@@ -335,7 +340,7 @@ const MATCH_TEXT: Record<BbmriMatchKind, string> = {
   named: "Names it (name, ICD-10 category or diagnosis)",
   block: "ICD-10 block that contains the condition",
   broad: `Broad collection (more than ${BROAD_DIAGNOSES} diagnoses)`,
-  description: "Mentioned in its description only",
+  description: "Mentioned in its description, or its words apart among its diagnoses",
   any: "",
 };
 

@@ -1,3 +1,4 @@
+import { NamesLooked } from "@/components/sites/NamesLooked";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { EhdenBadge } from "./EhdenBadge";
@@ -183,6 +184,7 @@ function HdrResults({ q, sp, f, ehden }: { q: HdrQuery; sp: Params; f: Fetch; eh
         <div className="chart-head">
           <h2 id="hdr-sum-h">HDR UK Gateway datasets{q.condition ? ` for ${q.condition}` : ""}</h2>
 <DataNote f={f}>
+          <NamesLooked condition={q.condition} />
           <p>Datasets that name the condition come first, then those that mention it only in their description; then by population size.</p>
           {noCountry > 0 && (
             <p data-testid="hdr-no-country">
@@ -339,7 +341,7 @@ function HdrLimits() {
         costs, timelines or a custodian&apos;s willingness to take part; open the dataset on the Gateway for its access conditions.
       </li>
       <li>
-        A dataset &quot;names the condition&quot; when all words of the condition appear in its title, keywords or disease area; &quot;in description&quot; when
+        A dataset &quot;names the condition&quot; when one of the disease&apos;s names stands in its title, keywords or disease area; &quot;in description&quot; when
         they appear only in its description (read for matching, not shown). Broad datasets (hospital records, primary care, trusted research environments) may
         hold the condition without naming it.
       </li>

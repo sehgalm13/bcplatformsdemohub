@@ -1,10 +1,12 @@
+import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Info } from "@/components/sites/Info";
 import { NO_RESULT_TIPS, NoResults, SourceNote, RowInfo, RorLink } from "@/components/sites/SourceNote";
 import { BBMRI_SOURCE_LINE, searchBbmri } from "@/lib/bbmri";
 import { BROAD_DIAGNOSES, bbmriAges, bbmriBiobankUrl, bbmriCollectionUrl, bbmriMatchLabel, BbmriQueryError, parseBbmriQuery, type BbmriQuery, type BbmriRow } from "@/lib/bbmri-model";
-import { conditionIcd } from "@/lib/disease-names";
+import { collectionIcd } from "@/lib/disease-names";
+import { allNamesOf } from "@/lib/epi-fetch";
 import { EhdenBadge } from "./EhdenBadge";
 import { ehdenPartnersByRor } from "@/lib/ehden";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
@@ -173,7 +175,7 @@ function DataNote({ f, children, bare }: { f: Fetch; bare?: boolean; children?: 
 
 function BbmriResults({ q, sp, f, ehden }: { q: BbmriQuery; sp: Params; f: Fetch; ehden: Map<string, string[]> }) {
   const by = (k: BbmriRow["match"]) => f.rows.filter((r) => r.match === k).length;
-  const icd = q.condition ? conditionIcd(q.condition) : [];
+  const icd = q.condition ? collectionIcd(allNamesOf(q.condition)) : [];
   const biobanks = new Set(f.rows.map((r) => r.biobankId)).size;
   return (
     <>
@@ -181,6 +183,7 @@ function BbmriResults({ q, sp, f, ehden }: { q: BbmriQuery; sp: Params; f: Fetch
         <div className="chart-head">
           <h2 id="bbmri-sum-h">BBMRI-ERIC collections{q.condition ? ` for ${q.condition}` : ""}</h2>
 <DataNote f={f}>
+          <NamesLooked condition={q.condition} />
           <p>Collections that name the condition come first (those with it in their own name before those that list it among other diagnoses), then ICD-10 blocks, broad collections (more than {BROAD_DIAGNOSES} diagnoses) and description-only matches; then by number of samples.</p>
           {q.condition && (
             <p data-testid="bbmri-icd">

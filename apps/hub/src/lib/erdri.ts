@@ -1,6 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { loadSiteAliases } from "@demo-hub/content";
+import { withAllNames } from "./epi-fetch";
 import { db } from "./db";
 import { readJsonGz, writeJsonGz, RETRY_AFTER_FAILURE_MS } from "./snapshot-io";
 import { ernNetworkCodes } from "./ern";
@@ -183,7 +184,7 @@ export async function searchErdri(q: ErdriQuery): Promise<ErdriFetch> {
         ? `ERDRI could not be read (${mem.lastError}). It is tried again on the next search.`
         : "ERDRI is being read for the first time (one request per registry, about four minutes); search again shortly.",
     };
-  return { rows: erdriRows(s.registries, s.ror, q), ...erdriChoices(s.registries), read: s.registries.length, readAt: s.readAt, fixture };
+  return { rows: erdriRows(s.registries, s.ror, withAllNames(q)), ...erdriChoices(s.registries), read: s.registries.length, readAt: s.readAt, fixture };
 }
 
 /** Registries per ROR organisation of their holder, for registry mode's cross-reference (never starts a read). */

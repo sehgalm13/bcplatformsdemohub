@@ -13,7 +13,7 @@ import { sameKind } from "./ern-model";
 import { textWords } from "./hdruk-model";
 import { looksLikePerson } from "./hdhfr-model";
 import { emaCountry } from "./rwd-model";
-import { allWordsIn, naming } from "./disease-names";
+import { allWordsIn, naming, queryNames } from "./disease-names";
 import { acceptRorMatch, csvCell, normaliseName, type RorCandidate, type RorMatch } from "./site-intel-model";
 
 export interface ErdriOrpha {
@@ -168,6 +168,8 @@ export function acceptRorForErdri(r: Pick<ErdriRegistry, "institution" | "facili
 
 export interface ErdriQuery {
   condition: string;
+  /** All names of the disease (`withAllNames`). */
+  names?: string[];
   countries: string[];
   types: string[];
   /** Keep registries whose description only mentions the condition. */
@@ -213,14 +215,17 @@ const orphaCodeOf = (s: string) => s.match(/^(?:orpha(?:code)?[:\s]*)?(\d{2,7})$
  * (a national or all-rare-disease registry); "named" when it is in the registry's name, acronym or medical area;
  * "description" when only its description mentions it; "any" without a condition.
  */
-export function erdriMatch(r: ErdriRegistry, condition: string): ErdriMatch | null {
-  if (!condition) return "any";
-  const code = orphaCodeOf(condition.trim());
+export function erdriMatch(r: ErdriRegistry, condition: string | string[]): ErdriMatch | null {
+  const names = [condition].flat().filter(Boolean);
+  if (!names.length) return "any";
+  const code = orphaCodeOf(names[0].trim());
   const broad = r.orpha.length > BROAD_DISEASES;
   if (code) return r.orpha.some((o) => o.code === code) ? (broad ? "broad" : "orpha") : null;
-  if (r.orpha.some((o) => naming([condition], o.name) === "named")) return broad ? "broad" : "orpha";
-  if (naming([condition], `${r.name} ; ${r.acronym} ; ${r.area}`) === "named") return "named";
-  if (allWordsIn(condition, r.descWords)) return "description";
+  if (r.orpha.some((o) => naming(names, o.name) === "named")) return broad ? "broad" : "orpha";
+  const own = naming(names, `${r.name} ; ${r.acronym} ; ${r.area}`);
+  // Only the opposite, or another type of it, is another disease.
+  if (own !== "unnamed") return own === "named" ? "named" : null;
+  if (allWordsIn(names, r.descWords)) return "description";
   return null;
 }
 
@@ -244,9 +249,9 @@ export function erdriRows(regs: ErdriRegistry[], ror: Record<string, RorMatch | 
     if (q.ernOnly && !r.ern.length) continue;
     if (q.biobank && !r.biobanks) continue;
     if (q.minCases !== null && (r.cases ?? -1) < q.minCases) continue;
-    const match = erdriMatch(r, q.condition);
+    const match = erdriMatch(r, queryNames(q));
     if (!match || (match === "description" && !q.description) || (match === "broad" && !q.broad)) continue;
-    const orphaHits = q.condition ? r.orpha.filter((o) => (code ? o.code === code : naming([q.condition], o.name) === "named")) : [];
+    const orphaHits = q.condition ? r.orpha.filter((o) => (code ? o.code === code : naming(queryNames(q), o.name) === "named")) : [];
     rows.push({ ...r, match, orphaHits, holderRor: r.holderId ? (ror[r.holderId] ?? null) : null });
   }
   return rows.sort((a, b) => RANK[a.match] - RANK[b.match] || (b.cases ?? -1) - (a.cases ?? -1) || a.name.localeCompare(b.name));

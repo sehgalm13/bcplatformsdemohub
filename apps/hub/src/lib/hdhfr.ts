@@ -1,6 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { loadSiteAliases } from "@demo-hub/content";
+import { withAllNames } from "./epi-fetch";
 import { db } from "./db";
 import { readJsonGz, writeJsonGz, RETRY_AFTER_FAILURE_MS } from "./snapshot-io";
 import { rorCandidates, retryNoMatches, ROR_RULES } from "./ror";
@@ -177,7 +178,7 @@ export async function searchHdh(q: HdhQuery): Promise<HdhFetch> {
         ? `The French national catalogue could not be read (${mem.lastError}). It is tried again on the next search.`
         : "The French national catalogue is being read for the first time (one request per dataset, a minute or two); search again shortly.",
     };
-  return { rows: hdhRows(s.datasets, s.ror, q), read: s.datasets.length, readAt: s.readAt, fixture };
+  return { rows: hdhRows(s.datasets, s.ror, withAllNames(q)), read: s.datasets.length, readAt: s.readAt, fixture };
 }
 
 /** Datasets per ROR organisation of their holder, for registry mode's cross-reference (never starts a read). */

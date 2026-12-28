@@ -7,7 +7,7 @@
  * description, which are reduced to their distinct words (emails and web addresses removed) for condition matching and
  * never shown.
  */
-import { allWordsIn, naming } from "./disease-names";
+import { allWordsIn, naming, queryNames } from "./disease-names";
 import { ALL_COUNTRIES, csvCell, normaliseName, type RorCandidate, type RorMatch } from "./site-intel-model";
 import { acceptRorForInstitution } from "./rwd-model";
 
@@ -224,6 +224,8 @@ export function acceptRorForCustodian(inst: Pick<HdrInstitution, "name" | "count
 
 export interface HdrQuery {
   condition: string;
+  /** All names of the disease (`withAllNames`). */
+  names?: string[];
   countries: string[];
   types: string[];
   /** "omop": conforms to OMOP. */
@@ -273,8 +275,10 @@ export function hdrMatch(d: HdrDataset, q: HdrQuery): HdrMatchKind | null {
   if (q.access.length && !q.access.includes(d.access)) return null;
   if (q.minPopulation !== null && !(d.population !== null && d.population >= q.minPopulation)) return null;
   if (!q.condition) return "any";
-  if (naming([q.condition], [d.title, ...d.keywords, ...d.subTypes].join(" ; ")) === "named") return "named";
-  if (q.description && allWordsIn(q.condition, d.descWords)) return "description";
+  const own = naming(queryNames(q), [d.title, ...d.keywords, ...d.subTypes].join(" ; "));
+  // Only the opposite, or another type of it, is another disease.
+  if (own !== "unnamed") return own === "named" ? "named" : null;
+  if (q.description && allWordsIn(queryNames(q), d.descWords)) return "description";
   return null;
 }
 

@@ -1,3 +1,4 @@
+import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
 import { Info, InfoTip } from "@/components/sites/Info";
 import { REAL_DATA, RowInfo } from "@/components/sites/SourceNote";
@@ -188,6 +189,7 @@ async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilte
           <h2 id="ov-sum-h">All real-world data sources{q.condition ? ` for ${q.condition}` : ""}</h2>
           <Info title="About these results" testid="ov-about">
             <p>{REAL_DATA}</p>
+            <NamesLooked condition={q.condition} />
             <h3>What each source holds</h3>
             <ul>
               {OVERVIEW_SOURCES.map((x) => (

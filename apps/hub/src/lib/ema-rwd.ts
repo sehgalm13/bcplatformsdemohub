@@ -1,6 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { loadSiteAliases } from "@demo-hub/content";
+import { withAllNames } from "./epi-fetch";
 import { db } from "./db";
 import { readJsonGz, writeJsonGz } from "./snapshot-io";
 import { rorCandidates, retryNoMatches, ROR_RULES } from "./ror";
@@ -149,10 +150,10 @@ async function fixture(): Promise<{ sources: EmaSource[]; institutions: Record<s
 
 export async function searchRwd(q: RwdQuery): Promise<RwdFetch> {
   const fx = await fixture();
-  if (fx) return { rows: rwdRows(fx.sources, fx.institutions, q), types: rwdTypes(fx.sources), read: fx.sources.length, importedAt: fx.importedAt, fixture: true };
+  if (fx) return { rows: rwdRows(fx.sources, fx.institutions, withAllNames(q)), types: rwdTypes(fx.sources), read: fx.sources.length, importedAt: fx.importedAt, fixture: true };
   const s = await loadState();
   const sources = Object.values(s.sources);
-  return { rows: rwdRows(sources, s.institutions, q), types: rwdTypes(sources), read: sources.length, ...(s.importedAt ? { importedAt: s.importedAt } : {}), fixture: false };
+  return { rows: rwdRows(sources, s.institutions, withAllNames(q)), types: rwdTypes(sources), read: sources.length, ...(s.importedAt ? { importedAt: s.importedAt } : {}), fixture: false };
 }
 
 /** Data sources per ROR organisation of their holder, for registry mode's cross-reference. */

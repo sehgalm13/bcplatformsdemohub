@@ -1,6 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { loadSiteAliases } from "@demo-hub/content";
+import { withAllNames } from "./epi-fetch";
 import { db } from "./db";
 import { readJsonGz, writeJsonGz, RETRY_AFTER_FAILURE_MS } from "./snapshot-io";
 import { rorCandidates, retryNoMatches, ROR_RULES } from "./ror";
@@ -183,7 +184,7 @@ export async function searchBbmri(q: BbmriQuery): Promise<BbmriFetch> {
         ? `The BBMRI-ERIC Directory could not be read (${mem.lastError}). It is tried again on the next search.`
         : "The BBMRI-ERIC Directory is being read for the first time (about 6,000 collections, under a minute); search again shortly.",
     };
-  return { rows: bbmriRows(s.collections, s.ror, q), choices: bbmriChoices(s.collections), read: s.collections.length, biobanks: bbmriBiobanks(s.collections).length, readAt: s.readAt, fixture };
+  return { rows: bbmriRows(s.collections, s.ror, withAllNames(q)), choices: bbmriChoices(s.collections), read: s.collections.length, biobanks: bbmriBiobanks(s.collections).length, readAt: s.readAt, fixture };
 }
 
 /** Collections per ROR organisation of their biobank, for registry mode's cross-reference (never starts a read). */

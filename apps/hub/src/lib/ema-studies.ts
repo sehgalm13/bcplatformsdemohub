@@ -1,6 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { loadSiteAliases } from "@demo-hub/content";
+import { withAllNames } from "./epi-fetch";
 import { db } from "./db";
 import { readJsonGz, writeJsonGz } from "./snapshot-io";
 import { rorCandidates } from "./ror";
@@ -126,7 +127,7 @@ async function current(): Promise<{ s: StudyState; fixture: boolean }> {
 
 export async function searchEmaStudies(q: StudyQuery): Promise<StudyFetch> {
   const { s, fixture } = await current();
-  return { rows: studyRowsOf(s.studies, q), countries: studyCountries(s.studies), read: s.studies.length, ...(s.importedAt ? { importedAt: s.importedAt } : {}), fixture };
+  return { rows: studyRowsOf(s.studies, withAllNames(q)), countries: studyCountries(s.studies), read: s.studies.length, ...(s.importedAt ? { importedAt: s.importedAt } : {}), fixture };
 }
 
 /** Registry-mode cross-reference: studies conducted per ROR organisation. */

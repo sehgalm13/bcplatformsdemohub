@@ -16,7 +16,8 @@ import { BBMRI_SOURCE_LINE, searchBbmri } from "@/lib/bbmri";
 import { EMA_STUDIES_SOURCE_LINE, searchEmaStudies } from "@/lib/ema-studies";
 import { parseStudyQuery, studiesCsv, StudyQueryError } from "@/lib/ema-studies-model";
 import { bbmriCsv, BbmriQueryError, parseBbmriQuery } from "@/lib/bbmri-model";
-import { conditionIcd } from "@/lib/disease-names";
+import { collectionIcd } from "@/lib/disease-names";
+import { allNamesOf } from "@/lib/epi-fetch";
 import { hdhCsv, HdhQueryError, parseHdhQuery, frenchTerms } from "@/lib/hdhfr-model";
 import { ehdenCsv, EhdenQueryError, parseEhdenQuery } from "@/lib/ehden-model";
 import { ERN_SOURCE_LINE, searchErn } from "@/lib/ern";
@@ -166,13 +167,19 @@ export async function GET(req: Request) {
   }
 }
 
+/** The other names a search looked for, for its line in a CSV. */
+function alsoNamed(condition: string): string {
+  const names = allNamesOf(condition);
+  return names.length > 1 ? ` (looked for: ${names.join("; ")})` : "";
+}
+
 /** The real-world data sources of an RWD-mode search as CSV (HMA-EMA catalogue metadata). */
 async function rwdExport(sp: Record<string, string[]>): Promise<Response> {
   try {
     const q = parseRwdQuery(sp);
     const f = await searchRwd(q);
     const query = [
-      q.condition ? `condition "${q.condition}"` : "any condition",
+      q.condition ? `condition "${q.condition}"${alsoNamed(q.condition)}` : "any condition",
       `countries ${q.countries.length ? q.countries.join("; ") : "all"}`,
       q.types.length ? `types ${q.types.join("; ")}` : "",
       q.cdm === "omop" ? "mapped to OMOP" : q.cdm === "cdm" ? "mapped to a common data model" : "",
@@ -208,7 +215,7 @@ async function hdrExport(sp: Record<string, string[]>): Promise<Response> {
     const f = await searchHdr(q);
     if (!f.readAt) return new Response(f.loading ?? "The HDR UK Gateway has not been read yet", { status: 503 });
     const query = [
-      q.condition ? `condition "${q.condition}"` : "any condition",
+      q.condition ? `condition "${q.condition}"${alsoNamed(q.condition)}` : "any condition",
       q.condition ? (q.description ? "datasets that mention it only in their description included" : "named in title, keywords or disease area only") : "",
       `countries ${q.countries.length ? `${q.countries.join("; ")} (datasets that name only a region kept)` : "all"}`,
       q.types.length ? `types ${q.types.join("; ")}` : "",
@@ -330,9 +337,9 @@ async function hdhExport(sp: Record<string, string[]>): Promise<Response> {
     const q = parseHdhQuery(sp);
     const f = await searchHdh(q);
     if (!f.readAt) return new Response(f.loading ?? "The French national catalogue has not been read yet", { status: 503 });
-    const fr = q.condition ? frenchTerms(q.condition).map((t) => t.join(" ")) : [];
+    const fr = q.condition ? frenchTerms(allNamesOf(q.condition)).map((t) => t.join(" ")) : [];
     const query = [
-      q.condition ? `condition "${q.condition}"${fr.length ? ` (also in French: ${fr.join("; ")})` : " (no French spellings known)"}` : "any condition",
+      q.condition ? `condition "${q.condition}"${alsoNamed(q.condition)}${fr.length ? ` (also in French: ${fr.join("; ")})` : " (no French spellings known)"}` : "any condition",
       q.condition ? (q.description ? "datasets that mention it only in their description included" : "named in title, acronym or keywords only") : "",
       q.minIndividuals !== null ? `individuals at least ${q.minIndividuals}` : "",
       q.pds ? "made available via the Health Data Hub only" : "",
@@ -361,9 +368,9 @@ async function bbmriExport(sp: Record<string, string[]>): Promise<Response> {
     const q = parseBbmriQuery(sp);
     const f = await searchBbmri(q);
     if (!f.readAt) return new Response(f.loading ?? "The BBMRI-ERIC Directory has not been read yet", { status: 503 });
-    const icd = q.condition ? conditionIcd(q.condition) : [];
+    const icd = q.condition ? collectionIcd(allNamesOf(q.condition)) : [];
     const query = [
-      q.condition ? `condition "${q.condition}"${icd.length ? ` (also ICD-10 ${icd.join(", ")})` : ""}` : "any condition",
+      q.condition ? `condition "${q.condition}"${alsoNamed(q.condition)}${icd.length ? ` (also ICD-10 ${icd.join(", ")})` : ""}` : "any condition",
       q.condition ? (q.broad ? "broad collections and description-only matches included" : "broad collections and description-only matches left out") : "",
       `countries ${q.countries.length ? q.countries.join("; ") : "all"}`,
       q.materials.length ? `materials ${q.materials.join("; ")}` : "",
@@ -397,7 +404,7 @@ async function studiesExport(sp: Record<string, string[]>): Promise<Response> {
     const f = await searchEmaStudies(q);
     if (!f.importedAt) return new Response("No study export of the HMA-EMA catalogue has been uploaded yet", { status: 503 });
     const query = [
-      q.condition ? `condition "${q.condition}"` : "any condition",
+      q.condition ? `condition "${q.condition}"${alsoNamed(q.condition)}` : "any condition",
       q.condition ? (q.description ? "description-only matches included" : "description-only matches left out") : "",
       `countries ${q.countries.length ? q.countries.join("; ") : "all"}`,
       q.status !== "any" ? `status ${q.status}` : "",
@@ -459,7 +466,7 @@ async function erdriExport(sp: Record<string, string[]>): Promise<Response> {
     const f = await searchErdri(q);
     if (!f.readAt) return new Response(f.loading ?? "ERDRI has not been read yet", { status: 503 });
     const query = [
-      q.condition ? `condition: ${q.condition}` : "any condition",
+      q.condition ? `condition: ${q.condition}${alsoNamed(q.condition)}` : "any condition",
       q.countries.length ? `countries: ${q.countries.join(", ")}` : "all countries",
       q.types.length ? `types: ${q.types.join(", ")}` : "",
       q.description ? "" : "description matches left out",
@@ -491,9 +498,9 @@ async function hriExport(sp: Record<string, string[]>): Promise<Response> {
     const q = parseHriQuery(sp);
     const f = await searchHri(q);
     if (!f.readAt) return new Response(f.error ?? "The Health-RI catalogue has not been read yet", { status: 503 });
-    const nl = q.condition ? dutchTerms(q.condition) : [];
+    const nl = q.condition ? dutchTerms(allNamesOf(q.condition)) : [];
     const query = [
-      q.condition ? `condition: ${q.condition}` : "any condition",
+      q.condition ? `condition: ${q.condition}${alsoNamed(q.condition)}` : "any condition",
       nl.length ? `also in Dutch: ${nl.map((t) => t.join(" ")).join(", ")}` : "",
       q.description ? "" : "description matches left out",
       q.minIndividuals !== null ? `at least ${q.minIndividuals} individuals` : "",
@@ -524,7 +531,7 @@ async function overviewExport(sp: Record<string, string[]>): Promise<Response> {
     const o = await runOverview(q);
     o.institutions = filterInstitutions(o.institutions, filter, q);
     const slug = q.condition.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    return new Response("\ufeff" + overviewCsv(q, o.cards, o.institutions, { sourceLines: o.sourceLines }), {
+    return new Response("\ufeff" + overviewCsv({ ...q, names: allNamesOf(q.condition) }, o.cards, o.institutions, { sourceLines: o.sourceLines }), {
       headers: {
         "content-type": "text/csv; charset=utf-8",
         "content-disposition": `attachment; filename="rwd-overview-${slug || "all"}.csv"`,

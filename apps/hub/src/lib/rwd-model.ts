@@ -5,7 +5,7 @@
  * Read from the catalogue's own export (uploaded by an admin): `fromEmaExport` keeps only the fields
  * listed in `EXPORT_COLUMNS` and never reads the export's contact names and emails.
  */
-import { allWordsIn, naming } from "./disease-names";
+import { allWordsIn, naming, queryNames } from "./disease-names";
 import { ALL_COUNTRIES, csvCell, distinctiveTokens, normaliseName, rorOrganisation, sameCountry, type RorCandidate, type RorMatch, type SiteAliasDef } from "./site-intel-model";
 
 /** "17/10/2024" to "2024-10-17"; anything else as given. */
@@ -295,6 +295,8 @@ export function aliasRorForHolder(defs: SiteAliasDef[], holder: string, countrie
 export type CdmChoice = "any" | "omop" | "cdm";
 export interface RwdQuery {
   condition: string;
+  /** All names of the disease (`withAllNames`). */
+  names?: string[];
   countries: string[];
   types: string[];
   cdm: CdmChoice;
@@ -354,7 +356,7 @@ export function rwdMatch(s: EmaSource, q: RwdQuery): RwdMatchKind | null {
   if (q.minPopulation !== null && !(s.population !== null && s.population >= q.minPopulation)) return null;
   if (!q.outdated && s.outdated) return null;
   if (!q.condition) return s.diseaseFocus ? "disease" : q.general ? "general" : null;
-  const named = naming([q.condition], [...s.diseases, s.diseaseOther, s.name, s.acronym].join(" ; ")) === "named";
+  const named = naming(queryNames(q), [...s.diseases, s.diseaseOther, s.name, s.acronym].join(" ; ")) === "named";
   if (named) return "disease";
   if (s.diseaseFocus === true) return null;
   return q.general ? "general" : null;

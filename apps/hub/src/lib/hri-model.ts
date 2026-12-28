@@ -12,7 +12,7 @@ import { orgOnly } from "./ema-studies-model";
 import { acceptRorForPartner } from "./ehden-model";
 import { sameKind } from "./ern-model";
 import { textWords } from "./hdruk-model";
-import { allWordsIn, naming } from "./disease-names";
+import { allWordsIn, naming, queryNames } from "./disease-names";
 import { csvCell, normaliseName, type RorCandidate, type RorMatch } from "./site-intel-model";
 
 export const HRI_CATALOGUE = "https://catalogus.healthdata.nl/";
@@ -163,12 +163,14 @@ const DUTCH: [RegExp, string[][]][] = [
   [/\basthma\b/i, [["astma"]]],
   [/^cancer$/i, [["kanker"]]],
 ];
-export function dutchTerms(condition: string): string[][] {
-  return DUTCH.filter(([re]) => re.test(condition.trim())).flatMap(([, t]) => t);
+export function dutchTerms(condition: string | string[]): string[][] {
+  return DUTCH.filter(([re]) => [condition].flat().some((n) => re.test(n.trim()))).flatMap(([, t]) => t);
 }
 
 export interface HriQuery {
   condition: string;
+  /** All names of the disease (`withAllNames`). */
+  names?: string[];
   /** Keep datasets that mention the condition only in their description. */
   description: boolean;
   minIndividuals: number | null;
@@ -204,10 +206,13 @@ export function hriMatch(d: HriDataset, q: HriQuery): HriMatchKind | null {
   if (q.access.length && !q.access.includes(accessLabel(d))) return null;
   if (q.minIndividuals !== null && !(d.individuals !== null && d.individuals >= q.minIndividuals)) return null;
   if (!q.condition) return "any";
-  const nl = dutchTerms(q.condition);
+  const nl = dutchTerms(queryNames(q));
   const named = [d.title, ...d.keywords].join(" ; ");
-  if (naming([q.condition], named) === "named" || anyDutch(nl, named)) return "named";
-  if (q.description && (allWordsIn(q.condition, d.descWords) || anyDutch(nl, d.descWords))) return "description";
+  const own = naming(queryNames(q), named);
+  if (own === "named" || anyDutch(nl, named)) return "named";
+  // Only the opposite, or another type of it, is another disease.
+  if (own === "other") return null;
+  if (q.description && (allWordsIn(queryNames(q), d.descWords) || anyDutch(nl, d.descWords))) return "description";
   return null;
 }
 

@@ -1,3 +1,5 @@
+import { allNamesOf } from "@/lib/epi-fetch";
+import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Info } from "@/components/sites/Info";
@@ -129,20 +131,21 @@ function DataNote({ f, children, bare }: { f: Fetch; bare?: boolean; children?: 
 function HdhResults({ q, sp, f, ehden }: { q: HdhQuery; sp: Params; f: Fetch; ehden: Map<string, string[]> }) {
   const named = f.rows.filter((r) => r.match === "named").length;
   const desc = f.rows.filter((r) => r.match === "description").length;
-  const fr = q.condition ? frenchTerms(q.condition) : [];
+  const fr = q.condition ? frenchTerms(allNamesOf(q.condition)) : [];
   return (
     <>
       <section className="card" data-testid="hdh-summary" aria-labelledby="hdh-sum-h">
         <div className="chart-head">
           <h2 id="hdh-sum-h">French national catalogue datasets{q.condition ? ` for ${q.condition}` : ""}</h2>
 <DataNote f={f}>
+          <NamesLooked condition={q.condition} />
           <p>Named datasets first, then those that mention the condition only in their description; then by number of individuals.</p>
           {q.condition && (
             <p data-testid="hdh-french">
               {fr.length ? (
                 <>Also searched in French (accents and plurals ignored): {fr.map((t) => `"${t.join(" ")}"`).join(", ")}.</>
               ) : (
-                <>No French spellings are known to the tool for this condition: only the words as typed are searched, so French-only records may be missed.</>
+                <>No French spellings are known to the tool for this condition: only its English names are searched, so French-only records may be missed.</>
               )}
             </p>
           )}

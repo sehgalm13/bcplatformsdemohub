@@ -1,3 +1,5 @@
+import { allNamesOf } from "@/lib/epi-fetch";
+import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Info } from "@/components/sites/Info";
@@ -142,20 +144,21 @@ function DataNote({ f, children, bare }: { f: Fetch; bare?: boolean; children?: 
 function HriResults({ q, sp, f, ehden, ern }: { q: HriQuery; sp: Params; f: Fetch; ehden: Map<string, string[]>; ern: Map<string, ErnBadgeInfo> }) {
   const named = f.rows.filter((r) => r.match === "named").length;
   const desc = f.rows.filter((r) => r.match === "description").length;
-  const nl = q.condition ? dutchTerms(q.condition) : [];
+  const nl = q.condition ? dutchTerms(allNamesOf(q.condition)) : [];
   return (
     <>
       <section className="card" data-testid="hri-summary" aria-labelledby="hri-sum-h">
         <div className="chart-head">
           <h2 id="hri-sum-h">Health-RI catalogue datasets{q.condition ? ` for ${q.condition}` : ""}</h2>
 <DataNote f={f}>
+          <NamesLooked condition={q.condition} />
           <p>Named datasets first, then those that mention the condition only in their description; then by number of individuals.</p>
           {q.condition && (
             <p data-testid="hri-dutch">
               {nl.length ? (
                 <>Also searched in Dutch (accents and plurals ignored): {nl.map((t) => `"${t.join(" ")}"`).join(", ")}.</>
               ) : (
-                <>No Dutch spellings are known to the tool for this condition: only the words as typed are searched, so Dutch-only records may be missed.</>
+                <>No Dutch spellings are known to the tool for this condition: only its English names are searched, so Dutch-only records may be missed.</>
               )}
             </p>
           )}

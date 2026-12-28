@@ -69,6 +69,10 @@ test("matching: own name first, a listed diagnosis, blocks, broad collections an
   const rows = bbmriRows(cs, {}, parseBbmriQuery({ condition: "lung cancer" }));
   assert.deepEqual(rows.map((r) => [r.id, r.match]), [["b", "named"], ["a", "named"], ["c", "block"], ["d", "broad"], ["e", "description"]]);
   assert.equal(bbmriMatchLabel(rows[0]), "Names it");
+  const lung = compactBbmri(raw({ id: "p", name: "Pulmonary hypertension (fictional)", diagnosis_available: [], keywords: ["hypertension"] }))!;
+  const high = compactBbmri(raw({ id: "h", name: "Blood pressure cohort (fictional)", diagnosis_available: [{ code: "I10", label: "x" }], keywords: [] }))!;
+  const q = { ...parseBbmriQuery({ condition: "high blood pressure" }), names: ["hypertension", "high blood pressure"] };
+  assert.deepEqual(bbmriRows([lung, high], {}, q).map((r) => r.id), ["h"]);
   assert.equal(bbmriMatchLabel(rows[1]), "Lists it (1 of 2 diagnoses)");
   assert.equal(bbmriMatchLabel(rows[3]), `Broad (${BROAD_DIAGNOSES + 5} diagnoses)`);
   assert.deepEqual(bbmriRows(cs, {}, parseBbmriQuery({ condition: "lung cancer", broad: "0" })).map((r) => r.id), ["b", "a", "c"]);

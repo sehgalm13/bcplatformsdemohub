@@ -1,3 +1,4 @@
+import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Info } from "@/components/sites/Info";
@@ -173,6 +174,7 @@ function StudyResults({ q, sp, f, sources }: { q: StudyQuery; sp: Params; f: Fet
         <div className="chart-head">
           <h2 id="study-sum-h">Real-world studies{q.condition ? ` on ${q.condition}` : ""}</h2>
 <StudyNote f={f}>
+          <NamesLooked condition={q.condition} />
           <p>
             Studies that name the condition come first, then those that mention it only in their description; then the latest start first (a planned start where no
             actual start is given). As registered in the catalogue.
@@ -360,7 +362,7 @@ function StudyLimits() {
         department rather than the sites; centres are mostly counted, not named. It shows study experience, not patient numbers or willingness to take part.
       </li>
       <li>
-        A study &quot;names the condition&quot; when all words of the condition appear in its title, conditions or population; others mention it only in their
+        A study &quot;names the condition&quot; when one of the disease&apos;s names stands in its title, conditions or population; others have only its words apart, or mention it in their
         description (read for matching, not shown).
       </li>
       <li>

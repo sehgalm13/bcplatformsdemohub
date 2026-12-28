@@ -155,7 +155,7 @@ function wordsOf(text: string, bag = false): string[] {
       .replace(/\bthrombotic thrombocytopenic\b/g, "ttp")
       .replace(/\bhigh blood pressure (?:in|of) the (?:[a-z]+ ){0,9}?(portal|pulmonary|lung|liver)/g, "$1 non-hypertension")
       .replace(/\bhypertension,? \(?(pulmonary(?: arterial)?|portal|portopulmonary|intracranial|ocular)\b/g, "$1 non-hypertension")
-      .replace(/\b(pulmonary(?:,? (?:arterial|artery|venous))?|portal|portopulmonary|intracranial|ocular) hypertension\b/g, "$1 non-hypertension");
+      .replace(/\b(pulmonary?(?:,? (?:arterial|artery|venous))?|portal|portopulmonary|intracranial|ocular) hypertension\b/g, "$1 non-hypertension");
   t = t
     .replace(/\b(?:vs|v)\b\.?/g, "versus")
     .replace(/\btype(?=\d)/g, "type ")
@@ -185,8 +185,8 @@ function wanted(name: string): string[] {
   }
   return w;
 }
-function near(want: string[], have: string[]): boolean {
-  const span = want.length + SLACK;
+function near(want: string[], have: string[], slack = SLACK): boolean {
+  const span = want.length + slack;
   for (let i = 0; i < have.length; i++) {
     if (!want.some((w) => alike(w, have[i]))) continue;
     const end = have.indexOf(BREAK, i);
@@ -213,14 +213,21 @@ export type Naming =
   | "unnamed";
 
 /** The names' words, and a quick look that rules out most texts: the start of each name's longest word, or a short form. */
-const prepared = new Map<string, { all: string[][]; maybe: RegExp }>();
+const prepared = new Map<string, Prepared>();
+interface Prepared {
+  all: string[][];
+  /** The same for a bare list of words, where a disease is not told apart from its neighbours (`wordsOf`'s `bag`). */
+  loose: string[][];
+  maybe: RegExp;
+}
 function prepare(names: string[]) {
   const key = names.join("\u0001");
   let p = prepared.get(key);
   if (!p) {
     const all = [...new Set(names.flatMap(spellings))].map(wanted).filter((w) => w.length > 0);
     const starts = all.map((w) => [...w].map((x) => x.replace(/^~|^type(?=[a-e]$)/, "")).filter((x) => !CANCER_WORDS.has(x)).sort((a, b) => b.length - a.length)[0] ?? "").flatMap((x) => (MYELOID.has(x) ? ["myel"] : [x, ...BRITISH_PARTS.map(([us, uk]) => x.replace(us, uk))].map((y) => y.slice(0, 5))));
-    p = { all, maybe: new RegExp(starts.some((x) => !x) ? "" : [...new Set(starts), ...ACRONYMS.filter(([, full]) => starts.some((x) => full.toLowerCase().includes(x))).map(([re]) => re.source)].join("|"), "i") };
+    const loose = all.map((l) => l.flatMap((w) => (w === "ttp" ? ["thrombotic", "thrombocytopenic"] : w === "~hypertension" ? ["hypertension"] : [w])));
+    p = { all, loose, maybe: new RegExp(starts.some((x) => !x) ? "" : [...new Set(starts), ...ACRONYMS.filter(([, full]) => starts.some((x) => full.toLowerCase().includes(x))).map(([re]) => re.source)].join("|"), "i") };
     if (prepared.size > 200) prepared.clear();
     prepared.set(key, p);
   }
@@ -242,14 +249,27 @@ export function naming(names: string[], text: string): Naming {
   return all.some((words) => words.some((w) => denied(w) || plainOnly(w))) ? "other" : "unnamed";
 }
 
-/** Every word of `query` in any of its spellings (stop words aside) is somewhere in `text`, which may be a bare list of words. */
-export function allWordsIn(query: string, text: string): boolean {
+/** The names a search of a catalogue looks for: all of the disease's, set by the server (`withAllNames`), else the one typed. */
+export const queryNames = (q: { condition: string; names?: string[] }): string[] => (q.names?.length ? q.names : q.condition ? [q.condition] : []);
+
+/**
+ * Whether a text kept as its distinct words, in their order (`textWords`), names the disease: the words side by side, at most one
+ * other between them, because the commas and full stops that kept two diseases apart are gone.
+ */
+export function namedInWords(names: string[], words: string): boolean {
+  const { all, maybe } = prepare(names);
+  if (!maybe.test(words) && !/[\u00c0-\u024f]/.test(words)) return false;
+  const have = wordsOf(words);
+  return all.some((w) => near(w, have, 1));
+}
+
+/** Every word of one of the names in any of its spellings (stop words aside) is somewhere in `text`, which may be a bare list of words: a weak match, the words may belong to different things. */
+export function allWordsIn(query: string | string[], text: string): boolean {
+  const { loose, maybe } = prepare([query].flat());
+  if (!maybe.test(text) && !/[\u00c0-\u024f]/.test(text)) return false;
   const have = new Set(wordsOf(text, true));
   const cancer = [...CANCER_WORDS].some((w) => have.has(w));
-  return spellings(query).some((n) => {
-    const want = wanted(n).flatMap((w) => (w === "ttp" ? ["thrombotic", "thrombocytopenic"] : w === "~hypertension" ? ["hypertension"] : [w]));
-    return want.length > 0 && want.every((w) => have.has(w) || (CANCER_WORDS.has(w) && cancer));
-  });
+  return loose.some((want) => want.every((w) => have.has(w) || (CANCER_WORDS.has(w) && cancer)));
 }
 
 /**
@@ -288,6 +308,30 @@ const CONDITION_ICD: [RegExp, string[]][] = [
   // Motor neuron disease: ICD-10 has no narrower code for ALS.
   [/\bamyotrophic lateral sclerosis|^ALS$/i, ["G12.2"]],
 ];
+/** More of them for the biobanks' collections, which often name their diseases by code only. */
+const COLLECTION_ICD: [RegExp, string[]][] = [
+  [/\b(kidney|renal) (cancer|carcinoma)|\brenal cell carcinoma/i, ["C64"]],
+  [/\bliver cancer/i, ["C22"]],
+  [/\bhepatocellular carcinoma/i, ["C22.0"]],
+  [/\bo?esophageal (cancer|carcinoma)/i, ["C15"]],
+  [/^(essential |arterial )?hypertension$/i, ["I10"]],
+  [/\bischa?emic heart disease|\bcoronary (heart|artery) disease/i, ["I20", "I21", "I22", "I24", "I25"]],
+  [/\bmyocardial infarction/i, ["I21", "I22"]],
+  [/\batrial fibrillation/i, ["I48"]],
+  [/\bchronic obstructive pulmonary disease/i, ["J44"]],
+  [/^asthma$/i, ["J45"]],
+  [/\batopic dermatitis/i, ["L20"]],
+  [/^psoriasis$/i, ["L40"]],
+  [/\bsystemic lupus/i, ["M32"]],
+  [/\bchronic kidney disease/i, ["N18"]],
+  [/^tuberculosis$/i, ["A15", "A16", "A17", "A18", "A19"]],
+  [/^hiv( infection)?$/i, ["B20", "B21", "B22", "B23", "B24"]],
+  [/^hepatitis b$/i, ["B16", "B18.0", "B18.1"]],
+  [/^hepatitis c$/i, ["B17.1", "B18.2"]],
+  [/\bimmune thrombocytopenia/i, ["D69.3"]],
+  [/^epilepsy$/i, ["G40"]],
+];
+export const collectionIcd = (names: string[]): string[] => [...new Set([...conditionIcd(names), ...COLLECTION_ICD.filter(([re]) => names.some((n) => re.test(n.trim()))).flatMap(([, codes]) => codes)])];
 /** Whether a study's ICD-10 code is one of the categories or a part of it ("C81.1" for C81). A block such as "C81-C96" (all blood cancers) names none of them. */
 export const hasIcd = (codes: string[], categories: string[]) => codes.some((c) => categories.some((p) => c === p || (c.startsWith(p.includes(".") ? p : `${p}.`) && !c.includes("-"))));
 export function conditionIcd(condition: string | string[]): string[] {

@@ -1,3 +1,4 @@
+import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Info } from "@/components/sites/Info";
@@ -284,6 +285,7 @@ function RwdResults({ q, sp, f, ehden, usage }: { q: RwdQuery; sp: Params; f: Aw
         <div className="chart-head">
           <h2 id="rwd-sum-h">Real-world data sources{q.condition ? ` for ${q.condition}` : ""}</h2>
 <DataNote f={f} isAdmin={false}>
+          <NamesLooked condition={q.condition} />
           <p>Sources that name the condition come first, then by population size. &quot;≥&quot; marks a source that declared sizes by age group only (the largest group is shown, so the total is at least that). &quot;Outdated&quot; is EMA&apos;s flag for a record its holder has not reviewed in the last twelve months.</p>
 <h3>Read before using the list</h3>
 <div data-testid="si-limits">
@@ -454,7 +456,7 @@ function RwdLimits() {
         terms, costs, timelines or a holder&apos;s willingness to take part; open the source in the catalogue for its access conditions.
       </li>
       <li>
-        A source &quot;names the condition&quot; when all words of the condition appear in its disease details or name. Sources without a disease focus
+        A source &quot;names the condition&quot; when one of the disease&apos;s names stands in its disease details or name. Sources without a disease focus
         (EHR, claims, primary care) may hold any condition, but that is not checked: they are shown separately and can be left out.
       </li>
       <li>Only data sources registered in the HMA-EMA catalogue are listed; many hospital and national databases are not registered.</li>
