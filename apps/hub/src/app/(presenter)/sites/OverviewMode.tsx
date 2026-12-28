@@ -70,8 +70,8 @@ export async function OverviewMode({ sp, conditions }: { sp: Params; conditions:
 
   return (
     <>
-      <SearchBox open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [], [q?.weak ? "weaker matches counted" : "", q?.holdersOnly ? "data holders only" : ""])}>
-      <form className="si-form" method="get" action="/sites" data-testid="ov-form">
+      <SearchBox key={JSON.stringify(sp)} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [], [q?.weak ? "weaker matches counted" : "", q?.holdersOnly ? "data holders only" : ""])}>
+      <form className="si-form" method="get" action="/sites" data-testid="ov-form" data-follow="">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="all" />
         <input type="hidden" name="go" value="1" />

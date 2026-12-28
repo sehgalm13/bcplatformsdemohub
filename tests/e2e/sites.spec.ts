@@ -1664,8 +1664,17 @@ test("A running search shows its steps live: registries, papers and the data sou
   await signIn(page);
   await page.goto("/sites");
   await page.locator('input[name="condition"]').first().fill("fibromyalgia");
+  // The panel is there at the click, in the page that is open: before the server has answered anything, and without a page load.
+  let held = true;
+  await page.route("**/sites/progress?*", async (r) => {
+    if (held) await new Promise((ok) => setTimeout(ok, 700));
+    await r.continue();
+  });
+  await page.evaluate(() => void ((window as { samePage?: boolean }).samePage = true));
   // The offline data answers this condition slowly (`slowFor`).
   await page.getByTestId("si-submit").click({ noWaitAfter: true });
+  await expect(page.getByTestId("searching")).toContainText("Starting the search", { timeout: 500 });
+  held = false;
   const steps = page.getByTestId("search-progress");
   await expect(steps).toContainText("Searching for fibromyalgia");
   const step = (id: string) => steps.locator(`[data-step=${id}]`);
@@ -1680,6 +1689,18 @@ test("A running search shows its steps live: registries, papers and the data sou
   // Then the results take its place.
   await expect(page.getByTestId("si-studies")).toBeVisible();
   await expect(steps).toHaveCount(0);
+  expect(await page.evaluate(() => (window as { samePage?: boolean }).samePage)).toBe(true);
+  await expect(page).toHaveURL(/condition=fibromyalgia/);
+
+  // The same search again: the form folds and its button is ready.
+  await page.getByTestId("si-searchbox").locator("summary").first().click();
+  await page.getByTestId("si-submit").click();
+  await expect(page.getByTestId("searching")).toHaveCount(0);
+  await expect(page.getByTestId("si-searchbox")).not.toHaveAttribute("open", "");
+  await expect(page.getByTestId("si-submit")).toHaveAttribute("aria-busy", "false");
+  // A page opened by its address shows the steps on its waiting screen.
+  await page.goto("/sites?condition=fibromyalgia&countries=France", { waitUntil: "commit" });
+  await expect(page.getByTestId("si-loading").locator("[data-step=isrctn]")).toHaveAttribute("data-state", "running");
 
   await page.goto("/sites?mode=rwd&cat=all");
   await page.getByTestId("ov-condition").fill("fibromyalgia");

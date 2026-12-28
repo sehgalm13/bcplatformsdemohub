@@ -55,8 +55,8 @@ export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: st
 
   return (
     <>
-      <SearchBox open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [])}>
-      <form className="si-form" method="get" action="/sites" data-testid="erdri-form">
+      <SearchBox key={JSON.stringify(sp)} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [])}>
+      <form className="si-form" method="get" action="/sites" data-testid="erdri-form" data-follow="">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="erdri" />
         <input type="hidden" name="go" value="1" />

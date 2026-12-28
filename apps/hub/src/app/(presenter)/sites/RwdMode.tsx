@@ -127,8 +127,8 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
   return (
     <>
       <EmaViewTabs sp={sp} view="sources" />
-      <SearchBox open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [])}>
-      <form className="si-form" method="get" action="/sites" data-testid="rwd-form">
+      <SearchBox key={JSON.stringify(sp)} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [])}>
+      <form className="si-form" method="get" action="/sites" data-testid="rwd-form" data-follow="">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="go" value="1" />
         {q?.holder && <input type="hidden" name="holder" value={q.holder} />}

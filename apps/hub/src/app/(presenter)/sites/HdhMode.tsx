@@ -47,8 +47,8 @@ export async function HdhMode({ sp, conditions }: { sp: Params; conditions: stri
 
   return (
     <>
-      <SearchBox open={!searched || !!error} summary={searchSummary(q?.condition ?? "", ["France"])}>
-      <form className="si-form" method="get" action="/sites" data-testid="hdh-form">
+      <SearchBox key={JSON.stringify(sp)} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", ["France"])}>
+      <form className="si-form" method="get" action="/sites" data-testid="hdh-form" data-follow="">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="hdhfr" />
         <input type="hidden" name="go" value="1" />

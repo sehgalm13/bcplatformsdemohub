@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
  */
 export function SearchBox({ open, summary, children, testid }: { open: boolean; summary: ReactNode; children: ReactNode; testid?: string }) {
   return (
-    <details className="card si-searchbox" open={open} data-testid={testid ?? "si-searchbox"}>
+    <details className="card si-searchbox" open={open} data-shut={open ? undefined : ""} data-testid={testid ?? "si-searchbox"}>
       <summary>
         <span className="si-searchbox-what">{summary}</span>
         <span className="si-searchbox-edit">

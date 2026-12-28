@@ -58,8 +58,8 @@ export async function HdrukMode({ sp, conditions }: { sp: Params; conditions: st
 
   return (
     <>
-      <SearchBox open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [])}>
-      <form className="si-form" method="get" action="/sites" data-testid="hdr-form">
+      <SearchBox key={JSON.stringify(sp)} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [])}>
+      <form className="si-form" method="get" action="/sites" data-testid="hdr-form" data-follow="">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="hdruk" />
         <input type="hidden" name="go" value="1" />

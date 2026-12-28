@@ -200,7 +200,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
     </Info>
   );
   const form = (
-      <form className="si-form sx-form" method="get" action="/sites" data-testid="si-form" key={withParams(sp, {})}>
+      <form className="si-form sx-form" method="get" action="/sites" data-testid="si-form" data-follow="" key={withParams(sp, {})}>
         <div className="sx-form-first">
           <label className="sx-disease">
             Condition
@@ -426,8 +426,10 @@ async function Results({
   const where = placesOf(r, q);
   const topStudies = Math.max(1, ...r.sites.map((s) => s.studies.length));
 
+  const searchOnly = withParams(Object.fromEntries(Object.entries(sp).filter(([k]) => !TABLE_KEYS.includes(k))), { page: undefined, shortlistError: undefined });
   const search = (
     <SearchBox
+      key={searchOnly}
       open={false}
       summary={
         <>
@@ -789,7 +791,6 @@ async function Results({
   );
 
   // What identifies the search itself, whatever its table's filter, order, page or view: ticks and the map belong to it.
-  const searchOnly = withParams(Object.fromEntries(Object.entries(sp).filter(([k]) => !TABLE_KEYS.includes(k))), { page: undefined, shortlistError: undefined });
   const inMap = view === "map" ? sites.slice(0, MAP_TOP) : [];
   const onMap = new Set(inMap.map((s) => s.key));
 
