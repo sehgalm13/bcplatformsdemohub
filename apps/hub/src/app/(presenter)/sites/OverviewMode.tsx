@@ -1,3 +1,4 @@
+import { tracked } from "@/lib/progress";
 import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
 import { Info, InfoTip } from "@/components/sites/Info";
@@ -164,7 +165,7 @@ function Intro() {
 }
 
 async function Results({ q, filter, sp }: { q: OverviewQuery; filter: TableFilter; sp: Params }) {
-  const o = await runOverview(q);
+  const o = await tracked(sp, () => runOverview(q));
   // BC Platforms' partner lists (internal): the same marks as in the registry search.
   const partnerIdx = await loadPartnerIndex();
   const pmarks = new Map<string, PartnerMark[]>(

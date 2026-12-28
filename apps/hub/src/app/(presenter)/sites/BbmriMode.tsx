@@ -1,3 +1,4 @@
+import { trackedTab } from "@/lib/progress";
 import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -47,7 +48,7 @@ export async function BbmriMode({ sp, conditions }: { sp: Params; conditions: st
     else throw e;
   }
   const searched = !!q && sp.go === "1";
-  const f = await searchBbmri(q ?? parseBbmriQuery({}));
+  const f = await trackedTab(sp, searched, "BBMRI-ERIC Directory (biobanks)", allNamesOf(q?.condition ?? ""), () => searchBbmri(q ?? parseBbmriQuery({})));
   const chosen = new Set(q?.countries ?? []);
   const mats = new Set(q?.materials ?? []);
   const cats = new Set(q?.dataCategories ?? []);

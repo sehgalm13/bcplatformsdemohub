@@ -1,3 +1,5 @@
+import { trackedTab } from "@/lib/progress";
+import { allNamesOf } from "@/lib/epi-fetch";
 import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -44,7 +46,7 @@ export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: st
     else throw e;
   }
   const searched = !!q && sp.go === "1";
-  const f = await searchErdri(q ?? parseErdriQuery({}));
+  const f = await trackedTab(sp, searched, "ERDRI (rare disease registries)", allNamesOf(q?.condition ?? ""), () => searchErdri(q ?? parseErdriQuery({})));
   const chosen = new Set(q?.countries ?? []);
   const types = new Set(q?.types ?? []);
   // Every value the copy holds (and any chosen one it does not), ticked when searched.

@@ -1,3 +1,5 @@
+import { trackedTab } from "@/lib/progress";
+import { allNamesOf } from "@/lib/epi-fetch";
 import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -43,7 +45,7 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
     else throw e;
   }
   const searched = !!q && sp.go === "1";
-  const f = await searchEmaStudies(q ?? parseStudyQuery({}));
+  const f = await trackedTab(sp, searched, "HMA-EMA catalogue: studies", allNamesOf(q?.condition ?? ""), () => searchEmaStudies(q ?? parseStudyQuery({})));
   const chosen = new Set(q?.countries ?? []);
   // Every value the copy holds (and any chosen one it does not), ticked when searched.
   const countryChoices = choicesWith(f.countries, chosen);

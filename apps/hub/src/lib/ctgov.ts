@@ -1,5 +1,6 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
+import { nf, say } from "./progress";
 import { ctgovNames, ctgovOwnWords, ctgovParams, fromCtgov, namesOf, type CtStudy, type RegStudy, type SiteQuery } from "./site-intel-model";
 import { KEEP_WEIGHT, shared, trimCache } from "./shared";
 
@@ -151,6 +152,7 @@ export async function searchStudies(q: SiteQuery, opts: { refresh?: boolean } = 
       if (!named || ctgovNames(s, namesOf(q), named.has(s.protocolSection.identificationModule.nctId))) about.push(lean(fromCtgov(inCountries(s, q.countries))));
     }
     token = page.nextPageToken;
+    say("ctgov", `${nf(read)} of ${nf(Math.min(total, STUDY_CAP))} trials read`, read, Math.min(total, STUDY_CAP));
   } while (token && read < STUDY_CAP);
 
   const value: CtFetch = {

@@ -1,3 +1,4 @@
+import { trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
 import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
@@ -42,7 +43,7 @@ export async function HdhMode({ sp, conditions }: { sp: Params; conditions: stri
     else throw e;
   }
   const searched = !!q && sp.go === "1";
-  const f = await searchHdh(q ?? parseHdhQuery({}));
+  const f = await trackedTab(sp, searched, "French national catalogue (Health Data Hub)", allNamesOf(q?.condition ?? ""), () => searchHdh(q ?? parseHdhQuery({})));
 
   return (
     <>

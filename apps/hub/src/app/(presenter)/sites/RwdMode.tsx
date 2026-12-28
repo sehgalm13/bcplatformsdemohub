@@ -1,3 +1,5 @@
+import { trackedTab } from "@/lib/progress";
+import { allNamesOf } from "@/lib/epi-fetch";
 import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -116,7 +118,7 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
     else throw e;
   }
   const searched = !!q && sp.go === "1";
-  const f = await searchRwd(q ?? parseRwdQuery({}));
+  const f = await trackedTab(sp, searched, "HMA-EMA catalogue: data sources", allNamesOf(q?.condition ?? ""), () => searchRwd(q ?? parseRwdQuery({})));
   const chosen = new Set(q?.countries ?? []);
   const types = new Set(q?.types ?? []);
   // Every value the copy holds (and any chosen one it does not), ticked when searched.

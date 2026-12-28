@@ -1659,3 +1659,39 @@ test("Studies view: papers of each trial by what ties them to it", async ({ page
   expect(csv).not.toContain("99999999");
   expect(csv).toContain("97000005");
 });
+
+test("A running search shows its steps live: registries, papers and the data sources", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites");
+  await page.locator('input[name="condition"]').first().fill("fibromyalgia");
+  // The offline data answers this condition slowly (`slowFor`).
+  await page.getByTestId("si-submit").click({ noWaitAfter: true });
+  const steps = page.getByTestId("search-progress");
+  await expect(steps).toContainText("Searching for fibromyalgia");
+  const step = (id: string) => steps.locator(`[data-step=${id}]`);
+  await expect(step("isrctn")).toHaveAttribute("data-state", "running");
+  await expect(step("ctgov")).toHaveAttribute("data-state", "done");
+  await expect(step("ctgov")).toContainText(/\d+ studies/);
+  await expect(step("ror")).toHaveAttribute("data-state", "waiting");
+  await expect(page.getByTestId("search-progress-count")).toHaveText(/^[3-5] of 11 steps · \d+ s$/);
+  const bar = Number(await steps.getByRole("progressbar").getAttribute("aria-valuenow"));
+  expect(bar).toBeGreaterThan(20);
+  expect(bar).toBeLessThan(80);
+  // Then the results take its place.
+  await expect(page.getByTestId("si-studies")).toBeVisible();
+  await expect(steps).toHaveCount(0);
+
+  await page.goto("/sites?mode=rwd&cat=all");
+  await page.getByTestId("ov-condition").fill("fibromyalgia");
+  await page.getByRole("button", { name: "Search all sources" }).click({ noWaitAfter: true });
+  await expect(step("hdruk")).toHaveAttribute("data-state", "running");
+  await expect(step("bbmri")).toContainText(/\d+ name it/);
+  await expect(page.getByTestId("ov-headline")).toBeVisible();
+
+  // The papers are waited for in their own view.
+  await page.goto("/sites?condition=fibromyalgia&countries=Germany&view=publications", { waitUntil: "commit" });
+  await expect(page.getByTestId("pub-loading").locator("[data-step=mesh]")).toHaveAttribute("data-state", "done");
+  await expect(page.getByTestId("pub-loading")).toHaveCount(0);
+  // Only for signed-in presenters.
+  expect((await page.request.get("/sites/progress?condition=fibromyalgia", { headers: { cookie: "" } })).status()).toBe(401);
+});

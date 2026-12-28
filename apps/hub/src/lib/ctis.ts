@@ -1,6 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { shortestNames, spellings } from "./disease-names";
+import { nf, say } from "./progress";
 import { compactCtis, ctisNamed, ctisNames, ctisRowMatches, fromCtis, namesOf, type CtisSearchRow, type CtisTrial, type RegStudy, type SiteQuery } from "./site-intel-model";
 import { KEEP_WEIGHT, shared, trimCache } from "./shared";
 import { db } from "./db";
@@ -167,6 +168,7 @@ function finish(rows: CtisSearchRow[], q: SiteQuery, getTrial: (id: string) => P
     const missing: CtisSearchRow[] = [];
     const why = new Map<string, number>();
     let i = 0;
+    let seen = 0;
     await Promise.all(
       Array.from({ length: CONCURRENCY }, async () => {
         while (i < take.length) {
@@ -176,6 +178,7 @@ function finish(rows: CtisSearchRow[], q: SiteQuery, getTrial: (id: string) => P
             why.set(m, (why.get(m) ?? 0) + 1);
             return null;
           });
+          say("ctis", `trial records: ${nf(++seen)} of ${nf(take.length)}`, seen, take.length);
           if (!t) {
             missing.push(row);
             continue;
@@ -217,7 +220,9 @@ export async function searchCtis(q: SiteQuery, opts: { refresh?: boolean } = {})
       if (!r.pagination?.nextPage) break;
     }
   };
-  for (const name of new Set(shortestNames(namesOf(q)).flatMap(spellings).flatMap((n) => (n.includes("'") ? [n, n.replace(/'/g, "’")] : [n])))) {
+  const names = [...new Set(shortestNames(namesOf(q)).flatMap(spellings).flatMap((n) => (n.includes("'") ? [n, n.replace(/'/g, "’")] : [n])))];
+  for (const [k, name] of names.entries()) {
+    say("ctis", `looking for "${name}" (${k + 1} of ${names.length})`);
     await ask({ medicalCondition: name, containAll: q.terms || null }, () => true);
     // CTIS reads a comma as "and".
     await ask({ containAll: [name.replace(/,/g, " "), q.terms].filter(Boolean).join(", ") }, (r) => ctisNamed(r, namesOf(q)));

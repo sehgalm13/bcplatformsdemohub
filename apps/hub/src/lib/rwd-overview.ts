@@ -1,4 +1,7 @@
 import "server-only";
+import { allNamesOf } from "./epi-fetch";
+import { namesFound, nf, over, plan, say, testPause } from "./progress";
+import type { StageState } from "./progress-model";
 import { BBMRI_SOURCE_LINE, searchBbmri } from "./bbmri";
 import { CLAIMS_SOURCE_LINE, searchClaims } from "./claims";
 import { emaPopulation, KIND_LABEL, parseClaimsQuery } from "./claims-model";
@@ -143,24 +146,45 @@ async function run(id: OverviewSourceId, q: OverviewQuery): Promise<Run> {
   }
 }
 
+/** What a source's search found, in the words of its card. */
+function told(id: OverviewSourceId, q: OverviewQuery, r: Run): { state: StageState; note: string } {
+  if (r.status !== "ok") return { state: r.status === "out-of-scope" ? "skipped" : "failed", note: r.note ?? "not available" };
+  const c = sourceCard(sourceDef(id), q, r);
+  if (c.def.attribute) return { state: "done", note: `${nf(c.total)} in the chosen countries` };
+  return { state: "done", note: q.condition ? `${nf(c.strong)} name it${c.weak ? `, ${nf(c.weak)} weaker` : ""}` : `${nf(c.total)} records` };
+}
+
 export async function runOverview(q: OverviewQuery): Promise<Overview> {
+  plan([
+    ...(q.condition ? [{ id: "names", label: "Finding every name of the disease" }] : []),
+    ...OVERVIEW_SOURCES.map((s) => ({ id: s.id, label: s.label })),
+    { id: "institutions", label: "Combining the institutions across sources" },
+  ]);
+  over("names", namesFound(allNamesOf(q.condition)));
   const runs = await Promise.all(
     OVERVIEW_SOURCES.map(async (def): Promise<[OverviewSourceId, Run]> => {
-      if (!inScope(def, q)) return [def.id, { status: "out-of-scope", note: `Covers ${inText(def.country!)} only, which is not among the chosen countries.` }];
-      try {
-        return [def.id, await run(def.id, q)];
-      } catch (e) {
-        return [def.id, fail(e)];
+      if (!inScope(def, q)) {
+        over(def.id, `covers ${inText(def.country!)} only`, "skipped");
+        return [def.id, { status: "out-of-scope", note: `Covers ${inText(def.country!)} only, which is not among the chosen countries.` }];
       }
+      say(def.id, "comparing every record of the hub's copy");
+      if (def.id === "hdruk") await testPause(q.condition);
+      const r = await run(def.id, q).catch(fail);
+      const t = told(def.id, q, r);
+      over(def.id, t.note, t.state);
+      return [def.id, r];
     }),
   );
+  say("institutions", "matching the holders by their ROR identifier");
   const [ern, ehden] = await Promise.all([ernMembersByRor().catch(() => new Map()), ehdenPartnersByRor().catch(() => new Map())]);
   const cards = runs.map(([id, r]) => sourceCard(sourceDef(id), q, r));
   const links = runs.flatMap(([, r]) => r.links ?? []);
+  const institutions = overviewInstitutions(links, q, { ern, ehden });
+  over("institutions", `${nf(institutions.length)} institutions`);
   return {
     cards,
     records: runs.flatMap(([, r]) => r.records ?? []),
-    institutions: overviewInstitutions(links, q, { ern, ehden }),
+    institutions,
     sourceLines: runs.map(([, r]) => r.line).filter((l): l is string => !!l),
   };
 }

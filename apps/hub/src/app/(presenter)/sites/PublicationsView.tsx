@@ -1,3 +1,4 @@
+import { ProgressSlot } from "@/components/sites/ProgressSlot";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PartnerBadges } from "@/components/partners/PartnerBadges";
@@ -25,13 +26,15 @@ const PAPERS_TOP = 100;
 const TRIALS_SHOWN = 3;
 
 /** What a search's publications view shows while PubMed and OpenAlex answer: the registry results above it are there already. */
-export function PublicationsLoading() {
+export function PublicationsLoading({ query }: { query: string }) {
   return (
-    <section className="card si-loading" role="status" data-testid="pub-loading">
-      <strong>Reading the publications…</strong>
-      <span className="small muted">PubMed, PubMed Central and Europe PMC for the papers, OpenAlex for the organisations. A common condition can take a few minutes the first time.</span>
-      <div className="bar" style={{ width: "70%" }} />
-      <div className="bar" style={{ width: "90%" }} />
+    <section className="card si-loading" data-testid="pub-loading">
+      <ProgressSlot part="papers" query={query} title="Reading the publications">
+        <strong>Reading the publications…</strong>
+        <div className="bar" style={{ width: "70%" }} />
+        <div className="bar" style={{ width: "90%" }} />
+      </ProgressSlot>
+      <span className="small muted">A common condition can take a few minutes the first time; the other views are ready.</span>
     </section>
   );
 }

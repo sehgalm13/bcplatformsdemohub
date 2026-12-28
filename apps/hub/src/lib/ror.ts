@@ -1,5 +1,6 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
+import { nf, say } from "./progress";
 import { hospitalList } from "./hospital-index";
 import { cityPlace, confirmRorMatch, hospitalAsRor, matchedOrganisations, matchHospital, prepareCountry, trimIndex } from "./hospital-match-model";
 import { acceptRorMatch, countryCode, distanceKm, mergeByRor, normaliseName, rorOrganisation, rorShort, type RorCandidate, type RorMatch, SAME_PLACE_KM, type Site, type SiteResult } from "./site-intel-model";
@@ -155,8 +156,10 @@ export async function withRor(r: SiteResult, recentFrom: number): Promise<{ resu
       if (!cc) continue;
       for (const _ of prepareCountry(hospitals.index, cc)) await breathe();
     }
+    let seen = 0;
     for (const s of r.sites) {
       await breathe();
+      if (++seen % 250 === 0) say("ror", `comparing with ${nf(hospitals.hospitals)} hospitals: ${nf(seen)} of ${nf(r.sites.length)}`, seen, r.sites.length * 2);
       if (s.alias) continue;
       const h = matchHospital(s, hospitals.index);
       if (h) matches.set(s.key, hospitalAsRor(h));
@@ -200,6 +203,7 @@ export async function withRor(r: SiteResult, recentFrom: number): Promise<{ resu
       Array.from({ length: CONCURRENCY }, async () => {
         while (i < top.length) {
           const s = top[i++];
+          say("ror", `asking ROR about the others: ${nf(i)} of ${nf(top.length)}`, top.length + i, top.length * 2);
           const key = `${normaliseName(s.name)}|${normaliseName(s.city)}|${s.country}`;
           const hit = cache.get(key);
           if (hit && Date.now() - hit.at < TTL_MS) {

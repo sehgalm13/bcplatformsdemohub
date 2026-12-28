@@ -8,6 +8,7 @@ import { openalexGet } from "./openalex";
 import { addressNames, addressParts, countryName, databaseOf, inCityOf, INDEXED_READ, isUnitOnly, kindOf, meshFor, namesakeElsewhere, nameOptions, orgRows, PAPERS_READ, parsePapers, publicationsTerm, townsOf, type Database, type MeshRecord, type NameOption, type Org, type OrgRow, type Paper, type PaperOrgs } from "./publications-model";
 import { pubmedSearchUrl, titleNames } from "./pubmed-model";
 import { countryCode, type SiteQuery } from "./site-intel-model";
+import { nf, over, plan, say, sharedWork, step, testPause, type Track } from "./progress";
 import { shared } from "./shared";
 import { pause } from "./snapshot-io";
 
@@ -107,9 +108,11 @@ export async function papersById(ids: string[], names: string[] = []): Promise<P
     return ids.flatMap((id) => all.find((p) => p.id === id) ?? []);
   }
   const out: Paper[] = [];
-  for (let i = 0; i < ids.length; i += FETCH_BATCH)
+  for (let i = 0; i < ids.length; i += FETCH_BATCH) {
+    say("pubmed", `${nf(i)} of ${nf(ids.length)} papers read`, i, ids.length);
     // `view=papers` is ignored by PubMed: it keeps these answers apart from the published studies mode's in the cache.
     out.push(...(await inTurn(() => getJson<Paper[]>("pubmed", `${EUTILS}/efetch.fcgi?${ncbiQuery("pubmed")}&retmode=xml&view=papers${names.length ? `&about=${encodeURIComponent(names.join("|"))}` : ""}&id=${ids.slice(i, i + FETCH_BATCH).join(",")}`, "application/xml", async (res) => parsePapers(await res.text(), names), ids.length <= FETCH_BATCH))));
+  }
   const order = new Map(ids.map((id, k) => [id, k]));
   return out.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
 }
@@ -149,11 +152,13 @@ async function fromPmc(term: string, names: string[]): Promise<More> {
   const j = await inTurn(() => getJson<{ esearchresult?: { count?: string; idlist?: string[] } }>("pmc", `${EUTILS}/esearch.fcgi?${ncbiQuery("pmc")}&retmode=json&sort=relevance&retmax=${MORE_READ}&term=${encodeURIComponent(term)}`));
   const ids = numbers(j.esearchresult?.idlist);
   const papers: MorePaper[] = [];
-  for (let i = 0; i < ids.length; i += PMC_BATCH)
+  for (let i = 0; i < ids.length; i += PMC_BATCH) {
+    say("pmc", `${nf(i)} of ${nf(ids.length)} records read`, i, ids.length);
     papers.push(
       // `view` and `about` are ignored by PubMed Central: they keep these answers apart in the cache.
       ...(await inTurn(() => getJson<MorePaper[]>("pmc", `${EUTILS}/efetch.fcgi?${ncbiQuery("pmc")}&retmode=xml&view=heads&about=${encodeURIComponent(names.join("|"))}&id=${ids.slice(i, i + PMC_BATCH).join(",")}`, "application/xml", async (res) => parsePmcPapers(await res.text(), names)))),
     );
+  }
   return { papers, total: Number(j.esearchresult?.count ?? 0) || 0 };
 }
 
@@ -175,6 +180,7 @@ async function fromEpmc(query: string, names: string[]): Promise<More> {
     );
     papers.push(...page.papers);
     total = page.total;
+    say("epmc", `${nf(Math.min(read + EPMC_PAGE, total, MORE_READ))} of ${nf(Math.min(total, MORE_READ))} records read`, read + EPMC_PAGE, Math.min(total, MORE_READ));
     if (read + EPMC_PAGE >= total || !page.next || page.next === cursor) break;
     cursor = page.next;
   }
@@ -263,9 +269,10 @@ async function moreWorks(more: MorePaper[], codes: Set<string>, fx: Fixture | nu
 /** The authors' organisations per batch: OpenAlex's answers (about 20 KB a paper) are cut to them at once. */
 async function organisations(pmids: string[], read: Promise<Paper[]>, others: Promise<MorePaper[]>, countries: string[], complete: boolean, fx: Fixture | null): Promise<{ rows: OrgRow[]; withoutOrg: number; published: Set<string> }> {
   const codes = new Set(countries.map(countryCode));
+  let asked = 0;
   const parts = fx
     ? [toPaperOrgs((fx.works ?? []).filter((w) => pmids.some((p) => w.ids?.pmid?.endsWith(`/${p}`))), codes)]
-    : await inBatches(pmids, WORKS_BATCH, 3, async (b) => [toPaperOrgs((await openalexGet<{ results: Work[] }>(`/works?per_page=${WORKS_BATCH}&select=ids,authorships&filter=pmid:${b.join("|")}`, { patient: true })).results, codes)]);
+    : await inBatches(pmids, WORKS_BATCH, 3, async (b) => (say("orgs", `asking about the authors of ${nf((asked += b.length))} of ${nf(pmids.length)} papers`, asked, pmids.length * 1.5), [toPaperOrgs((await openalexGet<{ results: Work[] }>(`/works?per_page=${WORKS_BATCH}&select=ids,authorships&filter=pmid:${b.join("|")}`, { patient: true })).results, codes)]));
   const more = await others;
   const { parts: moreParts, published } = await moreWorks(more, codes, fx);
   parts.push(...moreParts);
@@ -311,6 +318,7 @@ async function organisations(pmids: string[], read: Promise<Paper[]>, others: Pr
       addressParts(address).some((name) => !isUnitOnly(name) && confirmRorMatch({ name, city: org.city, country: countryName(org.cc) }, { id: org.ror, name: org.name, city: org.city, score: 1, names: [org.name, ...org.names] })));
   // Every address is checked here in short turns, so the server keeps answering; the rows then only look the answers up.
   const yes = new Set<string>();
+  say("orgs", `checking that each author's address names one of ${nf(known.size)} organisations`, 5, 6);
   let turn = Date.now();
   for (const p of papers)
     for (const { id, addresses } of p.orgs) {
@@ -328,6 +336,11 @@ async function organisations(pmids: string[], read: Promise<Paper[]>, others: Pr
 // ---------- the whole ----------
 
 const kept = shared("publications.kept", () => new Map<string, { at: number; value: Promise<Publications> }>());
+/** The steps of each read, by the same key (also of the offline test data, which is not kept). */
+const tracks = shared("publications.tracks", () => new Map<string, Track>());
+const keyOf = (q: SiteQuery, ticked: string[] | null) => JSON.stringify([q.condition.toLowerCase(), q.terms, [...q.countries].sort(), ticked && [...ticked].sort()]);
+/** How far a search's papers are, for the screen that waits for them. */
+export const publicationsTrack = (q: SiteQuery, ticked: string[] | null) => tracks.get(keyOf(q, ticked));
 /** An answer that lacks one of the databases is asked again sooner. */
 const KEEP_PART_MS = 5 * 60 * 1000;
 /** A failure is kept for a minute, so that those waiting for the same read all hear of it instead of each starting it again. */
@@ -335,14 +348,17 @@ const KEEP_FAILED_MS = 60 * 1000;
 
 /** The publications for a registry search and the names ticked (none: the default ones). Asked again within 12 hours, the same answer. */
 export function runPublications(q: SiteQuery, ticked: string[] | null): Promise<Publications> {
-  const key = JSON.stringify([q.condition.toLowerCase(), q.terms, [...q.countries].sort(), ticked && [...ticked].sort()]);
+  const key = keyOf(q, ticked);
   const hit = kept.get(key);
   if (hit && Date.now() - hit.at < KEEP_MS)
     // The page and its lists are bundled apart: a failure passed from one to the other gets this bundle's error class.
     return hit.value.catch((e: unknown) => {
       throw e instanceof PublicationsError ? e : new PublicationsError(e instanceof Error ? e.message : String(e));
     });
-  const value = read(q, ticked);
+  const { value, track } = sharedWork(() => read(q, ticked));
+  tracks.delete(key);
+  tracks.set(key, track);
+  while (tracks.size > KEEP_MAX) tracks.delete(tracks.keys().next().value!);
   if (!process.env.CTGOV_FIXTURE) {
     kept.set(key, { at: Date.now(), value });
     const failed = () => void kept.set(key, { at: Date.now() - KEEP_MS + KEEP_FAILED_MS, value });
@@ -362,7 +378,14 @@ export function runPublications(q: SiteQuery, ticked: string[] | null): Promise<
 async function read(q: SiteQuery, ticked: string[] | null): Promise<Publications> {
   const fx = await fixture();
   const group = titleNames(q.condition, epiFile().title_names);
-  const mesh = await dictionary([...new Set([q.condition, ...group])], fx);
+  plan([
+    { id: "mesh", label: "Finding the disease's names in PubMed's dictionary" },
+    { id: "pubmed", label: "PubMed", weight: 4 },
+    { id: "pmc", label: "PubMed Central" },
+    { id: "epmc", label: "Europe PMC" },
+    { id: "orgs", label: "Finding the authors' hospitals (OpenAlex)", weight: 4 },
+  ]);
+  const mesh = await step("mesh", "asking the dictionary", () => dictionary([...new Set([q.condition, ...group])], fx), (m) => (m ? `filed under "${m.terms[0]}"` : "no entry of its own"));
   const options = nameOptions(q.condition, group, mesh);
   const names = ticked ?? options.filter((o) => o.byDefault).map((o) => o.name);
   // A ticked name that is not on offer (an edited address) is searched and shown like the others.
@@ -387,9 +410,12 @@ async function read(q: SiteQuery, ticked: string[] | null): Promise<Publications
   const none = q.condition.toLowerCase();
   const pmc = pmcTerm(base);
   const epmc = epmcQuery(base);
+  /** A database that fails costs its own papers only, and says so. */
+  const told = (id: string, ask: Promise<More>) => step(id, "asking for papers PubMed does not have", () => orFailed(ask), (m) => (m.failed ? { state: "failed", note: m.failed } : `${nf(m.papers.length)} more papers`));
+  if (!fx) say("pubmed", "asking for study papers that name the disease");
   const asked = {
-    pmc: orFailed(fx ? (fx.failPmc?.includes(none) ? Promise.reject(new Error("PubMed Central answered 503")) : Promise.resolve(((l) => ({ papers: l, total: l.length }))(parsePmcPapers(fx.searches?.[none]?.pmcXml ?? "", names)))) : fromPmc(pmc, names)),
-    epmc: orFailed(fx ? (fx.failEpmc?.includes(none) ? Promise.reject(new Error("Europe PMC answered 503")) : Promise.resolve(((l) => ({ papers: l, total: l.length }))(parseEpmcPapers(fx.searches?.[none]?.epmc ?? [], names)))) : fromEpmc(epmc, names)),
+    pmc: told("pmc", fx ? (fx.failPmc?.includes(none) ? Promise.reject(new Error("PubMed Central answered 503")) : Promise.resolve(((l) => ({ papers: l, total: l.length }))(parsePmcPapers(fx.searches?.[none]?.pmcXml ?? "", names)))) : fromPmc(pmc, names)),
+    epmc: told("epmc", fx ? (fx.failEpmc?.includes(none) ? Promise.reject(new Error("Europe PMC answered 503")) : Promise.resolve(((l) => ({ papers: l, total: l.length }))(parseEpmcPapers(fx.searches?.[none]?.epmc ?? [], names)))) : fromEpmc(epmc, names)),
   };
   let more: MorePaper[] = [];
   let rows: OrgRow[] = [];
@@ -397,6 +423,7 @@ async function read(q: SiteQuery, ticked: string[] | null): Promise<Publications
   let orgsFailed: string | undefined;
   /** The organisations, asked while PubMed is still being read: a failure only costs the hospitals. */
   const askOrgs = async (ids: string[], read: Promise<Paper[]>) => {
+    say("orgs", "asking who wrote them");
     const others = Promise.all([read, asked.pmc, asked.epmc]).then(([l, a, b]) => newPapers(l, [...a.papers, ...b.papers]));
     others.catch(() => {});
     try {
@@ -404,11 +431,15 @@ async function read(q: SiteQuery, ticked: string[] | null): Promise<Publications
       const found = await organisations(ids, read, others, q.countries, total <= PAPERS_READ, fx);
       ({ rows, withoutOrg } = found);
       more = (await others).filter((p) => !found.published.has(p.id));
+      over("orgs", `${nf(rows.length)} organisations`);
     } catch (e) {
       orgsFailed = e instanceof Error ? e.message : String(e);
+      over("orgs", orgsFailed, "failed");
       more = await others;
     }
   };
+  if (fx) await testPause(q.condition);
+  if (fx) over("pubmed", `${nf(papers.length)} study papers`);
   if (fx) await askOrgs(papers.map((p) => p.id), Promise.resolve(papers));
   else
     try {
@@ -423,6 +454,7 @@ async function read(q: SiteQuery, ticked: string[] | null): Promise<Publications
       // A failure of PubMed is reported once, by the lines below.
       orgs.catch(() => {});
       papers = await read;
+      over("pubmed", `${nf(papers.length)} study papers${total > PAPERS_READ ? ` of ${nf(total)}` : ""}`);
       const got = await all;
       const readable = found.ids.filter((id) => got.has(id)).length;
       complete = total <= PAPERS_READ && readable >= total * 0.98;
@@ -432,6 +464,7 @@ async function read(q: SiteQuery, ticked: string[] | null): Promise<Publications
       indexed = { ...indexed, papers: pick(got, later.ids), total: later.total };
       await orgs;
     } catch (e) {
+      over("pubmed", e instanceof Error ? e.message : String(e), "failed");
       throw new PublicationsError(e instanceof Error ? e.message : String(e));
     }
   const [a, b] = await Promise.all([asked.pmc, asked.epmc]);

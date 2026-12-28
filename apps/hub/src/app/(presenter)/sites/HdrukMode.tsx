@@ -1,3 +1,5 @@
+import { trackedTab } from "@/lib/progress";
+import { allNamesOf } from "@/lib/epi-fetch";
 import { NamesLooked } from "@/components/sites/NamesLooked";
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -45,7 +47,7 @@ export async function HdrukMode({ sp, conditions }: { sp: Params; conditions: st
     else throw e;
   }
   const searched = !!q && sp.go === "1";
-  const f = await searchHdr(q ?? parseHdrQuery({}));
+  const f = await trackedTab(sp, searched, "HDR UK Innovation Gateway", allNamesOf(q?.condition ?? ""), () => searchHdr(q ?? parseHdrQuery({})));
   const chosen = new Set(q?.countries ?? []);
   const types = new Set(q?.types ?? []);
   const access = new Set(q?.access ?? []);

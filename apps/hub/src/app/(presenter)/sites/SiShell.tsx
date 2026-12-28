@@ -54,7 +54,8 @@ type Mode = "registries" | "rwd" | "epi" | "studies";
  * The four modes, fully isolated (the user's decision, December 2026): each opens its own empty search; nothing is carried
  * over. Shortlists stand beside them.
  */
-export function ModeTabs({ mode }: { mode: Mode | null }) {
+/** `mode`: the page's own; null for the shortlists, left out while it is not known yet (the waiting screen). */
+export function ModeTabs({ mode }: { mode?: Mode | null }) {
   const tabs: { mode: Mode; href: string; icon: IconName; label: string }[] = [
     { mode: "registries", href: "/sites", icon: "sites", label: "Studies and sites" },
     { mode: "rwd", href: "/sites?mode=rwd&cat=all", icon: "data", label: "Real-world data sources" },

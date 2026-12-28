@@ -1,3 +1,4 @@
+import { trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
 import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
@@ -48,7 +49,7 @@ export async function HriMode({ sp, conditions }: { sp: Params; conditions: stri
     else throw e;
   }
   const searched = !!q && sp.go === "1";
-  const f = await searchHri(q ?? parseHriQuery({}));
+  const f = await trackedTab(sp, searched, "Health-RI catalogue (Netherlands)", allNamesOf(q?.condition ?? ""), () => searchHri(q ?? parseHriQuery({})));
   const access = new Set(q?.access ?? []);
   // Every value the copy holds (and any chosen one it does not), ticked when searched.
   const accessChoices = choicesWith(f.access, access);

@@ -1,3 +1,4 @@
+import { plan, step, tracked } from "@/lib/progress";
 import Link from "next/link";
 import { Fragment, Suspense, ViewTransition, type ReactNode } from "react";
 import { STUDY_CAP } from "@/lib/ctgov";
@@ -152,17 +153,25 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   let papers: PapersInfo | null = null;
   let topic: { def: TopicDef; before: number } | null = null;
   let names: string[] = [];
+  let partnerIdx: PartnerIndex | null = null;
   const topicGroups = siteTopicGroups();
   try {
     q = parseSiteQuery(sp);
     if (q) {
-      ({ fetched, result, ror, papers, topic, names } = await runSiteSearch(q, { refresh: sp.refresh === "1" }));
+      const query = q;
+      // The waiting screen follows the search step by step (`/sites/progress`).
+      ({ fetched, result, ror, papers, topic, names } = await tracked(sp, async () => {
+        const search = runSiteSearch(query, { refresh: sp.refresh === "1" });
+        plan([{ id: "partners", label: "Marking our partners and preparing the page" }]);
+        const found = await search;
+        partnerIdx = await step("partners", "comparing with our partner lists", () => loadPartnerIndex(), (p) => (p ? "ready" : "no partner lists uploaded"));
+        return found;
+      }));
     }
   } catch (e) {
     if (e instanceof SiteQueryError) error = e.message;
     else throw e;
   }
-  const partnerIdx = result ? await loadPartnerIndex() : null;
   const shortlists = q ? await db.siteShortlist.findMany({ orderBy: { updatedAt: "desc" }, select: { id: true, name: true }, take: 50 }) : [];
   const onShortlists = new Map<string, { id: string; name: string }[]>();
   if (result) {
@@ -1088,7 +1097,7 @@ async function Results({
       )}
       {view === "studies" && <StudyTable rows={studyList} />}
       {view === "publications" && (
-        <Suspense key={query} fallback={<PublicationsLoading />}>
+        <Suspense key={query} fallback={<PublicationsLoading query={query} />}>
           <PublicationsView q={q} sp={sp} studies={fetched.studies} sites={r.sites} partnerIdx={partnerIdx} query={query} />
         </Suspense>
       )}
