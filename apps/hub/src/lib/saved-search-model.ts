@@ -303,7 +303,7 @@ export interface StoredSearchSummary extends SearchSummary {
 export const SUMMARY_HEADINGS = ["Leading institutions", "BC Platforms partners", "Studies", "Study papers", "Sponsors", "Data sources", "Statistics", "What to be careful about"] as const;
 
 /** Rows of a table Claude reads: enough for a summary, never the whole list. */
-const ROWS_FOR_CLAUDE: Record<string, number> = { hospitals: 40, institutions: 40 };
+const ROWS_FOR_CLAUDE: Record<string, number> = { hospitals: 60, institutions: 60, studies: 60 };
 /**
  * What Claude reads. The customer's name is never sent: it is not in the snapshot, and where the comment has it, it is replaced.
  */
@@ -315,7 +315,10 @@ export function forClaude(s: SearchSnapshot, comment: string, customer: string):
     settings: s.settings,
     figures: s.figures,
     gaps: s.gaps,
-    tables: s.tables.map((t) => ({ title: t.title, total: t.total, order: t.order, columns: t.columns.map((c) => c.label), rows: t.rows.slice(0, ROWS_FOR_CLAUDE[t.id] ?? 25).map((r) => r.map(cellText)) })),
+    tables: s.tables.map((t) => {
+      const rows = t.rows.slice(0, ROWS_FOR_CLAUDE[t.id] ?? 30).map((r) => r.map(cellText));
+      return { title: t.title, total: t.total, shown: rows.length, order: t.order, columns: t.columns.map((c) => c.label), rows };
+    }),
     comment: hide ? comment.replace(new RegExp(hide, "gi"), "the customer") : comment,
   });
 }
