@@ -6,15 +6,17 @@
  * leaves PubMed out. CTIS, DRKS and ISRCTN are checked in accuracy-registries.ts.
  */
 import { parsePapers, publicationsTerm, withTrialSites, type Paper } from "../src/lib/publications-model";
-import { spellings } from "../src/lib/disease-names";
+import { diseaseNames, isShortForm, spellings } from "../src/lib/disease-names";
+import { epiFile } from "../src/lib/epi-fetch";
 import { runPublications } from "../src/lib/publications";
 import { runSiteStudies } from "../src/lib/site-intel";
-import { ALL_COUNTRIES, countryCode, parseSiteQuery, studyPeople } from "../src/lib/site-intel-model";
+import { ALL_COUNTRIES, countryCode, parseSiteQuery, withNames, studyPeople } from "../src/lib/site-intel-model";
 import { ncbiQuery, inTurn, EUTILS } from "../src/lib/ncbi";
 import { checkCtis, checkDrks, checkIsrctn, readDrks, type Report } from "./accuracy-registries";
 
 const PANEL: [string, string[]][] = [
   ["fetal and neonatal alloimmune thrombocytopenia", ALL_COUNTRIES.slice(0, -3)], // many countries: PubMed refused the long address
+  ["FNAIT", ["Netherlands", "Norway", "United States"]], // three trials of its full name were missed
   ["multiple myeloma", ["Sweden", "United Kingdom"]], // two trials with one EU CT number were one row
   ["Hodgkin's lymphoma", ["Germany", "France"]], // "Hodgkin lymphoma" was not searched
   ["melanoma", ["Switzerland", "Poland"]], // a non-melanoma skin cancer trial was listed
@@ -93,8 +95,11 @@ const registriesOnly = process.argv.includes("--registries");
 
 async function check(condition: string, countries: string[]) {
   const label = `${condition} (${countries.length > 4 ? `${countries.length} countries` : countries.join(", ")})`;
-  const q = parseSiteQuery({ condition: [condition], countries } as never)!;
-  const [truth, hub, papers] = await Promise.all([Promise.all(spellings(condition).map((n) => clinicalTrials(n, countries))).then((l) => new Map(l.flatMap((m) => [...m]))), runSiteStudies(q), registriesOnly ? null : runPublications(q, null)]);
+  // With all names of the disease, as the hub asks the registries.
+  const q = withNames(parseSiteQuery({ condition: [condition], countries } as never)!, epiFile().title_names);
+  // All names of the disease (the team's list), as the hub asks for them.
+  const called = diseaseNames(condition, epiFile().title_names);
+  const [truth, hub, papers] = await Promise.all([Promise.all([...new Set(called.flatMap(spellings))].map((n) => clinicalTrials(n, countries))).then((l) => new Map(l.flatMap((m) => [...m]))), runSiteStudies(q), registriesOnly ? null : runPublications(q, null)]);
   const studies = hub.fetched.studies;
   const failed = hub.fetched.notes.filter((n) => n.registry === "ctgov");
   expect(`${label}: ClinicalTrials.gov could not be read`, failed, (n: (typeof failed)[0]) => n.message);
@@ -102,7 +107,7 @@ async function check(condition: string, countries: string[]) {
   // 1. Every trial of the registry is one study of the hub, of the right type, and nothing else is.
   const mine = new Map(studies.filter((s) => s.nctId && s.registries.includes("ctgov")).map((s) => [s.nctId!, s]));
   // Read here in the simplest way: the name as it stands in the title, conditions or keywords, "non-" in front of it aside.
-  const names = spellings(condition).map((n) => even(n));
+  const names = called.filter((n) => !isShortForm(n)).flatMap(spellings).map((n) => even(n));
   const says = (t: string) => names.some((n) => ` ${t} `.includes(` ${n} `));
   // Only the opposite: the name's first word never stands without "non-" ("Non-Hodgkin's Lymphoma", but not "Hodgkin's Disease").
   const denies = (t: string) => names.some((n) => t.includes(`non-${n.split(" ")[0]}`) && !` ${t} `.includes(` ${n.split(" ")[0]}`));
@@ -124,9 +129,9 @@ async function check(condition: string, countries: string[]) {
   }).map(([n]) => n));
   expect(`${label}: a study listed twice`, studies.map((s) => s.key).filter((k, i, all) => all.indexOf(k) !== i));
 
-  // The answer does not depend on the spelling typed.
-  const other = spellings(condition).find((n) => n !== condition);
-  if (other) {
+  // The answer does not depend on the spelling typed, or on which of the disease's names.
+  for (const other of new Set([spellings(condition).find((n) => n !== condition), ...called])) {
+    if (!other || other === condition || other.length < 3) continue;
     const again = (await runSiteStudies(parseSiteQuery({ condition: [other], countries } as never)!)).fetched.studies.map((x) => x.key);
     const first = new Set(studies.map((x) => x.key));
     expect(`${label}: "${other}" gives other studies`, [...again.filter((k) => !first.has(k)), ...[...first].filter((k) => !again.includes(k))]);
@@ -244,7 +249,7 @@ async function main() {
     const report: Report = { expect: expect as Report["expect"], note: (l) => void quiet.push(l), draw, even };
     let n = 0;
     for (const c of [...new Set([...PANEL.map(([c]) => c), ...POOL, "breast cancer", "lung cancer", "colorectal cancer", "prostate cancer", "stroke", "Alzheimer's disease", "type 1 diabetes", "haemophilia B", "non-Hodgkin lymphoma"])]) {
-      const q = parseSiteQuery({ condition: [c], countries: ["Germany"], registries: ["drks"] } as never)!;
+      const q = withNames(parseSiteQuery({ condition: [c], countries: ["Germany"] } as never)!, epiFile().title_names);
       const { studies } = (await runSiteStudies(q)).fetched;
       if (await checkDrks(`${c} (Germany)`, q, studies, report)) n++;
     }

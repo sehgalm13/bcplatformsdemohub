@@ -118,7 +118,7 @@ async function institutionIds(rors: string[]): Promise<Map<string, string | null
 type Group = { key: string; count: number };
 
 /** Paper counts per OpenAlex institution id (with sub-units); null where not counted. */
-async function countByInstitution(ids: string[], condition: string, from: number, to: number): Promise<Map<string, number | null>> {
+async function countByInstitution(ids: string[], condition: string[], from: number, to: number): Promise<Map<string, number | null>> {
   const cacheKey = JSON.stringify([condition, from, to, [...ids].sort()]);
   const hit = countCache.get(cacheKey);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.counts;
@@ -156,7 +156,7 @@ async function countByInstitution(ids: string[], condition: string, from: number
 }
 
 /** Adds `papers` (and `openalexId`) to the rows matched to ROR. */
-export async function withPapers(r: SiteResult, condition: string, from: number, to: number): Promise<{ result: SiteResult; papers: PapersInfo }> {
+export async function withPapers(r: SiteResult, condition: string[], from: number, to: number): Promise<{ result: SiteResult; papers: PapersInfo }> {
   const rows = r.sites
     .filter((s) => s.ror)
     .sort((a, b) => b.studies.length - a.studies.length || a.key.localeCompare(b.key))

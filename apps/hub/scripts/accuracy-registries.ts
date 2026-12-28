@@ -10,7 +10,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { spellings } from "../src/lib/disease-names";
+import { diseaseNames, isShortForm, spellings } from "../src/lib/disease-names";
+import { epiFile } from "../src/lib/epi-fetch";
+
+/** The disease's full names in all spellings, as the hub asks for them. */
+const fullNames = (condition: string) => [...new Set(diseaseNames(condition, epiFile().title_names).filter((n) => !isShortForm(n)).flatMap(spellings))];
 import { searchCtis } from "../src/lib/ctis";
 import { searchDrks } from "../src/lib/drks";
 import { searchIsrctn } from "../src/lib/isrctn";
@@ -27,7 +31,7 @@ const SHORT: [RegExp, RegExp][] = [[/^small[- ]cell/i, / sclc /], [/^non[- ]smal
 const denied = (t: string) => t.replace(/\bnon (?=\w)/g, "non-");
 /** The name as it stands in a text, and the text naming only its opposite. */
 function reader(condition: string, even: Report["even"]) {
-  const names = spellings(condition).map((n) => even(n));
+  const names = fullNames(condition).map((n) => even(n));
   // "(non-) small cell" names both.
   const text = (parts: (string | null | undefined)[]) => ` ${parts.map((x) => denied(even((x ?? "").replace(/\(non-?\)/gi, " ")))).join(" | ")} `;
   const short = SHORT.filter(([d]) => d.test(condition)).map(([, re]) => re);
@@ -99,7 +103,7 @@ export async function checkCtis(label: string, q: SiteQuery, merged: RegStudy[],
   if (hub instanceof Error) return r.note(`  ${label}: CTIS NOT CHECKED: ${hub.message}`);
   // The disease in the condition field, and anywhere in the record.
   const rows = new Map<string, Row>();
-  for (const n of new Set(spellings(q.condition).flatMap((x) => [x, x.replace(/'/g, "’")])))
+  for (const n of new Set(fullNames(q.condition).flatMap((x) => [x, x.replace(/'/g, "’")])))
     for (const field of ["medicalCondition", "containAll"]) {
       const got = await ctisRows({ [field]: n });
       if (!got) return r.note(`  ${label}: CTIS NOT CHECKED: it did not answer the check`);
@@ -202,7 +206,7 @@ export async function checkDrks(label: string, q: SiteQuery, merged: RegStudy[],
   if (all instanceof Error) return r.note(`  ${label}: DRKS NOT CHECKED: ${all.message}`);
   const codes = new Set(q.countries.map(countryCode));
   // Every word of the name somewhere in the text ("carcinoma of the breast").
-  const parts = spellings(q.condition).map((n) => r.even(n).split(" ").filter((w) => w.length > 3 && !/^(cancer|carcinoma|disease|syndrome)$/.test(w)).map((w) => w.slice(0, 5)));
+  const parts = fullNames(q.condition).map((n) => r.even(n).split(" ").filter((w) => w.length > 3 && !/^(cancer|carcinoma|disease|syndrome)$/.test(w)).map((w) => w.slice(0, 5)));
   const loose = (t: string) => parts.some((l) => l.every((w) => t.includes(w)));
   const mine = new Map(hub.studies.map((s) => [s.drks!, s]));
   // Entries changed since the hub's copy can differ rightly.
@@ -264,7 +268,7 @@ export async function checkIsrctn(label: string, q: SiteQuery, merged: RegStudy[
   if (isrctnDown) return;
   const { text, says, denies } = reader(q.condition, r.even);
   const theirs = new Map<string, Isr>();
-  for (const n of spellings(q.condition)) {
+  for (const n of fullNames(q.condition)) {
     // The name anywhere in the record, without the hub's field and country clauses.
     const res = await fetch(`https://www.isrctn.com/api/query/format/default?${new URLSearchParams({ q: `"${n}"`, limit: "2000" })}`, { signal: AbortSignal.timeout(90_000) }).catch(() => null);
     const xml = res?.ok ? await res.text() : "";

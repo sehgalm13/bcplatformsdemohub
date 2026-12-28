@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { allWordsIn, conditionIcd, hasIcd, naming, spellings } from "../src/lib/disease-names";
-import { ctgovCondition, ctgovNames, ctgovOwnWords, ctisNames, type CtStudy } from "../src/lib/site-intel-model";
+import { loadSiteEpidemiology } from "@demo-hub/content";
+import { allWordsIn, conditionIcd, diseaseNames, hasIcd, isShortForm, naming, shortestNames, spellings } from "../src/lib/disease-names";
+import { ctgovCondition, ctgovNames, ctgovOwnWords, ctisNames, drksMatches, openalexSearch, parseSiteQuery, withNames, type CtStudy, type DrksRecord } from "../src/lib/site-intel-model";
 
 test("a name is found in every usual spelling and word order", () => {
   for (const [name, text] of [
@@ -19,6 +20,17 @@ test("a name is found in every usual spelling and word order", () => {
     ["non-small cell lung cancer", "Metastatic Non–Small Cell Lung Cancer"],
     ["non-small cell lung cancer", "non-smallcell lung cancer"],
     ["NASH", "Steatohepatitis, Nonalcoholic"],
+    ["amyotrophic lateral sclerosis", "A fictional drug in patients with ALS"],
+    ["post-traumatic stress disorder", "Posttraumatic Stress Disorder"],
+    ["graft versus host disease", "Steroid-refractory acute graft vs. host disease"],
+    ["graft versus host disease", "Prophylaxis of GvHD"],
+    ["idiopathic thrombocytopenic purpura", "Purpura, Thrombocytopaenic, Idiopathic"],
+    ["thrombotic thrombocytopenic purpura", "Acquired Thrombotic Thrombocytopenic Purpura"],
+    ["pulmonary arterial hypertension", "Hypertension, Pulmonary Arterial"],
+    ["pulmonary hypertension", "Pulmonary arterial hypertension (PAH)"],
+    ["hypertension", "Arterial hypertension and pulmonary hypertension"],
+    ["chronic kidney disease", "Anaemia of CKD"],
+    ["chronic kidney disease", "Moderate Renal Impairment (CKD 3A)"],
     ["Alzheimer's disease", "Dementia of Alzheimer Type"],
     ["haemophilia A", "Hemophilia A and B"],
     ["haemophilia B", "Hemophilia A and B"],
@@ -42,10 +54,17 @@ test("the opposite of a disease, or its other type, is not the disease", () => {
     ["epilepsy", "Psychogenic non-epilepsy seizures"],
     ["type 1 diabetes", "Phase 1 trial | Type 2 Diabetes Mellitus"],
     ["haemophilia A", "Severe Hemophilia B"],
+    ["hypertension", "Pulmonary Arterial Hypertension"],
+    ["hypertension", "Hypertension, Portal"],
   ])
     assert.equal(naming([name], text), "other", `${name} in ${text}`);
-  // Words of the name that belong to different things.
+  assert.equal(naming(["hypertension", "high blood pressure"], "People with high blood pressure in the blood vessels from the heart to the lungs"), "other");
+  // Words of the name that belong to different things, short forms with another meaning, another disease with the same last words.
   for (const [name, text] of [
+    ["chronic kidney disease", "A fictional study of CKD-704 in healthy volunteers"],
+    ["glioblastoma", "Fictional treatment of anti-GBM antibody disease"],
+    ["immune thrombocytopenia", "The ITP block for minor surgery"],
+    ["immune thrombocytopenic purpura", "Immune-mediated Thrombotic Thrombocytopenic Purpura"],
     ["heart failure", "Acute renal failure after surgery with a heart-lung machine"],
     ["colorectal cancer", "Movement patterns in hand motion (CRC EmpkinS)"],
     ["Parkinson disease", "Cervical Cancer | Programmed Cell Death-1 (PD1, PD-1)"],
@@ -57,6 +76,7 @@ test("the opposite of a disease, or its other type, is not the disease", () => {
 test("a bare list of words is matched word by word, in any spelling", () => {
   assert.ok(allWordsIn("Crohn's disease", "disease crohn patients"));
   assert.ok(allWordsIn("anaemia", "iron anemia"));
+  assert.ok(allWordsIn("pulmonary hypertension", "artery hypertension lung pulmonary") && allWordsIn("hypertension", "hypertension pulmonary"));
   assert.ok(!allWordsIn("lung cancer", "lung function"));
   assert.deepEqual(conditionIcd("Hodgkin's lymphoma"), ["C81"]);
   assert.deepEqual(conditionIcd("non-Hodgkin lymphoma"), []);
@@ -82,4 +102,44 @@ test("a trial counts when its own words name the disease", () => {
   assert.ok(ctisNames({ ctNumber: "x", ctTitle: "Fictional", conditions: "Parkinson’s Disease" }, "Parkinson disease"));
   assert.ok(!ctisNames({ ctNumber: "x", ctTitle: "Fictional", conditions: "Non-Hodgkin lymphoma" }, "Hodgkin lymphoma"));
   assert.ok(ctisNames({ ctNumber: "x", ctTitle: "Fictional" }, "Hodgkin lymphoma"));
+});
+
+test("every name of a disease gives the same names, the full one first", () => {
+  const groups = loadSiteEpidemiology().title_names;
+  const all = (typed: string) => diseaseNames(typed, groups);
+  const same = (...typed: string[]) => typed.forEach((t) => assert.deepEqual(all(t), all(typed[0]), t));
+  same("FNAIT", "fnait", "fetal and neonatal alloimmune thrombocytopenia", "Foetal and neonatal alloimmune thrombocytopaenia", "neonatal alloimmune thrombocytopenia");
+  assert.equal(all("FNAIT")[0], "fetal and neonatal alloimmune thrombocytopenia");
+  same("ALS", "als", "amyotrophic lateral sclerosis", "Amyotrophic Lateral Sclerosis");
+  assert.deepEqual(all("ALS"), ["amyotrophic lateral sclerosis", "ALS"]);
+  same("NSCLC", "non-small cell lung cancer", "non small cell lung cancer");
+  same("COPD", "chronic obstructive pulmonary disease");
+  same("GVHD", "graft versus host disease");
+  same("CKD", "chronic kidney disease");
+  // Understood when typed, but no name to look for: CRC is also a research centre.
+  assert.deepEqual(all("CRC"), all("colorectal cancer"));
+  assert.ok(!all("CRC").includes("CRC"));
+  assert.deepEqual(all("ITP"), all("immune thrombocytopenia"));
+  // A narrower disease stays narrower, and one without other names stands alone.
+  assert.deepEqual(all("chronic hepatitis B"), ["chronic hepatitis B"]);
+  assert.deepEqual(all("Example syndrome"), ["Example syndrome"]);
+  // Every name of every group leads to its group, with a full name first.
+  for (const g of groups) for (const n of g) assert.deepEqual(all(n), all(g[0]), n);
+  for (const g of groups) assert.ok(!isShortForm(all(g[0])[0]), g[0]);
+  assert.deepEqual(shortestNames(["type 2 diabetes", "type 2 diabetes mellitus", "T2DM"]), ["type 2 diabetes", "T2DM"]);
+});
+
+test("the registries are asked for all names; synonyms only for the full one", () => {
+  const groups = loadSiteEpidemiology().title_names;
+  const q = withNames(parseSiteQuery({ condition: "FNAIT", countries: "Germany" })!, groups);
+  assert.match(ctgovCondition(q.names!), /^\(fetal and neonatal alloimmune thrombocytopenia\) OR .*\(neonatal alloimmune thrombocytopenia\).*\(FNAIT\)/);
+  assert.match(ctgovOwnWords(q.names!)!, /^\(.*"fetal and neonatal .*\) AND \(.*\)$/);
+  assert.ok(!/FNAIT/.test(ctgovOwnWords(q.names!)!));
+  assert.deepEqual(withNames(parseSiteQuery({ condition: "asthma (severe)" })!, groups).names, ["asthma (severe)"]);
+  // The German word "als" is not the disease.
+  const drks = (title: string): DrksRecord => ({ id: "DRKS90000099", title, open: true, type: "OBSERVATIONAL", phase: "", status: "Recruiting ongoing", start: "2025-01-01", sponsor: "", icd: [], conditions: "", countries: ["DE"], sites: [] }) as unknown as DrksRecord;
+  const als = withNames(parseSiteQuery({ condition: "ALS", countries: "Germany" })!, groups);
+  assert.ok(drksMatches(drks("Fictional study of ALS"), als) && !drksMatches(drks("Musik als Therapie bei Schmerzen"), als));
+  assert.equal(openalexSearch(als.names!), openalexSearch("amyotrophic lateral sclerosis"));
+  assert.match(openalexSearch(q.names!), /^\("neonatal alloimmune thrombocytopenia" OR "fetal alloimmune .*"\) AND /);
 });

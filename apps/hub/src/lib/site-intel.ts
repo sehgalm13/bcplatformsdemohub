@@ -1,17 +1,21 @@
 import "server-only";
 import { CtgovError, searchStudies, type CtFetch } from "./ctgov";
 import { CtisError, searchCtis, type CtisFetch } from "./ctis";
+import { epiFile } from "./epi-fetch";
 import { DrksError, DrksLoading, searchDrks, type DrksFetch } from "./drks";
 import { IsrctnError, searchIsrctn, type IsrctnFetch } from "./isrctn";
 import { withPapers, type PapersInfo } from "./openalex";
 import { withRor, type RorInfo } from "./ror";
 import { withWikidata, type WikidataInfo } from "./wikidata";
 import { loadSiteAliases, loadSiteTopics } from "@demo-hub/content";
-import { aggregateSites, aliasIndex, type AliasLookup, SiteQueryError, topicMatcher, type TopicDef, COUNTRY_GROUPS, mergeStudies, REGISTRIES, type RegStudy, type Registry, type SiteQuery, type SiteResult } from "./site-intel-model";
+import { aggregateSites, aliasIndex, type AliasLookup, SiteQueryError, topicMatcher, type TopicDef, COUNTRY_GROUPS, mergeStudies, namesOf, REGISTRIES, type RegStudy, type Registry, type SiteQuery, type SiteResult, withNames } from "./site-intel-model";
 import { shared, trimCache } from "./shared";
 
 /** EU and EEA countries: the only ones CTIS covers. */
 const EEA = new Set(COUNTRY_GROUPS[0].countries);
+
+/** The search with all names of its disease (the team's list in content/sites/epidemiology.yaml, and common short forms). */
+const allNames = (q: SiteQuery) => withNames(q, epiFile().title_names);
 
 export interface RegistriesFetch {
   studies: RegStudy[];
@@ -122,15 +126,18 @@ export async function runSiteSearch(
   wikidata: WikidataInfo;
   recentFrom: number;
   toYear: number;
+  /** All names of the disease that were looked for. */
+  names: string[];
   topic: { def: TopicDef; before: number } | null;
 }> {
   const toYear = new Date().getUTCFullYear();
   const { fetched, result: grouped, ror, recentFrom, topic } = await groupedSearch(q, opts);
-  const [{ result: withP, papers }, { result: withW, wikidata }] = await Promise.all([withPapers(grouped, q.condition, recentFrom, toYear), withWikidata(grouped)]);
+  const names = namesOf(allNames(q));
+  const [{ result: withP, papers }, { result: withW, wikidata }] = await Promise.all([withPapers(grouped, names, recentFrom, toYear), withWikidata(grouped)]);
   // Both add to the same rows: take paper counts from one and Wikidata facts from the other.
   const facts = new Map(withW.sites.map((s) => [s.key, s.wikidata]));
   const result = { ...withP, sites: withP.sites.map((s) => (facts.get(s.key) ? { ...s, wikidata: facts.get(s.key) } : s)) };
-  return { fetched, result, ror, papers, wikidata, recentFrom, toYear, topic };
+  return { fetched, result, ror, papers, wikidata, recentFrom, toYear, names, topic };
 }
 
 /**
@@ -160,8 +167,10 @@ const groups = shared("site-intel.grouped", () => new Map<string, { until: numbe
  * map and the CSVs all read the same result. Until 25 December 2026 each made it again, several at once after a search, which
  * took up to 13 s a click and, for five countries with the United States, more memory than the server has. Read-only.
  */
-function groupedSearch(q: SiteQuery, opts: { refresh?: boolean } = {}): Promise<Grouped> {
-  const key = JSON.stringify([q.condition.toLowerCase(), q.terms, [...q.countries].sort(), [...q.types].sort(), q.status, q.since, q.topic]);
+function groupedSearch(typed: SiteQuery, opts: { refresh?: boolean } = {}): Promise<Grouped> {
+  const q = allNames(typed);
+  // The names, not the one typed: "FNAIT" and its full name share one result.
+  const key = JSON.stringify([namesOf(q).map((n) => n.toLowerCase()), q.terms, [...q.countries].sort(), [...q.types].sort(), q.status, q.since, q.topic]);
   const hit = groups.get(key);
   if (hit && !opts.refresh && Date.now() < hit.until) return hit.value;
   const value = group(q, opts);

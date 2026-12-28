@@ -51,7 +51,7 @@ export async function GET(req: Request) {
   try {
     const q = parseSiteQuery(sp);
     if (!q) return new Response("A condition is required", { status: 400 });
-    const { fetched: f, result: r, ror, papers, recentFrom, toYear, topic } = await runSiteSearch(q);
+    const { fetched: f, result: r, ror, papers, recentFrom, toYear, topic, names } = await runSiteSearch(q);
     const topics = siteTopicList();
     const matchAll = topicMatcher(topics);
     const label = new Map(topics.map((t) => [t.id, t.label]));
@@ -67,7 +67,7 @@ export async function GET(req: Request) {
       papers.error ? `OpenAlex: ${papers.error}` : `OpenAlex: real-world papers counted for ${papers.counted} rows matched to ROR`,
     ];
     const queryText = [
-        `condition "${q.condition}"`,
+        `condition "${q.condition}"${names.length > 1 ? ` (looked for: ${names.join("; ")})` : ""}`,
         q.terms && `terms "${q.terms}"`,
         `countries ${q.countries.length ? q.countries.join("; ") : "all"}`,
         q.types.length ? `type ${q.types.join("; ").toLowerCase()}` : "",

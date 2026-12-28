@@ -151,11 +151,12 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   let ror: RorInfo | null = null;
   let papers: PapersInfo | null = null;
   let topic: { def: TopicDef; before: number } | null = null;
+  let names: string[] = [];
   const topicGroups = siteTopicGroups();
   try {
     q = parseSiteQuery(sp);
     if (q) {
-      ({ fetched, result, ror, papers, topic } = await runSiteSearch(q, { refresh: sp.refresh === "1" }));
+      ({ fetched, result, ror, papers, topic, names } = await runSiteSearch(q, { refresh: sp.refresh === "1" }));
     }
   } catch (e) {
     if (e instanceof SiteQueryError) error = e.message;
@@ -311,6 +312,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
       r={result}
       ror={ror}
       papers={papers}
+            names={names}
       recentFrom={recentFrom}
       shortlists={shortlists}
       onShortlists={onShortlists}
@@ -342,6 +344,7 @@ async function Results({
   r,
   ror,
   papers,
+  names,
   recentFrom,
   shortlists,
   onShortlists,
@@ -358,6 +361,7 @@ async function Results({
   r: SiteResult;
   ror: RorInfo;
   papers: PapersInfo;
+  names: string[];
   recentFrom: number;
   shortlists: { id: string; name: string }[];
   onShortlists: Map<string, { id: string; name: string }[]>;
@@ -620,6 +624,7 @@ async function Results({
       </p>
       <p className="small" data-testid="si-named-note">
         <strong>Only studies that name the disease:</strong> a study counts when its title, conditions or keywords name it, in any usual spelling.
+        {names.length > 1 && <> Looked for: {names.join(", ")}.</>}
         {(fetched.ctgov?.setAside || fetched.ctis?.setAside) ? (
           <>
             {" "}
@@ -996,7 +1001,7 @@ async function Results({
                           <dt>Real-world papers</dt>
                           <dd data-testid="si-papers">
                             {s.papers != null && s.openalexId ? (
-                              <a href={openalexWorksUrl(q.condition, papers.from, papers.to, s.openalexId)} target="_blank" rel="noreferrer" title="Open these papers in OpenAlex">
+                              <a href={openalexWorksUrl(names, papers.from, papers.to, s.openalexId)} target="_blank" rel="noreferrer" title="Open these papers in OpenAlex">
                                 {s.papers}
                               </a>
                             ) : (
@@ -1069,7 +1074,7 @@ async function Results({
           marks={Object.fromEntries(inMap.flatMap((s) => (marks.get(s.key)?.length ? [[s.key, marks.get(s.key)!]] : [])))}
           total={sites.length}
           query={searchOnly}
-          condition={q.condition}
+          names={names}
           years={[papers.from, papers.to]}
           partnersKnown={!!partnerIdx}
           shortlists={shortlists}

@@ -74,7 +74,7 @@ export function SiteAtlas({
   marks,
   total,
   query,
-  condition,
+  names,
   years,
   partnersKnown,
   shortlists,
@@ -91,7 +91,8 @@ export function SiteAtlas({
   total: number;
   /** The search as the page's address has it: every count opens its list from the same search. */
   query: string;
-  condition: string;
+  /** All names of the disease that were looked for. */
+  names: string[];
   /** The years of the real-world papers. */
   years: [number, number];
   partnersKnown: boolean;
@@ -161,7 +162,7 @@ export function SiteAtlas({
                   key={chosen.key}
                   x={chosen}
                   query={query}
-                  condition={condition}
+                  names={names}
                   years={years}
                   marks={marks[chosen.key]}
                   shortlists={shortlists}
@@ -236,7 +237,7 @@ function useDetails<T>(src: string): Got<T> {
 function Details({
   x,
   query,
-  condition,
+  names,
   years,
   marks,
   shortlists,
@@ -245,7 +246,8 @@ function Details({
 }: {
   x: AtlasItem;
   query: string;
-  condition: string;
+  /** All names of the disease that were looked for. */
+  names: string[];
   years: [number, number];
   marks?: PartnerMark[];
   shortlists: AtlasLists[];
@@ -266,7 +268,7 @@ function Details({
     <StudyCount n={n} noun="paper" heading={`${x.name}: ${nf(n)} ${what}`} src={`/sites/publications?${query}&org=${encodeURIComponent(mine!.ror)}&which=${which}`} testId={`sx-papers-${which}`} />
   );
   const facts = [x.types.slice(0, 2).join(", "), x.beds].filter(Boolean).join(", ");
-  const rw = x.papers !== null && x.openalexId ? openalexWorksUrl(condition, years[0], years[1], x.openalexId) : "";
+  const rw = x.papers !== null && x.openalexId ? openalexWorksUrl(names, years[0], years[1], x.openalexId) : "";
   const d = info && !("error" in info) ? info : null;
   const more = (
     <>

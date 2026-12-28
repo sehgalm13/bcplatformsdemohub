@@ -37,6 +37,8 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
   // ISRCTN's one fictional record carries NCT90000002, so it joins that study: still 4 studies.
   // DRKS is matched by the tool itself; none of its fictional records is about lung cancer.
   await expect(page.getByTestId("si-registry-counts")).toContainText("3 ClinicalTrials.gov · 2 CTIS · 1 ISRCTN · 0 DRKS; 1 in more than one");
+  // All names of the disease are looked for, whichever was typed.
+  await expect(page.getByTestId("si-named-note")).toContainText("Looked for: lung cancer, lung carcinoma.");
   await expect(page.getByTestId("si-sites")).toHaveText("4");
   // Records without an institution name are counted once, in their own section's heading.
   await expect(page.getByTestId("si-unnamed")).toContainText("Sites without an institution name (2 records)");

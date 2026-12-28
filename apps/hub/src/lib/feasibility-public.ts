@@ -75,7 +75,7 @@ export async function runPublicSearch(p: { condition: string; countries: string[
             registries: s.registries.map((r) => REGISTRIES[r].short),
             sponsors: s.sponsors.slice(0, 5).map((x) => x.name),
             studyRefs: s.studies.slice(0, SNAP_STUDIES_PER_SITE).map(indexStudy),
-            ...(s.papers != null && s.openalexId ? { papersUrl: openalexWorksUrl(condition, reg.papers.from, reg.papers.to, s.openalexId) } : {}),
+            ...(s.papers != null && s.openalexId ? { papersUrl: openalexWorksUrl(reg.names, reg.papers.from, reg.papers.to, s.openalexId) } : {}),
           })),
           notes: reg.fetched.notes.map((n) => `${REGISTRIES[n.registry].label}: ${n.message}`),
           incomplete: incompleteReads(reg.fetched),

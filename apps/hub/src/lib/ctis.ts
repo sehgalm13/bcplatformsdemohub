@@ -1,7 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { spellings } from "./disease-names";
-import { compactCtis, ctisNamed, ctisNames, ctisRowMatches, fromCtis, type CtisSearchRow, type CtisTrial, type RegStudy, type SiteQuery } from "./site-intel-model";
+import { shortestNames, spellings } from "./disease-names";
+import { compactCtis, ctisNamed, ctisNames, ctisRowMatches, fromCtis, namesOf, type CtisSearchRow, type CtisTrial, type RegStudy, type SiteQuery } from "./site-intel-model";
 import { KEEP_WEIGHT, shared, trimCache } from "./shared";
 import { db } from "./db";
 import { pause, readJsonArrayGz, writeJsonArrayGz } from "./snapshot-io";
@@ -160,7 +160,7 @@ async function call(path: string, body?: unknown): Promise<unknown> {
 
 function finish(rows: CtisSearchRow[], q: SiteQuery, getTrial: (id: string) => Promise<CtisTrial | null>, fixture: boolean): Promise<CtisFetch & { missing: string[] }> {
   const inScope = rows.filter((r) => ctisRowMatches(r, q));
-  const matching = inScope.filter((r) => ctisNames(r, q.condition));
+  const matching = inScope.filter((r) => ctisNames(r, namesOf(q)));
   const take = matching.slice(0, CTIS_CAP);
   return (async () => {
     const studies: RegStudy[] = [];
@@ -199,7 +199,7 @@ export async function searchCtis(q: SiteQuery, opts: { refresh?: boolean } = {})
     const trials = new Map((data.ctis?.trials ?? []).map((t) => [t.ctNumber, t]));
     return finish(data.ctis?.rows ?? [], q, async (id) => trials.get(id) ?? null, true);
   }
-  const key = JSON.stringify([q.condition, q.terms, q.countries, q.status, q.since]);
+  const key = JSON.stringify([namesOf(q), q.terms, q.countries, q.status, q.since]);
   const hit = cache.get(key);
   if (hit && !opts.refresh && Date.now() - hit.at < (hit.value.failed ? INCOMPLETE_TTL_MS : TTL_MS)) return hit.value;
 
@@ -217,10 +217,10 @@ export async function searchCtis(q: SiteQuery, opts: { refresh?: boolean } = {})
       if (!r.pagination?.nextPage) break;
     }
   };
-  for (const name of new Set(spellings(q.condition).flatMap((n) => (n.includes("'") ? [n, n.replace(/'/g, "’")] : [n])))) {
+  for (const name of new Set(shortestNames(namesOf(q)).flatMap(spellings).flatMap((n) => (n.includes("'") ? [n, n.replace(/'/g, "’")] : [n])))) {
     await ask({ medicalCondition: name, containAll: q.terms || null }, () => true);
     // CTIS reads a comma as "and".
-    await ask({ containAll: [name.replace(/,/g, " "), q.terms].filter(Boolean).join(", ") }, (r) => ctisNamed(r, q.condition));
+    await ask({ containAll: [name.replace(/,/g, " "), q.terms].filter(Boolean).join(", ") }, (r) => ctisNamed(r, namesOf(q)));
   }
   const day = (r: CtisSearchRow) => (r.decisionDateOverall ?? "").split("/").reverse().join("-");
   const rows = [...found.values()].sort((a, b) => day(b).localeCompare(day(a)));

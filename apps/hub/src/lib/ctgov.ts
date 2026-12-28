@@ -1,6 +1,6 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { ctgovNames, ctgovOwnWords, ctgovParams, fromCtgov, type CtStudy, type RegStudy, type SiteQuery } from "./site-intel-model";
+import { ctgovNames, ctgovOwnWords, ctgovParams, fromCtgov, namesOf, type CtStudy, type RegStudy, type SiteQuery } from "./site-intel-model";
 import { KEEP_WEIGHT, shared, trimCache } from "./shared";
 
 /**
@@ -102,7 +102,7 @@ function onceEach() {
 
 /** The numbers of the studies whose own words name the disease, or null when the search is written in the registry's own language. */
 function ownWords(q: SiteQuery, params: URLSearchParams): Promise<Set<string>> | null {
-  const words = ctgovOwnWords(q.condition);
+  const words = ctgovOwnWords(namesOf(q));
   if (!words) return null;
   return (async () => {
     const ids = new Set<string>();
@@ -148,7 +148,7 @@ export async function searchStudies(q: SiteQuery, opts: { refresh?: boolean } = 
     if (!token) total = page.totalCount ?? 0;
     for (const s of (page.studies ?? []).slice(0, STUDY_CAP - read)) {
       read++;
-      if (!named || ctgovNames(s, q.condition, named.has(s.protocolSection.identificationModule.nctId))) about.push(lean(fromCtgov(inCountries(s, q.countries))));
+      if (!named || ctgovNames(s, namesOf(q), named.has(s.protocolSection.identificationModule.nctId))) about.push(lean(fromCtgov(inCountries(s, q.countries))));
     }
     token = page.nextPageToken;
   } while (token && read < STUDY_CAP);

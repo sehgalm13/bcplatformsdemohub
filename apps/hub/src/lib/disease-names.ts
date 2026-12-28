@@ -30,30 +30,112 @@ export function spellings(name: string): string[] {
   return owned.filter((x) => !seen.has(x.toLowerCase()) && !!seen.add(x.toLowerCase()));
 }
 
-/** Short forms, spelled out so their words count. Not CRC: in German registries it is also a Collaborative Research Centre. */
+/** Short forms, spelled out so their words count: in a text, and when one is typed. In capitals only: "als" is a German word. */
 const ACRONYMS: [RegExp, string][] = [
-  [/\bNSCLC\b/gi, " non-small cell lung cancer "],
-  [/\bSCLC\b/gi, " small cell lung cancer "],
-  [/\bNHL\b/g, " non-Hodgkin lymphoma "],
-  [/\bT2DM?\b/g, " type 2 diabetes "],
-  [/\bT1DM?\b/g, " type 1 diabetes "],
-  [/\bHCC\b/g, " hepatocellular carcinoma "],
-  [/\bNASH\b/g, " non-alcoholic steatohepatitis "],
-  [/\bNAFLD\b/g, " non-alcoholic fatty liver disease "],
-  [/\bCOPD\b/g, " chronic obstructive pulmonary disease "],
-  [/\bCLL\b/g, " chronic lymphocytic leukemia "],
-  [/\bAML\b/g, " acute myeloid leukemia "],
-  [/\bCML\b/g, " chronic myeloid leukemia "],
+  [/\bNSCLC\b/gi, "non-small cell lung cancer"],
+  [/\bSCLC\b/gi, "small cell lung cancer"],
+  [/\bNHL\b/g, "non-Hodgkin lymphoma"],
+  [/\bT2DM?\b/g, "type 2 diabetes"],
+  [/\bT1DM?\b/g, "type 1 diabetes"],
+  [/\bHCC\b/g, "hepatocellular carcinoma"],
+  [/\bNASH\b/g, "non-alcoholic steatohepatitis"],
+  [/\bMASH\b/g, "metabolic dysfunction-associated steatohepatitis"],
+  [/\bNAFLD\b/g, "non-alcoholic fatty liver disease"],
+  [/\bCOPD\b/g, "chronic obstructive pulmonary disease"],
+  [/\bCLL\b/g, "chronic lymphocytic leukemia"],
+  [/\bAML\b/g, "acute myeloid leukemia"],
+  [/\bCML\b/g, "chronic myeloid leukemia"],
+  // Not a drug's or a protein's number (CKD-704, MCL-1), the CKD-EPI formula, the ITP block (an anaesthetic) or anti-GBM (a kidney disease).
+  [/\bCKD\b(?![- ]?(?:\d{3}|epi\b))/gi, "chronic kidney disease"],
+  [/\bMCL\b(?!-?\d)/g, "mantle cell lymphoma"],
+  [/\bITP\b(?! block)/g, "immune thrombocytopenia"],
+  [/\b(?<!anti[- ])GBM\b/gi, "glioblastoma"],
+  [/\bMDS\b/g, "myelodysplastic syndrome"],
+  [/\bDLBCL\b/g, "diffuse large B-cell lymphoma"],
+  [/\bCTCL\b/g, "cutaneous T-cell lymphoma"],
+  [/\bTNBC\b/g, "triple negative breast cancer"],
+  [/\bHNSCC\b/g, "head and neck squamous cell carcinoma"],
+  [/\bRCC\b/g, "renal cell carcinoma"],
+  [/\bGIST\b/g, "gastrointestinal stromal tumor"],
+  [/\bALS\b/g, "amyotrophic lateral sclerosis"],
+  [/\bSMA\b/g, "spinal muscular atrophy"],
+  [/\bCIDP\b/g, "chronic inflammatory demyelinating polyneuropathy"],
+  [/\bNMOSD\b/g, "neuromyelitis optica spectrum disorder"],
+  [/\bIPF\b/g, "idiopathic pulmonary fibrosis"],
+  [/\bPAH\b/g, "pulmonary arterial hypertension"],
+  [/\bCTEPH\b/g, "chronic thromboembolic pulmonary hypertension"],
+  [/\bPNH\b/g, "paroxysmal nocturnal hemoglobinuria"],
+  [/\bG[Vv]HD\b/g, "graft versus host disease"],
+  [/\bHAE\b/g, "hereditary angioedema"],
+  [/\bPBC\b/g, "primary biliary cholangitis"],
+  [/\bFSGS\b/g, "focal segmental glomerulosclerosis"],
+  [/\bPKU\b/g, "phenylketonuria"],
+  [/\bAMD\b/g, "age-related macular degeneration"],
+  [/\bDME\b/g, "diabetic macular edema"],
+  [/\bSLE\b/g, "systemic lupus erythematosus"],
+  [/\bIBD\b/g, "inflammatory bowel disease"],
+  [/\bPCOS\b/g, "polycystic ovary syndrome"],
+  [/\bADHD\b/g, "attention deficit hyperactivity disorder"],
+  [/\bPTSD\b/g, "post-traumatic stress disorder"],
+  [/\bTB\b/g, "tuberculosis"],
+  [/\bHBV\b/g, "hepatitis B"],
+  [/\bHCV\b/g, "hepatitis C"],
 ];
+/**
+ * Short forms understood when typed, but no proof in a text, where they often mean something else: CRC a Collaborative Research
+ * Centre, DMD also a gene, PSC an allergen unit, SCD a drug's code (read in CTIS, December 2026).
+ */
+const TYPED_ONLY: Record<string, string> = {
+  CRC: "colorectal cancer", DMD: "Duchenne muscular dystrophy",
+  PSC: "primary sclerosing cholangitis", SCD: "sickle cell disease",
+};
+const isWhole = (re: RegExp, t: string) => new RegExp(`^(?:${re.source})$`, "i").test(t);
+const fullOf = (t: string) => ACRONYMS.find(([re]) => isWhole(re, t))?.[1] ?? TYPED_ONLY[t.toUpperCase()] ?? null;
+const evenName = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['’´`]s\b/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+
+/** Whether a name is a short form: not looked for in papers' texts, where three letters mean many things. */
+export const isShortForm = (name: string) => !!fullOf(name.trim()) || /^[A-Z][A-Z0-9]{2,5}$/.test(name.trim());
+
+/**
+ * All names of the disease typed, the same list in the same order whichever of them was typed: its group in the team's list
+ * (`title_names`, true equivalents only) and its short form. The first is the full name. Any other name stands alone.
+ */
+export function diseaseNames(typed: string, groups: string[][]): string[] {
+  const t = typed.trim();
+  const typedKeys = new Set(spellings(t).map(evenName));
+  const full = fullOf(t) ?? ACRONYMS.map(([, f]) => f).find((f) => typedKeys.has(evenName(f))) ?? Object.values(TYPED_ONLY).find((f) => typedKeys.has(evenName(f))) ?? null;
+  const keys = new Set([...typedKeys, ...(full ? spellings(full).map(evenName) : [])]);
+  const group = groups.find((g) => g.some((n) => keys.has(evenName(n)))) ?? [full ?? t];
+  const names = group.filter((n) => !TYPED_ONLY[n.toUpperCase()]);
+  const short = ACRONYMS.filter(([, f]) => names.some((n) => evenName(n) === evenName(f)) || f === full).map(([re]) => /[A-Z][A-Z0-9]+/.exec(re.source.replace("[Vv]", "V"))?.[0] ?? "").filter((x) => x.length > 2 && !names.some((n) => n.toUpperCase().startsWith(x)));
+  // A full name first: the registries' own synonyms are asked for that one.
+  return [...names.filter((n) => !isShortForm(n)), ...names.filter(isShortForm), ...short];
+}
+
+/** The names without those that hold another one whole ("type 2 diabetes mellitus" beside "type 2 diabetes"): a search for the shorter finds them. */
+export function shortestNames(names: string[]): string[] {
+  const even = names.map((n) => ` ${evenName(n)} `);
+  return names.filter((_, i) => !even.some((o, j) => j !== i && even[i].includes(o) && (even[i] !== o || j < i)));
+}
+
 const CANCER_WORDS = new Set(["cancer", "carcinoma", "neoplasm", "tumor", "tumour", "malignancy"]);
 const STOP = new Set(["of", "the", "and", "in", "with", "for", "a", "an"]);
 /** Where one statement ends: words on both sides do not belong together. */
 const BREAK = "|";
 
-/** A text as words: accents, case, plurals and "'s" evened out, "non-small" as one denied word ("~small"). */
-function wordsOf(text: string): string[] {
+/** British spellings inside words, evened out: "thrombocytopaenic", "haemoglobinuria", "leukaemic". */
+const EVEN_SPELLING: [RegExp, string][] = [
+  [/haem/g, "hem"], [/aemi/g, "emi"], [/paeni/g, "peni"], [/oedem/g, "edem"], [/oesoph/g, "esoph"], [/tumour/g, "tumor"], [/foet/g, "fet"], [/paediat/g, "pediat"], [/coeliac/g, "celiac"], [/leuco/g, "leuko"],
+];
+/** The same the other way round, for the quick look at a text as it is written. */
+const BRITISH_PARTS = [["hem", "haem"], ["emi", "aemi"], ["peni", "paeni"], ["edem", "oedem"], ["esoph", "oesoph"], ["fet", "foet"], ["pediat", "paediat"], ["celiac", "coeliac"], ["leuko", "leuco"]];
+/**
+ * A text as words: accents, case, spelling, plurals and "'s" evened out, "non-small" as one denied word ("~small"). `bag`: a bare list
+ * of words, where words side by side do not belong together.
+ */
+function wordsOf(text: string, bag = false): string[] {
   let t = text;
-  for (const [re, full] of ACRONYMS) t = t.replace(re, full);
+  for (const [re, full] of ACRONYMS) t = t.replace(re, ` ${full} `);
   t = t
     // Characters pasted from Word's Symbol font: "non\uf02dsmall" is "non-small".
     .replace(/[\uf020-\uf07e]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xf000))
@@ -64,6 +146,18 @@ function wordsOf(text: string): string[] {
     .toLowerCase()
     .replace(/[\u2010-\u2015\u2212]/g, "-")
     .replace(/\bsmallcell\b/g, "small cell")
+    .replace(/\bposttraumatic\b/g, "post traumatic");
+  if (/ae|oe|tumour|leuco/.test(t)) for (const [re, us] of EVEN_SPELLING) t = t.replace(re, us);
+  if (!bag)
+    t = t
+      // Another disease with the same last words: thrombotic purpura is not immune thrombocytopenia, and hypertension of the lungs,
+      // the portal vein, the brain or the eye is not high blood pressure.
+      .replace(/\bthrombotic thrombocytopenic\b/g, "ttp")
+      .replace(/\bhigh blood pressure (?:in|of) the (?:[a-z]+ ){0,9}?(portal|pulmonary|lung|liver)/g, "$1 non-hypertension")
+      .replace(/\bhypertension,? \(?(pulmonary(?: arterial)?|portal|portopulmonary|intracranial|ocular)\b/g, "$1 non-hypertension")
+      .replace(/\b(pulmonary(?:,? (?:arterial|artery|venous))?|portal|portopulmonary|intracranial|ocular) hypertension\b/g, "$1 non-hypertension");
+  t = t
+    .replace(/\b(?:vs|v)\b\.?/g, "versus")
     .replace(/\btype(?=\d)/g, "type ")
     .replace(/(\p{L})[’'´`‘]s\b/gu, "$1")
     .replace(/\bnon[\s-]+(?=[a-z]{4})|\bnon(?=(?:small|hodgkin|alcoholic|cystic|tubercul|insulin|squamous|diabetic|melanoma)[a-z]*)/g, "non-")
@@ -125,8 +219,8 @@ function prepare(names: string[]) {
   let p = prepared.get(key);
   if (!p) {
     const all = [...new Set(names.flatMap(spellings))].map(wanted).filter((w) => w.length > 0);
-    const starts = all.map((w) => [...w].map((x) => x.replace(/^~|^type(?=[a-e]$)/, "")).filter((x) => !CANCER_WORDS.has(x)).sort((a, b) => b.length - a.length)[0] ?? "").map((x) => (MYELOID.has(x) ? "myel" : x.slice(0, 5)));
-    p = { all, maybe: new RegExp(starts.some((x) => !x) ? "" : [...new Set(starts), ...ACRONYMS.map(([re]) => re.source)].join("|"), "i") };
+    const starts = all.map((w) => [...w].map((x) => x.replace(/^~|^type(?=[a-e]$)/, "")).filter((x) => !CANCER_WORDS.has(x)).sort((a, b) => b.length - a.length)[0] ?? "").flatMap((x) => (MYELOID.has(x) ? ["myel"] : [x, ...BRITISH_PARTS.map(([us, uk]) => x.replace(us, uk))].map((y) => y.slice(0, 5))));
+    p = { all, maybe: new RegExp(starts.some((x) => !x) ? "" : [...new Set(starts), ...ACRONYMS.filter(([, full]) => starts.some((x) => full.toLowerCase().includes(x))).map(([re]) => re.source)].join("|"), "i") };
     if (prepared.size > 200) prepared.clear();
     prepared.set(key, p);
   }
@@ -150,10 +244,10 @@ export function naming(names: string[], text: string): Naming {
 
 /** Every word of `query` in any of its spellings (stop words aside) is somewhere in `text`, which may be a bare list of words. */
 export function allWordsIn(query: string, text: string): boolean {
-  const have = new Set(wordsOf(text));
+  const have = new Set(wordsOf(text, true));
   const cancer = [...CANCER_WORDS].some((w) => have.has(w));
   return spellings(query).some((n) => {
-    const want = wanted(n);
+    const want = wanted(n).flatMap((w) => (w === "ttp" ? ["thrombotic", "thrombocytopenic"] : w === "~hypertension" ? ["hypertension"] : [w]));
     return want.length > 0 && want.every((w) => have.has(w) || (CANCER_WORDS.has(w) && cancer));
   });
 }
@@ -196,7 +290,8 @@ const CONDITION_ICD: [RegExp, string[]][] = [
 ];
 /** Whether a study's ICD-10 code is one of the categories or a part of it ("C81.1" for C81). A block such as "C81-C96" (all blood cancers) names none of them. */
 export const hasIcd = (codes: string[], categories: string[]) => codes.some((c) => categories.some((p) => c === p || (c.startsWith(p.includes(".") ? p : `${p}.`) && !c.includes("-"))));
-export function conditionIcd(condition: string): string[] {
-  if (/\bsmall[- ]cell\b/i.test(condition)) return [];
-  return CONDITION_ICD.filter(([re]) => re.test(condition.trim())).flatMap(([, codes]) => codes);
+export function conditionIcd(condition: string | string[]): string[] {
+  const names = [condition].flat();
+  if (names.some((n) => /\bsmall[- ]cell\b/i.test(n))) return [];
+  return CONDITION_ICD.filter(([re]) => names.some((n) => re.test(n.trim()))).flatMap(([, codes]) => codes);
 }
