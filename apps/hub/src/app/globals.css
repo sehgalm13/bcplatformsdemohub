@@ -3782,7 +3782,6 @@ button.auth-submit:disabled { opacity: 0.85; cursor: progress; }
 .rw-key-dataset::before, .rw-bar-dataset { background: var(--bc-color-brand); }
 .rw-key-biobank::before, .rw-bar-biobank { background: var(--sx-rest); }
 .rw-key-registry::before, .rw-bar-registry { background: var(--bc-chart-series-4); }
-.bt-bar[style*="width:0"] { display: none; }
 .rw-weaker { font-weight: 400; }
 dl.sx-facts dd .rw-weaker { margin-left: 4px; }
 .bt-name .si-rwd { justify-content: center; }

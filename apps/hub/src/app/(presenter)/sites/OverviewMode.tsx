@@ -587,11 +587,13 @@ function Row({ i, n, q, query, lists, marks, onMap, topHeld, topStudies }: { i: 
           <span className="bt-n">
             <RecordCount {...count} n={held} which="held" what="data records" testId="ov-count-held" />
           </span>
-          <span className="bt-bar" style={{ width: held ? `${(held / topHeld) * 78}%` : 0 }}>
-            {(Object.keys(DATA_KINDS) as DataKind[]).map((k) => (
-              <span key={k} className={`rw-bar-${k}`} style={{ flex: kinds[k] }} />
-            ))}
-          </span>
+          {held > 0 && (
+            <span className="bt-bar" style={{ width: `${(held / topHeld) * 78}%` }}>
+              {(Object.keys(DATA_KINDS) as DataKind[]).map((k) => (
+                <span key={k} className={`rw-bar-${k}`} style={{ flex: kinds[k] }} />
+              ))}
+            </span>
+          )}
         </div>
         <dl className="bt-sub">
           {from
@@ -686,9 +688,11 @@ function Row({ i, n, q, query, lists, marks, onMap, topHeld, topStudies }: { i: 
       </th>
       <td className="bt-side bt-right">
         <div className="bt-main">
-          <span className="bt-bar" style={{ width: conducted ? `${(conducted / topStudies) * 78}%` : 0 }}>
-            <b style={{ flex: 1 }} />
-          </span>
+          {conducted > 0 && (
+            <span className="bt-bar" style={{ width: `${(conducted / topStudies) * 78}%` }}>
+              <b style={{ flex: 1 }} />
+            </span>
+          )}
           <span className="bt-n">
             <RecordCount {...count} n={conducted} which="conducted" what="studies conducted" testId="ov-count-conducted" />
           </span>

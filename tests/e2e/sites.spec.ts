@@ -847,6 +847,8 @@ test("All sources overview: one search, each source's own count and link, instit
   await page.waitForURL(/cat=bbmri.*biobank=bbmri-eric%3AID%3ADE_BSX/);
   await expect(page.getByTestId("bbmri-count")).toHaveText("2");
   await page.goBack();
+  // A zero has no bar.
+  await expect(page.getByTestId("ov-row").filter({ hasText: "Example Cardiovascular Alliance (ECA)" }).locator(".bt-right .bt-bar")).toHaveCount(0);
   // A CRO that only conducted a study is marked, and can be left out.
   await expect(page.getByTestId("ov-row").filter({ hasText: "Example CRO (fictional)" }).getByTestId("ov-studies-only")).toHaveCount(1);
   await page.goto("/sites?mode=rwd&cat=all&go=1&condition=lung+cancer&countries=Germany&countries=France&countries=United+Kingdom&countries=Netherlands&holders=1");
