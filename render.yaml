@@ -1,7 +1,7 @@
 # Render Blueprint for the Demo Hub: two Docker web services (the hub, the protocol extractor) + one Postgres database.
-# Region is Frankfurt (EU). Free plans: the web service sleeps after ~15 min idle
-# (first request then takes about a minute), and a free database is deleted after 30 days.
-# Switch both `plan` values to paid ones (e.g. starter / basic-256mb) before real use.
+# Region is Frankfurt (EU). The web services are on free plans: they sleep after ~15 min idle (the first request
+# then takes about a minute). The database is on the smallest paid plan since 28 December 2026: a free one expires
+# after 30 days and is then deleted. Never set it back to free.
 services:
   - type: web
     name: bc-demo-hub
@@ -55,6 +55,7 @@ services:
 
 databases:
   - name: bc-demo-hub-db
-    plan: free
+    plan: 0.1c-256mb
+    diskSizeGB: 1
     region: frankfurt
     postgresMajorVersion: "16"
