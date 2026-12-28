@@ -1673,7 +1673,8 @@ test("A running search shows its steps live: registries, papers and the data sou
   await page.evaluate(() => void ((window as { samePage?: boolean }).samePage = true));
   // The offline data answers this condition slowly (`slowFor`).
   await page.getByTestId("si-submit").click({ noWaitAfter: true });
-  await expect(page.getByTestId("searching")).toContainText("Starting the search", { timeout: 500 });
+  await expect(page.getByTestId("searching")).toContainText("starting the search", { timeout: 500 });
+  await expect(page.getByTestId("search-progress-count")).toHaveText(/^0 of 11 steps/);
   held = false;
   const steps = page.getByTestId("search-progress");
   await expect(steps).toContainText("Searching for fibromyalgia");
@@ -1706,7 +1707,9 @@ test("A running search shows its steps live: registries, papers and the data sou
   await page.getByTestId("ov-condition").fill("fibromyalgia");
   await page.getByRole("button", { name: "Search all sources" }).click({ noWaitAfter: true });
   await expect(step("hdruk")).toHaveAttribute("data-state", "running");
-  await expect(step("bbmri")).toContainText(/\d+ name it/);
+  // One source after the other: those before it are done, those after it wait.
+  await expect(step("emaStudies")).toContainText(/\d+ name it/);
+  await expect(step("bbmri")).toHaveAttribute("data-state", "waiting");
   await expect(page.getByTestId("ov-headline")).toBeVisible();
 
   // The papers are waited for in their own view.

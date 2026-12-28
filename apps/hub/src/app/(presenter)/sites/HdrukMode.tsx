@@ -1,4 +1,4 @@
-import { trackedTab } from "@/lib/progress";
+import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
 import { NamesLooked } from "@/components/sites/NamesLooked";
 import type { ReactNode } from "react";
@@ -14,6 +14,9 @@ import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { Info } from "@/components/sites/Info";
 import { NoResults, SourceNote, RowInfo, RorLink } from "@/components/sites/SourceNote";
+
+/** As the steps of a running search name it. */
+const SOURCE = "HDR UK Innovation Gateway";
 
 type Params = Record<string, string | string[] | undefined>;
 /** Rows shown on the page; the CSV has all. */
@@ -47,7 +50,7 @@ export async function HdrukMode({ sp, conditions }: { sp: Params; conditions: st
     else throw e;
   }
   const searched = !!q && sp.go === "1";
-  const f = await trackedTab(sp, searched, "HDR UK Innovation Gateway", allNamesOf(q?.condition ?? ""), () => searchHdr(q ?? parseHdrQuery({})));
+  const f = await trackedTab(sp, searched, SOURCE, allNamesOf(q?.condition ?? ""), () => searchHdr(q ?? parseHdrQuery({})));
   const chosen = new Set(q?.countries ?? []);
   const types = new Set(q?.types ?? []);
   const access = new Set(q?.access ?? []);
@@ -59,7 +62,7 @@ export async function HdrukMode({ sp, conditions }: { sp: Params; conditions: st
   return (
     <>
       <SearchBox key={JSON.stringify(sp)} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [])}>
-      <form className="si-form" method="get" action="/sites" data-testid="hdr-form" data-follow="">
+      <form className="si-form" method="get" action="/sites" data-testid="hdr-form" data-follow="" data-steps={stepsAhead(tabSteps(SOURCE))}>
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="hdruk" />
         <input type="hidden" name="go" value="1" />

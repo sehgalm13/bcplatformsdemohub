@@ -9,11 +9,29 @@ import { withRor, type RorInfo } from "./ror";
 import { withWikidata, type WikidataInfo } from "./wikidata";
 import { loadSiteAliases, loadSiteTopics } from "@demo-hub/content";
 import { aggregateSites, aliasIndex, type AliasLookup, SiteQueryError, topicMatcher, type TopicDef, COUNTRY_GROUPS, mergeStudies, namesOf, REGISTRIES, type RegStudy, type Registry, type SiteQuery, type SiteResult, withNames } from "./site-intel-model";
-import { joinWork, namesFound, nf, over, plan, say, sharedWork, step, testPause, type Track } from "./progress";
-import { shared, trimCache } from "./shared";
+import { joinWork, NAMES_STEP, namesFound, nf, over, plan, say, sharedWork, step, testPause, type Planned, type Track } from "./progress";
+import { readOnce, shared, trimCache } from "./shared";
 
 /** EU and EEA countries: the only ones CTIS covers. */
 const EEA = new Set(COUNTRY_GROUPS[0].countries);
+
+/** The steps of a search as its waiting screen lists them: what a stored result already has, and what each page adds. */
+const REGISTRY_STEPS: Planned[] = [
+  NAMES_STEP,
+  { id: "ctgov", label: "ClinicalTrials.gov", weight: 3 },
+  { id: "ctis", label: "EU trials (CTIS)", weight: 3 },
+  { id: "isrctn", label: "ISRCTN" },
+  { id: "drks", label: "German register (DRKS)" },
+  { id: "join", label: "Joining the four registries" },
+  { id: "sites", label: "Grouping the study sites into institutions" },
+  { id: "ror", label: "Recognising the hospitals (ROR)", weight: 3 },
+];
+const COUNT_STEPS: Planned[] = [
+  { id: "papers", label: "Counting each hospital's real-world papers (OpenAlex)", weight: 2 },
+  { id: "facts", label: "Looking up hospital types and beds (Wikidata)" },
+];
+export const PARTNERS_STEP: Planned = { id: "partners", label: "Marking our partners and preparing the page" };
+export const SEARCH_STEPS = [...REGISTRY_STEPS, ...COUNT_STEPS, PARTNERS_STEP];
 
 /** The search with all names of its disease (the team's list in content/sites/epidemiology.yaml, and common short forms). */
 const allNames = (q: SiteQuery) => withNames(q, epiFile().title_names);
@@ -137,10 +155,7 @@ export async function runSiteSearch(
 }> {
   const toYear = new Date().getUTCFullYear();
   const search = groupedSearch(q, opts);
-  plan([
-    { id: "papers", label: "Counting each hospital's real-world papers (OpenAlex)", weight: 2 },
-    { id: "facts", label: "Looking up hospital types and beds (Wikidata)" },
-  ]);
+  plan(COUNT_STEPS);
   const { fetched, result: grouped, ror, recentFrom, topic } = await search;
   const names = namesOf(allNames(q));
   const [{ result: withP, papers }, { result: withW, wikidata }] = await Promise.all([
@@ -209,16 +224,7 @@ async function group(q: SiteQuery, opts: { refresh?: boolean }): Promise<Grouped
   const recentFrom = new Date().getUTCFullYear() - 4;
   const def = q.topic ? siteTopicList().find((t) => t.id === q.topic) : undefined;
   if (q.topic && !def) throw new SiteQueryError("Unknown topic.");
-  plan([
-    { id: "names", label: "Finding every name of the disease" },
-    { id: "ctgov", label: "ClinicalTrials.gov", weight: 3 },
-    { id: "ctis", label: "EU trials (CTIS)", weight: 3 },
-    { id: "isrctn", label: "ISRCTN" },
-    { id: "drks", label: "German register (DRKS)" },
-    { id: "join", label: "Joining the four registries" },
-    { id: "sites", label: "Grouping the study sites into institutions" },
-    { id: "ror", label: "Recognising the hospitals (ROR)", weight: 3 },
-  ]);
+  plan(REGISTRY_STEPS);
   over("names", namesFound(namesOf(q)));
   const all = await searchRegistries(q, opts);
   // A topic keeps the studies whose title is about it; the registries' own results stay cached as they are.
@@ -231,19 +237,14 @@ async function group(q: SiteQuery, opts: { refresh?: boolean }): Promise<Grouped
   return { fetched, result, ror, recentFrom, topic: def ? { def, before: all.studies.length } : null };
 }
 
-/** Kept once per server (see shared.ts). */
-const mem = shared("site-intel", () => ({
-  aliasCache: null as { at: number; lookup: AliasLookup } | null,
-}));
-/** The alias list (content/sites/aliases.yaml), read again at most once a minute so edits show without a restart in development. */
+/** The alias list (content/sites/aliases.yaml). */
 export function siteAliases(): AliasLookup {
-  if (!mem.aliasCache || Date.now() - mem.aliasCache.at > 60_000) mem.aliasCache = { at: Date.now(), lookup: aliasIndex(loadSiteAliases(undefined, process.env.SITE_ALIASES_FILE || undefined).institutions) };
-  return mem.aliasCache.lookup;
+  return readOnce("aliases", () => aliasIndex(loadSiteAliases(undefined, process.env.SITE_ALIASES_FILE || undefined).institutions));
 }
 
 /** Every topic from content/sites/topics.yaml, with its group. */
 export function siteTopicGroups() {
-  return loadSiteTopics().groups;
+  return readOnce("topics", () => loadSiteTopics().groups);
 }
 export function siteTopicList(): TopicDef[] {
   return siteTopicGroups().flatMap((g) => g.topics);

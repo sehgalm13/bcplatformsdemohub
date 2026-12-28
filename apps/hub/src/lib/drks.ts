@@ -10,7 +10,8 @@ import { createInflateRaw } from "node:zlib";
 import { db } from "./db";
 import { pause, readJsonArrayGz, RETRY_AFTER_FAILURE_MS, RETRY_SMALL_MS, writeJsonArrayGz } from "./snapshot-io";
 import { compactDrks, drksMatches, fromDrks, JsonArraySplitter, placeDrksSites, unplacedSites, type DrksRaw, type DrksRecord, type RegStudy, type SiteQuery } from "./site-intel-model";
-import { shared } from "./shared";
+import { nf, say } from "./progress";
+import { shared, breather } from "./shared";
 
 /**
  * DRKS (German Clinical Trials Register, drks.de, run by BfArM) for Site Intelligence. DRKS has no
@@ -152,8 +153,15 @@ function startRefresh() {
     });
 }
 
-function finish(records: DrksRecord[], q: SiteQuery, at: Date, fixture: boolean): DrksFetch {
-  const matched = records.filter((r) => drksMatches(r, q));
+async function finish(records: DrksRecord[], q: SiteQuery, at: Date, fixture: boolean): Promise<DrksFetch> {
+  // In short turns: comparing all of them at once kept the live server from answering anyone for two seconds.
+  const breathe = breather();
+  const matched: DrksRecord[] = [];
+  for (let i = 0; i < records.length; i++) {
+    if (drksMatches(records[i], q)) matched.push(records[i]);
+    if (i % 50 === 0) await breathe();
+    if (i % 2000 === 0) say("drks", `${nf(i)} of ${nf(records.length)} studies compared`, i, records.length);
+  }
   return {
     studies: matched.map(fromDrks),
     unplaced: matched.reduce((a, r) => a + unplacedSites(r), 0),
@@ -170,6 +178,7 @@ export async function searchDrks(q: SiteQuery, opts: { refresh?: boolean } = {})
     return finish(records, q, new Date(data.version?.dataTimestamp ?? "2026-01-01T00:00:00Z"), true);
   }
   if (!mem.snapshot) {
+    say("drks", "opening the hub's daily copy");
     mem.loading ??= fromDatabase().finally(() => {
       mem.loading = null;
     });

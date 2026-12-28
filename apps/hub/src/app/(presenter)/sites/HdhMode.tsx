@@ -1,4 +1,4 @@
-import { trackedTab } from "@/lib/progress";
+import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
 import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
@@ -12,6 +12,9 @@ import { ehdenPartnersByRor } from "@/lib/ehden";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
+
+/** As the steps of a running search name it. */
+const SOURCE = "French national catalogue (Health Data Hub)";
 
 type Params = Record<string, string | string[] | undefined>;
 const nf = (n: number) => n.toLocaleString("en-GB");
@@ -43,12 +46,12 @@ export async function HdhMode({ sp, conditions }: { sp: Params; conditions: stri
     else throw e;
   }
   const searched = !!q && sp.go === "1";
-  const f = await trackedTab(sp, searched, "French national catalogue (Health Data Hub)", allNamesOf(q?.condition ?? ""), () => searchHdh(q ?? parseHdhQuery({})));
+  const f = await trackedTab(sp, searched, SOURCE, allNamesOf(q?.condition ?? ""), () => searchHdh(q ?? parseHdhQuery({})));
 
   return (
     <>
       <SearchBox key={JSON.stringify(sp)} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", ["France"])}>
-      <form className="si-form" method="get" action="/sites" data-testid="hdh-form" data-follow="">
+      <form className="si-form" method="get" action="/sites" data-testid="hdh-form" data-follow="" data-steps={stepsAhead(tabSteps(SOURCE))}>
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="hdhfr" />
         <input type="hidden" name="go" value="1" />

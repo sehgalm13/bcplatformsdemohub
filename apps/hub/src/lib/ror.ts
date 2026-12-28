@@ -5,7 +5,7 @@ import { hospitalList } from "./hospital-index";
 import { cityPlace, confirmRorMatch, hospitalAsRor, matchedOrganisations, matchHospital, prepareCountry, trimIndex } from "./hospital-match-model";
 import { acceptRorMatch, countryCode, distanceKm, mergeByRor, normaliseName, rorOrganisation, rorShort, type RorCandidate, type RorMatch, SAME_PLACE_KM, type Site, type SiteResult } from "./site-intel-model";
 import { pause } from "./snapshot-io";
-import { shared } from "./shared";
+import { breather, shared } from "./shared";
 
 /**
  * Matches Site Intelligence institutions to ROR (Research Organization Registry, ror.org; data CC0), then
@@ -133,16 +133,6 @@ function accepted(s: Site, items: RorCandidate[]): RorMatch | null {
 function placed(s: Site, city: { lat: number; lon: number } | null): Site {
   if (!city || (s.geo && distanceKm(s.geo, city) <= SAME_PLACE_KM)) return s;
   return { ...s, geo: null, cityGeo: city };
-}
-
-/** Lets the server answer others after every 20 ms of matching: a search can hold 10,000 rows, and the free server is slow. */
-function breather() {
-  let since = performance.now();
-  return async () => {
-    if (performance.now() - since < 20) return;
-    await pause();
-    since = performance.now();
-  };
 }
 
 export async function withRor(r: SiteResult, recentFrom: number): Promise<{ result: SiteResult; ror: RorInfo }> {

@@ -1,5 +1,6 @@
 import "server-only";
 import { loadSiteClaims } from "@demo-hub/content";
+import { readOnce } from "./shared";
 import { EMA_SOURCE_LINE, searchRwd } from "./ema-rwd";
 import { allClaimsRows, CLAIMS_TYPE, claimsCountries, claimsRows, type ClaimsQuery, type ClaimsRow, type CuratedClaims } from "./claims-model";
 import { parseRwdQuery } from "./rwd-model";
@@ -23,7 +24,7 @@ export interface ClaimsFetch {
 }
 
 export function curatedClaims(): CuratedClaims[] {
-  return loadSiteClaims(undefined, process.env.SITE_CLAIMS_FILE || undefined).databases;
+  return readOnce("claims", () => loadSiteClaims(undefined, process.env.SITE_CLAIMS_FILE || undefined).databases);
 }
 
 export const CLAIMS_SOURCE_LINE = (read: string) =>

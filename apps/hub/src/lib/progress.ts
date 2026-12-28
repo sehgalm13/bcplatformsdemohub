@@ -52,8 +52,19 @@ export function joinWork(track: Track) {
   if (t && t !== track) t.items.push(track);
 }
 
+export interface Planned {
+  id: string;
+  label: string;
+  weight?: number;
+}
+export const NAMES_STEP: Planned = { id: "names", label: "Finding every name of the disease" };
+/** A data source tab's steps. */
+export const tabSteps = (source: string): Planned[] => [NAMES_STEP, { id: "source", label: source, weight: 4 }];
+/** The steps a search form's panel shows at the click, before the search has begun (`data-steps`). */
+export const stepsAhead = (steps: Planned[]) => JSON.stringify(steps.map((s) => ({ id: s.id, label: s.label, weight: s.weight ?? 1, state: "waiting", note: "" })));
+
 /** The steps to come, in order, so the whole way is seen from the start. */
-export function plan(stages: { id: string; label: string; weight?: number }[]) {
+export function plan(stages: Planned[]) {
   const t = here.getStore();
   if (t) for (const s of stages) t.items.push({ id: s.id, label: s.label, state: "waiting", note: "", weight: s.weight ?? 1 });
 }
@@ -103,7 +114,7 @@ interface CopyRead {
 export async function trackedTab<T extends CopyRead>(params: Record<string, string | string[] | undefined>, searched: boolean, source: string, names: string[], work: () => Promise<T>): Promise<T> {
   if (!searched) return work();
   return tracked(params, async () => {
-    plan([...(names.length ? [{ id: "names", label: "Finding every name of the disease" }] : []), { id: "source", label: source, weight: 4 }]);
+    plan(tabSteps(source).filter((s) => s.id !== "names" || names.length > 0));
     over("names", namesFound(names));
     return step("source", "opening the hub's copy and comparing every record", work, (f) => (f.loading ?? f.error ? { state: "failed", note: (f.loading ?? f.error)! } : `${nf(f.rows.length)} of ${nf(f.read ?? f.rows.length)} records match`));
   });

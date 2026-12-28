@@ -1,4 +1,4 @@
-import { tracked } from "@/lib/progress";
+import { stepsAhead, tracked } from "@/lib/progress";
 import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
 import { Info, InfoTip } from "@/components/sites/Info";
@@ -6,7 +6,7 @@ import { REAL_DATA, RowInfo } from "@/components/sites/SourceNote";
 import { loadPartnerIndex } from "@/lib/partner-network";
 import { onLists as onPartnerLists, siteMarks, type PartnerMark } from "@/lib/partner-match-model";
 import { PartnerBadges } from "@/components/partners/PartnerBadges";
-import { runOverview } from "@/lib/rwd-overview";
+import { OVERVIEW_STEPS, runOverview } from "@/lib/rwd-overview";
 import { db } from "@/lib/db";
 import { rwdSiteKey } from "@/lib/rwd-shortlist-model";
 import { addRwdToShortlist } from "./shortlists/actions";
@@ -71,7 +71,7 @@ export async function OverviewMode({ sp, conditions }: { sp: Params; conditions:
   return (
     <>
       <SearchBox key={JSON.stringify(sp)} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [], [q?.weak ? "weaker matches counted" : "", q?.holdersOnly ? "data holders only" : ""])}>
-      <form className="si-form" method="get" action="/sites" data-testid="ov-form" data-follow="">
+      <form className="si-form" method="get" action="/sites" data-testid="ov-form" data-follow="" data-steps={stepsAhead(OVERVIEW_STEPS)}>
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="all" />
         <input type="hidden" name="go" value="1" />

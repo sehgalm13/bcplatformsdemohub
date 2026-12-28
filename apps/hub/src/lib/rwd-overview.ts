@@ -1,6 +1,6 @@
 import "server-only";
 import { allNamesOf } from "./epi-fetch";
-import { namesFound, nf, over, plan, say, testPause } from "./progress";
+import { NAMES_STEP, namesFound, nf, over, plan, say, testPause, type Planned } from "./progress";
 import type { StageState } from "./progress-model";
 import { BBMRI_SOURCE_LINE, searchBbmri } from "./bbmri";
 import { CLAIMS_SOURCE_LINE, searchClaims } from "./claims";
@@ -146,6 +146,9 @@ async function run(id: OverviewSourceId, q: OverviewQuery): Promise<Run> {
   }
 }
 
+/** The overview's steps, one per source. */
+export const OVERVIEW_STEPS: Planned[] = [NAMES_STEP, ...OVERVIEW_SOURCES.map((s) => ({ id: s.id, label: s.label })), { id: "institutions", label: "Combining the institutions across sources" }];
+
 /** What a source's search found, in the words of its card. */
 function told(id: OverviewSourceId, q: OverviewQuery, r: Run): { state: StageState; note: string } {
   if (r.status !== "ok") return { state: r.status === "out-of-scope" ? "skipped" : "failed", note: r.note ?? "not available" };
@@ -155,14 +158,12 @@ function told(id: OverviewSourceId, q: OverviewQuery, r: Run): { state: StageSta
 }
 
 export async function runOverview(q: OverviewQuery): Promise<Overview> {
-  plan([
-    ...(q.condition ? [{ id: "names", label: "Finding every name of the disease" }] : []),
-    ...OVERVIEW_SOURCES.map((s) => ({ id: s.id, label: s.label })),
-    { id: "institutions", label: "Combining the institutions across sources" },
-  ]);
+  plan(OVERVIEW_STEPS.filter((s) => s.id !== "names" || !!q.condition));
   over("names", namesFound(allNamesOf(q.condition)));
-  const runs = await Promise.all(
-    OVERVIEW_SOURCES.map(async (def): Promise<[OverviewSourceId, Run]> => {
+  const runs: [OverviewSourceId, Run][] = [];
+  // One after the other: they are compared by this one server, so side by side is no faster, and nothing could be told in between.
+  for (const def of OVERVIEW_SOURCES) {
+    const one = async (): Promise<[OverviewSourceId, Run]> => {
       if (!inScope(def, q)) {
         over(def.id, `covers ${inText(def.country!)} only`, "skipped");
         return [def.id, { status: "out-of-scope", note: `Covers ${inText(def.country!)} only, which is not among the chosen countries.` }];
@@ -173,8 +174,10 @@ export async function runOverview(q: OverviewQuery): Promise<Overview> {
       const t = told(def.id, q, r);
       over(def.id, t.note, t.state);
       return [def.id, r];
-    }),
-  );
+    };
+    runs.push(await one());
+    await new Promise((ok) => setTimeout(ok, 5));
+  }
   say("institutions", "matching the holders by their ROR identifier");
   const [ern, ehden] = await Promise.all([ernMembersByRor().catch(() => new Map()), ehdenPartnersByRor().catch(() => new Map())]);
   const cards = runs.map(([id, r]) => sourceCard(sourceDef(id), q, r));

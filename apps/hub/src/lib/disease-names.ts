@@ -331,11 +331,22 @@ const COLLECTION_ICD: [RegExp, string[]][] = [
   [/\bimmune thrombocytopenia/i, ["D69.3"]],
   [/^epilepsy$/i, ["G40"]],
 ];
-export const collectionIcd = (names: string[]): string[] => [...new Set([...conditionIcd(names), ...COLLECTION_ICD.filter(([re]) => names.some((n) => re.test(n.trim()))).flatMap(([, codes]) => codes)])];
+export const collectionIcd = (names: string[]): string[] => once("collection", names, () => [...new Set([...conditionIcd(names), ...COLLECTION_ICD.filter(([re]) => names.some((n) => re.test(n.trim()))).flatMap(([, codes]) => codes)])]);
 /** Whether a study's ICD-10 code is one of the categories or a part of it ("C81.1" for C81). A block such as "C81-C96" (all blood cancers) names none of them. */
 export const hasIcd = (codes: string[], categories: string[]) => codes.some((c) => categories.some((p) => c === p || (c.startsWith(p.includes(".") ? p : `${p}.`) && !c.includes("-"))));
+/** Asked for every record of a copy, so each search's answer is kept. */
+const keptCodes = new Map<string, string[]>();
+function once(kind: string, names: string[], find: () => string[]): string[] {
+  const key = `${kind}|${names.join("|")}`;
+  let codes = keptCodes.get(key);
+  if (!codes) {
+    codes = find();
+    if (keptCodes.size > 200) keptCodes.clear();
+    keptCodes.set(key, codes);
+  }
+  return codes;
+}
 export function conditionIcd(condition: string | string[]): string[] {
   const names = [condition].flat();
-  if (names.some((n) => /\bsmall[- ]cell\b/i.test(n))) return [];
-  return CONDITION_ICD.filter(([re]) => names.some((n) => re.test(n.trim()))).flatMap(([, codes]) => codes);
+  return once("condition", names, () => (names.some((n) => /\bsmall[- ]cell\b/i.test(n)) ? [] : CONDITION_ICD.filter(([re]) => names.some((n) => re.test(n.trim()))).flatMap(([, codes]) => codes)));
 }

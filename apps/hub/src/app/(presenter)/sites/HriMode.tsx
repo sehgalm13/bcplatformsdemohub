@@ -1,4 +1,4 @@
-import { trackedTab } from "@/lib/progress";
+import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
 import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
@@ -16,6 +16,9 @@ import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { choicesWith, isTicked, tickNote } from "@/lib/tick-model";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
+
+/** As the steps of a running search name it. */
+const SOURCE = "Health-RI catalogue (Netherlands)";
 
 type Params = Record<string, string | string[] | undefined>;
 /** Rows shown on the page; the CSV has all. */
@@ -49,7 +52,7 @@ export async function HriMode({ sp, conditions }: { sp: Params; conditions: stri
     else throw e;
   }
   const searched = !!q && sp.go === "1";
-  const f = await trackedTab(sp, searched, "Health-RI catalogue (Netherlands)", allNamesOf(q?.condition ?? ""), () => searchHri(q ?? parseHriQuery({})));
+  const f = await trackedTab(sp, searched, SOURCE, allNamesOf(q?.condition ?? ""), () => searchHri(q ?? parseHriQuery({})));
   const access = new Set(q?.access ?? []);
   // Every value the copy holds (and any chosen one it does not), ticked when searched.
   const accessChoices = choicesWith(f.access, access);
@@ -57,7 +60,7 @@ export async function HriMode({ sp, conditions }: { sp: Params; conditions: stri
   return (
     <>
       <SearchBox key={JSON.stringify(sp)} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", ["Netherlands"])}>
-      <form className="si-form" method="get" action="/sites" data-testid="hri-form" data-follow="">
+      <form className="si-form" method="get" action="/sites" data-testid="hri-form" data-follow="" data-steps={stepsAhead(tabSteps(SOURCE))}>
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="hri" />
         <input type="hidden" name="go" value="1" />

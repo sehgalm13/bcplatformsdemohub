@@ -10,6 +10,26 @@ export function shared<T>(name: string, first: () => T): T {
   return store.get(name) as T;
 }
 
+/**
+ * A content file read once: checking one takes 10 to 50 ms, twenty times that on the live server, and a search asked for the
+ * disease names a dozen times. Content ships with the hub, so only in development is it read again, at most once a minute.
+ */
+export function readOnce<T>(name: string, read: () => T): T {
+  const kept = shared(`content.${name}`, () => ({ at: 0, value: undefined as T | undefined }));
+  if (kept.value === undefined || (process.env.NODE_ENV !== "production" && Date.now() - kept.at > 60_000)) Object.assign(kept, { at: Date.now(), value: read() });
+  return kept.value as T;
+}
+
+/** Lets the server answer others during long work: call it as often as you like, it pauses every 15 ms. */
+export function breather(): () => Promise<void> {
+  let turn = Date.now();
+  return async () => {
+    if (Date.now() - turn < 15) return;
+    await new Promise((r) => setImmediate(r));
+    turn = Date.now();
+  };
+}
+
 /** Drops the oldest entries of a cache until what is left weighs at most `max` (the newest always stays). */
 export function trimCache<T>(cache: Map<string, T>, weigh: (value: T) => number, max: number) {
   let total = 0;

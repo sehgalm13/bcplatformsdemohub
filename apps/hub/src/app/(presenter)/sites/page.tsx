@@ -1,10 +1,10 @@
-import { plan, step, tracked } from "@/lib/progress";
+import { plan, step, stepsAhead, tracked } from "@/lib/progress";
 import Link from "next/link";
 import { Fragment, Suspense, ViewTransition, type ReactNode } from "react";
 import { STUDY_CAP } from "@/lib/ctgov";
 import { CTIS_CAP } from "@/lib/ctis";
 import { ISRCTN_CAP } from "@/lib/isrctn";
-import { runSiteSearch, siteTopicGroups, sourceLines, type RegistriesFetch } from "@/lib/site-intel";
+import { PARTNERS_STEP, runSiteSearch, SEARCH_STEPS, siteTopicGroups, sourceLines, type RegistriesFetch } from "@/lib/site-intel";
 import { PAPERS_TOP } from "@/lib/openalex";
 import type { RorInfo } from "@/lib/ror";
 import type { PapersInfo } from "@/lib/openalex";
@@ -162,7 +162,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
       // The waiting screen follows the search step by step (`/sites/progress`).
       ({ fetched, result, ror, papers, topic, names } = await tracked(sp, async () => {
         const search = runSiteSearch(query, { refresh: sp.refresh === "1" });
-        plan([{ id: "partners", label: "Marking our partners and preparing the page" }]);
+        plan([PARTNERS_STEP]);
         const found = await search;
         partnerIdx = await step("partners", "comparing with our partner lists", () => loadPartnerIndex(), (p) => (p ? "ready" : "no partner lists uploaded"));
         return found;
@@ -200,7 +200,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
     </Info>
   );
   const form = (
-      <form className="si-form sx-form" method="get" action="/sites" data-testid="si-form" data-follow="" key={withParams(sp, {})}>
+      <form className="si-form sx-form" method="get" action="/sites" data-testid="si-form" data-follow="" data-steps={stepsAhead(SEARCH_STEPS)} key={withParams(sp, {})}>
         <div className="sx-form-first">
           <label className="sx-disease">
             Condition

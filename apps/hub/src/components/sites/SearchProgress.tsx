@@ -5,7 +5,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { progressShare, stepsDone, type ProgressAnswer, type Stage } from "@/lib/progress-model";
 
-const ASK_MS = 500;
+/** After a broken line, or a search that has not begun. */
+const AGAIN_MS = 500;
 const MARK: Record<Stage["state"], string> = { waiting: "", running: "", done: "✓", skipped: "–", failed: "!" };
 const SAID: Record<Stage["state"], string> = { waiting: "waiting", running: "running", done: "done", skipped: "skipped", failed: "did not work" };
 
@@ -13,12 +14,12 @@ const SAID: Record<Stage["state"], string> = { waiting: "waiting", running: "run
  * The steps of a running search, live, from the click on its button: a search form (`data-follow`) is sent in the page that is
  * open, whose place this panel takes at once and keeps until the results are there (a page load of its own had left nothing to
  * see for about five seconds on the live server). A page opened by its address shows the same steps on its waiting screen
- * (`ProgressSlot`). Everything shown is reported by the search itself, asked for twice a second; the bar is the share of steps done.
+ * (`ProgressSlot`). Everything shown is told by the search itself as it happens; the bar is the share of steps done.
  */
 export function SearchProgress() {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [sent, setSent] = useState<{ query: string; n: number } | null>(null);
+  const [sent, setSent] = useState<{ query: string; steps?: string; n: number } | null>(null);
   useEffect(() => {
     // On the document, so the form's own checks and its button come first.
     const onSubmit = (e: SubmitEvent) => {
@@ -27,7 +28,7 @@ export function SearchProgress() {
       e.preventDefault();
       const p = new URLSearchParams();
       for (const [k, v] of new FormData(form, e.submitter)) if (typeof v === "string" && v.trim()) p.append(k, v.trim());
-      setSent((old) => ({ query: p.toString(), n: (old?.n ?? 0) + 1 }));
+      setSent((old) => ({ query: p.toString(), steps: form.dataset.steps, n: (old?.n ?? 0) + 1 }));
       start(() => router.push(`${new URL(form.action, location.href).pathname}?${p}`));
     };
     document.addEventListener("submit", onSubmit);
@@ -56,7 +57,7 @@ export function SearchProgress() {
       {pending && sent && (
         <div className="sx-searching" data-testid="searching">
           <section className="card" role="status" aria-live="off">
-            <Steps key={sent.n} part="search" query={sent.query} title="Searching" now />
+            <Steps key={sent.n} part="search" query={sent.query} title="Searching" ahead={sent.steps ?? "[]"} />
           </section>
         </div>
       )}
@@ -65,39 +66,54 @@ export function SearchProgress() {
   );
 }
 
-const STARTING: ProgressAnswer = { run: 0, seconds: 0, finished: false, stages: [{ id: "start", label: "Starting the search", state: "running", note: "", weight: 1 }] };
+/** The steps still ahead, the first one under way: what the panel shows until the search tells its own. */
+function starting(ahead: string): ProgressAnswer {
+  const stages = JSON.parse(ahead) as Stage[];
+  return { run: 0, seconds: 0, finished: false, stages: stages.map((s, i) => (i ? s : { ...s, state: "running", note: "starting the search" })) };
+}
 
-/** `now`: shown from the start, before the search has reported its first step. */
-function Steps({ part, query, title, now = false }: { part: string; query: string; title: string; now?: boolean }) {
-  const [p, setP] = useState<ProgressAnswer | null>(now ? STARTING : null);
+/** `ahead`: the steps to show from the start (the click), before the search has reported its first; its seconds then count from there. */
+function Steps({ part, query, title, ahead }: { part: string; query: string; title: string; ahead?: string }) {
+  const [p, setP] = useState<ProgressAnswer | null>(() => (ahead === undefined ? null : starting(ahead)));
+  const [since, setSince] = useState(0);
+  useEffect(() => {
+    const began = Date.now();
+    const t = window.setInterval(() => setSince(Math.floor((Date.now() - began) / 1000)), 250);
+    return () => window.clearInterval(t);
+  }, []);
   const share = useRef({ run: 0, most: 0 });
   const address = `/sites/progress?${new URLSearchParams([...new URLSearchParams(query), ["part", part]])}`;
   useEffect(() => {
-    let on = true;
+    const end = new AbortController();
     let t = 0;
-    const began = Date.now();
-    let live = false;
-    const ask = async () => {
+    const listen = async () => {
+      let finished = false;
       try {
-        const r = await fetch(address, { cache: "no-store" });
-        const a = r.ok ? ((await r.json()) as ProgressAnswer) : null;
-        // The same search of a moment ago can still be answered, all done, until the new one has begun.
-        const old = now && !live && !!a?.finished && Date.now() - began < 2000;
-        if (on && a?.stages.length && !old) {
-          live = true;
+        const r = await fetch(address, { cache: "no-store", signal: end.signal });
+        const lines = r.ok ? r.body?.pipeThrough(new TextDecoderStream()).getReader() : undefined;
+        let rest = "";
+        while (lines) {
+          const { value, done } = await lines.read();
+          if (done) break;
+          const parts = (rest + value).split("\n");
+          rest = parts.pop() ?? "";
+          const latest = parts.at(-1);
+          if (!latest) continue;
+          const a = JSON.parse(latest) as ProgressAnswer;
+          finished = a.finished;
           setP(a);
         }
       } catch {
-        // The next question may be answered; the last answer stays.
+        // The line broke: asked again below; the last answer stays.
       }
-      if (on) t = window.setTimeout(ask, live ? ASK_MS : ASK_MS / 2);
+      if (!finished && !end.signal.aborted) t = window.setTimeout(listen, AGAIN_MS);
     };
-    void ask();
+    void listen();
     return () => {
-      on = false;
+      end.abort();
       window.clearTimeout(t);
     };
-  }, [address, now]);
+  }, [address]);
   if (!p) return null;
   // The bar never goes back: a step can turn out to hold more than it first said.
   if (share.current.run !== p.run) share.current = { run: p.run, most: 0 };
@@ -113,7 +129,7 @@ function Steps({ part, query, title, now = false }: { part: string; query: strin
           {condition ? ` for ${condition}` : ""}
         </strong>
         <span className="small muted" data-testid="search-progress-count">
-          {p.run ? `${done} of ${p.stages.length} steps · ${p.seconds} s` : ""}
+          {done} of {p.stages.length} steps · {ahead === undefined ? p.seconds : since} s
         </span>
       </div>
       <div className="sx-progress-bar" role="progressbar" aria-label={title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>

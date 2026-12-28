@@ -1,4 +1,4 @@
-import { trackedTab } from "@/lib/progress";
+import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
 import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
@@ -13,6 +13,9 @@ import { choicesWith, tickNote } from "@/lib/tick-model";
 import { CountryChoices } from "@/components/sites/CountryChoices";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
+
+/** As the steps of a running search name it. */
+const SOURCE = "HMA-EMA catalogue: studies";
 
 type Params = Record<string, string | string[] | undefined>;
 /** Rows shown on the page; the CSV has all. */
@@ -45,7 +48,7 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
     else throw e;
   }
   const searched = !!q && sp.go === "1";
-  const f = await trackedTab(sp, searched, "HMA-EMA catalogue: studies", allNamesOf(q?.condition ?? ""), () => searchEmaStudies(q ?? parseStudyQuery({})));
+  const f = await trackedTab(sp, searched, SOURCE, allNamesOf(q?.condition ?? ""), () => searchEmaStudies(q ?? parseStudyQuery({})));
   const chosen = new Set(q?.countries ?? []);
   // Every value the copy holds (and any chosen one it does not), ticked when searched.
   const countryChoices = choicesWith(f.countries, chosen);
@@ -53,7 +56,7 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
   return (
     <>
       <SearchBox key={JSON.stringify(sp)} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [])}>
-      <form className="si-form" method="get" action="/sites" data-testid="study-form" data-follow="">
+      <form className="si-form" method="get" action="/sites" data-testid="study-form" data-follow="" data-steps={stepsAhead(tabSteps(SOURCE))}>
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="view" value="studies" />
         <input type="hidden" name="go" value="1" />

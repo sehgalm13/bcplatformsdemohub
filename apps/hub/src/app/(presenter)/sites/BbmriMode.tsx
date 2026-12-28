@@ -1,4 +1,4 @@
-import { trackedTab } from "@/lib/progress";
+import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { NamesLooked } from "@/components/sites/NamesLooked";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -15,6 +15,9 @@ import { choicesWith, isTicked, tickNote } from "@/lib/tick-model";
 import { CountryChoices } from "@/components/sites/CountryChoices";
 import { CountryPresets } from "@/components/sites/CountryPresets";
 import { SubmitButton } from "@/components/sites/SubmitButton";
+
+/** As the steps of a running search name it. */
+const SOURCE = "BBMRI-ERIC Directory (biobanks)";
 
 type Params = Record<string, string | string[] | undefined>;
 /** Rows shown on the page; the CSV has all. */
@@ -48,7 +51,7 @@ export async function BbmriMode({ sp, conditions }: { sp: Params; conditions: st
     else throw e;
   }
   const searched = !!q && sp.go === "1";
-  const f = await trackedTab(sp, searched, "BBMRI-ERIC Directory (biobanks)", allNamesOf(q?.condition ?? ""), () => searchBbmri(q ?? parseBbmriQuery({})));
+  const f = await trackedTab(sp, searched, SOURCE, allNamesOf(q?.condition ?? ""), () => searchBbmri(q ?? parseBbmriQuery({})));
   const chosen = new Set(q?.countries ?? []);
   const mats = new Set(q?.materials ?? []);
   const cats = new Set(q?.dataCategories ?? []);
@@ -60,7 +63,7 @@ export async function BbmriMode({ sp, conditions }: { sp: Params; conditions: st
   return (
     <>
       <SearchBox key={JSON.stringify(sp)} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [])}>
-      <form className="si-form" method="get" action="/sites" data-testid="bbmri-form" data-follow="">
+      <form className="si-form" method="get" action="/sites" data-testid="bbmri-form" data-follow="" data-steps={stepsAhead(tabSteps(SOURCE))}>
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="bbmri" />
         <input type="hidden" name="go" value="1" />
