@@ -1444,7 +1444,6 @@ test("map and table are one page, map on top; ticks stay through filters, a row 
   const top = async (id: string) => (await page.getByTestId(id).boundingBox())!.y;
   expect(await top("si-table")).toBeGreaterThan(await top("si-map"));
   await expect(page.getByTestId("si-row")).toHaveCount(4);
-  await expect(page.getByTestId("sx-row")).toHaveCount(0);
   // Two ticks; one filtered away stays ticked and is counted, also after the filter is cleared.
   const ticked = page.getByTestId("si-ticked");
   await page.getByTestId("si-row").filter({ hasText: "Beispielstadt" }).getByRole("checkbox").check();
@@ -1463,17 +1462,17 @@ test("map and table are one page, map on top; ticks stay through filters, a row 
   // A row's institution, shown on the map.
   await showOnMap(page, "Klinik Muster");
   await expect(page.getByTestId("si-map")).toBeInViewport();
-  // A bubble lists its hospitals beside the map; one opens its details, and there is a way back to the list.
+  // Every institution is a dot of its own at every zoom, none covering another; a click opens its details.
   await page.getByTestId("sm-preset-world").click();
   await page.waitForTimeout(900); // the map glides there
-  await page.getByTestId("si-map-bubble").first().click({ force: true });
-  await expect(page.getByTestId("sx-around")).toBeVisible();
-  const n = await page.getByTestId("sx-around").getByTestId("sx-row").count();
-  expect(n).toBeGreaterThan(1);
-  await page.getByTestId("sx-row").last().click();
-  await expect(page.getByTestId("sm-card")).toBeVisible();
-  await page.getByTestId("sx-back").click();
-  await expect(page.getByTestId("sx-row")).toHaveCount(n);
+  const dots = page.getByTestId("si-map-point");
+  await expect(dots).toHaveCount(3);
+  await expect(page.getByTestId("si-map-bubble")).toHaveCount(0);
+  const at = await dots.locator("circle:last-child").evaluateAll((l) => l.map((c) => ["cx", "cy", "r"].map((a) => Number(c.getAttribute(a)))));
+  for (let i = 0; i < at.length; i++) for (let j = 0; j < i; j++) expect(Math.hypot(at[i][0] - at[j][0], at[i][1] - at[j][1])).toBeGreaterThanOrEqual(at[i][2] + at[j][2]);
+  const name = (await dots.last().getAttribute("data-name"))!;
+  await dots.last().click();
+  await expect(page.getByTestId("sm-card").getByRole("heading", { level: 2 })).toHaveText(name);
   // Both ticked institutions reach the shortlist, also the one a filter hides; then the ticks are let go.
   await page.goto(`${TABLE}&find=exemple`);
   await expect(ticked).toHaveText("2 ticked");

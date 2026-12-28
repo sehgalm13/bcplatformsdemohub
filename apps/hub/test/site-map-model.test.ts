@@ -10,8 +10,8 @@ import {
   institutionType,
   pointRegion,
   radiusFor,
-  atlasItems, clusterCity, clusterPoints, fitLabels,
-  spreadShared,
+  atlasItems, dotSizes, fitLabels,
+  placeApart,
   strongestMark,
   type SiteMapPoint,
 } from "../src/lib/site-map-model";
@@ -110,16 +110,28 @@ test("country totals count institutions and count the colour lens's categories",
   assert.equal(t[0].lat, 50.5);
 });
 
-test("institutions that share a place are spread around it; others stay put", () => {
-  const list = [pt({ lat: 52.37, lon: 4.9 }), pt({ lat: 52.37, lon: 4.9 }), pt({ lat: 52.37, lon: 4.9 }), pt({ lat: 51, lon: 4 })];
-  const offs = spreadShared(list, [10, 4, 4, 4]);
-  assert.deepEqual(offs[0], [0, 0], "the largest stays in the middle");
-  assert.notDeepEqual(offs[1], offs[2]);
-  assert.ok(Math.hypot(...offs[1]) > 0);
-  assert.deepEqual(offs[3], [0, 0]);
+test("every institution is a dot of its own: none covers another, the largest stay in place", () => {
+  const near = (xy: [number, number][], radii: number[], gap = 1) => {
+    const off = placeApart(xy, radii, gap);
+    const at = xy.map((p, i) => [p[0] + off[i][0], p[1] + off[i][1]]);
+    for (let i = 0; i < at.length; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(at[i][0] - at[j][0], at[i][1] - at[j][1]) >= radii[i] + radii[j] + gap - 0.01, `${i} covers ${j}`);
+    return off;
+  };
+  const off = near([[50, 50], [50, 50], [50, 50], [200, 50]], [4, 10, 4, 4]);
+  assert.deepEqual(off[1], [0, 0], "the largest stays in the middle");
+  assert.deepEqual(off[3], [0, 0], "one with room around it does not move");
+  // A thousand in a few towns: all apart, close to their place, and quick.
+  const many = Array.from({ length: 1000 }, (_, i): [number, number] => [(i % 9) * 60, (i % 7) * 55]);
+  const t0 = performance.now();
+  const moved = near(many, many.map((_, i) => 2.4 + (i % 5) * 0.5));
+  assert.ok(performance.now() - t0 < 2000);
+  assert.ok(Math.max(...moved.map((o) => Math.hypot(...o))) < 45);
   assert.equal(radiusFor(0, 0), 3);
   assert.equal(radiusFor(100, 100, 3, 16), 16);
   assert.equal(radiusFor(25, 100, 3, 16), 8);
+  // Many are drawn small, and larger closer in.
+  assert.ok(dotSizes(1000, 0)[1] < dotSizes(44, 0)[1]);
+  assert.ok(dotSizes(1000, 4)[0] > dotSizes(1000, 0)[0]);
 });
 
 test("sites become map points in table order; rows without a place are counted", () => {
@@ -167,21 +179,7 @@ test("sites become map points in table order; rows without a place are counted",
   assert.equal(atlasItems([site({ geo: { lat: 1, lon: 1 } })], 0, () => ({ partner: "", partnerText: "" })).items.length, 0);
 });
 
-test("institutions close together share a bubble, at the one with the most studies; every one is in exactly one", () => {
-  const xy: [number, number][] = [[0, 0], [5, 0], [30, 0], [34, 0], [100, 100]];
-  const c = clusterPoints(xy, [1, 9, 2, 1, 1], 10);
-  assert.deepEqual(c.map((x) => [x.members, x.x]), [[[1, 0], 5], [[2, 3], 30], [[4], 100]]);
-  // Zoomed in, they come apart; those at one place never do.
-  assert.equal(clusterPoints(xy, [1, 9, 2, 1, 1], 2).length, 5);
-  assert.equal(clusterPoints([[7, 7], [7, 7]], [1, 1], 0.001).length, 1);
-  const many = Array.from({ length: 900 }, (_, i): [number, number] => [(i * 37) % 211, (i * 53) % 97]);
-  const all = clusterPoints(many, many.map((_, i) => i % 7), 12).flatMap((x) => x.members).sort((a, b) => a - b);
-  assert.deepEqual(all, many.map((_, i) => i));
-  assert.equal(clusterCity(["Bern", "Zurich", "", "Zurich"]), "Zurich");
-  assert.equal(clusterCity([""]), "");
-});
-
-test("map labels never cover a bubble or each other", () => {
+test("map labels never cover a dot or each other", () => {
   const b = (x: number, y: number, text: string) => ({ x, y, r: 10, text });
   // The second bubble stands where the first label would go to the right: it goes to the left.
   assert.deepEqual(fitLabels([b(100, 100, "Zurich"), b(140, 100, "Chur")], 9), [{ i: 0, side: "left" }, { i: 1, side: "right" }]);

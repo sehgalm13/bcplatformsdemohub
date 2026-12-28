@@ -107,26 +107,20 @@ export function SiteAtlas({
   children: ReactNode;
 }) {
   const [picked, setPicked] = useState<string | null>(() => (left?.query === query ? left.picked : null));
-  /** The hospitals of the bubble last clicked, and whether they are listed (else the chosen one is shown). */
-  const [group, setGroup] = useState<{ keys: Set<string>; name: string } | null>(null);
   const [bring, setBring] = useState<{ key: string; n: number } | null>(null);
-  const [side, setSide] = useState<"one" | "group" | "closed">("one");
+  const [closed, setClosed] = useState(false);
   // The region just clicked, until the page answers.
   const [asked, setAsked] = useState<{ id: Preset; stamp: string; n: number } | null>(null);
   const region = asked && asked.stamp === stamp ? asked.id : given;
   const box = useRef<HTMLDivElement>(null);
   const placed = useMemo(() => items.filter((x) => x.placed), [items]);
-  const around = useMemo(() => (group ? items.filter((x) => group.keys.has(x.key)) : []), [items, group]);
   // None picked yet, or filtered away: the first of the table.
-  const chosen = side === "closed" ? null : (items.find((x) => x.key === picked) ?? items[0] ?? null);
-  const listing = side === "group" && around.length > 0;
-  const groupName = `${nf(around.length)} ${around.length === 1 ? "institution" : "institutions"}${group?.name ? ` around ${group.name}` : " close together"}`;
-  const top = Math.max(1, ...around.map((x) => x.studies));
+  const chosen = closed ? null : (items.find((x) => x.key === picked) ?? items[0] ?? null);
 
   const pick = (key: string) => {
     left = { query, picked: key };
     setPicked(key);
-    setSide("one");
+    setClosed(false);
   };
   // The chosen hospital's row is marked in the table, whichever page of it is shown.
   useEffect(() => {
@@ -141,14 +135,13 @@ export function SiteAtlas({
       value={(id) => {
         pick(id);
         setBring((b) => ({ key: id, n: (b?.n ?? 0) + 1 }));
-        setGroup(null);
         box.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       }}
     >
       <RegionPick.Provider value={{ region, go: (id) => setAsked((a) => ({ id, stamp, n: (a?.n ?? 0) + 1 })) }}>
       <div className="sx-work" ref={box} data-testid="si-atlas">
           {filters}
-          <section className="sx-panel sx-mapcard" aria-label="Map" data-side={chosen || listing ? "" : undefined} data-testid="si-map-section">
+          <section className="sx-panel sx-mapcard" aria-label="Map" data-side={chosen ? "" : undefined} data-testid="si-map-section">
             <SiteMap
               points={placed}
               withoutPlace={withoutPlace}
@@ -161,65 +154,20 @@ export function SiteAtlas({
               selected={chosen?.key ?? null}
               bring={bring}
               onSelect={pick}
-              onGroup={(keys, name) => {
-                setGroup({ keys: new Set(keys), name });
-                setSide("group");
-              }}
             />
-            {(chosen || listing) && (
+            {chosen && (
               <div className="sx-side">
-                {listing ? (
-                  <section className="sx-around" aria-label={groupName} data-testid="sx-around">
-                    <header>
-                      <h2>{groupName}</h2>
-                      <button type="button" className="sx-close" aria-label="Close" onClick={() => (setGroup(null), setSide("one"))}>
-                        ×
-                      </button>
-                    </header>
-                    {around.map((x) => (
-                      <button key={x.key} type="button" className="sx-row" aria-pressed={picked === x.key} onClick={() => pick(x.key)} data-testid="sx-row">
-                        <span className="sx-row-name">{x.name}</span>
-                        <span className="sx-row-n">{nf(x.studies)}</span>
-                        <span className="sx-row-place">{[x.city, x.country].filter(Boolean).join(", ")}</span>
-                        <span className="sx-row-unit">{x.studies === 1 ? "study" : "studies"}</span>
-                        <span className="sx-row-bar" title={`${nf(x.recruiting)} of ${nf(x.studies)} recruiting now`}>
-                          <i style={{ width: `${(x.studies / top) * 100}%` }} />
-                          <b style={{ width: `${(x.recruiting / top) * 100}%` }} />
-                        </span>
-                        {(x.recruiting > 0 || x.partnerText || onShortlists[x.pick]) && (
-                          <span className="sx-row-tags">
-                            {x.recruiting > 0 && <span>{nf(x.recruiting)} recruiting now</span>}
-                            {x.partnerText && <span className={`fz-pmark fz-pmark-${x.partner === "hint" ? "named" : x.partner}`}>{x.partnerText}</span>}
-                            {onShortlists[x.pick]?.map((l) => (
-                              <span key={l.id}>On shortlist: {l.name}</span>
-                            ))}
-                          </span>
-                        )}
-                      </button>
-                    ))}
-                  </section>
-                ) : (
-                  chosen && (
-                    <Details
-                      key={chosen.key}
-                      x={chosen}
-                      query={query}
-                      condition={condition}
-                      years={years}
-                      marks={marks[chosen.key]}
-                      shortlists={shortlists}
-                      on={onShortlists[chosen.pick]}
-                      back={
-                        around.length > 1 && around.includes(chosen) ? (
-                          <button type="button" className="linklike small sx-back" onClick={() => setSide("group")} data-testid="sx-back">
-                            ← {groupName}
-                          </button>
-                        ) : null
-                      }
-                      onClose={() => setSide("closed")}
-                    />
-                  )
-                )}
+                <Details
+                  key={chosen.key}
+                  x={chosen}
+                  query={query}
+                  condition={condition}
+                  years={years}
+                  marks={marks[chosen.key]}
+                  shortlists={shortlists}
+                  on={onShortlists[chosen.pick]}
+                  onClose={() => setClosed(true)}
+                />
               </div>
             )}
           </section>
@@ -293,7 +241,6 @@ function Details({
   marks,
   shortlists,
   on,
-  back,
   onClose,
 }: {
   x: AtlasItem;
@@ -304,7 +251,6 @@ function Details({
   shortlists: AtlasLists[];
   on?: AtlasLists[];
   /** Back to the list of the bubble it was picked from. */
-  back: ReactNode;
   onClose: () => void;
 }) {
   const at = `/sites/dossier?${query}&site=${encodeURIComponent(x.key)}`;
@@ -396,7 +342,6 @@ function Details({
         ×
       </button>
       <header>
-        {back}
         <h2>{x.name}</h2>
         <Info title={x.name} testid="sx-info">
           {more}

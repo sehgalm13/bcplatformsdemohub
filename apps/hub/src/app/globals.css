@@ -3222,17 +3222,6 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .sx-real { display: inline-flex; align-items: center; white-space: nowrap; }
 .chart-head:has(> .si-i), .bt-head:has(> .si-i) { display: flex; justify-content: flex-start; align-items: center; column-gap: 2px; }
 .chart-head:has(> .si-i) > :last-child:not(dialog, h2, .si-i) { margin-left: auto; }
-.si-atlas button.sx-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 14px; width: 100%; padding: 12px 20px; border: 0; border-bottom: 1px solid var(--sx-line); border-radius: 0; background: transparent; box-shadow: none; color: var(--bc-color-ink); text-align: left; font-weight: 400; cursor: pointer; }
-.si-atlas button.sx-row:hover { background: var(--bc-color-brand-50); }
-.si-atlas button.sx-row[aria-pressed="true"] { background: var(--bc-color-brand-100); }
-.sx-row-name { font-size: 0.94rem; font-weight: 600; line-height: 1.3; }
-.sx-row-n { font-size: 1.2rem; font-weight: 700; line-height: 1.1; color: var(--bc-color-brand); text-align: right; font-variant-numeric: tabular-nums; }
-.sx-row-place, .sx-row-unit { font-size: 0.82rem; color: var(--bc-color-muted); }
-.sx-row-unit { text-align: right; }
-.sx-row-bar { grid-column: 1 / -1; position: relative; height: 5px; margin-top: 4px; border-radius: 3px; background: color-mix(in srgb, var(--bc-color-brand) 8%, var(--bc-color-paper)); overflow: hidden; }
-.sx-row-bar i, .sx-row-bar b { position: absolute; inset: 0 auto 0 0; background: var(--sx-rest); }
-.sx-row-bar b { background: var(--bc-color-brand); }
-.sx-row-tags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 0.8rem; color: var(--bc-color-muted); }
 
 /* Edit search: opens the form under the head's line */
 .si-atlas .sx-head .si-searchbox { margin: 0; padding: 0; border: 0; box-shadow: none; background: none; }
@@ -3248,9 +3237,6 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .sx-work { scroll-margin-top: 12px; }
 .sx-side { position: relative; border-left: 1px solid var(--sx-line); }
 .sx-side > * { position: absolute; inset: 0; overflow-y: auto; }
-.sx-around header { position: sticky; top: 0; z-index: 1; padding: 16px 20px 12px; background: var(--bc-color-paper); border-bottom: 1px solid var(--sx-line); }
-.sx-around h2 { margin: 0 32px 0 0; font-size: 1.05rem; line-height: 1.35; }
-.sx-back { margin-bottom: 6px; }
 #si-sites-h { scroll-margin-top: 20px; }
 
 /* The chosen institution */
@@ -3290,14 +3276,9 @@ dl.sx-facts { display: grid; grid-template-columns: 1fr auto; gap: 5px 16px; mar
 .sx-mapbox .pm-svg { width: 100%; height: 100%; }
 .sx-mapbox .pm-land { fill: var(--sx-land); stroke: var(--sx-edge); stroke-width: 0.8; }
 .sx-mapbox .pm-land.has { fill: var(--bc-color-paper); stroke: color-mix(in srgb, var(--bc-color-brand) 52%, var(--bc-color-paper)); stroke-width: 1.1; }
-.sx-bubble, .sx-mapbox .sm-dot { cursor: pointer; }
-.sx-bubble:focus, .sx-mapbox .sm-dot:focus { outline: none; }
-.sx-bubble-on { fill: var(--bc-color-brand); stroke: var(--bc-color-paper); stroke-width: 1.6; }
-.sx-bubble-off { fill: var(--bc-color-paper); stroke: color-mix(in srgb, var(--bc-color-brand) 62%, var(--bc-color-paper)); stroke-width: 1.6; }
-:is(.sx-bubble, .sx-mapbox .sm-dot):is(:hover, :focus-visible) circle:last-of-type { stroke: var(--bc-color-ink); stroke-width: 2.2; }
-.sx-n-on, .sx-n-off { font-size: 12px; font-weight: 650; pointer-events: none; font-variant-numeric: tabular-nums; }
-.sx-n-on { fill: var(--bc-color-paper); }
-.sx-n-off { fill: var(--bc-color-brand-700); }
+.sx-hit, .sx-mapbox .sm-dot { cursor: pointer; }
+.sx-mapbox .sm-dot:focus { outline: none; }
+.sx-mapbox .sm-dot:is(:hover, :focus-visible) circle:last-of-type { stroke: var(--bc-color-ink); stroke-width: 2.2; }
 .sx-dot-on { stroke: var(--bc-color-paper); stroke-width: 1.4; }
 .sx-dot-off { fill: var(--bc-color-paper); stroke: color-mix(in srgb, var(--bc-color-brand) 62%, var(--bc-color-paper)); stroke-width: 1.6; }
 .sx-partner-ring { fill: none; stroke: var(--bc-chart-series-4); stroke-width: 2.4; }

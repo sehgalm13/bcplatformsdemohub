@@ -5,7 +5,7 @@
  * institutions that share one place (registries often give the city's coordinates). Real public registry data, not the
  * partner network; partner marks are internal.
  */
-import { regionOf, sunflower, type Region } from "./partner-map-model";
+import { regionOf, type Region } from "./partner-map-model";
 import { shortlistKey, studyDesign, STUDY_DESIGNS, type Site } from "./site-intel-model";
 
 export type { Region };
@@ -175,25 +175,55 @@ export function countryTotals(points: SiteMapPoint[], colour: ColourBy): Country
 }
 
 /**
- * Screen offsets for institutions that share one place (same coordinates to about 100 m): a sunflower around it, so
- * fifty hospitals at a city's coordinates show as fifty dots. Returns an offset per point, in the given order.
+ * Every institution as a dot of its own: positions on the screen where none covers another. The largest are placed first
+ * and stay where they are; one that would cover a dot goes to the nearest free spot around its own place (a spiral), so
+ * fifty hospitals at a city's coordinates stand side by side there. Returns an offset per point, in the given order.
  */
-export function spreadShared(points: Pick<SiteMapPoint, "lat" | "lon">[], radii: number[]): [number, number][] {
-  const groups = new Map<string, number[]>();
-  points.forEach((p, i) => {
-    const k = `${p.lat.toFixed(3)},${p.lon.toFixed(3)}`;
-    groups.set(k, [...(groups.get(k) ?? []), i]);
-  });
-  const out: [number, number][] = points.map(() => [0, 0]);
-  for (const idx of groups.values()) {
-    if (idx.length < 2) continue;
-    // Largest in the middle, so the small ones stay visible around it.
-    const sorted = [...idx].sort((a, b) => radii[b] - radii[a]);
-    const mean = sorted.reduce((a, i) => a + radii[i], 0) / sorted.length;
-    const offs = sunflower(sorted.length, Math.max(4, mean * 2.3));
-    sorted.forEach((i, j) => (out[i] = offs[j]));
+export function placeApart(xy: [number, number][], radii: number[], gap = 1): [number, number][] {
+  const out: [number, number][] = xy.map(() => [0, 0]);
+  const cell = 2 * Math.max(1, ...radii) + gap;
+  const grid = new Map<string, number[]>();
+  const at = (i: number): [number, number] => [xy[i][0] + out[i][0], xy[i][1] + out[i][1]];
+  const free = (x: number, y: number, r: number) => {
+    const a = Math.floor(x / cell);
+    const b = Math.floor(y / cell);
+    for (let i = a - 1; i <= a + 1; i++)
+      for (let j = b - 1; j <= b + 1; j++)
+        for (const o of grid.get(`${i},${j}`) ?? []) {
+          const [ox, oy] = at(o);
+          if (Math.hypot(ox - x, oy - y) < radii[o] + r + gap - 1e-6) return false;
+        }
+    return true;
+  };
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  // Where the last dot of the same place and size found room: the next one starts there, not at the crowded middle.
+  const last = new Map<string, number>();
+  const order = xy.map((_, i) => i).sort((a, b) => radii[b] - radii[a] || a - b);
+  for (const i of order) {
+    const [x, y] = xy[i];
+    const r = radii[i];
+    const place = `${Math.round(x)},${Math.round(y)},${r.toFixed(1)}`;
+    const turn = (r + gap / 2) * 0.35;
+    for (let t = last.get(place) ?? 0; ; t++) {
+      const d = turn * Math.sqrt(t);
+      const dx = d * Math.cos(t * golden);
+      const dy = d * Math.sin(t * golden);
+      if (!free(x + dx, y + dy, r)) continue;
+      out[i] = [dx, dy];
+      last.set(place, t);
+      const k = `${Math.floor((x + dx) / cell)},${Math.floor((y + dy) / cell)}`;
+      grid.set(k, [...(grid.get(k) ?? []), i]);
+      break;
+    }
   }
   return out;
+}
+
+/** The smallest and largest dot (pixels) for so many institutions at a zoom step: small when there are many, larger closer in. */
+export function dotSizes(n: number, step: number): [min: number, max: number] {
+  const [min, max] = n <= 60 ? [4.4, 12] : n <= 200 ? [3.8, 10] : n <= 500 ? [2.6, 7] : [2, 5.5];
+  const f = 1 + 0.25 * Math.max(0, step - 2);
+  return [Math.min(5, min * f), Math.min(13, max * f)];
 }
 
 /** Radius for a value on a square-root scale (area proportional to the value), between `min` and `max` pixels. */
@@ -262,60 +292,13 @@ export function atlasItems(sites: Site[], limit: number, extra: (s: Site) => Sit
   return { items, withoutPlace: items.filter((x) => !x.placed).length };
 }
 
-export interface MapCluster {
-  /** Positions in the given list, the one with the most studies first. */
-  members: number[];
-  x: number;
-  y: number;
-}
-/**
- * Institutions closer together than `gap` as one bubble, at the place of the one with the most studies. In the units of
- * `xy`; the order is fixed (most studies first), so panning the map never regroups.
- */
-export function clusterPoints(xy: [number, number][], weight: number[], gap: number): MapCluster[] {
-  const order = xy.map((_, i) => i).sort((a, b) => weight[b] - weight[a] || a - b);
-  const out: MapCluster[] = [];
-  // Bubbles filed by a grid of `gap`, so a thousand institutions need no comparison of each with each.
-  const grid = new Map<string, MapCluster[]>();
-  const cell = (v: number) => Math.floor(v / gap);
-  for (const i of order) {
-    const [x, y] = xy[i];
-    let near: MapCluster | null = null;
-    let best = gap;
-    for (let a = -1; a <= 1; a++)
-      for (let b = -1; b <= 1; b++)
-        for (const c of grid.get(`${cell(x) + a},${cell(y) + b}`) ?? []) {
-          const d = Math.hypot(c.x - x, c.y - y);
-          if (d < best) {
-            best = d;
-            near = c;
-          }
-        }
-    if (near) near.members.push(i);
-    else {
-      const c = { members: [i], x, y };
-      out.push(c);
-      const k = `${cell(x)},${cell(y)}`;
-      grid.set(k, [...(grid.get(k) ?? []), c]);
-    }
-  }
-  return out;
-}
-
-/** The place name of a bubble: its most frequent city; "" when none is given. */
-export function clusterCity(cities: string[]): string {
-  const n = new Map<string, number>();
-  for (const c of cities) if (c) n.set(c, (n.get(c) ?? 0) + 1);
-  return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? "";
-}
-
 export interface LabelBox {
   x: number;
   y: number;
   r: number;
   text: string;
 }
-/** Which labels fit beside their bubbles without covering a bubble or another label: the given order goes first, at most `max`. */
+/** Which labels fit beside their dots (or groups of dots) without covering another or its label: the given order goes first, at most `max`. */
 export function fitLabels(bubbles: LabelBox[], max: number, charW = 7.2): { i: number; side: "right" | "left" }[] {
   type Box = [number, number, number, number];
   const hits = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
