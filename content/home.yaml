@@ -15,15 +15,12 @@ hero:
     Your one place to prepare, deliver and follow up on customer demos. Storylines, live slides,
     the feasibility simulator and private follow-up pages, all built on synthetic data.
   primary: { label: Browse storylines, href: /storylines }
-  secondary: { label: Request a new storyline, href: /requests/new }
+  secondary: { label: Open the simulator, href: /simulator }
 
 journey:
   heading: From first meeting to follow-up
-  intro: Every demo follows the same four steps. The hub has a tool for each.
+  intro: Every demo follows the same three steps. The hub has a tool for each.
   steps:
-    - title: Request
-      text: Describe the meeting, the people in the room and the question that matters. You get a brief and a storyline skeleton.
-      link: { label: Storyline request form, href: /requests/new }
     - title: Prepare
       text: Open the storyline's run sheet. Discovery questions, a minute-by-minute script, likely questions and the answers to give.
       link: { label: Storylines, href: /storylines }

@@ -22,11 +22,6 @@ export default async function StorylinesPage() {
         eyebrow="Prepare"
         icon="storylines"
         title="Storylines"
-        actions={
-          <Link className="btn" href="/requests/new">
-            Request a new storyline
-          </Link>
-        }
       >
         Pick the storyline closest to your meeting. Open its run sheet to prepare: discovery questions, a
         minute-by-minute script with likely questions, and a leave-behind draft.
@@ -80,8 +75,8 @@ export default async function StorylinesPage() {
         })}
       </div>
       <p className="muted small">
-        Need a storyline that is not here? Check the <Link href="/data">synthetic data catalog</Link> for what the
-        demo data already covers, then <Link href="/requests/new">fill in the standard request form</Link>.
+        Need a storyline that is not here? The <Link href="/data">synthetic data catalog</Link> shows what the demo data
+        already covers.
       </p>
     </>
   );

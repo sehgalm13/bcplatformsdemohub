@@ -33,8 +33,8 @@ export default async function DataCatalogPage() {
     <>
       <PageBand eyebrow="Demos" icon="data" title="Synthetic data catalog" actions={<SyntheticLabel />}>
         <p>
-          What the demo data already covers. Every indication below works today in the feasibility simulator, in live
-          slide charts and in the storyline request form, so a new storyline on any of them needs no new data. Sites and
+          What the demo data already covers. Every indication below works today in the feasibility simulator and in live
+          slide charts, so a new storyline on any of them needs no new data. Sites and
           countries are synthetic, not the partner network. These counts are generator output: never quote them on
           slides, talk tracks or account pages. Counts under 10 show as &quot;&lt;10&quot;.
         </p>
@@ -148,11 +148,8 @@ export default async function DataCatalogPage() {
                       ))}
                     </ul>
                     <div className="story-actions">
-                      <Link className="btn secondary" href={`/simulator?indication=${i.id}&countries=${allCountries}`}>
+                      <Link className="btn" href={`/simulator?indication=${i.id}&countries=${allCountries}`}>
                         Explore in simulator
-                      </Link>
-                      <Link className="btn" href={`/requests/new?indication=${i.id}`}>
-                        Request a storyline
                       </Link>
                     </div>
                   </article>

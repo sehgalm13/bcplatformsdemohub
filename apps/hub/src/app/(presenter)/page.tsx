@@ -17,7 +17,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const stats = [
     { value: c.storylines.length, label: "storylines ready to present" },
     { value: patterns, label: "data access patterns, animated" },
-    { value: home.journey.steps.length, label: "steps from request to follow-up" },
+    { value: home.journey.steps.length, label: "steps from preparation to follow-up" },
   ];
 
   return (

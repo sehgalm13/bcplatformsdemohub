@@ -8,7 +8,7 @@ export type IconName =
   | "explore"
   | "storylines"
   | "accounts"
-  | "requests"
+  | "checklist"
   | "ehds"
   | "users"
   | "network"
@@ -99,7 +99,7 @@ export function Icon({ name, size = 28 }: { name: IconName; size?: number }) {
           <path d="M4 11h20M9 3.5v4M19 3.5v4M9 16h5" />
         </svg>
       );
-    case "requests":
+    case "checklist":
       return (
         <svg {...common}>
           <rect x="5" y="4" width="18" height="20" rx="2" />

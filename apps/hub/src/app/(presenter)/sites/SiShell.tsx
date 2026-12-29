@@ -120,7 +120,7 @@ export function ModeTabs({ mode, about }: { mode?: Mode | null; about?: ReactNod
       {about}
       <nav aria-label="Saved" data-testid="si-saved">
         <Link href="/sites/saved" aria-current={mode === "saved" ? "page" : undefined}>
-          <Icon name="requests" size={16} />
+          <Icon name="checklist" size={16} />
           Saved searches
         </Link>
         <Link href="/sites/shortlists" aria-current={mode === null ? "page" : undefined}>

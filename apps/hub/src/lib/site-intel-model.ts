@@ -1920,7 +1920,7 @@ export function isrctnQuery(q: SiteQuery): string {
 }
 
 /**
- * A Site Intelligence search for a synthetic-data question (storyline request, simulator): the
+ * A Site Intelligence search for a synthetic-data question (from the simulator): the
  * indication's name as the condition and the question's countries, where Site Intelligence knows them.
  */
 export function sitesSearchHref(condition: string, countryNames: string[]): string {

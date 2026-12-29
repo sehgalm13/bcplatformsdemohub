@@ -130,7 +130,7 @@ test("account page editor fills from the storyline's leave-behind draft", async 
   await expect(editor.getByLabel(/Next steps/)).toHaveValue(/Share legal's governance requirements/);
 });
 
-test("the synthetic data catalog lists every indication and starts a prefilled request", async ({ page }) => {
+test("the synthetic data catalog lists every indication and opens it in the simulator", async ({ page }) => {
   await signIn(page);
   await page.getByRole("link", { name: "Data", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Synthetic data catalog" })).toBeVisible();
@@ -140,9 +140,11 @@ test("the synthetic data catalog lists every indication and starts a prefilled r
   // Indications already used by a storyline link to it; the others say the data is ready.
   await expect(page.locator("#nsclc")).toContainText("Storyline ready");
   await expect(page.locator("#melanoma")).toContainText("The data is ready for one");
-  await page.locator("#melanoma").getByRole("link", { name: "Request a storyline" }).click();
-  await expect(page.getByRole("heading", { name: "New storyline request" })).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Indication", exact: true })).toHaveValue("melanoma");
+  await page.locator("#melanoma").getByRole("link", { name: "Explore in simulator" }).click();
+  await page.waitForURL(/\/simulator\?indication=melanoma/);
+  // The storyline request form was removed (December 2026).
+  await expect(page.getByRole("link", { name: "Requests", exact: true })).toHaveCount(0);
+  expect((await page.goto("/requests"))!.status()).toBe(404);
 });
 
 test("data access patterns show what crosses each data holder's boundary", async ({ page }) => {

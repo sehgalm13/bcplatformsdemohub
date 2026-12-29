@@ -71,9 +71,6 @@ export function Summary({ comp, input }: { comp: Composition; input: SimulatorRe
         <li>
           <Link href={`/patterns?indication=${input.indication}&pattern=federated-analysis`}>Deeper evidence without moving the data (data access patterns) →</Link>
         </li>
-        <li>
-          <Link href={`/requests/new?indication=${input.indication}`}>Request a storyline for a feasibility study →</Link>
-        </li>
       </ul>
     </section>
   );
