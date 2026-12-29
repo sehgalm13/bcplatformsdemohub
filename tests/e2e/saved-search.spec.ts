@@ -151,13 +151,20 @@ test("a search is saved with its results and a checked summary, changed into a n
   }
   // The page as an email: logo and map travel inside it, nothing is loaded from a server, and it is short enough for Gmail.
   const pictures = [...mail.html.matchAll(/<img[^>]*src="([^"]{0,22})/g)].map((x) => x[1]);
-  expect(pictures).toEqual(["data:image/png;base64,", "data:image/png;base64,"]);
+  expect(pictures).toEqual(Array(3).fill("data:image/png;base64,"));
+  expect(mail.html).toMatch(/alt="Lung cancer\. For E2E Fictional Pharma/);
   expect(mail.html).toContain("Where they are");
   expect(mail.html.replace(/data:image\/png;base64,[A-Za-z0-9+/=]+/g, "").length).toBeLessThan(100_000);
   await expect(page.frameLocator('[data-testid="ss-preview"]').getByRole("heading", { name: "Project background" })).toBeVisible();
   const [draft] = await Promise.all([page.waitForEvent("download"), page.getByTestId("ss-eml").click()]);
   const eml = readFileSync((await draft.path())!, "utf8");
-  for (const x of ["X-Unsent: 1", "Content-ID: <bc-platforms-logo>", "Content-ID: <bc-search-map>"]) expect(eml).toContain(x);
+  for (const x of ["X-Unsent: 1", "Content-ID: <bc-platforms-logo>", "Content-ID: <bc-search-title>", "Content-ID: <bc-search-map>", "To: alex@example.com"]) expect(eml).toContain(x);
+  await page.getByTestId("ss-share-box").getByLabel("Close").click();
+  // For Outlook the draft comes in one click, without pasting.
+  await page.getByTestId("ss-share").click();
+  const [ready] = await Promise.all([page.waitForEvent("download"), page.getByTestId("ss-share-outlook").click()]);
+  expect(ready.suggestedFilename()).toBe("Shared search Lung cancer for E2E Fictional Pharma.eml");
+  await expect(page.getByTestId("ss-drafted")).toBeVisible();
   await page.getByTestId("ss-share-box").getByLabel("Close").click();
   // A comment written after sharing stays in the hub.
   await page.getByTestId("ss-new-comment").fill("E2E: only for us.");
@@ -206,11 +213,14 @@ test("a search is saved with its results and a checked summary, changed into a n
 
   // Switched off, it opens nothing.
   await page.reload();
-  await expect(page.getByTestId("ss-link-row")).toContainText("Alex");
-  await expect(page.getByTestId("ss-link-row")).toContainText("times");
+  // The first link is the older of the two: the one Alex opened.
+  await expect(page.getByTestId("ss-link-row")).toHaveCount(2);
+  const row = page.getByTestId("ss-link-row").last();
+  await expect(row).toContainText("Alex");
+  await expect(row).toContainText("times");
   page.once("dialog", (d) => d.accept());
-  await page.getByTestId("ss-off").click();
-  await expect(page.getByTestId("ss-link-row")).toContainText("Switched off");
+  await row.getByTestId("ss-off").click();
+  await expect(row).toContainText("Switched off");
   const late = await browser.newContext();
   const l = await late.newPage();
   await l.goto(url);

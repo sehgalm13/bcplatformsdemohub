@@ -144,7 +144,7 @@ export function leaveBehindEmail(
 
   if (link) {
     parts.push(
-      `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 8px 0;"><tr><td bgcolor="${C.brand}" style="border-radius:6px;background:${C.brand};"><a href="${esc(link.url)}" target="_blank" style="display:inline-block;padding:12px 22px;${font(15, 20, C["brand-ink"], 700)}text-decoration:none;border-radius:6px;">${sp(`${font(15, 20, C["brand-ink"], 700)}text-decoration:none;`, "Open your private page")}</a></td></tr></table>`,
+      `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 8px 0;"><tr><td bgcolor="${C["brand-50"]}" style="border:2px solid ${C.brand};border-radius:6px;background:${C["brand-50"]};padding:10px 20px;"><a href="${esc(link.url)}" target="_blank" style="${font(15, 20, C.brand, 700)}text-decoration:none;">${sp(`${font(15, 20, C.brand, 700)}text-decoration:none;`, "Open your private page")}</a></td></tr></table>`,
       p(
         font(13, 19, C.muted),
         `The page stays up to date with the latest version of this summary. The link is personal to your team and expires on ${esc(longDate(link.expiresAt))}.`,

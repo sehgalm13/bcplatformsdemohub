@@ -108,7 +108,7 @@ export default async function SavedSearchPage({ params, searchParams }: { params
             <ChangeSearch into={{ id: s.id, title: s.title, customer: s.customer }} query={v.query}>
               Change the search
             </ChangeSearch>
-            {snapshot && <ShareSearch searchId={s.id} version={v.number} colleagues={hubUsers.map((u) => u.username)} table={snapshot.tables.find((t) => t.geo)} />}
+            {snapshot && <ShareSearch searchId={s.id} version={v.number} colleagues={hubUsers.map((u) => u.username)} table={snapshot.tables.find((t) => t.geo)} head={{ title: snapshot.title, under: `For ${s.customer}  |  Searched on ${longDate(snapshot.at.slice(0, 10))}` }} />}
           </>
         }
         under={

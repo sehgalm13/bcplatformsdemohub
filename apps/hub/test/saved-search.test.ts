@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { darkCellTexts } from "./dark-cells";
 import type { DiseaseOverviewAnswer } from "../src/lib/disease-overview";
 import { CONFIDENTIAL, EMAIL_BYTES, overviewInShort, searchEmail } from "../src/lib/saved-search-email";
+import { shortSources } from "../src/lib/saved-search-email-html";
 import { changesBetween, checkSearchSummary, cleanQuery, columnHint, forClaude, kindOf, paramsOf, settingsOf, shownCell, STALE_MS, tablesFromCsv, titleOf, versionStatus, type SearchSnapshot } from "../src/lib/saved-search-model";
 import type { Background } from "../src/lib/project-background-model";
 import { ehdenCsv } from "../src/lib/ehden-model";
@@ -122,7 +124,7 @@ test("the email holds the whole search, the confidentiality statement and nothin
     assert.ok(part.includes("28 March 2027"));
     assert.ok(part.includes("ISRCTN: did not answer"));
     assert.ok(part.includes("A point."));
-    assert.ok(part.includes("Example registry, read 2026-12-28."));
+    assert.ok(part.includes("Sources: Example registry.") && !part.includes("Not numbers of patients."));
     assert.ok(part.includes("Example Clinic 11") && !part.includes("Example Clinic 12"), "the first 12 rows");
     assert.ok(part.includes("First 12 of 1,234"));
   }
@@ -162,11 +164,11 @@ test("the email says the disease overview in short, and leaves it out when there
   const input = { to: "", customer: "X", snapshot: snapshot(), summary: null, comments: [], link: { url: "https://h/s/a", expiresAt: "2027-01-01" } };
   const e = searchEmail({ ...input, overview });
   assert.match(e.html, /Disease overview/);
-  assert.match(e.html, /Clinical summary[\s\S]*Only behind the link/, "the page's own overview, not a shorter one");
+  assert.doesNotMatch(e.html, /Clinical summary|Only behind the link|For orientation/, "short: the clinical part is in the interactive version");
   assert.match(e.html, /approved for it[\s\S]*1 in the EU \(EMA\), 2 in the US \(FDA\)[\s\S]*examplinib · testumab/);
   assert.match(e.html, /It hurts &lt;a little&gt;\./);
   assert.match(e.text, /Approved for it \(2: 1 in the EU \(EMA\), 2 in the US \(FDA\)\): examplinib, testumab\./);
-  assert.match(e.text, /not medical advice/);
+  for (const x of [e.text, e.html]) assert.match(x, /written by Claude \(AI\); not medical advice\./);
   assert.doesNotMatch(e.text, /nausafixone|Only behind the link/);
   assert.doesNotMatch(searchEmail({ ...input, overview: null }).text, /DISEASE OVERVIEW/);
   const nothing = { text: { state: "none", message: "x" }, medicines: { state: "ready", at: "", data: { treats: [], related: [], sorted: true, eu: { read: "" }, us: { read: "" } } } } as unknown as DiseaseOverviewAnswer;
@@ -213,4 +215,16 @@ test("the email looks like the page: charts from the lists, names that lead on, 
   assert.ok(Buffer.byteLength(e.html) <= EMAIL_BYTES);
   assert.ok(e.html.includes("Said by the overview only."), "without an overview the background says what the disease is");
   assert.ok(!searchEmail({ ...input, snapshot: s }).html.includes("<img"), "without pictures the band says the name");
+});
+
+test("Outlook for Windows drops the colours of a pasted text: none stands on a dark ground, and the width is the message's own", () => {
+  const input = { to: "", customer: "Example & Co", summary: null, overview: null, comments: [], link: { url: "https://h/s/a", expiresAt: "2027-01-01" }, snapshot: snapshot() };
+  assert.deepEqual(darkCellTexts(searchEmail({ ...input, pictures: { logo: true, title: { w: 400 }, map: { placed: 9, unit: "studies" } } }).html), []);
+  const { html } = searchEmail({ ...input, pictures: { logo: true, title: { w: 400 } } });
+  assert.match(html, /src="cid:bc-search-title" width="400" alt="[^"]+For Example &amp; Co/);
+  assert.doesNotMatch(html, /max-width:7\d\dpx/, "no frame narrower than the message");
+});
+
+test("notes and sources are one short line that still credits what a licence asks for", () => {
+  assert.deepEqual(shortSources(["ClinicalTrials.gov, a database of the U.S. National Library of Medicine. Read: x.", "EU Clinical Trials Information System (CTIS), euclinicaltrials.eu. © EMA.", "DRKS, the German Clinical Trials Register. CC BY 4.0.", "PubMed (pubmed.ncbi.nlm.nih.gov), titles.", "PubMed Central (pmc.ncbi.nlm.nih.gov): titles of articles PubMed does not have.", "Example Register, run by nobody."]), ["ClinicalTrials.gov", "CTIS (© EMA)", "DRKS (CC BY 4.0)", "PubMed", "PubMed Central", "Example Register"]);
 });

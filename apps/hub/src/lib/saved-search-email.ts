@@ -3,7 +3,7 @@ import type { DiseaseOverviewAnswer } from "./disease-overview";
 import { practiceNames, pipelineNames } from "./treatments-model";
 import { forIt } from "./disease-overview-model";
 import { STATUS_WORDS, type Background } from "./project-background-model";
-import { cut, emailHtml, LEVELS, rowsOf, shown, type Level } from "./saved-search-email-html";
+import { cut, emailHtml, lastLine, LEVELS, rowsOf, shown, type Level } from "./saved-search-email-html";
 import { shownCell, type SearchSnapshot, type SearchSummary } from "./saved-search-model";
 
 /**
@@ -22,7 +22,7 @@ export interface SearchEmailInput {
   comments: { author: string; at: string; body: string }[];
   link: { url: string; expiresAt: string };
   /** Pictures that travel inside the email; without the map, or where it could not be drawn, the lists say where they are. */
-  pictures?: { logo?: boolean; map?: { placed: number; unit: string } };
+  pictures?: { logo?: boolean; /** Title, customer and date, drawn white on the teal: its width. */ title?: { w: number }; map?: { placed: number; unit: string } };
 }
 export interface SearchEmail {
   subject: string;
@@ -33,11 +33,10 @@ export interface SearchEmail {
 /** The user's request (December 2026): every shared-search email says that it is confidential. */
 export const CONFIDENTIAL =
   "Confidential. This email and the linked search are intended only for the person they were sent to and may contain confidential information of BC Platforms. Please do not forward, copy or share them without the sender's agreement. If you received this email by mistake, please tell the sender and delete it.";
-export const BACKGROUND_BY = "Written by Claude (AI) from the comments, public sources on the disease and the searches; every number and name was checked against them.";
 export const BY_CLAUDE = "Written by Claude (AI) from the results of this search.";
 
 /** The disease overview in short: the plain-language summary and the treatments by name; the link has all of it with its sources. */
-export function overviewInShort(o: DiseaseOverviewAnswer | null): { plain: string; treatments: string[]; note: string } | null {
+export function overviewInShort(o: DiseaseOverviewAnswer | null): { plain: string; treatments: string[] } | null {
   if (!o) return null;
   const plain = o.text.state === "ready" ? o.text.data.plain.map((s) => s.text).join(" ") : "";
   const m = o.medicines.state === "ready" ? o.medicines.data : null;
@@ -52,8 +51,7 @@ export function overviewInShort(o: DiseaseOverviewAnswer | null): { plain: strin
     developing.length ? `In development: ${developing.join(", ")}.` : "",
   ].filter(Boolean);
   if (!plain && !treatments.length) return null;
-  const from = [plain && "written by Claude (AI) from reviews and guidelines in PubMed", m && "approved medicines from EMA's and FDA's own lists", (practice.length || developing.length) && "other treatments found by Claude in papers, on ClinicalTrials.gov and on web pages"].filter(Boolean).join("; ");
-  return { plain, treatments, note: `For orientation, not medical advice: ${from}. The clinical summary, the details of the treatments and all sources are behind the link.` };
+  return { plain, treatments };
 }
 
 /** Gmail hides what stands after about 102 KB, the confidentiality statement at the end first: a longer email gets shorter lists. Browsers and mail editors add a few thousand bytes of their own. */
@@ -64,7 +62,7 @@ export const subjectOf = (i: Pick<SearchEmailInput, "customer" | "snapshot">) =>
 
 export function searchEmail(i: SearchEmailInput): SearchEmail {
   const subject = subjectOf(i);
-  const words = { subject, greeting: greeting(i.to), intro: INTRO, backgroundBy: BACKGROUND_BY, summaryBy: BY_CLAUDE, confidential: CONFIDENTIAL };
+  const words = { subject, greeting: greeting(i.to), intro: INTRO, confidential: CONFIDENTIAL };
   let level = LEVELS[0];
   let html = "";
   for (level of LEVELS) {
@@ -80,7 +78,7 @@ function searchText(i: SearchEmailInput, level: Level): string {
   const out = [greeting(i.to), "", INTRO, "", `Open the search: ${i.link.url}`, `No account is needed. The link works until ${longDate(i.link.expiresAt)}.`, "", s.title.toUpperCase(), `For ${i.customer}. Searched on ${longDate(s.at.slice(0, 10))}.`, ""];
   if (i.comments.length) out.push("COMMENTS", ...i.comments.flatMap((c) => [c.body, `(${c.author}, ${longDate(c.at.slice(0, 10))})`, ""]));
   const about = overviewInShort(i.overview);
-  if (about) out.push("DISEASE OVERVIEW", ...[about.plain, ...about.treatments, about.note].filter(Boolean).flatMap((x) => [x, ""]));
+  if (about) out.push("DISEASE OVERVIEW", ...[about.plain, ...about.treatments].filter(Boolean).flatMap((x) => [x, ""]));
   const b = i.background;
   if (b) {
     out.push("PROJECT BACKGROUND", ...(b.headline ? [b.headline, ""] : []));
@@ -89,12 +87,10 @@ function searchText(i: SearchEmailInput, level: Level): string {
     b.needs.forEach((n, k) => out.push(`${k + 1}. ${n.need} (${STATUS_WORDS[n.status].toLowerCase()})`, ...n.found.map((x) => `- ${x}`), ...(n.open ? [`Still open: ${n.open}`] : []), ""));
     for (const r of b.research) out.push(r.heading, ...r.points.map((x) => `- ${x}`), "");
     if (b.clarify.length) out.push(`To settle with ${i.customer}`, ...b.clarify.map((x) => `- ${x}`), "");
-    out.push(BACKGROUND_BY, "");
   }
   if (i.summary && !b) {
     out.push("SUMMARY", ...[i.summary.headline, i.summary.overview].filter(Boolean).flatMap((x) => [x, ""]));
     for (const x of i.summary.sections) out.push(x.heading, ...x.points.map((y) => `- ${y}`), "");
-    out.push(BY_CLAUDE, "");
   }
   if (s.gaps.length) out.push("NOT READ IN FULL, SO NUMBERS MAY BE TOO LOW", ...s.gaps.map((g) => `- ${g}`), "");
   out.push("WHAT WAS SEARCHED", ...s.settings.map((x) => `${x.label}: ${x.value}`), "", "RESULTS", ...s.figures.map((x) => `${x.label}: ${x.value}`), "");
@@ -108,6 +104,6 @@ function searchText(i: SearchEmailInput, level: Level): string {
     }
     out.push("");
   }
-  out.push("HOW TO READ THE RESULTS", ...s.notes.map((x) => `- ${x}`), "", `Sources: ${s.sources.join(" ")}`, "", CONFIDENTIAL);
+  out.push(lastLine(i), "", CONFIDENTIAL);
   return out.join("\n");
 }

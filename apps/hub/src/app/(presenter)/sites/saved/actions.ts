@@ -8,7 +8,7 @@ import { origin } from "@/lib/origin";
 import { logoPng } from "@/lib/account-email";
 import { emlDraft, LOGO_CID, LOGO_FILE } from "@/lib/leave-behind-email";
 import { searchEmail, type SearchEmail } from "@/lib/saved-search-email";
-import { MAP_CID, MAP_FILE } from "@/lib/saved-search-email-html";
+import { MAP_CID, MAP_FILE, TITLE_CID, TITLE_FILE } from "@/lib/saved-search-email-html";
 import { cleanQuery, kindOf, versionStatus } from "@/lib/saved-search-model";
 import { addMember, backgroundDue, buildVersion, diseaseOf, keptOverview, paramsOf, searchFor, startVersion, titleOf, touch, versionContent } from "@/lib/saved-search";
 import { presenterOrNull, requireAdmin, requirePresenter } from "@/lib/session";
@@ -112,12 +112,17 @@ export async function shareSearch(formData: FormData): Promise<Shared> {
   const link = await db.savedSearchLink.create({ data: { searchId: s.id, version: number, tokenHash: hash, forName, createdBy: me, expiresAt: expires } });
   const url = `${await origin()}/s/${raw}`;
   const expiresAt = expires.toISOString().slice(0, 10);
-  // The map as the sender's browser drew it, taken only as what it must be: a picture.
-  const drawn = /^data:image\/png;base64,([A-Za-z0-9+/]+=*)$/.exec(text(formData, "map", 3_000_000))?.[1];
-  const map = drawn ? Buffer.from(drawn, "base64") : null;
+  // The title and the map as the sender's browser drew them, taken only as what they must be: pictures.
+  const drawn = (k: string) => {
+    const data = /^data:image\/png;base64,([A-Za-z0-9+/]+=*)$/.exec(text(formData, k, 3_000_000))?.[1];
+    const png = data ? Buffer.from(data, "base64") : null;
+    return png && isPng(png) ? png : null;
+  };
+  const [map, title] = [drawn("map"), drawn("title")];
   const placed = Number(formData.get("placed"));
+  const wide = Math.round(Number(formData.get("titleWidth")));
   const logo = logoPng();
-  const pictures = [...(logo ? [{ cid: LOGO_CID, file: LOGO_FILE, png: logo }] : []), ...(map && isPng(map) && placed > 0 ? [{ cid: MAP_CID, file: MAP_FILE, png: map }] : [])];
+  const pictures = [...(logo ? [{ cid: LOGO_CID, file: LOGO_FILE, png: logo }] : []), ...(title && wide > 0 && wide <= 700 ? [{ cid: TITLE_CID, file: TITLE_FILE, png: title }] : []), ...(map && placed > 0 ? [{ cid: MAP_CID, file: MAP_FILE, png: map }] : [])];
   const email = searchEmail({
     to: forName,
     customer: s.customer,
@@ -127,7 +132,7 @@ export async function shareSearch(formData: FormData): Promise<Shared> {
     background,
     comments: s.comments.filter((c) => c.version <= number && c.createdAt <= link.createdAt).map((c) => ({ author: c.author, at: c.createdAt.toISOString(), body: c.body })),
     link: { url, expiresAt },
-    pictures: { logo: !!logo, ...(pictures.some((x) => x.cid === MAP_CID) ? { map: { placed, unit: formData.get("unit") === "records" ? "records" : "studies" } } : {}) },
+    pictures: { logo: !!logo, ...(pictures.some((x) => x.cid === TITLE_CID) ? { title: { w: wide } } : {}), ...(pictures.some((x) => x.cid === MAP_CID) ? { map: { placed, unit: formData.get("unit") === "records" ? "records" : "studies" } } : {}) },
   });
   // Copied, the pictures stand in the email itself; in the Outlook draft they are inline attachments.
   const html = pictures.reduce((h, x) => h.replaceAll(`cid:${x.cid}"`, `data:image/png;base64,${x.png.toString("base64")}"`), email.html);

@@ -4,24 +4,29 @@ import { useRef, useState, type FormEvent } from "react";
 import type { SnapTable } from "@/lib/saved-search-model";
 import { shareSearch, type Shared } from "@/app/(presenter)/sites/saved/actions";
 
-/** The map as a picture: kept while the page is open; without it the email goes without a map. */
-const drawMap = (t?: SnapTable) => (t?.geo ? import("./map-picture").then((m) => m.mapPicture(t)).catch(() => null) : Promise.resolve(null));
+/** The title and the map as pictures, kept while the page is open; the email goes without one that cannot be drawn. */
+const draw = async (head: { title: string; under: string }, t?: SnapTable) => {
+  const m = await import("./map-picture").catch(() => null);
+  const [title, map] = await Promise.all([m?.titlePicture(head.title, head.under).catch(() => null), t?.geo ? m?.mapPicture(t).catch(() => null) : null]);
+  return { title, map };
+};
 
-type Copied = "" | "formatted" | "plain" | "failed";
+type Copied = "" | "draft" | "formatted" | "plain" | "failed";
 
 /**
- * "Share and email": one click makes a private link that anyone can open, copies the whole search as a formatted email and
- * opens the sender's own mail app, addressed (mail apps take only plain text from a page, so the formatted text is pasted in).
+ * "Share and email": one click makes a private link that anyone can open and the whole search as an email. For Outlook a draft that
+ * opens there finished and addressed: Outlook for Windows strips a pasted email of its colours, sizes and font. For every other
+ * mail app the email is copied and the app opens (it takes only plain text from a page, so the email is pasted in).
  * The recipient's email address never leaves the browser.
  */
-export function ShareSearch({ searchId, version, colleagues, table }: { searchId: string; version: number; colleagues: string[]; /** The list with its places, for the map in the email. */ table?: SnapTable }) {
+export function ShareSearch({ searchId, version, colleagues, table, head }: { searchId: string; version: number; colleagues: string[]; /** The list with its places, for the map in the email. */ table?: SnapTable; /** The words of the email's title. */ head: { title: string; under: string } }) {
   const box = useRef<HTMLDialogElement>(null);
   const [made, setMade] = useState<Shared | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<Copied>("");
   const [linkCopied, setLinkCopied] = useState(false);
   const [to, setTo] = useState("");
-  const map = useRef<ReturnType<typeof drawMap> | null>(null);
+  const pictures = useRef<ReturnType<typeof draw> | null>(null);
 
   const openMail = (subject: string) => {
     window.location.href = `mailto:${encodeURIComponent(to.trim()).replace(/%40/g, "@").replace(/%2C|%3B/gi, ",")}?subject=${encodeURIComponent(subject)}`;
@@ -50,33 +55,44 @@ export function ShareSearch({ searchId, version, colleagues, table }: { searchId
   const share = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (busy) return;
-    const byMail = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value !== "link";
+    const way = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value;
     const form = new FormData(e.currentTarget);
     form.delete("email");
     setBusy(true);
     const answer = (async (): Promise<Shared> => {
-      const picture = byMail ? await map.current : null;
-      if (picture) {
-        form.set("map", picture.png);
-        form.set("placed", String(picture.placed));
-        form.set("unit", picture.unit);
+      const drawn = way === "link" ? null : await pictures.current;
+      if (drawn?.title) {
+        form.set("title", drawn.title.png);
+        form.set("titleWidth", String(drawn.title.w));
+      }
+      if (drawn?.map) {
+        form.set("map", drawn.map.png);
+        form.set("placed", String(drawn.map.placed));
+        form.set("unit", drawn.map.unit);
       }
       return shareSearch(form);
     })().catch((): Shared => ({ error: "The hub did not answer. Try again." }));
-    const copying = byMail ? copy(answer) : Promise.resolve<Copied>("");
+    const copying = way === "copy" ? copy(answer) : Promise.resolve<Copied>("");
     const a = await answer;
     setMade(a);
-    if (a.email && byMail) {
+    if (a.email && way === "outlook") {
+      download(a.email);
+      setCopied("draft");
+    }
+    if (a.email && way === "copy") {
       setCopied(await copying);
       openMail(a.email.subject);
     }
     setBusy(false);
   };
   const again = async () => setCopied(await copy(Promise.resolve(made!)));
-  const download = () => {
+  /** The draft with the recipient's address, which is added here: the hub never sees it. */
+  const download = (email: NonNullable<Shared["email"]>) => {
+    const address = to.trim();
+    const line = /^[\x21-\x7e]+(?:[,; ]+[\x21-\x7e]+)*$/.test(address) ? `To: ${address.replace(/[;, ]+/g, ", ")}\r\n` : "";
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([made!.email!.eml], { type: "message/rfc822" }));
-    a.download = "shared-search.eml";
+    a.href = URL.createObjectURL(new Blob([line + email.eml], { type: "message/rfc822" }));
+    a.download = `${email.subject.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim()}.eml`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
@@ -92,7 +108,7 @@ export function ShareSearch({ searchId, version, colleagues, table }: { searchId
           setLinkCopied(false);
           box.current?.showModal();
           // Drawn while the form is filled in.
-          map.current ??= drawMap(table);
+          pictures.current ??= draw(head, table);
         }}
       >
         Share and email
@@ -108,9 +124,13 @@ export function ShareSearch({ searchId, version, colleagues, table }: { searchId
         </div>
         {made?.url ? (
           <div className="si-dialog-body ss-form" data-testid="ss-shared">
-            {copied === "formatted" ? (
+            {copied === "draft" ? (
+              <p className="ok-text" role="status" data-testid="ss-drafted">
+                <strong>The email is in your downloads.</strong> Open the file: Outlook shows it ready to send.
+              </p>
+            ) : copied === "formatted" ? (
               <p className="ok-text" role="status" data-testid="ss-copied">
-                <strong>The email is copied and your mail app is opening.</strong> Click into the message, paste (Ctrl+V, or ⌘V on a Mac) and send.
+                <strong>The email is copied and your mail app is opening.</strong> Click into the message, paste (Ctrl+V, or ⌘V on a Mac) and send. In Outlook for Windows, use &quot;Outlook draft&quot; below instead: it removes the colours when you paste.
               </p>
             ) : copied === "plain" ? (
               <p role="status">This browser copied the text without its formatting. Paste it into the message, or use the Outlook draft for the formatted one.</p>
@@ -140,11 +160,11 @@ export function ShareSearch({ searchId, version, colleagues, table }: { searchId
               <button type="button" className="secondary" onClick={() => openMail(made.email!.subject)}>
                 Open the mail app
               </button>
-              <button type="button" className="secondary" onClick={download} data-testid="ss-eml">
+              <button type="button" className="secondary" onClick={() => download(made.email!)} data-testid="ss-eml">
                 Outlook draft
               </button>
             </div>
-            <p className="muted">The link is shown only now. The Outlook draft opens with the formatted email already in it.</p>
+            <p className="muted">The link is shown only now.</p>
             {made.email && (
               <iframe className="ss-preview" title="The email as it will look" srcDoc={made.email.html} sandbox="" data-testid="ss-preview" />
             )}
@@ -185,8 +205,11 @@ export function ShareSearch({ searchId, version, colleagues, table }: { searchId
               </p>
             )}
             <div className="ss-buttons">
-              <button type="submit" value="email" aria-busy={busy} disabled={busy} data-testid="ss-share-send">
-                {busy ? "Sharing…" : "Share and email"}
+              <button type="submit" value="outlook" aria-busy={busy} disabled={busy} data-testid="ss-share-outlook">
+                {busy ? "Sharing…" : "Create Outlook draft"}
+              </button>
+              <button type="submit" value="copy" className="secondary" disabled={busy} data-testid="ss-share-send">
+                Copy for Gmail or another app
               </button>
               <button type="submit" value="link" className="secondary" disabled={busy} data-testid="ss-share-link">
                 Link only

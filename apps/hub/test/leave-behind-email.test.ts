@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { PublicAccountPage } from "../src/lib/account-page";
 import { deflateSync, inflateSync } from "node:zlib";
 import { emlDraft, leaveBehindEmail, LOGO_CID, LOGO_FILE, longDate } from "../src/lib/leave-behind-email";
+import { darkCellTexts } from "./dark-cells";
 import { flattenPng, hexRgb } from "../src/lib/png-flatten";
 import type { PublicReadiness } from "../src/lib/readiness";
 
@@ -127,4 +128,10 @@ test("a published feasibility report is summarised in the email (verdict, ration
   assert.doesNotMatch(e.html, /What we covered/);
   assert.match(e.text, /FEASIBILITY REPORT: Study T/);
   assert.match(e.text, /Version 1, issued 17 December 2026/);
+});
+
+test("no text stands on a dark ground: Outlook for Windows makes a pasted text black", () => {
+  const { html } = leaveBehindEmail(page, null, link, { logoSrc: `cid:${LOGO_CID}` });
+  assert.deepEqual(darkCellTexts(html), []);
+  assert.deepEqual(darkCellTexts('<td bgcolor="#005770">Open</td>'), ["Open"], "the check itself sees one");
 });

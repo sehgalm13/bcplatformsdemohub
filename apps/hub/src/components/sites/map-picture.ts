@@ -22,6 +22,8 @@ const H = 400;
 /** Drawn at twice its size, so that it is sharp on every screen. */
 const SCALE = 2;
 const EDGE = 34;
+/** At its sides the picture fades into the sea, the colour of the cell around it in the email. */
+const FADE = 56;
 /** With so few institutions each has its own name, else the cities have theirs. */
 const NAMED = 12;
 
@@ -111,6 +113,15 @@ export async function mapPicture(t: SnapTable): Promise<{ png: string; placed: n
     c.stroke();
   }
 
+  // Column by column in the one colour: a gradient to "transparent" runs through a darker grey.
+  c.fillStyle = `color-mix(in srgb, ${brand} 12%, ${paper})`;
+  for (let x = 0; x < FADE; x++) {
+    c.globalAlpha = 1 - x / FADE;
+    c.fillRect(x, 0, 1, H);
+    c.fillRect(W - 1 - x, 0, 1, H);
+  }
+  c.globalAlpha = 1;
+
   const short = (s: string) => (s.length > 30 ? `${s.slice(0, 29).trimEnd()}…` : s);
   const towns = new Map<string, typeof dots>();
   for (const d of dots) {
@@ -132,7 +143,7 @@ export async function mapPicture(t: SnapTable): Promise<{ png: string; placed: n
     const s = spots[i];
     const wide = c.measureText(s.text).width;
     const x = side === "right" ? s.x + s.r + 5 : s.x - s.r - 5 - wide;
-    if (x < 4 || x + wide > W - 4) continue;
+    if (x < FADE / 2 || x + wide > W - FADE / 2) continue;
     c.strokeStyle = paper;
     c.lineWidth = 3.5;
     c.strokeText(s.text, x, s.y);
@@ -140,4 +151,47 @@ export async function mapPicture(t: SnapTable): Promise<{ png: string; placed: n
     c.fillText(s.text, x, s.y);
   }
   return { png: canvas.toDataURL("image/png"), placed: points.length, unit: size >= 0 && t.columns[size].label === "Records" ? "records" : "studies" };
+}
+
+/** The widest a title may be (pixels), so that it fits a narrow message. */
+const TITLE_W = 620;
+/**
+ * The head of the email as a picture, white on the brand's teal: Outlook for Windows turns the text of a pasted email black, which
+ * nobody can read there. As narrow as its words, on the exact colour of the cell around it. Its words are its alternative text too.
+ */
+export async function titlePicture(title: string, under: string): Promise<{ png: string; w: number } | null> {
+  await document.fonts?.ready;
+  const canvas = document.createElement("canvas");
+  const c = canvas.getContext("2d");
+  if (!c) return null;
+  const family = getComputedStyle(document.body).fontFamily;
+  const lines = (text: string, font: string) => {
+    c.font = font;
+    const out: string[] = [];
+    for (const word of text.split(/\s+/)) {
+      const longer = out.length ? `${out[out.length - 1]} ${word}` : word;
+      if (out.length && c.measureText(longer).width <= TITLE_W) out[out.length - 1] = longer;
+      else out.push(word);
+    }
+    return out.map((t) => ({ t, w: c.measureText(t).width }));
+  };
+  const [big, small] = [`700 26px ${family}`, `400 14px ${family}`];
+  const head = lines(title, big);
+  const below = lines(under, small);
+  const w = Math.ceil(Math.max(...[...head, ...below].map((l) => l.w))) + 2;
+  const h = head.length * 33 + below.length * 21 + 2;
+  canvas.width = w * SCALE;
+  canvas.height = h * SCALE;
+  c.scale(SCALE, SCALE);
+  const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--bc-color-${name}`).trim();
+  c.fillStyle = token("brand");
+  c.fillRect(0, 0, w, h);
+  c.textBaseline = "alphabetic";
+  c.font = big;
+  c.fillStyle = token("brand-ink");
+  head.forEach((l, i) => c.fillText(l.t, 0, 25 + i * 33));
+  c.font = small;
+  c.fillStyle = token("brand-100");
+  below.forEach((l, i) => c.fillText(l.t, 0, head.length * 33 + 16 + i * 21));
+  return { png: canvas.toDataURL("image/png"), w };
 }
