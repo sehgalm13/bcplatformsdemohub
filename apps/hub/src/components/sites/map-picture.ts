@@ -24,6 +24,8 @@ const SCALE = 2;
 const EDGE = 34;
 /** At its sides the picture fades into the sea, the colour of the cell around it in the email. */
 const FADE = 56;
+/** No institution stands in the fading part, and one beside it has room for its name. */
+const SIDE = 96;
 /** With so few institutions each has its own name, else the cities have theirs. */
 const NAMED = 12;
 
@@ -58,7 +60,7 @@ export async function mapPicture(t: SnapTable): Promise<{ png: string; placed: n
   const frame = [x0, (x0 + x1) / 2, x1].flatMap((x) => [y0, (y0 + y1) / 2, y1].map((y) => [clamp(x, 179), clamp(y, 84)]));
   const projection = geoNaturalEarth1()
     .rotate([-(x0 + x1) / 2, 0])
-    .fitExtent([[EDGE, EDGE], [W - EDGE, H - EDGE]], { type: "MultiPoint", coordinates: frame })
+    .fitExtent([[SIDE, EDGE], [W - SIDE, H - EDGE]], { type: "MultiPoint", coordinates: frame })
     .clipExtent([[-2, -2], [W + 2, H + 2]]);
 
   const canvas = document.createElement("canvas");

@@ -296,6 +296,15 @@ function List({ t, id, map }: { t: SnapTable; id: string; map?: Maps[string] }) 
   const d = dashFor(t);
   const charts = t.rows.length >= 4;
   const m = charts ? d.metrics[0] : undefined;
+  if (!t.rows.length)
+    return (
+      <div className="pp-list" id={id}>
+        <div className="pp-list-head">
+          <h3>{t.title}</h3>
+          <p>None found.</p>
+        </div>
+      </div>
+    );
   const { cols, under, beside } = paperColumns(t);
   const partner = t.columns.findIndex((c) => c.label === PARTNER_COLUMN);
   const ours = partner >= 0 && t.rows.some((r) => onPartnerList(cellText(r[partner] ?? "")));
@@ -375,7 +384,7 @@ function List({ t, id, map }: { t: SnapTable; id: string; map?: Maps[string] }) 
                 {cols.map((j) => {
                   const said = shownCell(t.columns[j].label, r[j] ?? "");
                   return (
-                    <td key={j} data-num={t.columns[j].num || undefined} data-tick={said.tick || undefined} data-partner={j === partner || undefined} data-whole={/^\d{4}(?:-\d\d){1,2}$/.test(said.t) || (cols.length <= 5 && said.t.length <= 14) || undefined}>
+                    <td key={j} data-num={t.columns[j].num || undefined} data-tick={said.tick || undefined} data-partner={j === partner || undefined} data-whole={/^\d{4}(?:-\d\d){1,2}$/.test(said.t) || said.t.length <= (cols.length <= 5 ? 14 : 8) || undefined}>
                       {said.t || "–"}
                     </td>
                   );
