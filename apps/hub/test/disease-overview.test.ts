@@ -27,6 +27,14 @@ describe("disease overview: statements", () => {
     assert.equal(check(say("EXM-2b decides.", "then examplinib when EXM-1a is found")), "names something its papers do not");
     assert.ok(typeof check(say("EXM-1a decides on examplinib.", "then examplinib when EXM-1a is found", ["examplinib"])) !== "string");
   });
+  it("lets a statement say the paper's year and a class's short form", () => {
+    const src = new Map([["1", { text: "Angiotensin-converting enzyme inhibitors help in examplitis. IL-15 plays a part in it.", year: "2024", folded: foldWithMap("Angiotensin-converting enzyme inhibitors help in examplitis. IL-15 plays a part in it.") }]]);
+    const c = (t: string, q: string, m: string[] = []) => typeof checkStatement(say(t, q, m), src, ["examplitis"]);
+    assert.equal(c("A 2024 review names ACE inhibitors.", "Angiotensin-converting enzyme inhibitors help", ["ACE inhibitors"]), "object");
+    assert.equal(c("Interleukin-15 plays a part.", "IL-15 plays a part in it"), "object");
+    assert.equal(c("A 2023 review names them.", "Angiotensin-converting enzyme inhibitors help"), "string");
+    assert.equal(c("Interleukin-17 plays a part.", "IL-15 plays a part in it"), "string");
+  });
   it("never lets a paper say what is approved", () => {
     for (const t of ["Fictizumab is approved for it.", "Fictizumab is licensed.", "The FDA allows fictizumab."]) assert.equal(check(say(t, "Doctors first give fictizumab, then examplinib")), "says what is approved");
   });

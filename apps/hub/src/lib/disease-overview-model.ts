@@ -121,7 +121,7 @@ const APPROVAL = /\b(?:un)?(?:approv\w*|licen[cs]ed|authori[sz]ed)\b|\b(?:FDA|EM
 export const MAX_QUOTE = 320;
 
 /** Why a statement cannot stand, or the statement with the passages that hold it. */
-export function checkStatement(s: RawStatement, sources: Map<string, { text: string; folded: ReturnType<typeof foldWithMap> }>, names: string[]): Statement | string {
+export function checkStatement(s: RawStatement, sources: Map<string, { text: string; year?: string; folded: ReturnType<typeof foldWithMap> }>, names: string[]): Statement | string {
   const text = s.text.replace(/\s+/g, " ").trim();
   if (!text) return "empty";
   const refs = s.refs.flatMap((r) => {
@@ -134,10 +134,15 @@ export function checkStatement(s: RawStatement, sources: Map<string, { text: str
   const said = refs.map((r) => r.quote).join(" ; ");
   const whole = foldText(refs.map((r) => sources.get(r.id)!.text).join(" ; "));
   const coded = text.match(CODED) ?? [];
-  if (coded.some((c) => !` ${whole} `.includes(` ${foldText(c)} `) && !foldText(names.join(" ; ")).includes(foldText(c)))) return "names something its papers do not";
-  const have = new Set([...digits(said), ...digits(names.join(" ; "))]);
+  // "interleukin-15" stands for the paper's "IL-15".
+  const known = (c: string) => ` ${whole} `.includes(` ${foldText(c)} `) || foldText(names.join(" ; ")).includes(foldText(c)) || (/^[a-z]{8,}-\d+$/i.test(c) && new RegExp(`\\b[a-z]+ ?${/\d+$/.exec(c)![0]}\\b`).test(whole));
+  if (!coded.every(known)) return "names something its papers do not";
+  // Its own year of publication may be said of a paper ("a 2024 review").
+  const have = new Set([...digits(said), ...digits(names.join(" ; ")), ...refs.map((r) => sources.get(r.id)!.year ?? "")]);
   if (digits(text.replace(CODED, " ")).some((n) => !have.has(n))) return "a number is not in the passage";
-  if (s.medicines.some((m) => foldText(m) && !whole.includes(foldText(m)))) return "names a medicine its papers do not";
+  // Names of substances only: a class can stand in the paper in its long or short form ("ACE inhibitors"), which the second reading judges.
+  const substance = (m: string) => (/^[\p{L}-]{5,}$/u.test(m.trim()) ? foldText(m).replace(/s$/, "") : "");
+  if (s.medicines.some((m) => !whole.includes(substance(m)))) return "names a medicine its papers do not";
   return { text, refs };
 }
 
@@ -148,7 +153,7 @@ const inOrder = (parts: RawOverview["clinical"], headings: readonly string[], ch
   });
 /** Claude's overview with only the statements that pass; null when too little is left to be an overview. */
 export function checkOverview(raw: RawOverview, papers: SourceText[], names: string[], leftOut?: (text: string, why: string) => void): OverviewText | null {
-  const by = new Map(papers.map((p) => [p.id, { text: p.text, folded: foldWithMap(p.text) }]));
+  const by = new Map(papers.map((p) => [p.id, { text: p.text, year: p.year, folded: foldWithMap(p.text) }]));
   let dropped = 0;
   const check = (s: RawStatement) => {
     const r = checkStatement(s, by, names);
@@ -173,7 +178,7 @@ function withSources(t: OverviewText, papers: OverviewSource[]): OverviewText | 
  * the shorter one they do hold (`fixed`, checked like any other), or left out. The first plain sentence names the disease.
  */
 export function afterSecondReading(t: OverviewText, papers: SourceText[], names: string[], doubtful: Map<number, string>): OverviewText | null {
-  const by = new Map(papers.map((p) => [p.id, { text: p.text, folded: foldWithMap(p.text) }]));
+  const by = new Map(papers.map((p) => [p.id, { text: p.text, year: p.year, folded: foldWithMap(p.text) }]));
   let n = 0;
   let dropped = t.dropped;
   const read = (l: Statement[]) =>
