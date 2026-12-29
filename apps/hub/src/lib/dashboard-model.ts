@@ -233,6 +233,8 @@ export function before(t: SnapTable, f: Facet): { year: string; n: number } | nu
   const n = years.filter((y) => y < from).length;
   return n ? { year: String(from), n } : null;
 }
+/** "Population size (EMA, declared)" within a sentence. */
+export const within = (label: string) => label.charAt(0).toLowerCase() + label.slice(1);
 /** The leading rows by a metric among those that fit. */
 export function ranking(t: SnapTable, d: Dash, m: Metric, c: Chosen, top = 10): Bar[] {
   return chosenRows(t, d, c)

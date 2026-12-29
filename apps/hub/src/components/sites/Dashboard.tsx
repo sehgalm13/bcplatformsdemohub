@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { TipRow, useTooltip } from "@/components/charts/common";
-import { barsOf, before, chosenRows, dashFor, detailOf, inShort, isChosen, listCsv, NOTHING, onPartnerList, ranking, sortedRows, toggled, type Bar, type Chosen, type Dash, type Facet, type Metric } from "@/lib/dashboard-model";
+import { barsOf, before, chosenRows, dashFor, detailOf, inShort, isChosen, listCsv, NOTHING, onPartnerList, ranking, sortedRows, toggled, within, type Bar, type Chosen, type Dash, type Facet, type Metric } from "@/lib/dashboard-model";
 import { cellText, columnHint, PARTNER_COLUMN, shownCell, type SearchSnapshot, type SnapTable } from "@/lib/saved-search-model";
 import { pointRegion, type MapDot, type MapLook } from "@/lib/site-map-model";
 import { InfoTip } from "./Info";
@@ -109,7 +109,7 @@ function List({ s, t, flag, open, go }: { s: SearchSnapshot; t: SnapTable; flag?
   const facet = (f: Facet) => <FacetCard key={f.id} t={t} d={d} f={f} c={c} onPick={(v) => change(toggled(c, f.id, v))} />;
   const leading = m && (
     <Card
-      title={d.metrics.length > 1 ? "Leading by" : `Leading by ${m.label.toLowerCase()}`}
+      title={d.metrics.length > 1 ? "Leading by" : `Leading by ${within(m.label)}`}
       tools={
         d.metrics.length > 1 && (
           <div className="db-seg" role="group" aria-label="Ranked by">
@@ -431,7 +431,6 @@ function Rows({ s, t, rows, row, n, more, by, sort, narrowed, onPick }: { s: Sea
           {narrowed ? `${nf(rows.length)} of ${nf(kept)}` : t.total > kept ? `The first ${nf(kept)} of ${nf(t.total)}` : `All ${nf(t.total)}`}
           {by ? "" : `, ${t.order}`}
           {narrowed && t.total > kept && ` (the first of ${nf(t.total)} are kept here)`}
-          {rows.length > n && <span className="db-paper">. The first {n} are printed.</span>}
         </p>
         {rows.length > 0 && (
           <button type="button" className="secondary db-save" onClick={save} data-testid="db-save">

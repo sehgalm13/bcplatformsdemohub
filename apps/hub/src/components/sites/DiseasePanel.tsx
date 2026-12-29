@@ -206,8 +206,9 @@ function Treatments({ text, a, open }: { text: OverviewText | null; a: DiseaseOv
   );
 }
 
-function Medicines({ m, care }: { m: MedicineList; care: Care | null }) {
-  const [all, setAll] = useState(false);
+function Medicines({ m, care, paper }: { m: MedicineList; care: Care | null; /** Nothing to open on paper. */ paper?: true }) {
+  const [more, setAll] = useState(false);
+  const all = more || paper;
   const said = care && care.specific.length > 0 && <Facts facts={care.specific} c={care} testid="dx-specific" />;
   return (
     <div className="dx-meds" data-testid="dx-medicines">
@@ -219,7 +220,7 @@ function Medicines({ m, care }: { m: MedicineList; care: Care | null }) {
         <>
           {said && <p>{said}</p>}
           <Table rows={all ? m.treats : m.treats.slice(0, FIRST)} testid="dx-table" />
-          {m.treats.length > FIRST && (
+          {!paper && m.treats.length > FIRST && (
             <button type="button" className="dx-more" onClick={() => setAll(!all)} data-testid="dx-all">
               {all ? `Show the first ${FIRST}` : `Show all ${m.treats.length}`}
             </button>
@@ -227,7 +228,7 @@ function Medicines({ m, care }: { m: MedicineList; care: Care | null }) {
         </>
       )}
       {m.related.length > 0 && (
-        <details className="dx-related" data-testid="dx-related">
+        <details className="dx-related" data-testid="dx-related" open={paper}>
           <summary>
             Approved for something that comes with it, such as a complication or a test ({m.related.length})
           </summary>
@@ -417,6 +418,70 @@ function Entry({ e, none }: { e?: AgencyEntry; none: string }): ReactNode {
         {e.related && <strong>Only for something that comes with it: </strong>}“{e.quote}”
       </div>
     </td>
+  );
+}
+
+/** The whole overview on paper: both summaries, every table of the treatments and the papers behind the numbers. */
+export function PaperDisease({ a }: { a: DiseaseOverviewAnswer }) {
+  const text = a.text.state === "ready" ? a.text.data : null;
+  const meds = a.medicines.state === "ready" ? a.medicines.data : null;
+  const care = a.care?.state === "ready" ? a.care.data : null;
+  const src = text ? numbered(text) : null;
+  const how = text?.treatment.filter((p) => !(p.heading === "In development" && care?.pipeline.length)) ?? [];
+  const pipeline = care ? [...care.pipeline.filter((p) => !p.stopped), ...care.pipeline.filter((p) => p.stopped)] : [];
+  return (
+    <>
+      <h2>Disease overview</h2>
+      {text && src && (
+        <>
+          <p className="pp-lead">
+            {text.plain.map((s) => (
+              <Said key={s.text} s={s} {...src} />
+            ))}
+          </p>
+          <h3>Clinical summary</h3>
+          <Parts parts={text.clinical} {...src} />
+        </>
+      )}
+      {(meds || care || how.length > 0) && <h3 className="pp-sub">Treatments</h3>}
+      {src && how.length > 0 && <Parts parts={how} {...src} />}
+      {meds && (
+        <>
+          <h4>{meds.sorted ? "Approved for it" : "Medicines whose official indication names the disease"}</h4>
+          <div className="pp-approved">
+            <Medicines m={meds} care={care} paper />
+          </div>
+        </>
+      )}
+      {care && care.practice.length > 0 && (
+        <>
+          <h4>Used in practice</h4>
+          <div className="pp-practice">
+            <Practice c={care} />
+          </div>
+        </>
+      )}
+      {care && pipeline.length > 0 && (
+        <>
+          <h4>In development</h4>
+          <div className="pp-pipeline">
+            <Pipeline rows={pipeline} c={care} />
+          </div>
+        </>
+      )}
+      {text && text.sources.length > 0 && (
+        <>
+          <h4>Papers behind the numbers</h4>
+          <ol className="pp-refs">
+            {text.sources.map((s) => (
+              <li key={s.id}>
+                <a href={pubmed(s.id)}>{s.title}</a> {s.journal}, {s.year}
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </>
   );
 }
 

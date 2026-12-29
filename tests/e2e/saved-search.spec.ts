@@ -119,6 +119,31 @@ test("a search is saved with its results and a checked summary, changed into a n
   await page.getByTestId("ss-versions").getByRole("link", { name: /Version 2/ }).click();
   await page.waitForURL(/\?v=2/);
 
+  // Save as PDF: a document made for A4 with every list in full, nothing sticking out of a cell or the page.
+  await page.evaluate(() => (window.print = () => void document.body.setAttribute("data-printed", "1")));
+  await page.getByTestId("sv-print").click();
+  await expect(page.locator("body[data-printed]")).toHaveCount(1);
+  await page.emulateMedia({ media: "print" });
+  const paper = page.getByTestId("paper");
+  await expect(paper).toBeVisible();
+  await expect(page.getByTestId("ss-results")).toBeHidden();
+  for (const x of ["For E2E Fictional Pharma", "Disease overview", "Clinical summary", "Approved for it", "In development", "Project background", "Institutions", "Registered studies", "Study papers", "Lead sponsors", "Also searched", "E2E: Germany only.", "written by Claude (AI)", "Confidential. This document"]) await expect(paper).toContainText(x);
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 688, height: 1000 }); // A4 without its margins
+  const out = await paper.evaluate((root) => {
+    const at = root.getBoundingClientRect();
+    return [...root.querySelectorAll("*")].flatMap((e) => {
+      const r = e.getBoundingClientRect();
+      const cell = e.closest("td, th, li, .pp-chart")?.getBoundingClientRect() ?? at;
+      return r.width && (r.right > cell.right + 1 || r.right > at.right + 1 || r.left < at.left - 1) ? [`${e.tagName} ${(e.textContent ?? "").slice(0, 60)}`] : [];
+    });
+  });
+  expect(out).toEqual([]);
+  await page.setViewportSize(size);
+  await page.emulateMedia({ media: null });
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await expect(paper).toHaveCount(0);
+
   // Share and email: one click makes the link and copies the formatted email.
   await page.getByTestId("ss-share").click();
   await expect(page.getByTestId("ss-warning")).toContainText("Anyone with the link sees everything");

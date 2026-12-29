@@ -60,10 +60,3 @@ export function PageNav({ parts }: { parts: { id: string; label: string }[] }) {
     </nav>
   );
 }
-
-/** The whole page on paper or as a PDF, through the browser's own print window. */
-export const PrintPage = () => (
-  <button type="button" className="secondary" onClick={() => window.print()} data-testid="sv-print">
-    Save as PDF
-  </button>
-);

@@ -33,6 +33,9 @@ export interface SearchEmail {
 /** The user's request (December 2026): every shared-search email says that it is confidential. */
 export const CONFIDENTIAL =
   "Confidential. This email and the linked search are intended only for the person they were sent to and may contain confidential information of BC Platforms. Please do not forward, copy or share them without the sender's agreement. If you received this email by mistake, please tell the sender and delete it.";
+/** The same on the printed copy. */
+export const CONFIDENTIAL_PAPER =
+  "Confidential. This document is intended only for the person it was given to and may contain confidential information of BC Platforms. Please do not forward, copy or share it without the agreement of the person who gave it to you.";
 export const BY_CLAUDE = "Written by Claude (AI) from the results of this search.";
 
 /** The disease overview in short: the plain-language summary and the treatments by name; the link has all of it with its sources. */

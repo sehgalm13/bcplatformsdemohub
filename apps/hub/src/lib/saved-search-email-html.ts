@@ -315,14 +315,16 @@ export function shortSources(lines: string[]): string[] {
   });
   return [...new Set(out)].filter(Boolean);
 }
-/** The one line that stands for notes, sources and who wrote what. */
-export function lastLine(i: SearchEmailInput): string {
+/** Every source by name, and what Claude wrote: one line, also at the end of the printed copy. */
+export function sourcesLine(i: Pick<SearchEmailInput, "snapshot" | "overview" | "summary" | "background">): string {
   const searches = [i.snapshot, ...(i.snapshot.beside?.snapshots ?? [])];
   const o = i.overview;
   const names = [...shortSources(searches.flatMap((x) => x.sources)), ...(o?.medicines.state === "ready" ? ["EMA's and FDA's lists of medicines"] : [])];
   const written = [o?.text.state === "ready" && "disease overview", i.background ? "project background" : i.summary && "summary"].filter(Boolean);
-  return `Sources: ${names.join(", ")}. ${written.length ? `${written.join(" and ").replace(/^./, (x) => x.toUpperCase())} written by Claude (AI); not medical advice. ` : ""}Details and how to read the results are in the interactive version.`;
+  return `Sources: ${names.join(", ")}.${written.length ? ` ${written.join(" and ").replace(/^./, (x) => x.toUpperCase())} written by Claude (AI); not medical advice.` : ""}`;
 }
+/** The one line that stands for notes, sources and who wrote what. */
+export const lastLine = (i: SearchEmailInput) => `${sourcesLine(i)} Details and how to read the results are in the interactive version.`;
 
 export interface EmailWords {
   subject: string;

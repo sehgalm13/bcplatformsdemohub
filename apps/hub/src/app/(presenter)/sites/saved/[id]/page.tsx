@@ -153,6 +153,7 @@ export default async function SavedSearchPage({ params, searchParams }: { params
         backgroundNote={backgroundNote}
         comments={s.comments}
         versions={s.versions.length}
+        version={v.number}
         commentForm={
           <form action={addComment} className="ss-form" key={s.comments.length}>
             <input type="hidden" name="searchId" value={s.id} />

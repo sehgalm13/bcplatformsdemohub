@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { placesOf } from "@/lib/dashboard-model";
-import { BY_CLAUDE } from "@/lib/saved-search-email";
+import { BY_CLAUDE, CONFIDENTIAL_PAPER } from "@/lib/saved-search-email";
+import { sourcesLine } from "@/lib/saved-search-email-html";
 import type { SearchSnapshot, SearchSummary } from "@/lib/saved-search-model";
 import { longDate } from "@/lib/leave-behind-email";
 import type { DiseaseOverviewAnswer } from "@/lib/disease-overview";
@@ -9,7 +10,8 @@ import { Dashboard } from "./Dashboard";
 import { DiseasePanel } from "./DiseasePanel";
 import { Info } from "./Info";
 import { ProjectBackground } from "./ProjectBackground";
-import { Figures, PageNav, PrintPage } from "./SavedHead";
+import { PaperCopy, PrintPage } from "./PaperCopy";
+import { Figures, PageNav } from "./SavedHead";
 
 export interface ShownComment {
   id: string;
@@ -41,6 +43,7 @@ export function SavedSearchView({
   backgroundNote,
   comments,
   versions,
+  version,
   commentForm,
   sharing,
 }: {
@@ -66,6 +69,8 @@ export function SavedSearchView({
   comments: ShownComment[];
   /** How many versions there are: with one, a comment does not say which. */
   versions: number;
+  /** The one shown, for the printed copy. */
+  version: number;
   commentForm?: ReactNode;
   sharing?: ReactNode;
 }) {
@@ -81,6 +86,24 @@ export function SavedSearchView({
   ];
   return (
     <div className="sv">
+      {snapshot && (
+        <PaperCopy
+          paper={{
+            title,
+            customer,
+            searched: `Searched on ${longDate(snapshot.at.slice(0, 10))}${versions > 1 ? ` | Version ${version}` : ""}`,
+            headline,
+            searches,
+            overview,
+            background,
+            summary: background ? null : summary,
+            comments: comments.map((c) => ({ id: c.id, body: c.body, by: `${c.author}, ${longDate(c.createdAt.toISOString().slice(0, 10))}${versions > 1 ? `, on version ${c.version}` : ""}` })),
+            notes: [...new Set(searches.flatMap((s) => s.notes))],
+            about: [sourcesLine({ snapshot, overview, background, summary }), CONFIDENTIAL_PAPER],
+            file: `${title} for ${customer}, ${longDate(snapshot.at.slice(0, 10))}`,
+          }}
+        />
+      )}
       <header className="sv-hero" data-tiles={!!snapshot || undefined}>
         <div className="sv-hero-top">
           <div>
