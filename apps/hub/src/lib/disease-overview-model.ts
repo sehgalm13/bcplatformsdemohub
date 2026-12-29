@@ -222,7 +222,9 @@ export interface Product {
   since: string;
 }
 
-const SALTS = /\b(?:hydrochloride|dihydrochloride|hydrobromide|hydroiodide|sodium|disodium|potassium|calcium|magnesium|zinc|mesylate|mesilate|dimesylate|maleate|malate|tartrate|bitartrate|succinate|fumarate|hemifumarate|phosphate|diphosphate|sulfate|sulphate|hemisulfate|acetate|citrate|tosylate|tosilate|ditosylate|besylate|besilate|camsylate|esylate|lactate|nitrate|bromide|chloride|monohydrate|dihydrate|trihydrate|hydrate|hemihydrate|sesquihydrate|heptahydrate|pentahydrate|anhydrous|propanediol|dimethyl sulfoxide|medoxomil|etexilate|benzoate|dipotassium|hydrogen|hcl|human|recombinant|oral|injection|tablets?|capsules?|extended[- ]release|er|xr|film coated|\d+(?:\.\d+)? ?mg)\b/g;
+const SALTS = /\b(?:hydrochloride|dihydrochloride|hydrobromide|hydroiodide|sodium|disodium|potassium|calcium|magnesium|zinc|mesylate|mesilate|dimesylate|maleate|malate|tartrate|bitartrate|succinate|fumarate|hemifumarate|phosphate|diphosphate|sulfate|sulphate|hemisulfate|acetate|citrate|tosylate|tosilate|ditosylate|besylate|besilate|camsylate|esylate|lactate|nitrate|bromide|chloride|monohydrate|dihydrate|trihydrate|hydrate|hemihydrate|sesquihydrate|heptahydrate|pentahydrate|anhydrous|propanediol|dimethyl sulfoxide|medoxomil|etexilate|benzoate|dipotassium|tromethamine|kamedoxomil|hydrogen|hcl|human|recombinant|oral|injection|tablets?|capsules?|extended[- ]release|er|xr|film coated|\d+(?:\.\d+)? ?mg)\b/g;
+/** American names of substances EMA lists under their international one. */
+const INN: [RegExp, string][] = [[/\bglycopyrrolate\b/, "glycopyrronium"], [/\bbeclomethasone(?: dipropionate)?\b/, "beclometasone"], [/\balbuterol\b/, "salbutamol"], [/\bcyclosporine?\b/, "ciclosporin"], [/\brifampin\b/, "rifampicin"]];
 /** One name per substance on both lists: salts, letter suffixes of biologics ("bevacizumab-maly") and the order of a combination evened out. */
 export function substanceKey(name: string): string {
   return name
@@ -234,6 +236,7 @@ export function substanceKey(name: string): string {
     .replace(/\b([a-z]{8,})-([a-z]{8,})\b/g, "$1 + $2")
     .split(/\s*(?:;|,|\/|\+|\band\b)\s*/)
     .map((p) => p.replace(/^(?:fam|ado)-/, "").replace(/\b([a-z]{4,})-[a-z]{4}\b/g, "$1").replace(SALTS, " ").replace(/[^a-z0-9-]+/g, " ").replace(/sulph/g, "sulf").trim())
+    .map((p) => INN.reduce((x, [us, inn]) => x.replace(us, inn), p))
     .filter(Boolean)
     .sort()
     .filter((p, i, l) => l.indexOf(p) === i)
@@ -275,11 +278,22 @@ export interface Candidate {
 }
 /** EMA's list leaves out the indication of a few medicines. */
 const UNSTATED = /^please refer to\b.{0,120}$/i;
+/** The FDA often names a salt the list above does not know ("ertugliflozin pidolate"): where EMA lists the substance itself, it is that one. */
+function withoutSalt(part: string, eu: Set<string>): string {
+  const words = part.split(" ");
+  for (let n = words.length; n > 0; n--) {
+    const base = words.slice(0, n).join(" ");
+    if (eu.has(base) && (n === words.length || base.length >= 8)) return base;
+    if (!/(?:ate|ide|ium|xetil)$/.test(words[n - 1])) return part;
+  }
+  return part;
+}
 export function candidates(products: Product[], names: string[]): Candidate[] {
+  const eu = new Set(products.filter((p) => p.agency === "eu").flatMap((p) => substanceKey(p.substance).split(" + ")));
   const groups = new Map<string, Product[]>();
   for (const p of products) {
     if (naming(names, p.indication) !== "named") continue;
-    const key = substanceKey(p.substance);
+    const key = substanceKey(p.substance).split(" + ").map((x) => withoutSalt(x, eu)).join(" + ");
     if (key) groups.set(`${key}|${p.agency}`, [...(groups.get(`${key}|${p.agency}`) ?? []), p]);
   }
   const unstated = new Map<string, { name: string; url: string }[]>();

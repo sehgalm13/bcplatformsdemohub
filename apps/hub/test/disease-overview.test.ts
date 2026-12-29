@@ -113,6 +113,11 @@ describe("disease overview: medicines", () => {
     const c = candidates([product({}), product({ brand: "Examplinib", marks: ["generic"] }), product({ brand: "Exemplar Two", since: "2" }), product({ brand: "Else", indication: "For another illness." }), product({ agency: "eu", brand: "Examplinib Test", marks: ["generic"] })], ["examplitis"]);
     assert.deepEqual(c.map((x) => [x.product.agency, x.product.brand, x.others]), [["eu", "Examplinib Test", 0], ["us", "Exemplar", 1], ["us", "Exemplar Two", 0]]);
   });
+  it("puts a salt only the FDA names with EMA's substance, never another medicine", () => {
+    const c = candidates([product({ agency: "eu", substance: "examplinib" }), product({ substance: "EXAMPLINIB PIDOLATE" }), product({ brand: "Conjugate", substance: "examplinib vedotin" })], ["examplitis"]);
+    assert.deepEqual(c.map((x) => `${x.product.agency} ${x.key}`).sort(), ["eu examplinib", "us examplinib", "us examplinib vedotin"]);
+    assert.equal(substanceKey("GLYCOPYRROLATE"), substanceKey("glycopyrronium bromide"));
+  });
   it("names a brand whose indication EMA's list leaves out beside the copies of its substance", () => {
     const c = candidates([product({ agency: "eu", brand: "Original", indication: "Please refer to the product information document." }), product({ agency: "eu", brand: "Copy", marks: ["biosimilar"] })], ["examplitis"]);
     const l = medicineList(c, [{ id: c[0].id, use: "treats", quote: "Exemplar is indicated for examplitis", kind: "" }], ["examplitis"], READ);
