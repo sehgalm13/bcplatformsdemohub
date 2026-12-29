@@ -363,7 +363,6 @@ async function Institutions({ o, q, sp, c, marks, partners, search, href }: { o:
       total={rows.length}
       query={search}
       page={query}
-      partnersKnown={partners !== null}
       shortlists={shortlists}
       onShortlists={Object.fromEntries(lists)}
       region={region}

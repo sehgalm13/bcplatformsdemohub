@@ -211,15 +211,10 @@ test("on the map: data held and studies conducted apart, places never guessed, o
   assert.equal(uni.held + uni.conducted, uni.sources.reduce((a, s) => a + s.n, 0));
   assert.ok(uni.conducted > 0 && uni.held > 0);
   assert.deepEqual(DATA_LOOK.told!(uni).map((x) => x.n), [uni.held, uni.conducted], "never one number");
-  assert.equal(DATA_LOOK.of(uni, "evidence"), "both");
-  assert.equal(DATA_LOOK.of(uni, "kind"), "several");
-  assert.equal(DATA_LOOK.of(cro, "evidence"), "conducted");
   assert.equal(cro.held, 0);
   assert.equal(cro.placed, false);
   assert.equal(cro.region, "");
   assert.equal(withoutPlace, items.filter((x) => !x.placed).length);
-  // Every category an institution can get is in the legend.
-  for (const [by, lens] of Object.entries(DATA_LOOK.lenses)) for (const x of items) assert.ok(lens.cats.some((k) => k.id === DATA_LOOK.of(x, by)), by);
   // A region keeps only what lies in it; one without a place is in the world view only.
   const europe = chosenInstitutions(rows, { region: "europe" }, q());
   assert.deepEqual(europe.rows.map((r) => r.key), rows.filter((r) => c.regions.get(r.key) === "europe").map((r) => r.key));

@@ -70,7 +70,6 @@ export interface AtlasFrame<P> {
   total: number;
   /** The search as the page's address has it: every count opens its list from the same search. */
   query: string;
-  partnersKnown: boolean;
   /** The region the page was filtered to. */
   region: Preset;
   /** Changes with every answer of the page (its address). */
@@ -122,7 +121,6 @@ export function Atlas<P extends MapDot & { placed: boolean }>({
   withoutPlace,
   total,
   query,
-  partnersKnown,
   region: given,
   stamp,
   filters,
@@ -173,7 +171,6 @@ export function Atlas<P extends MapDot & { placed: boolean }>({
               region={region}
               given={given}
               goes={asked?.n ?? 0}
-              partnersKnown={partnersKnown}
               selected={chosen?.key ?? null}
               bring={bring}
               onSelect={pick}

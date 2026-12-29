@@ -2,13 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   askedRegion,
-  COLOUR_BY,
   countryRegions,
-  categoryCounts,
-  categoryOf,
-  countryTotals,
-  TRIAL_LOOK,
-  institutionType,
   pointRegion,
   radiusFor,
   atlasItems, dotSizes, fitLabels,
@@ -41,19 +35,6 @@ const pt = (o: Partial<SiteMapPoint>): SiteMapPoint => ({
   ...o,
 });
 
-test("each colour lens puts an institution in one category", () => {
-  assert.equal(categoryOf(pt({ partner: "member" }), "partners"), "member");
-  assert.equal(categoryOf(pt({}), "partners"), "none");
-  assert.equal(categoryOf(pt({ observational: 2, interventional: 0 }), "design"), "observational");
-  assert.equal(categoryOf(pt({ observational: 0, interventional: 3 }), "design"), "interventional");
-  assert.equal(categoryOf(pt({ observational: 1, interventional: 1 }), "design"), "both");
-  // Studies whose type the registry does not give are not counted.
-  assert.equal(categoryOf(pt({ observational: 0, interventional: 0, studies: 2 }), "design"), "unknown");
-  assert.equal(categoryOf(pt({}), "none"), "all");
-  // The user's choice of lenses, December 2026: no registries, recruiting or recent activity.
-  assert.deepEqual(Object.keys(COLOUR_BY), ["partners", "design", "type", "none"]);
-});
-
 test("a region holds whole countries; a country picked outside it goes first", () => {
   const regions = countryRegions([
     { country: "Spain", lat: 40, lon: -4 },
@@ -71,44 +52,11 @@ test("a region holds whole countries; a country picked outside it goes first", (
   assert.equal(askedRegion(undefined, "", regions), "world");
 });
 
-test("Wikidata types are read as a kind of institution; a university hospital is a hospital", () => {
-  assert.equal(institutionType(["university hospital"]), "hospital");
-  assert.equal(institutionType(["public university"]), "university");
-  assert.equal(institutionType(["research institute"]), "research");
-  assert.equal(institutionType(["foundation"]), "other");
-  assert.equal(institutionType([]), "unknown");
-});
-
-test("counts per category in legend order, and regions", () => {
-  const list = [pt({ name: "a", observational: 1, interventional: 0 }), pt({ name: "b", observational: 0, interventional: 2 }), pt({ name: "c", observational: 3, interventional: 0 })];
-  // Every group stays in the legend, with 0 where no institution falls in it.
-  assert.deepEqual(categoryCounts(list, "design", TRIAL_LOOK).map((c) => [c.id, c.muted, c.n]), [["observational", false, 2], ["interventional", false, 1], ["both", false, 0], ["unknown", true, 0]]);
-  assert.equal(categoryCounts([], "design", TRIAL_LOOK).length, 4);
+test("the region of a point", () => {
   assert.equal(pointRegion({ lat: 52, lon: 5 }), "europe");
   assert.equal(pointRegion({ lat: 40, lon: -75 }), "americas");
   assert.equal(pointRegion({ lat: 35, lon: 139 }), "apac");
   assert.equal(pointRegion({ lat: 0, lon: 20 }), "");
-});
-
-test("country totals count institutions and count the colour lens's categories", () => {
-  const list = [
-    pt({ name: "a", country: "Belgium", studies: 10, observational: 10, interventional: 0, lat: 50, lon: 4 }),
-    pt({ name: "b", country: "Belgium", studies: 5, observational: 0, interventional: 5, lat: 51, lon: 5 }),
-    pt({ name: "c", country: "Netherlands", studies: 30, recruiting: 2 }),
-  ];
-  const t = countryTotals(list, "design", TRIAL_LOOK);
-  assert.deepEqual(
-    t.map((x) => [x.country, x.institutions]),
-    [
-      ["Belgium", 2],
-      ["Netherlands", 1],
-    ],
-  );
-  assert.deepEqual(t[0].cats, [
-    { id: "observational", n: 1 },
-    { id: "interventional", n: 1 },
-  ]);
-  assert.equal(t[0].lat, 50.5);
 });
 
 test("every institution is a dot of its own: none covers another, the largest stay in place", () => {

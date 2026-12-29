@@ -1,13 +1,12 @@
 /**
- * The Site Intelligence map's lenses, pure and unit-tested: what each institution on the map carries, the ways to
- * colour it (partners, study design, institution type; recruiting, recent activity and registries were taken out in December 2026; dots
- * are sized by their studies, there is no size choice: the user's review, December 2026), totals per country, and spreading
- * institutions that share one place (registries often give the city's coordinates). Real public registry data, not the
- * partner network; partner marks are internal. The map itself is one for both searches (studies and sites, real-world data):
- * what differs between them is its `MapLook`.
+ * The Site Intelligence map, pure and unit-tested: what each institution on the map carries, the regions, the size of a dot (its
+ * studies) and spreading institutions that share one place (registries often give the city's coordinates). Dots have one colour;
+ * choices of colour, the legend and country totals were taken out (the user's decisions, December 2026). Real public registry
+ * data, not the partner network; partner marks are internal. The map itself is one for both searches (studies and sites,
+ * real-world data): what differs between them is its `MapLook`.
  */
 import { regionOf, type Region } from "./partner-map-model";
-import { shortlistKey, studyDesign, STUDY_DESIGNS, type Site } from "./site-intel-model";
+import { shortlistKey, type Site } from "./site-intel-model";
 
 export type { Region };
 
@@ -39,57 +38,6 @@ export interface SiteMapPoint {
   types: string[];
 }
 
-export type ColourBy = "partners" | "design" | "type" | "none";
-
-/** Categories per colour lens, in legend order. `muted` ones are drawn grey (nothing found, not known). */
-export const COLOUR_BY: Record<ColourBy, { label: string; cats: { id: string; label: string; muted?: boolean }[] }> = {
-  partners: {
-    label: "Our partner lists",
-    cats: [
-      { id: "direct", label: "BC direct data partner" },
-      { id: "network", label: "BC data network" },
-      { id: "member", label: "Member of a BC data network" },
-      { id: "hint", label: "Name includes a network's name (hint)" },
-      { id: "none", label: "Not on our lists", muted: true },
-    ],
-  },
-  design: {
-    label: "Study design",
-    cats: [
-      { id: "observational", label: STUDY_DESIGNS.observational },
-      { id: "interventional", label: STUDY_DESIGNS.interventional },
-      { id: "both", label: STUDY_DESIGNS.both },
-      { id: "unknown", label: "Study type not given", muted: true },
-    ],
-  },
-  type: {
-    label: "Institution type (Wikidata)",
-    cats: [
-      { id: "hospital", label: "Hospital" },
-      { id: "university", label: "University" },
-      { id: "research", label: "Research institute" },
-      { id: "other", label: "Other type" },
-      { id: "unknown", label: "Not in Wikidata", muted: true },
-    ],
-  },
-  none: { label: "One colour", cats: [{ id: "all", label: "Institution" }] },
-};
-
-/** Wikidata types read as a kind of institution; a university hospital is a hospital. */
-export function institutionType(types: string[]): "hospital" | "university" | "research" | "other" | "unknown" {
-  if (!types.length) return "unknown";
-  const t = types.join(" | ").toLowerCase();
-  if (/hospital|clinic|medical cent|health cent|krankenhaus|klinikum|cancer cent/.test(t)) return "hospital";
-  if (/universit|college|school/.test(t)) return "university";
-  if (/research|institut|laborator/.test(t)) return "research";
-  return "other";
-}
-
-/** One way to colour the map: its name and its groups, in legend order. */
-export interface Lens {
-  label: string;
-  cats: { id: string; label: string; muted?: boolean }[];
-}
 /** What the map needs to know of an institution, whichever search found it. */
 export interface MapDot {
   key: string;
@@ -103,54 +51,28 @@ export interface MapDot {
   partner: SiteMapPoint["partner"];
   partnerText: string;
 }
-/** What differs between the maps of the two searches: how dots are sized and coloured, and the words. */
+/** What differs between the maps of the two searches: how dots are sized, and the words. */
 export interface MapLook<P> {
-  /** Where the browser keeps the chosen lens. */
-  store: string;
   aria: string;
-  lenses: Record<string, Lens>;
-  of: (p: P, by: string) => string;
   /** What a dot's size stands for, and its unit. */
   size: (p: P) => number;
   unit: [string, string];
+  /** What a larger dot has more of, for "About the map". */
+  sized: string;
   /** The numbers a dot tells when pointed at, each on its own line: what must not be added up stays apart. Without it, the size. */
   told?: (p: P) => { n: number; label: string }[];
   /** How the institutions got their places, for "About the map". */
   placed: string;
 }
 
-/** The category of a point under a colour lens (an id from `COLOUR_BY[by].cats`). */
-export function categoryOf(p: SiteMapPoint, by: ColourBy): string {
-  switch (by) {
-    case "partners":
-      return p.partner || "none";
-    case "design":
-      return studyDesign(p);
-    case "type":
-      return institutionType(p.types);
-    default:
-      return "all";
-  }
-}
-
 /** The look of the map of studies and sites. */
 export const TRIAL_LOOK: MapLook<SiteMapPoint> = {
-  store: "bc-site-map-lens-v1",
   aria: "Map of candidate institutions from public registries",
-  lenses: COLOUR_BY,
-  of: (p, by) => categoryOf(p, by as ColourBy),
   size: (p) => p.studies,
   unit: ["study", "studies"],
-  placed: "Placed by the registry's coordinates (often the city's), or at the city of the ROR organisation (dashed outline).",
+  sized: "registered studies of this search the institution has",
+  placed: "Placed by the registry's coordinates (often the city's), or at the city of the ROR organisation (its dot says so when you point at it).",
 };
-
-/** Points counted per category, in legend order (categories with none left out). */
-export function categoryCounts<P>(points: P[], by: string, look: Pick<MapLook<P>, "lenses" | "of">): { id: string; label: string; muted: boolean; n: number }[] {
-  const n = new Map<string, number>();
-  for (const p of points) n.set(look.of(p, by), (n.get(look.of(p, by)) ?? 0) + 1);
-  // Every group, with 0 where no institution falls in it, so the legend is the same from search to search.
-  return look.lenses[by].cats.map((c) => ({ id: c.id, label: c.label, muted: !!c.muted, n: n.get(c.id) ?? 0 }));
-}
 
 /** The map region of a point (Europe, the Americas, Asia-Pacific; "" for the rest), as on the partner map. */
 export const pointRegion = (p: Pick<SiteMapPoint, "lat" | "lon">): Region | "" => regionOf([p.lon, p.lat]);
@@ -188,38 +110,6 @@ export const siteRegions = (sites: Site[]) =>
       return g ? [{ country: s.country, ...g }] : [];
     }),
   );
-
-export interface CountryTotal {
-  country: string;
-  /** Mean position of the country's institutions on the map. */
-  lat: number;
-  lon: number;
-  /** Its institutions (the bubble's size and label). Studies are not added up: one study at two institutions would count twice. */
-  institutions: number;
-  /** Institutions per category of the colour lens, in legend order. */
-  cats: { id: string; n: number }[];
-}
-
-/** One total per country: institutions and the colour lens's categories; largest first. */
-export function countryTotals<P extends { country: string; lat: number; lon: number }>(points: P[], colour: string, look: Pick<MapLook<P>, "lenses" | "of">): CountryTotal[] {
-  const by = new Map<string, P[]>();
-  // An institution whose country no source gives is in no total.
-  for (const p of points) if (p.country) by.set(p.country, [...(by.get(p.country) ?? []), p]);
-  const order = look.lenses[colour].cats.map((c) => c.id);
-  return [...by]
-    .map(([country, list]) => {
-      const cat = new Map<string, number>();
-      for (const p of list) cat.set(look.of(p, colour), (cat.get(look.of(p, colour)) ?? 0) + 1);
-      return {
-        country,
-        lat: list.reduce((a, p) => a + p.lat, 0) / list.length,
-        lon: list.reduce((a, p) => a + p.lon, 0) / list.length,
-        institutions: list.length,
-        cats: order.filter((id) => cat.get(id)).map((id) => ({ id, n: cat.get(id)! })),
-      };
-    })
-    .sort((a, b) => b.institutions - a.institutions || a.country.localeCompare(b.country));
-}
 
 /**
  * Every institution as a dot of its own: positions on the screen where none covers another. The largest are placed first

@@ -1,9 +1,9 @@
 /**
  * The real-world data institutions on their map and in the table under it, in the same frame as the hospitals of "Studies
- * and sites" (the user's request, 28 December 2026): what a dot carries, the ways to colour it, and the one filter of the map,
+ * and sites" (the user's request, 28 December 2026): what a dot carries, and the one filter of the map,
  * the table, the CSV and a saved search. Pure; unit-tested. Partner marks are internal.
  */
-import { askedRegion, COLOUR_BY, countryRegions, pointRegion, strongestMark, type MapDot, type MapLook, type Region } from "./site-map-model";
+import { askedRegion, countryRegions, pointRegion, strongestMark, type MapDot, type MapLook, type Region } from "./site-map-model";
 import type { PartnerMark } from "./partner-match-model";
 import { dataHeld, filterInstitutions, parseTableFilter, sourceDef, studiesConducted, type EvidenceSource, type OverviewInstitution, type OverviewQuery, type TableFilter } from "./rwd-overview-model";
 
@@ -108,41 +108,10 @@ export function dataItems(rows: OverviewInstitution[], limit: number, weak: bool
 
 /** The look of the real-world data map. */
 export const DATA_LOOK: MapLook<DataItem> = {
-  store: "bc-rwd-map-lens-v1",
   aria: "Map of institutions with real-world data from public catalogues",
-  lenses: {
-    partners: COLOUR_BY.partners,
-    evidence: {
-      label: "Data and studies",
-      cats: [
-        { id: "held", label: "Holds data" },
-        { id: "conducted", label: "Conducted studies only" },
-        { id: "both", label: "Holds data and conducted studies" },
-      ],
-    },
-    kind: {
-      label: "Kind of data",
-      cats: [
-        { id: "dataset", label: "Data sources and datasets" },
-        { id: "biobank", label: "Sample collections" },
-        { id: "registry", label: "Rare disease registries" },
-        { id: "several", label: "More than one kind" },
-        { id: "none", label: "Conducted studies only", muted: true },
-      ],
-    },
-    none: COLOUR_BY.none,
-  },
-  of: (p, by) => {
-    if (by === "partners") return p.partner || "none";
-    if (by === "evidence") return p.held ? (p.conducted ? "both" : "held") : "conducted";
-    if (by === "kind") {
-      const has = (Object.keys(DATA_KINDS) as DataKind[]).filter((k) => p.kinds[k] > 0);
-      return has.length > 1 ? "several" : (has[0] ?? "none");
-    }
-    return "all";
-  },
   size: (p) => p.held + p.conducted,
   unit: ["record", "records"],
+  sized: "records the institution has (data it holds and studies it conducted)",
   told: (p) => [
     { n: p.held, label: p.held === 1 ? "record of data it holds" : "records of data it holds" },
     { n: p.conducted, label: p.conducted === 1 ? "study it conducted" : "studies it conducted" },

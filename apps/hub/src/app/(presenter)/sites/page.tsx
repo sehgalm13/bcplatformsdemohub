@@ -1067,7 +1067,6 @@ async function Results({
           query={searchOnly}
           names={names}
           years={[papers.from, papers.to]}
-          partnersKnown={!!partnerIdx}
           shortlists={shortlists}
           onShortlists={Object.fromEntries(onShortlists)}
           region={region}

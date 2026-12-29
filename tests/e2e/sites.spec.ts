@@ -1257,7 +1257,7 @@ test("Site Intelligence marks our direct data partners and network members, filt
   await expect(rows).toHaveCount(4);
 });
 
-test("the institutions map: colours and their legend, country totals, one filter with the regions, and a card", async ({ page }) => {
+test("the institutions map: one filter with the regions, a card, and no colour choice, legend or country totals", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 }); // on a low window neighbouring towns share a bubble
   await signIn(page);
   await page.goto(SEARCH);
@@ -1266,15 +1266,10 @@ test("the institutions map: colours and their legend, country totals, one filter
   await expect(points).toHaveCount(3);
   await expect(map.locator(".pm-loading")).toHaveCount(0); // the map has loaded, so the page is interactive
 
-  // Four ways to colour; the groups are a legend, always complete, and never a second filter.
-  await expect(map.getByTestId("sm-colour").locator("option")).toHaveText(["Our partner lists", "Study design", "Institution type (Wikidata)", "One colour"]);
-  const legend = map.getByTestId("sm-legend");
-  await map.getByTestId("sm-colour").selectOption("design");
-  await expect(legend.locator("li")).toHaveCount(4);
-  await expect(map.getByTestId("sm-cat-both")).toBeVisible();
-  expect((await legend.locator("li span").allTextContents()).map(Number).reduce((a, b) => a + b, 0)).toBe(3);
-  await expect(legend.locator("button")).toHaveCount(0);
-  await expect(points.first()).toHaveAttribute("data-cat", /observational|interventional|both/);
+  // Nothing under the map but the count and its "i" (the user's decision, December 2026).
+  await expect(map.locator("select, .sm-legend, [data-testid^='sm-show-']")).toHaveCount(0);
+  await expect(map).not.toContainText(/Colour by|Country totals/);
+  await expect(map.getByTestId("sm-info")).toContainText("The larger the dot, the more registered studies");
 
   // No size choice (dots are sized by studies); a dot shows its institution at the side, and its row is the chosen one.
   await expect(map.getByTestId("sm-size")).toHaveCount(0);
@@ -1291,11 +1286,6 @@ test("the institutions map: colours and their legend, country totals, one filter
   await expect(page.locator("[data-testid=si-studypop]:popover-open li").first()).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // Country totals: one bubble per country; a region keeps the institutions in it.
-  await map.getByTestId("sm-show-countries").click();
-  await expect(map.getByTestId("sm-country").first()).toBeVisible();
-  await expect(points).toHaveCount(0);
-  await map.getByTestId("sm-show-institutions").click();
   // The regions stand in the one filter above the map and change map, table and CSV together; no region without institutions.
   const filters = page.getByTestId("si-refine");
   const rows = page.getByTestId("si-row");
@@ -1337,17 +1327,6 @@ test("the institutions map: colours and their legend, country totals, one filter
   await expect(page.locator('[data-testid^="sm-preset-"]')).toHaveCount(4);
   await expect(page.getByTestId("sm-preset-results")).toHaveCount(0);
   await expect(map.getByRole("button", { name: "Frame the results" })).toHaveCount(0);
-
-
-  // The colour is kept in the browser; one kept from before that no longer exists falls back.
-  await page.reload();
-  await expect(page.locator(".pm-loading")).toHaveCount(0);
-  await expect(page.getByTestId("sm-colour")).toHaveValue("design");
-  await page.evaluate(() => localStorage.setItem("bc-site-map-lens-v1", JSON.stringify({ colour: "recruiting", show: "institutions" })));
-  await page.reload();
-  await expect(points.first()).toBeVisible();
-  await expect(page.getByTestId("sm-colour")).toHaveValue(/design|partners/);
-  await page.evaluate(() => localStorage.removeItem("bc-site-map-lens-v1"));
 });
 
 test("map, chosen institution and table belong together; details, papers and shortlist", async ({ page }) => {
@@ -1382,10 +1361,14 @@ test("map, chosen institution and table belong together; details, papers and sho
   await expect(card.getByTestId("sx-papers")).toContainText("no paper whose author address names it was found");
   // Words to find narrow the table and the map together, accents and other spellings included; the page stays where it was scrolled.
   await page.getByTestId("si-find").fill("hôpital");
+  const was = await page.evaluate(() => scrollY);
   await page.getByTestId("si-find").press("Enter");
   await expect(rows).toHaveCount(1);
   await expect(page.getByTestId("si-map-point")).toHaveCount(1);
-  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(100); // not back to the top
+  // Not back to the top: where it was, or as far down as the shorter page goes.
+  const at = await page.evaluate(() => ({ y: scrollY, end: document.documentElement.scrollHeight - innerHeight }));
+  expect(at.y).toBeGreaterThan(50);
+  expect(at.y).toBeGreaterThanOrEqual(Math.min(was, at.end) - 2);
   await expect(page.locator("#si-sites-h")).toContainText("1 of 4");
   const some = await (await page.request.get((await page.getByTestId("si-csv").getAttribute("href"))!)).text();
   expect(some).toContain("(1 of 4 institutions)");
