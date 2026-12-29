@@ -7,7 +7,7 @@ import { loadPartnerIndex } from "./partner-network";
 import { storedReads, type PaperReads } from "./paper-reading";
 import { chosenNames, countryName, isTrial, PAPER_KIND, PAPER_TYPES, paperPeople, papersBySite, PAPERS_READ, paperUrl, withRead, withTrialSites } from "./publications-model";
 import { publicationSources, runPublications } from "./publications";
-import { kindOf, nf, paramsOf, ROWS_KEPT, settingsOf, tablesFromCsv, titleOf, whereOf, type Pair, type SearchSnapshot, type SnapTable } from "./saved-search-model";
+import { kindOf, nf, paramsOf, PARTNER_COLUMN, ROWS_KEPT, settingsOf, tablesFromCsv, titleOf, whereOf, type Pair, type SearchSnapshot, type SnapTable } from "./saved-search-model";
 import { incompleteReads, runSiteSearch, siteTopicList, sourceLines } from "./site-intel";
 import { filterSites, parseSiteQuery, parseSiteTableFilter, peopleKind, SORTS, sortSites, sponsorRows, STATUS_SETS, studyRows, type SiteSort } from "./site-intel-model";
 import { siteExport } from "./site-export";
@@ -99,7 +99,7 @@ async function sitesSnapshot(query: string): Promise<SearchSnapshot> {
       title: "Institutions",
       total: sites.length,
       order: SORTS[sort].toLowerCase() + " first",
-      columns: [col("Institution", "email"), col("City", "email"), col("Country", "email"), col("Studies", "num", "email"), col("Observational", "num"), col("Interventional", "num"), col("Recruiting now", "num", "email"), col("Papers co-written", "num", "email"), ...(rwp.error ? [] : [col(`Real-world papers ${recentFrom}-${toYear}`, "num")]), col("BC Platforms partner", "email")],
+      columns: [col("Institution", "email"), col("City", "email"), col("Country", "email"), col("Studies", "num", "email"), col("Observational", "num"), col("Interventional", "num"), col("Recruiting now", "num", "email"), col("Papers co-written", "num", "email"), ...(rwp.error ? [] : [col(`Real-world papers ${recentFrom}-${toYear}`, "num")]), col(PARTNER_COLUMN, "email")],
       rows: sites.slice(0, ROWS_KEPT).map((s) => [
         s.ror ? { t: s.name, href: s.ror.id } : s.name,
         s.city,
@@ -195,7 +195,7 @@ async function overviewSnapshot(query: string): Promise<SearchSnapshot> {
       title: "Institutions",
       total: rows.length,
       order: `${TABLE_SORTS[filter.sort].toLowerCase()}${filter.sort === "name" ? "" : " first"}`,
-      columns: [col("Institution", "email"), col("City"), col("Countries", "email"), col("Sources", "num", "email"), col("Records", "num", "email"), col("Found in"), col("Networks"), col("BC Platforms partner", "email")],
+      columns: [col("Institution", "email"), col("City"), col("Countries", "email"), col("Sources", "num", "email"), col("Records", "num", "email"), col("Found in"), col("Networks"), col(PARTNER_COLUMN, "email")],
       rows: rows.slice(0, ROWS_KEPT).map((i) => [
         i.ror ? { t: i.name, href: i.ror.id } : i.name,
         i.city,

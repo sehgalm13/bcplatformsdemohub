@@ -33,6 +33,11 @@ test("a search is saved with its results and a checked summary, changed into a n
   await expect(page.getByTestId("ss-settings")).toContainText("Any status");
   await expect(page.getByTestId("ss-figures")).toContainText("Institutions");
   await expect(page.getByTestId("ss-table-hospitals").locator("tbody tr")).toHaveCount(4);
+  // Papers that could not be counted are a dash, explained behind the column's "i".
+  await expect(page.getByTestId("ss-table-hospitals")).not.toContainText("not counted");
+  await page.getByTestId("ss-column-i").first().click();
+  await expect(page.getByTestId("si-tip")).toContainText("It does not mean zero");
+  await page.keyboard.press("Escape");
   await page.getByRole("tab", { name: /Registered studies/ }).click();
   await expect(page.getByTestId("ss-table-studies").locator("tbody tr")).toHaveCount(4);
   await page.getByRole("tab", { name: /Study papers/ }).click();

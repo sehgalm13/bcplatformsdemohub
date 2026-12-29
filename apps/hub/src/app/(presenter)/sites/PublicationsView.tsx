@@ -267,7 +267,7 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
                           </td>
                           {partnerIdx && (
                             <td>
-                              <PartnerBadges marks={marks.get(r.ror || r.name)} />
+                              <PartnerBadges marks={marks.get(r.ror || r.name)} short />
                             </td>
                           )}
                         </tr>

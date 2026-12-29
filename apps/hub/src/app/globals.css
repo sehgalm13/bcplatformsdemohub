@@ -3686,6 +3686,10 @@ button.auth-submit:disabled { opacity: 0.85; cursor: progress; }
 .ss-tables th[scope="row"], .si-atlas .ss-tables th[scope="row"] { min-width: 220px; font-size: inherit; font-weight: 500; color: var(--bc-color-ink); }
 .ss-tables :is(td, th[scope="row"]) { vertical-align: top; overflow-wrap: break-word; }
 .ss-tables :is(td, th).ss-num { text-align: right; font-variant-numeric: tabular-nums; }
+/* Long headings wrap, so the last column (our partners) stays in view. */
+.si-atlas .ss-tables thead th { white-space: normal; vertical-align: bottom; }
+.si-atlas .ss-tables thead th.ss-num { max-width: 9.5em; }
+.ss-tick { font-weight: 600; color: var(--bc-color-partner); white-space: nowrap; cursor: help; }
 .ss-more { margin-top: 14px; }
 [data-testid="ss-sharing"] h2 { margin: 0 0 10px; font-size: 1.1rem; }
 .ss-manage { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-top: 18px; }

@@ -2,7 +2,7 @@ import tokens from "../../../../packages/tokens/tokens.json";
 import { escapeHtml as esc, longDate } from "./leave-behind-email";
 import type { DiseaseOverviewAnswer } from "./disease-overview";
 import { forIt } from "./disease-overview-model";
-import { cellText, nf, type Cell, type SearchSnapshot, type SearchSummary, type SnapTable } from "./saved-search-model";
+import { cellText, nf, shownCell, type Cell, type SearchSnapshot, type SearchSummary, type SnapTable } from "./saved-search-model";
 
 /**
  * A saved search as an email the sender sends from their own mail app (no email service): the whole search and Claude's summary
@@ -93,13 +93,13 @@ function emailWith(i: SearchEmailInput, rowsIn: Rows): SearchEmail {
     const TH = f(13, C["brand-700"], "font-weight:700;");
     // Said once per cell in as few words as mail editors need: a long list would make the email too big for Gmail.
     const TD = `font:13px/1.4 Inter,Arial,sans-serif;color:${C.ink};`;
-    const cell = (c: string | number | Cell) => (typeof c === "object" && c.href ? link(c) : esc(cut(typeof c === "number" ? nf(c) : cellText(c)) || "–"));
+    const cell = (label: string, c: string | number | Cell) => (typeof c === "object" && c.href ? link(c) : esc(cut(shownCell(label, c).t) || "–"));
     const at = (num?: true) => (num ? "right" : "left");
     return `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;"><tr>${cols
       .map((c) => `<th align="${at(c.num)}" valign="bottom" style="padding:7px 8px;background:${C["brand-50"]};border-bottom:1px solid ${C["brand-100"]};">${sp(TH, esc(c.label))}</th>`)
       .join("")}</tr>${t.rows
       .slice(0, n)
-      .map((r) => `<tr>${cols.map((c) => `<td align="${at(c.num)}" valign="top" style="${/^\d{4}-\d{2}/.test(cellText(r[c.j])) ? "white-space:nowrap;" : ""}padding:7px 8px;border-bottom:1px solid ${C["border-soft"]};">${sp(TD, cell(r[c.j]))}</td>`).join("")}</tr>`)
+      .map((r) => `<tr>${cols.map((c) => `<td align="${at(c.num)}" valign="top" style="${/^\d{4}-\d{2}/.test(cellText(r[c.j])) ? "white-space:nowrap;" : ""}padding:7px 8px;border-bottom:1px solid ${C["border-soft"]};">${sp(TD, cell(c.label, r[c.j]))}</td>`).join("")}</tr>`)
       .join("")}</table>`;
   };
 
@@ -163,7 +163,7 @@ function searchText(i: SearchEmailInput, rowsIn: Rows): string {
     const cols = t.columns.flatMap((c, j) => (c.email ? [{ ...c, j }] : []));
     out.push(`${t.title.toUpperCase()} (${shown(t, n, rowsIn)})`);
     for (const r of t.rows.slice(0, rowsIn(n))) {
-      const [first, ...rest] = cols.map((c) => ({ label: c.label, t: cut(cellText(r[c.j])) }));
+      const [first, ...rest] = cols.map((c) => ({ label: c.label, t: cut(shownCell(c.label, r[c.j]).t) }));
       out.push(`- ${[first.t, ...rest.filter((x) => x.t && x.t !== "0").map((x) => `${x.label}: ${x.t}`)].join("; ")}`);
     }
     out.push("");

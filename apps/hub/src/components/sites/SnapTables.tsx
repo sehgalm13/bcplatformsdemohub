@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { SnapTable } from "@/lib/saved-search-model";
+import { columnHint, shownCell, type SnapTable } from "@/lib/saved-search-model";
+import { InfoTip } from "./Info";
 
 const FIRST = 25;
 const nf = (n: number) => n.toLocaleString("en-GB");
@@ -46,6 +47,12 @@ export function SnapTables({ tables }: { tables: SnapTable[] }) {
                 {t.columns.map((c) => (
                   <th key={c.label} scope="col" className={c.num ? "ss-num" : undefined}>
                     {c.label}
+                    {columnHint(c.label) && (
+                      <>
+                        {" "}
+                        <InfoTip title={c.label} text={columnHint(c.label)} testid="ss-column-i" />
+                      </>
+                    )}
                   </th>
                 ))}
               </tr>
@@ -54,7 +61,19 @@ export function SnapTables({ tables }: { tables: SnapTable[] }) {
               {rows.map((r, i) => (
                 <tr key={i}>
                   {r.map((c, j) => {
-                    const inner = typeof c === "object" ? c.href ? <a href={c.href} target="_blank" rel="noreferrer">{c.t}</a> : c.t : typeof c === "number" ? nf(c) : c;
+                    const said = shownCell(t.columns[j]?.label ?? "", c);
+                    const inner =
+                      typeof c === "object" && c.href ? (
+                        <a href={c.href} target="_blank" rel="noreferrer">
+                          {c.t}
+                        </a>
+                      ) : said.title ? (
+                        <span className={said.tick ? "ss-tick" : undefined} title={said.title} aria-label={said.title}>
+                          {said.t}
+                        </span>
+                      ) : (
+                        said.t
+                      );
                     const cls = t.columns[j]?.num ? "ss-num" : undefined;
                     return j === 0 ? (
                       <th key={j} scope="row">

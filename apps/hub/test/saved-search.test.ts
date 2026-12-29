@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DiseaseOverviewAnswer } from "../src/lib/disease-overview";
 import { CONFIDENTIAL, EMAIL_BYTES, overviewInShort, searchEmail } from "../src/lib/saved-search-email";
-import { changesBetween, checkSearchSummary, cleanQuery, forClaude, kindOf, paramsOf, settingsOf, STALE_MS, tablesFromCsv, titleOf, versionStatus, type SearchSnapshot } from "../src/lib/saved-search-model";
+import { changesBetween, checkSearchSummary, cleanQuery, columnHint, forClaude, kindOf, paramsOf, settingsOf, shownCell, STALE_MS, tablesFromCsv, titleOf, versionStatus, type SearchSnapshot } from "../src/lib/saved-search-model";
 import { ehdenCsv } from "../src/lib/ehden-model";
 
 const snapshot = (over: Partial<SearchSnapshot> = {}): SearchSnapshot => ({
@@ -168,4 +168,23 @@ test("the email says the disease overview in short, and leaves it out when there
   assert.doesNotMatch(searchEmail({ ...input, overview: null }).text, /ABOUT THE DISEASE/);
   const nothing = { text: { state: "none", message: "x" }, medicines: { state: "ready", at: "", data: { treats: [], related: [], sorted: true, eu: { read: "" }, us: { read: "" } } } } as unknown as DiseaseOverviewAnswer;
   assert.equal(overviewInShort(nothing), null);
+});
+
+test("a partner is a tick, papers that could not be counted a dash; the kept words stay behind them", () => {
+  const p = (t: string) => shownCell("BC Platforms partner", t);
+  assert.deepEqual(p("BC direct data partner: Example Hospital; Member of Example Net (BC data network)"), { t: "✓", title: "BC direct data partner: Example Hospital; Member of Example Net (BC data network)", tick: true });
+  assert.equal(p("BC data network: Example Net").t, "✓");
+  assert.equal(p("Member of Example Net (BC data network)").t, "✓ Network member");
+  assert.deepEqual([p('Name includes "Example Net" (BC data network)').t, p('Name includes "Example Net" (BC data network)').tick], ["To check", undefined]);
+  assert.equal(p("").t, "");
+  assert.equal(shownCell("City", "BC direct data partner: x").t, "BC direct data partner: x", "only in its own column");
+  assert.equal(shownCell("Real-world papers 2022-2026", "not counted").t, "");
+  assert.equal(shownCell("Real-world papers 2022-2026", 1234).t, "1,234");
+  assert.match(columnHint("Real-world papers 2022-2026"), /does not mean zero/);
+  assert.equal(columnHint("City"), "");
+  const table = { id: "hospitals", title: "Institutions", total: 1, order: "most studies first", columns: [{ label: "Institution", email: true as const }, { label: "BC Platforms partner", email: true as const }], rows: [["Example Hospital", "BC direct data partner: Example Hospital"]] };
+  const e = searchEmail({ to: "", customer: "X", snapshot: snapshot({ tables: [table] }), summary: null, overview: null, comments: [], link: { url: "https://h/s/a", expiresAt: "2027-01-01" } });
+  assert.match(e.html, /✓/);
+  assert.match(e.text, /- Example Hospital; BC Platforms partner: ✓/);
+  assert.doesNotMatch(e.html + e.text, /BC direct data partner/);
 });

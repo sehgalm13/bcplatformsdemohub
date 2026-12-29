@@ -41,6 +41,28 @@ export interface SearchSnapshot {
 }
 export const ROWS_KEPT = 300;
 export const cellText = (c: string | number | Cell): string => (typeof c === "object" ? c.t : String(c));
+/**
+ * What a table cell shows of what was kept (the user's review, 29 December 2026): a partner is a tick, not its name again, and an
+ * institution whose papers could not be counted a dash, not words. The kept words stay as the tooltip, so searches saved earlier read the same.
+ */
+export function shownCell(label: string, c: string | number | Cell): { t: string; title?: string; tick?: true } {
+  const t = typeof c === "number" ? nf(c) : cellText(c);
+  if (t === "not counted") return { t: "" };
+  if (label !== PARTNER_COLUMN || !t) return { t };
+  if (/(?:^|; )BC (?:direct data partner|data network): /.test(t)) return { t: "✓", title: t, tick: true };
+  // Members of a network are said apart: membership does not show that a member's data is in it.
+  if (/(?:^|; )Member of /.test(t)) return { t: "✓ Network member", title: t, tick: true };
+  return { t: "To check", title: t };
+}
+export const PARTNER_COLUMN = "BC Platforms partner";
+/** What a column's cells mean, behind an "i" in its heading. */
+export function columnHint(label: string): string {
+  if (label === PARTNER_COLUMN)
+    return 'A tick: on BC Platforms\' lists of direct data partners or data networks. "Network member": a member of one of our data networks, which does not show that its data is in the network. "To check": only its name contains a network\'s name. Point at an entry for the names.';
+  if (label.startsWith("Real-world papers"))
+    return "Papers of the last five years on the disease with a word such as real-world or registry, from OpenAlex. They are counted by an institution's number in ROR, the public register of research organisations. A dash: the institution was not found there (often practices, private clinics and companies), or it is not among the 200 with the most studies. It does not mean zero.";
+  return "";
+}
 export const nf = (n: number) => n.toLocaleString("en-GB");
 
 type Params = Record<string, string[]>;
