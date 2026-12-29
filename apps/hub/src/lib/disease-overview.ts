@@ -14,6 +14,7 @@ import {
   choosePapers,
   CLINICAL_HEADINGS,
   medicineList,
+  MEDICINE_RULES,
   overviewKey,
   overviewSearches,
   parseSources,
@@ -88,7 +89,7 @@ export async function diseaseOverview(condition: string, start: boolean): Promis
       job.text = { doing: "Looking for reviews and guidelines in PubMed" };
       void writeText(key, names, job).finally(() => (job.text = undefined));
     }
-    if (!job.medicines && rested(job.medicinesFailed) && (old(row?.medicinesAt, MEDICINES_AGE) || row?.medVersion !== p.medicines.version)) {
+    if (!job.medicines && rested(job.medicinesFailed) && (old(row?.medicinesAt, MEDICINES_AGE) || row?.medVersion !== medVersion(p))) {
       job.medicines = { doing: "Reading EMA's and FDA's lists of medicines" };
       void readMedicines(key, names, job).finally(() => (job.medicines = undefined));
     }
@@ -102,6 +103,7 @@ export async function diseaseOverview(condition: string, start: boolean): Promis
     medicines: stored<MedicineList>(row?.medicines, row?.medicinesAt) ?? (half?.data && !job.medicines ? { state: "ready", data: half.data, at: new Date(half.at).toISOString() } : waiting(job.medicines, job.medicinesFailed)),
   };
 }
+const medVersion = (p: ReturnType<typeof prompts>) => `${p.medicines.version}.${MEDICINE_RULES}`;
 const textVersion = (p: ReturnType<typeof prompts>) => `${p.overview.version}.${p.check.version}`;
 
 // ---------- the text ----------
@@ -243,7 +245,7 @@ async function readMedicines(key: string, names: string[], job: Job) {
       job.medicinesFailed = { at: Date.now(), message: "", data: list };
       return;
     }
-    const data = { medicines: JSON.parse(JSON.stringify(list)), medicinesAt: new Date(), medVersion: prompts().medicines.version };
+    const data = { medicines: JSON.parse(JSON.stringify(list)), medicinesAt: new Date(), medVersion: medVersion(prompts()) };
     await db.diseaseOverview.upsert({ where: { key }, create: { key, ...data }, update: data });
     job.medicinesFailed = undefined;
     console.log(`[overview] ${key}: ${list.treats.length} medicines for it, ${list.related.length} related, from ${cands.length} indications`);

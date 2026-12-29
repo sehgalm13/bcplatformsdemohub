@@ -264,6 +264,8 @@ export function excerpt(text: string, names: string[], max = 1800): string {
   return out.join(" ") + (last < s.length - 1 ? " […]" : "");
 }
 
+/** The rules that match and group the medicines: raise it with every change to them, so stored lists are made again (Claude is asked only where the texts it gets changed). */
+export const MEDICINE_RULES = 2;
 /** Products of one substance and agency judged apart: the original ones (their indications can differ), else one of the copies. */
 const JUDGED = 4;
 export interface Candidate {
