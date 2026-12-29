@@ -43,6 +43,8 @@ export interface BackgroundText {
   clarify: string[];
   /** Left out by the checks. */
   dropped: number;
+  /** Until the second reading: sentences whose number may belong to another row than the one they name. */
+  doubts?: string[];
 }
 /** A search the section was written from. */
 export interface ReadSearch {
@@ -146,6 +148,7 @@ export function backgroundGiven(i: GivenInput): string {
         }
       : {}),
     results: i.results.map(({ snapshot: s, saved }) => ({ searched: s.where, saved, date: s.at.slice(0, 10), settings: s.settings, figures: s.figures, gaps: s.gaps, how_to_read: s.notes, tables: tablesForClaude(s, (id) => ROWS[id] ?? 25) })),
+    ...(i.results.some((r) => /real-world data sources/i.test(r.snapshot.where)) ? { not_by_disease: "European Reference Networks, EHDEN data partners, and claims and administrative data are lists of places or databases: they are not specific to this disease and were not searched for it." } : {}),
     customer_in_results: customerIn(i.customer, i.results.map((r) => r.snapshot), i.overview),
     not_searched: i.notSearched,
   });
@@ -158,7 +161,8 @@ function ground(given: string) {
 
 /** Claude's text with only what stands in what it was given; null when no useful section is left. */
 export function checkBackground(raw: RawBackground, given: string, leftOut?: (text: string) => void): BackgroundText | null {
-  const { g, right, known } = ground(given);
+  const { g, right, somewhere, known } = ground(given);
+  const doubts: string[] = [];
   let dropped = 0;
   const no = (t: string) => {
     leftOut?.(t);
@@ -167,9 +171,13 @@ export function checkBackground(raw: RawBackground, given: string, leftOut?: (te
   };
   const point = (p: RawPoint): string[] => {
     const t = p.text.replace(/\s+/g, " ").trim();
-    return !t ? [] : right(t) && known(p.names) ? [t] : no(t);
+    if (!t) return [];
+    if (!somewhere(t) || !known(p.names)) return no(t);
+    // Two hospitals and a study in one sentence can each have their own number: the second reading looks them up.
+    if (!right(t)) doubts.push(t);
+    return [t];
   };
-  const plain = (t: string): string => (t.trim() ? (right(t) ? t.trim() : (no(t), "")) : "");
+  const plain = (t: string): string => point({ text: t, names: [] })[0] ?? "";
   const quoteOf = (q: string) => {
     for (const c of g.comments) {
       const at = findQuote(c.text, q);
@@ -194,6 +202,7 @@ export function checkBackground(raw: RawBackground, given: string, leftOut?: (te
     }),
     clarify: raw.clarify.map(plain).filter(Boolean).slice(0, 4),
     dropped,
+    doubts,
   });
 }
 /** A need without evidence is open, whatever was said of it. */
@@ -201,7 +210,7 @@ const settled = (n: Need): Need => ({ ...n, status: !n.found.length ? "open" : n
 const whole = (b: BackgroundText): BackgroundText | null => (b.disease.length + b.needs.length + b.research.length > 0 ? b : null);
 
 /** The statements of the section in a fixed order, for the second reading. */
-export function backgroundStatements(b: BackgroundText): { n: number; part: string; text: string }[] {
+export function backgroundStatements(b: BackgroundText): { n: number; part: string; text: string; look?: string }[] {
   const out: { part: string; text: string }[] = [
     { part: "headline", text: b.headline },
     ...b.disease.map((text) => ({ part: "the disease", text })),
@@ -210,11 +219,12 @@ export function backgroundStatements(b: BackgroundText): { n: number; part: stri
     ...b.research.flatMap((r) => r.points.map((text) => ({ part: `research: ${r.heading}`, text }))),
     ...b.clarify.map((text) => ({ part: "question for the customer", text })),
   ];
-  return out.filter((x) => x.text).map((x, n) => ({ n, ...x }));
+  const doubts = new Set(b.doubts);
+  return out.filter((x) => x.text).map((x, n) => ({ n, ...x, ...(doubts.has(x.text) ? { look: "A number in it may belong to another row than the one it names: look up each one." } : {}) }));
 }
 /** After the second reading: "" keeps a statement, "-" leaves it out, anything else replaces it when it passes the same checks. Unanswered: left out. */
 export function afterBackgroundReading(b: BackgroundText, given: string, fixes: { n: number; start: string; fix: string }[]): BackgroundText | null {
-  const { right } = ground(given);
+  const { somewhere } = ground(given);
   const by = answersFor(backgroundStatements(b), fixes);
   let n = 0;
   let dropped = b.dropped;
@@ -222,7 +232,7 @@ export function afterBackgroundReading(b: BackgroundText, given: string, fixes: 
     if (!text) return "";
     const fix = by.get(n++)?.fix.trim();
     if (fix === "") return text;
-    if (fix && fix !== "-" && right(fix)) return fix;
+    if (fix && fix !== "-" && somewhere(fix)) return fix;
     dropped++;
     return "";
   };

@@ -376,7 +376,7 @@ const numbersIn = (s: string): string[] =>
  * What a sentence may say: every number stands in what Claude was given (one that names an institution, sponsor or record may use
  * only the numbers of its own rows and those outside the tables), and every name stands there too.
  */
-export function grounding(given: string, tables: { total: number; rows: string[][] }[], outside: unknown): { right: (s: string) => boolean; known: (names: string[]) => boolean } {
+export function grounding(given: string, tables: { total: number; rows: string[][] }[], outside: unknown): { right: (s: string) => boolean; somewhere: (s: string) => boolean; known: (names: string[]) => boolean } {
   const all = new Set(numbersIn(given.replace(/\\"/g, '"')));
   const general = numbersIn(JSON.stringify(outside));
   const rows = new Map<string, string[]>();
@@ -392,6 +392,8 @@ export function grounding(given: string, tables: { total: number; rows: string[]
       const allowed = own.length ? new Set([...general, ...numbersIn(own.join(" ; "))]) : all;
       return numbersIn(s).every((n) => allowed.has(n));
     },
+    /** Every number stands in the data, perhaps with another row. */
+    somewhere: (s) => numbersIn(s).every((n) => all.has(n)),
     known: (names) => names.every((n) => !fold(n) || text.includes(` ${fold(n)} `)),
   };
 }

@@ -24,14 +24,16 @@ const raw = (over: Partial<RawBackground> = {}): RawBackground => ({
 });
 
 describe("project background: what stands", () => {
-  it("keeps what the data holds: numbers, names, each hospital's own figures, needs in a comment's words", () => {
+  it("keeps what the data holds: numbers, names, needs in a comment's words", () => {
     const left: string[] = [];
     const b = checkBackground(raw(), given(), (t) => left.push(t))!;
-    assert.deepEqual(b.needs[0].found, ["Hospital of Alpha has 7 studies."]);
+    assert.deepEqual(b.needs[0].found, ["Hospital of Alpha has 7 studies.", "Hospital of Beta has 7 studies."]);
+    // Another hospital's number: not decided here, the second reading is told to look it up.
+    assert.deepEqual(backgroundStatements(b).filter((s) => s.look).map((s) => s.text), ["Hospital of Beta has 7 studies."]);
     assert.deepEqual(b.clarify, ["Which patients?"]);
     assert.deepEqual(b.research.map((r) => r.heading), ["Trials"]);
-    assert.deepEqual(left, ["Hospital of Beta has 7 studies.", "Hospital of Gamma is ready.", "Would 500 be enough?"]);
-    assert.equal(b.dropped, 3);
+    assert.deepEqual(left, ["Hospital of Gamma is ready.", "Would 500 be enough?"]);
+    assert.equal(b.dropped, 2);
   });
   it("has no need nobody wrote, and none answered without evidence", () => {
     const need = raw().needs[0];
@@ -43,7 +45,7 @@ describe("project background: what stands", () => {
   it("applies the second reading, and leaves out what it did not answer or got wrong", () => {
     const b = checkBackground(raw(), given())!;
     const s = backgroundStatements(b);
-    const fix = (text: string) => (text.startsWith("Examplitis") ? "-" : text.startsWith("Hospital of Alpha") ? "Hospital of Alpha is listed with 7 studies." : text.startsWith("The search") ? "The search found 99 institutions." : "");
+    const fix = (text: string) => (text.startsWith("Examplitis") ? "-" : text.startsWith("Hospital of Beta") ? "-" : text.startsWith("Hospital of Alpha") ? "Hospital of Alpha is listed with 7 studies." : text.startsWith("The search") ? "The search found 99 institutions." : "");
     const after = afterBackgroundReading(b, given(), s.filter((x) => x.part !== "question for the customer").map((x) => ({ n: x.n, start: x.text, fix: fix(x.text) })))!;
     assert.deepEqual([after.disease, after.needs[0].found, after.research, after.clarify], [[], ["Hospital of Alpha is listed with 7 studies."], [], []]);
     assert.equal(after.needs[0].need, "Which hospitals could run it?");
