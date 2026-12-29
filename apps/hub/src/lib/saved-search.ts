@@ -12,6 +12,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { besideSearches, writeBackground } from "./project-background";
 import { backgroundFor, type Background } from "./project-background-model";
 import { aiConfigured, MODEL } from "./protocol-ai";
+import { isSound } from "./treatments-model";
 import { OverviewQueryError } from "./rwd-overview-model";
 import { checkSearchSummary, cleanQuery, forClaude, paramsOf, titleOf, versionStatus, type RawSearchSummary, type SearchSnapshot, type StoredSearchSummary, SUMMARY_HEADINGS } from "./saved-search-model";
 import { SnapshotError, takeSnapshot } from "./search-snapshot";
@@ -45,6 +46,11 @@ export function diseaseOf(query: string): string {
 /** An overview nobody has read yet takes about five minutes; the results and the summary show meanwhile. */
 const OVERVIEW_WAIT_MS = 8 * 60 * 1000;
 
+/** The overview kept with a version; none when its treatments were checked with rules that proved faulty: it is then added again. */
+export const keptOverview = (v: { overview: unknown }): DiseaseOverviewAnswer | null => {
+  const o = v.overview as DiseaseOverviewAnswer | null;
+  return o && isSound(o.care as Parameters<typeof isSound>[0]) ? o : null;
+};
 const KEPT_BACKGROUNDS = 12;
 const backgroundsOf = (v: { background: unknown }) => (v.background as Background[] | null) ?? [];
 /** The comments a version's background is written from: those on it and the versions before. */
@@ -88,7 +94,8 @@ export async function buildVersion(id: string): Promise<void> {
   };
   const addOverview = async (): Promise<DiseaseOverviewAnswer | null> => {
     const disease = diseaseOf(v.query);
-    if (v.overview || !disease) return v.overview as DiseaseOverviewAnswer | null;
+    const kept = keptOverview(v);
+    if (kept || !disease) return kept;
     try {
       const overview = await finishedOverview(disease, OVERVIEW_WAIT_MS);
       if (overview) await keep({ overview: JSON.parse(JSON.stringify(overview)) });
@@ -193,7 +200,7 @@ export const touch = (id: string, by: string) => db.savedSearch.update({ where: 
 export const versionContent = (v: { snapshot: unknown; summary: unknown; overview: unknown; background: unknown }, sharedAt?: Date) => ({
   snapshot: v.snapshot as SearchSnapshot | null,
   summary: v.summary as StoredSearchSummary | null,
-  overview: v.overview as DiseaseOverviewAnswer | null,
+  overview: keptOverview(v),
   background: backgroundFor(v.background as Background[] | null, sharedAt?.toISOString()),
 });
 

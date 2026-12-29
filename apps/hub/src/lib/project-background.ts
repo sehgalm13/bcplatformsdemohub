@@ -24,7 +24,7 @@ const Written = z.object({
   research: z.array(z.object({ heading: z.enum(RESEARCH_HEADINGS), points: z.array(Point) })),
   clarify: z.array(z.string()),
 });
-const Checked = z.object({ statements: z.array(z.object({ n: z.number().int(), fix: z.string() })) });
+const Checked = z.object({ statements: z.array(z.object({ n: z.number().int(), start: z.string(), fix: z.string() })) });
 
 let client: Anthropic | null = null;
 async function ask<T extends z.ZodType>(schema: T, system: string, content: string, effort: "medium" | "high", what: string): Promise<{ answer: z.infer<T>; model: string }> {
@@ -60,8 +60,8 @@ export async function writeBackground(o: { customer: string; comments: CommentGi
   const checked = checkBackground(answer, given, (t) => console.log(`[saved] background, left out: "${t.slice(0, 200)}"`));
   if (!checked) throw new Error("too little of the background passed the checks");
   const statements = backgroundStatements(checked);
-  const second = fixes ?? (await ask(Checked, prompts.check.text, `<data>\n${given}\n</data>\n<statements>\n${JSON.stringify(statements.filter((s) => s.text))}\n</statements>`, "high", "background check")).answer.statements;
-  for (const f of second) if (f.fix) console.log(`[saved] background, second reading: "${statements[f.n]?.text.slice(0, 160)}" -> "${f.fix.slice(0, 160)}"`);
+  const second = fixes ?? (await ask(Checked, prompts.check.text, `<data>\n${given}\n</data>\n<statements>\n${JSON.stringify(statements)}\n</statements>`, "high", "background check")).answer.statements;
+  for (const f of second) if (f.fix) console.log(`[saved] background, second reading: "${f.start.slice(0, 80)}" -> "${f.fix.slice(0, 160)}"`);
   const text = afterBackgroundReading(checked, given, second);
   if (!text) throw new Error("too little of the background passed the second reading");
   return {
@@ -76,12 +76,12 @@ export async function writeBackground(o: { customer: string; comments: CommentGi
 }
 
 /** The e2e server's canned, fictional answer, through the same checks: no request leaves the server. */
-function fixture(o: { comments: CommentGiven[]; snapshot: SearchSnapshot; customer: string }): { answer: RawBackground; model: string; fixes: { n: number; fix: string }[] } {
+function fixture(o: { comments: CommentGiven[]; snapshot: SearchSnapshot; customer: string }): { answer: RawBackground; model: string; fixes: { n: number; start: string; fix: string }[] } {
   const said = (JSON.parse(readFileSync(process.env.PROTOCOL_AI_FIXTURE!, "utf8")) as { projectBackground: { text: RawBackground; fixes: { text: string; fix: string }[] } }).projectBackground;
   const first = o.snapshot.tables[0]?.rows[0]?.[0];
   const words: Record<string, string> = { TITLE: o.snapshot.title, CUSTOMER: o.customer, FIRST: typeof first === "object" ? first.t : String(first ?? ""), TOTAL: o.snapshot.figures[0]?.value.split(" ")[0] ?? "0", COMMENT: o.comments.at(-1)?.body ?? "" };
   const answer = JSON.parse(JSON.stringify(said.text).replace(/\{(TITLE|CUSTOMER|FIRST|TOTAL|COMMENT)\}/g, (_, k: string) => JSON.stringify(words[k]).slice(1, -1))) as RawBackground;
   const given = backgroundGiven({ customer: o.customer, comments: o.comments, overview: null, results: [{ snapshot: o.snapshot, saved: true }], notSearched: [] });
   const kept = checkBackground(answer, given);
-  return { answer, model: "fixture", fixes: kept ? backgroundStatements(kept).map((s) => ({ n: s.n, fix: said.fixes.find((f) => f.text === s.text)?.fix ?? "" })) : [] };
+  return { answer, model: "fixture", fixes: kept ? backgroundStatements(kept).map((s) => ({ n: s.n, start: s.text, fix: said.fixes.find((f) => f.text === s.text)?.fix ?? "" })) : [] };
 }

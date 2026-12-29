@@ -1,7 +1,7 @@
 import type { DiseaseOverviewAnswer } from "./disease-overview";
 import { forIt, type AgencyEntry } from "./disease-overview-model";
 import { findQuote } from "./protocol-check";
-import { cellText, fold, grounding, kindOf, paramsOf, tablesForClaude, type Pair, type SearchSnapshot } from "./saved-search-model";
+import { answersFor, cellText, fold, grounding, kindOf, paramsOf, tablesForClaude, type Pair, type SearchSnapshot } from "./saved-search-model";
 
 /**
  * The project background of a saved search (the user's request, 29 December 2026: "the most important section"): what the disease
@@ -145,7 +145,7 @@ export function backgroundGiven(i: GivenInput): string {
           },
         }
       : {}),
-    results: i.results.map(({ snapshot: s, saved }) => ({ searched: s.where, saved, date: s.at.slice(0, 10), settings: s.settings, figures: s.figures, gaps: s.gaps, tables: tablesForClaude(s, (id) => ROWS[id] ?? 25) })),
+    results: i.results.map(({ snapshot: s, saved }) => ({ searched: s.where, saved, date: s.at.slice(0, 10), settings: s.settings, figures: s.figures, gaps: s.gaps, how_to_read: s.notes, tables: tablesForClaude(s, (id) => ROWS[id] ?? 25) })),
     customer_in_results: customerIn(i.customer, i.results.map((r) => r.snapshot), i.overview),
     not_searched: i.notSearched,
   });
@@ -153,7 +153,7 @@ export function backgroundGiven(i: GivenInput): string {
 type Given = { comments: { text: string }[]; results: { tables: { total: number; rows: string[][] }[] }[] } & Record<string, unknown>;
 function ground(given: string) {
   const g = JSON.parse(given) as Given;
-  return { g, ...grounding(given, g.results.flatMap((r) => r.tables), { ...g, customer_in_results: 0, results: g.results.map((r) => ({ ...r, tables: r.tables.map((t) => t.total) })) }) };
+  return { g, ...grounding(given, g.results.flatMap((r) => r.tables), { ...g, customer_in_results: 0, results: g.results.map((r) => ({ ...r, tables: r.tables.map((t) => ({ ...t, rows: 0 })) })) }) };
 }
 
 /** Claude's text with only what stands in what it was given; null when no useful section is left. */
@@ -210,17 +210,18 @@ export function backgroundStatements(b: BackgroundText): { n: number; part: stri
     ...b.research.flatMap((r) => r.points.map((text) => ({ part: `research: ${r.heading}`, text }))),
     ...b.clarify.map((text) => ({ part: "question for the customer", text })),
   ];
-  return out.map((x, n) => ({ n, ...x }));
+  return out.filter((x) => x.text).map((x, n) => ({ n, ...x }));
 }
 /** After the second reading: "" keeps a statement, "-" leaves it out, anything else replaces it when it passes the same checks. Unanswered: left out. */
-export function afterBackgroundReading(b: BackgroundText, given: string, fixes: { n: number; fix: string }[]): BackgroundText | null {
+export function afterBackgroundReading(b: BackgroundText, given: string, fixes: { n: number; start: string; fix: string }[]): BackgroundText | null {
   const { right } = ground(given);
-  const by = new Map(fixes.map((f) => [f.n, f.fix.trim()]));
+  const by = answersFor(backgroundStatements(b), fixes);
   let n = 0;
   let dropped = b.dropped;
   const read = (text: string): string => {
-    const fix = by.get(n++);
-    if (!text || fix === "") return text;
+    if (!text) return "";
+    const fix = by.get(n++)?.fix.trim();
+    if (fix === "") return text;
     if (fix && fix !== "-" && right(fix)) return fix;
     dropped++;
     return "";

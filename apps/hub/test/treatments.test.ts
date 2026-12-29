@@ -57,6 +57,15 @@ describe("treatments: what stands", () => {
     assert.equal(say("The study had 777 people.", "The phase III TRIAL-2 study read out").length, 0);
     assert.equal(say("The phase 2 study had 21.86%.", "The phase III TRIAL-2 study read out").length, 0);
   });
+  it("takes no answer meant for another row, even when the numbers slip", () => {
+    const bare = { ...care, pipeline: [{ ...care.pipeline[0], name: "Aaatinib", facts: [] }, ...care.pipeline] };
+    const e = careEntries(bare);
+    assert.deepEqual(e.map((x) => x.n), [0, 1, 2, 3, 4, 5]);
+    const slipped = said.careVerdicts.map((v) => ({ ...v, n: v.n + 1 }));
+    const last = afterCareReading(bare, given, slipped, names);
+    assert.deepEqual(last.pipeline.map((p) => [p.name, p.facts.map((f) => f.text)]), [["Aaatinib", []], ["Candidatib", said.careVerdicts[4].fixes], ["Haltumab", ["The trial of haltumab was stopped because drug levels were too low."]]]);
+    assert.equal(afterCareReading(care, given, said.careVerdicts.map((v) => ({ ...v, start: "somebody else entirely here" })), names).practice.length, 0);
+  });
   it("applies the second reading: shorter facts, wrong labels out, unanswered rows out", () => {
     assert.equal(careEntries(care).length, 6);
     const last = afterCareReading(care, given, said.careVerdicts, names);

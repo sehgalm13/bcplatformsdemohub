@@ -6,7 +6,7 @@ import { productsOf } from "./approved-medicines";
 import { isShortForm } from "./disease-names";
 import { getJson } from "./epi-fetch";
 import { MODEL } from "./protocol-ai";
-import { afterCareReading, BLOCKED_SITES, careEntries, careTrial, checkCare, PRACTICE_KINDS, TRIAL_FIELDS, trialsToRead, trialText, withElsewhere, type Care, type CareTrial, type Found, type Page, type RawCare } from "./treatments-model";
+import { afterCareReading, BLOCKED_SITES, careEntries, careStart, careTrial, checkCare, PRACTICE_KINDS, TRIAL_FIELDS, trialsToRead, trialText, withElsewhere, type Care, type CareTrial, type Found, type Page, type RawCare } from "./treatments-model";
 
 /**
  * The treatments of a disease beyond the approved medicines (see `treatments-model.ts`): Claude reads papers and the trials
@@ -26,7 +26,7 @@ const Report = z.object({
   practice: z.array(z.object({ setting: z.string(), treatment: z.string(), kind: z.enum(PRACTICE_KINDS), on_list: z.array(z.string()), facts: z.array(Fact) })),
   pipeline: z.array(z.object({ name: z.string(), brand: z.string(), company: z.string(), what: z.string(), trials: z.array(z.string()), facts: z.array(Fact), stopped: z.boolean() })),
 });
-export const CareChecked = z.object({ rows: z.array(z.object({ n: z.number().int(), label: z.boolean(), fixes: z.array(z.string()) })) });
+export const CareChecked = z.object({ rows: z.array(z.object({ n: z.number().int(), start: z.string(), label: z.boolean(), fixes: z.array(z.string()) })) });
 
 const API = "https://clinicaltrials.gov/api/v2/studies";
 /** Trials of medicines for the disease: the running ones of phase 2 and 3 (else any phase), and those stopped in the last years. */
@@ -124,8 +124,8 @@ export async function findTreatments(o: { client: Anthropic; ask: Asker; prompts
   let care = checked;
   if (entries.length) {
     say("Checking every treatment against its sources");
-    const { answer } = await o.ask(CareChecked, o.prompts.treatmentsCheck.text, `<disease>${JSON.stringify(names)}</disease>\nThe rows follow as JSON between the markers.\n<rows>\n${JSON.stringify(entries)}\n</rows>`, "medium", `${names[0]}, treatments check`);
-    for (const v of answer.rows) if (!v.label || v.fixes.some(Boolean)) console.log(`[overview] ${names[0]}, treatments, second reading: ${v.label ? "" : "label not shown, "}"${entries[v.n]?.label}" ${JSON.stringify(v.fixes).slice(0, 400)}`);
+    const { answer } = await o.ask(CareChecked, o.prompts.treatmentsCheck.text, `<disease>${JSON.stringify(names)}</disease>\nThe rows follow as JSON between the markers.\n<rows>\n${JSON.stringify(entries.map((e) => ({ ...e, start: careStart(e) })))}\n</rows>`, "medium", `${names[0]}, treatments check`);
+    for (const v of answer.rows) if (!v.label || v.fixes.some(Boolean)) console.log(`[overview] ${names[0]}, treatments, second reading: ${v.label ? "" : "label not shown, "}"${v.start.slice(0, 60)}" ${JSON.stringify(v.fixes).slice(0, 400)}`);
     care = afterCareReading(checked, found, answer.rows, names);
   }
   console.log(`[overview] ${names[0]}: ${care.practice.length} treatments in practice, ${care.pipeline.length} in development, ${care.sources.length} sources, ${care.dropped} left out`);

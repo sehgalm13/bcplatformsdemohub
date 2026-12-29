@@ -44,7 +44,7 @@ describe("project background: what stands", () => {
     const b = checkBackground(raw(), given())!;
     const s = backgroundStatements(b);
     const fix = (text: string) => (text.startsWith("Examplitis") ? "-" : text.startsWith("Hospital of Alpha") ? "Hospital of Alpha is listed with 7 studies." : text.startsWith("The search") ? "The search found 99 institutions." : "");
-    const after = afterBackgroundReading(b, given(), s.filter((x) => x.part !== "question for the customer").map((x) => ({ n: x.n, fix: fix(x.text) })))!;
+    const after = afterBackgroundReading(b, given(), s.filter((x) => x.part !== "question for the customer").map((x) => ({ n: x.n, start: x.text, fix: fix(x.text) })))!;
     assert.deepEqual([after.disease, after.needs[0].found, after.research, after.clarify], [[], ["Hospital of Alpha is listed with 7 studies."], [], []]);
     assert.equal(after.needs[0].need, "Which hospitals could run it?");
   });

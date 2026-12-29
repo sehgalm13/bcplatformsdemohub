@@ -8,7 +8,7 @@ import { origin } from "@/lib/origin";
 import { emlDraft } from "@/lib/leave-behind-email";
 import { searchEmail, type SearchEmail } from "@/lib/saved-search-email";
 import { cleanQuery, kindOf, versionStatus } from "@/lib/saved-search-model";
-import { addMember, backgroundDue, buildVersion, diseaseOf, paramsOf, searchFor, startVersion, titleOf, touch, versionContent } from "@/lib/saved-search";
+import { addMember, backgroundDue, buildVersion, diseaseOf, keptOverview, paramsOf, searchFor, startVersion, titleOf, touch, versionContent } from "@/lib/saved-search";
 import { presenterOrNull, requireAdmin, requirePresenter } from "@/lib/session";
 import { linkTtlDays, newLinkToken } from "@/lib/tokens";
 
@@ -51,7 +51,7 @@ export async function tryAgain(formData: FormData) {
   const v = s?.versions.find((x) => x.id === text(formData, "versionId", 40));
   if (!s || !v || !["failed", "done"].includes(versionStatus(v))) return;
   const full = await db.savedSearchVersion.findUniqueOrThrow({ where: { id: v.id }, select: { snapshot: true, summary: true, overview: true, background: true } });
-  if (full.summary && (full.overview || !diseaseOf(v.query)) && !backgroundDue(full, s.comments.filter((c) => c.version <= v.number))) return;
+  if (full.summary && (keptOverview(full) || !diseaseOf(v.query)) && !backgroundDue(full, s.comments.filter((c) => c.version <= v.number))) return;
   await db.savedSearchVersion.update({ where: { id: v.id }, data: { status: full.snapshot ? "summary" : "results", startedAt: new Date(), error: "" } });
   after(() => buildVersion(v.id));
   revalidatePath(`/sites/saved/${s.id}`);

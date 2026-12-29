@@ -343,6 +343,23 @@ export function forClaude(s: SearchSnapshot, comment: string, customer: string):
   });
 }
 
+const opening = (s: string) => fold(s).split(" ").slice(0, 5).join(" ");
+/**
+ * Claude's answers to a numbered list, each with the item it is about. An answer counts only when it repeats the opening words
+ * of its item: numbers alone once slipped by a row, which put one medicine's fact under another (29 December 2026).
+ */
+export function answersFor<T extends { n: number; start: string }>(items: { n: number; text: string }[], answers: T[]): Map<number, T> {
+  const by = new Map(items.map((i) => [i.n, opening(i.text)]));
+  const out = new Map<number, T>();
+  for (const a of answers) {
+    const said = opening(a.start);
+    const fits = (n: number) => !!said && !out.has(n) && (by.get(n) === said || (said.length > 12 && by.get(n)!.startsWith(said)));
+    const same = by.has(a.n) && fits(a.n) ? [a.n] : [...by.keys()].filter(fits);
+    if (same.length === 1) out.set(same[0], a);
+  }
+  return out;
+}
+
 /** The first rows of each table, as Claude reads them. */
 export const tablesForClaude = (s: SearchSnapshot, rows: (id: string) => number) =>
   s.tables.map((t) => {

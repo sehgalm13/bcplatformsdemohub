@@ -36,7 +36,7 @@ import { pmcText } from "./pmc-model";
 import { aiConfigured, MODEL } from "./protocol-ai";
 import { readOnce, shared } from "./shared";
 import { findTreatments } from "./treatments";
-import { afterCareReading, CARE_RULES, checkCare, withElsewhere, withoutListed, type Care, type CareTrial, type CareVerdict, type Page, type RawCare } from "./treatments-model";
+import { afterCareReading, CARE_RULES, checkCare, isSound, withElsewhere, withoutListed, type Care, type CareTrial, type CareVerdict, type Page, type RawCare } from "./treatments-model";
 
 /**
  * The overview of a disease over a Site Intelligence search (the user's request, 29 December 2026): a plain-language summary, a
@@ -114,7 +114,8 @@ export async function diseaseOverview(condition: string, start: boolean): Promis
   const waiting = (part?: { doing: string }, f?: { at: number; message: string; none?: true }): PartState<never> =>
     part ? { state: "working", doing: part.doing } : f && !rested(f) ? { state: f.none ? "none" : "failed", message: f.message } : { state: "working", doing: "" };
   const medicines = stored<MedicineList>(row?.medicines, row?.medicinesAt);
-  const care = stored<Care>(row?.care, row?.careAt);
+  const kept = stored<Care>(row?.care, row?.careAt);
+  const care = isSound(kept as { state: string; data?: Care } | undefined) ? kept : null;
   const half = job.medicinesFailed && !rested(job.medicinesFailed) ? job.medicinesFailed : undefined;
   return {
     text: stored<OverviewText>(row?.text, row?.textAt) ?? waiting(job.text, job.textFailed),

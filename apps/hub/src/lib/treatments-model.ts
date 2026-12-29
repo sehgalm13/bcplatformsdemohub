@@ -2,6 +2,7 @@ import { naming } from "./disease-names";
 import { checkStatement, substanceKey, type Checkable, type Agency, type MedicineList, type Product, type RawStatement, type SourceText, type Statement } from "./disease-overview-model";
 import { foldWithMap } from "./protocol-check";
 import { foldText, plain } from "./pubmed-model";
+import { answersFor } from "./saved-search-model";
 
 /**
  * Site Intelligence, the treatments of a disease beyond the medicines EMA and FDA list for it (pure, unit-tested): what is used in
@@ -12,7 +13,10 @@ import { foldText, plain } from "./pubmed-model";
  */
 
 /** Raise it with every change to the rules below: stored treatments are then looked for again. */
-export const CARE_RULES = 3;
+export const CARE_RULES = 4;
+/** Before these rules a fact could stand under the wrong medicine (a slip in the second reading, 29 December 2026): never shown. */
+const SOUND_RULES = 4;
+export const isSound = (c: { state: string; data?: { rules?: number } } | undefined): boolean => !c || c.state !== "ready" || (c.data?.rules ?? 0) >= SOUND_RULES;
 
 // ---------- where a fact comes from ----------
 
@@ -151,6 +155,8 @@ export interface PipelineRow {
   elsewhere?: { agency: Agency; brand: string; url: string; quote: string }[];
 }
 export interface Care {
+  /** The rules it was checked with (`CARE_RULES`). */
+  rules?: number;
   /** What a source says about the approval situation, beside the agencies' lists. */
   specific: Statement[];
   practice: PracticeRow[];
@@ -280,7 +286,7 @@ export function checkCare(raw: RawCare, found: Found, meds: MedicineList | null,
     const other = known.filter((x) => x !== name).slice(0, 2);
     return [{ name: known.includes(name) ? [name, ...(other.length ? [`(${other.join(", ")})`] : [])].join(" ") : known[0], brand: inTexts(p.brand, 60), company: inTexts(p.company, 90), what, stage: top?.phase ?? "", stopped, trials: its.map(({ id, phase, status, ends, stopped: why }) => ({ id, phase, status, ends, stopped: why })), facts }];
   });
-  return withCareSources({ specific: raw.specific.flatMap(fact).slice(0, 2), practice, pipeline, sources: [], read: { papers: found.papers.length, pages: found.pages.length, trials: found.trials.length, searches }, dropped }, sources);
+  return withCareSources({ rules: CARE_RULES, specific: raw.specific.flatMap(fact).slice(0, 2), practice, pipeline, sources: [], read: { papers: found.papers.length, pages: found.pages.length, trials: found.trials.length, searches }, dropped }, sources);
 }
 
 const rank = (p: PipelineRow) => Math.max(0, ...(p.stage.match(/\d/g) ?? []).map(Number));
@@ -309,10 +315,14 @@ export function careEntries(c: Care): CareEntry[] {
     ...c.practice.map((p) => ({ label: `Used in practice: ${p.treatment}${p.setting ? ` (${p.setting})` : ""}`, statements: of(p.facts) })),
     ...c.pipeline.map((p) => ({ label: `${p.stopped ? "Development stopped" : "In development"}: ${p.name}${p.what ? `, ${p.what}` : ""}`, statements: of(p.facts) })),
   ];
-  return rows.map((r, n) => ({ n, ...r })).filter((r) => r.statements.length);
+  return rows.filter((r) => r.statements.length).map((r, n) => ({ n, ...r }));
 }
+/** What a row is recognised by in an answer: its label, else its statement. */
+export const careStart = (e: CareEntry) => e.label.replace(/^[^:]*: /, "") || e.statements[0].text;
 export interface CareVerdict {
   n: number;
+  /** The opening words of the row's label (or statement), repeated. */
+  start: string;
   /** The passages show what the label says. */
   label: boolean;
   /** One per statement, in order: "" to keep it, "-" to leave it out, else the shorter one its passages hold. */
@@ -321,17 +331,17 @@ export interface CareVerdict {
 /** After the second reading. A row whose label its passages do not show is left out; a pipeline row with a trial of its own stands on the registry. */
 export function afterCareReading(c: Care, found: Found, verdicts: CareVerdict[], names: string[]): Care {
   const { texts, sources } = checkable(found);
-  const by = new Map(verdicts.map((v) => [v.n, v]));
+  const by = answersFor(careEntries(c).map((e) => ({ n: e.n, text: careStart(e) })), verdicts);
   let n = 0;
   let dropped = c.dropped;
   const read = (facts: Statement[]): { ok: boolean; facts: Statement[] } => {
     const v = by.get(n++);
-    if (!v) {
+    if (!v || v.fixes.length !== facts.length) {
       dropped += facts.length;
       return { ok: false, facts: [] };
     }
     const left = facts.flatMap((f, i) => {
-      const fix = v.fixes[i]?.trim() ?? "-";
+      const fix = v.fixes[i].trim();
       if (!fix) return [f];
       const r = fix === "-" ? "" : checkStatement({ text: fix, refs: f.refs, medicines: [] }, texts, names, true);
       if (typeof r !== "string") return [r];
@@ -346,10 +356,7 @@ export function afterCareReading(c: Care, found: Found, verdicts: CareVerdict[],
     return r.ok && r.facts.length ? [{ ...p, facts: r.facts }] : [];
   });
   const pipeline = c.pipeline.flatMap((p) => {
-    if (!p.facts.length) {
-      n++;
-      return [p];
-    }
+    if (!p.facts.length) return [p];
     const r = read(p.facts);
     // What stopped it must still be said, by a fact or by the registry.
     const stands = !p.stopped ? p.trials.length > 0 : p.trials.some((t) => t.stopped);
