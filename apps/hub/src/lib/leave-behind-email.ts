@@ -205,12 +205,12 @@ const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64").replace(/.{
  * An unsent draft (.eml): Outlook opens it as a new message with the formatted body, ready for the
  * recipients and Send. Both versions are included (multipart/alternative).
  */
-export function emlDraft(email: LeaveBehindEmail, logo?: { png: Uint8Array }): string {
+export function emlDraft(email: LeaveBehindEmail, pictures: { cid: string; file: string; png: Uint8Array }[] = []): string {
   const boundary = "bc-leave-behind-alternative";
   const related = "bc-leave-behind-related";
-  // With the logo: the HTML part and the image travel together (multipart/related), the image as an
-  // inline attachment the HTML names by its Content-ID.
-  const htmlPart = logo
+  // With pictures: the HTML part and they travel together (multipart/related), each as an inline
+  // attachment the HTML names by its Content-ID.
+  const htmlPart = pictures.length
     ? [
         `Content-Type: multipart/related; boundary="${related}"`,
         "",
@@ -219,13 +219,15 @@ export function emlDraft(email: LeaveBehindEmail, logo?: { png: Uint8Array }): s
         "Content-Transfer-Encoding: base64",
         "",
         b64(email.html),
-        `--${related}`,
-        `Content-Type: image/png; name="${LOGO_FILE}"`,
-        "Content-Transfer-Encoding: base64",
-        `Content-ID: <${LOGO_CID}>`,
-        `Content-Disposition: inline; filename="${LOGO_FILE}"`,
-        "",
-        Buffer.from(logo.png).toString("base64").replace(/.{76}/g, "$&\r\n"),
+        ...pictures.flatMap((x) => [
+          `--${related}`,
+          `Content-Type: image/png; name="${x.file}"`,
+          "Content-Transfer-Encoding: base64",
+          `Content-ID: <${x.cid}>`,
+          `Content-Disposition: inline; filename="${x.file}"`,
+          "",
+          Buffer.from(x.png).toString("base64").replace(/.{76}/g, "$&\r\n"),
+        ]),
         `--${related}--`,
       ]
     : ["Content-Type: text/html; charset=utf-8", "Content-Transfer-Encoding: base64", "", b64(email.html)];

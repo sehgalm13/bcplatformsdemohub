@@ -14,7 +14,7 @@ let logo: Buffer | null | undefined;
  * fills transparent pixels of a pasted picture with white, which made the white logo a white box). Read
  * once; null if the file is missing (the band then says "BC Platforms").
  */
-function logoPng(): Buffer | null {
+export function logoPng(): Buffer | null {
   if (logo === undefined) {
     try {
       logo = flattenPng(readFileSync(path.join(/*turbopackIgnore: true*/ findRepoRoot(), "packages", "tokens", "brand", LOGO_FILE)), hexRgb(BAND_COLOR));
@@ -44,6 +44,6 @@ export async function accountPageEmail(pageId: string, link: EmailLink | null): 
   const feasibility = fr ? { title: fr.title, verdict: fr.verdict, rationale: fr.rationale, version: fr.version, issuedAt: fr.issuedAt } : null;
   const png = logoPng();
   const email = leaveBehindEmail(pub, readiness, link, { feasibility, ...(png ? { logoSrc: `data:image/png;base64,${png.toString("base64")}` } : {}) });
-  const draft = png ? emlDraft(leaveBehindEmail(pub, readiness, link, { feasibility, logoSrc: `cid:${LOGO_CID}` }), { png }) : emlDraft(email);
+  const draft = png ? emlDraft(leaveBehindEmail(pub, readiness, link, { feasibility, logoSrc: `cid:${LOGO_CID}` }), [{ cid: LOGO_CID, file: LOGO_FILE, png }]) : emlDraft(email);
   return { ...email, eml: draft };
 }

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { DiseaseOverviewAnswer } from "../src/lib/disease-overview";
 import { CONFIDENTIAL, EMAIL_BYTES, overviewInShort, searchEmail } from "../src/lib/saved-search-email";
 import { changesBetween, checkSearchSummary, cleanQuery, columnHint, forClaude, kindOf, paramsOf, settingsOf, shownCell, STALE_MS, tablesFromCsv, titleOf, versionStatus, type SearchSnapshot } from "../src/lib/saved-search-model";
+import type { Background } from "../src/lib/project-background-model";
 import { ehdenCsv } from "../src/lib/ehden-model";
 
 const snapshot = (over: Partial<SearchSnapshot> = {}): SearchSnapshot => ({
@@ -122,13 +123,13 @@ test("the email holds the whole search, the confidentiality statement and nothin
     assert.ok(part.includes("ISRCTN: did not answer"));
     assert.ok(part.includes("A point."));
     assert.ok(part.includes("Example registry, read 2026-12-28."));
-    assert.ok(part.includes("Example Clinic 24") && !part.includes("Example Clinic 25"), "the first 25 rows");
-    assert.ok(part.includes("First 25 of 1,234"));
+    assert.ok(part.includes("Example Clinic 11") && !part.includes("Example Clinic 12"), "the first 12 rows");
+    assert.ok(part.includes("First 12 of 1,234"));
   }
   assert.ok(e.text.includes(CONFIDENTIAL));
   assert.ok(e.html.includes(CONFIDENTIAL.replace("'", "&#39;")));
   assert.ok(e.html.includes("St. Example &lt;Hospital&gt;") && e.html.includes("Line 1<br>Line &lt;2&gt;"));
-  assert.ok(!/<script|<img|var\(--|src=/i.test(e.html));
+  assert.ok(!/<script|<img|var\(--|src=|<style|class=/i.test(e.html));
   assert.ok(!e.html.includes("Observational"), "columns the email has no room for stay out");
   assert.match(searchEmail({ to: " ", customer: "X", snapshot: snapshot(), summary: null, overview: null, comments: [], link: { url: "https://h/s/a", expiresAt: "2027-01-01" } }).text, /^Hello,/);
 });
@@ -142,7 +143,7 @@ test("a big search still fits in an email: its tables get shorter, the confident
   assert.ok(Buffer.byteLength(e.html) <= EMAIL_BYTES, `${Buffer.byteLength(e.html)}`);
   assert.ok(e.html.includes("Confidential.") && e.text.includes(CONFIDENTIAL));
   const said = /First (\d+) of 1,234/.exec(e.html)![1];
-  assert.ok(Number(said) < 25 && e.text.includes(`First ${said} of 1,234`), "the email says how many rows it shows");
+  assert.ok(Number(said) < 12 && e.text.includes(`First ${said} of 1,234`), "the email says how many rows it shows");
 });
 
 test("work that never ended counts as interrupted", () => {
@@ -160,12 +161,14 @@ test("the email says the disease overview in short, and leaves it out when there
   } as unknown as DiseaseOverviewAnswer;
   const input = { to: "", customer: "X", snapshot: snapshot(), summary: null, comments: [], link: { url: "https://h/s/a", expiresAt: "2027-01-01" } };
   const e = searchEmail({ ...input, overview });
-  assert.match(e.html, /About the disease/);
+  assert.match(e.html, /Disease overview/);
+  assert.match(e.html, /Clinical summary[\s\S]*Only behind the link/, "the page's own overview, not a shorter one");
+  assert.match(e.html, /approved for it[\s\S]*1 in the EU \(EMA\), 2 in the US \(FDA\)[\s\S]*examplinib · testumab/);
   assert.match(e.html, /It hurts &lt;a little&gt;\./);
   assert.match(e.text, /Approved for it \(2: 1 in the EU \(EMA\), 2 in the US \(FDA\)\): examplinib, testumab\./);
   assert.match(e.text, /not medical advice/);
   assert.doesNotMatch(e.text, /nausafixone|Only behind the link/);
-  assert.doesNotMatch(searchEmail({ ...input, overview: null }).text, /ABOUT THE DISEASE/);
+  assert.doesNotMatch(searchEmail({ ...input, overview: null }).text, /DISEASE OVERVIEW/);
   const nothing = { text: { state: "none", message: "x" }, medicines: { state: "ready", at: "", data: { treats: [], related: [], sorted: true, eu: { read: "" }, us: { read: "" } } } } as unknown as DiseaseOverviewAnswer;
   assert.equal(overviewInShort(nothing), null);
 });
@@ -187,4 +190,23 @@ test("a partner is a tick, papers that could not be counted a dash; the kept wor
   assert.match(e.html, /✓/);
   assert.match(e.text, /- Example Hospital; BC Platforms partner: ✓/);
   assert.doesNotMatch(e.html + e.text, /BC direct data partner/);
+});
+
+test("the email looks like the page: charts from the lists, names that lead on, pictures that travel inside", () => {
+  const studies = {
+    id: "studies", title: "Registered studies", total: 40, order: "the latest start first",
+    columns: [{ label: "Title", email: true as const }, { label: "Study" }, { label: "Type", email: true as const }, { label: "Phase" }, { label: "Status", email: true as const }, { label: "Start", email: true as const }],
+    rows: Array.from({ length: 40 }, (_, k) => [{ t: `Study ${k}`, href: `https://clinicaltrials.gov/study/NCT0000000${k}` }, `NCT0000000${k}`, k % 3 ? "Interventional" : "Observational", k % 2 ? "Phase 2" : "Phase 3", "Recruiting", `${2026 - (k % 20)}-01-01`]),
+  };
+  const background = { headline: "Example & Co asks for hospitals.", disease: ["Said by the overview only."], customer: ["A study."], needs: [{ need: "Which hospital?", quote: "which hospital", status: "partly", found: ["Example Clinic 1 has 12 studies, see NCT00000003."], open: "Patients are not counted." }], research: [{ heading: "Trials", points: ["Many."] }], clarify: ["By when?"], at: "2026-12-28", read: [], notSearched: [], dropped: 0 } as unknown as Background;
+  const s = snapshot({ tables: [snapshot().tables[0], studies] });
+  const input = { to: "", customer: "Example & Co", summary: null, overview: null, background, comments: [], link: { url: "https://h/s/a", expiresAt: "2027-01-01" } };
+  const e = searchEmail({ ...input, snapshot: { ...s, beside: { snapshots: [{ ...snapshot(), where: "All real-world data sources" }] } } as SearchSnapshot, pictures: { logo: true, map: { placed: 9, unit: "studies" } } });
+  for (const x of ["Studies by start year", "The latest 12 years", ">Phase<", "Where they are", "9 of 1,234 institutions", "Partly answered", "What stays open:", "To settle with Example &amp; Co", "Also searched: All real-world data sources"]) assert.ok(e.html.includes(x), x);
+  assert.match(e.html, /<a href="https:\/\/ror\.org\/000example"[^>]*>Example Clinic 1<\/a> has 12 studies/);
+  assert.match(e.html, /<a href="https:\/\/clinicaltrials\.gov\/study\/NCT00000003"[^>]*>NCT00000003<\/a>/);
+  assert.deepEqual([...e.html.matchAll(/src="([^"]*)"/g)].map((x) => x[1]), ["cid:bc-platforms-logo", "cid:bc-search-map"], "nothing is loaded from a server");
+  assert.ok(Buffer.byteLength(e.html) <= EMAIL_BYTES);
+  assert.ok(e.html.includes("Said by the overview only."), "without an overview the background says what the disease is");
+  assert.ok(!searchEmail({ ...input, snapshot: s }).html.includes("<img"), "without pictures the band says the name");
 });

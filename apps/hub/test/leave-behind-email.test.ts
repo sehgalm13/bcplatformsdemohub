@@ -82,7 +82,7 @@ test("the logo travels inside the email: a data URI when copied, an inline attac
   const copied = leaveBehindEmail(page, null, link, { logoSrc: `data:image/png;base64,${Buffer.from(png).toString("base64")}` });
   assert.match(copied.html, /<img src="data:image\/png;base64,iVBORwECAw==" width="172" height="26" alt="BC Platforms"/);
   assert.doesNotMatch(copied.html, /<img[^>]+src="https?:/); // nothing loaded from a server
-  const draft = emlDraft(leaveBehindEmail(page, null, link, { logoSrc: `cid:${LOGO_CID}` }), { png });
+  const draft = emlDraft(leaveBehindEmail(page, null, link, { logoSrc: `cid:${LOGO_CID}` }), [{ cid: LOGO_CID, file: LOGO_FILE, png }]);
   assert.match(draft, /Content-Type: multipart\/related; boundary="bc-leave-behind-related"/);
   assert.match(draft, new RegExp(`Content-ID: <${LOGO_CID}>\\r\\nContent-Disposition: inline; filename="${LOGO_FILE}"\\r\\n\\r\\niVBORwECAw==`));
   const html = Buffer.from(draft.split("--bc-leave-behind-related\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n")[1].split("\r\n--")[0].replace(/\r\n/g, ""), "base64").toString("utf8");

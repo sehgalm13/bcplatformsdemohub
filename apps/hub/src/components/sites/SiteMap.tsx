@@ -3,9 +3,8 @@
 import { geoNaturalEarth1, geoPath } from "d3-geo";
 import type { FeatureCollection, Geometry } from "geojson";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { feature } from "topojson-client";
-import type { GeometryCollection, Topology } from "topojson-specification";
 import { Info } from "@/components/sites/Info";
+import { outlines } from "./map-picture";
 import { TipRow, useHeight, useTooltip, useWidth } from "@/components/charts/common";
 import { countryKey } from "@/lib/partner-match-model";
 import { dotSizes, fitLabels, placeApart, radiusFor, type MapDot, type MapLook, type Region } from "@/lib/site-map-model";
@@ -95,10 +94,8 @@ export function SiteMap<P extends MapDot>({
   useEffect(() => {
     if (countries) return;
     let live = true;
-    import("world-atlas/countries-50m.json").then((m) => {
-      const topo = (m.default ?? m) as unknown as Topology<{ countries: GeometryCollection }>;
-      const fc = feature(topo, topo.objects.countries) as FeatureCollection<Geometry>;
-      countries = { ...fc, features: fc.features.filter((f) => (f.properties as { name?: string })?.name !== "Antarctica") };
+    outlines().then((all) => {
+      countries = all;
       if (live) setWorld(countries);
     });
     return () => {

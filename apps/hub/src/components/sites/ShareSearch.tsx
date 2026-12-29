@@ -1,7 +1,11 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import type { SnapTable } from "@/lib/saved-search-model";
 import { shareSearch, type Shared } from "@/app/(presenter)/sites/saved/actions";
+
+/** The map as a picture: kept while the page is open; without it the email goes without a map. */
+const drawMap = (t?: SnapTable) => (t?.geo ? import("./map-picture").then((m) => m.mapPicture(t)).catch(() => null) : Promise.resolve(null));
 
 type Copied = "" | "formatted" | "plain" | "failed";
 
@@ -10,13 +14,14 @@ type Copied = "" | "formatted" | "plain" | "failed";
  * opens the sender's own mail app, addressed (mail apps take only plain text from a page, so the formatted text is pasted in).
  * The recipient's email address never leaves the browser.
  */
-export function ShareSearch({ searchId, version, colleagues }: { searchId: string; version: number; colleagues: string[] }) {
+export function ShareSearch({ searchId, version, colleagues, table }: { searchId: string; version: number; colleagues: string[]; /** The list with its places, for the map in the email. */ table?: SnapTable }) {
   const box = useRef<HTMLDialogElement>(null);
   const [made, setMade] = useState<Shared | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<Copied>("");
   const [linkCopied, setLinkCopied] = useState(false);
   const [to, setTo] = useState("");
+  const map = useRef<ReturnType<typeof drawMap> | null>(null);
 
   const openMail = (subject: string) => {
     window.location.href = `mailto:${encodeURIComponent(to.trim()).replace(/%40/g, "@").replace(/%2C|%3B/gi, ",")}?subject=${encodeURIComponent(subject)}`;
@@ -49,7 +54,15 @@ export function ShareSearch({ searchId, version, colleagues }: { searchId: strin
     const form = new FormData(e.currentTarget);
     form.delete("email");
     setBusy(true);
-    const answer = shareSearch(form).catch((): Shared => ({ error: "The hub did not answer. Try again." }));
+    const answer = (async (): Promise<Shared> => {
+      const picture = byMail ? await map.current : null;
+      if (picture) {
+        form.set("map", picture.png);
+        form.set("placed", String(picture.placed));
+        form.set("unit", picture.unit);
+      }
+      return shareSearch(form);
+    })().catch((): Shared => ({ error: "The hub did not answer. Try again." }));
     const copying = byMail ? copy(answer) : Promise.resolve<Copied>("");
     const a = await answer;
     setMade(a);
@@ -78,11 +91,13 @@ export function ShareSearch({ searchId, version, colleagues }: { searchId: strin
           setCopied("");
           setLinkCopied(false);
           box.current?.showModal();
+          // Drawn while the form is filled in.
+          map.current ??= drawMap(table);
         }}
       >
         Share and email
       </button>
-      <dialog ref={box} className="si-dialog ss-dialog" aria-labelledby="ss-share-h" data-testid="ss-share-box" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+      <dialog ref={box} className="si-dialog ss-dialog" data-made={!!made?.url || undefined} aria-labelledby="ss-share-h" data-testid="ss-share-box" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
         <div className="si-dialog-head">
           <strong id="ss-share-h" role="heading" aria-level={2}>
             Share this search
@@ -130,6 +145,9 @@ export function ShareSearch({ searchId, version, colleagues }: { searchId: strin
               </button>
             </div>
             <p className="muted">The link is shown only now. The Outlook draft opens with the formatted email already in it.</p>
+            {made.email && (
+              <iframe className="ss-preview" title="The email as it will look" srcDoc={made.email.html} sandbox="" data-testid="ss-preview" />
+            )}
           </div>
         ) : (
           <form className="si-dialog-body ss-form" method="post" onSubmit={share}>

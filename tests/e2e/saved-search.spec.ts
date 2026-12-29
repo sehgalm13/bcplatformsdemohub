@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { fixtures, signIn } from "./helpers";
 
@@ -142,11 +143,21 @@ test("a search is saved with its results and a checked summary, changed into a n
     expect(m).toMatch(/project background/i);
     expect(m).toContain("What E2E Fictional Pharma wants");
     expect(m).not.toContain("is the first of");
-    expect(m).toContain("is a fictional disease of the lung");
-    expect(m).not.toContain("cells in the lung grow without control");
-    expect(m).toMatch(/Approved for it \(2: .*examplinib, testumab[\s\S]*In development: Candidatib/);
+    // What the disease is stands in the overview, as on the page, and not in the background again.
+    expect(m).toContain("cells in the lung grow without control");
+    expect(m).not.toContain("is a fictional disease of the lung");
+    expect(m).toMatch(/approved for it[\s\S]*examplinib[\s\S]*testumab[\s\S]*in development[\s\S]*Candidatib/i);
     expect(m).toContain("Confidential.");
   }
+  // The page as an email: logo and map travel inside it, nothing is loaded from a server, and it is short enough for Gmail.
+  const pictures = [...mail.html.matchAll(/<img[^>]*src="([^"]{0,22})/g)].map((x) => x[1]);
+  expect(pictures).toEqual(["data:image/png;base64,", "data:image/png;base64,"]);
+  expect(mail.html).toContain("Where they are");
+  expect(mail.html.replace(/data:image\/png;base64,[A-Za-z0-9+/=]+/g, "").length).toBeLessThan(100_000);
+  await expect(page.frameLocator('[data-testid="ss-preview"]').getByRole("heading", { name: "Project background" })).toBeVisible();
+  const [draft] = await Promise.all([page.waitForEvent("download"), page.getByTestId("ss-eml").click()]);
+  const eml = readFileSync((await draft.path())!, "utf8");
+  for (const x of ["X-Unsent: 1", "Content-ID: <bc-platforms-logo>", "Content-ID: <bc-search-map>"]) expect(eml).toContain(x);
   await page.getByTestId("ss-share-box").getByLabel("Close").click();
   // A comment written after sharing stays in the hub.
   await page.getByTestId("ss-new-comment").fill("E2E: only for us.");
