@@ -53,25 +53,27 @@ export default async function SavedSearchPage({ params, searchParams }: { params
       </button>
     </form>
   );
-  const note = running ? (
-    <p role="status" data-testid="ss-working">
-      {snapshot ? "Claude is writing the summary. This takes about a minute; the page updates by itself." : "The results are being put together. The page updates by itself."}
+  const note = !snapshot && running ? (
+    <p role="status" className="sv-wait" data-testid="ss-working">
+      <span className="dx-dot" aria-hidden="true" />
+      The results are being put together. The page updates by itself.
     </p>
-  ) : (
+  ) : running ? null : (
     <>
       <p className="issue-warning" data-testid="ss-failed">
         {v.error || "The work on this version was interrupted."}
       </p>
-      {retry(snapshot ? "Write the summary" : "Try again")}
+      {retry(snapshot ? "Write the project background" : "Try again")}
     </>
   );
   // Added while the page updates by itself; to searches saved before overviews were kept, or when it failed, by hand.
   const overviewNote =
     !snapshot || !diseaseOf(v.query) ? null : running ? (
-      <p className="small muted" role="status" data-testid="ss-overview-working">
+      <p className="sv-wait" role="status" data-testid="ss-overview-working">
+        <span className="dx-dot" aria-hidden="true" />
         The disease overview is being added. For a disease nobody has searched yet this takes about five minutes.
       </p>
-    ) : summary ? (
+    ) : summary || background ? (
       <div className="ss-add" data-testid="ss-overview-add">
         <span className="muted">This version has no disease overview.</span>
         {retry("Add the disease overview")}
@@ -79,8 +81,9 @@ export default async function SavedSearchPage({ params, searchParams }: { params
     ) : null;
   const due = backgroundDue(full, s.comments.filter((c) => c.version <= v.number));
   const backgroundNote =
-    !snapshot || !due ? null : running ? (
-      <span className="small muted" role="status" data-testid="ss-background-working">
+    !snapshot || !due || (!running && !background && !summary) ? null : running ? (
+      <span className={background ? "small muted" : "sv-wait"} role="status" data-testid="ss-background-working">
+        {!background && <span className="dx-dot" aria-hidden="true" />}
         {background ? "Being written again with the new comments." : "The project background is being written, once the disease overview is there. The page updates by itself."}
       </span>
     ) : (
@@ -93,26 +96,25 @@ export default async function SavedSearchPage({ params, searchParams }: { params
   const active = s.links.filter((l) => !l.revokedAt && l.expiresAt > new Date());
 
   return (
-    <SiShell
-      mode="saved"
-      title={s.title}
-      crumb={<Link href="/sites/saved">Saved searches</Link>}
-      actions={
-        <>
-          <ChangeSearch into={{ id: s.id, title: s.title, customer: s.customer }} query={v.query}>
-            Change the search
-          </ChangeSearch>
-          {snapshot && <ShareSearch searchId={s.id} version={v.number} colleagues={hubUsers.map((u) => u.username)} />}
-        </>
-      }
-    >
+    <SiShell mode="saved">
       <ForgetChange />
       {running && <AutoRefresh seconds={4} />}
-      <div className="ss-under">
-        <p data-testid="ss-for">
-          For <strong>{s.customer}</strong>
-        </p>
-        {s.versions.length > 1 ? (
+      <SavedSearchView
+        crumb={<Link href="/sites/saved">Saved searches</Link>}
+        title={s.title}
+        saved={`Saved by ${v.createdBy === me ? "you" : v.createdBy} on ${longDate(day(v.createdAt))}`}
+        actions={
+          <>
+            <ChangeSearch into={{ id: s.id, title: s.title, customer: s.customer }} query={v.query}>
+              Change the search
+            </ChangeSearch>
+            {snapshot && <ShareSearch searchId={s.id} version={v.number} colleagues={hubUsers.map((u) => u.username)} />}
+          </>
+        }
+        under={
+          (s.versions.length > 1 || changes) && (
+            <div className="sv-under">
+              {s.versions.length > 1 && (
           <nav className="ss-tabs" aria-label="Versions" data-testid="ss-versions">
             {s.versions.map((x) => (
               <Link key={x.id} href={`/sites/saved/${s.id}?v=${x.number}`} aria-current={x.id === v.id ? "page" : undefined} title={`Saved by ${x.createdBy} on ${day(x.createdAt)}`}>
@@ -123,12 +125,7 @@ export default async function SavedSearchPage({ params, searchParams }: { params
               </Link>
             ))}
           </nav>
-        ) : (
-          <p className="muted">
-            Saved by {v.createdBy === me ? "you" : v.createdBy} on {longDate(day(v.createdAt))}
-          </p>
-        )}
-      </div>
+              )}
       {changes && before && (
         <section className="card ss-changes" aria-label={`Changed since version ${before.number}`} data-testid="ss-changes">
           <strong>Changed since version {before.number}</strong>
@@ -143,7 +140,9 @@ export default async function SavedSearchPage({ params, searchParams }: { params
           )}
         </section>
       )}
-      <SavedSearchView
+            </div>
+          )
+        }
         snapshot={snapshot}
         summary={summary}
         summaryNote={note}
@@ -164,8 +163,8 @@ export default async function SavedSearchPage({ params, searchParams }: { params
             </button>
           </form>
         }
-      />
-      <section className="card" aria-labelledby="ss-sharing-h" data-testid="ss-sharing">
+        sharing={
+      <section id="sharing" className="sv-card" aria-labelledby="ss-sharing-h" data-testid="ss-sharing">
         <h2 id="ss-sharing-h">Sharing</h2>
         <p>
           In the hub: {names.map((n) => (n === me ? "you" : n)).join(", ")}.
@@ -234,6 +233,8 @@ export default async function SavedSearchPage({ params, searchParams }: { params
           </div>
         )}
       </section>
+        }
+      />
     </SiShell>
   );
 }

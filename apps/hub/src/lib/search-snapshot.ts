@@ -11,7 +11,7 @@ import { kindOf, nf, paramsOf, PARTNER_COLUMN, ROWS_KEPT, settingsOf, tablesFrom
 import { incompleteReads, runSiteSearch, siteTopicList, sourceLines } from "./site-intel";
 import { filterSites, parseSiteQuery, parseSiteTableFilter, peopleKind, SORTS, sortSites, sponsorRows, STATUS_SETS, studyRows, type SiteSort } from "./site-intel-model";
 import { siteExport } from "./site-export";
-import { askedRegion, siteRegions } from "./site-map-model";
+import { askedRegion, siteGeo, siteRegions } from "./site-map-model";
 
 /** The search cannot be put together, with the reason in words for the person who saves it. */
 export class SnapshotError extends Error {}
@@ -81,7 +81,7 @@ async function sitesSnapshot(query: string): Promise<SearchSnapshot> {
 
   const studies = studyRows(f.studies, q.countries);
   const sponsors = sponsorRows(studies, r.sites);
-  const top = (pubs?.papers ?? []).slice(0, ROWS_KEPT);
+  const top = [...(pubs?.papers ?? [])].sort((a, b) => Number(b.year) - Number(a.year)).slice(0, ROWS_KEPT);
   const reads = await storedReads(top.map((x) => x.id)).catch(() => new Map() as PaperReads);
   const papers = top.map((x) => withRead(x, reads.get(x.id)));
 
@@ -112,6 +112,10 @@ async function sitesSnapshot(query: string): Promise<SearchSnapshot> {
         ...(rwp.error ? [] : [s.papers ?? "not counted"]),
         marks.get(s.key)!.map((m) => m.text).join("; "),
       ]),
+      geo: sites.slice(0, ROWS_KEPT).map((s) => {
+        const g = siteGeo(s);
+        return g && [place(g.lat), place(g.lon), s.geo ? "site" : "city"];
+      }),
     },
     {
       id: "studies",
@@ -130,7 +134,7 @@ async function sitesSnapshot(query: string): Promise<SearchSnapshot> {
       id: "papers",
       title: "Study papers",
       total: pubs.papers.length,
-      order: "as the Publications view lists them",
+      order: "the newest first",
       columns: [col("Title", "email"), col("Journal", "email"), col("Year", "email"), col("Study type", "email"), col("Participants, as the abstract says")],
       rows: papers.map((x) => [{ t: x.title, href: paperUrl(x.id) }, x.journal + (x.kind ? ` (${PAPER_KIND[x.kind].toLowerCase()})` : ""), x.year, x.types.map((t) => PAPER_TYPES[t]).join(", "), x.people ? paperPeople(x.people, nf) + (x.people.planned ? " (planned)" : "") : ""]),
     });
@@ -178,6 +182,7 @@ async function sitesSnapshot(query: string): Promise<SearchSnapshot> {
     sources: [...sourceLines(f), ...(pubs ? publicationSources(pubs) : []), "ROR (Research Organization Registry), ror.org, institution identifiers; data CC0.", ...(rwp.error || pubs ? [] : ["Data from OpenAlex (openalex.org), CC0."])],
   };
 }
+const place = (deg: number) => Math.round(deg * 1000) / 1000;
 /** "OBSERVATIONAL", "ACTIVE_NOT_RECRUITING" as words. */
 const sentence = (s: string) => (/^[A-Z_0-9]+$/.test(s) ? s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, " ") : s);
 
@@ -206,6 +211,7 @@ async function overviewSnapshot(query: string): Promise<SearchSnapshot> {
         [...(i.ern ? [`ERN: ${i.ern.members.map((m) => m.network).join(", ")}`] : []), ...(i.ehden ? ["EHDEN data partner"] : [])].join("; "),
         marks.get(i.key)!.map((m) => m.text).join("; "),
       ]),
+      geo: rows.slice(0, ROWS_KEPT).map((i) => (i.place ? [place(i.place.lat), place(i.place.lon), "city"] : null)),
     },
     ...EVIDENCE_SOURCES.flatMap((id): SnapTable[] => {
       const records = o.records.filter((r) => r.source === id && (r.kind.strong || q.weak));

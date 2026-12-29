@@ -61,7 +61,7 @@ export const backgroundDue = (v: { background: unknown }, comments: { createdAt:
   return !last || comments.some((c) => c.createdAt.toISOString() > last.commentsUntil);
 };
 
-/** Puts the results together, has Claude write the summary, adds the overview of the disease, then has the project background written: whatever is not there yet. Never throws. */
+/** Puts the results together, adds the overview of the disease, then has the project background written (a plain summary when that fails): whatever is not there yet. Never throws. */
 export async function buildVersion(id: string): Promise<void> {
   const v = await db.savedSearchVersion.findUnique({ where: { id }, include: { search: { select: { customer: true } } } });
   if (!v) return;
@@ -78,7 +78,7 @@ export async function buildVersion(id: string): Promise<void> {
       return;
     }
   }
-  const results = snapshot;
+  let results = snapshot;
   const writeSummary = async (): Promise<string> => {
     if (v.summary) return "";
     try {
@@ -105,21 +105,30 @@ export async function buildVersion(id: string): Promise<void> {
       return null;
     }
   };
-  const addBackground = async (overview: Promise<DiseaseOverviewAnswer | null>) => {
+  const addBackground = async (overview: Promise<DiseaseOverviewAnswer | null>): Promise<string> => {
+    if (!backgroundDue(v, await commentsFor(v.searchId, v.number))) return overview.then(() => "");
     try {
-      if (!backgroundDue(v, await commentsFor(v.searchId, v.number))) return void (await overview);
-      const beside = await besideSearches(v.query);
+      // Run once and kept with the results, whose dashboard shows them too.
+      const beside = results.beside ?? (await besideSearches(v.query));
+      if (!results.beside) {
+        results = { ...results, beside };
+        await keep({ snapshot: JSON.parse(JSON.stringify(results)) });
+      }
       const about = await overview;
       // Read again: a comment written meanwhile counts too.
       const comments = (await commentsFor(v.searchId, v.number)).map((c) => ({ at: c.createdAt.toISOString(), body: c.body }));
       const written = await writeBackground({ customer: v.search.customer, comments, overview: about, snapshot: results, beside });
       await keep({ background: JSON.parse(JSON.stringify([...backgroundsOf(v), written].slice(-KEPT_BACKGROUNDS))) });
+      return "";
     } catch (e) {
       console.warn(`[saved] background: ${e instanceof Error ? e.message.slice(0, 300) : e}`);
       await overview;
+      return "The project background could not be written. Try again in a few minutes.";
     }
   };
-  const [error] = await Promise.all([writeSummary(), addBackground(addOverview())]);
+  let error = await addBackground(addOverview());
+  // The background says for the customer's own questions what a summary of the results would: one is written only in its place.
+  if (error && !backgroundsOf(v).length) error = (await writeSummary()) && error;
   await keep({ status: "done", error }).catch(() => {});
 }
 

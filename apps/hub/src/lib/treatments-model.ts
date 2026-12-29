@@ -369,6 +369,10 @@ export function afterCareReading(c: Care, found: Found, verdicts: CareVerdict[],
 /** The opening of an official indication, without section numbers; the numbered sections of an FDA label only say it again. */
 export function indicationOpening(text: string, max = 340): string {
   const t = text.replace(/\s+1\.1\s+(?=[A-Z])[\s\S]*$/, "").replace(/\s*\(\s?\d+(?:\.\d+)*(?:\s?,\s?\d+(?:\.\d+)*)*\s?\)/g, "").replace(/\s+/g, " ").trim();
+  // "LITFULO is a kinase inhibitor indicated for … LITFULO is …": the second time says the same.
+  const brand = /^[\p{L}\d-]{3,}/u.exec(t)?.[0];
+  const again = brand ? t.slice(1).search(new RegExp(`(?<=[.:;)] ?)${brand}(?: ?[®™])? is `)) : -1;
+  if (again > 40) return indicationOpening(t.slice(0, again + 1), max);
   return t.length <= max ? t : `${t.slice(0, max).replace(/\s+\S*$/, "").replace(/[,;:.]$/, "")} …`;
 }
 /** Each candidate with what the agencies' own texts have approved it for: one product per agency, the original first. */

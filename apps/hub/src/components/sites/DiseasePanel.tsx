@@ -66,7 +66,7 @@ export function DiseasePanel({ condition, first }: { condition: string; first: D
       </div>
       <div id={body}>
         {text ? <Text t={text} /> : <Waiting part={a.text} what="The overview" testid="dx-text-state" />}
-        <Treatments text={text} a={a} open={open} onOpen={() => toggle(true)} />
+        <Treatments text={text} a={a} open={open} />
       </div>
     </section>
   );
@@ -132,16 +132,33 @@ const Said = ({ s, n, by }: { s: Statement } & Sources) => (
   </span>
 );
 
+type Tab = "approved" | "practice" | "pipeline";
 /**
- * Everything on how the disease is treated (the user's request, 29 December 2026): how it is done, what is approved for it, what else
- * is used in practice, what is being developed. Folded, one line each.
+ * Everything on how the disease is treated (the user's request, 29 December 2026): what is approved for it, what else is used in
+ * practice and what is being developed, a tile each that opens its table; how it is done, with the whole overview.
  */
-function Treatments({ text, a, open, onOpen }: { text: OverviewText | null; a: DiseaseOverviewAnswer; open: boolean; onOpen: () => void }) {
+function Treatments({ text, a, open }: { text: OverviewText | null; a: DiseaseOverviewAnswer; open: boolean }) {
+  const [picked, setPicked] = useState<Tab | null>(null);
   const meds = a.medicines.state === "ready" ? a.medicines.data : null;
   const care = a.care?.state === "ready" ? a.care.data : null;
   // The table of what is being developed says it with its trials and sources.
   const how = text?.treatment.filter((p) => !(p.heading === "In development" && care?.pipeline.length)) ?? [];
   if (!meds && !how.length && !care && a.medicines.state !== "working" && !(a.medicines.state === "failed" && a.medicines.message)) return null;
+  const developing = care?.pipeline.filter((p) => !p.stopped) ?? [];
+  const failed = meds ? ([["EMA", meds.eu], ["FDA", meds.us]] as const).filter(([, x]) => x.failed).map(([n]) => n) : [];
+  const eu = meds?.treats.filter((x) => forIt(x.eu)).length ?? 0;
+  const us = meds?.treats.filter((x) => forIt(x.us)).length ?? 0;
+  const practice = !care ? "" : meds?.treats.length ? "Also used in practice" : care.practice.some((p) => p.standing === "approved") ? "Used in practice" : "Used in practice, not approved for it";
+  const tab = picked ?? (open ? "approved" : null);
+  const tile = (id: Tab, n: number, label: string, names: string[], extra?: ReactNode) => (
+    <button type="button" className="dx-tile" aria-expanded={tab === id} aria-controls="dx-detail" onClick={() => setPicked(tab === id && !open ? null : id)} data-testid={`dx-tile-${id}`}>
+      <span className="dx-tile-head">
+        <strong>{n}</strong> {label}
+      </span>
+      {extra}
+      <span className="dx-tile-names">{names.join(" · ")}</span>
+    </button>
+  );
   return (
     <section className="dx-care" data-testid="dx-treatments">
       <h3>Treatments</h3>
@@ -150,36 +167,55 @@ function Treatments({ text, a, open, onOpen }: { text: OverviewText | null; a: D
           <Parts parts={how} {...numbered(text)} />
         </div>
       )}
-      {meds ? <Medicines m={meds} care={care} open={open} onOpen={onOpen} /> : <Waiting part={a.medicines} what="Approved medicines" testid="dx-meds-state" />}
-      {care ? <Beyond c={care} approved={!!meds?.treats.length} open={open} /> : a.care && meds && <Waiting part={a.care} what="Other treatments" testid="dx-care-state" />}
+      <div className="dx-tiles">
+        {meds ? (
+          tile(
+            "approved",
+            meds.treats.length,
+            meds.sorted ? "approved for it" : "medicines whose official indication names the disease",
+            meds.treats.length ? meds.treats.map((x) => x.name) : ["None on EMA's or the FDA's list"],
+            meds.treats.length > 0 && (
+              <small data-testid="dx-med-count">
+                {failed.includes("EMA") ? "" : `${eu} in the EU (EMA)`}
+                {failed.length ? "" : ", "}
+                {failed.includes("FDA") ? "" : `${us} in the US (FDA)`}
+              </small>
+            ),
+          )
+        ) : (
+          <Waiting part={a.medicines} what="Approved medicines" testid="dx-meds-state" />
+        )}
+        {care ? (
+          <>
+            {tile("practice", care.practice.length, practice.toLowerCase(), practiceNames(care))}
+            {tile("pipeline", developing.length, "in development", pipelineNames(care))}
+          </>
+        ) : (
+          a.care && meds && <Waiting part={a.care} what="Other treatments" testid="dx-care-state" />
+        )}
+      </div>
+      {failed.length > 0 && <p className="small issue-warning">{failed.join(" and ")}&apos;s list could not be read just now, so its medicines are missing here.</p>}
+      <div id="dx-detail" className="dx-detail" data-on={tab ?? undefined}>
+        {tab === "approved" && meds && <Medicines m={meds} care={care} />}
+        {tab === "practice" && care && <Practice c={care} />}
+        {tab === "pipeline" && care && (
+          <div data-testid="dx-pipeline">{care.pipeline.length ? <Pipeline rows={[...developing, ...care.pipeline.filter((p) => p.stopped)]} c={care} /> : <p className="small muted">No candidate passed the checks.</p>}</div>
+        )}
+      </div>
     </section>
   );
 }
 
-function Medicines({ m, care, open, onOpen }: { m: MedicineList; care: Care | null; open: boolean; onOpen: () => void }) {
+function Medicines({ m, care }: { m: MedicineList; care: Care | null }) {
   const [all, setAll] = useState(false);
-  const eu = m.treats.filter((x) => forIt(x.eu)).length;
-  const us = m.treats.filter((x) => forIt(x.us)).length;
-  const failed = ([["EMA", m.eu], ["FDA", m.us]] as const).filter(([, a]) => a.failed).map(([n]) => n);
   const said = care && care.specific.length > 0 && <Facts facts={care.specific} c={care} testid="dx-specific" />;
   return (
     <div className="dx-meds" data-testid="dx-medicines">
-      <h4>
-        {m.sorted ? "Approved for it" : "Medicines whose official indication names the disease"}{" "}
-        {m.treats.length > 0 && (
-          <small data-testid="dx-med-count">
-            {m.treats.length} {m.treats.length === 1 ? "substance" : "substances"}: {failed.includes("EMA") ? "" : `${eu} in the EU (EMA)`}
-            {failed.length ? "" : ", "}
-            {failed.includes("FDA") ? "" : `${us} in the US (FDA)`}
-          </small>
-        )}
-      </h4>
-      {failed.length > 0 && <p className="small issue-warning">{failed.join(" and ")}&apos;s list could not be read just now, so its medicines are missing here.</p>}
       {m.treats.length === 0 ? (
         <p className="dx-none" data-testid="dx-no-medicine">
           <strong>No medicine on EMA&apos;s or FDA&apos;s list is approved specifically for this disease.</strong> {said}
         </p>
-      ) : open ? (
+      ) : (
         <>
           {said && <p>{said}</p>}
           <Table rows={all ? m.treats : m.treats.slice(0, FIRST)} testid="dx-table" />
@@ -189,21 +225,8 @@ function Medicines({ m, care, open, onOpen }: { m: MedicineList; care: Care | nu
             </button>
           )}
         </>
-      ) : (
-        <p className="dx-names">
-          {m.treats.slice(0, 12).map((x) => x.name).join(", ")}
-          {m.treats.length > 12 && (
-            <>
-              {" "}
-              and{" "}
-              <button type="button" className="dx-more" onClick={onOpen}>
-                {m.treats.length - 12} more
-              </button>
-            </>
-          )}
-        </p>
       )}
-      {open && m.related.length > 0 && (
+      {m.related.length > 0 && (
         <details className="dx-related" data-testid="dx-related">
           <summary>
             Approved for something that comes with it, such as a complication or a test ({m.related.length})
@@ -217,58 +240,54 @@ function Medicines({ m, care, open, onOpen }: { m: MedicineList; care: Care | nu
 
 const month = (d: string) => (d.length > 4 ? new Date(`${d}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }) : d);
 const STANDING: Record<PracticeRow["standing"], string> = { "off-label": "Off-label", approved: "Approved, says the source; not found on EMA's or FDA's list", unlisted: "Not on EMA's or FDA's list for it", other: "Not a medicine" };
-/** What is used and what is being developed beside the approved medicines. */
-function Beyond({ c, approved, open }: { c: Care; approved: boolean; open: boolean }) {
-  const developing = c.pipeline.filter((p) => !p.stopped);
-  const stopped = c.pipeline.filter((p) => p.stopped);
-  const practice = approved ? "Also used in practice" : c.practice.some((p) => p.standing === "approved") ? "Used in practice" : "Used in practice, not approved for it";
+const Practice = ({ c }: { c: Care }) => (
+  <div className="table-wrap" data-testid="dx-practice">
+    {c.practice.length === 0 ? (
+      <p className="small muted">No other treatment passed the checks.</p>
+    ) : (
+      <table>
+        <thead>
+          <tr>
+            <th>Treatment</th>
+            <th>Who or when</th>
+            <th>Approval for it</th>
+            <th>Evidence</th>
+          </tr>
+        </thead>
+        <tbody>
+          {c.practice.map((p) => (
+            <tr key={`${p.treatment}${p.setting}`}>
+              <td>
+                <strong>{p.treatment}</strong>
+              </td>
+              <td>{p.setting || "–"}</td>
+              <td>{STANDING[p.standing]}</td>
+              <td>
+                <Facts facts={p.facts} c={c} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    )}
+  </div>
+);
+/** How far a candidate is, as three steps beside the words. */
+const Stage = ({ p }: { p: PipelineRow }) => {
+  const at = Math.max(0, ...(p.stage.match(/\d/g) ?? []).map(Number));
   return (
     <>
-      {c.practice.length > 0 && (
-        <div data-testid="dx-practice">
-          <h4>{practice}</h4>
-          {open ? (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Treatment</th>
-                    <th>Who or when</th>
-                    <th>Approval for it</th>
-                    <th>Evidence</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {c.practice.map((p) => (
-                    <tr key={`${p.treatment}${p.setting}`}>
-                      <td>
-                        <strong>{p.treatment}</strong>
-                      </td>
-                      <td>{p.setting || "–"}</td>
-                      <td>{STANDING[p.standing]}</td>
-                      <td>
-                        <Facts facts={p.facts} c={c} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="dx-names">{practiceNames(c).join("; ")}</p>
-          )}
-        </div>
+      {p.stopped ? <strong>Stopped{p.stage ? ` (${p.stage.toLowerCase()})` : ""}</strong> : p.stage || "Not given"}
+      {at > 0 && (
+        <span className="dx-steps" data-stopped={p.stopped || undefined} aria-hidden="true">
+          {[1, 2, 3].map((n) => (
+            <i key={n} data-on={n <= at || undefined} />
+          ))}
+        </span>
       )}
-      {(developing.length > 0 || (open && stopped.length > 0)) && (
-        <div data-testid="dx-pipeline">
-          <h4>In development</h4>
-          {open ? <Pipeline rows={[...developing, ...stopped]} c={c} /> : <p className="dx-names">{pipelineNames(c).join(", ")}</p>}
-        </div>
-      )}
-      {open && !c.practice.length && !c.pipeline.length && <p className="small muted">No other treatment and no candidate passed the checks.</p>}
     </>
   );
-}
+};
 const Pipeline = ({ rows, c }: { rows: PipelineRow[]; c: Care }) => (
   <div className="table-wrap">
     <table>
@@ -288,7 +307,9 @@ const Pipeline = ({ rows, c }: { rows: PipelineRow[]; c: Care }) => (
               {(p.brand || p.company) && <span className="small"> ({[p.brand, p.company].filter(Boolean).join(", ")})</span>}
               {p.what && <div className="small muted">{p.what}</div>}
             </td>
-            <td>{p.stopped ? <strong>Stopped{p.stage ? ` (${p.stage.toLowerCase()})` : ""}</strong> : p.stage || "Not given"}</td>
+            <td>
+              <Stage p={p} />
+            </td>
             <td className="small">
               {p.trials.length === 0 && "–"}
               {p.trials.slice(0, 4).map((t) => (

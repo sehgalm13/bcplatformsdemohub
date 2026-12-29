@@ -38,13 +38,8 @@ export default async function SharedSearchPage({ params }: { params: Promise<{ t
       {shared ? (
         <div className="si-app si-atlas" data-testid="ss-shared-page">
           <div className="sx-doc">
-            <header className="sx-title">
-              <div>
-                <h1>{shared.snapshot!.title}</h1>
-                <p className="muted">For {shared.customer}</p>
-              </div>
-            </header>
             <SavedSearchView
+              title={shared.snapshot!.title}
               snapshot={shared.snapshot}
               summary={shared.summary}
               overview={shared.overview}

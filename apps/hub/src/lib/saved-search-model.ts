@@ -18,6 +18,8 @@ export interface SnapTable {
   order: string;
   columns: { label: string; num?: true; email?: true }[];
   rows: (string | number | Cell)[][];
+  /** Where each row stands on the map (latitude, longitude, and whether that is the place itself or its city); null when not known. */
+  geo?: ([number, number, "site" | "city"] | null)[];
 }
 export interface Pair {
   label: string;
@@ -38,8 +40,10 @@ export interface SearchSnapshot {
   /** How to read the results. */
   notes: string[];
   sources: string[];
+  /** The other kind of search, run beside this one for the project background, and what could not be run. */
+  beside?: { snapshots: SearchSnapshot[]; not: string[] };
 }
-export const ROWS_KEPT = 300;
+export const ROWS_KEPT = 600;
 export const cellText = (c: string | number | Cell): string => (typeof c === "object" ? c.t : String(c));
 /**
  * What a table cell shows of what was kept (the user's review, 29 December 2026): a partner is a tick, not its name again, and an
@@ -48,7 +52,8 @@ export const cellText = (c: string | number | Cell): string => (typeof c === "ob
 export function shownCell(label: string, c: string | number | Cell): { t: string; title?: string; tick?: true } {
   const t = typeof c === "number" ? nf(c) : cellText(c);
   if (t === "not counted") return { t: "" };
-  if (label !== PARTNER_COLUMN || !t) return { t };
+  // "Names it: Names it (name or diagnosis)", as some sources' lists have it: said once.
+  if (label !== PARTNER_COLUMN || !t) return { t: t.replace(/^([^:]{3,40}): (?=\1)/, "") };
   if (/(?:^|; )BC (?:direct data partner|data network): /.test(t)) return { t: "✓", title: t, tick: true };
   // Members of a network are said apart: membership does not show that a member's data is in it.
   if (/(?:^|; )Member of /.test(t)) return { t: "✓ Network member", title: t, tick: true };

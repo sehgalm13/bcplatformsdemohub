@@ -37,13 +37,16 @@ async function ask<T extends z.ZodType>(schema: T, system: string, content: stri
   return { answer: msg.parsed_output as z.infer<T>, model: msg.model };
 }
 
+/** Kept of each list of a search run beside: enough for its dashboard. */
+const BESIDE_ROWS = 300;
 /** The searches run beside the saved one, one after the other; one that fails is said, never fatal. */
 export async function besideSearches(query: string): Promise<{ snapshots: SearchSnapshot[]; not: string[] }> {
   const { queries, not } = besideQueries(query);
   const snapshots: SearchSnapshot[] = [];
   for (const q of queries)
     try {
-      snapshots.push(await takeSnapshot(q));
+      const s = await takeSnapshot(q);
+      snapshots.push({ ...s, tables: s.tables.map((t) => ({ ...t, rows: t.rows.slice(0, BESIDE_ROWS), ...(t.geo ? { geo: t.geo.slice(0, BESIDE_ROWS) } : {}) })) });
     } catch (e) {
       console.warn(`[saved] search beside: ${e instanceof Error ? e.message.slice(0, 200) : e}`);
       not.push(q.startsWith("mode=rwd") ? "The real-world data sources could not be searched for this section." : "Trial registries and study papers could not be searched for this section.");

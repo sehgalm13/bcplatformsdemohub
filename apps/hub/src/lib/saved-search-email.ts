@@ -115,6 +115,8 @@ function emailWith(i: SearchEmailInput, rowsIn: Rows): SearchEmail {
 
   const about = overviewInShort(i.overview);
   const b = i.background;
+  /** What the disease is stands in the background already. */
+  const said = !!b?.disease.length;
   const BUTTON = f(15, C["brand-ink"], "font-weight:700;text-decoration:none;");
   const parts = [
     p(esc(greeting(i.to))),
@@ -138,7 +140,8 @@ function emailWith(i: SearchEmailInput, rowsIn: Rows): SearchEmail {
           p(esc(BACKGROUND_BY), SMALL),
         ]
       : []),
-    ...(i.summary
+    // The background says the same for the customer's own questions: never both.
+    ...(i.summary && !b
       ? [
           h2("Summary"),
           ...(i.summary.headline ? [p(esc(i.summary.headline), f(16, C.ink, "font-weight:700;"))] : []),
@@ -147,7 +150,7 @@ function emailWith(i: SearchEmailInput, rowsIn: Rows): SearchEmail {
           p(esc(BY_CLAUDE), SMALL),
         ]
       : []),
-    ...(about ? [h2("About the disease"), ...(about.plain ? [p(esc(about.plain))] : []), ...(about.treatments.length ? [h3("Treatments"), list(about.treatments)] : []), p(esc(about.note), SMALL)] : []),
+    ...(about ? [h2(said ? "How it is treated" : "About the disease"), ...(about.plain && !said ? [p(esc(about.plain))] : []), ...(about.treatments.length ? [...(said ? [] : [h3("Treatments")]), list(about.treatments)] : []), p(esc(about.note), SMALL)] : []),
     ...(s.gaps.length ? [h3("Not read in full, so numbers may be too low"), list(s.gaps)] : []),
     h2("What was searched"),
     pairs(s.settings),
@@ -183,13 +186,14 @@ function searchText(i: SearchEmailInput, rowsIn: Rows): string {
     if (b.clarify.length) out.push(`To settle with ${i.customer}`, ...b.clarify.map((x) => `- ${x}`), "");
     out.push(BACKGROUND_BY, "");
   }
-  if (i.summary) {
+  if (i.summary && !b) {
     out.push("SUMMARY", ...[i.summary.headline, i.summary.overview].filter(Boolean).flatMap((x) => [x, ""]));
     for (const x of i.summary.sections) out.push(x.heading, ...x.points.map((y) => `- ${y}`), "");
     out.push(BY_CLAUDE, "");
   }
   const about = overviewInShort(i.overview);
-  if (about) out.push("ABOUT THE DISEASE", ...[about.plain, ...about.treatments, about.note].filter(Boolean).flatMap((x) => [x, ""]));
+  const said = !!b?.disease.length;
+  if (about) out.push(said ? "HOW IT IS TREATED" : "ABOUT THE DISEASE", ...[said ? "" : about.plain, ...about.treatments, about.note].filter(Boolean).flatMap((x) => [x, ""]));
   if (s.gaps.length) out.push("NOT READ IN FULL, SO NUMBERS MAY BE TOO LOW", ...s.gaps.map((g) => `- ${g}`), "");
   out.push("WHAT WAS SEARCHED", ...s.settings.map((x) => `${x.label}: ${x.value}`), "", "RESULTS", ...s.figures.map((x) => `${x.label}: ${x.value}`), "");
   for (const [n, t] of s.tables.entries()) {

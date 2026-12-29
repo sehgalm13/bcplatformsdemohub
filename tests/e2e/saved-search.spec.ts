@@ -19,6 +19,7 @@ async function save(page: Page, customer: string, comment: string) {
   await page.waitForURL(/\/sites\/saved\/[a-z0-9]+\?v=1/);
   await expect(page.getByTestId("ss-settings")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("ss-working")).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.getByTestId("ss-background-working")).toHaveCount(0, { timeout: 60_000 });
 }
 
 test("a search is saved with its results and a checked summary, changed into a new version, and shared by link and email", async ({ page, browser, context }) => {
@@ -35,6 +36,18 @@ test("a search is saved with its results and a checked summary, changed into a n
   await expect(page.getByTestId("ss-table-hospitals").locator("tbody tr")).toHaveCount(4);
   // Papers that could not be counted are a dash, explained behind the column's "i".
   await expect(page.getByTestId("ss-table-hospitals")).not.toContainText("not counted");
+  // The dashboard: a figure at the top, a bar and a chip narrow the map, the charts and the list together.
+  const count = page.getByTestId("db-count");
+  await expect(page.getByTestId("db-map")).toContainText("on the map");
+  await expect(count).toContainText("All 4");
+  await page.getByTestId("db-Country").getByRole("button", { name: /France/ }).click();
+  await expect(count).not.toContainText("All 4");
+  await expect(page.getByTestId("ss-table-hospitals").locator("tbody")).not.toContainText("Germany");
+  await page.getByTestId("db-clear").click();
+  await expect(count).toContainText("All 4");
+  await page.getByTestId("ss-figures").getByRole("button", { name: /Institutions recruiting now/ }).click();
+  await expect(page.getByTestId("db-panel").getByRole("button", { name: /Recruiting now/ }).first()).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("db-clear").click();
   await page.getByTestId("ss-column-i").first().click();
   await expect(page.getByTestId("si-tip")).toContainText("It does not mean zero");
   await page.keyboard.press("Escape");
@@ -42,19 +55,16 @@ test("a search is saved with its results and a checked summary, changed into a n
   await expect(page.getByTestId("ss-table-studies").locator("tbody tr")).toHaveCount(4);
   await page.getByRole("tab", { name: /Study papers/ }).click();
   await expect(page.getByTestId("ss-table-papers").locator("tbody tr")).toHaveCount(5);
-  // Claude's summary, without the number and the hospital it made up.
-  const summary = page.getByTestId("ss-summary");
-  await expect(summary).toContainText("is the first of 4 institutions in this fictional search for Lung cancer.");
-  await expect(summary).toContainText("Written by Claude (AI)");
-  await expect(summary).not.toContainText("987654");
-  await expect(summary).not.toContainText("Invented Hospital");
+  // With a project background there is no summary beside it: nothing is said twice.
+  await expect(page.getByTestId("ss-summary")).toHaveCount(0);
   await expect(page.getByTestId("ss-comments")).toContainText("Which E2E hospitals have done this?");
   // The project background: the disease, what the customer wants in the comment's words, what the searches show; nothing invented.
   const bg = page.getByTestId("ss-background");
-  await expect(bg).toContainText("E2E Fictional Pharma asks about Lung cancer: this fictional search shows 4 institutions.");
-  await expect(page.getByTestId("pb-disease")).toContainText("is a fictional disease of the lung");
+  await expect(page.getByTestId("sv-headline")).toHaveText("E2E Fictional Pharma asks about Lung cancer: this fictional search shows 4 institutions.");
+  // What the disease is stands in the overview just above.
+  await expect(page.getByTestId("pb-disease")).toHaveCount(0);
   await expect(page.getByTestId("pb-needs")).toContainText("“Which E2E hospitals have done this?”");
-  await expect(page.getByTestId("pb-needs").locator("tbody tr")).toHaveCount(1);
+  await expect(page.getByTestId("pb-needs").getByRole("tab")).toHaveCount(1);
   await expect(page.getByTestId("pb-needs")).toContainText("Answered");
   await expect(page.getByTestId("pb-needs")).toContainText("do not show how many patients");
   await expect(page.getByTestId("pb-clarify")).toContainText("Which patients does E2E Fictional Pharma mean?");
@@ -63,10 +73,12 @@ test("a search is saved with its results and a checked summary, changed into a n
   await page.getByTestId("pb-about-i").click();
   await expect(page.getByTestId("pb-about")).toContainText("All real-world data sources");
   await page.keyboard.press("Escape");
-  expect((await bg.boundingBox())!.y).toBeLessThan((await summary.boundingBox())!.y);
+  expect((await bg.boundingBox())!.y).toBeLessThan((await page.getByTestId("ss-results").boundingBox())!.y);
+  await page.getByTestId("db-search-1").click();
+  await expect(page.getByTestId("db-panel")).toBeVisible();
   // The disease overview as it was that day: shown first, folded, and never asked for again.
   await expect(page.getByTestId("dx-plain")).toContainText("cells in the lung grow without control");
-  await expect(page.getByTestId("dx-med-count")).toContainText("2 substances");
+  await expect(page.getByTestId("dx-med-count")).toContainText("1 in the EU (EMA), 2 in the US (FDA)");
 
   // Changed and run again: a further version; the first stays.
   await page.getByTestId("ss-change").click();
@@ -79,6 +91,7 @@ test("a search is saved with its results and a checked summary, changed into a n
   await page.getByTestId("ss-submit").click();
   await page.waitForURL(/\?v=2/);
   await expect(page.getByTestId("ss-working")).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.getByTestId("ss-background-working")).toHaveCount(0, { timeout: 60_000 });
   await expect(page.getByTestId("ss-changes")).toContainText("Countries: Germany, France Germany");
   await expect(page.getByTestId("ss-versions").getByRole("link")).toHaveCount(2);
   await page.getByTestId("ss-versions").getByRole("link", { name: /Version 1/ }).click();
@@ -109,8 +122,9 @@ test("a search is saved with its results and a checked summary, changed into a n
     expect(m).toContain("E2E: Germany only.");
     expect(m).toMatch(/project background/i);
     expect(m).toContain("What E2E Fictional Pharma wants");
-    expect(m).toContain("is the first of");
-    expect(m).toContain("cells in the lung grow without control");
+    expect(m).not.toContain("is the first of");
+    expect(m).toContain("is a fictional disease of the lung");
+    expect(m).not.toContain("cells in the lung grow without control");
     expect(m).toMatch(/Approved for it \(2: .*examplinib, testumab[\s\S]*In development: Candidatib/);
     expect(m).toContain("Confidential.");
   }
@@ -139,11 +153,13 @@ test("a search is saved with its results and a checked summary, changed into a n
   await expect(g.getByTestId("ss-comments")).toContainText("E2E: Germany only.");
   await expect(g.getByTestId("ss-comments")).not.toContainText("only for us");
   await expect(g.getByTestId("pb-needs")).toContainText("“E2E: Germany only.”");
-  await expect(g.getByTestId("ss-summary")).toContainText("in this fictional search");
+  await expect(g.getByTestId("sv-headline")).toContainText("this fictional search shows");
   await expect(g.getByTestId("ss-table-hospitals")).toBeVisible();
-  await g.getByTestId("dx-toggle").click();
-  await expect(g.getByTestId("dx-treatment")).toContainText("examplinib or testumab");
+  await g.getByTestId("dx-tile-pipeline").click();
   await expect(g.getByTestId("dx-pipeline")).toContainText("Candidatib");
+  await g.getByTestId("dx-toggle").click();
+  await g.getByTestId("dx-tile-approved").click();
+  await expect(g.getByTestId("dx-treatment")).toContainText("examplinib or testumab");
   await expect(g.getByTestId("dx-table").getByRole("row")).toHaveCount(3);
   expect(asked, "a page behind a link asks the hub for nothing").toEqual([]);
   await expect(g.locator("form, [data-testid=ss-change], [data-testid=ss-share]")).toHaveCount(0);
@@ -182,7 +198,7 @@ test("a real-world data search is saved too, and only its people see it", async 
   await save(page, "E2E Data Customer", "");
   await expect(page.getByTestId("ss-settings")).toContainText("All real-world data sources");
   await expect(page.getByTestId("ss-table-institutions")).toBeVisible();
-  await expect(page.getByTestId("ss-summary")).toContainText("fictional search");
+  await expect(page.getByTestId("sv-headline")).toContainText("fictional search");
   const at = page.url();
   await page.goto("/sites/saved");
   await expect(page.getByTestId("ss-row").filter({ hasText: "E2E Data Customer" })).toHaveCount(1);
