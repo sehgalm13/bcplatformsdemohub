@@ -32,6 +32,9 @@ describe("disease overview: statements", () => {
     const c = (t: string, q: string, m: string[] = []) => typeof checkStatement(say(t, q, m), src, ["examplitis"]);
     assert.equal(c("A 2024 review names ACE inhibitors.", "Angiotensin-converting enzyme inhibitors help", ["ACE inhibitors"]), "object");
     assert.equal(c("Interleukin-15 plays a part.", "IL-15 plays a part in it"), "object");
+    const titled = new Map([["1", { text: "The diagnosis rests on an A1C of 9 or more in this fictional disease.", year: "2027", title: "Examplitis, 2026: a consensus", folded: foldWithMap("The diagnosis rests on an A1C of 9 or more in this fictional disease.") }]]);
+    assert.equal(typeof checkStatement(say("The 2026 consensus asks for an HbA1c of 9 or more.", "The diagnosis rests on an A1C of 9 or more"), titled, ["examplitis"]), "object");
+    assert.equal(typeof checkStatement(say("The 2026 consensus asks for an HbB2d of 9 or more.", "The diagnosis rests on an A1C of 9 or more"), titled, ["examplitis"]), "string");
     assert.equal(c("A 2023 review names them.", "Angiotensin-converting enzyme inhibitors help"), "string");
     assert.equal(c("Interleukin-17 plays a part.", "IL-15 plays a part in it"), "string");
   });
