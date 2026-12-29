@@ -1,4 +1,206 @@
 {
+ "diseaseOverview": {
+  "lung cancer": {
+   "overview": {
+    "plain": [
+     {
+      "text": "In this fictional disease, cells in the lung grow without control.",
+      "refs": [
+       {
+        "id": "99000101",
+        "quote": "is a disease in which cells of the lung grow without control"
+       }
+      ],
+      "medicines": []
+     },
+     {
+      "text": "Many people first notice a cough that stays.",
+      "refs": [
+       {
+        "id": "99000101",
+        "quote": "Most people notice a cough that does not go away"
+       }
+      ],
+      "medicines": []
+     },
+     {
+      "text": "An invented sentence nobody wrote.",
+      "refs": [
+       {
+        "id": "99000101",
+        "quote": "this passage is not in any of the papers"
+       }
+      ],
+      "medicines": []
+     },
+     {
+      "text": "Doubtful: everyone loses weight.",
+      "refs": [
+       {
+        "id": "99000101",
+        "quote": "and some lose weight. The diagnosis is made"
+       }
+      ],
+      "medicines": []
+     }
+    ],
+    "clinical": [
+     {
+      "heading": "How common it is",
+      "points": [
+       {
+        "text": "In Exampleland, 40 of 100 000 adults are diagnosed a year.",
+        "refs": [
+         {
+          "id": "99000101",
+          "quote": "It is found in 40 of 100 000 adults a year in Exampleland"
+         }
+        ],
+        "medicines": []
+       },
+       {
+        "text": "A wrong number: 41 of 100 000 adults.",
+        "refs": [
+         {
+          "id": "99000101",
+          "quote": "It is found in 40 of 100 000 adults a year in Exampleland"
+         }
+        ],
+        "medicines": []
+       }
+      ]
+     },
+     {
+      "heading": "Diagnosis",
+      "points": [
+       {
+        "text": "Tissue taken from the lung is examined.",
+        "refs": [
+         {
+          "id": "99000101",
+          "quote": "The diagnosis is made by examining tissue taken from the lung"
+         }
+        ],
+        "medicines": []
+       }
+      ]
+     }
+    ],
+    "treatment": [
+     {
+      "heading": "First treatments",
+      "points": [
+       {
+        "text": "Surgery comes first when the tumour has not spread.",
+        "refs": [
+         {
+          "id": "99000102",
+          "quote": "Surgery is offered first when the tumour has not spread"
+         }
+        ],
+        "medicines": []
+       },
+       {
+        "text": "Spread disease is first treated with examplinib or testumab, chosen by the EXM-1 result.",
+        "refs": [
+         {
+          "id": "99000102",
+          "quote": "are first given examplinib or testumab, chosen by the EXM-1 result"
+         }
+        ],
+        "medicines": [
+         "examplinib",
+         "testumab"
+        ]
+       },
+       {
+        "text": "Notinpaper is a first choice.",
+        "refs": [
+         {
+          "id": "99000102",
+          "quote": "are first given examplinib or testumab, chosen by the EXM-1 result"
+         }
+        ],
+        "medicines": [
+         "Notinpaper"
+        ]
+       },
+       {
+        "text": "Examplinib is approved for spread disease.",
+        "refs": [
+         {
+          "id": "99000102",
+          "quote": "are first given examplinib or testumab, chosen by the EXM-1 result"
+         }
+        ],
+        "medicines": [
+         "examplinib"
+        ]
+       }
+      ]
+     },
+     {
+      "heading": "Later treatments",
+      "points": [
+       {
+        "text": "Fictiplatin may be used when the disease comes back.",
+        "refs": [
+         {
+          "id": "99000102",
+          "quote": "When the disease comes back, fictiplatin may be used"
+         }
+        ],
+        "medicines": [
+         "fictiplatin"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "doubtful": [
+    2
+   ],
+   "verdicts": [
+     {
+      "brand": "EXEMPLAR",
+      "use": "treats",
+      "quote": "indicated for lung cancer that is EXM-1 positive",
+      "kind": "fictional kinase inhibitor"
+     },
+    {
+     "brand": "Exemplar",
+     "use": "treats",
+     "quote": "indicated for the treatment of adults with advanced lung cancer whose tumour is EXM-1 positive",
+     "kind": ""
+    },
+    {
+     "brand": "Testuva",
+     "use": "treats",
+     "quote": "indicated for adults with metastatic lung cancer",
+     "kind": ""
+    },
+    {
+     "brand": "Nausafix",
+     "use": "related",
+     "quote": "indicated to prevent vomiting in people treated for lung cancer",
+     "kind": ""
+    },
+    {
+     "brand": "Notthis",
+     "use": "no",
+     "quote": "",
+     "kind": ""
+    },
+    {
+     "brand": "Misquote",
+     "use": "treats",
+     "quote": "indicated to cure lung cancer in everybody",
+     "kind": ""
+    }
+   ]
+  }
+ },
   "protocol": "Study title: Real-world outcomes of first-line treatment in EGFR-mutated advanced non-small cell lung cancer (fictional protocol for tests)\nDesign: a retrospective cohort study comparing two first-line treatment groups.\nInclusion criteria:\n1. Adults aged 18 years or older at diagnosis of non-small cell lung cancer, stage IIIB or IV.\n2. EGFR mutation detected in tumour tissue or plasma.\n3. At least 6 months of follow-up after the index date, unless the patient died earlier.\nExclusion criteria:\n1. Any other primary malignancy within 5 years before the index date.\n2. Participation in an interventional clinical trial during first-line treatment.\nIndex date: the start of first-line systemic treatment.\nArms: patients starting a third-generation EGFR inhibitor, and patients starting a first- or second-generation EGFR inhibitor.\nOutcome: overall survival, from the index date to death from any cause.\nCovariates: age, sex, stage at diagnosis, ECOG performance status and brain metastases at baseline.\nStudy period: patients diagnosed between 2016 and 2023 in Germany, France and Finland.",
   "sections": {
     "text": "Study title: Real-world outcomes of first-line treatment in EGFR-mutated advanced non-small cell lung cancer (fictional protocol for tests)\nDesign: a retrospective cohort study comparing two first-line treatment groups.\nInclusion criteria:\n1. Adults aged 18 years or older at diagnosis of non-small cell lung cancer, stage IIIB or IV.\n2. EGFR mutation detected in tumour tissue or plasma.\n3. At least 6 months of follow-up after the index date, unless the patient died earlier.\nExclusion criteria:\n1. Any other primary malignancy within 5 years before the index date.\n2. Participation in an interventional clinical trial during first-line treatment.\nIndex date: the start of first-line systemic treatment.\nArms: patients starting a third-generation EGFR inhibitor, and patients starting a first- or second-generation EGFR inhibitor.\nOutcome: overall survival, from the index date to death from any cause.\nCovariates: age, sex, stage at diagnosis, ECOG performance status and brain metastases at baseline.\nStudy period: patients diagnosed between 2016 and 2023 in Germany, France and Finland.",

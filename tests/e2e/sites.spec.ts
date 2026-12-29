@@ -1767,3 +1767,53 @@ test("A running search shows its steps live: registries, papers and the data sou
   // Only for signed-in presenters.
   expect((await page.request.get("/sites/progress?condition=fibromyalgia", { headers: { cookie: "" } })).status()).toBe(401);
 });
+
+test("Site Intelligence: the disease overview opens both searches", async ({ page }) => {
+  await signIn(page);
+  for (const [address, results] of [
+    ["/sites?condition=lung+cancer&countries=Germany&countries=Spain", "si-summary"],
+    ["/sites?mode=rwd&cat=all&go=1&condition=lung+cancer&countries=Germany", "ov-summary"],
+  ]) {
+    await page.goto(address);
+    const dx = page.getByTestId("dx");
+    await expect(dx).toHaveAttribute("data-ready", "true");
+    // First on the page: over the numbers of the search.
+    const numbers = results === "si-summary" ? page.getByTestId("si-sites") : page.getByTestId("ov-total");
+    await expect(numbers).toBeVisible();
+    expect((await dx.boundingBox())!.y).toBeLessThan((await numbers.boundingBox())!.y);
+    await expect(page.getByTestId("dx-plain")).toContainText("cells in the lung grow without control");
+    await expect(page.getByTestId("dx-clinical")).toContainText("40 of 100 000 adults");
+    await expect(page.getByTestId("dx-treatment")).toContainText("Spread disease is first treated with examplinib or testumab");
+    // Left out: an invented passage, a wrong number, a medicine the paper does not name, "approved" from a paper, what the second reading doubts.
+    for (const t of ["invented sentence", "41 of 100 000", "Notinpaper", "is approved for spread disease", "Doubtful"]) await expect(dx).not.toContainText(t);
+    await expect(page.getByTestId("dx-plain").locator("sup a").first()).toHaveAttribute("href", "https://pubmed.ncbi.nlm.nih.gov/99000101/");
+    await expect(page.getByTestId("dx-plain").locator("sup a").first()).toHaveAttribute("title", /grow without control.*J Fict Med, 2025/);
+    await expect(page.getByTestId("dx-med-count")).toHaveText("2 substances: 1 in the EU (EMA), 2 in the US (FDA)");
+    // Folded at first; it stays open while the view changes.
+    if ((await dx.getAttribute("data-open")) === "false") await page.getByTestId("dx-toggle").click();
+    const table = page.getByTestId("dx-table");
+    await expect(table.getByRole("row")).toHaveCount(3);
+    await expect(table).toContainText("examplinib");
+    await expect(table).toContainText("“indicated for the treatment of adults with advanced lung cancer whose tumour is EXM-1 positive”");
+    await expect(table).toContainText("and 1 other product");
+    await expect(table).not.toContainText("misquotine");
+    await expect(page.getByTestId("dx-related")).toContainText("(2)");
+    await expect(dx).not.toContainText("notthisol");
+    await page.getByTestId("dx-about-i").click();
+    await expect(page.getByTestId("dx-about")).toContainText("not medical advice");
+    await expect(page.getByTestId("dx-sources").getByRole("listitem")).toHaveCount(2);
+    await page.keyboard.press("Escape");
+  }
+  await page.getByTestId("dx-toggle").click();
+  // A disease without an overview says so and nothing else; a search without a disease has no panel.
+  await page.goto("/sites?mode=rwd&cat=all&go=1&condition=fibromyalgia&countries=Germany");
+  await expect(page.getByTestId("dx-text-state")).toContainText("no overview is written");
+  await page.goto("/sites?mode=rwd&cat=all&go=1&countries=Germany");
+  await expect(page.getByTestId("ov-summary")).toBeVisible();
+  await expect(page.getByTestId("dx")).toHaveCount(0);
+  expect((await page.request.get("/sites/overview?condition=" + encodeURIComponent('"a" AND b'))).status()).toBe(400);
+});
+
+test("Site Intelligence: the disease overview needs an account", async ({ request }) => {
+  expect((await request.get("/sites/overview?condition=lung+cancer")).status()).toBe(401);
+});

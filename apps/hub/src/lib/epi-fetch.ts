@@ -34,7 +34,7 @@ const cache = shared("epi-fetch.cache", () => new Map<string, { at: number; data
 /** Europe PMC answers its long questions slowly (up to 36 s for a hundred records, December 2026). */
 const TIMEOUT_EPMC_MS = 70_000;
 /** PubMed and PubMed Central (the published studies mode) share the cache and the failure rules; each fails apart, so the abstracts stay when the full articles cannot be read. */
-export type Asked = EpiSource | "pubmed" | "pmc" | "epmc";
+export type Asked = EpiSource | "pubmed" | "pmc" | "epmc" | "fda";
 const failed = shared("epi-fetch.failed", () => new Map<Asked, { at: number; message: string; wait: number }>());
 /** After a server error a source is asked again sooner than after a timeout (which would slow every page). */
 const RETRY_SERVER_ERROR_MS = 5 * 60 * 1000;

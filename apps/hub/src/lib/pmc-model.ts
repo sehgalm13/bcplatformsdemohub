@@ -48,20 +48,38 @@ const isResults = (sec: string): boolean => {
   return /^<sec[^>]*sec-type="[^"]*\bresults/i.test(sec) || /^(?:\d[\d.]*\s*)?(?:results?|findings)\b(?! in context)/i.test(title);
 };
 
+/** An article's body without tables, figures, formulas and citation marks: what is left are its headings and sentences. */
+function sentencesOnly(raw: string): string {
+  return (/<body[^>]*>([\s\S]*?)<\/body>/.exec(raw)?.[1] ?? "")
+    .replace(/<(table-wrap|fig|fig-group|disp-formula|inline-formula|supplementary-material|fn|boxed-text)(?=[\s>])[^>]*>[\s\S]*?<\/\1>/g, " ")
+    .replace(/<sup>(?:\s|,|–|-|<xref[^>]*ref-type="bibr"[\s\S]*?<\/xref>)*<\/sup>/g, "")
+    .replace(/\s?[[(](?:\s|,|;|–|-|<xref[^>]*ref-type="bibr"[^>]*>[\s\S]*?<\/xref>)+[\])]/g, "")
+    .replace(/\s*<xref[^>]*ref-type="bibr"[^>]*>[\s\S]*?<\/xref>/g, "");
+}
+
 /** PubMed Central's XML answer, only the fields above. */
 export function parsePmcXml(xml: string): PmcArticle[] {
   return xml.split(/<article(?=[\s>])/).slice(1).flatMap((raw) => {
     const front = /<front>[\s\S]*?<\/front>/.exec(raw)?.[0] ?? "";
     const pmcid = /<article-id pub-id-type="pmc(?:aid|id)?">(?:PMC)?(\d+)</.exec(front)?.[1];
     if (!pmcid) return [];
-    const body = (/<body[^>]*>([\s\S]*?)<\/body>/.exec(raw)?.[1] ?? "")
-      // Tables, figures, formulas and citation marks are not sentences.
-      .replace(/<(table-wrap|fig|fig-group|disp-formula|inline-formula|supplementary-material|fn|boxed-text)(?=[\s>])[^>]*>[\s\S]*?<\/\1>/g, " ")
-      .replace(/<sup>(?:\s|,|–|-|<xref[^>]*ref-type="bibr"[\s\S]*?<\/xref>)*<\/sup>/g, "")
-      .replace(/\s?[[(](?:\s|,|;|–|-|<xref[^>]*ref-type="bibr"[^>]*>[\s\S]*?<\/xref>)+[\])]/g, "")
-      .replace(/\s*<xref[^>]*ref-type="bibr"[^>]*>[\s\S]*?<\/xref>/g, "");
+    const body = sentencesOnly(raw);
     const results = sections(body).filter(isResults).flatMap((s) => [...s.matchAll(/<p(?=[\s>])[^>]*>([\s\S]*?)<\/p>/g)].map((m) => plain(m[1])).filter(Boolean));
     return [{ pmcid, licence: licenceOf(/<permissions>[\s\S]*?<\/permissions>/.exec(front)?.[0] ?? ""), results }];
+  });
+}
+
+/** A full article as text, for the disease overview: the first paragraphs of every section, so no section is lost to the limit. "" without a licence that allows reuse. */
+export function pmcText(xml: string, max: number): { pmcid: string; licence: string; text: string }[] {
+  return xml.split(/<article(?=[\s>])/).slice(1).flatMap((raw) => {
+    const front = /<front>[\s\S]*?<\/front>/.exec(raw)?.[0] ?? "";
+    const pmcid = /<article-id pub-id-type="pmc(?:aid|id)?">(?:PMC)?(\d+)</.exec(front)?.[1];
+    if (!pmcid) return [];
+    const licence = licenceOf(/<permissions>[\s\S]*?<\/permissions>/.exec(front)?.[0] ?? "");
+    const parts = sections(sentencesOnly(raw)).map((sec) => [...sec.matchAll(/<(p|title)(?=[\s>])[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => plain(m[2])).filter(Boolean)).filter((l) => l.length > 1);
+    const each = Math.floor(max / Math.max(1, parts.length));
+    const text = parts.map((l) => l.reduce((t, p) => (t.length + p.length > each && t ? t : `${t}${t ? "\n" : ""}${p}`), "")).join("\n\n");
+    return [{ pmcid, licence, text: reusable(licence) ? text.slice(0, max * 2) : "" }];
   });
 }
 

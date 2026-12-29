@@ -408,6 +408,24 @@ model RegistrySnapshot {
   data      Bytes
 }
 
+/// Site Intelligence: the overview of a disease shown over a search (`disease-overview.ts`): Claude's text from PubMed papers,
+/// and the medicines on EMA's and FDA's lists. One row per disease, whichever of its names was typed; shared by everyone.
+model DiseaseOverview {
+  /// The disease's first name, folded
+  key         String    @id
+  /// OverviewText, null until written
+  text        Json?
+  textAt      DateTime?
+  textVersion String    @default("")
+  model       String    @default("")
+  /// MedicineList, null until read
+  medicines   Json?
+  medicinesAt DateTime?
+  medVersion  String    @default("")
+
+  @@index([textAt])
+}
+
 /// Site Intelligence: how many participants a paper studied, as Claude read it from the public title and
 /// abstract (never kept). Read once per paper and version of the instructions; no counts: the paper gives none.
 model PaperReading {

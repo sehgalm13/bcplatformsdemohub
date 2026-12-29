@@ -61,6 +61,7 @@ import { ViewTabs } from "@/components/sites/ViewTabs";
 import { CountryField } from "@/components/sites/CountryField";
 import { isTicked } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
+import { DiseaseOverview } from "@/components/sites/DiseaseOverview";
 import { Info, InfoTip } from "@/components/sites/Info";
 import { TickAll } from "@/components/sites/TickAll";
 import { KeptTicks } from "@/components/sites/KeptTicks";
@@ -1041,6 +1042,7 @@ async function Results({
       <ViewTransition name="sx-card" share="sx-card" default="none">
       <section className="sx-panel sx-head" data-testid="si-summary" aria-label="The search and its results">
         {search}
+        <DiseaseOverview condition={q.condition} />
         <p>
           <strong>
             <span data-testid="si-sites">{nf(r.sites.length)}</span> {r.sites.length === 1 ? "named institution" : "named institutions"}

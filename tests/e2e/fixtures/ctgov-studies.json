@@ -1,4 +1,124 @@
 {
+ "overview": {
+  "lung cancer": {
+   "papers": [
+    {
+     "id": "99000101",
+     "title": "Lung cancer: a fictional review",
+     "journal": "J Fict Med",
+     "year": "2025",
+     "kind": "review",
+     "pmcid": "",
+     "text": "Example lung cancer (fictional) is a disease in which cells of the lung grow without control. It is found in 40 of 100 000 adults a year in Exampleland. Most people notice a cough that does not go away, and some lose weight. The diagnosis is made by examining tissue taken from the lung. Smoking is the main risk factor in this fictional region."
+    },
+    {
+     "id": "99000102",
+     "title": "Fictional guideline for lung cancer",
+     "journal": "Example Guidel",
+     "year": "2026",
+     "kind": "guideline",
+     "pmcid": "9990102",
+     "full": "CC BY",
+     "text": "GUIDELINE: Fictional recommendations for lung cancer. Surgery is offered first when the tumour has not spread. People with a tumour that has spread are first given examplinib or testumab, chosen by the EXM-1 result. When the disease comes back, fictiplatin may be used. Breathing exercises can help with shortness of breath."
+    },
+    {
+     "id": "99000103",
+     "title": "Lung cancer: a fictional paper nobody quotes",
+     "journal": "J Fict Med",
+     "year": "2024",
+     "kind": "review",
+     "pmcid": "",
+     "text": "Nothing of this fictional text is used."
+    }
+   ],
+   "products": [
+    {
+     "agency": "eu",
+     "brand": "Exemplar",
+     "substance": "examplinib",
+     "indication": "Exemplar is indicated for the treatment of adults with advanced lung cancer whose tumour is EXM-1 positive.",
+     "url": "https://www.ema.europa.eu/en/medicines/human/EPAR/fictional-exemplar",
+     "marks": [
+      "conditional"
+     ],
+     "group": "Fictional kinase inhibitors",
+     "since": "2024-01-01"
+    },
+    {
+     "agency": "eu",
+     "brand": "Examplinib Test",
+     "substance": "examplinib",
+     "indication": "Examplinib Test is indicated for lung cancer.",
+     "url": "",
+     "marks": [
+      "generic"
+     ],
+     "group": "",
+     "since": "2026-01-01"
+    },
+    {
+     "agency": "us",
+     "brand": "EXEMPLAR",
+     "substance": "EXAMPLINIB MESYLATE",
+     "indication": "EXEMPLAR is a fictional kinase inhibitor indicated for lung cancer that is EXM-1 positive.",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=00000000-0000-0000-0000-000000000000",
+     "marks": [],
+     "group": "",
+     "since": "0999001"
+    },
+    {
+     "agency": "us",
+     "brand": "Testuva",
+     "substance": "TESTUMAB-ABCD",
+     "indication": "Testuva is indicated for adults with metastatic lung cancer.",
+     "url": "",
+     "marks": [],
+     "group": "",
+     "since": "0999002"
+    },
+    {
+     "agency": "us",
+     "brand": "Nausafix",
+     "substance": "nausafixone",
+     "indication": "Nausafix is indicated to prevent vomiting in people treated for lung cancer.",
+     "url": "",
+     "marks": [],
+     "group": "",
+     "since": "0999003"
+    },
+    {
+     "agency": "us",
+     "brand": "Notthis",
+     "substance": "notthisol",
+     "indication": "Notthis is indicated for a fictional rash. It has not been studied in lung cancer.",
+     "url": "",
+     "marks": [],
+     "group": "",
+     "since": "0999004"
+    },
+    {
+     "agency": "us",
+     "brand": "Misquote",
+     "substance": "misquotine",
+     "indication": "Misquote is indicated for pain in lung cancer.",
+     "url": "",
+     "marks": [],
+     "group": "",
+     "since": "0999005"
+    },
+    {
+     "agency": "us",
+     "brand": "Elsewhere",
+     "substance": "elsewherine",
+     "indication": "Elsewhere is indicated for a fictional skin disease.",
+     "url": "",
+     "marks": [],
+     "group": "",
+     "since": "0999006"
+    }
+   ]
+  }
+ },
  "slowFor": {"fibromyalgia": 3000},
  "_note": "Crafted test fixture: fictional study and trial records shaped like ClinicalTrials.gov API v2, CTIS public search and ISRCTN API responses DRKS export records and HMA-EMA catalogue records, and fictional ROR, OpenAlex and Wikidata answers. Not real data.",
  "ctisPublished": ["2024-500091-10-00"],

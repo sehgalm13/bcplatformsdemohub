@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { CountryField } from "@/components/sites/CountryField";
 import { DataAtlas, RecordCount, SourceCount } from "@/components/sites/DataAtlas";
+import { DiseaseOverview } from "@/components/sites/DiseaseOverview";
 import { Info, InfoTip } from "@/components/sites/Info";
 import { KeptTicks } from "@/components/sites/KeptTicks";
 import { NamesLooked } from "@/components/sites/NamesLooked";
@@ -130,6 +131,7 @@ export async function OverviewMode({ sp, conditions }: { sp: Params; conditions:
           {error}
         </p>
       )}
+      {q && searched && !error && <DiseaseOverview condition={q.condition} />}
       {q && searched && !error && <Results q={q} sp={sp} />}
     </>
   );
