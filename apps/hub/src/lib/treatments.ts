@@ -2,10 +2,11 @@ import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import type { MedicineList, SourceText } from "./disease-overview-model";
+import { productsOf } from "./approved-medicines";
 import { isShortForm } from "./disease-names";
 import { getJson } from "./epi-fetch";
 import { MODEL } from "./protocol-ai";
-import { afterCareReading, BLOCKED_SITES, careEntries, careTrial, checkCare, PRACTICE_KINDS, TRIAL_FIELDS, trialsToRead, trialText, type Care, type CareTrial, type Found, type Page, type RawCare } from "./treatments-model";
+import { afterCareReading, BLOCKED_SITES, careEntries, careTrial, checkCare, PRACTICE_KINDS, TRIAL_FIELDS, trialsToRead, trialText, withElsewhere, type Care, type CareTrial, type Found, type Page, type RawCare } from "./treatments-model";
 
 /**
  * The treatments of a disease beyond the approved medicines (see `treatments-model.ts`): Claude reads papers and the trials
@@ -65,7 +66,7 @@ async function research(client: Anthropic, prompt: string, names: string[], pape
   const now = new Date().toISOString();
   let searches = 0;
   let asked = false;
-  let used = { in: 0, cached: 0, out: 0 };
+  let used = { in: 0, written: 0, cached: 0, out: 0 };
   for (let turn = 0; turn < TURNS; turn++) {
     const stream = client.beta.messages.stream({
       model: MODEL,
@@ -92,11 +93,11 @@ async function research(client: Anthropic, prompt: string, names: string[], pape
       if (searches || pages.size) say(`Claude is searching the web for treatments (${searches} ${searches === 1 ? "search" : "searches"}, ${pages.size} ${pages.size === 1 ? "page" : "pages"} read)`);
     });
     const msg = await stream.finalMessage();
-    used = { in: used.in + msg.usage.input_tokens, cached: used.cached + (msg.usage.cache_read_input_tokens ?? 0), out: used.out + msg.usage.output_tokens };
+    used = { in: used.in + msg.usage.input_tokens, written: used.written + (msg.usage.cache_creation_input_tokens ?? 0), cached: used.cached + (msg.usage.cache_read_input_tokens ?? 0), out: used.out + msg.usage.output_tokens };
     if (msg.stop_reason === "refusal" || msg.stop_reason === "max_tokens") throw new Error(`Claude's answer could not be used (${msg.stop_reason})`);
     const call = msg.content.find((b) => b.type === "tool_use" && b.name === "report");
     if (call?.type === "tool_use") {
-      console.log(`[overview] ${names[0]}, treatments: ${used.in} tokens in, ${used.cached} from the cache, ${used.out} out, ${searches} searches, ${pages.size} pages: ${[...pages.keys()].join(" ")}`);
+      console.log(`[overview] ${names[0]}, treatments: ${used.in} tokens in, ${used.written} new in the cache, ${used.cached} from it, ${used.out} out, ${searches} searches, ${pages.size} pages: ${[...pages.keys()].join(" ")}`);
       return { raw: Report.parse(call.input), pages: [...pages.values()], searches };
     }
     messages.push({ role: "assistant", content: msg.content as Anthropic.Beta.BetaContentBlockParam[] });
@@ -128,5 +129,5 @@ export async function findTreatments(o: { client: Anthropic; ask: Asker; prompts
     care = afterCareReading(checked, found, answer.rows, names);
   }
   console.log(`[overview] ${names[0]}: ${care.practice.length} treatments in practice, ${care.pipeline.length} in development, ${care.sources.length} sources, ${care.dropped} left out`);
-  return care;
+  return withElsewhere(care, await productsOf(care.pipeline.map((p) => p.name)));
 }

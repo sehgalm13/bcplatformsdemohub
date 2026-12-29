@@ -131,6 +131,8 @@ const CODED = /(?<![\p{L}\d])(?=[\p{L}\d-]*\p{L})(?=[\p{L}\d-]*\d)\p{L}[\p{L}\d]
 const APPROVAL = /\b(?:un)?(?:approv\w*|licen[cs]ed|authori[sz]ed)\b|\b(?:FDA|EMA)\b/i;
 export const MAX_QUOTE = 320;
 
+const APPROVED = /\b(?:un)?(?:approv\w*|licen[cs]ed|authori[sz]ed)\b/i;
+const AGENCY = /\bFDA\b|\bEMA\b|\bFood and Drug\b|\bEuropean Medicines Agency\b/i;
 /** What a statement is checked against, by the source's id. */
 export type Checkable = Map<string, { text: string; year?: string; title?: string; folded: ReturnType<typeof foldWithMap> }>;
 /** Words of a passage that say something about approval; only then may a statement say it. */
@@ -147,10 +149,10 @@ export function checkStatement(s: RawStatement, sources: Checkable, names: strin
   });
   if (!refs.length) return "no passage of a paper holds it";
   const said = refs.map((r) => r.quote).join(" ; ");
-  if (APPROVAL.test(text) && !(approval && SAYS_APPROVAL.test(said))) return "says what is approved";
+  if (APPROVAL.test(text) && !(approval && (SAYS_APPROVAL.test(said) || (!APPROVED.test(text) && AGENCY.test(said))))) return "says what is approved";
   const whole = foldText(refs.map((r) => `${sources.get(r.id)!.title ?? ""} ; ${sources.get(r.id)!.text}`).join(" ; "));
   const tight = whole.replace(/ /g, "");
-  const coded = text.match(CODED) ?? [];
+  const coded = (text.match(CODED) ?? []).map((c) => c.replace(/-(?:positive|negative|mutated|mutant|altered|driven|related|targeted|low|high)$/i, ""));
   // "IL15" stands for the paper's "IL-15", "HbA1c" for its "A1C", "interleukin-15" for its "IL-15".
   const known = (c: string) => {
     const x = foldText(c).replace(/ /g, "");
@@ -159,7 +161,7 @@ export function checkStatement(s: RawStatement, sources: Checkable, names: strin
   };
   if (!coded.every(known)) return "names something its papers do not";
   // The year of a paper, or in its title, may be said of it ("a 2024 review").
-  const have = new Set([...digits(said), ...digits(names.join(" ; ")), ...refs.flatMap((r) => [sources.get(r.id)!.year ?? "", ...digits(sources.get(r.id)!.title ?? "")])]);
+  const have = new Set([...digits(said), ...digits(names.join(" ; ")), ...refs.flatMap((r) => [...digits(sources.get(r.id)!.year ?? ""), ...digits(sources.get(r.id)!.title ?? "")])]);
   if (digits(text.replace(CODED, " ")).some((n) => !have.has(n))) return "a number is not in the passage";
   // Names of substances only: a class can stand in the paper in its long or short form ("ACE inhibitors"), which the second reading judges.
   const substance = (m: string) => (/^[\p{L}-]{5,}$/u.test(m.trim()) ? foldText(m).replace(/s$/, "") : "");

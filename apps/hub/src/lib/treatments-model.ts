@@ -1,5 +1,5 @@
 import { naming } from "./disease-names";
-import { checkStatement, substanceKey, type Checkable, type MedicineList, type RawStatement, type SourceText, type Statement } from "./disease-overview-model";
+import { checkStatement, substanceKey, type Checkable, type Agency, type MedicineList, type Product, type RawStatement, type SourceText, type Statement } from "./disease-overview-model";
 import { foldWithMap } from "./protocol-check";
 import { foldText, plain } from "./pubmed-model";
 
@@ -12,13 +12,13 @@ import { foldText, plain } from "./pubmed-model";
  */
 
 /** Raise it with every change to the rules below: stored treatments are then looked for again. */
-export const CARE_RULES = 1;
+export const CARE_RULES = 2;
 
 // ---------- where a fact comes from ----------
 
 export type CareSource =
   | { id: string; from: "paper"; title: string; journal: string; year: string }
-  | { id: string; from: "page"; title: string; site: string; read: string }
+  | { id: string; from: "page"; title: string; site: string; read: string; dated?: string }
   | { id: string; from: "trial"; title: string };
 export const careUrl = (s: CareSource) => (s.from === "paper" ? `https://pubmed.ncbi.nlm.nih.gov/${s.id}/` : s.from === "trial" ? `https://clinicaltrials.gov/study/${s.id}` : s.id);
 export const careLabel = (s: CareSource) => (s.from === "paper" ? `${s.journal}, ${s.year}` : s.from === "trial" ? s.id : s.site);
@@ -40,6 +40,10 @@ export const bareText = (t: string) =>
     .replace(/[ \t]*\|[ \t]*/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+const MONTH = "(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)";
+const DATED = new RegExp(`\\b${MONTH}\\.? \\d{1,2}(?:st|nd|rd|th)?,? 20\\d\\d\\b|\\b\\d{1,2} ${MONTH}\\.?,? 20\\d\\d\\b|\\b20\\d\\d-\\d\\d-\\d\\d\\b`);
+/** The date a page bears at its top, in its own words; "" when it bears none. */
+export const pageDate = (text: string): string => DATED.exec(text.slice(0, 1500))?.[0] ?? "";
 /** Sites never searched or opened: Medscape's terms forbid it (WebMD is its owner); the others only repeat what others say. */
 export const BLOCKED_SITES = ["medscape.com", "webmd.com", "drugs.com", "wikipedia.org", "reddit.com", "facebook.com", "x.com", "youtube.com", "quora.com"];
 const siteOf = (url: string) => {
@@ -140,8 +144,11 @@ export interface PipelineRow {
   /** The latest phase of its trials for this disease, from the registry; "" when none is cited. */
   stage: string;
   stopped: boolean;
-  trials: Pick<CareTrial, "id" | "phase" | "status" | "ends">[];
+  /** `stopped`: why, in the sponsor's words. */
+  trials: Pick<CareTrial, "id" | "phase" | "status" | "ends" | "stopped">[];
   facts: Statement[];
+  /** What EMA or the FDA has approved it for already, in the official words. */
+  elsewhere?: { agency: Agency; brand: string; url: string; quote: string }[];
 }
 export interface Care {
   /** What a source says about the approval situation, beside the agencies' lists. */
@@ -172,7 +179,9 @@ function checkable(f: Found): { texts: Checkable; sources: Map<string, CareSourc
   for (const p of f.pages) {
     const site = siteOf(p.url);
     const text = bareText(p.text);
-    if (site && !blocked(site) && text.length > 100) add({ id: p.url, from: "page", title: plain(p.title) || site, site, read: p.read }, text);
+    const dated = pageDate(text);
+    // The day a page was published may be said with what it reports, like the year of a paper.
+    if (site && !blocked(site) && text.length > 100) add({ id: p.url, from: "page", title: plain(p.title) || site, site, read: p.read, ...(dated ? { dated } : {}) }, text, dated);
   }
   return { texts, sources };
 }
@@ -197,6 +206,13 @@ export function listed(name: string, m: MedicineList | null): string | null {
   return all.find((x) => keys.length > 0 && x.name === keys.join(" + "))?.name ?? all.find((x) => [...(x.eu?.brands ?? []), ...(x.us?.brands ?? [])].some((b) => foldText(b.name) === brand))?.name ?? null;
 }
 
+const STOPS = /\bstop(?:s|ped|ping)?\b|discontinu|terminat|\bhalt(?:s|ed|ing)?\b|axe[sd]?\b|withdr|abandon|cease|suspend|end(?:ed|ing)? (?:the |its )?(?:development|program)|not (?:continue|proceed|pursue)|remov|fail|miss(?:ed|es)?\b|did not meet|deprioriti/i;
+/** "ivonescimab (AK112)": the name and its other names. */
+const namesOf = (name: string) => {
+  const main = tidy(name.replace(/\([^)]*\)/g, " "), 90);
+  const also = [...name.matchAll(/\(([^)]*)\)/g)].flatMap((m) => m[1].split(/[,;/]| or /)).map((x) => x.replace(/\b(?:formerly|also|known as|previously)\b/gi, " ").trim()).filter((x) => x.length >= 4);
+  return { main, all: [main, ...also].filter(Boolean) };
+};
 export const PRACTICE_MAX = 10;
 export const PIPELINE_MAX = 10;
 
@@ -236,7 +252,7 @@ export function checkCare(raw: RawCare, found: Found, meds: MedicineList | null,
   const trials = new Map(found.trials.map((t) => [t.id, t]));
   const seen = new Set<string>();
   const pipeline = raw.pipeline.flatMap((p): PipelineRow[] => {
-    const name = tidy(p.name, 90);
+    const { main: name, all } = namesOf(p.name);
     const key = substanceKey(name) || foldText(name);
     const facts = p.facts.flatMap(fact);
     const own = p.trials.flatMap((id) => trials.get(id.trim().toUpperCase()) ?? []);
@@ -246,17 +262,23 @@ export function checkCare(raw: RawCare, found: Found, meds: MedicineList | null,
       return [];
     };
     if (!facts.length && !own.length) return no("no fact holds it");
-    if (listed(name, meds) || (p.brand && listed(p.brand, meds))) return no("is on an agency's list");
+    if (all.some((x) => listed(x, meds)) || (p.brand && listed(p.brand, meds))) return no("is on an agency's list");
     const about = `${textOf(facts)} ; ${foldText(own.map(trialText).join(" ; "))}`;
-    if (!about.includes(foldText(name))) return no("its sources do not name it");
+    const known = all.filter((x) => about.includes(foldText(x)));
+    if (!known.length) return no("its sources do not name it");
     seen.add(key);
     const inTexts = (s: string, max: number) => (s && foldText(s).split(" ").every((w) => about.includes(w)) ? tidy(s, max) : "");
     // A trial counts for a candidate only when the registry says it studies it.
-    const its = own.filter((t) => foldText(`${t.medicines.join(" ; ")} ; ${t.title}`).includes(foldText(name)) || parts(name).some((k) => foldText(t.medicines.join(" ; ")).includes(k)));
+    const its = own.filter((t) => known.some((x) => foldText(`${t.medicines.join(" ; ")} ; ${t.title}`).includes(foldText(x))) || parts(name).some((k) => foldText(t.medicines.join(" ; ")).includes(k)));
     const running = its.filter((t) => t.active);
     const from = running.length ? running : its;
     const top = [...from].sort((a, b) => step(b) - step(a))[0];
-    return [{ name, brand: inTexts(p.brand, 60), company: inTexts(p.company, 90), what: tidy(p.what, 90), stage: top?.phase ?? "", stopped: p.stopped && !running.length, trials: its.map(({ id, phase, status, ends }) => ({ id, phase, status, ends })), facts }];
+    const stopped = p.stopped && !running.length;
+    if (stopped && !its.some((t) => t.stopped) && !facts.some((f) => f.refs.some((r) => STOPS.test(r.quote)))) return no("no source says that it was stopped");
+    // The kind of medicine is read again with the facts; without any, only the registry's words count.
+    const what = facts.length ? tidy(p.what, 90) : inTexts(p.what, 90);
+    const other = known.filter((x) => x !== name).slice(0, 2);
+    return [{ name: known.includes(name) ? [name, ...(other.length ? [`(${other.join(", ")})`] : [])].join(" ") : known[0], brand: inTexts(p.brand, 60), company: inTexts(p.company, 90), what, stage: top?.phase ?? "", stopped, trials: its.map(({ id, phase, status, ends, stopped: why }) => ({ id, phase, status, ends, stopped: why })), facts }];
   });
   return withCareSources({ specific: raw.specific.flatMap(fact).slice(0, 2), practice, pipeline, sources: [], read: { papers: found.papers.length, pages: found.pages.length, trials: found.trials.length, searches }, dropped }, sources);
 }
@@ -277,16 +299,17 @@ export interface CareEntry {
   label: string;
   statements: { text: string; passages: { source: string; text: string }[] }[];
 }
-/** The rows as the second reader sees them: what each says, and only the words it stands on. */
+/** The rows as the second reader sees them: what each says, and only the words it stands on. A candidate without facts stands on the registry alone and is not read again. */
 export function careEntries(c: Care): CareEntry[] {
   const src = new Map(c.sources.map((s) => [s.id, s]));
-  const of = (facts: Statement[]) => facts.map((f) => ({ text: f.text, passages: f.refs.map((r) => ({ source: `${src.get(r.id)!.title} (${careLabel(src.get(r.id)!)})`, text: r.quote })) }));
+  const of = (facts: Statement[]) => facts.map((f) => ({ text: f.text, passages: f.refs.map((r) => ({ source: `${src.get(r.id)!.title} (${label(src.get(r.id)!)})`, text: r.quote })) }));
+  const label = (s: CareSource) => (s.from === "page" && s.dated ? `${s.site}, dated ${s.dated}` : careLabel(s));
   const rows = [
     ...c.specific.map((s) => ({ label: "", statements: of([s]) })),
     ...c.practice.map((p) => ({ label: `Used in practice: ${p.treatment}${p.setting ? ` (${p.setting})` : ""}`, statements: of(p.facts) })),
     ...c.pipeline.map((p) => ({ label: `${p.stopped ? "Development stopped" : "In development"}: ${p.name}${p.what ? `, ${p.what}` : ""}`, statements: of(p.facts) })),
   ];
-  return rows.map((r, n) => ({ n, ...r }));
+  return rows.map((r, n) => ({ n, ...r })).filter((r) => r.statements.length);
 }
 export interface CareVerdict {
   n: number;
@@ -323,11 +346,34 @@ export function afterCareReading(c: Care, found: Found, verdicts: CareVerdict[],
     return r.ok && r.facts.length ? [{ ...p, facts: r.facts }] : [];
   });
   const pipeline = c.pipeline.flatMap((p) => {
+    if (!p.facts.length) {
+      n++;
+      return [p];
+    }
     const r = read(p.facts);
-    return r.ok && r.facts.length ? [{ ...p, facts: r.facts }] : !p.stopped && p.trials.length ? [{ ...p, what: r.ok ? p.what : "", facts: r.ok ? r.facts : [] }] : [];
+    // What stopped it must still be said, by a fact or by the registry.
+    const stands = !p.stopped ? p.trials.length > 0 : p.trials.some((t) => t.stopped);
+    const says = !p.stopped || stands || r.facts.some((f) => f.refs.some((x) => STOPS.test(x.quote)) && STOPS.test(f.text));
+    return r.ok && r.facts.length && says ? [{ ...p, facts: r.facts }] : stands ? [{ ...p, what: r.ok ? p.what : "", facts: r.ok ? r.facts : [] }] : [];
   });
   return withCareSources({ ...c, specific, practice, pipeline, dropped }, sources);
 }
+
+/** The opening of an official indication, without section numbers; the numbered sections of an FDA label only say it again. */
+export function indicationOpening(text: string, max = 340): string {
+  const t = text.replace(/\s+1\.1\s+(?=[A-Z])[\s\S]*$/, "").replace(/\s*\(\s?\d+(?:\.\d+)*(?:\s?,\s?\d+(?:\.\d+)*)*\s?\)/g, "").replace(/\s+/g, " ").trim();
+  return t.length <= max ? t : `${t.slice(0, max).replace(/\s+\S*$/, "").replace(/[,;:.]$/, "")} …`;
+}
+/** Each candidate with what the agencies' own texts have approved it for: one product per agency, the original first. */
+export const withElsewhere = (c: Care, products: Product[]): Care => ({
+  ...c,
+  pipeline: c.pipeline.map((p) => {
+    const key = substanceKey(p.name);
+    const own = products.filter((x) => key && substanceKey(x.substance) === key && x.indication).sort((a, b) => Number(a.marks.some((m) => m === "generic" || m === "biosimilar")) - Number(b.marks.some((m) => m === "generic" || m === "biosimilar")) || a.since.localeCompare(b.since));
+    const elsewhere = (["eu", "us"] as const).flatMap((agency) => own.find((x) => x.agency === agency) ?? []).map((x) => ({ agency: x.agency, brand: x.brand === x.brand.toUpperCase() ? x.brand.charAt(0) + x.brand.slice(1).toLowerCase() : x.brand, url: x.url, quote: indicationOpening(x.indication) }));
+    return elsewhere.length ? { ...p, elsewhere } : p;
+  }),
+});
 
 /** What stands in short, for the folded panel and the email. */
 export const practiceNames = (c: Care) => c.practice.map((p) => p.treatment);

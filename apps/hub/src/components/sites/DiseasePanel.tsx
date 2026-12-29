@@ -297,11 +297,26 @@ const Pipeline = ({ rows, c }: { rows: PipelineRow[]; c: Care }) => (
                     {t.id}
                   </a>{" "}
                   {[t.phase.toLowerCase(), t.status, t.ends && `end ${month(t.ends)}`].filter(Boolean).join(", ")}
+                  {t.stopped && <div className="muted">Why: “{t.stopped}”</div>}
                 </div>
               ))}
               {p.trials.length > 4 && <div className="muted">and {p.trials.length - 4} more</div>}
             </td>
-            <td>{p.facts.length ? <Facts facts={p.facts} c={c} /> : "–"}</td>
+            <td>
+              {p.facts.length ? <Facts facts={p.facts} c={c} /> : !p.elsewhere && "–"}
+              {p.elsewhere?.map((e) => (
+                <div key={e.agency} className="dx-elsewhere">
+                  Approved for something else in the {e.agency === "eu" ? "EU" : "US"}: <span className="small dx-quote">“{e.quote}”</span>{" "}
+                  {e.url ? (
+                    <a className="dx-src" href={e.url} target="_blank" rel="noreferrer">
+                      {e.agency === "eu" ? "EMA" : "FDA label"}, {e.brand}
+                    </a>
+                  ) : (
+                    <span className="small muted">{e.agency === "eu" ? "EMA" : "FDA label"}, {e.brand}</span>
+                  )}
+                </div>
+              ))}
+            </td>
           </tr>
         ))}
       </tbody>
@@ -405,7 +420,7 @@ function About({ a }: { a: DiseaseOverviewAnswer }) {
         <p>
           <strong>Used in practice and in development:</strong> looked for by Claude in PubMed, on ClinicalTrials.gov and on the web
           {care ? ` (${care.data.read.papers} papers, ${care.data.read.trials} trials, ${care.data.read.pages} web pages opened, ${date(care.at)})` : ""}. The same checks apply: every fact rests on words copied from the source named after it
-          {care && care.data.dropped > 0 ? ` (${care.data.dropped} left out here)` : ""}. Whether a medicine is on an agency&apos;s list comes from that list; phase, status and end date of a trial come from the registry. Company pages say what the company says.
+          {care && care.data.dropped > 0 ? ` (${care.data.dropped} left out here)` : ""}. Whether a medicine is on an agency&apos;s list comes from that list; so does what a candidate is approved for elsewhere, and phase, status and end date of a trial come from the registry. Company pages say what the company says.
         </p>
       )}
       <h3>Read before using it</h3>
@@ -444,7 +459,7 @@ function About({ a }: { a: DiseaseOverviewAnswer }) {
                   {s.title}
                 </a>{" "}
                 {careLabel(s)}
-                {s.from === "page" ? `, read ${date(s.read)}` : ""}
+                {s.from === "page" ? `${s.dated ? `, ${s.dated}` : ""}, read ${date(s.read)}` : ""}
               </li>
             ))}
           </ul>

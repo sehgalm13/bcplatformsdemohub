@@ -3806,6 +3806,7 @@ dl.sx-facts dd .rw-weaker { margin-left: 4px; }
 .dx-fact { margin-right: 2px; }
 .dx-care td .dx-fact { display: block; margin: 0; }
 .dx-care td .dx-fact + .dx-fact { margin-top: 5px; }
+.dx-elsewhere { margin-top: 5px; }
 .dx-src { display: inline-block; padding: 0 6px; border-radius: 999px; background: var(--bc-color-brand-50); font-size: 0.8em; line-height: 1.55; text-decoration: none; }
 .dx-src + .dx-src { margin-left: 3px; }
 .dx-src:hover { text-decoration: underline; }

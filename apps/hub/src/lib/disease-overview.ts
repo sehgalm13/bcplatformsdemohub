@@ -36,7 +36,7 @@ import { pmcText } from "./pmc-model";
 import { aiConfigured, MODEL } from "./protocol-ai";
 import { readOnce, shared } from "./shared";
 import { findTreatments } from "./treatments";
-import { afterCareReading, CARE_RULES, checkCare, withoutListed, type Care, type CareTrial, type CareVerdict, type Page, type RawCare } from "./treatments-model";
+import { afterCareReading, CARE_RULES, checkCare, withElsewhere, withoutListed, type Care, type CareTrial, type CareVerdict, type Page, type RawCare } from "./treatments-model";
 
 /**
  * The overview of a disease over a Site Intelligence search (the user's request, 29 December 2026): a plain-language summary, a
@@ -347,7 +347,7 @@ function fixture(key: string, names: string[]): DiseaseOverviewAnswer {
   const cands = candidates(given.products, names);
   const verdicts = cands.flatMap((c) => said.verdicts.filter((v) => v.brand === c.product.brand).map((v) => ({ ...v, id: c.id })));
   const list = medicineList(cands, verdicts, names, { eu: { read: at }, us: { read: at } });
-  const care = afterCareReading(checkCare(said.care, given, list, names, 3), given, said.careVerdicts, names);
+  const care = withElsewhere(afterCareReading(checkCare(said.care, given, list, names, 3), given, said.careVerdicts, names), given.products);
   return {
     text: text ? { state: "ready", data: text, at } : { state: "failed", message: "too little of the overview passed the checks" },
     medicines: { state: "ready", data: list, at },

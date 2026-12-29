@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { candidates, medicineList, type MedicineList, type Product, type SourceText, type Verdict } from "../src/lib/disease-overview-model";
-import { afterCareReading, bareText, careEntries, careTrial, checkCare, listed, pipelineNames, practiceNames, trialsToRead, trialText, withoutListed, type CareTrial, type CareVerdict, type Found, type Page, type RawCare } from "../src/lib/treatments-model";
+import { afterCareReading, bareText, careEntries, careTrial, checkCare, listed, pipelineNames, practiceNames, trialsToRead, trialText, withElsewhere, withoutListed, type CareTrial, type CareVerdict, type Found, type Page, type RawCare } from "../src/lib/treatments-model";
 
 const file = (f: string) => JSON.parse(readFileSync(new URL(`../../../tests/e2e/fixtures/${f}`, import.meta.url), "utf8"));
 const given = file("ctgov-studies.json").overview["lung cancer"] as { papers: SourceText[]; products: Product[]; trials: CareTrial[]; pages: Page[] };
@@ -35,6 +35,20 @@ describe("treatments: what stands", () => {
     assert.equal(run({ specific: [fact("Fictiplatin is approved.", "99000102", "When the disease comes back, fictiplatin may be used")], practice: [], pipeline: [] }).specific.length, 0);
     assert.equal(bareText("## A [link](https://x.example/a_(b)) and **bold**\n- point"), "A link and bold point");
   });
+  it("takes what a candidate is approved for elsewhere from the official text, without its section numbers", () => {
+    const [c, h] = withElsewhere(care, given.products).pipeline;
+    assert.deepEqual(c.elsewhere, [{ agency: "us", brand: "Candidox", url: given.products.at(-1)!.url, quote: "CANDIDOX is a fictional pathway blocker indicated for the treatment of: a fictional rash in adults. a fictional itch." }]);
+    assert.equal(h.elsewhere, undefined);
+  });
+  it("takes a name with its code, the date a page bears, an agency only named, and drops a stop nobody states", () => {
+    const page: Page = { url: "https://news.example/a", title: "News", read: "", text: `July 31, 2025. Ivonex met its goal in lung cancer. The FDA has accepted the application for Ivonex. Haltix was studied in 169 people. ${"More of the page. ".repeat(8)}` };
+    const row = (name: string, text: string, quote: string, stopped = false) => ({ name, brand: "", company: "", what: "antibody", trials: [], stopped, facts: [fact(text, page.url, quote)] });
+    const c = run({ specific: [], practice: [], pipeline: [row("Ivonex (AK112)", "In July 2025 the FDA had accepted an application for Ivonex.", "The FDA has accepted the application for Ivonex"), row("Haltix (HX-1)", "Haltix was studied in 169 people.", "Haltix was studied in 169 people", true)] }, { papers: [], trials: [], pages: [page] });
+    assert.deepEqual(c.pipeline.map((p) => p.name), ["Ivonex"]);
+    assert.match(careEntries(c)[0].statements[0].passages[0].source, /news\.example, dated July 31, 2025/);
+    const t: CareTrial = { ...given.trials[0], id: "NCT99000903", medicines: ["AK112"] };
+    assert.equal(run({ specific: [], practice: [], pipeline: [{ name: "Ivonex (AK112)", brand: "", company: "", what: "antibody", trials: [t.id], stopped: false, facts: [] }] }, { papers: [], trials: [t], pages: [] }).pipeline[0].name, "AK112", "only the names its sources use");
+  });
   it("applies the second reading: shorter facts, wrong labels out, unanswered rows out", () => {
     assert.equal(careEntries(care).length, 6);
     const last = afterCareReading(care, given, said.careVerdicts, names);
@@ -43,7 +57,7 @@ describe("treatments: what stands", () => {
     assert.ok(last.sources.every((s) => s.id !== "99000101"));
     const none = afterCareReading(care, given, [], names);
     assert.equal(none.practice.length, 0);
-    assert.deepEqual(none.pipeline.map((p) => [p.name, p.facts.length]), [["Candidatib", 0]], "a running trial stands on the registry");
+    assert.deepEqual(none.pipeline.map((p) => [p.name, p.facts.length]), [["Candidatib", 0], ["Haltumab", 0]], "a trial stands on the registry, with why it was stopped");
   });
 });
 

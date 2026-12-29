@@ -81,17 +81,31 @@ const LABELS = 210;
 /** Brands and substances the pages miss, asked for one by one. */
 const SINGLES = 20;
 
+async function ask<T>(params: Record<string, string>): Promise<T[]> {
+  try {
+    // Only the few fields used are kept of each page (a label is about 0.25 MB). openFDA allows 240 requests a minute.
+    return await getJson<T[]>("fda", `https://api.fda.gov/drug/label.json?${new URLSearchParams(params)}`, "application/json", async (res) => ((await res.json()) as { results?: T[] }).results ?? [], false);
+  } catch (e) {
+    if (e instanceof NotFound) return []; // openFDA answers 404 when nothing matches
+    throw e;
+  }
+}
+
+/** What both agencies list for these substances, whatever for; an agency that cannot be read adds nothing. */
+export async function productsOf(substances: string[]): Promise<Product[]> {
+  const keys = new Set(substances.map(substanceKey).filter((k) => k.length > 3));
+  const eu = keys.size ? await emaMedicines().then((r) => r.products.filter((p) => keys.has(substanceKey(p.substance)))).catch(() => []) : [];
+  const us: Product[] = [];
+  for (const k of keys) {
+    const words = k.replace(/ \+ /g, " ");
+    const l = await ask<FdaLabel>({ search: `openfda.generic_name:"${words}" AND openfda.product_type.exact:"HUMAN PRESCRIPTION DRUG" AND openfda.application_number:(NDA* BLA*)`, limit: "3" }).catch(() => []);
+    us.push(...l.flatMap((r) => fdaProduct(r) ?? []));
+  }
+  return [...eu, ...us];
+}
+
 /** The FDA's current labels whose indication names the disease. */
 export async function fdaMedicines(names: string[]): Promise<{ products: Product[]; read: string }> {
-  const ask = async <T>(params: Record<string, string>): Promise<T[]> => {
-    try {
-      // Only the few fields used are kept of each page (a label is about 0.25 MB). openFDA allows 240 requests a minute.
-      return await getJson<T[]>("fda", `https://api.fda.gov/drug/label.json?${new URLSearchParams(params)}`, "application/json", async (res) => ((await res.json()) as { results?: T[] }).results ?? [], false);
-    } catch (e) {
-      if (e instanceof NotFound) return []; // openFDA answers 404 when nothing matches
-      throw e;
-    }
-  };
   const labels = async (search: string, limit: number, skip = 0) => {
     const l = await ask<FdaLabel>({ search, limit: String(limit), skip: String(skip) });
     return { n: l.length, products: l.flatMap((r) => fdaProduct(r) ?? []), brands: l.flatMap((r) => r.openfda?.brand_name ?? []) };

@@ -1807,6 +1807,7 @@ test("Site Intelligence: the disease overview opens both searches", async ({ pag
     const pipeline = page.getByTestId("dx-pipeline");
     await expect(pipeline.getByRole("row")).toHaveCount(3);
     await expect(pipeline.getByRole("row", { name: /Candidatib/ })).toContainText("phase 3, recruiting, end December 2029");
+    await expect(pipeline.getByRole("row", { name: /Candidatib/ })).toContainText("Approved for something else in the US: “CANDIDOX is a fictional pathway blocker");
     await expect(pipeline.getByRole("row", { name: /Haltumab/ })).toContainText("Stopped (phase 2)");
     await expect(pipeline.getByRole("link", { name: "example-pharma.example" }).first()).toHaveAttribute("title", /received orphan designation for lung cancer in March 2025/);
     await expect(page.getByTestId("dx-specific")).toContainText("no medicine was approved for tumours without EXM-1");
