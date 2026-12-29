@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn, signInAs } from "./helpers";
+import { fixtures, signIn, signInAs } from "./helpers";
 
 test("wrong password is rejected with a generic message", async ({ page }) => {
   await signInAs(page, "e2e-presenter", "definitely-not-the-password");
@@ -60,4 +60,17 @@ test("admin adds a user, who must change the temporary password", async ({ page,
   await signInAs(again, username, newPassword);
   await expect(again.getByTestId("login-error")).toBeVisible();
   await ctx2.close();
+});
+
+test("signing in works before the page's scripts are ready", async ({ browser }) => {
+  // Without scripts the browser sends the form itself, as it does on a slow connection when one is quicker than the page.
+  const c = await browser.newContext({ javaScriptEnabled: false });
+  const p = await c.newPage();
+  await p.goto("/login");
+  await p.getByLabel("Username").fill("e2e-presenter");
+  await p.getByLabel("Password", { exact: true }).fill(fixtures().presenterPassword);
+  await p.getByRole("button", { name: "Sign in" }).click();
+  await p.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await expect(p.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await c.close();
 });

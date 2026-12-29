@@ -1,3 +1,5 @@
+import { searchClaims } from "./claims";
+import { emaPopulation, KIND_LABEL, parseClaimsQuery } from "./claims-model";
 import "server-only";
 import { overviewSummary, parseOverviewQuery, EVIDENCE_SOURCES, sourceDef, TABLE_SORTS } from "./rwd-overview-model";
 import { runOverview } from "./rwd-overview";
@@ -85,6 +87,14 @@ async function sitesSnapshot(query: string): Promise<SearchSnapshot> {
   const reads = await storedReads(top.map((x) => x.id)).catch(() => new Map() as PaperReads);
   const papers = top.map((x) => withRead(x, reads.get(x.id)));
 
+  // Which kept studies and papers belong to which row, so that one leads to the other.
+  const at = <T,>(l: T[], key: (x: T) => string) => new Map(l.slice(0, ROWS_KEPT).map((x, i) => [key(x), i]));
+  const studyAt = at(studies, (s) => s.key);
+  const paperAt = at(top, (x) => x.id);
+  const rowsAt = (m: Map<string, number>, keys: string[]) => keys.flatMap((k) => m.get(k) ?? []).sort((a, b) => a - b);
+  const papersOf = new Map<string, string[]>();
+  for (const o of orgs ?? []) for (const k of o.site?.keys ?? []) if (o.confirmed.length > (papersOf.get(k)?.length ?? 0)) papersOf.set(k, o.confirmed);
+
   const figures: Pair[] = [
     { label: "Institutions", value: sites.length === r.sites.length ? nf(sites.length) : `${nf(sites.length)} of ${nf(r.sites.length)} (filtered)` },
     { label: "Institutions recruiting now", value: nf(sites.filter((s) => s.recruitingHere > 0).length) },
@@ -116,6 +126,10 @@ async function sitesSnapshot(query: string): Promise<SearchSnapshot> {
         const g = siteGeo(s);
         return g && [place(g.lat), place(g.lon), s.geo ? "site" : "city"];
       }),
+      linked: [
+        { table: "studies", rows: sites.slice(0, ROWS_KEPT).map((s) => rowsAt(studyAt, s.studies.map((x) => x.key))) },
+        { table: "papers", rows: sites.slice(0, ROWS_KEPT).map((s) => rowsAt(paperAt, papersOf.get(s.key) ?? [])) },
+      ],
     },
     {
       id: "studies",
@@ -145,6 +159,7 @@ async function sitesSnapshot(query: string): Promise<SearchSnapshot> {
     order: "most studies first",
     columns: [col("Sponsor", "email"), col("Studies", "num", "email"), col("Observational", "num"), col("Interventional", "num"), col("Recruiting", "num", "email"), col("Countries")],
     rows: sponsors.slice(0, ROWS_KEPT).map((s) => [s.name, s.studies, s.observational, s.interventional, s.recruiting, s.countries.join(", ")]),
+    linked: [{ table: "studies", rows: sponsors.slice(0, ROWS_KEPT).map((s) => rowsAt(studyAt, s.studyKeys)) }],
   });
   if (orgs?.length) {
     const byId = new Map(pubs!.papers.map((x) => [x.id, x]));
@@ -156,6 +171,7 @@ async function sitesSnapshot(query: string): Promise<SearchSnapshot> {
       order: pubs!.complete ? "most papers first" : "by country (not every paper was read)",
       columns: [col("Organisation", "email"), col("City", "email"), col("Country", "email"), col("Papers", "num", "email"), col("Interventional", "num"), col("Also a trial site in this search")],
       rows: known.slice(0, ROWS_KEPT).map((o) => [{ t: o.name, href: o.ror }, o.city, countryName(o.cc), o.confirmed.length, o.confirmed.filter((x) => byId.has(x) && isTrial(byId.get(x)!)).length, o.site ? `Yes, ${nf(o.site.studies)} ${o.site.studies === 1 ? "study" : "studies"}` : o.parentSite ? `Part of ${o.parentSite.name}` : "No match found"]),
+      linked: [{ table: "papers", rows: known.slice(0, ROWS_KEPT).map((o) => rowsAt(paperAt, o.confirmed)) }],
     });
   }
   const gaps = [
@@ -194,6 +210,8 @@ async function overviewSnapshot(query: string): Promise<SearchSnapshot> {
   const marks = new Map(o.institutions.map((i) => [i.key, rwdMarks(idx, i)]));
   const { rows, filter } = chosenInstitutions(o.institutions, sp, q, idx ? (i) => marks.get(i.key)!.length > 0 : undefined);
   const ok = o.cards.filter((c) => c.status === "ok");
+  /** The records of a source its list keeps. */
+  const kept = (id: (typeof EVIDENCE_SOURCES)[number]) => o.records.filter((r) => r.source === id && (r.kind.strong || q.weak)).slice(0, ROWS_KEPT);
   const tables: SnapTable[] = [
     {
       id: "institutions",
@@ -211,27 +229,42 @@ async function overviewSnapshot(query: string): Promise<SearchSnapshot> {
         [...(i.ern ? [`ERN: ${i.ern.members.map((m) => m.network).join(", ")}`] : []), ...(i.ehden ? ["EHDEN data partner"] : [])].join("; "),
         marks.get(i.key)!.map((m) => m.text).join("; "),
       ]),
+      linked: EVIDENCE_SOURCES.flatMap((id) => {
+        const list = kept(id);
+        return list.length ? [{ table: id, rows: rows.slice(0, ROWS_KEPT).map((i) => (((names) => list.flatMap((r, k) => (names.has(r.holder) ? [k] : [])))(new Set(i.sources.find((s) => s.source === id)?.holders.map((h) => h.name) ?? [])))) }] : [];
+      }),
       geo: rows.slice(0, ROWS_KEPT).map((i) => (i.place ? [place(i.place.lat), place(i.place.lon), "city"] : null)),
     },
     ...EVIDENCE_SOURCES.flatMap((id): SnapTable[] => {
       const records = o.records.filter((r) => r.source === id && (r.kind.strong || q.weak));
       if (!records.length) return [];
       const def = sourceDef(id);
+      // Only where the source states it for some record: a column of dashes says nothing.
+      const where = records.some((r) => r.meta?.countries.length);
+      const model = records.some((r) => r.meta?.dataModel);
       return [
         {
           id,
           title: def.label,
           total: records.length,
-          order: "as the source's own list has them",
-          columns: [col("Record", "email"), col("Holder", "email"), col("Match", "email"), col("Size, as declared")],
-          rows: records.slice(0, 100).map((r) => [{ t: r.title, href: r.url }, r.holder, r.kind.label, r.size]),
+          order: "in the source's own order",
+          columns: [col("Record", "email"), col("Holder", "email"), ...(where ? [col("Countries")] : []), col("Match", "email"), ...(model ? [col("Data model")] : []), col("Size, as declared")],
+          rows: kept(id).map((r) => [{ t: r.title, href: r.url }, r.holder, ...(where ? [r.meta?.countries.join(", ") ?? ""] : []), r.kind.label, ...(model ? [r.meta?.dataModel ?? ""] : []), r.size]),
         },
       ];
     }),
   ];
-  const claims = o.cards.find((c) => c.def.id === "claims");
-  if (claims?.refs.length)
-    tables.push({ id: "claims", title: claims.def.label, total: claims.total, order: "not described by condition; the first ones", columns: [col("Database", "email"), col("Holder", "email"), col("Note")], rows: claims.refs.map((r) => [r.url ? { t: r.title, href: r.url } : r.title, r.holder, r.note]) });
+  // The card names three of them; here all are kept.
+  const claims = await searchClaims(parseClaimsQuery({ countries: q.countries }));
+  if (claims.rows.length)
+    tables.push({
+      id: "claims",
+      title: sourceDef("claims").label,
+      total: claims.rows.length,
+      order: "chosen by country: these lists do not describe the disease",
+      columns: [col("Database", "email"), col("Holder", "email"), col("Countries", "email"), col("Kind"), col("Data model"), col("Size, as declared")],
+      rows: claims.rows.slice(0, ROWS_KEPT).map((r) => [r.url ? { t: r.name, href: r.url } : r.name, r.holder, r.countries.join(", "), r.kind ? KIND_LABEL[r.kind] : "EMA catalogue", r.ema?.dataModel ?? "", r.ema ? emaPopulation(r.ema) : ""]),
+    });
   return {
     ...base(query),
     figures: [{ label: "Institutions", value: nf(rows.length) }, ...(idx ? [{ label: "On BC Platforms' partner lists", value: nf(rows.filter((i) => onLists(marks.get(i.key)!)).length) }] : []), ...ok.map((c) => ({ label: c.def.label, value: c.def.attribute ? nf(c.total) : `${nf(c.strong)}${c.weak ? ` (and ${nf(c.weak)} weaker)` : ""}` }))],

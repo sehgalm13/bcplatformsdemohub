@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
-import { barsOf, before, chosenRows, dashFor, figureTarget, isChosen, NOTHING, numberIn, phaseOf, ranking, sortedRows, stateOf, toggled } from "../src/lib/dashboard-model";
-import { PARTNER_COLUMN, shownCell, type SnapTable } from "../src/lib/saved-search-model";
+import { barsOf, before, chosenRows, dashFor, detailOf, figureTarget, inShort, isChosen, listCsv, mentions, NOTHING, numberIn, phaseOf, placesOf, ranking, sortedRows, stateOf, toggled } from "../src/lib/dashboard-model";
+import { PARTNER_COLUMN, shownCell, type SearchSnapshot, type SnapTable } from "../src/lib/saved-search-model";
 
 const hospitals: SnapTable = {
   id: "hospitals", title: "Institutions", total: 5, order: "most studies first",
@@ -65,8 +65,6 @@ describe("dashboard: what a click does", () => {
   it("finds without accents, counts a name that only looks like a partner's as none, and keeps the others in the ranking", () => {
     assert.deepEqual(chosenRows(hospitals, d, { ...NOTHING, find: "beta fr" }), [1]);
     assert.deepEqual(chosenRows(hospitals, d, { ...NOTHING, flags: [PARTNER_COLUMN] }), [0]);
-    assert.deepEqual(chosenRows(hospitals, d, { ...NOTHING, row: 2 }), [2]);
-    assert.equal(ranking(hospitals, d, d.metrics[0], { ...NOTHING, row: 2 }).length, 5);
   });
   it("sorts numbers as numbers, empty cells last either way", () => {
     assert.deepEqual(sortedRows(hospitals, [0, 1, 2, 3, 4], { col: 2, down: false }), [3, 4, 2, 1, 0]);
@@ -79,5 +77,38 @@ describe("dashboard: what a click does", () => {
     assert.deepEqual(figureTarget({ label: "On BC Platforms' partner lists", value: "1" }, t), { table: "hospitals", flag: PARTNER_COLUMN });
     assert.deepEqual(figureTarget({ label: "Registered studies", value: "900" }, t), { table: "studies" });
     assert.equal(figureTarget({ label: "EHDEN data partners (OMOP)", value: "9" }, t), null);
+  });
+});
+
+describe("dashboard: one row, names in a text, and the list as a file", () => {
+  const sites: SnapTable = { ...hospitals, columns: hospitals.columns.map((c, i) => ({ ...c, ...(i < 3 ? { email: true as const } : {}) })), linked: [{ table: "studies", rows: [[0, 2], [], [2], [], [99]] }] };
+  const trials: SnapTable = { ...studies, columns: [{ label: "Title", email: true }, { label: "Study" }], rows: [["A", "NCT01234567, 2024-512345-11-00"], ["B", "NCT01234568"], ["C", "NCT01234569"]] };
+  it("shows what belongs to a row, in either direction, and never a row that was not kept", () => {
+    const d = detailOf(sites, 0, [sites, trials]);
+    assert.equal(d.name, "Alpha");
+    assert.deepEqual(d.facts.map((f) => f.text), ["Germany", "7", "2", "5", "1", "✓"]);
+    assert.deepEqual(d.related.map((r) => [r.table.id, r.rows]), [["studies", [0, 2]]]);
+    assert.deepEqual(detailOf(trials, 2, [sites, trials]).related.map((r) => [r.table.id, r.rows]), [["hospitals", [0, 2]]]);
+    assert.deepEqual(detailOf(sites, 4, [sites, trials]).related.map((r) => r.rows), [[]]);
+    assert.deepEqual(detailOf(hospitals, 0, [hospitals]).related, []);
+    assert.equal(inShort(sites, 0), "Germany · 7 studies");
+  });
+  it("leads from a name in a sentence to its row: whole words, the longest name first, each once", () => {
+    const named: SnapTable = { ...sites, rows: [["Klinikum Alphastadt", "Germany", 1, 0, 1, 0, ""], ["Klinikum Alphastadt Nord", "Germany", 1, 0, 1, 0, ""], ["Hospital", "Germany", 1, 0, 1, 0, ""]] };
+    const places = placesOf([{ tables: [named, trials] } as unknown as SearchSnapshot]);
+    const said = mentions("Klinikum Alphastadt Nord and Klinikum Alphastadt take part in NCT01234568; Klinikum Alphastadts Hospital does not.", places);
+    assert.deepEqual(said.filter((p) => p.to).map((p) => [p.text, p.to!.table, p.to!.row]), [["Klinikum Alphastadt Nord", "hospitals", 1], ["Klinikum Alphastadt", "hospitals", 0], ["NCT01234568", "studies", 1]]);
+    assert.equal(said.map((p) => p.text).join(""), "Klinikum Alphastadt Nord and Klinikum Alphastadt take part in NCT01234568; Klinikum Alphastadts Hospital does not.");
+    assert.deepEqual(mentions("Nothing here.", places), [{ text: "Nothing here." }]);
+  });
+  it("writes the shown rows as a file that starts no formula", () => {
+    const t: SnapTable = { ...hospitals, total: 2, rows: [["=SUM(A1)", 'Say "x", y', 1, 0, 1, 0, ""], [{ t: "Bêta", href: "https://x" }, "France", 5, 0, 5, 0, ""]] };
+    const csv = listCsv({ title: "Lung cancer", where: "Studies and sites", at: "2026-12-29T10:00:00Z", sources: ["Fictional source"] }, t, [0, 1]);
+    const lines = csv.replace("\ufeff", "").trim().split("\r\n");
+    assert.match(lines[0], /^"Lung cancer: Institutions, all, from Studies and sites, searched on 2026-12-29"$/);
+    assert.equal(lines[1], "Source: Fictional source");
+    assert.ok(lines[2].endsWith(",Link"));
+    assert.ok(lines[3].startsWith(`'=SUM(A1),"Say ""x"", y",1,`));
+    assert.ok(lines[4].startsWith("Bêta,France,5,") && lines[4].endsWith(",https://x"));
   });
 });

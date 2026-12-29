@@ -23,6 +23,7 @@ async function save(page: Page, customer: string, comment: string) {
 }
 
 test("a search is saved with its results and a checked summary, changed into a new version, and shared by link and email", async ({ page, browser, context }) => {
+  test.setTimeout(150_000);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await signIn(page);
   await page.goto(SEARCH);
@@ -48,6 +49,20 @@ test("a search is saved with its results and a checked summary, changed into a n
   await page.getByTestId("ss-figures").getByRole("button", { name: /Institutions recruiting now/ }).click();
   await expect(page.getByTestId("db-panel").getByRole("button", { name: /Recruiting now/ }).first()).toHaveAttribute("aria-pressed", "true");
   await page.getByTestId("db-clear").click();
+  // One hospital opens with its studies; one of them leads to the study, and back to its hospitals.
+  await page.getByTestId("ss-table-hospitals").locator("tbody tr").first().getByRole("link").first().click();
+  const detail = page.getByTestId("db-detail");
+  const hospital = (await page.getByTestId("ss-table-hospitals").locator("tbody tr").first().locator("th .mn").innerText()).trim();
+  await expect(detail.locator("h3")).toContainText(hospital);
+  await expect(detail).toContainText(/Registered studies \d/);
+  await detail.locator(".db-related .mn").first().click();
+  await expect(page.getByRole("tab", { name: /Registered studies/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("db-detail").locator(".db-related")).toContainText(hospital);
+  await page.getByTestId("db-detail-close").click();
+  await expect(page.getByTestId("db-detail")).toHaveCount(0);
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByTestId("db-save").click()]);
+  expect(file.suggestedFilename()).toBe("Lung cancer - Registered studies.csv");
+  await page.getByRole("tab", { name: "Institutions", exact: true }).click();
   await page.getByTestId("ss-column-i").first().click();
   await expect(page.getByTestId("si-tip")).toContainText("It does not mean zero");
   await page.keyboard.press("Escape");
@@ -63,8 +78,11 @@ test("a search is saved with its results and a checked summary, changed into a n
   await expect(page.getByTestId("sv-headline")).toHaveText("E2E Fictional Pharma asks about Lung cancer: this fictional search shows 4 institutions.");
   // What the disease is stands in the overview just above.
   await expect(page.getByTestId("pb-disease")).toHaveCount(0);
-  await expect(page.getByTestId("pb-needs")).toContainText("“Which E2E hospitals have done this?”");
-  await expect(page.getByTestId("pb-needs").getByRole("tab")).toHaveCount(1);
+  await expect(page.getByTestId("pb-needs")).toBeVisible();
+  // The comment's own words are at hand on the point; one point alone has nothing to open.
+  await expect(page.getByTestId("pb-needs").getByTitle("From the comments: “Which E2E hospitals have done this?”")).toBeVisible();
+  await expect(page.getByTestId("nd-row")).toHaveCount(1);
+  await expect(page.getByTestId("nd-row").getByRole("button")).toHaveCount(0);
   await expect(page.getByTestId("pb-needs")).toContainText("Answered");
   await expect(page.getByTestId("pb-needs")).toContainText("do not show how many patients");
   await expect(page.getByTestId("pb-clarify")).toContainText("Which patients does E2E Fictional Pharma mean?");
@@ -89,6 +107,7 @@ test("a search is saved with its results and a checked summary, changed into a n
   await expect(page.getByTestId("ss-save-box")).toContainText("Added to Lung cancer for E2E Fictional Pharma");
   await page.getByTestId("ss-comment").fill("E2E: Germany only.");
   await page.getByTestId("ss-submit").click();
+  await page.waitForURL(/v=2/, { timeout: 60_000 });
   await page.waitForURL(/\?v=2/);
   await expect(page.getByTestId("ss-working")).toHaveCount(0, { timeout: 60_000 });
   await expect(page.getByTestId("ss-background-working")).toHaveCount(0, { timeout: 60_000 });
@@ -138,7 +157,7 @@ test("a search is saved with its results and a checked summary, changed into a n
   await page.getByRole("button", { name: "Update it with the new comments" }).click();
   await expect(page.getByTestId("ss-background-due")).toHaveCount(0, { timeout: 60_000 });
   await expect(page.getByTestId("ss-background-working")).toHaveCount(0, { timeout: 60_000 });
-  await expect(page.getByTestId("pb-needs")).toContainText("only for us");
+  await expect(page.getByTestId("pb-needs").getByTitle(/only for us/)).toHaveCount(1);
 
   // Without an account: everything as saved, and nothing to do but look.
   const guest = await browser.newContext();
@@ -152,7 +171,7 @@ test("a search is saved with its results and a checked summary, changed into a n
   await expect(g.getByTestId("ss-shared-page")).toContainText("E2E Fictional Pharma");
   await expect(g.getByTestId("ss-comments")).toContainText("E2E: Germany only.");
   await expect(g.getByTestId("ss-comments")).not.toContainText("only for us");
-  await expect(g.getByTestId("pb-needs")).toContainText("“E2E: Germany only.”");
+  await expect(g.getByTestId("pb-needs").getByTitle(/E2E: Germany only\./)).toHaveCount(1);
   await expect(g.getByTestId("sv-headline")).toContainText("this fictional search shows");
   await expect(g.getByTestId("ss-table-hospitals")).toBeVisible();
   await g.getByTestId("dx-tile-pipeline").click();

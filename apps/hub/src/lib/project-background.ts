@@ -46,7 +46,7 @@ export async function besideSearches(query: string): Promise<{ snapshots: Search
   for (const q of queries)
     try {
       const s = await takeSnapshot(q);
-      snapshots.push({ ...s, tables: s.tables.map((t) => ({ ...t, rows: t.rows.slice(0, BESIDE_ROWS), ...(t.geo ? { geo: t.geo.slice(0, BESIDE_ROWS) } : {}) })) });
+      snapshots.push({ ...s, tables: s.tables.map((t) => ({ ...t, rows: t.rows.slice(0, BESIDE_ROWS), ...(t.geo ? { geo: t.geo.slice(0, BESIDE_ROWS) } : {}), ...(t.linked ? { linked: t.linked.map((l) => ({ ...l, rows: l.rows.slice(0, BESIDE_ROWS).map((x) => x.filter((i) => i < BESIDE_ROWS)) })) } : {}) })) });
     } catch (e) {
       console.warn(`[saved] search beside: ${e instanceof Error ? e.message.slice(0, 200) : e}`);
       not.push(q.startsWith("mode=rwd") ? "The real-world data sources could not be searched for this section." : "Trial registries and study papers could not be searched for this section.");

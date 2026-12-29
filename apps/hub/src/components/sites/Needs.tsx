@@ -1,71 +1,76 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent } from "react";
-import { STATUS_WORDS, type Need } from "@/lib/project-background-model";
+import { useState } from "react";
+import type { Place } from "@/lib/dashboard-model";
+import { STATUS_WORDS, type NeedStatus } from "@/lib/project-background-model";
+import { Linked } from "./Mention";
 
-/** Every point the customer wants on the left, what the research shows about the chosen one beside it. On paper all of them. */
-export function Needs({ needs }: { needs: Need[] }) {
-  const [at, setAt] = useState(0);
-  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  const move = (e: KeyboardEvent) => {
-    const d = ["ArrowDown", "ArrowRight"].includes(e.key) ? 1 : ["ArrowUp", "ArrowLeft"].includes(e.key) ? -1 : 0;
-    if (!d) return;
-    e.preventDefault();
-    const n = (at + d + needs.length) % needs.length;
-    setAt(n);
-    tabs.current[n]?.focus();
-  };
+export interface ShownNeed {
+  need: string;
+  /** The comment's own words. */
+  quote: string;
+  status: NeedStatus;
+  found: { text: string; to?: Place }[][];
+  open: string;
+}
+
+/** Every point the customer wants, a row each that opens in place: what the research shows, and beside it what stays open. On paper all are open. */
+export function Needs({ needs }: { needs: ShownNeed[] }) {
+  const [open, setOpen] = useState<number[]>([0]);
   return (
     <div className="nd" data-testid="pb-needs">
-      <div className="nd-list" role="tablist" aria-label="What is wanted" aria-orientation="vertical" onKeyDown={move}>
-        {needs.map((n, i) => (
-          <button
-            key={n.need}
-            ref={(el) => {
-              tabs.current[i] = el;
-            }}
-            type="button"
-            role="tab"
-            id={`nd-t${i}`}
-            aria-controls={`nd-p${i}`}
-            aria-selected={i === at}
-            tabIndex={i === at ? 0 : -1}
-            onClick={() => setAt(i)}
-          >
-            <span className="nd-n">{i + 1}</span>
-            <span className="nd-need">{n.need}</span>
+      {needs.map((n, i) => {
+        // One point alone has nothing to choose from: it simply stands there.
+        const alone = needs.length === 1;
+        const on = alone || open.includes(i);
+        const head = (
+          <>
+            {!alone && <span className="nd-n">{i + 1}</span>}
+            <span className="nd-need" title={`From the comments: “${n.quote}”`}>
+              {n.need}
+            </span>
             <Status s={n.status} />
-          </button>
-        ))}
-      </div>
-      {needs.map((n, i) => (
-        <div key={n.need} className="nd-panel" role="tabpanel" id={`nd-p${i}`} aria-labelledby={`nd-t${i}`} data-on={i === at || undefined}>
-          <h4 className="nd-print">
-            {i + 1}. {n.need} ({STATUS_WORDS[n.status].toLowerCase()})
-          </h4>
-          {n.found.length > 0 && (
-            <ul className="nd-found">
-              {n.found.map((t) => (
-                <li key={t}>{t}</li>
-              ))}
-            </ul>
-          )}
-          {n.open && (
-            <div className="nd-open">
-              <strong>What stays open</strong>
-              <p>{n.open}</p>
+          </>
+        );
+        return (
+          <section key={n.need} className="nd-row" data-on={on || undefined} data-testid="nd-row">
+            <h4>
+              {alone ? (
+                <div className="nd-head">{head}</div>
+              ) : (
+                <button type="button" className="nd-head" aria-expanded={on} aria-controls={`nd-p${i}`} onClick={() => setOpen(on ? open.filter((x) => x !== i) : [...open, i])}>
+                {head}
+                <svg className="nd-turn" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                  <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+              )}
+            </h4>
+            <div className="nd-panel" id={`nd-p${i}`} data-wide={!n.open || !n.found.length || undefined}>
+              {n.found.length > 0 && (
+                <ul className="nd-found">
+                  {n.found.map((t, k) => (
+                    <li key={k}>
+                      <Linked parts={t} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {n.open && (
+                <aside className="nd-open">
+                  <strong>What stays open</strong>
+                  <p>{n.open}</p>
+                </aside>
+              )}
             </div>
-          )}
-          <p className="nd-quote">
-            From the comments: “{n.quote}”
-          </p>
-        </div>
-      ))}
+          </section>
+        );
+      })}
     </div>
   );
 }
 /** A sign and a word, never a colour alone. */
-const Status = ({ s }: { s: Need["status"] }) => (
+const Status = ({ s }: { s: NeedStatus }) => (
   <span className={`nd-status nd-${s}`}>
     <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
       <circle cx="8" cy="8" r="6.5" fill={s === "answered" ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" />

@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
+import { mentions, type Place } from "@/lib/dashboard-model";
 import { Icon, type IconName } from "@/components/brand/Icon";
 import { longDate } from "@/lib/leave-behind-email";
 import type { Background } from "@/lib/project-background-model";
 import { Info } from "./Info";
+import { Linked } from "./Mention";
 import { Needs } from "./Needs";
 
 const ICONS: Record<string, IconName> = { Trials: "checklist", "Study papers": "research", "Real-world data sources": "data", "BC Platforms partners": "network" };
@@ -12,7 +14,7 @@ const ICONS: Record<string, IconName> = { Trials: "checklist", "Study papers": "
  * whoever opens the search, what the customer wants and what the research says about it. Its one-sentence answer heads the page,
  * and what the disease is stands in the overview just above; without an overview it is said here.
  */
-export function ProjectBackground({ b, customer, disease, note }: { b: Background | null; customer: string; /** Say what the disease is: nothing above does. */ disease: boolean; /** Being written, or a button to write it (again). */ note?: ReactNode }) {
+export function ProjectBackground({ b, customer, disease, places, note }: { b: Background | null; customer: string; /** Names that lead to their row in the results. */ places: [string, Place][]; /** Say what the disease is: nothing above does. */ disease: boolean; /** Being written, or a button to write it (again). */ note?: ReactNode }) {
   if (!b) return note ? <div className="ss-add">{note}</div> : null;
   return (
     <section className="sv-card pb" aria-labelledby="pb-h" data-testid="ss-background">
@@ -30,7 +32,7 @@ export function ProjectBackground({ b, customer, disease, note }: { b: Backgroun
         <h3>What {customer} wants</h3>
         <p>{b.customer.length > 0 ? b.customer.join(" ") : b.needs.length ? "Each point stands below." : "The comments do not say yet what is wanted."}</p>
       </div>
-      {b.needs.length > 0 && <Needs needs={b.needs} />}
+      {b.needs.length > 0 && <Needs needs={b.needs.map((n) => ({ ...n, found: n.found.map((t) => mentions(t, places)) }))} />}
       {b.research.length > 0 && (
         <>
           <h3 className="pb-sub">What our research shows{b.needs.length > 0 && " beyond that"}</h3>
@@ -43,7 +45,9 @@ export function ProjectBackground({ b, customer, disease, note }: { b: Backgroun
                 <h4>{r.heading}</h4>
                 <ul>
                   {r.points.map((t) => (
-                    <li key={t}>{t}</li>
+                    <li key={t}>
+                      <Linked parts={mentions(t, places)} />
+                    </li>
                   ))}
                 </ul>
               </section>
@@ -70,7 +74,7 @@ function About({ b }: { b: Background }) {
     <Info title="About the project background" testid="pb-about">
       <p>
         Written by Claude (AI) on {longDate(b.at.slice(0, 10))} from the customer&apos;s name, the comments, the disease overview with its treatments, and the searches below. The hub checks that every number and every name stands in them, and that every point
-        wanted rests on words of a comment (shown under it); a second reading by Claude corrects or leaves out what they do not show{b.dropped > 0 ? ` (${b.dropped} left out here)` : ""}.
+        wanted rests on words of a comment (point at it to see them); a second reading by Claude corrects or leaves out what they do not show{b.dropped > 0 ? ` (${b.dropped} left out here)` : ""}.
       </p>
       <p>Studies and papers show experience with the disease: not numbers of patients, not what data an institution holds, and not whether it would take part.</p>
       <h3>Searches it rests on</h3>

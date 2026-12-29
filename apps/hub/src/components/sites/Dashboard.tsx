@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { TipRow, useTooltip } from "@/components/charts/common";
-import { barsOf, before, chosenRows, dashFor, isChosen, NOTHING, onPartnerList, ranking, sortedRows, toggled, type Bar, type Chosen, type Dash, type Facet, type Metric } from "@/lib/dashboard-model";
+import { barsOf, before, chosenRows, dashFor, detailOf, inShort, isChosen, listCsv, NOTHING, onPartnerList, ranking, sortedRows, toggled, type Bar, type Chosen, type Dash, type Facet, type Metric } from "@/lib/dashboard-model";
 import { cellText, columnHint, PARTNER_COLUMN, shownCell, type SearchSnapshot, type SnapTable } from "@/lib/saved-search-model";
 import { pointRegion, type MapDot, type MapLook } from "@/lib/site-map-model";
 import { InfoTip } from "./Info";
+import { Name } from "./Mention";
+import { OPEN_LIST, type OpenList } from "./open-list";
 import { Figures } from "./SavedHead";
 import { SiteMap } from "./SiteMap";
 
@@ -15,29 +17,22 @@ const nf = (n: number) => n.toLocaleString("en-GB");
 /** An entity keeps its colour whatever is chosen. */
 const SERIES = ["var(--bc-chart-series-1)", "var(--bc-chart-series-3)", "var(--bc-chart-series-2)"];
 
-/** A figure at the top opens its list here. */
-export const OPEN_LIST = "ss-open-list";
-export interface OpenList {
-  search: number;
-  table: string;
-  flag?: string;
-}
-
 /**
  * The results of a saved search as a dashboard (the user's request, 29 December 2026): one list at a time with its map and
  * charts; a click on a bar, a year, a dot or a chip narrows the others and the table under them. Everything was kept when the
  * search was saved: nothing is asked for.
  */
 export function Dashboard({ searches }: { searches: SearchSnapshot[] }) {
-  const [at, setAt] = useState({ search: 0, table: searches[0]?.tables[0]?.id ?? "" });
-  const [asked, setAsked] = useState<{ flag: string; n: number } | null>(null);
+  /** `n` counts what was asked for, so the same figure asked for again starts afresh, with nothing narrowed. */
+  const [at, setAt] = useState<OpenList & { n: number }>({ search: 0, table: searches[0]?.tables[0]?.id ?? "", n: 0 });
   const box = useRef<HTMLDivElement>(null);
+  const go = (to: OpenList) => setAt((a) => ({ ...to, n: a.n + 1 }));
   useEffect(() => {
     const open = (e: Event) => {
       const d = (e as CustomEvent<OpenList>).detail;
-      setAt({ search: d.search, table: d.table });
-      setAsked((a) => (d.flag !== undefined ? { flag: d.flag, n: (a?.n ?? 0) + 1 } : null));
-      box.current?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      go(d);
+      // A row brings its own card into view.
+      if (d.row === undefined) box.current?.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
     };
     window.addEventListener(OPEN_LIST, open);
     return () => window.removeEventListener(OPEN_LIST, open);
@@ -48,60 +43,65 @@ export function Dashboard({ searches }: { searches: SearchSnapshot[] }) {
   return (
     <div className="db" ref={box}>
       {searches.length > 1 && (
-        <div className="db-switch" role="tablist" aria-label="Searches">
+        <div className="db-switch" role="tablist" aria-label="Searches" onKeyDown={arrows}>
           {searches.map((x, i) => (
-            <button key={x.where} type="button" role="tab" aria-selected={i === at.search} onClick={() => setAt({ search: i, table: x.tables[0]?.id ?? "" })} data-testid={`db-search-${i}`}>
+            <button key={x.where} type="button" role="tab" aria-selected={x === s} tabIndex={x === s ? 0 : -1} onClick={() => go({ search: i, table: x.tables[0]?.id ?? "" })} data-testid={`db-search-${i}`}>
               {x.where}
             </button>
           ))}
         </div>
       )}
-      {at.search > 0 && <Figures figures={s.figures} tables={s.tables} search={at.search} />}
+      {s !== searches[0] && <Figures figures={s.figures} tables={s.tables} search={at.search} />}
       {s.tables.length > 1 && (
-        <div className="db-tabs" role="tablist" aria-label="Results">
+        <div className="db-tabs" role="tablist" aria-label="Results" onKeyDown={arrows}>
           {s.tables.map((x) => (
-            <button
-              key={x.id}
-              type="button"
-              role="tab"
-              id={`ss-tab-${x.id}`}
-              aria-selected={x.id === t?.id}
-              aria-controls="ss-panel"
-              onClick={() => {
-                setAt({ ...at, table: x.id });
-                setAsked(null);
-              }}
-            >
+            <button key={x.id} type="button" role="tab" id={`ss-tab-${x.id}`} aria-selected={x === t} tabIndex={x === t ? 0 : -1} aria-controls="ss-panel" onClick={() => go({ search: at.search, table: x.id })}>
               {x.title}
             </button>
           ))}
         </div>
       )}
-      {t ? <List key={`${at.search}:${t.id}:${asked ? `${asked.flag}${asked.n}` : ""}`} t={t} flag={asked?.flag} tabbed={s.tables.length > 1} /> : <p className="muted">This search found nothing.</p>}
+      {t ? <List key={`${at.search}:${t.id}:${at.n}`} s={s} t={t} flag={at.flag} open={at.row} go={(table, row) => go({ search: at.search, table, row })} /> : <p className="muted">This search found nothing.</p>}
     </div>
   );
 }
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** The arrow keys go from tab to tab. */
+function arrows(e: KeyboardEvent<HTMLDivElement>) {
+  const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+  if (!d) return;
+  const tabs = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("[role=tab]")];
+  const next = tabs[(tabs.indexOf(document.activeElement as HTMLButtonElement) + d + tabs.length) % tabs.length];
+  e.preventDefault();
+  next?.focus();
+  next?.click();
+}
 
-function List({ t, flag, tabbed }: { t: SnapTable; flag?: string; tabbed: boolean }) {
+function List({ s, t, flag, open, go }: { s: SearchSnapshot; t: SnapTable; flag?: string; open?: number; go: (table: string, row: number) => void }) {
   const d = useMemo(() => dashFor(t), [t]);
   const [c, setC] = useState<Chosen>(() => (flag && d.flags.some((f) => f.id === flag) ? { ...NOTHING, flags: [flag] } : NOTHING));
+  const [row, setRow] = useState(open !== undefined && t.rows[open] ? open : -1);
   const [by, setBy] = useState<{ col: number; down: boolean } | null>(null);
   const [n, setN] = useState(FIRST);
   const [metric, setMetric] = useState(0);
+  const card = useRef<HTMLDivElement>(null);
   const change = (next: Chosen) => {
     setC(next);
     setN(FIRST);
   };
+  const pick = (i: number) => setRow(row === i ? -1 : i);
+  // The card of a chosen row comes into view when it is not.
+  useEffect(() => {
+    const el = card.current;
+    if (row < 0 || !el) return;
+    const b = el.getBoundingClientRect();
+    if (b.top < 60 || b.top > window.innerHeight * 0.6) el.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
+  }, [row]);
   const rows = useMemo(() => sortedRows(t, chosenRows(t, d, c), by), [t, d, c, by]);
-  // The map keeps the others in sight when one institution is chosen.
-  const around = useMemo(() => chosenRows(t, d, c, "row"), [t, d, c]);
   const m = d.metrics[metric];
   const charts = t.rows.length >= 4 && (d.facets.length > 0 || !!m);
-  const chips = [
-    ...(c.row >= 0 ? [{ key: "row", label: cellText(t.rows[c.row][0]), off: () => change({ ...c, row: -1 }) }] : []),
-    ...d.facets.flatMap((f) => (c.values[f.id] ?? []).map((v) => ({ key: `${f.id}:${v}`, label: `${f.title.replace("Studies by start year", "Start").replace("By year", "Year")}: ${v}`, off: () => change(toggled(c, f.id, v)) }))),
-  ];
-  const map = !!t.geo?.some(Boolean);
+  const map = charts && !!t.geo?.some(Boolean);
+  const chips = d.facets.flatMap((f) => (c.values[f.id] ?? []).map((v) => ({ key: `${f.id}:${v}`, label: `${f.kind === "years" ? (f.id === "Start" ? "Start" : "Year") : f.title}: ${v}`, off: () => change(toggled(c, f.id, v)) })));
   // The map or the ranking leads, with short charts beside it; the others stand below.
   const lead = map || (!!m && d.facets.length > 0);
   const beside = lead ? d.facets.slice(0, map && d.facets.length > 2 ? 1 : 2) : [];
@@ -124,12 +124,17 @@ function List({ t, flag, tabbed }: { t: SnapTable; flag?: string; tabbed: boolea
       legend={m.parts?.map((p) => p.label)}
       testid="db-ranking"
     >
-      <Bars bars={ranking(t, d, m, c)} series={m.parts?.map((p) => p.label)} chosen={(b) => b.row === c.row} any={c.row >= 0} onPick={(b) => change({ ...c, row: c.row === b.row ? -1 : b.row! })} unit={m.label.toLowerCase()} />
+      <Bars bars={ranking(t, d, m, c)} series={m.parts?.map((p) => p.label)} chosen={(b) => b.row === row} any={row >= 0} onPick={(b) => pick(b.row!)} unit={m.label.toLowerCase()} />
     </Card>
   );
+  const detail = row >= 0 && (
+    <div className="db-detail-at" ref={card}>
+      <DetailCard key={row} s={s} t={t} row={row} close={() => setRow(-1)} go={go} />
+    </div>
+  );
   return (
-    <div id="ss-panel" role={tabbed ? "tabpanel" : undefined} aria-labelledby={tabbed ? `ss-tab-${t.id}` : undefined} data-testid="db-panel">
-      {(charts || t.rows.length > 5) && (d.flags.length > 0 || t.rows.length > 5 || isChosen(c)) && (
+    <div id="ss-panel" role="tabpanel" aria-label={t.title} data-testid="db-panel">
+      {(t.rows.length > 5 || (charts && (d.flags.length > 0 || isChosen(c)))) && (
         <div className="db-filter">
           {t.rows.length > 5 && <input type="search" value={c.find} onChange={(e) => change({ ...c, find: e.target.value })} placeholder={`Find in ${t.title.toLowerCase()}`} aria-label={`Find in ${t.title}`} data-testid="db-find" />}
           {d.flags.map((f) => (
@@ -139,7 +144,7 @@ function List({ t, flag, tabbed }: { t: SnapTable; flag?: string; tabbed: boolea
           ))}
           {chips.map((x) => (
             <button key={x.key} type="button" className="db-chip db-on" onClick={x.off} aria-label={`Remove ${x.label}`}>
-              {x.label} <span aria-hidden="true">×</span>
+              <em>{x.label}</em> <span aria-hidden="true">×</span>
             </button>
           ))}
           {isChosen(c) && (
@@ -153,10 +158,16 @@ function List({ t, flag, tabbed }: { t: SnapTable; flag?: string; tabbed: boolea
         <div className="db-grid" data-n={rest.length}>
           {lead && (
             <div className="db-lead" data-map={map || undefined}>
-              {map ? <Places t={t} rows={around} c={c} metric={d.metrics[0]} onSelect={(row) => change({ ...c, row: c.row === row ? -1 : row })} /> : leading}
-              <div className="db-side">
-                {map && leading}
-                {beside.map(facet)}
+              {map ? <Places t={t} rows={rows} row={row} metric={d.metrics[0]} onSelect={pick} /> : leading}
+              <div className="db-side" data-detail={(map && row >= 0) || undefined}>
+                {map && row >= 0 ? (
+                  detail
+                ) : (
+                  <>
+                    {map && leading}
+                    {beside.map(facet)}
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -164,8 +175,85 @@ function List({ t, flag, tabbed }: { t: SnapTable; flag?: string; tabbed: boolea
           {rest.map(facet)}
         </div>
       )}
-      <Rows t={t} rows={rows} n={n} more={() => setN(n + MORE)} by={by} sort={(col) => setBy(by?.col === col ? (by.down === !!t.columns[col].num ? { col, down: !by.down } : null) : { col, down: !!t.columns[col].num })} chosen={isChosen(c)} />
+      {!map && detail}
+      <Rows s={s} t={t} rows={rows} row={row} n={n} more={() => setN(n + MORE)} by={by} sort={(col) => setBy(by?.col === col ? (by.down === !!t.columns[col].num ? { col, down: !by.down } : null) : { col, down: !!t.columns[col].num })} narrowed={isChosen(c)} onPick={pick} />
     </div>
+  );
+}
+
+const Out = ({ href, name }: { href: string; name: string }) => (
+  <a className="db-out" href={href} target="_blank" rel="noreferrer" aria-label={`Open ${name} at its source`} title="Open at its source">
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+      <path d="M6.5 3.5h-3v9h9v-3M9 3.5h3.5V7M12.3 3.7 7.5 8.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  </a>
+);
+
+const LISTED = 6;
+/** One institution, study or source with what belongs to it: a hospital's studies and papers, a study's hospitals; each leads on. */
+function DetailCard({ s, t, row, close, go }: { s: SearchSnapshot; t: SnapTable; row: number; close: () => void; go: (table: string, row: number) => void }) {
+  const d = useMemo(() => detailOf(t, row, s.tables), [t, row, s]);
+  const [at, setAt] = useState(0);
+  const [all, setAll] = useState(false);
+  const r = d.related[at];
+  return (
+    <section className="db-card db-detail" aria-label={d.name} data-testid="db-detail">
+      <div className="db-detail-head">
+        <h3>
+          {d.name} {d.href && <Out href={d.href} name={d.name} />}
+        </h3>
+        <button type="button" className="db-x" onClick={close} aria-label="Close" data-testid="db-detail-close">
+          ×
+        </button>
+      </div>
+      <dl>
+        {d.facts.map((f) => (
+          <div key={f.label} title={f.title}>
+            <dt>{f.label.replace(/^Participants, .*/, "Participants")}</dt>
+            <dd>{f.text}</dd>
+          </div>
+        ))}
+      </dl>
+      {r && (
+        <>
+          <div className="db-seg" role="group" aria-label="What belongs to it">
+            {d.related.map((x, i) => (
+              <button
+                key={x.table.id}
+                type="button"
+                aria-pressed={i === at}
+                onClick={() => {
+                  setAt(i);
+                  setAll(false);
+                }}
+              >
+                {x.table.title} {nf(x.rows.length)}
+              </button>
+            ))}
+          </div>
+          <ul className="db-related">
+            {r.rows.slice(0, all ? undefined : LISTED).map((i) => {
+              const first = r.table.rows[i][0];
+              const name = cellText(first);
+              return (
+                <li key={i}>
+                  <span>
+                    <Name open={() => go(r.table.id, i)}>{name}</Name>{" "}
+                    {typeof first === "object" && first.href && <Out href={first.href} name={name} />}
+                  </span>
+                  <small>{inShort(r.table, i)}</small>
+                </li>
+              );
+            })}
+          </ul>
+          {r.rows.length > LISTED && !all && (
+            <button type="button" className="db-more" onClick={() => setAll(true)}>
+              Show all {nf(r.rows.length)}
+            </button>
+          )}
+        </>
+      )}
+    </section>
   );
 }
 
@@ -296,7 +384,7 @@ function Years({ bars, series, picked, onPick }: { bars: Bar[]; series?: string[
 interface Dot extends MapDot {
   n: number;
 }
-function Places({ t, rows, c, metric, onSelect }: { t: SnapTable; rows: number[]; c: Chosen; metric?: Metric; onSelect: (row: number) => void }) {
+function Places({ t, rows, row, metric, onSelect }: { t: SnapTable; rows: number[]; row: number; metric?: Metric; onSelect: (row: number) => void }) {
   const col = (l: string) => t.columns.findIndex((x) => x.label === l);
   const look = useMemo(
     (): MapLook<Dot> => ({
@@ -321,63 +409,81 @@ function Places({ t, rows, c, metric, onSelect }: { t: SnapTable; rows: number[]
   const points = useMemo(() => rows.flatMap((i) => dots[i] ?? []), [rows, dots]);
   return (
     <section className="db-card db-map" aria-label="Map" data-testid="db-map">
-      <SiteMap look={look} points={points} withoutPlace={rows.length - points.length} total={rows.length} more={0} region="world" given="world" goes={0} selected={c.row >= 0 ? String(c.row) : null} bring={null} onSelect={(k) => onSelect(Number(k))} />
+      <SiteMap look={look} points={points} withoutPlace={rows.length - points.length} total={rows.length} more={0} region="world" given="world" goes={0} selected={row >= 0 ? String(row) : null} bring={row >= 0 ? { key: String(row), n: row + 1 } : null} onSelect={(k) => onSelect(Number(k))} />
     </section>
   );
 }
 
-function Rows({ t, rows, n, more, by, sort, chosen }: { t: SnapTable; rows: number[]; n: number; more: () => void; by: { col: number; down: boolean } | null; sort: (col: number) => void; chosen: boolean }) {
-  const kept = t.total > t.rows.length ? ` of the first ${nf(t.rows.length)} kept (${nf(t.total)} in all)` : "";
+function Rows({ s, t, rows, row, n, more, by, sort, narrowed, onPick }: { s: SearchSnapshot; t: SnapTable; rows: number[]; row: number; n: number; more: () => void; by: { col: number; down: boolean } | null; sort: (col: number) => void; narrowed: boolean; onPick: (row: number) => void }) {
+  const kept = t.rows.length;
+  const save = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([listCsv(s, t, rows)], { type: "text/csv;charset=utf-8" }));
+    a.download = `${s.title} - ${t.title}.csv`.replace(/[\\/:*?"<>|]+/g, " ");
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
   return (
     <section className="db-card db-rows">
-      <p className="small muted ss-order" data-testid="db-count" aria-live="polite">
-        {chosen ? `${nf(rows.length)} of ${nf(t.rows.length)}${t.total > t.rows.length ? ` kept, the first of ${nf(t.total)}` : ""}` : kept ? `The first ${nf(t.rows.length)} of ${nf(t.total)}` : `All ${nf(t.total)}`}
-        {by ? "" : `, ${t.order}`}
-      </p>
+      <div className="db-rows-head">
+        <h3>{t.title}</h3>
+        <p className="small muted ss-order" data-testid="db-count" aria-live="polite">
+          {narrowed ? `${nf(rows.length)} of ${nf(kept)}` : t.total > kept ? `The first ${nf(kept)} of ${nf(t.total)}` : `All ${nf(t.total)}`}
+          {by ? "" : `, ${t.order}`}
+          {narrowed && t.total > kept && ` (the first of ${nf(t.total)} are kept here)`}
+          {rows.length > n && <span className="db-paper">. The first {n} are printed.</span>}
+        </p>
+        {rows.length > 0 && (
+          <button type="button" className="secondary db-save" onClick={save} data-testid="db-save">
+            Download {narrowed ? "these" : "the list"} (Excel)
+          </button>
+        )}
+      </div>
       <div className="table-scroll">
         <table data-testid={`ss-table-${t.id}`}>
           <thead>
             <tr>
               {t.columns.map((c, i) => (
-                <th key={c.label} scope="col" className={c.num ? "ss-num" : undefined} aria-sort={by?.col === i ? (by.down ? "descending" : "ascending") : undefined}>
+                <th key={c.label} scope="col" data-minor={(i > 0 && !c.email) || undefined} className={c.num ? "ss-num" : undefined} aria-sort={by?.col === i ? (by.down ? "descending" : "ascending") : undefined}>
                   <button type="button" className="db-sort" onClick={() => sort(i)}>
                     {c.label}
-                    <span aria-hidden="true">{by?.col === i ? (by.down ? "↓" : "↑") : ""}</span>
+                    <span aria-hidden="true">{by?.col === i ? (by.down ? " ↓" : " ↑") : ""}</span>
                   </button>
-                  {columnHint(c.label) && (
-                    <>
-                      {" "}
-                      <InfoTip title={c.label} text={columnHint(c.label)} testid="ss-column-i" />
-                    </>
-                  )}
+                  {columnHint(c.label) && <InfoTip title={c.label} text={columnHint(c.label)} testid="ss-column-i" />}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
             {rows.slice(0, n).map((i) => (
-              <tr key={i}>
+              <tr
+                key={i}
+                data-on={i === row || undefined}
+                onClick={(e) => {
+                  // Anywhere in the row that is not a link of its own, and not while text is being marked.
+                  if (!(e.target as Element).closest("a, button") && !window.getSelection()?.toString()) onPick(i);
+                }}
+              >
                 {t.rows[i].map((cell, j) => {
                   const said = shownCell(t.columns[j]?.label ?? "", cell);
-                  const inner =
-                    typeof cell === "object" && cell.href ? (
-                      <a href={cell.href} target="_blank" rel="noreferrer">
-                        {cell.t}
-                      </a>
-                    ) : said.title ? (
-                      <span className={said.tick ? "ss-tick" : undefined} title={said.title} aria-label={said.title}>
-                        {said.t}
-                      </span>
-                    ) : (
-                      said.t
-                    );
+                  const num = !!t.columns[j]?.num;
+                  const inner = said.title ? (
+                    <span className={said.tick ? "ss-tick" : undefined} title={said.title} aria-label={said.title}>
+                      {said.t}
+                    </span>
+                  ) : (
+                    said.t
+                  );
                   return j === 0 ? (
                     <th key={j} scope="row">
-                      {inner}
+                      <Name on={i === row} open={() => onPick(i)}>
+                        {inner}
+                      </Name>{" "}
+                      {typeof cell === "object" && cell.href && <Out href={cell.href} name={cell.t} />}
                     </th>
                   ) : (
-                    <td key={j} className={t.columns[j]?.num ? "ss-num" : /^\d{4}(?:-\d\d){1,2}$/.test(said.t) ? "db-date" : undefined}>
-                      {inner || <span className="muted">–</span>}
+                    <td key={j} data-minor={!t.columns[j]?.email || undefined} data-none={!said.t || (num && said.t === "0") || undefined} className={num ? "ss-num" : /^\d{4}(?:-\d\d){1,2}$/.test(said.t) ? "db-date" : undefined}>
+                      {inner || "–"}
                     </td>
                   );
                 })}

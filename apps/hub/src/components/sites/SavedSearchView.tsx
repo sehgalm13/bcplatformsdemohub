@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { placesOf } from "@/lib/dashboard-model";
 import { BY_CLAUDE } from "@/lib/saved-search-email";
 import type { SearchSnapshot, SearchSummary } from "@/lib/saved-search-model";
 import { longDate } from "@/lib/leave-behind-email";
@@ -8,7 +9,7 @@ import { Dashboard } from "./Dashboard";
 import { DiseasePanel } from "./DiseasePanel";
 import { Info } from "./Info";
 import { ProjectBackground } from "./ProjectBackground";
-import { Figures, PageNav } from "./SavedHead";
+import { Figures, PageNav, PrintPage } from "./SavedHead";
 
 export interface ShownComment {
   id: string;
@@ -90,7 +91,10 @@ export function SavedSearchView({
               {saved && <span>{saved}</span>}
             </p>
           </div>
-          {actions && <div className="sx-actions">{actions}</div>}
+          <div className="sx-actions">
+            {snapshot && <PrintPage />}
+            {actions}
+          </div>
         </div>
         {headline && (
           <p className="sv-headline" data-testid="sv-headline">
@@ -116,7 +120,7 @@ export function SavedSearchView({
 
       <div id="disease">{overview ? <DiseasePanel condition="" first={overview} /> : overviewNote}</div>
       <div id="background">
-        <ProjectBackground b={background} customer={customer} disease={!overview || overview.text.state !== "ready"} note={backgroundNote} />
+        <ProjectBackground b={background} customer={customer} disease={!overview || overview.text.state !== "ready"} places={background ? placesOf(searches) : []} note={backgroundNote} />
         {!background && (summary || summaryNote) && (
           <section className="sv-card ss-summary" aria-labelledby="ss-summary-h" data-testid="ss-summary">
             <h2 id="ss-summary-h">{summary ? "Summary" : "Project background"}</h2>
@@ -147,7 +151,7 @@ export function SavedSearchView({
             <h2 id="ss-results-h">Results</h2>
             <span className="muted">as they were on {longDate(snapshot.at.slice(0, 10))}</span>
             <Info title="About these results" testid="ss-about">
-              <p>Click a bar, a year, a dot or a chip to narrow the charts and the list to it; click it again to undo. Everything here was kept when the search was saved.</p>
+              <p>Click a country, a year or another bar to narrow the charts and the list to it; click it again to undo. Click an institution, a study or a source, on the map or in the list, to see all that belongs to it. Everything here was kept when the search was saved.</p>
               {searches.map((s) => (
                 <div key={s.where}>
                   <h3>{searches.length > 1 ? s.where : "How to read them"}</h3>

@@ -3,7 +3,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { figureTarget } from "@/lib/dashboard-model";
 import type { Pair, SnapTable } from "@/lib/saved-search-model";
-import { OPEN_LIST, type OpenList } from "./Dashboard";
+import { OpenButton } from "./Mention";
 
 /** The main figures of a search; one that has its list in the dashboard opens it there. */
 export function Figures({ figures, tables, search = 0, testid }: { figures: Pair[]; tables: SnapTable[]; search?: number; testid?: string }) {
@@ -23,9 +23,9 @@ export function Figures({ figures, tables, search = 0, testid }: { figures: Pair
         return (
           <li key={f.label} data-zero={n === "0" || undefined}>
             {to && n !== "0" ? (
-              <button type="button" onClick={() => window.dispatchEvent(new CustomEvent<OpenList>(OPEN_LIST, { detail: { search, ...to } }))}>
+              <OpenButton to={{ search, ...to }} className="sv-tile">
                 {inner}
-              </button>
+              </OpenButton>
             ) : (
               <div>{inner}</div>
             )}
@@ -60,3 +60,10 @@ export function PageNav({ parts }: { parts: { id: string; label: string }[] }) {
     </nav>
   );
 }
+
+/** The whole page on paper or as a PDF, through the browser's own print window. */
+export const PrintPage = () => (
+  <button type="button" className="secondary" onClick={() => window.print()} data-testid="sv-print">
+    Save as PDF
+  </button>
+);

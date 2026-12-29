@@ -1,4 +1,4 @@
-import { cellText, PARTNER_COLUMN, type Pair, type SnapTable } from "./saved-search-model";
+import { cellText, PARTNER_COLUMN, shownCell, type Pair, type SearchSnapshot, type SnapTable } from "./saved-search-model";
 
 /**
  * The results of a saved search as an interactive dashboard (the user's request, 29 December 2026): which charts a table gives,
@@ -89,6 +89,8 @@ const CHARTED: Record<string, Rule> = {
   "Data source types": { title: "Type of source", values: list(/; /) },
   "Dataset types": { title: "Type of dataset", values: either },
   "Common data model": { title: "Common data model", values: one, none: "Not given" },
+  "Data model": { title: "Data model", values: one, none: "Not stated" },
+  Kind: { title: "Kind of database", values: one },
   Access: { title: "Access", values: one, none: "Not given" },
   "Access rights": { title: "Access", values: one, none: "Not given" },
   Coverage: { title: "Coverage", values: one },
@@ -166,11 +168,9 @@ export interface Chosen {
   values: Record<string, string[]>;
   flags: string[];
   find: string;
-  /** One row by its number in the table (a bar of the ranking, a dot of the map); -1 for none. */
-  row: number;
 }
-export const NOTHING: Chosen = { values: {}, flags: [], find: "", row: -1 };
-export const isChosen = (c: Chosen) => !!c.find.trim() || c.row >= 0 || c.flags.length > 0 || Object.values(c.values).some((v) => v.length > 0);
+export const NOTHING: Chosen = { values: {}, flags: [], find: "" };
+export const isChosen = (c: Chosen) => !!c.find.trim() || c.flags.length > 0 || Object.values(c.values).some((v) => v.length > 0);
 
 const plain = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 /** The rows that fit, by their number in the table. `but`: a facet left out, so that its own chart still shows what else could be chosen. */
@@ -180,7 +180,6 @@ export function chosenRows(t: SnapTable, d: Dash, c: Chosen, but = ""): number[]
   const flags = d.flags.filter((f) => c.flags.includes(f.id));
   const out: number[] = [];
   t.rows.forEach((r, i) => {
-    if (c.row >= 0 && but !== "row" && i !== c.row) return;
     if (facets.some((f) => !f.of(r).some((v) => c.values[f.id].includes(v)))) return;
     if (flags.some((f) => !f.of(r))) return;
     if (words.length) {
@@ -234,9 +233,9 @@ export function before(t: SnapTable, f: Facet): { year: string; n: number } | nu
   const n = years.filter((y) => y < from).length;
   return n ? { year: String(from), n } : null;
 }
-/** The leading rows by a metric among those that fit (a chosen row does not hide the others). */
+/** The leading rows by a metric among those that fit. */
 export function ranking(t: SnapTable, d: Dash, m: Metric, c: Chosen, top = 10): Bar[] {
-  return chosenRows(t, d, c, "row")
+  return chosenRows(t, d, c)
     .map((i) => ({ i, r: t.rows[i], n: m.of(t.rows[i]) ?? 0 }))
     .filter((x) => x.n > 0)
     .sort((a, b) => b.n - a.n)
@@ -259,6 +258,121 @@ export function sortedRows(t: SnapTable, rows: number[], by: { col: number; down
     const d = typeof x === "number" ? x - (y as number) : x.localeCompare(y as string, "en", { numeric: true, sensitivity: "base" });
     return (by.down ? -d : d) || a - b;
   });
+}
+
+// ---------- one row, and what belongs to it ----------
+
+export interface Related {
+  table: SnapTable;
+  rows: number[];
+}
+export interface Detail {
+  name: string;
+  href?: string;
+  facts: { label: string; text: string; title?: string }[];
+  related: Related[];
+}
+/** Everything kept about one row: its columns, and the rows of the other lists that belong to it, in either direction (a hospital's studies, a study's hospitals). */
+export function detailOf(t: SnapTable, row: number, tables: SnapTable[]): Detail {
+  const r = t.rows[row];
+  const first = r[0];
+  const by = new Map<string, Set<number>>();
+  const add = (table: string, rows: number[]) => rows.length && by.set(table, new Set([...(by.get(table) ?? []), ...rows]));
+  for (const l of t.linked ?? []) add(l.table, l.rows[row] ?? []);
+  for (const other of tables) for (const l of other.linked ?? []) if (l.table === t.id) add(other.id, l.rows.flatMap((x, i) => (x.includes(row) ? [i] : [])));
+  return {
+    name: cellText(first),
+    ...(typeof first === "object" && first.href ? { href: first.href } : {}),
+    facts: t.columns.flatMap((c, i) => {
+      if (i === 0) return [];
+      const said = shownCell(c.label, r[i] ?? "");
+      return said.t ? [{ label: c.label, text: said.t, ...(said.title ? { title: said.title } : {}) }] : [];
+    }),
+    related: tables.flatMap((x) => (by.has(x.id) ? [{ table: x, rows: [...by.get(x.id)!].filter((i) => i < x.rows.length).sort((a, b) => a - b) }] : [])),
+  };
+}
+/** What a row says beside its name in a short list: the columns the email shows, numbers with their word. */
+export function inShort(t: SnapTable, row: number, most = 4): string {
+  return t.columns
+    .flatMap((c, i) => {
+      const said = i > 0 && c.email ? shownCell(c.label, t.rows[row][i] ?? "") : { t: "" };
+      return !said.t || said.t === "0" || said.tick ? [] : [c.num ? `${said.t} ${c.label.toLowerCase()}` : said.t];
+    })
+    .slice(0, most)
+    .join(" · ");
+}
+
+// ---------- a list to take along ----------
+
+/** The rows shown, in their order, as a file for Excel: every column, the links, where it comes from. A cell never starts a formula. */
+export function listCsv(s: Pick<SearchSnapshot, "title" | "where" | "at" | "sources">, t: SnapTable, rows: number[]): string {
+  const cell = (v: string) => {
+    const x = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+    return /[",\n\r]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x;
+  };
+  const link = rows.some((i) => typeof t.rows[i][0] === "object");
+  const lines = [
+    [`${s.title}: ${t.title}, ${rows.length === t.total ? "all" : `${rows.length} of ${t.total}`}, from ${s.where}, searched on ${s.at.slice(0, 10)}`],
+    ...s.sources.map((x) => [`Source: ${x}`]),
+    [...t.columns.map((c) => c.label), ...(link ? ["Link"] : [])],
+    ...rows.map((i) => {
+      const r = t.rows[i];
+      const first = r[0];
+      return [...t.columns.map((_, k) => cellText(r[k] ?? "")), ...(link ? [typeof first === "object" ? (first.href ?? "") : ""] : [])];
+    }),
+  ];
+  return `\ufeff${lines.map((l) => l.map(cell).join(",")).join("\r\n")}\r\n`;
+}
+
+// ---------- names in a text that lead to their row ----------
+
+export interface Place {
+  search: number;
+  table: string;
+  row: number;
+}
+const GENERIC = /^(?:hospital|clinic|research|university|unknown|institute|registry|practice)s?$/i;
+/** Every institution, sponsor, data source and study number of the results, longest first; the first list that has a name wins. */
+export function placesOf(searches: SearchSnapshot[]): [string, Place][] {
+  const out = new Map<string, Place>();
+  const put = (name: string, p: Place, least: number) => {
+    const n = name.trim();
+    if (n.length >= least && !GENERIC.test(n) && !out.has(n)) out.set(n, p);
+  };
+  searches.forEach((s, search) =>
+    s.tables.forEach((t) => {
+      const ids = t.columns.findIndex((c) => c.label === "Study");
+      t.rows.forEach((r, row) => {
+        const p = { search, table: t.id, row };
+        if (t.id === "papers") return;
+        if (ids > 0) for (const id of cellText(r[ids] ?? "").split(", ")) put(id, p, 8);
+        else put(cellText(r[0]), p, 6);
+      });
+    }),
+  );
+  return [...out].sort((a, b) => b[0].length - a[0].length);
+}
+/** A text in pieces: the names found in it (each once, whole words only) with where they lead. */
+export function mentions(text: string, places: [string, Place][]): { text: string; to?: Place }[] {
+  const hits: { from: number; to: number; at: Place }[] = [];
+  const inWord = (c: string | undefined) => !!c && /[\p{L}\d]/u.test(c);
+  for (const [name, at] of places) {
+    // The first place where it stands by itself: not inside another word, nor inside a longer name.
+    for (let i = text.indexOf(name); i >= 0; i = text.indexOf(name, i + 1)) {
+      if (inWord(text[i - 1]) || inWord(text[i + name.length]) || hits.some((h) => i < h.to && i + name.length > h.from)) continue;
+      hits.push({ from: i, to: i + name.length, at });
+      break;
+    }
+  }
+  const out: { text: string; to?: Place }[] = [];
+  let from = 0;
+  for (const h of hits.sort((a, b) => a.from - b.from)) {
+    if (h.from > from) out.push({ text: text.slice(from, h.from) });
+    out.push({ text: text.slice(h.from, h.to), to: h.at });
+    from = h.to;
+  }
+  if (from < text.length) out.push({ text: text.slice(from) });
+  return out;
 }
 
 // ---------- the figures at the top ----------

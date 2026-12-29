@@ -20,6 +20,8 @@ export interface SnapTable {
   rows: (string | number | Cell)[][];
   /** Where each row stands on the map (latitude, longitude, and whether that is the place itself or its city); null when not known. */
   geo?: ([number, number, "site" | "city"] | null)[];
+  /** Rows of another list that belong to each row (a hospital's studies), by their numbers there; only rows that are kept. */
+  linked?: { table: string; rows: number[][] }[];
 }
 export interface Pair {
   label: string;
