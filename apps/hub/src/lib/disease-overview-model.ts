@@ -147,12 +147,13 @@ const inOrder = (parts: RawOverview["clinical"], headings: readonly string[], ch
     return points.length ? [{ heading, points }] : [];
   });
 /** Claude's overview with only the statements that pass; null when too little is left to be an overview. */
-export function checkOverview(raw: RawOverview, papers: SourceText[], names: string[]): OverviewText | null {
+export function checkOverview(raw: RawOverview, papers: SourceText[], names: string[], leftOut?: (text: string, why: string) => void): OverviewText | null {
   const by = new Map(papers.map((p) => [p.id, { text: p.text, folded: foldWithMap(p.text) }]));
   let dropped = 0;
   const check = (s: RawStatement) => {
     const r = checkStatement(s, by, names);
     if (typeof r !== "string") return r;
+    leftOut?.(s.text, r);
     dropped++;
     return null;
   };
@@ -167,15 +168,30 @@ function withSources(t: OverviewText, papers: OverviewSource[]): OverviewText | 
   const by = new Map(papers.map((p) => [p.id, p]));
   return { ...t, sources: used.map((id) => by.get(id)!).map(({ id, title, journal, year, kind, full }) => ({ id, title, journal, year, kind, ...(full ? { full } : {}) })) };
 }
-/** After the second reading: the statements (numbered as `statementsOf` lists them) whose passage does not say what they say are left out. */
-export function withoutDoubtful(t: OverviewText, doubtful: Set<number>): OverviewText | null {
-  if (!doubtful.size) return t;
+/**
+ * After the second reading: a statement (numbered as `statementsOf` lists them) whose passages do not say all it says is replaced by
+ * the shorter one they do hold (`fixed`, checked like any other), or left out. The first plain sentence names the disease.
+ */
+export function afterSecondReading(t: OverviewText, papers: SourceText[], names: string[], doubtful: Map<number, string>): OverviewText | null {
+  const by = new Map(papers.map((p) => [p.id, { text: p.text, folded: foldWithMap(p.text) }]));
   let n = 0;
-  const ok = (l: Statement[]) => l.filter(() => !doubtful.has(n++));
-  const parts = (l: Part[]) => l.map((p) => ({ ...p, points: ok(p.points) })).filter((p) => p.points.length);
-  const plainly = ok(t.plain);
+  let dropped = t.dropped;
+  const read = (l: Statement[]) =>
+    l.flatMap((s) => {
+      const fixed = doubtful.get(n++);
+      if (fixed === undefined) return [s];
+      const r = fixed.trim() ? checkStatement({ text: fixed, refs: s.refs, medicines: [] }, by, names) : "";
+      if (typeof r !== "string") return [r];
+      dropped++;
+      return [];
+    });
+  const parts = (l: Part[]) => l.map((p) => ({ ...p, points: read(p.points) })).filter((p) => p.points.length);
+  const plainly = read(t.plain);
+  const name = names[0] ? names[0].charAt(0).toUpperCase() + names[0].slice(1) : "";
+  if (plainly[0] && name) plainly[0] = { ...plainly[0], text: plainly[0].text.replace(/^(?:It|The disease|This disease)(?= )/, name) };
   const clinical = parts(t.clinical);
-  return withSources({ ...t, plain: plainly, clinical, treatment: parts(t.treatment), dropped: t.dropped + doubtful.size }, t.sources);
+  const treatment = parts(t.treatment);
+  return withSources({ ...t, plain: plainly, clinical, treatment, dropped }, papers);
 }
 
 // ---------- the medicines ----------

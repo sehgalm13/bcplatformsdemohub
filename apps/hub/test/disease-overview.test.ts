@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
-import { candidates, checkOverview, checkStatement, choosePapers, emaProduct, excerpt, fdaProduct, fdaSearch, medicineList, narrowness, overviewKey, overviewSearches, parseSources, statementsOf, substanceKey, withoutDoubtful, type Product, type RawStatement, type SourceText } from "../src/lib/disease-overview-model";
+import { afterSecondReading, candidates, checkOverview, checkStatement, choosePapers, emaProduct, excerpt, fdaProduct, fdaSearch, medicineList, narrowness, overviewKey, overviewSearches, parseSources, statementsOf, substanceKey, type Product, type RawStatement, type SourceText } from "../src/lib/disease-overview-model";
 import { pmcText } from "../src/lib/pmc-model";
 import { foldWithMap } from "../src/lib/protocol-check";
 
@@ -37,9 +37,14 @@ describe("disease overview: statements", () => {
     assert.deepEqual(t.clinical.map((p) => p.heading), ["What it is", "How common it is"]);
     assert.deepEqual([t.sources.map((s) => s.id), t.read, t.dropped], [["1"], 2, 1]);
     const at = statementsOf(t).findIndex((s) => s.text === "Certain death.");
-    const second = withoutDoubtful(t, new Set([at]))!;
+    const papers = [paper(), paper({ id: "2" })];
+    const second = afterSecondReading(t, papers, ["examplitis"], new Map([[at, ""]]))!;
     assert.deepEqual([second.treatment, second.dropped], [[], 2]);
-    assert.equal(withoutDoubtful(t, new Set([0])), null, "without a plain summary there is no overview");
+    const fixed = afterSecondReading(t, papers, ["examplitis"], new Map([[at, "It may shorten life."]]))!;
+    assert.deepEqual([fixed.treatment[0].points[0].text, fixed.dropped], ["It may shorten life.", 1], "shortened to what its passage says");
+    assert.equal(afterSecondReading(t, papers, ["examplitis"], new Map([[at, "It shortens life by 9 years."]]))!.treatment.length, 0, "the shorter one is checked too");
+    assert.equal(second.plain[0].text, "Examplitis is a disease of the elbow.", "the first sentence names the disease");
+    assert.equal(afterSecondReading(t, papers, ["examplitis"], new Map([[0, ""]])), null, "without a plain summary there is no overview");
   });
 });
 

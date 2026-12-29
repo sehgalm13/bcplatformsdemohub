@@ -8,6 +8,7 @@ import { z } from "zod";
 import { emaMedicines, fdaMedicines } from "./approved-medicines";
 import { db } from "./db";
 import {
+  afterSecondReading,
   candidates,
   checkOverview,
   choosePapers,
@@ -19,7 +20,6 @@ import {
   statementsOf,
   TREATMENT_HEADINGS,
   USES,
-  withoutDoubtful,
   type Candidate,
   type MedicineList,
   type OverviewText,
@@ -166,7 +166,7 @@ const Overview = z.object({
   clinical: z.array(z.object({ heading: z.enum(CLINICAL_HEADINGS), points: z.array(Statement) })),
   treatment: z.array(z.object({ heading: z.enum(TREATMENT_HEADINGS), points: z.array(Statement) })),
 });
-const Checked = z.object({ entries: z.array(z.object({ n: z.number().int(), ok: z.boolean(), why: z.string() })) });
+const Checked = z.object({ entries: z.array(z.object({ n: z.number().int(), ok: z.boolean(), fixed: z.string() })) });
 const Sorted = z.object({ medicines: z.array(z.object({ id: z.string(), use: z.enum(USES), quote: z.string(), kind: z.string() })) });
 
 let client: Anthropic | null = null;
@@ -193,15 +193,17 @@ async function write(names: string[], papers: SourceText[], job: Job): Promise<{
   if (job.text) job.text.doing = `Claude is writing from ${papersOf(papers.length)}`;
   const given = papers.map(({ id, title, journal, year, kind, full, text }) => ({ id, title, journal, year, kind, ...(full ? { full: true } : {}), text }));
   const { answer, model } = await ask(Overview, prompts().overview.text, `<disease>${JSON.stringify(names)}</disease>\nThe papers follow as JSON between the markers.\n<papers>\n${JSON.stringify(given)}\n</papers>`, "medium", `${names[0]}, text`);
-  const checked = checkOverview(answer, papers, names);
+  const checked = checkOverview(answer, papers, names, (text, why) => console.log(`[overview] ${names[0]}, left out: "${text.slice(0, 160)}" (${why})`));
   if (!checked) throw new Error("too little of the overview passed the checks");
   if (job.text) job.text.doing = "Checking every statement against its papers";
-  const list = statementsOf(checked).map((s, n) => ({ n, statement: s.text, passages: s.refs.map((r) => r.quote) }));
+  const from = new Map(papers.map((p) => [p.id, `${p.title} (${p.journal}, ${p.year})`]));
+  const list = statementsOf(checked).map((s, n) => ({ n, statement: s.text, passages: s.refs.map((r) => ({ paper: from.get(r.id), text: r.quote })) }));
   const { answer: second } = await ask(Checked, prompts().check.text, `The entries follow as JSON between the markers.\n<entries>\n${JSON.stringify(list)}\n</entries>`, "medium", `${names[0]}, check`);
-  const ok = new Set(second.entries.filter((e) => e.ok).map((e) => e.n));
-  for (const e of second.entries) if (!e.ok) console.log(`[overview] ${names[0]}, left out: "${list[e.n]?.statement.slice(0, 160)}" (${e.why})`);
+  const read = new Map(second.entries.map((e) => [e.n, e]));
   // One the second reading did not answer for is not shown.
-  const text = withoutDoubtful(checked, new Set(list.filter((e) => !ok.has(e.n)).map((e) => e.n)));
+  const doubtful = new Map(list.flatMap((e) => (read.get(e.n)?.ok ? [] : [[e.n, read.get(e.n)?.fixed ?? ""] as const])));
+  for (const [n, fixed] of doubtful) console.log(`[overview] ${names[0]}, second reading: "${list[n].statement.slice(0, 200)}" -> "${fixed.slice(0, 200)}"`);
+  const text = afterSecondReading(checked, papers, names, doubtful);
   if (!text) throw new Error("too little of the overview passed the second reading");
   console.log(`[overview] ${names[0]}: ${statementsOf(text).length} statements from ${papers.length} papers, ${text.dropped} left out`);
   return { text, model };
@@ -280,7 +282,7 @@ function fixture(key: string, names: string[]): DiseaseOverviewAnswer {
   if (!given || !said) return { text: { state: "none", message: "PubMed has no review or guideline with this name in its title, so no overview is written." }, medicines: { state: "none", message: "" } };
   const at = "2026-12-01T09:00:00.000Z";
   const checked = checkOverview(said.overview, given.papers, names);
-  const text = checked && withoutDoubtful(checked, new Set(said.doubtful));
+  const text = checked && afterSecondReading(checked, given.papers, names, new Map(said.doubtful.map((n) => [n, ""])));
   const cands = candidates(given.products, names);
   const verdicts = cands.flatMap((c) => said.verdicts.filter((v) => v.brand === c.product.brand).map((v) => ({ ...v, id: c.id })));
   return {
