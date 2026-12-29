@@ -138,6 +138,26 @@ export type Checkable = Map<string, { text: string; year?: string; title?: strin
 /** Words of a passage that say something about approval; only then may a statement say it. */
 const SAYS_APPROVAL = /approv|licen[cs]|authori[sz]|\boff.label\b|\bindicated\b|\bindications?\b|designat|fast track|orphan|\blabel/i;
 
+/** The sentence of a cited source that holds a number, the nearest to the copied words and not far from them. */
+function beside(refs: Statement["refs"], sources: Checkable, n: string): Statement["refs"][number] | null {
+  let best: { id: string; from: number; to: number; far: number } | null = null;
+  for (const r of refs) {
+    const text = sources.get(r.id)!.text;
+    const at = text.indexOf(r.quote);
+    if (at < 0) continue;
+    for (const m of text.matchAll(/(?<!\p{L}-?)\d+(?:[.,·]\d+)*/gu)) {
+      const far = Math.max(at - m.index, m.index - at - r.quote.length, 0);
+      if (far > 1500 || (best && far >= best.far) || digits(m[0])[0] !== n) continue;
+      const before = text.slice(Math.max(0, m.index - 220), m.index);
+      const after = text.slice(m.index, m.index + 220);
+      const start = Math.max(...[...before.matchAll(/[.!?;]\s+/g)].map((x) => x.index + x[0].length), 0);
+      const end = /[.!?;](?=\s|$)/.exec(after)?.index;
+      best = { id: r.id, from: m.index - before.length + start, to: m.index + (end === undefined ? after.length : end + 1), far };
+    }
+  }
+  return best && { id: best.id, quote: sources.get(best.id)!.text.slice(best.from, best.to).trim() };
+}
+
 /** Why a statement cannot stand, or the statement with the passages that hold it. `approval`: it may say what is approved when its passage does (treatments, from web pages). */
 export function checkStatement(s: RawStatement, sources: Checkable, names: string[], approval = false): Statement | string {
   const text = s.text.replace(/\s+/g, " ").trim();
@@ -161,8 +181,14 @@ export function checkStatement(s: RawStatement, sources: Checkable, names: strin
   };
   if (!coded.every(known)) return "names something its papers do not";
   // The year of a paper, or in its title, may be said of it ("a 2024 review").
-  const have = new Set([...digits(said), ...digits(names.join(" ; ")), ...refs.flatMap((r) => [...digits(sources.get(r.id)!.year ?? ""), ...digits(sources.get(r.id)!.title ?? "")])]);
-  if (digits(text.replace(CODED, " ")).some((n) => !have.has(n))) return "a number is not in the passage";
+  const have = new Set([...digits(approval ? said.replace(CODED, " ") : said), ...digits(names.join(" ; ")), ...refs.flatMap((r) => [...digits(sources.get(r.id)!.year ?? ""), ...digits(sources.get(r.id)!.title ?? "")])]);
+  const missing = [...new Set(digits(text.replace(CODED, " ").replace(/\bphases? (\d)/gi, (m, n: string) => (new RegExp(`\\bphase ${["", "i", "ii", "iii", "iv"][Number(n)] ?? "-"}\\b`, "i").test(said) ? " " : m))).filter((n) => !have.has(n)))];
+  // Treatments only: a figure that stands beside the copied words is added with its sentence, for the second reading to judge.
+  for (const n of missing) {
+    const more = approval && refs.length < 7 ? beside(refs, sources, n) : null;
+    if (!more) return "a number is not in the passage";
+    if (!refs.some((r) => r.id === more.id && r.quote.includes(more.quote))) refs.push(more);
+  }
   // Names of substances only: a class can stand in the paper in its long or short form ("ACE inhibitors"), which the second reading judges.
   const substance = (m: string) => (/^[\p{L}-]{5,}$/u.test(m.trim()) ? foldText(m).replace(/s$/, "") : "");
   if (s.medicines.some((m) => !whole.includes(substance(m)))) return "names a medicine its papers do not";

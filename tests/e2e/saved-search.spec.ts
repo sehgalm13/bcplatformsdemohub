@@ -49,6 +49,21 @@ test("a search is saved with its results and a checked summary, changed into a n
   await expect(summary).not.toContainText("987654");
   await expect(summary).not.toContainText("Invented Hospital");
   await expect(page.getByTestId("ss-comments")).toContainText("Which E2E hospitals have done this?");
+  // The project background: the disease, what the customer wants in the comment's words, what the searches show; nothing invented.
+  const bg = page.getByTestId("ss-background");
+  await expect(bg).toContainText("E2E Fictional Pharma asks about Lung cancer: this fictional search shows 4 institutions.");
+  await expect(page.getByTestId("pb-disease")).toContainText("is a fictional disease of the lung");
+  await expect(page.getByTestId("pb-needs")).toContainText("“Which E2E hospitals have done this?”");
+  await expect(page.getByTestId("pb-needs").locator("tbody tr")).toHaveCount(1);
+  await expect(page.getByTestId("pb-needs")).toContainText("Answered");
+  await expect(page.getByTestId("pb-needs")).toContainText("do not show how many patients");
+  await expect(page.getByTestId("pb-clarify")).toContainText("Which patients does E2E Fictional Pharma mean?");
+  for (const t of ["987654", "Invented Hospital", "invented wish", "Doubtful"]) await expect(bg).not.toContainText(t);
+  // It rests on the other searches too: real-world data sources beside the trials.
+  await page.getByTestId("pb-about-i").click();
+  await expect(page.getByTestId("pb-about")).toContainText("All real-world data sources");
+  await page.keyboard.press("Escape");
+  expect((await bg.boundingBox())!.y).toBeLessThan((await summary.boundingBox())!.y);
   // The disease overview as it was that day: shown first, folded, and never asked for again.
   await expect(page.getByTestId("dx-plain")).toContainText("cells in the lung grow without control");
   await expect(page.getByTestId("dx-med-count")).toContainText("2 substances");
@@ -92,6 +107,8 @@ test("a search is saved with its results and a checked summary, changed into a n
     expect(m).toContain("I have shared the search with you on Demo Hub.");
     expect(m).toContain(url);
     expect(m).toContain("E2E: Germany only.");
+    expect(m).toMatch(/project background/i);
+    expect(m).toContain("What E2E Fictional Pharma wants");
     expect(m).toContain("is the first of");
     expect(m).toContain("cells in the lung grow without control");
     expect(m).toMatch(/Approved for it \(2: .*examplinib, testumab[\s\S]*In development: Candidatib/);
@@ -102,6 +119,12 @@ test("a search is saved with its results and a checked summary, changed into a n
   await page.getByTestId("ss-new-comment").fill("E2E: only for us.");
   await page.getByRole("button", { name: "Add comment" }).click();
   await expect(page.getByTestId("ss-comments")).toContainText("E2E: only for us.");
+
+  // The background is written again with it; the link keeps the one of its day.
+  await page.getByRole("button", { name: "Update it with the new comments" }).click();
+  await expect(page.getByTestId("ss-background-due")).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.getByTestId("ss-background-working")).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.getByTestId("pb-needs")).toContainText("only for us");
 
   // Without an account: everything as saved, and nothing to do but look.
   const guest = await browser.newContext();
@@ -115,6 +138,7 @@ test("a search is saved with its results and a checked summary, changed into a n
   await expect(g.getByTestId("ss-shared-page")).toContainText("E2E Fictional Pharma");
   await expect(g.getByTestId("ss-comments")).toContainText("E2E: Germany only.");
   await expect(g.getByTestId("ss-comments")).not.toContainText("only for us");
+  await expect(g.getByTestId("pb-needs")).toContainText("“E2E: Germany only.”");
   await expect(g.getByTestId("ss-summary")).toContainText("in this fictional search");
   await expect(g.getByTestId("ss-table-hospitals")).toBeVisible();
   await g.getByTestId("dx-toggle").click();

@@ -3,11 +3,12 @@ import { escapeHtml as esc, longDate } from "./leave-behind-email";
 import type { DiseaseOverviewAnswer } from "./disease-overview";
 import { practiceNames, pipelineNames } from "./treatments-model";
 import { forIt } from "./disease-overview-model";
+import { STATUS_WORDS, type Background } from "./project-background-model";
 import { cellText, nf, shownCell, type Cell, type SearchSnapshot, type SearchSummary, type SnapTable } from "./saved-search-model";
 
 /**
  * A saved search as an email the sender sends from their own mail app (no email service): the whole search and Claude's summary
- * with the same parts as in the hub (the sender's comments first), so nobody has to open it. Formatted HTML (tables, inline styles repeated on an inner
+ * with the same parts as in the hub (the sender's comments first), so nobody has to open it: the project background first. Formatted HTML (tables, inline styles repeated on an inner
  * span, which mail editors keep on paste), a plain-text version, and an Outlook draft through `emlDraft`. Pure; unit-tested.
  * The first rows of each table are in the email (Gmail cuts emails over about 100 KB); the link opens the rest.
  */
@@ -18,6 +19,7 @@ export interface SearchEmailInput {
   snapshot: SearchSnapshot;
   summary: SearchSummary | null;
   overview: DiseaseOverviewAnswer | null;
+  background?: Background | null;
   comments: { author: string; at: string; body: string }[];
   link: { url: string; expiresAt: string };
 }
@@ -30,6 +32,7 @@ export interface SearchEmail {
 /** The user's request (December 2026): every shared-search email says that it is confidential. */
 export const CONFIDENTIAL =
   "Confidential. This email and the linked search are intended only for the person they were sent to and may contain confidential information of BC Platforms. Please do not forward, copy or share them without the sender's agreement. If you received this email by mistake, please tell the sender and delete it.";
+export const BACKGROUND_BY = "Written by Claude (AI) from the comments, public sources on the disease and the searches; every number and name was checked against them.";
 export const BY_CLAUDE = "Written by Claude (AI) from the results of this search.";
 
 /** The disease overview in short: the plain-language summary and the treatments by name; the link has all of it with its sources. */
@@ -111,6 +114,7 @@ function emailWith(i: SearchEmailInput, rowsIn: Rows): SearchEmail {
   };
 
   const about = overviewInShort(i.overview);
+  const b = i.background;
   const BUTTON = f(15, C["brand-ink"], "font-weight:700;text-decoration:none;");
   const parts = [
     p(esc(greeting(i.to))),
@@ -121,6 +125,18 @@ function emailWith(i: SearchEmailInput, rowsIn: Rows): SearchEmail {
     p(esc(`For ${i.customer}. Searched on ${longDate(s.at.slice(0, 10))}.`), f(14, C.muted)),
     ...(i.comments.length
       ? [h2("Comments"), ...i.comments.map((c) => p(`${esc(c.body).replace(/\r?\n/g, "<br>")}<br>${sp(SMALL, esc(`${c.author}, ${longDate(c.at.slice(0, 10))}`))}`))]
+      : []),
+    ...(b
+      ? [
+          h2("Project background"),
+          ...(b.headline ? [p(esc(b.headline), f(16, C.ink, "font-weight:700;"))] : []),
+          ...(b.disease.length ? [h3("The disease"), p(esc(b.disease.join(" ")))] : []),
+          ...(b.customer.length ? [h3(`What ${i.customer} wants`), p(esc(b.customer.join(" ")))] : []),
+          ...b.needs.flatMap((n, k) => [h3(`${k + 1}. ${n.need} (${STATUS_WORDS[n.status].toLowerCase()})`), ...(n.found.length ? [list(n.found)] : []), ...(n.open ? [p(`${esc("Still open: ")}${esc(n.open)}`)] : [])]),
+          ...b.research.flatMap((r) => [h3(r.heading), list(r.points)]),
+          ...(b.clarify.length ? [h3(`To settle with ${i.customer}`), list(b.clarify)] : []),
+          p(esc(BACKGROUND_BY), SMALL),
+        ]
       : []),
     ...(i.summary
       ? [
@@ -157,6 +173,16 @@ function searchText(i: SearchEmailInput, rowsIn: Rows): string {
   const s = i.snapshot;
   const out = [greeting(i.to), "", INTRO, "", `Open the search: ${i.link.url}`, `No account is needed. The link works until ${longDate(i.link.expiresAt)}.`, "", s.title.toUpperCase(), `For ${i.customer}. Searched on ${longDate(s.at.slice(0, 10))}.`, ""];
   if (i.comments.length) out.push("COMMENTS", ...i.comments.flatMap((c) => [c.body, `(${c.author}, ${longDate(c.at.slice(0, 10))})`, ""]));
+  const b = i.background;
+  if (b) {
+    out.push("PROJECT BACKGROUND", ...(b.headline ? [b.headline, ""] : []));
+    if (b.disease.length) out.push("The disease", b.disease.join(" "), "");
+    if (b.customer.length) out.push(`What ${i.customer} wants`, b.customer.join(" "), "");
+    b.needs.forEach((n, k) => out.push(`${k + 1}. ${n.need} (${STATUS_WORDS[n.status].toLowerCase()})`, ...n.found.map((x) => `- ${x}`), ...(n.open ? [`Still open: ${n.open}`] : []), ""));
+    for (const r of b.research) out.push(r.heading, ...r.points.map((x) => `- ${x}`), "");
+    if (b.clarify.length) out.push(`To settle with ${i.customer}`, ...b.clarify.map((x) => `- ${x}`), "");
+    out.push(BACKGROUND_BY, "");
+  }
   if (i.summary) {
     out.push("SUMMARY", ...[i.summary.headline, i.summary.overview].filter(Boolean).flatMap((x) => [x, ""]));
     for (const x of i.summary.sections) out.push(x.heading, ...x.points.map((y) => `- ${y}`), "");

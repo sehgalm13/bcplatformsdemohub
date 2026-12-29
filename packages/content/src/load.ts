@@ -169,6 +169,10 @@ export function loadParticipantsPrompt(root = findRepoRoot()): { version: string
 export function loadSearchSummaryPrompt(root = findRepoRoot()): { version: string; text: string } {
   return versionedPrompt(root, "search-summary-prompt.md", "sites");
 }
+/** Claude's instructions for the project background of a saved search: writing it, checking it (each versioned by its first line). */
+export function loadBackgroundPrompts(root = findRepoRoot()): Record<"write" | "check", { version: string; text: string }> {
+  return { write: versionedPrompt(root, "project-background-prompt.md", "sites"), check: versionedPrompt(root, "project-background-check-prompt.md", "sites") };
+}
 /** Claude's instructions for the disease overview of Site Intelligence: writing it, checking it, sorting the medicines, looking for the other treatments and checking those (each versioned by its first line). */
 export function loadDiseasePrompts(root = findRepoRoot()): Record<"overview" | "check" | "medicines" | "treatments" | "treatmentsCheck", { version: string; text: string }> {
   return {

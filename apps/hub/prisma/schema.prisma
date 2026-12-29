@@ -314,7 +314,7 @@ model SavedSearch {
   id        String               @id @default(cuid())
   /// What was searched, in a few words ("Vitiligo")
   title     String
-  /// The customer the search was made for; never sent to Claude
+  /// The customer the search was made for; sent to Claude only for the project background
   customer  String
   createdBy String
   createdAt DateTime             @default(now())
@@ -347,6 +347,8 @@ model SavedSearchVersion {
   summary   Json?
   /// DiseaseOverviewAnswer (disease-overview.ts) as it was that day; null for a search that names no disease, or not added yet
   overview  Json?
+  /// Background[] (project-background-model.ts), the newest last: written again when comments are added; a link shows the one of its day
+  background Json?
   createdBy String
   createdAt DateTime    @default(now())
 

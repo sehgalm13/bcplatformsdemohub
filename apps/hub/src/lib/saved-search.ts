@@ -9,6 +9,8 @@ import { finishedOverview, type DiseaseOverviewAnswer } from "./disease-overview
 import { overviewKey } from "./disease-overview-model";
 import { allNamesOf } from "./epi-fetch";
 import type { Prisma } from "@/generated/prisma/client";
+import { besideSearches, writeBackground } from "./project-background";
+import { backgroundFor, type Background } from "./project-background-model";
 import { aiConfigured, MODEL } from "./protocol-ai";
 import { OverviewQueryError } from "./rwd-overview-model";
 import { checkSearchSummary, cleanQuery, forClaude, paramsOf, titleOf, versionStatus, type RawSearchSummary, type SearchSnapshot, type StoredSearchSummary, SUMMARY_HEADINGS } from "./saved-search-model";
@@ -43,7 +45,17 @@ export function diseaseOf(query: string): string {
 /** An overview nobody has read yet takes about five minutes; the results and the summary show meanwhile. */
 const OVERVIEW_WAIT_MS = 8 * 60 * 1000;
 
-/** Puts the results together, has Claude write the summary, and adds the overview of the disease: whatever is not there yet. Never throws. */
+const KEPT_BACKGROUNDS = 12;
+const backgroundsOf = (v: { background: unknown }) => (v.background as Background[] | null) ?? [];
+/** The comments a version's background is written from: those on it and the versions before. */
+const commentsFor = (searchId: string, number: number) => db.savedSearchComment.findMany({ where: { searchId, version: { lte: number } }, orderBy: { createdAt: "asc" }, take: 60 });
+/** Whether the background is missing or a comment was written since. */
+export const backgroundDue = (v: { background: unknown }, comments: { createdAt: Date }[]): boolean => {
+  const last = backgroundsOf(v).at(-1);
+  return !last || comments.some((c) => c.createdAt.toISOString() > last.commentsUntil);
+};
+
+/** Puts the results together, has Claude write the summary, adds the overview of the disease, then has the project background written: whatever is not there yet. Never throws. */
 export async function buildVersion(id: string): Promise<void> {
   const v = await db.savedSearchVersion.findUnique({ where: { id }, include: { search: { select: { customer: true } } } });
   if (!v) return;
@@ -74,17 +86,33 @@ export async function buildVersion(id: string): Promise<void> {
       return e instanceof SummaryError ? e.message : "Claude could not be reached. Try again in a few minutes.";
     }
   };
-  const addOverview = async () => {
+  const addOverview = async (): Promise<DiseaseOverviewAnswer | null> => {
     const disease = diseaseOf(v.query);
-    if (v.overview || !disease) return;
+    if (v.overview || !disease) return v.overview as DiseaseOverviewAnswer | null;
     try {
       const overview = await finishedOverview(disease, OVERVIEW_WAIT_MS);
       if (overview) await keep({ overview: JSON.parse(JSON.stringify(overview)) });
+      return overview;
     } catch (e) {
       console.warn(`[saved] disease overview: ${e instanceof Error ? e.message.slice(0, 200) : e}`);
+      return null;
     }
   };
-  const [error] = await Promise.all([writeSummary(), addOverview()]);
+  const addBackground = async (overview: Promise<DiseaseOverviewAnswer | null>) => {
+    try {
+      if (!backgroundDue(v, await commentsFor(v.searchId, v.number))) return void (await overview);
+      const beside = await besideSearches(v.query);
+      const about = await overview;
+      // Read again: a comment written meanwhile counts too.
+      const comments = (await commentsFor(v.searchId, v.number)).map((c) => ({ at: c.createdAt.toISOString(), body: c.body }));
+      const written = await writeBackground({ customer: v.search.customer, comments, overview: about, snapshot: results, beside });
+      await keep({ background: JSON.parse(JSON.stringify([...backgroundsOf(v), written].slice(-KEPT_BACKGROUNDS))) });
+    } catch (e) {
+      console.warn(`[saved] background: ${e instanceof Error ? e.message.slice(0, 300) : e}`);
+      await overview;
+    }
+  };
+  const [error] = await Promise.all([writeSummary(), addBackground(addOverview())]);
   await keep({ status: "done", error }).catch(() => {});
 }
 
@@ -162,10 +190,11 @@ export async function addMember(searchId: string, username: string, seen: boolea
 }
 export const touch = (id: string, by: string) => db.savedSearch.update({ where: { id }, data: { updatedAt: new Date(), updatedBy: by } });
 
-export const versionContent = (v: { snapshot: unknown; summary: unknown; overview: unknown }) => ({
+export const versionContent = (v: { snapshot: unknown; summary: unknown; overview: unknown; background: unknown }, sharedAt?: Date) => ({
   snapshot: v.snapshot as SearchSnapshot | null,
   summary: v.summary as StoredSearchSummary | null,
   overview: v.overview as DiseaseOverviewAnswer | null,
+  background: backgroundFor(v.background as Background[] | null, sharedAt?.toISOString()),
 });
 
 /** What a link opens: its version as it was, with the comments written up to the day it was shared. Null for an unknown, expired or switched-off link. */
@@ -181,6 +210,6 @@ export async function linkContent(raw: string) {
     db.savedSearchComment.findMany({ where: { searchId: link.searchId, version: { lte: link.version }, createdAt: { lte: link.createdAt } }, orderBy: { createdAt: "asc" } }),
   ]);
   if (!version?.snapshot) return null;
-  return { searchId: link.searchId, version: link.version, customer: link.search.customer, comments, ...versionContent(version), expiresAt: link.expiresAt };
+  return { searchId: link.searchId, version: link.version, customer: link.search.customer, comments, ...versionContent(version, link.createdAt), expiresAt: link.expiresAt };
 }
 export { paramsOf, titleOf, versionStatus };

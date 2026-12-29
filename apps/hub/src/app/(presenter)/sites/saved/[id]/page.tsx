@@ -9,7 +9,7 @@ import { ShareSearch } from "@/components/sites/ShareSearch";
 import { db } from "@/lib/db";
 import { longDate } from "@/lib/leave-behind-email";
 import { changesBetween, versionStatus, type SearchSnapshot } from "@/lib/saved-search-model";
-import { addMember, diseaseOf, searchFor, versionContent } from "@/lib/saved-search";
+import { addMember, backgroundDue, diseaseOf, searchFor, versionContent } from "@/lib/saved-search";
 import { requirePresenter, requireSignedIn } from "@/lib/session";
 import { addComment, deleteSearch, renameCustomer, switchOffLink, tryAgain } from "../actions";
 
@@ -34,12 +34,12 @@ export default async function SavedSearchPage({ params, searchParams }: { params
   const v = s.versions.find((x) => x.number === Number(asked)) ?? s.versions[s.versions.length - 1];
   const before = s.versions.filter((x) => x.number < v.number).pop();
   const [full, prev, hubUsers] = await Promise.all([
-    db.savedSearchVersion.findUniqueOrThrow({ where: { id: v.id }, select: { snapshot: true, summary: true, overview: true } }),
+    db.savedSearchVersion.findUniqueOrThrow({ where: { id: v.id }, select: { snapshot: true, summary: true, overview: true, background: true } }),
     before ? db.savedSearchVersion.findUnique({ where: { id: before.id }, select: { snapshot: true } }) : null,
     db.presenter.findMany({ where: { disabledAt: null, username: { not: me } }, orderBy: { username: "asc" }, select: { username: true } }),
     addMember(s.id, me, true),
   ]);
-  const { snapshot, summary, overview } = versionContent(full);
+  const { snapshot, summary, overview, background } = versionContent(full);
   const status = versionStatus(v);
   const running = status === "results" || status === "summary";
   const old = prev?.snapshot as unknown as SearchSnapshot | null;
@@ -77,6 +77,18 @@ export default async function SavedSearchPage({ params, searchParams }: { params
         {retry("Add the disease overview")}
       </div>
     ) : null;
+  const due = backgroundDue(full, s.comments.filter((c) => c.version <= v.number));
+  const backgroundNote =
+    !snapshot || !due ? null : running ? (
+      <span className="small muted" role="status" data-testid="ss-background-working">
+        {background ? "Being written again with the new comments." : "The project background is being written, once the disease overview is there. The page updates by itself."}
+      </span>
+    ) : (
+      <>
+        <span className="muted" data-testid="ss-background-due">{background ? "Comments were added since." : "This version has no project background."}</span>
+        {retry(background ? "Update it with the new comments" : "Write the project background")}
+      </>
+    );
   const names = [...new Set([s.createdBy, ...s.members.map((m) => m.username)])];
   const active = s.links.filter((l) => !l.revokedAt && l.expiresAt > new Date());
 
@@ -137,6 +149,9 @@ export default async function SavedSearchPage({ params, searchParams }: { params
         summaryNote={note}
         overview={overview}
         overviewNote={overviewNote}
+        customer={s.customer}
+        background={background}
+        backgroundNote={backgroundNote}
         comments={s.comments}
         versions={s.versions.length}
         commentForm={

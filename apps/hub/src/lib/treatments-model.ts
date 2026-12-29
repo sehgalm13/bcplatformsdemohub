@@ -12,7 +12,7 @@ import { foldText, plain } from "./pubmed-model";
  */
 
 /** Raise it with every change to the rules below: stored treatments are then looked for again. */
-export const CARE_RULES = 2;
+export const CARE_RULES = 3;
 
 // ---------- where a fact comes from ----------
 
@@ -42,8 +42,8 @@ export const bareText = (t: string) =>
     .trim();
 const MONTH = "(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)";
 const DATED = new RegExp(`\\b${MONTH}\\.? \\d{1,2}(?:st|nd|rd|th)?,? 20\\d\\d\\b|\\b\\d{1,2} ${MONTH}\\.?,? 20\\d\\d\\b|\\b20\\d\\d-\\d\\d-\\d\\d\\b`);
-/** The date a page bears at its top, in its own words; "" when it bears none. */
-export const pageDate = (text: string): string => DATED.exec(text.slice(0, 1500))?.[0] ?? "";
+/** The first date a page bears (menus can stand before it), in its own words; "" when it bears none. */
+export const pageDate = (text: string): string => DATED.exec(text.slice(0, 5000))?.[0] ?? "";
 /** Sites never searched or opened: Medscape's terms forbid it (WebMD is its owner); the others only repeat what others say. */
 export const BLOCKED_SITES = ["medscape.com", "webmd.com", "drugs.com", "wikipedia.org", "reddit.com", "facebook.com", "x.com", "youtube.com", "quora.com"];
 const siteOf = (url: string) => {

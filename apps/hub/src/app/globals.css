@@ -3655,6 +3655,33 @@ button.auth-submit:disabled { opacity: 0.85; cursor: progress; }
 .ss-changes del { color: var(--bc-color-muted); }
 .ss-changes ins { font-weight: 600; text-decoration: none; }
 .ss-changes ins::before { content: "→ "; font-weight: 400; }
+/* Project background of a saved search */
+.si-atlas .pb { margin: 0 0 18px; }
+.pb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 10px; }
+.pb-head h2 { margin: 0; font-size: 1.2rem; }
+.pb-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-left: auto; font-size: 0.9rem; }
+.pb-note form { margin: 0; }
+.pb .ss-headline { margin: 0 0 16px; max-width: 110ch; }
+.pb h3 { margin: 0 0 6px; font-size: 0.95rem; font-weight: 600; color: var(--bc-color-brand); }
+.pb h4 { margin: 0 0 4px; font-size: 0.88rem; font-weight: 600; }
+.pb p { margin: 0; line-height: 1.6; }
+.pb ul { margin: 0; padding-left: 1.2em; }
+.pb li { line-height: 1.55; }
+.pb li + li { margin-top: 4px; }
+.pb-quote { margin-top: 3px; line-height: 1.45; }
+.pb-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px 40px; }
+.pb-two > section { max-width: 90ch; }
+.pb > section { margin-top: 22px; }
+.pb table { table-layout: fixed; }
+.pb td { vertical-align: top; overflow-wrap: anywhere; }
+.pb th:nth-child(1) { width: 25%; }
+.pb th:nth-child(3) { width: 27%; }
+.pb-status { display: block; width: fit-content; margin-top: 7px; padding: 1px 9px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
+.pb-answered { background: var(--bc-color-highlight-100); color: var(--bc-color-brand-700); }
+.pb-partly { background: var(--bc-color-brand-50); color: var(--bc-color-brand-700); }
+.pb-open { background: var(--bc-color-paper); border: 1px solid var(--bc-color-border); color: var(--bc-color-muted); }
+.pb-research { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px 34px; }
+.pb-read { margin-top: 10px; }
 .ss-top { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(300px, 1fr); align-items: start; gap: 18px; }
 .ss-side { display: grid; gap: 18px; }
 .ss-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 16px; font-size: 0.92rem; }

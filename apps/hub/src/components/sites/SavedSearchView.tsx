@@ -3,8 +3,10 @@ import { BY_CLAUDE } from "@/lib/saved-search-email";
 import type { SearchSnapshot, SearchSummary } from "@/lib/saved-search-model";
 import { longDate } from "@/lib/leave-behind-email";
 import type { DiseaseOverviewAnswer } from "@/lib/disease-overview";
+import type { Background } from "@/lib/project-background-model";
 import { DiseasePanel } from "./DiseasePanel";
 import { Info } from "./Info";
+import { ProjectBackground } from "./ProjectBackground";
 import { SnapTables } from "./SnapTables";
 
 export interface ShownComment {
@@ -16,7 +18,7 @@ export interface ShownComment {
 }
 
 /**
- * One version of a saved search as everyone sees it, in the hub and behind a link: the disease overview, Claude's summary, the comments, what was
+ * One version of a saved search as everyone sees it, in the hub and behind a link: the disease overview, the project background, Claude's summary, the comments, what was
  * searched, then the results as they were. The email holds the same, the overview in short.
  */
 export function SavedSearchView({
@@ -25,6 +27,9 @@ export function SavedSearchView({
   summaryNote,
   overview,
   overviewNote,
+  customer,
+  background,
+  backgroundNote,
   comments,
   versions,
   commentForm,
@@ -37,6 +42,10 @@ export function SavedSearchView({
   overview: DiseaseOverviewAnswer | null;
   /** Shown while there is none: it is being added, or can be. */
   overviewNote?: ReactNode;
+  customer: string;
+  background: Background | null;
+  /** It is being written, or can be (again). */
+  backgroundNote?: ReactNode;
   comments: ShownComment[];
   /** How many versions there are: with one, a comment does not say which. */
   versions: number;
@@ -45,6 +54,7 @@ export function SavedSearchView({
   return (
     <>
       {overview ? <DiseasePanel condition="" first={overview} /> : overviewNote}
+      <ProjectBackground b={background} customer={customer} note={backgroundNote} />
       <div className="ss-top">
         <section className="card ss-summary" aria-labelledby="ss-summary-h" data-testid="ss-summary">
           <h2 id="ss-summary-h">Summary</h2>

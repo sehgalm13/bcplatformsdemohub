@@ -8,7 +8,7 @@ import { origin } from "@/lib/origin";
 import { emlDraft } from "@/lib/leave-behind-email";
 import { searchEmail, type SearchEmail } from "@/lib/saved-search-email";
 import { cleanQuery, kindOf, versionStatus } from "@/lib/saved-search-model";
-import { addMember, buildVersion, diseaseOf, paramsOf, searchFor, startVersion, titleOf, touch, versionContent } from "@/lib/saved-search";
+import { addMember, backgroundDue, buildVersion, diseaseOf, paramsOf, searchFor, startVersion, titleOf, touch, versionContent } from "@/lib/saved-search";
 import { presenterOrNull, requireAdmin, requirePresenter } from "@/lib/session";
 import { linkTtlDays, newLinkToken } from "@/lib/tokens";
 
@@ -44,14 +44,14 @@ export async function saveSearch(_: SaveState, formData: FormData): Promise<Save
   redirect(`/sites/saved/${id}?v=${v.number}`);
 }
 
-/** Starts the work on a version again for what it lacks: its results when they failed, Claude's summary, the overview of the disease. */
+/** Starts the work on a version again for what it lacks: its results when they failed, Claude's summary, the overview of the disease, the project background (also when comments were added since). */
 export async function tryAgain(formData: FormData) {
   const me = await requirePresenter();
   const s = await searchFor(me, text(formData, "searchId", 40));
   const v = s?.versions.find((x) => x.id === text(formData, "versionId", 40));
   if (!s || !v || !["failed", "done"].includes(versionStatus(v))) return;
-  const full = await db.savedSearchVersion.findUniqueOrThrow({ where: { id: v.id }, select: { snapshot: true, summary: true, overview: true } });
-  if (full.summary && (full.overview || !diseaseOf(v.query))) return;
+  const full = await db.savedSearchVersion.findUniqueOrThrow({ where: { id: v.id }, select: { snapshot: true, summary: true, overview: true, background: true } });
+  if (full.summary && (full.overview || !diseaseOf(v.query)) && !backgroundDue(full, s.comments.filter((c) => c.version <= v.number))) return;
   await db.savedSearchVersion.update({ where: { id: v.id }, data: { status: full.snapshot ? "summary" : "results", startedAt: new Date(), error: "" } });
   after(() => buildVersion(v.id));
   revalidatePath(`/sites/saved/${s.id}`);
@@ -95,7 +95,7 @@ export async function shareSearch(formData: FormData): Promise<Shared> {
   const number = Number(formData.get("version"));
   if (!s) return { error: "This saved search no longer exists." };
   const v = await db.savedSearchVersion.findUnique({ where: { searchId_number: { searchId: s.id, number } } });
-  const { snapshot, summary, overview } = v ? versionContent(v) : { snapshot: null, summary: null, overview: null };
+  const { snapshot, summary, overview, background } = v ? versionContent(v) : { snapshot: null, summary: null, overview: null, background: null };
   if (!v || !snapshot) return { error: "The results of this version are not ready yet." };
   const colleague = text(formData, "username", 120);
   if (colleague) {
@@ -114,6 +114,7 @@ export async function shareSearch(formData: FormData): Promise<Shared> {
     snapshot,
     summary,
     overview,
+    background,
     comments: s.comments.filter((c) => c.version <= number && c.createdAt <= link.createdAt).map((c) => ({ author: c.author, at: c.createdAt.toISOString(), body: c.body })),
     link: { url, expiresAt },
   });

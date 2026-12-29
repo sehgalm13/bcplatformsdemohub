@@ -740,6 +740,7 @@
       ]
     }
   ],
+  "projectBackground": {"text": {"headline": {"text": "{CUSTOMER} asks about {TITLE}: this fictional search shows {TOTAL} institutions.", "names": []}, "disease": [{"text": "{TITLE} is a fictional disease of the lung.", "names": []}, {"text": "An invented 987654 people have it.", "names": []}], "customer": [{"text": "{CUSTOMER} has asked which places have done this.", "names": []}], "needs": [{"need": "Which hospitals have experience?", "quote": "{COMMENT}", "status": "answered", "found": [{"text": "{FIRST} is the first on the list.", "names": ["{FIRST}"]}, {"text": "Invented Hospital of Nowhere takes part.", "names": ["Invented Hospital of Nowhere"]}, {"text": "Doubtful: all of them would take part.", "names": []}], "open": "Registries do not show how many patients a hospital sees."}, {"need": "An invented wish", "quote": "words that nobody wrote in a comment", "status": "answered", "found": [{"text": "{FIRST} has it.", "names": ["{FIRST}"]}], "open": ""}], "research": [{"heading": "Trials", "points": [{"text": "The registries list studies in {TOTAL} institutions.", "names": []}]}], "clarify": ["Which patients does {CUSTOMER} mean?"]}, "fixes": [{"text": "Doubtful: all of them would take part.", "fix": "-"}]},
   "searchSummary": {
     "headline": "{FIRST} is the first of {TOTAL} institutions in this fictional search for {TITLE}.",
     "overview": "This fictional search looked for {TITLE}. An invented total of 987654 patients must not be shown.",

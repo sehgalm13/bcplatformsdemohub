@@ -49,6 +49,14 @@ describe("treatments: what stands", () => {
     const t: CareTrial = { ...given.trials[0], id: "NCT99000903", medicines: ["AK112"] };
     assert.equal(run({ specific: [], practice: [], pipeline: [{ name: "Ivonex (AK112)", brand: "", company: "", what: "antibody", trials: [t.id], stopped: false, facts: [] }] }, { papers: [], trials: [t], pages: [] }).pipeline[0].name, "AK112", "only the names its sources use");
   });
+  it("adds the sentence beside the copied words that holds a missing number, never one from far away", () => {
+    const page: Page = { url: "https://news.example/b", title: "News", read: "", text: `The phase III TRIAL-2 study read out. At week 52, 21.86% reached the goal with Ivonex. On placebo it was 2.40% of people. ${"Filler words without any figure here. ".repeat(60)} The company employs 777 people.` };
+    const say = (t: string, q: string) => run({ specific: [fact(t, page.url, q)], practice: [], pipeline: [] }, { papers: [], trials: [], pages: [page] }).specific;
+    const s = say("In the phase 3 study 21.86% reached the goal versus 2.40% on placebo.", "The phase III TRIAL-2 study read out");
+    assert.deepEqual(s[0].refs.map((r) => r.quote), ["The phase III TRIAL-2 study read out", "At week 52, 21.86% reached the goal with Ivonex.", "On placebo it was 2.40% of people."]);
+    assert.equal(say("The study had 777 people.", "The phase III TRIAL-2 study read out").length, 0);
+    assert.equal(say("The phase 2 study had 21.86%.", "The phase III TRIAL-2 study read out").length, 0);
+  });
   it("applies the second reading: shorter facts, wrong labels out, unanswered rows out", () => {
     assert.equal(careEntries(care).length, 6);
     const last = afterCareReading(care, given, said.careVerdicts, names);

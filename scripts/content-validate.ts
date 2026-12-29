@@ -29,6 +29,7 @@ import {
   loadSuggestPrompt,
   loadExplainPrompt,
   loadDiseasePrompts,
+  loadBackgroundPrompts,
   loadParticipantsPrompt,
   loadSearchSummaryPrompt,
   loadSummaryPrompt,
@@ -167,6 +168,7 @@ attempt("content/feasibility/guidance.yaml", () => loadFeasibilityGuidance(root)
 attempt("content/feasibility/suggest-prompt.md", () => loadSuggestPrompt(root));
 attempt("content/feasibility/explain-prompt.md", () => loadExplainPrompt(root));
 attempt("content/sites/disease-*-prompt.md", () => loadDiseasePrompts(root));
+attempt("content/sites/project-background-*prompt.md", () => loadBackgroundPrompts(root));
 attempt("content/sites/participants-prompt.md", () => loadParticipantsPrompt(root));
 attempt("content/sites/search-summary-prompt.md", () => loadSearchSummaryPrompt(root));
 attempt("content/feasibility/summary-prompt.md", () => loadSummaryPrompt(root));

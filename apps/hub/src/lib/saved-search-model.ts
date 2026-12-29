@@ -338,18 +338,46 @@ export function forClaude(s: SearchSnapshot, comment: string, customer: string):
     settings: s.settings,
     figures: s.figures,
     gaps: s.gaps,
-    tables: s.tables.map((t) => {
-      const rows = t.rows.slice(0, ROWS_FOR_CLAUDE[t.id] ?? 30).map((r) => r.map(cellText));
-      return { title: t.title, total: t.total, shown: rows.length, order: t.order, columns: t.columns.map((c) => c.label), rows };
-    }),
+    tables: tablesForClaude(s, (id) => ROWS_FOR_CLAUDE[id] ?? 30),
     comment: hide ? comment.replace(new RegExp(hide, "gi"), "the customer") : comment,
   });
 }
 
-const fold = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}]+/gu, " ").toLowerCase().trim();
+/** The first rows of each table, as Claude reads them. */
+export const tablesForClaude = (s: SearchSnapshot, rows: (id: string) => number) =>
+  s.tables.map((t) => {
+    const first = t.rows.slice(0, rows(t.id)).map((r) => r.map(cellText));
+    return { title: t.title, total: t.total, shown: first.length, order: t.order, columns: t.columns.map((c) => c.label), rows: first };
+  });
+
+export const fold = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}]+/gu, " ").toLowerCase().trim();
 /** Numbers as written, thousands evened out: "1,234", "1 234" and "1234" are one; "12.5" stays apart from "125". */
 const numbersIn = (s: string): string[] =>
   (s.replace(/(\d)[\u00a0\u202f ](?=\d{3}(?!\d))/g, "$1").match(/\d+(?:[.,]\d+)*/g) ?? []).map((n) => n.replace(/,(?=\d{3}(?!\d))/g, "").replace(",", "."));
+
+/**
+ * What a sentence may say: every number stands in what Claude was given (one that names an institution, sponsor or record may use
+ * only the numbers of its own rows and those outside the tables), and every name stands there too.
+ */
+export function grounding(given: string, tables: { total: number; rows: string[][] }[], outside: unknown): { right: (s: string) => boolean; known: (names: string[]) => boolean } {
+  const all = new Set(numbersIn(given.replace(/\\"/g, '"')));
+  const general = numbersIn(JSON.stringify(outside));
+  const rows = new Map<string, string[]>();
+  for (const r of tables.flatMap((t) => t.rows)) {
+    const name = fold(r[0] ?? "");
+    if (name.length > 5) rows.set(name, [...(rows.get(name) ?? []), ...r]);
+  }
+  const text = ` ${fold(given)} `;
+  return {
+    right: (s) => {
+      const said = ` ${fold(s)} `;
+      const own = [...rows].filter(([name]) => said.includes(` ${name} `)).flatMap(([, r]) => r);
+      const allowed = own.length ? new Set([...general, ...numbersIn(own.join(" ; "))]) : all;
+      return numbersIn(s).every((n) => allowed.has(n));
+    },
+    known: (names) => names.every((n) => !fold(n) || text.includes(` ${fold(n)} `)),
+  };
+}
 
 /**
  * Claude's summary with only what the results hold: a sentence or point with a number that is not in what Claude was given, or
@@ -359,20 +387,7 @@ const numbersIn = (s: string): string[] =>
  */
 export function checkSearchSummary(raw: RawSearchSummary, given: string): SearchSummary | null {
   const g = JSON.parse(given) as { tables: { total: number; rows: string[][] }[] } & Record<string, unknown>;
-  const known = new Set(numbersIn(given.replace(/\\"/g, '"')));
-  const general = numbersIn(JSON.stringify({ ...g, tables: g.tables.map((t) => t.total) }));
-  const rows = new Map<string, string[]>();
-  for (const r of g.tables.flatMap((t) => t.rows)) {
-    const name = fold(r[0] ?? "");
-    if (name.length > 5) rows.set(name, [...(rows.get(name) ?? []), ...r]);
-  }
-  const text = ` ${fold(given)} `;
-  const right = (s: string) => {
-    const said = ` ${fold(s)} `;
-    const own = [...rows].filter(([name]) => said.includes(` ${name} `)).flatMap(([, r]) => r);
-    const allowed = own.length ? new Set([...general, ...numbersIn(own.join(" ; "))]) : known;
-    return numbersIn(s).every((n) => allowed.has(n));
-  };
+  const { right, known } = grounding(given, g.tables, { ...g, tables: g.tables.map((t) => t.total) });
   let dropped = 0;
   const keep = (ok: boolean) => ok || (dropped++, false);
   // A full stop inside a name ("St. Mary's", "e.g.") does not end a sentence: the next word must follow a longer one.
@@ -384,7 +399,7 @@ export function checkSearchSummary(raw: RawSearchSummary, given: string): Search
     .sort((a, b) => order(a.heading) - order(b.heading))
     .map((s) => ({
       heading: s.heading,
-      points: s.points.filter((p) => p.text.trim() && keep(right(p.text) && p.names.every((n) => !fold(n) || text.includes(` ${fold(n)} `)))).map((p) => p.text.trim()),
+      points: s.points.filter((p) => p.text.trim() && keep(right(p.text) && known(p.names))).map((p) => p.text.trim()),
     }))
     .filter((s) => s.points.length > 0);
   if (!headline && !overview && !sections.length) return null;
@@ -394,7 +409,7 @@ export function checkSearchSummary(raw: RawSearchSummary, given: string): Search
 // ---------- names ----------
 
 /** Work on a version that has not ended after this long was interrupted (a restart). */
-export const STALE_MS = 12 * 60 * 1000;
+export const STALE_MS = 16 * 60 * 1000;
 export type VersionStatus = "results" | "summary" | "done" | "failed";
 export const versionStatus = (v: { status: string; startedAt: Date }, now = Date.now()): VersionStatus =>
   v.status === "done" || v.status === "failed" ? v.status : now - v.startedAt.getTime() > STALE_MS ? "failed" : v.status === "summary" ? "summary" : "results";
