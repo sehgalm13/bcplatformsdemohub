@@ -424,6 +424,10 @@ model DiseaseOverview {
   medicines   Json?
   medicinesAt DateTime?
   medVersion  String    @default("")
+  /// Care (treatments in practice and in development), null until looked for
+  care        Json?
+  careAt      DateTime?
+  careVersion String    @default("")
 
   @@index([textAt])
 }

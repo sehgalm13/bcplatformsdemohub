@@ -1,0 +1,83 @@
+import { strict as assert } from "node:assert";
+import { readFileSync } from "node:fs";
+import { describe, it } from "node:test";
+import { candidates, medicineList, type MedicineList, type Product, type SourceText, type Verdict } from "../src/lib/disease-overview-model";
+import { afterCareReading, bareText, careEntries, careTrial, checkCare, listed, pipelineNames, practiceNames, trialsToRead, trialText, withoutListed, type CareTrial, type CareVerdict, type Found, type Page, type RawCare } from "../src/lib/treatments-model";
+
+const file = (f: string) => JSON.parse(readFileSync(new URL(`../../../tests/e2e/fixtures/${f}`, import.meta.url), "utf8"));
+const given = file("ctgov-studies.json").overview["lung cancer"] as { papers: SourceText[]; products: Product[]; trials: CareTrial[]; pages: Page[] };
+const said = file("protocol-ai.json").diseaseOverview["lung cancer"] as { verdicts: (Omit<Verdict, "id"> & { brand: string })[]; care: RawCare; careVerdicts: CareVerdict[] };
+const names = ["lung cancer"];
+const cands = candidates(given.products, names);
+const meds: MedicineList = medicineList(cands, cands.flatMap((c) => said.verdicts.filter((v) => v.brand === c.product.brand).map((v) => ({ ...v, id: c.id }))), names, { eu: { read: "" }, us: { read: "" } });
+const run = (raw: RawCare, found: Found = given, log?: (t: string, w: string) => void) => checkCare(raw, found, meds, names, 1, log);
+const fact = (text: string, id: string, quote: string, medicines: string[] = []) => ({ text, refs: [{ id, quote }], medicines });
+const paper = (text: string): SourceText => ({ id: "1", title: "Lung cancer care", journal: "J", year: "2024", kind: "review", pmcid: "", text });
+
+describe("treatments: what stands", () => {
+  const why = new Map<string, string>();
+  const care = run(said.care, given, (t, w) => why.set(t, w));
+  it("keeps rows whose facts are copied from a source and leaves the others out", () => {
+    assert.deepEqual(practiceNames(care), ["Fictiplatin", "Breathing exercises", "Surgery"]);
+    assert.equal(why.get("Examplinib"), "is on an agency's list");
+    assert.equal(why.get("Invented therapy is often used."), "no passage of a paper holds it");
+    assert.equal(why.get("Notused is popular."), "no passage of a paper holds it", "a blocked site is no source");
+    assert.equal(why.get("Breathing exercises help 9 of 10 people."), "a number is not in the passage");
+  });
+  it("takes trials, phases and what is stopped from the registry; approved medicines are no candidates", () => {
+    assert.deepEqual(care.pipeline.map((p) => [p.name, p.stage, p.stopped, p.trials.map((t) => t.id).join()]), [["Candidatib", "Phase 3", false, "NCT99000901"], ["Haltumab", "Phase 2", true, "NCT99000902"]]);
+    assert.equal(why.get("Testumab"), "is on an agency's list");
+    assert.deepEqual(pipelineNames(care), ["Candidatib (phase 3)"]);
+  });
+  it("reads a page without its layout, and says approval only with the page's words", () => {
+    assert.match(care.pipeline[0].facts[1].text, /approved in the United States/);
+    assert.equal(run({ specific: [fact("Candidatib is approved.", given.pages[0].url, "received orphan status none", ["candidatib"])], practice: [], pipeline: [] }).specific.length, 0);
+    assert.equal(run({ specific: [fact("Fictiplatin is approved.", "99000102", "When the disease comes back, fictiplatin may be used")], practice: [], pipeline: [] }).specific.length, 0);
+    assert.equal(bareText("## A [link](https://x.example/a_(b)) and **bold**\n- point"), "A link and bold point");
+  });
+  it("applies the second reading: shorter facts, wrong labels out, unanswered rows out", () => {
+    assert.equal(careEntries(care).length, 6);
+    const last = afterCareReading(care, given, said.careVerdicts, names);
+    assert.deepEqual(practiceNames(last), ["Fictiplatin", "Breathing exercises"]);
+    assert.equal(last.pipeline[0].facts[0].text, "Candidatib received orphan designation for lung cancer in March 2025.");
+    assert.ok(last.sources.every((s) => s.id !== "99000101"));
+    const none = afterCareReading(care, given, [], names);
+    assert.equal(none.practice.length, 0);
+    assert.deepEqual(none.pipeline.map((p) => [p.name, p.facts.length]), [["Candidatib", 0]], "a running trial stands on the registry");
+  });
+});
+
+describe("treatments: standing", () => {
+  const row = (text: string, quote: string, found: Partial<Found>, id = "1") => run({ specific: [], pipeline: [], practice: [{ setting: "", treatment: "Oldmedicine", kind: "medicine", on_list: [], facts: [fact(text, id, quote)] }] }, { papers: [], trials: [], pages: [], ...found }).practice[0].standing;
+  it("off-label only when a source says it, approved only on a page that names the disease", () => {
+    assert.equal(row("Oldmedicine is used off-label.", "Oldmedicine is used off-label in most centres", { papers: [paper("Today Oldmedicine is used off-label in most centres.")] }), "off-label");
+    assert.equal(row("Oldmedicine helps some people.", "Oldmedicine helps some of the people treated", { papers: [paper("Here Oldmedicine helps some of the people treated.")] }), "unlisted");
+    const page = (text: string): Page => ({ url: "https://agency.example/old", title: "Agency", read: "", text: `${text} ${"More of the page follows here. ".repeat(5)}` });
+    assert.equal(row("Oldmedicine is indicated for lung cancer.", "Oldmedicine is indicated for lung cancer in adults", { pages: [page("Oldmedicine is indicated for lung cancer in adults.")] }, "https://agency.example/old/"), "approved");
+    assert.equal(row("Oldmedicine is not approved for lung cancer.", "Oldmedicine is not approved for lung cancer", { pages: [page("Oldmedicine is not approved for lung cancer.")] }, "https://agency.example/old"), "off-label");
+  });
+  it("finds a name on the agencies' lists by substance, salt and brand, never by part of a word", () => {
+    assert.equal(listed("examplinib mesylate", meds), "examplinib");
+    assert.equal(listed("Testuva", meds), "testumab");
+    assert.equal(listed("exam", meds), null);
+    const care = run(said.care);
+    const later: MedicineList = { ...meds, treats: [...meds.treats, { name: "candidatib", kind: "", us: { brands: [], others: 0, quote: "" } }] };
+    assert.deepEqual(withoutListed(care, later).pipeline.map((p) => p.name), ["Haltumab"]);
+  });
+});
+
+describe("treatments: the registry's trials", () => {
+  const raw = (o: { id?: string; title?: string; status?: string; phases?: string[]; why?: string; conditions?: string[] }) => ({
+    protocolSection: { identificationModule: { nctId: o.id ?? "NCT00000001", briefTitle: o.title ?? "Study" }, statusModule: { overallStatus: o.status ?? "RECRUITING", completionDateStruct: { date: "2029-12-05" }, whyStopped: o.why }, conditionsModule: { conditions: o.conditions ?? ["Lung Cancer"] }, designModule: { phases: o.phases ?? ["PHASE2", "PHASE3"] }, armsInterventionsModule: { interventions: [{ type: "DRUG", name: "Alpha" }, { type: "DRUG", name: "Placebo to Alpha" }] } },
+  });
+  it("reads a record, without placebo, only when it names the disease", () => {
+    const t = careTrial(raw({}), names)!;
+    assert.deepEqual([t.phase, t.status, t.active, t.ends, t.medicines], ["Phase 2/3", "recruiting", true, "2029-12", ["Alpha"]]);
+    assert.match(trialText(t), /Phase 2\/3 trial\. Status: recruiting\. Studied: Alpha/);
+    assert.equal(careTrial(raw({ conditions: ["Asthma"] }), names), null);
+  });
+  it("gives the latest phase first and stopped ones only with a reason", () => {
+    const l = [raw({ id: "NCT00000001", phases: ["PHASE1"] }), raw({ id: "NCT00000002", phases: ["PHASE3"] }), raw({ id: "NCT00000003", status: "TERMINATED" }), raw({ id: "NCT00000004", status: "TERMINATED", why: "Sponsor decision" })].map((r) => careTrial(r, names)!);
+    assert.deepEqual(trialsToRead(l).map((t) => t.id), ["NCT00000002", "NCT00000001", "NCT00000004"]);
+  });
+});

@@ -40,7 +40,7 @@ export function diseaseOf(query: string): string {
   const c = paramsOf(query).condition?.[0] ?? "";
   return c && overviewKey(c, allNamesOf(c)) ? c : "";
 }
-/** An overview nobody has read yet takes about three minutes; the results and the summary show meanwhile. */
+/** An overview nobody has read yet takes about five minutes; the results and the summary show meanwhile. */
 const OVERVIEW_WAIT_MS = 8 * 60 * 1000;
 
 /** Puts the results together, has Claude write the summary, and adds the overview of the disease: whatever is not there yet. Never throws. */

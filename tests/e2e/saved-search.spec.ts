@@ -94,7 +94,7 @@ test("a search is saved with its results and a checked summary, changed into a n
     expect(m).toContain("E2E: Germany only.");
     expect(m).toContain("is the first of");
     expect(m).toContain("cells in the lung grow without control");
-    expect(m).toMatch(/Approved medicines \(2: .*examplinib, testumab/);
+    expect(m).toMatch(/Approved for it \(2: .*examplinib, testumab[\s\S]*In development: Candidatib/);
     expect(m).toContain("Confidential.");
   }
   await page.getByTestId("ss-share-box").getByLabel("Close").click();
@@ -119,6 +119,7 @@ test("a search is saved with its results and a checked summary, changed into a n
   await expect(g.getByTestId("ss-table-hospitals")).toBeVisible();
   await g.getByTestId("dx-toggle").click();
   await expect(g.getByTestId("dx-treatment")).toContainText("examplinib or testumab");
+  await expect(g.getByTestId("dx-pipeline")).toContainText("Candidatib");
   await expect(g.getByTestId("dx-table").getByRole("row")).toHaveCount(3);
   expect(asked, "a page behind a link asks the hub for nothing").toEqual([]);
   await expect(g.locator("form, [data-testid=ss-change], [data-testid=ss-share]")).toHaveCount(0);

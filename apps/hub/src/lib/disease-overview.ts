@@ -20,6 +20,7 @@ import {
   parseSources,
   statementsOf,
   TREATMENT_HEADINGS,
+  treatmentSearches,
   USES,
   type Candidate,
   type MedicineList,
@@ -34,10 +35,13 @@ import { EUTILS, inTurn, ncbiQuery } from "./ncbi";
 import { pmcText } from "./pmc-model";
 import { aiConfigured, MODEL } from "./protocol-ai";
 import { readOnce, shared } from "./shared";
+import { findTreatments } from "./treatments";
+import { afterCareReading, CARE_RULES, checkCare, withoutListed, type Care, type CareTrial, type CareVerdict, type Page, type RawCare } from "./treatments-model";
 
 /**
  * The overview of a disease over a Site Intelligence search (the user's request, 29 December 2026): a plain-language summary, a
- * clinical summary and the treatments, written by Claude from PubMed papers, and the medicines EMA and FDA list for it. Written
+ * clinical summary and how it is treated, written by Claude from PubMed papers, the medicines EMA and FDA list for it, and what else
+ * is used or being developed (`treatments.ts`: papers, trials and web pages). Written
  * once per disease, whichever of its names was typed, and kept in Postgres for everyone. The work runs in the background:
  * the search never waits for it. Only the disease's names and public texts are sent to Claude, never the search.
  */
@@ -45,12 +49,16 @@ export type PartState<T> = { state: "ready"; data: T; at: string } | { state: "w
 export interface DiseaseOverviewAnswer {
   text: PartState<OverviewText>;
   medicines: PartState<MedicineList>;
+  /** Used in practice, in development; missing in overviews kept with a saved search before that day. */
+  care?: PartState<Care>;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Shown as it is while a newer one is written. */
 const TEXT_AGE = 120 * DAY;
 const MEDICINES_AGE = 14 * DAY;
+/** What is being developed changes faster than what is known. */
+const CARE_AGE = 60 * DAY;
 /** Diseases written a day at most, whoever searches: a limit on what a day can cost. */
 const DISEASES_A_DAY = 60;
 const RETRY_MS = 10 * 60 * 1000;
@@ -61,9 +69,11 @@ const FULL_LENGTH = 24_000;
 interface Job {
   text?: { doing: string };
   medicines?: { doing: string };
+  care?: { doing: string };
   /** What did not work, and what is shown meanwhile (one agency's list, medicines nobody sorted). */
   textFailed?: { at: number; message: string; none?: true };
   medicinesFailed?: { at: number; message: string; data?: MedicineList };
+  careFailed?: { at: number; message: string };
 }
 const jobs = shared("disease-overviews", () => new Map<string, Job>());
 const prompts = () => readOnce("disease-prompts", () => loadDiseasePrompts());
@@ -93,26 +103,43 @@ export async function diseaseOverview(condition: string, start: boolean): Promis
       job.medicines = { doing: "Reading EMA's and FDA's lists of medicines" };
       void readMedicines(key, names, job).finally(() => (job.medicines = undefined));
     }
+    // After the approved medicines: what is approved is not looked for again.
+    const list = (row?.medicines as MedicineList | null | undefined) ?? job.medicinesFailed?.data;
+    if (!job.care && !job.medicines && list && rested(job.careFailed) && (old(row?.careAt, CARE_AGE) || row?.careVersion !== careVersion(p))) {
+      job.care = { doing: "Looking for guidelines on the treatment in PubMed" };
+      void lookForCare(key, names, list, job).finally(() => (job.care = undefined));
+    }
   }
   const stored = <T,>(data: unknown, at?: Date | null): PartState<T> | null => (data && at ? { state: "ready", data: data as T, at: at.toISOString() } : null);
   const waiting = (part?: { doing: string }, f?: { at: number; message: string; none?: true }): PartState<never> =>
     part ? { state: "working", doing: part.doing } : f && !rested(f) ? { state: f.none ? "none" : "failed", message: f.message } : { state: "working", doing: "" };
+  const medicines = stored<MedicineList>(row?.medicines, row?.medicinesAt);
+  const care = stored<Care>(row?.care, row?.careAt);
   const half = job.medicinesFailed && !rested(job.medicinesFailed) ? job.medicinesFailed : undefined;
   return {
     text: stored<OverviewText>(row?.text, row?.textAt) ?? waiting(job.text, job.textFailed),
-    medicines: stored<MedicineList>(row?.medicines, row?.medicinesAt) ?? (half?.data && !job.medicines ? { state: "ready", data: half.data, at: new Date(half.at).toISOString() } : waiting(job.medicines, job.medicinesFailed)),
+    medicines: medicines ?? (half?.data && !job.medicines ? { state: "ready", data: half.data, at: new Date(half.at).toISOString() } : waiting(job.medicines, job.medicinesFailed)),
+    care:
+      care?.state === "ready"
+        ? { ...care, data: withoutListed(care.data, medicines?.state === "ready" ? medicines.data : null) }
+        : job.medicinesFailed && !half?.data && !rested(job.medicinesFailed) && !job.medicines
+          ? { state: "failed", message: "" }
+          : waiting(job.care, job.careFailed),
   };
 }
+const careVersion = (p: ReturnType<typeof prompts>) => `${p.treatments.version}.${p.treatmentsCheck.version}.${CARE_RULES}`;
 const medVersion = (p: ReturnType<typeof prompts>) => `${p.medicines.version}.${MEDICINE_RULES}`;
-/** Both parts, waited for (about three minutes for a disease nobody has searched yet); null when they are not there in time or one failed. */
+/** Every part, waited for (some minutes for a disease nobody has searched yet); null when the text or the medicines are not there in time or failed. The other treatments, which rest on a web search, may be missing. */
 export async function finishedOverview(condition: string, patience: number): Promise<DiseaseOverviewAnswer | null> {
   const until = Date.now() + patience;
   for (;;) {
     const a = await diseaseOverview(condition, true);
     if (!a) return null;
     const states = [a.text.state, a.medicines.state];
-    if (!states.includes("working")) return states.includes("ready") && !states.includes("failed") ? a : null;
-    if (Date.now() > until) return null;
+    const there = !states.includes("working");
+    if (there && (states.includes("failed") || !states.includes("ready"))) return null;
+    if (there && a.care?.state !== "working") return a;
+    if (Date.now() > until) return there ? a : null;
     await new Promise((r) => setTimeout(r, 3000));
   }
 }
@@ -126,7 +153,7 @@ async function writeText(key: string, names: string[], job: Job) {
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
     if ((await db.diseaseOverview.count({ where: { textAt: { gte: today } } })) >= DISEASES_A_DAY) throw new Said("Today's limit of new overviews is reached. It is written tomorrow.");
-    const papers = await findPapers(names, job);
+    const papers = await findPapers(names, overviewSearches(names, new Date().getUTCFullYear()), FULL_ARTICLES, (doing) => job.text && (job.text.doing = doing));
     if (!papers.length) throw new Nothing("PubMed has no review or guideline with this name in its title, so no overview is written.");
     const { text, model } = await write(names, papers, job);
     const data = { text: JSON.parse(JSON.stringify(text)), textAt: new Date(), textVersion: textVersion(prompts()), model };
@@ -140,11 +167,11 @@ async function writeText(key: string, names: string[], job: Job) {
 
 const papersOf = (n: number) => (n === 1 ? "1 review or guideline" : `${n} reviews and guidelines`);
 
-async function findPapers(names: string[], job: Job): Promise<SourceText[]> {
+async function findPapers(names: string[], searches: ReturnType<typeof overviewSearches>, articles: number, say: (doing: string) => void): Promise<SourceText[]> {
   const taken = new Set<string>();
   const papers: SourceText[] = [];
   const common = ncbiQuery("pubmed");
-  for (const s of overviewSearches(names, new Date().getUTCFullYear())) {
+  for (const s of searches) {
     const found = await inTurn(() => getJson<{ esearchresult?: { idlist?: string[] } }>("pubmed", `${EUTILS}/esearch.fcgi?${common}&retmode=json&sort=relevance&retmax=${s.look}&term=${encodeURIComponent(s.term)}`));
     const ids = (found.esearchresult?.idlist ?? []).filter((x) => /^\d+$/.test(x));
     if (!ids.length) continue;
@@ -152,17 +179,17 @@ async function findPapers(names: string[], job: Job): Promise<SourceText[]> {
     const kept = choosePapers(read.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)), names, s.keep, taken);
     kept.forEach((p) => taken.add(p.id));
     papers.push(...kept.map((p) => ({ ...p, kind: s.kind })));
-    if (job.text) job.text.doing = `Reading ${papersOf(papers.length)}`;
+    say(`Reading ${papersOf(papers.length)}`);
   }
   // The full article where its licence allows reuse: abstracts say little about symptoms and diagnosis.
   const open = papers.filter((p) => p.pmcid);
   let full = 0;
-  for (let i = 0; i < open.length && i < 9 && full < FULL_ARTICLES; i += 3)
+  for (let i = 0; i < open.length && i < 9 && full < articles; i += 3)
     try {
       const texts = await inTurn(() => getJson<ReturnType<typeof pmcText>>("pmc", `${EUTILS}/efetch.fcgi?${ncbiQuery("pmc")}&retmode=xml&id=${open.slice(i, i + 3).map((p) => p.pmcid).join(",")}`, "application/xml", async (res) => pmcText(await res.text(), FULL_LENGTH), false));
       for (const t of texts) {
         const p = open.find((x) => x.pmcid === t.pmcid);
-        if (!p || !t.text || full >= FULL_ARTICLES) continue;
+        if (!p || !t.text || full >= articles) continue;
         p.text = `${p.text}\n\n${t.text}`;
         p.full = t.licence;
         full++;
@@ -184,10 +211,10 @@ const Checked = z.object({ entries: z.array(z.object({ n: z.number().int(), ok: 
 const Sorted = z.object({ medicines: z.array(z.object({ id: z.string(), use: z.enum(USES), quote: z.string(), kind: z.string() })) });
 
 let client: Anthropic | null = null;
+const claude = () => (client ??= new Anthropic({ maxRetries: 2, timeout: 600_000 }));
 async function ask<T extends z.ZodType>(schema: T, system: string, content: string, effort: "low" | "medium" | "high", what: string): Promise<{ answer: z.infer<T>; model: string }> {
-  client ??= new Anthropic({ maxRetries: 2, timeout: 600_000 });
   // Streamed: with the copied passages an answer is long, and thinking counts towards its limit (16,000 cut one off).
-  const msg = await client.beta.messages
+  const msg = await claude().beta.messages
     .stream({
       model: MODEL,
       max_tokens: 40_000,
@@ -285,13 +312,33 @@ async function sort(names: string[], cands: Candidate[]): Promise<Verdict[]> {
   return out;
 }
 
+// ---------- used in practice, in development ----------
+
+async function lookForCare(key: string, names: string[], meds: MedicineList, job: Job) {
+  try {
+    if (!aiConfigured()) throw new Said("The hub has no key for Claude, so other treatments are not looked for.");
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    if ((await db.diseaseOverview.count({ where: { careAt: { gte: today } } })) >= DISEASES_A_DAY) throw new Said("Today's limit of new overviews is reached. Other treatments are looked for tomorrow.");
+    const say = (doing: string) => job.care && (job.care.doing = doing);
+    const papers = await findPapers(names, treatmentSearches(names, today.getUTCFullYear()), 2, say);
+    const care = await findTreatments({ client: claude(), ask, prompts: prompts(), names, papers, meds, say });
+    const data = { care: JSON.parse(JSON.stringify(care)), careAt: new Date(), careVersion: careVersion(prompts()) };
+    await db.diseaseOverview.upsert({ where: { key }, create: { key, ...data }, update: data });
+    job.careFailed = undefined;
+  } catch (e) {
+    console.warn(`[overview] ${key}, treatments: ${e instanceof Error ? e.message.slice(0, 500) : e}`);
+    job.careFailed = { at: Date.now(), message: e instanceof Said ? e.message : "Other treatments could not be looked for just now. Open the search again in a few minutes." };
+  }
+}
+
 // ---------- the tests ----------
 
 /** The e2e server's fictional papers, products and answers, through the same checks: no request leaves the server, nothing is stored. */
 function fixture(key: string, names: string[]): DiseaseOverviewAnswer {
-  const given = (JSON.parse(readFileSync(process.env.CTGOV_FIXTURE!, "utf8")) as { overview?: Record<string, { papers: SourceText[]; products: Product[] }> }).overview?.[key];
+  const given = (JSON.parse(readFileSync(process.env.CTGOV_FIXTURE!, "utf8")) as { overview?: Record<string, { papers: SourceText[]; products: Product[]; trials: CareTrial[]; pages: Page[] }> }).overview?.[key];
   const said = process.env.PROTOCOL_AI_FIXTURE
-    ? (JSON.parse(readFileSync(process.env.PROTOCOL_AI_FIXTURE, "utf8")) as { diseaseOverview?: Record<string, { overview: RawOverview; doubtful: number[]; verdicts: (Omit<Verdict, "id"> & { brand: string })[] }> }).diseaseOverview?.[key]
+    ? (JSON.parse(readFileSync(process.env.PROTOCOL_AI_FIXTURE, "utf8")) as { diseaseOverview?: Record<string, { overview: RawOverview; doubtful: number[]; verdicts: (Omit<Verdict, "id"> & { brand: string })[]; care: RawCare; careVerdicts: CareVerdict[] }> }).diseaseOverview?.[key]
     : undefined;
   if (!given || !said) return { text: { state: "none", message: "PubMed has no review or guideline with this name in its title, so no overview is written." }, medicines: { state: "none", message: "" } };
   const at = "2026-12-01T09:00:00.000Z";
@@ -299,8 +346,11 @@ function fixture(key: string, names: string[]): DiseaseOverviewAnswer {
   const text = checked && afterSecondReading(checked, given.papers, names, new Map(said.doubtful.map((n) => [n, ""])));
   const cands = candidates(given.products, names);
   const verdicts = cands.flatMap((c) => said.verdicts.filter((v) => v.brand === c.product.brand).map((v) => ({ ...v, id: c.id })));
+  const list = medicineList(cands, verdicts, names, { eu: { read: at }, us: { read: at } });
+  const care = afterCareReading(checkCare(said.care, given, list, names, 3), given, said.careVerdicts, names);
   return {
     text: text ? { state: "ready", data: text, at } : { state: "failed", message: "too little of the overview passed the checks" },
-    medicines: { state: "ready", data: medicineList(cands, verdicts, names, { eu: { read: at }, us: { read: at } }), at },
+    medicines: { state: "ready", data: list, at },
+    care: { state: "ready", data: care, at },
   };
 }

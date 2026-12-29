@@ -69,7 +69,7 @@ export default async function SavedSearchPage({ params, searchParams }: { params
   const overviewNote =
     !snapshot || !diseaseOf(v.query) ? null : running ? (
       <p className="small muted" role="status" data-testid="ss-overview-working">
-        The disease overview is being added. For a disease nobody has searched yet this takes about three minutes.
+        The disease overview is being added. For a disease nobody has searched yet this takes about five minutes.
       </p>
     ) : summary ? (
       <div className="ss-add" data-testid="ss-overview-add">

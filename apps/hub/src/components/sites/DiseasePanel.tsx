@@ -4,6 +4,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import type { DiseaseOverviewAnswer, PartState } from "@/lib/disease-overview";
 import type { AgencyEntry, Medicine, MedicineList, OverviewSource, OverviewText, Part, Statement } from "@/lib/disease-overview-model";
 import { forIt } from "@/lib/disease-overview-model";
+import { careLabel, careUrl, pipelineNames, practiceNames, type Care, type CareSource, type PipelineRow, type PracticeRow } from "@/lib/treatments-model";
 import { Info } from "./Info";
 
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -33,7 +34,7 @@ export function DiseasePanel({ condition, first }: { condition: string; first: D
         if (stop) return;
         failures = 0;
         setA(next);
-        if (next.text.state === "working" || next.medicines.state === "working") timer = setTimeout(ask, ASK_AGAIN_MS);
+        if ([next.text, next.medicines, next.care].some((p) => p?.state === "working")) timer = setTimeout(ask, ASK_AGAIN_MS);
       } catch {
         if (!stop && ++failures < 10) timer = setTimeout(ask, ASK_AGAIN_MS * 2);
       }
@@ -47,13 +48,13 @@ export function DiseasePanel({ condition, first }: { condition: string; first: D
 
   const text = a.text.state === "ready" ? a.text.data : null;
   const meds = a.medicines.state === "ready" ? a.medicines.data : null;
-  const some = !!text || !!meds?.treats.length || !!meds?.related.length;
+  const some = !!text || !!meds?.treats.length || !!meds?.related.length || a.care?.state === "ready";
   const toggle = (to: boolean) => {
     leftOpen = to;
     setOpen(to);
   };
   return (
-    <section className="sx-panel dx" data-testid="dx" data-open={open} data-ready={a.text.state !== "working" && a.medicines.state !== "working"} aria-label="Disease overview">
+    <section className="sx-panel dx" data-testid="dx" data-open={open} data-ready={[a.text, a.medicines, a.care].every((p) => p?.state !== "working")} aria-label="Disease overview">
       <div className="dx-head">
         <h2>Disease overview</h2>
         <About a={a} />
@@ -65,7 +66,7 @@ export function DiseasePanel({ condition, first }: { condition: string; first: D
       </div>
       <div id={body}>
         {text ? <Text t={text} /> : <Waiting part={a.text} what="The overview" testid="dx-text-state" />}
-        {meds ? <Medicines m={meds} open={open} onOpen={() => toggle(true)} /> : <Waiting part={a.medicines} what="Approved medicines" testid="dx-meds-state" />}
+        <Treatments text={text} a={a} open={open} onOpen={() => toggle(true)} />
       </div>
     </section>
   );
@@ -82,9 +83,9 @@ function Waiting({ part, what, testid }: { part: PartState<unknown>; what: strin
   );
 }
 
+const numbered = (t: OverviewText): Sources => ({ n: new Map(t.sources.map((s, i) => [s.id, i + 1])), by: new Map(t.sources.map((s) => [s.id, s])) });
 function Text({ t }: { t: OverviewText }) {
-  const n = new Map(t.sources.map((s, i) => [s.id, i + 1]));
-  const by = new Map(t.sources.map((s) => [s.id, s]));
+  const { n, by } = numbered(t);
   return (
     <div className="dx-cols">
       <section data-testid="dx-plain">
@@ -99,12 +100,6 @@ function Text({ t }: { t: OverviewText }) {
         <h3>Clinical summary</h3>
         <Parts parts={t.clinical} n={n} by={by} />
       </section>
-      {t.treatment.length > 0 && (
-        <section data-testid="dx-treatment">
-          <h3>Treatment</h3>
-          <Parts parts={t.treatment} n={n} by={by} />
-        </section>
-      )}
     </div>
   );
 }
@@ -137,15 +132,40 @@ const Said = ({ s, n, by }: { s: Statement } & Sources) => (
   </span>
 );
 
-function Medicines({ m, open, onOpen }: { m: MedicineList; open: boolean; onOpen: () => void }) {
+/**
+ * Everything on how the disease is treated (the user's request, 29 December 2026): how it is done, what is approved for it, what else
+ * is used in practice, what is being developed. Folded, one line each.
+ */
+function Treatments({ text, a, open, onOpen }: { text: OverviewText | null; a: DiseaseOverviewAnswer; open: boolean; onOpen: () => void }) {
+  const meds = a.medicines.state === "ready" ? a.medicines.data : null;
+  const care = a.care?.state === "ready" ? a.care.data : null;
+  // The table of what is being developed says it with its trials and sources.
+  const how = text?.treatment.filter((p) => !(p.heading === "In development" && care?.pipeline.length)) ?? [];
+  if (!meds && !how.length && !care && a.medicines.state !== "working" && !(a.medicines.state === "failed" && a.medicines.message)) return null;
+  return (
+    <section className="dx-care" data-testid="dx-treatments">
+      <h3>Treatments</h3>
+      {open && text && how.length > 0 && (
+        <div className="dx-how" data-testid="dx-treatment">
+          <Parts parts={how} {...numbered(text)} />
+        </div>
+      )}
+      {meds ? <Medicines m={meds} care={care} open={open} onOpen={onOpen} /> : <Waiting part={a.medicines} what="Approved medicines" testid="dx-meds-state" />}
+      {care ? <Beyond c={care} approved={!!meds?.treats.length} open={open} /> : a.care && meds && <Waiting part={a.care} what="Other treatments" testid="dx-care-state" />}
+    </section>
+  );
+}
+
+function Medicines({ m, care, open, onOpen }: { m: MedicineList; care: Care | null; open: boolean; onOpen: () => void }) {
   const [all, setAll] = useState(false);
   const eu = m.treats.filter((x) => forIt(x.eu)).length;
   const us = m.treats.filter((x) => forIt(x.us)).length;
   const failed = ([["EMA", m.eu], ["FDA", m.us]] as const).filter(([, a]) => a.failed).map(([n]) => n);
+  const said = care && care.specific.length > 0 && <Facts facts={care.specific} c={care} testid="dx-specific" />;
   return (
-    <section className="dx-meds" data-testid="dx-medicines">
-      <h3>
-        {m.sorted ? "Approved medicines" : "Medicines whose official indication names the disease"}{" "}
+    <div className="dx-meds" data-testid="dx-medicines">
+      <h4>
+        {m.sorted ? "Approved for it" : "Medicines whose official indication names the disease"}{" "}
         {m.treats.length > 0 && (
           <small data-testid="dx-med-count">
             {m.treats.length} {m.treats.length === 1 ? "substance" : "substances"}: {failed.includes("EMA") ? "" : `${eu} in the EU (EMA)`}
@@ -153,14 +173,15 @@ function Medicines({ m, open, onOpen }: { m: MedicineList; open: boolean; onOpen
             {failed.includes("FDA") ? "" : `${us} in the US (FDA)`}
           </small>
         )}
-      </h3>
+      </h4>
       {failed.length > 0 && <p className="small issue-warning">{failed.join(" and ")}&apos;s list could not be read just now, so its medicines are missing here.</p>}
       {m.treats.length === 0 ? (
-        <p className="small" data-testid="dx-no-medicine">
-          No medicine on EMA&apos;s or FDA&apos;s list names this disease as what it treats.
+        <p className="dx-none" data-testid="dx-no-medicine">
+          <strong>No medicine on EMA&apos;s or FDA&apos;s list is approved specifically for this disease.</strong> {said}
         </p>
       ) : open ? (
         <>
+          {said && <p>{said}</p>}
           <Table rows={all ? m.treats : m.treats.slice(0, FIRST)} testid="dx-table" />
           {m.treats.length > FIRST && (
             <button type="button" className="dx-more" onClick={() => setAll(!all)} data-testid="dx-all">
@@ -190,9 +211,123 @@ function Medicines({ m, open, onOpen }: { m: MedicineList; open: boolean; onOpen
           <Table rows={m.related} />
         </details>
       )}
-    </section>
+    </div>
   );
 }
+
+const month = (d: string) => (d.length > 4 ? new Date(`${d}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }) : d);
+const STANDING: Record<PracticeRow["standing"], string> = { "off-label": "Off-label", approved: "Approved, says the source; not found on EMA's or FDA's list", unlisted: "Not on EMA's or FDA's list for it", other: "Not a medicine" };
+/** What is used and what is being developed beside the approved medicines. */
+function Beyond({ c, approved, open }: { c: Care; approved: boolean; open: boolean }) {
+  const developing = c.pipeline.filter((p) => !p.stopped);
+  const stopped = c.pipeline.filter((p) => p.stopped);
+  const practice = approved ? "Also used in practice" : c.practice.some((p) => p.standing === "approved") ? "Used in practice" : "Used in practice, not approved for it";
+  return (
+    <>
+      {c.practice.length > 0 && (
+        <div data-testid="dx-practice">
+          <h4>{practice}</h4>
+          {open ? (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Treatment</th>
+                    <th>Who or when</th>
+                    <th>Approval for it</th>
+                    <th>Evidence</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {c.practice.map((p) => (
+                    <tr key={`${p.treatment}${p.setting}`}>
+                      <td>
+                        <strong>{p.treatment}</strong>
+                      </td>
+                      <td>{p.setting || "–"}</td>
+                      <td>{STANDING[p.standing]}</td>
+                      <td>
+                        <Facts facts={p.facts} c={c} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="dx-names">{practiceNames(c).join("; ")}</p>
+          )}
+        </div>
+      )}
+      {(developing.length > 0 || (open && stopped.length > 0)) && (
+        <div data-testid="dx-pipeline">
+          <h4>In development</h4>
+          {open ? <Pipeline rows={[...developing, ...stopped]} c={c} /> : <p className="dx-names">{pipelineNames(c).join(", ")}</p>}
+        </div>
+      )}
+      {open && !c.practice.length && !c.pipeline.length && <p className="small muted">No other treatment and no candidate passed the checks.</p>}
+    </>
+  );
+}
+const Pipeline = ({ rows, c }: { rows: PipelineRow[]; c: Care }) => (
+  <div className="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Medicine</th>
+          <th>Stage for this disease</th>
+          <th>Trials</th>
+          <th>What is known</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((p) => (
+          <tr key={p.name}>
+            <td>
+              <strong>{p.name}</strong>
+              {(p.brand || p.company) && <span className="small"> ({[p.brand, p.company].filter(Boolean).join(", ")})</span>}
+              {p.what && <div className="small muted">{p.what}</div>}
+            </td>
+            <td>{p.stopped ? <strong>Stopped{p.stage ? ` (${p.stage.toLowerCase()})` : ""}</strong> : p.stage || "Not given"}</td>
+            <td className="small">
+              {p.trials.length === 0 && "–"}
+              {p.trials.slice(0, 4).map((t) => (
+                <div key={t.id}>
+                  <a href={`https://clinicaltrials.gov/study/${t.id}`} target="_blank" rel="noreferrer">
+                    {t.id}
+                  </a>{" "}
+                  {[t.phase.toLowerCase(), t.status, t.ends && `end ${month(t.ends)}`].filter(Boolean).join(", ")}
+                </div>
+              ))}
+              {p.trials.length > 4 && <div className="muted">and {p.trials.length - 4} more</div>}
+            </td>
+            <td>{p.facts.length ? <Facts facts={p.facts} c={c} /> : "–"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+);
+/** Facts with their sources by name; pointing at one shows the words it stands on. */
+const Facts = ({ facts, c, testid }: { facts: Statement[]; c: Care; testid?: string }) => {
+  const by = new Map<string, CareSource>(c.sources.map((s) => [s.id, s]));
+  return (
+    <span data-testid={testid}>
+      {facts.map((f) => (
+        <span key={f.text} className="dx-fact">
+          {f.text}{" "}
+          {f.refs
+            .filter((r, i) => by.has(r.id) && f.refs.findIndex((x) => x.id === r.id) === i)
+            .map((r) => (
+              <a key={r.id} className="dx-src" href={careUrl(by.get(r.id)!)} target="_blank" rel="noreferrer" title={`“${f.refs.filter((x) => x.id === r.id).map((x) => x.quote).join("” … “")}” (${by.get(r.id)!.title})`}>
+                {careLabel(by.get(r.id)!)}
+              </a>
+            ))}{" "}
+        </span>
+      ))}
+    </span>
+  );
+};
 
 const Table = ({ rows, testid }: { rows: Medicine[]; testid?: string }) => (
   <div className="table-wrap">
@@ -253,6 +388,7 @@ const KINDS = { guideline: "guideline", review: "review", chapter: "book chapter
 function About({ a }: { a: DiseaseOverviewAnswer }) {
   const text = a.text.state === "ready" ? a.text : null;
   const meds = a.medicines.state === "ready" ? a.medicines : null;
+  const care = a.care?.state === "ready" ? a.care : null;
   return (
     <Info title="About this overview" testid="dx-about">
       <p>
@@ -262,11 +398,20 @@ function About({ a }: { a: DiseaseOverviewAnswer }) {
         where their licence allows it.
       </p>
       <p>
-        <strong>Approved medicines</strong> come from the agencies&apos; own files, in their own words: EMA&apos;s list of authorised medicines{meds && !meds.data.eu.failed ? ` (read ${date(meds.data.eu.read)})` : ""} and the FDA&apos;s current labels
+        <strong>Approved for it:</strong> these medicines come from the agencies&apos; own files, in their own words: EMA&apos;s list of authorised medicines{meds && !meds.data.eu.failed ? ` (read ${date(meds.data.eu.read)})` : ""} and the FDA&apos;s current labels
         through openFDA{meds && !meds.data.us.failed ? ` (read ${date(meds.data.us.read)})` : ""}. Claude only sorts them: for the disease itself, or for something that comes with it.
       </p>
+      {a.care && (
+        <p>
+          <strong>Used in practice and in development:</strong> looked for by Claude in PubMed, on ClinicalTrials.gov and on the web
+          {care ? ` (${care.data.read.papers} papers, ${care.data.read.trials} trials, ${care.data.read.pages} web pages opened, ${date(care.at)})` : ""}. The same checks apply: every fact rests on words copied from the source named after it
+          {care && care.data.dropped > 0 ? ` (${care.data.dropped} left out here)` : ""}. Whether a medicine is on an agency&apos;s list comes from that list; phase, status and end date of a trial come from the registry. Company pages say what the company says.
+        </p>
+      )}
       <h3>Read before using it</h3>
       <ul>
+        <li>What is in development and stopped is what was found, the most advanced first: not a complete list, above all for a common disease.</li>
+        <li>&ldquo;Not on EMA&apos;s or FDA&apos;s list for it&rdquo; does not mean that it is approved nowhere: registers of single countries are not checked.</li>
         <li>EMA lists medicines authorised for the whole EU. Older ones authorised country by country (many generics, for example methotrexate tablets) are not on its list.</li>
         <li>A medicine whose official text uses only a wider or another name for the disease (insulin: &ldquo;diabetes mellitus&rdquo;) is not found. An empty list does not mean that nothing is used.</li>
         <li>For a few medicines (Humira, for example) EMA&apos;s list gives no indication: they are named beside the other brands of their substance, to be checked in their product information.</li>
@@ -289,9 +434,25 @@ function About({ a }: { a: DiseaseOverviewAnswer }) {
           </ol>
         </>
       )}
+      {care && care.data.sources.length > 0 && (
+        <>
+          <h3>Sources of the treatments</h3>
+          <ul className="small" data-testid="dx-care-sources">
+            {care.data.sources.map((s) => (
+              <li key={s.id}>
+                <a href={careUrl(s)} target="_blank" rel="noreferrer">
+                  {s.title}
+                </a>{" "}
+                {careLabel(s)}
+                {s.from === "page" ? `, read ${date(s.read)}` : ""}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <h3>Sources</h3>
       <p className="small muted">
-        PubMed and PubMed Central, U.S. National Library of Medicine. Medicine data: European Medicines Agency (ema.europa.eu), © EMA; openFDA (open.fda.gov), U.S. Food and Drug Administration, CC0. The agencies do not endorse this tool.
+        PubMed, PubMed Central and ClinicalTrials.gov, U.S. National Library of Medicine. Medicine data: European Medicines Agency (ema.europa.eu), © EMA; openFDA (open.fda.gov), U.S. Food and Drug Administration, CC0. The agencies do not endorse this tool.
       </p>
     </Info>
   );

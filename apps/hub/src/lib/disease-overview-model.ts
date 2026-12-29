@@ -43,6 +43,17 @@ export function overviewSearches(names: string[], year: number): { kind: PaperKi
   ];
 }
 
+/** The papers the treatments in practice are read from: guidelines first, then reviews of the treatment. */
+export function treatmentSearches(names: string[], year: number): ReturnType<typeof overviewSearches> {
+  const all = overviewSearches(names, year);
+  const review = all[all.length - 1];
+  return [
+    { ...all.find((s) => s.kind === "guideline")!, keep: 5 },
+    { ...review, term: `${review.term} AND (treatment[ti] OR therapy[ti] OR therapies[ti] OR management[ti] OR therapeutic[ti] OR therapeutics[ti])`, look: 25, keep: 5 },
+    { ...review, look: 25, keep: 2 },
+  ];
+}
+
 /** A book chapter in PubMed's XML (StatPearls, GeneReviews); `parsePubmedXml` reads journal articles only. Authors are never read. */
 function parseChapters(xml: string) {
   return (xml.match(/<PubmedBookArticle>[\s\S]*?<\/PubmedBookArticle>/g) ?? []).flatMap((raw) => {
@@ -120,8 +131,13 @@ const CODED = /(?<![\p{L}\d])(?=[\p{L}\d-]*\p{L})(?=[\p{L}\d-]*\d)\p{L}[\p{L}\d]
 const APPROVAL = /\b(?:un)?(?:approv\w*|licen[cs]ed|authori[sz]ed)\b|\b(?:FDA|EMA)\b/i;
 export const MAX_QUOTE = 320;
 
-/** Why a statement cannot stand, or the statement with the passages that hold it. */
-export function checkStatement(s: RawStatement, sources: Map<string, { text: string; year?: string; title?: string; folded: ReturnType<typeof foldWithMap> }>, names: string[]): Statement | string {
+/** What a statement is checked against, by the source's id. */
+export type Checkable = Map<string, { text: string; year?: string; title?: string; folded: ReturnType<typeof foldWithMap> }>;
+/** Words of a passage that say something about approval; only then may a statement say it. */
+const SAYS_APPROVAL = /approv|licen[cs]|authori[sz]|\boff.label\b|\bindicated\b|\bindications?\b|designat|fast track|orphan|\blabel/i;
+
+/** Why a statement cannot stand, or the statement with the passages that hold it. `approval`: it may say what is approved when its passage does (treatments, from web pages). */
+export function checkStatement(s: RawStatement, sources: Checkable, names: string[], approval = false): Statement | string {
   const text = s.text.replace(/\s+/g, " ").trim();
   if (!text) return "empty";
   const refs = s.refs.flatMap((r) => {
@@ -130,8 +146,8 @@ export function checkStatement(s: RawStatement, sources: Map<string, { text: str
     return at ? [{ id: r.id, quote: src!.text.slice(...at).trim() }] : [];
   });
   if (!refs.length) return "no passage of a paper holds it";
-  if (APPROVAL.test(text)) return "says what is approved";
   const said = refs.map((r) => r.quote).join(" ; ");
+  if (APPROVAL.test(text) && !(approval && SAYS_APPROVAL.test(said))) return "says what is approved";
   const whole = foldText(refs.map((r) => `${sources.get(r.id)!.title ?? ""} ; ${sources.get(r.id)!.text}`).join(" ; "));
   const tight = whole.replace(/ /g, "");
   const coded = text.match(CODED) ?? [];

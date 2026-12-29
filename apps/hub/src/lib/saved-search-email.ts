@@ -1,6 +1,7 @@
 import tokens from "../../../../packages/tokens/tokens.json";
 import { escapeHtml as esc, longDate } from "./leave-behind-email";
 import type { DiseaseOverviewAnswer } from "./disease-overview";
+import { practiceNames, pipelineNames } from "./treatments-model";
 import { forIt } from "./disease-overview-model";
 import { cellText, nf, shownCell, type Cell, type SearchSnapshot, type SearchSummary, type SnapTable } from "./saved-search-model";
 
@@ -31,18 +32,24 @@ export const CONFIDENTIAL =
   "Confidential. This email and the linked search are intended only for the person they were sent to and may contain confidential information of BC Platforms. Please do not forward, copy or share them without the sender's agreement. If you received this email by mistake, please tell the sender and delete it.";
 export const BY_CLAUDE = "Written by Claude (AI) from the results of this search.";
 
-/** The disease overview in short: the plain-language summary and the approved medicines by name; the link has all of it with its sources. */
-export function overviewInShort(o: DiseaseOverviewAnswer | null): { plain: string; medicines: string; note: string } | null {
+/** The disease overview in short: the plain-language summary and the treatments by name; the link has all of it with its sources. */
+export function overviewInShort(o: DiseaseOverviewAnswer | null): { plain: string; treatments: string[]; note: string } | null {
   if (!o) return null;
   const plain = o.text.state === "ready" ? o.text.data.plain.map((s) => s.text).join(" ") : "";
   const m = o.medicines.state === "ready" ? o.medicines.data : null;
   const count = (a: "eu" | "us", name: string, place: string) => (m![a].failed ? `${name}'s list could not be read` : `${m!.treats.filter((x) => forIt(x[a])).length} in the ${place} (${name})`);
-  const medicines = m?.treats.length
-    ? `${m.sorted ? "Approved medicines" : "Medicines whose official indication names the disease"} (${m.treats.length}: ${count("eu", "EMA", "EU")}, ${count("us", "FDA", "US")}): ${m.treats.map((x) => x.name).join(", ")}.`
-    : "";
-  if (!plain && !medicines) return null;
-  const from = [plain && "written by Claude (AI) from reviews and guidelines in PubMed", medicines && "medicines from EMA's and FDA's own lists"].filter(Boolean).join("; ");
-  return { plain, medicines, note: `For orientation, not medical advice: ${from}. The clinical summary, the treatments, the official wording and all sources are behind the link.` };
+  const care = o.care?.state === "ready" ? o.care.data : null;
+  const practice = care ? practiceNames(care) : [];
+  const developing = care ? pipelineNames(care) : [];
+  const treatments = [
+    m?.treats.length ? `${m.sorted ? "Approved for it" : "Medicines whose official indication names the disease"} (${m.treats.length}: ${count("eu", "EMA", "EU")}, ${count("us", "FDA", "US")}): ${m.treats.map((x) => x.name).join(", ")}.` : "",
+    m && !m.treats.length && !m.eu.failed && !m.us.failed && (plain || care) ? "No medicine on EMA's or FDA's list is approved specifically for this disease." : "",
+    practice.length ? `${m?.treats.length ? "Also used" : "Used"} in practice: ${practice.join("; ")}.` : "",
+    developing.length ? `In development: ${developing.join(", ")}.` : "",
+  ].filter(Boolean);
+  if (!plain && !treatments.length) return null;
+  const from = [plain && "written by Claude (AI) from reviews and guidelines in PubMed", m && "approved medicines from EMA's and FDA's own lists", (practice.length || developing.length) && "other treatments found by Claude in papers, on ClinicalTrials.gov and on web pages"].filter(Boolean).join("; ");
+  return { plain, treatments, note: `For orientation, not medical advice: ${from}. The clinical summary, the details of the treatments and all sources are behind the link.` };
 }
 
 /** Rows in the email: the first table is the main one. */
@@ -124,7 +131,7 @@ function emailWith(i: SearchEmailInput, rowsIn: Rows): SearchEmail {
           p(esc(BY_CLAUDE), SMALL),
         ]
       : []),
-    ...(about ? [h2("About the disease"), ...(about.plain ? [p(esc(about.plain))] : []), ...(about.medicines ? [p(esc(about.medicines))] : []), p(esc(about.note), SMALL)] : []),
+    ...(about ? [h2("About the disease"), ...(about.plain ? [p(esc(about.plain))] : []), ...(about.treatments.length ? [h3("Treatments"), list(about.treatments)] : []), p(esc(about.note), SMALL)] : []),
     ...(s.gaps.length ? [h3("Not read in full, so numbers may be too low"), list(s.gaps)] : []),
     h2("What was searched"),
     pairs(s.settings),
@@ -156,7 +163,7 @@ function searchText(i: SearchEmailInput, rowsIn: Rows): string {
     out.push(BY_CLAUDE, "");
   }
   const about = overviewInShort(i.overview);
-  if (about) out.push("ABOUT THE DISEASE", ...[about.plain, about.medicines, about.note].filter(Boolean).flatMap((x) => [x, ""]));
+  if (about) out.push("ABOUT THE DISEASE", ...[about.plain, ...about.treatments, about.note].filter(Boolean).flatMap((x) => [x, ""]));
   if (s.gaps.length) out.push("NOT READ IN FULL, SO NUMBERS MAY BE TOO LOW", ...s.gaps.map((g) => `- ${g}`), "");
   out.push("WHAT WAS SEARCHED", ...s.settings.map((x) => `${x.label}: ${x.value}`), "", "RESULTS", ...s.figures.map((x) => `${x.label}: ${x.value}`), "");
   for (const [n, t] of s.tables.entries()) {

@@ -1783,7 +1783,6 @@ test("Site Intelligence: the disease overview opens both searches", async ({ pag
     expect((await dx.boundingBox())!.y).toBeLessThan((await numbers.boundingBox())!.y);
     await expect(page.getByTestId("dx-plain")).toContainText("cells in the lung grow without control");
     await expect(page.getByTestId("dx-clinical")).toContainText("40 of 100 000 adults");
-    await expect(page.getByTestId("dx-treatment")).toContainText("Spread disease is first treated with examplinib or testumab");
     // Left out: an invented passage, a wrong number, a medicine the paper does not name, "approved" from a paper, what the second reading doubts.
     for (const t of ["invented sentence", "41 of 100 000", "Notinpaper", "is approved for spread disease", "Doubtful"]) await expect(dx).not.toContainText(t);
     await expect(page.getByTestId("dx-plain").locator("sup a").first()).toHaveAttribute("href", "https://pubmed.ncbi.nlm.nih.gov/99000101/");
@@ -1791,6 +1790,7 @@ test("Site Intelligence: the disease overview opens both searches", async ({ pag
     await expect(page.getByTestId("dx-med-count")).toHaveText("2 substances: 1 in the EU (EMA), 2 in the US (FDA)");
     // Folded at first; it stays open while the view changes.
     if ((await dx.getAttribute("data-open")) === "false") await page.getByTestId("dx-toggle").click();
+    await expect(page.getByTestId("dx-treatment")).toContainText("Spread disease is first treated with examplinib or testumab");
     const table = page.getByTestId("dx-table");
     await expect(table.getByRole("row")).toHaveCount(3);
     await expect(table).toContainText("examplinib");
@@ -1799,6 +1799,19 @@ test("Site Intelligence: the disease overview opens both searches", async ({ pag
     await expect(table).not.toContainText("misquotine");
     await expect(page.getByTestId("dx-related")).toContainText("(2)");
     await expect(dx).not.toContainText("notthisol");
+    // Beside the approved medicines: what is used, what is being developed, each fact with its source.
+    const practice = page.getByTestId("dx-practice");
+    await expect(practice.getByRole("row")).toHaveCount(3);
+    await expect(practice.getByRole("row", { name: /Fictiplatin/ })).toContainText("Not on EMA's or FDA's list for it");
+    await expect(practice.getByRole("row", { name: /Breathing exercises/ })).toContainText("Not a medicine");
+    const pipeline = page.getByTestId("dx-pipeline");
+    await expect(pipeline.getByRole("row")).toHaveCount(3);
+    await expect(pipeline.getByRole("row", { name: /Candidatib/ })).toContainText("phase 3, recruiting, end December 2029");
+    await expect(pipeline.getByRole("row", { name: /Haltumab/ })).toContainText("Stopped (phase 2)");
+    await expect(pipeline.getByRole("link", { name: "example-pharma.example" }).first()).toHaveAttribute("title", /received orphan designation for lung cancer in March 2025/);
+    await expect(page.getByTestId("dx-specific")).toContainText("no medicine was approved for tumours without EXM-1");
+    // Left out: an invented passage, a wrong number, a site that is never read, a setting its source does not show.
+    for (const t of ["Invented therapy", "9 of 10", "Notused", "Wrong setting", "NCT00000000"]) await expect(dx).not.toContainText(t);
     await page.getByTestId("dx-about-i").click();
     await expect(page.getByTestId("dx-about")).toContainText("not medical advice");
     await expect(page.getByTestId("dx-sources").getByRole("listitem")).toHaveCount(2);

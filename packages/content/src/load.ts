@@ -169,12 +169,14 @@ export function loadParticipantsPrompt(root = findRepoRoot()): { version: string
 export function loadSearchSummaryPrompt(root = findRepoRoot()): { version: string; text: string } {
   return versionedPrompt(root, "search-summary-prompt.md", "sites");
 }
-/** Claude's three instructions for the disease overview of Site Intelligence: writing it, checking it, sorting the medicines (each versioned by its first line). */
-export function loadDiseasePrompts(root = findRepoRoot()): Record<"overview" | "check" | "medicines", { version: string; text: string }> {
+/** Claude's instructions for the disease overview of Site Intelligence: writing it, checking it, sorting the medicines, looking for the other treatments and checking those (each versioned by its first line). */
+export function loadDiseasePrompts(root = findRepoRoot()): Record<"overview" | "check" | "medicines" | "treatments" | "treatmentsCheck", { version: string; text: string }> {
   return {
     overview: versionedPrompt(root, "disease-overview-prompt.md", "sites"),
     check: versionedPrompt(root, "disease-check-prompt.md", "sites"),
     medicines: versionedPrompt(root, "disease-medicines-prompt.md", "sites"),
+    treatments: versionedPrompt(root, "disease-treatments-prompt.md", "sites"),
+    treatmentsCheck: versionedPrompt(root, "disease-treatments-check-prompt.md", "sites"),
   };
 }
 /** The instructions Claude says what AI-suggested codes stand for with (versioned by its first line). */

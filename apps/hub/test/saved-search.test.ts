@@ -162,7 +162,7 @@ test("the email says the disease overview in short, and leaves it out when there
   const e = searchEmail({ ...input, overview });
   assert.match(e.html, /About the disease/);
   assert.match(e.html, /It hurts &lt;a little&gt;\./);
-  assert.match(e.text, /Approved medicines \(2: 1 in the EU \(EMA\), 2 in the US \(FDA\)\): examplinib, testumab\./);
+  assert.match(e.text, /Approved for it \(2: 1 in the EU \(EMA\), 2 in the US \(FDA\)\): examplinib, testumab\./);
   assert.match(e.text, /not medical advice/);
   assert.doesNotMatch(e.text, /nausafixone|Only behind the link/);
   assert.doesNotMatch(searchEmail({ ...input, overview: null }).text, /ABOUT THE DISEASE/);
