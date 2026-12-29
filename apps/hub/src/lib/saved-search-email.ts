@@ -1,5 +1,7 @@
 import tokens from "../../../../packages/tokens/tokens.json";
 import { escapeHtml as esc, longDate } from "./leave-behind-email";
+import type { DiseaseOverviewAnswer } from "./disease-overview";
+import { forIt } from "./disease-overview-model";
 import { cellText, nf, type Cell, type SearchSnapshot, type SearchSummary, type SnapTable } from "./saved-search-model";
 
 /**
@@ -14,6 +16,7 @@ export interface SearchEmailInput {
   customer: string;
   snapshot: SearchSnapshot;
   summary: SearchSummary | null;
+  overview: DiseaseOverviewAnswer | null;
   comments: { author: string; at: string; body: string }[];
   link: { url: string; expiresAt: string };
 }
@@ -27,6 +30,20 @@ export interface SearchEmail {
 export const CONFIDENTIAL =
   "Confidential. This email and the linked search are intended only for the person they were sent to and may contain confidential information of BC Platforms. Please do not forward, copy or share them without the sender's agreement. If you received this email by mistake, please tell the sender and delete it.";
 export const BY_CLAUDE = "Written by Claude (AI) from the results of this search.";
+
+/** The disease overview in short: the plain-language summary and the approved medicines by name; the link has all of it with its sources. */
+export function overviewInShort(o: DiseaseOverviewAnswer | null): { plain: string; medicines: string; note: string } | null {
+  if (!o) return null;
+  const plain = o.text.state === "ready" ? o.text.data.plain.map((s) => s.text).join(" ") : "";
+  const m = o.medicines.state === "ready" ? o.medicines.data : null;
+  const count = (a: "eu" | "us", name: string, place: string) => (m![a].failed ? `${name}'s list could not be read` : `${m!.treats.filter((x) => forIt(x[a])).length} in the ${place} (${name})`);
+  const medicines = m?.treats.length
+    ? `${m.sorted ? "Approved medicines" : "Medicines whose official indication names the disease"} (${m.treats.length}: ${count("eu", "EMA", "EU")}, ${count("us", "FDA", "US")}): ${m.treats.map((x) => x.name).join(", ")}.`
+    : "";
+  if (!plain && !medicines) return null;
+  const from = [plain && "written by Claude (AI) from reviews and guidelines in PubMed", medicines && "medicines from EMA's and FDA's own lists"].filter(Boolean).join("; ");
+  return { plain, medicines, note: `For orientation, not medical advice: ${from}. The clinical summary, the treatments, the official wording and all sources are behind the link.` };
+}
 
 /** Rows in the email: the first table is the main one. */
 export const EMAIL_ROWS = [25, 8, 8, 5, 5];
@@ -86,6 +103,7 @@ function emailWith(i: SearchEmailInput, rowsIn: Rows): SearchEmail {
       .join("")}</table>`;
   };
 
+  const about = overviewInShort(i.overview);
   const BUTTON = f(15, C["brand-ink"], "font-weight:700;text-decoration:none;");
   const parts = [
     p(esc(greeting(i.to))),
@@ -106,6 +124,7 @@ function emailWith(i: SearchEmailInput, rowsIn: Rows): SearchEmail {
           p(esc(BY_CLAUDE), SMALL),
         ]
       : []),
+    ...(about ? [h2("About the disease"), ...(about.plain ? [p(esc(about.plain))] : []), ...(about.medicines ? [p(esc(about.medicines))] : []), p(esc(about.note), SMALL)] : []),
     ...(s.gaps.length ? [h3("Not read in full, so numbers may be too low"), list(s.gaps)] : []),
     h2("What was searched"),
     pairs(s.settings),
@@ -136,6 +155,8 @@ function searchText(i: SearchEmailInput, rowsIn: Rows): string {
     for (const x of i.summary.sections) out.push(x.heading, ...x.points.map((y) => `- ${y}`), "");
     out.push(BY_CLAUDE, "");
   }
+  const about = overviewInShort(i.overview);
+  if (about) out.push("ABOUT THE DISEASE", ...[about.plain, about.medicines, about.note].filter(Boolean).flatMap((x) => [x, ""]));
   if (s.gaps.length) out.push("NOT READ IN FULL, SO NUMBERS MAY BE TOO LOW", ...s.gaps.map((g) => `- ${g}`), "");
   out.push("WHAT WAS SEARCHED", ...s.settings.map((x) => `${x.label}: ${x.value}`), "", "RESULTS", ...s.figures.map((x) => `${x.label}: ${x.value}`), "");
   for (const [n, t] of s.tables.entries()) {

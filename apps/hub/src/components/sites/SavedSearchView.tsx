@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { BY_CLAUDE } from "@/lib/saved-search-email";
 import type { SearchSnapshot, SearchSummary } from "@/lib/saved-search-model";
 import { longDate } from "@/lib/leave-behind-email";
+import type { DiseaseOverviewAnswer } from "@/lib/disease-overview";
+import { DiseasePanel } from "./DiseasePanel";
 import { Info } from "./Info";
 import { SnapTables } from "./SnapTables";
 
@@ -14,13 +16,15 @@ export interface ShownComment {
 }
 
 /**
- * One version of a saved search as everyone sees it, in the hub and behind a link: Claude's summary, the comments, what was
- * searched, then the results as they were. The email shows the same in the same order.
+ * One version of a saved search as everyone sees it, in the hub and behind a link: the disease overview, Claude's summary, the comments, what was
+ * searched, then the results as they were. The email holds the same, the overview in short.
  */
 export function SavedSearchView({
   snapshot,
   summary,
   summaryNote,
+  overview,
+  overviewNote,
   comments,
   versions,
   commentForm,
@@ -29,6 +33,10 @@ export function SavedSearchView({
   summary: SearchSummary | null;
   /** Shown while there is no summary: it is being written, or why there is none. */
   summaryNote?: ReactNode;
+  /** The disease as described on the day of the search; null for a list without a disease. */
+  overview: DiseaseOverviewAnswer | null;
+  /** Shown while there is none: it is being added, or can be. */
+  overviewNote?: ReactNode;
   comments: ShownComment[];
   /** How many versions there are: with one, a comment does not say which. */
   versions: number;
@@ -36,6 +44,7 @@ export function SavedSearchView({
 }) {
   return (
     <>
+      {overview ? <DiseasePanel condition="" first={overview} /> : overviewNote}
       <div className="ss-top">
         <section className="card ss-summary" aria-labelledby="ss-summary-h" data-testid="ss-summary">
           <h2 id="ss-summary-h">Summary</h2>

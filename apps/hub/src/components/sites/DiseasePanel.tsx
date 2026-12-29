@@ -14,11 +14,13 @@ const ASK_AGAIN_MS = 3000;
 /** Medicines shown before "Show all". */
 const FIRST = 10;
 
+/** `condition` empty: an overview kept with a saved search, shown as it was that day; nothing is asked for. */
 export function DiseasePanel({ condition, first }: { condition: string; first: DiseaseOverviewAnswer }) {
   const [a, setA] = useState(first);
   const [open, setOpen] = useState(leftOpen);
   const body = useId();
   useEffect(() => {
+    if (!condition) return;
     // Asked once even when all is there: the server then renews what has become old.
     let stop = false;
     let timer: ReturnType<typeof setTimeout>;

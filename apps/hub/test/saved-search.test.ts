@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CONFIDENTIAL, EMAIL_BYTES, searchEmail } from "../src/lib/saved-search-email";
+import type { DiseaseOverviewAnswer } from "../src/lib/disease-overview";
+import { CONFIDENTIAL, EMAIL_BYTES, overviewInShort, searchEmail } from "../src/lib/saved-search-email";
 import { changesBetween, checkSearchSummary, cleanQuery, forClaude, kindOf, paramsOf, settingsOf, STALE_MS, tablesFromCsv, titleOf, versionStatus, type SearchSnapshot } from "../src/lib/saved-search-model";
 import { ehdenCsv } from "../src/lib/ehden-model";
 
@@ -111,7 +112,7 @@ test("the summary keeps only sentences whose numbers and names are in the result
 
 test("the email holds the whole search, the confidentiality statement and nothing that runs or loads", () => {
   const summary = { headline: "57 studies.", overview: "Overview <b>.", sections: [{ heading: "Studies", points: ["A point."] }], dropped: 0 };
-  const e = searchEmail({ to: "Alex", customer: "Example & Co", snapshot: snapshot({ gaps: ["ISRCTN: did not answer"] }), summary, comments: [{ author: "sam", at: "2026-12-28T09:00:00Z", body: "Line 1\nLine <2>" }], link: { url: "https://hub.example/s/abc", expiresAt: "2027-03-28" } });
+  const e = searchEmail({ to: "Alex", customer: "Example & Co", snapshot: snapshot({ gaps: ["ISRCTN: did not answer"] }), summary, overview: null, comments: [{ author: "sam", at: "2026-12-28T09:00:00Z", body: "Line 1\nLine <2>" }], link: { url: "https://hub.example/s/abc", expiresAt: "2027-03-28" } });
   assert.equal(e.subject, "Shared search: Vitiligo for Example & Co");
   for (const part of [e.html, e.text]) {
     assert.ok(part.includes("Dear Alex,"));
@@ -129,7 +130,7 @@ test("the email holds the whole search, the confidentiality statement and nothin
   assert.ok(e.html.includes("St. Example &lt;Hospital&gt;") && e.html.includes("Line 1<br>Line &lt;2&gt;"));
   assert.ok(!/<script|<img|var\(--|src=/i.test(e.html));
   assert.ok(!e.html.includes("Observational"), "columns the email has no room for stay out");
-  assert.match(searchEmail({ to: " ", customer: "X", snapshot: snapshot(), summary: null, comments: [], link: { url: "https://h/s/a", expiresAt: "2027-01-01" } }).text, /^Hello,/);
+  assert.match(searchEmail({ to: " ", customer: "X", snapshot: snapshot(), summary: null, overview: null, comments: [], link: { url: "https://h/s/a", expiresAt: "2027-01-01" } }).text, /^Hello,/);
 });
 
 test("a big search still fits in an email: its tables get shorter, the confidentiality statement stays", () => {
@@ -137,7 +138,7 @@ test("a big search still fits in an email: its tables get shorter, the confident
   const t = { ...snapshot().tables[0], columns: Array.from({ length: 6 }, (_, i) => ({ label: `Column ${i}`, email: true as const })) };
   const cells = [{ t: long, href: "https://clinicaltrials.gov/study/NCT00000000" }, long, long, 12, 3, "Member of Example Network (BC data network)"];
   const big = { ...t, rows: Array.from({ length: 300 }, () => cells) };
-  const e = searchEmail({ to: "A", customer: "B", snapshot: snapshot({ tables: Array(9).fill(big) }), summary: null, comments: [], link: { url: "https://h/s/a", expiresAt: "2027-01-01" } });
+  const e = searchEmail({ to: "A", customer: "B", snapshot: snapshot({ tables: Array(9).fill(big) }), summary: null, overview: null, comments: [], link: { url: "https://h/s/a", expiresAt: "2027-01-01" } });
   assert.ok(Buffer.byteLength(e.html) <= EMAIL_BYTES, `${Buffer.byteLength(e.html)}`);
   assert.ok(e.html.includes("Confidential.") && e.text.includes(CONFIDENTIAL));
   const said = /First (\d+) of 1,234/.exec(e.html)![1];
@@ -149,4 +150,22 @@ test("work that never ended counts as interrupted", () => {
   assert.equal(versionStatus({ status: "results", startedAt: new Date(now - 1000) }, now), "results");
   assert.equal(versionStatus({ status: "summary", startedAt: new Date(now - STALE_MS - 1) }, now), "failed");
   assert.equal(versionStatus({ status: "done", startedAt: new Date(0) }, now), "done");
+});
+
+test("the email says the disease overview in short, and leaves it out when there is none", () => {
+  const medicine = (name: string, on: string[]) => ({ name, kind: "", ...Object.fromEntries(on.map((a) => [a, { brands: [], others: 0, quote: "for examplitis" }])) });
+  const overview = {
+    text: { state: "ready", at: "2026-12-30", data: { plain: [{ text: "Examplitis is a fictional disease.", refs: [] }, { text: "It hurts <a little>.", refs: [] }], clinical: [{ heading: "What it is", points: [{ text: "Only behind the link.", refs: [] }] }], treatment: [], sources: [], read: 3, dropped: 0 } },
+    medicines: { state: "ready", at: "2026-12-30", data: { treats: [medicine("examplinib", ["eu", "us"]), medicine("testumab", ["us"])], related: [medicine("nausafixone", ["us"])], sorted: true, eu: { read: "2026-12-30" }, us: { read: "2026-12-30" } } },
+  } as unknown as DiseaseOverviewAnswer;
+  const input = { to: "", customer: "X", snapshot: snapshot(), summary: null, comments: [], link: { url: "https://h/s/a", expiresAt: "2027-01-01" } };
+  const e = searchEmail({ ...input, overview });
+  assert.match(e.html, /About the disease/);
+  assert.match(e.html, /It hurts &lt;a little&gt;\./);
+  assert.match(e.text, /Approved medicines \(2: 1 in the EU \(EMA\), 2 in the US \(FDA\)\): examplinib, testumab\./);
+  assert.match(e.text, /not medical advice/);
+  assert.doesNotMatch(e.text, /nausafixone|Only behind the link/);
+  assert.doesNotMatch(searchEmail({ ...input, overview: null }).text, /ABOUT THE DISEASE/);
+  const nothing = { text: { state: "none", message: "x" }, medicines: { state: "ready", at: "", data: { treats: [], related: [], sorted: true, eu: { read: "" }, us: { read: "" } } } } as unknown as DiseaseOverviewAnswer;
+  assert.equal(overviewInShort(nothing), null);
 });

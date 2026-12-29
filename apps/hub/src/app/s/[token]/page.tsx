@@ -47,6 +47,7 @@ export default async function SharedSearchPage({ params }: { params: Promise<{ t
             <SavedSearchView
               snapshot={shared.snapshot}
               summary={shared.summary}
+              overview={shared.overview}
               summaryNote={<p className="muted">No summary was written for this search. The results are below.</p>}
               comments={shared.comments}
               versions={shared.version}

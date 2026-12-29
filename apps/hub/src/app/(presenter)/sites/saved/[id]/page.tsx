@@ -9,7 +9,7 @@ import { ShareSearch } from "@/components/sites/ShareSearch";
 import { db } from "@/lib/db";
 import { longDate } from "@/lib/leave-behind-email";
 import { changesBetween, versionStatus, type SearchSnapshot } from "@/lib/saved-search-model";
-import { addMember, searchFor, versionContent } from "@/lib/saved-search";
+import { addMember, diseaseOf, searchFor, versionContent } from "@/lib/saved-search";
 import { requirePresenter, requireSignedIn } from "@/lib/session";
 import { addComment, deleteSearch, renameCustomer, switchOffLink, tryAgain } from "../actions";
 
@@ -34,12 +34,12 @@ export default async function SavedSearchPage({ params, searchParams }: { params
   const v = s.versions.find((x) => x.number === Number(asked)) ?? s.versions[s.versions.length - 1];
   const before = s.versions.filter((x) => x.number < v.number).pop();
   const [full, prev, hubUsers] = await Promise.all([
-    db.savedSearchVersion.findUniqueOrThrow({ where: { id: v.id }, select: { snapshot: true, summary: true } }),
+    db.savedSearchVersion.findUniqueOrThrow({ where: { id: v.id }, select: { snapshot: true, summary: true, overview: true } }),
     before ? db.savedSearchVersion.findUnique({ where: { id: before.id }, select: { snapshot: true } }) : null,
     db.presenter.findMany({ where: { disabledAt: null, username: { not: me } }, orderBy: { username: "asc" }, select: { username: true } }),
     addMember(s.id, me, true),
   ]);
-  const { snapshot, summary } = versionContent(full);
+  const { snapshot, summary, overview } = versionContent(full);
   const status = versionStatus(v);
   const running = status === "results" || status === "summary";
   const old = prev?.snapshot as unknown as SearchSnapshot | null;
@@ -65,6 +65,18 @@ export default async function SavedSearchPage({ params, searchParams }: { params
       {retry(snapshot ? "Write the summary" : "Try again")}
     </>
   );
+  // Added while the page updates by itself; to searches saved before overviews were kept, or when it failed, by hand.
+  const overviewNote =
+    !snapshot || !diseaseOf(v.query) ? null : running ? (
+      <p className="small muted" role="status" data-testid="ss-overview-working">
+        The disease overview is being added. For a disease nobody has searched yet this takes about three minutes.
+      </p>
+    ) : summary ? (
+      <div className="ss-add" data-testid="ss-overview-add">
+        <span className="muted">This version has no disease overview.</span>
+        {retry("Add the disease overview")}
+      </div>
+    ) : null;
   const names = [...new Set([s.createdBy, ...s.members.map((m) => m.username)])];
   const active = s.links.filter((l) => !l.revokedAt && l.expiresAt > new Date());
 
@@ -123,6 +135,8 @@ export default async function SavedSearchPage({ params, searchParams }: { params
         snapshot={snapshot}
         summary={summary}
         summaryNote={note}
+        overview={overview}
+        overviewNote={overviewNote}
         comments={s.comments}
         versions={s.versions.length}
         commentForm={

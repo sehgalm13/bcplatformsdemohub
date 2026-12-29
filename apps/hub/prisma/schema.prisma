@@ -345,6 +345,8 @@ model SavedSearchVersion {
   snapshot  Json?
   /// StoredSearchSummary: Claude's summary after the hub's checks
   summary   Json?
+  /// DiseaseOverviewAnswer (disease-overview.ts) as it was that day; null for a search that names no disease, or not added yet
+  overview  Json?
   createdBy String
   createdAt DateTime    @default(now())
 

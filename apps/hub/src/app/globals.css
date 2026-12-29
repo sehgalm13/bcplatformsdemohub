@@ -3657,6 +3657,8 @@ button.auth-submit:disabled { opacity: 0.85; cursor: progress; }
 .ss-changes ins::before { content: "→ "; font-weight: 400; }
 .ss-top { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(300px, 1fr); align-items: start; gap: 18px; }
 .ss-side { display: grid; gap: 18px; }
+.ss-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 16px; font-size: 0.92rem; }
+.ss-add form { margin: 0; }
 .si-atlas .ss-top .card { margin: 0; }
 .ss-top h2 { margin-top: 0; font-size: 1.1rem; }
 .ss-summary h3 { margin: 18px 0 6px; font-size: 0.95rem; }

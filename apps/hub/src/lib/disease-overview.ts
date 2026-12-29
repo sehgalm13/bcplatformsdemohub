@@ -104,6 +104,18 @@ export async function diseaseOverview(condition: string, start: boolean): Promis
   };
 }
 const medVersion = (p: ReturnType<typeof prompts>) => `${p.medicines.version}.${MEDICINE_RULES}`;
+/** Both parts, waited for (about three minutes for a disease nobody has searched yet); null when they are not there in time or one failed. */
+export async function finishedOverview(condition: string, patience: number): Promise<DiseaseOverviewAnswer | null> {
+  const until = Date.now() + patience;
+  for (;;) {
+    const a = await diseaseOverview(condition, true);
+    if (!a) return null;
+    const states = [a.text.state, a.medicines.state];
+    if (!states.includes("working")) return states.includes("ready") && !states.includes("failed") ? a : null;
+    if (Date.now() > until) return null;
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+}
 const textVersion = (p: ReturnType<typeof prompts>) => `${p.overview.version}.${p.check.version}`;
 
 // ---------- the text ----------

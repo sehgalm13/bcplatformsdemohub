@@ -44,6 +44,9 @@ test("a search is saved with its results and a checked summary, changed into a n
   await expect(summary).not.toContainText("987654");
   await expect(summary).not.toContainText("Invented Hospital");
   await expect(page.getByTestId("ss-comments")).toContainText("Which E2E hospitals have done this?");
+  // The disease overview as it was that day: shown first, folded, and never asked for again.
+  await expect(page.getByTestId("dx-plain")).toContainText("cells in the lung grow without control");
+  await expect(page.getByTestId("dx-med-count")).toContainText("2 substances");
 
   // Changed and run again: a further version; the first stays.
   await page.getByTestId("ss-change").click();
@@ -85,6 +88,8 @@ test("a search is saved with its results and a checked summary, changed into a n
     expect(m).toContain(url);
     expect(m).toContain("E2E: Germany only.");
     expect(m).toContain("is the first of");
+    expect(m).toContain("cells in the lung grow without control");
+    expect(m).toMatch(/Approved medicines \(2: .*examplinib, testumab/);
     expect(m).toContain("Confidential.");
   }
   await page.getByTestId("ss-share-box").getByLabel("Close").click();
@@ -96,6 +101,8 @@ test("a search is saved with its results and a checked summary, changed into a n
   // Without an account: everything as saved, and nothing to do but look.
   const guest = await browser.newContext();
   const g = await guest.newPage();
+  const asked: string[] = [];
+  g.on("request", (r) => void (r.url().includes("/sites/") && asked.push(r.url())));
   const answer = await g.goto(url);
   expect(answer!.headers()["cache-control"]).toContain("no-store");
   expect(answer!.headers()["x-robots-tag"]).toContain("noindex");
@@ -105,6 +112,10 @@ test("a search is saved with its results and a checked summary, changed into a n
   await expect(g.getByTestId("ss-comments")).not.toContainText("only for us");
   await expect(g.getByTestId("ss-summary")).toContainText("in this fictional search");
   await expect(g.getByTestId("ss-table-hospitals")).toBeVisible();
+  await g.getByTestId("dx-toggle").click();
+  await expect(g.getByTestId("dx-treatment")).toContainText("examplinib or testumab");
+  await expect(g.getByTestId("dx-table").getByRole("row")).toHaveCount(3);
+  expect(asked, "a page behind a link asks the hub for nothing").toEqual([]);
   await expect(g.locator("form, [data-testid=ss-change], [data-testid=ss-share]")).toHaveCount(0);
   await g.goto(page.url());
   await expect(g).toHaveURL(/\/login/);

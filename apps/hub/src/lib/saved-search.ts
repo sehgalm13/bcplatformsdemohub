@@ -5,6 +5,10 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { loadSearchSummaryPrompt } from "@demo-hub/content";
 import { z } from "zod";
 import { db } from "./db";
+import { finishedOverview, type DiseaseOverviewAnswer } from "./disease-overview";
+import { overviewKey } from "./disease-overview-model";
+import { allNamesOf } from "./epi-fetch";
+import type { Prisma } from "@/generated/prisma/client";
 import { aiConfigured, MODEL } from "./protocol-ai";
 import { OverviewQueryError } from "./rwd-overview-model";
 import { checkSearchSummary, cleanQuery, forClaude, paramsOf, titleOf, versionStatus, type RawSearchSummary, type SearchSnapshot, type StoredSearchSummary, SUMMARY_HEADINGS } from "./saved-search-model";
@@ -31,31 +35,57 @@ export async function startVersion(searchId: string, query: string, by: string):
   return { id: v.id, number };
 }
 
-/** Puts the results together (when they are not there yet), then has Claude write the summary. Never throws. */
+/** The disease a search names, "" for a list without one: its overview is saved with the search. */
+export function diseaseOf(query: string): string {
+  const c = paramsOf(query).condition?.[0] ?? "";
+  return c && overviewKey(c, allNamesOf(c)) ? c : "";
+}
+/** An overview nobody has read yet takes about three minutes; the results and the summary show meanwhile. */
+const OVERVIEW_WAIT_MS = 8 * 60 * 1000;
+
+/** Puts the results together, has Claude write the summary, and adds the overview of the disease: whatever is not there yet. Never throws. */
 export async function buildVersion(id: string): Promise<void> {
   const v = await db.savedSearchVersion.findUnique({ where: { id }, include: { search: { select: { customer: true } } } });
   if (!v) return;
+  const keep = (data: Prisma.SavedSearchVersionUpdateInput) => db.savedSearchVersion.update({ where: { id }, data });
   let snapshot = v.snapshot as unknown as SearchSnapshot | null;
   if (!snapshot) {
     try {
       snapshot = await takeSnapshot(v.query);
-      await db.savedSearchVersion.update({ where: { id }, data: { snapshot: JSON.parse(JSON.stringify(snapshot)), status: "summary" } });
+      await keep({ snapshot: JSON.parse(JSON.stringify(snapshot)), status: "summary" });
     } catch (e) {
       const said = e instanceof SnapshotError || e instanceof SiteQueryError || e instanceof OverviewQueryError;
       if (!said) console.error("[saved] results", e);
-      await db.savedSearchVersion.update({ where: { id }, data: { status: "failed", error: said ? (e as Error).message : "The results could not be put together. Try again." } }).catch(() => {});
+      await keep({ status: "failed", error: said ? (e as Error).message : "The results could not be put together. Try again." }).catch(() => {});
       return;
     }
   }
-  try {
-    const comments = await db.savedSearchComment.findMany({ where: { searchId: v.searchId, version: v.number, author: v.createdBy }, orderBy: { createdAt: "asc" }, take: 1 });
-    const summary = await summarise(snapshot, comments[0]?.body ?? "", v.search.customer);
-    await db.savedSearchVersion.update({ where: { id }, data: { summary: JSON.parse(JSON.stringify(summary)), status: "done", error: "" } });
-  } catch (e) {
-    // The search and its results stand without the summary; the page offers to write it again.
-    console.warn(`[saved] summary: ${e instanceof Error ? e.message.slice(0, 200) : e}`);
-    await db.savedSearchVersion.update({ where: { id }, data: { status: "done", error: e instanceof SummaryError ? e.message : "Claude could not be reached. Try again in a few minutes." } }).catch(() => {});
-  }
+  const results = snapshot;
+  const writeSummary = async (): Promise<string> => {
+    if (v.summary) return "";
+    try {
+      const comments = await db.savedSearchComment.findMany({ where: { searchId: v.searchId, version: v.number, author: v.createdBy }, orderBy: { createdAt: "asc" }, take: 1 });
+      const summary = await summarise(results, comments[0]?.body ?? "", v.search.customer);
+      await keep({ summary: JSON.parse(JSON.stringify(summary)) });
+      return "";
+    } catch (e) {
+      // The search and its results stand without the summary; the page offers to write it again.
+      console.warn(`[saved] summary: ${e instanceof Error ? e.message.slice(0, 200) : e}`);
+      return e instanceof SummaryError ? e.message : "Claude could not be reached. Try again in a few minutes.";
+    }
+  };
+  const addOverview = async () => {
+    const disease = diseaseOf(v.query);
+    if (v.overview || !disease) return;
+    try {
+      const overview = await finishedOverview(disease, OVERVIEW_WAIT_MS);
+      if (overview) await keep({ overview: JSON.parse(JSON.stringify(overview)) });
+    } catch (e) {
+      console.warn(`[saved] disease overview: ${e instanceof Error ? e.message.slice(0, 200) : e}`);
+    }
+  };
+  const [error] = await Promise.all([writeSummary(), addOverview()]);
+  await keep({ status: "done", error }).catch(() => {});
 }
 
 class SummaryError extends Error {}
@@ -132,7 +162,11 @@ export async function addMember(searchId: string, username: string, seen: boolea
 }
 export const touch = (id: string, by: string) => db.savedSearch.update({ where: { id }, data: { updatedAt: new Date(), updatedBy: by } });
 
-export const versionContent = (v: { snapshot: unknown; summary: unknown }) => ({ snapshot: v.snapshot as SearchSnapshot | null, summary: v.summary as StoredSearchSummary | null });
+export const versionContent = (v: { snapshot: unknown; summary: unknown; overview: unknown }) => ({
+  snapshot: v.snapshot as SearchSnapshot | null,
+  summary: v.summary as StoredSearchSummary | null,
+  overview: v.overview as DiseaseOverviewAnswer | null,
+});
 
 /** What a link opens: its version as it was, with the comments written up to the day it was shared. Null for an unknown, expired or switched-off link. */
 export async function linkContent(raw: string) {
