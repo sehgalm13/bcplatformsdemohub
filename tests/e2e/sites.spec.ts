@@ -1217,7 +1217,7 @@ test("published studies: their own mode; sentences quoted from abstracts and ful
   expect((await page.request.get("/sites/export?mode=studies")).status()).toBe(400);
 });
 
-test("Site Intelligence marks our direct data partners and network members, filters to them, rings them on the map and in the CSV", async ({ page }) => {
+test("Site Intelligence marks our direct data partners and network members, filters to them, gives them their own colour on the map and in the CSV", async ({ page }) => {
   await signIn(page, "admin");
   // Fictional lists: one direct partner and one network member, spelled as the registries do not quite spell them.
   const upload = async (id: string, body: string) => {
@@ -1242,9 +1242,13 @@ test("Site Intelligence marks our direct data partners and network members, filt
   await page.waitForURL(/partners=1/);
   await expect(rows).toHaveCount(2);
   await expect(page.locator("#si-sites-h")).toContainText("2 of 4");
-  // The map follows the filter: only the partners, each with a ring.
+  // The map follows the filter: only the partners, each in the partners' own colour (the filter's and the marks').
   await expect(page.getByTestId("si-map-point").first()).toBeVisible();
   expect(await page.getByTestId("si-map-partner").count()).toBe(await page.getByTestId("si-map-point").count());
+  await expect(page.getByTestId("si-map-pulse")).toHaveCount(await page.getByTestId("si-map-partner").count());
+  const own = await page.getByTestId("si-map-partner").first().evaluate((e) => getComputedStyle(e).fill);
+  expect(own).toBe(await page.locator(".sx-partner-key").first().evaluate((e) => getComputedStyle(e).backgroundColor));
+  expect(own).toBe(await rows.locator(".fz-pmark-direct").first().evaluate((e) => getComputedStyle(e).backgroundColor));
 
   const csv = (await (await page.request.get(`${SEARCH.replace("/sites", "/sites/export")}&partners=1`)).text()).trim().split("\n");
   const head = csv.findIndex((l) => l.startsWith("Institution,"));

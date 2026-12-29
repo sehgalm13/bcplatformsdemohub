@@ -3023,8 +3023,8 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 /* Marks against BC Platforms' partner lists (internal) */
 .fz-pmarks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .fz-pmarks-inline { display: inline-flex; margin: 0 0 0 4px; vertical-align: middle; }
-.fz-pmark { display: inline-block; padding: 1px 8px; border-radius: var(--bc-radius-sm); font-size: 0.78rem; line-height: 1.5; border: 1px solid var(--bc-color-brand); background: var(--bc-color-brand-50); color: var(--bc-color-ink); cursor: help; }
-.fz-pmark-direct { background: var(--bc-color-brand); color: var(--bc-color-paper); }
+.fz-pmark { display: inline-block; padding: 1px 8px; border-radius: var(--bc-radius-sm); font-size: 0.78rem; line-height: 1.5; border: 1px solid var(--bc-color-partner); background: color-mix(in srgb, var(--bc-color-partner) 7%, var(--bc-color-paper)); color: var(--bc-color-ink); cursor: help; }
+.fz-pmark-direct { background: var(--bc-color-partner); color: var(--bc-color-paper); }
 .fz-pmark-named { border-style: dashed; background: transparent; color: var(--bc-color-ink); }
 .fz-partner-card h2 .small { font-weight: 400; margin-left: 6px; }
 .fz-partner-list { margin: 6px 0 8px; padding-left: 18px; }
@@ -3302,7 +3302,12 @@ dl.sx-facts { display: grid; grid-template-columns: 1fr auto; gap: 5px 16px; mar
 .sx-mapbox .sm-dot:focus { outline: none; }
 .sx-mapbox .sm-dot:is(:hover, :focus-visible) circle:last-of-type { stroke: var(--bc-color-ink); stroke-width: 2.2; }
 .sx-dot-on { fill: var(--bc-color-brand); stroke: var(--bc-color-paper); stroke-width: 1.4; }
-.sx-partner-ring { fill: none; stroke: var(--bc-chart-series-4); stroke-width: 2.4; }
+/* Our partners: one strong colour of their own, on the map, on their marks and at the filter. */
+.sx-dot-partner { fill: var(--bc-color-partner); }
+.sx-pulse { fill: var(--bc-color-partner); opacity: 0; pointer-events: none; transform-box: fill-box; transform-origin: center; animation: sx-pulse 2s ease-out infinite; }
+@keyframes sx-pulse { from { transform: scale(1); opacity: 0.9; } 75%, to { transform: scale(3); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sx-pulse { animation: none; } }
+.sx-partner-key { display: inline-block; flex: none; margin: 0 2px 0 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--bc-color-partner); }
 .sx-chosen { fill: none; stroke: var(--bc-chart-series-3); stroke-width: 3.4; pointer-events: none; }
 .sx-label { font-size: 12.5px; font-weight: 550; fill: var(--bc-color-ink); paint-order: stroke; stroke: var(--bc-color-paper); stroke-width: 3.5px; stroke-linejoin: round; pointer-events: none; }
 .sx-mapbar { padding: 7px 16px; border-top: 1px solid var(--sx-line); }

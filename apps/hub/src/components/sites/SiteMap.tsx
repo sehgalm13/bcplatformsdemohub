@@ -30,6 +30,9 @@ const LABELS = 16;
 const NAMED = 14;
 const short = (s: string) => (s.length > 34 ? `${s.slice(0, 33).trimEnd()}…` : s);
 
+/** The smallest dot of an institution on our partner lists (pixels). */
+const PARTNER_R = 5.5;
+
 /** Kept free around the results when they are framed (pixels). */
 const EDGE = 18;
 
@@ -38,8 +41,8 @@ let countries: FeatureCollection<Geometry> | null = null;
 
 /**
  * The institutions of a search on a map, each as a dot of its own at every zoom (the user's decision, December 2026: never
- * combined into a numbered bubble); those that would cover each other stand side by side. All dots have one colour; a ring marks
- * those on our partner lists. No choice of colours, no legend and no country totals (the user's decision, 29 December 2026: they
+ * combined into a numbered bubble); those that would cover each other stand side by side. All dots have one colour, those on our
+ * partner lists a strong one of their own; the only ring is around the chosen institution (the user's decision, 29 December 2026). No choice of colours, no legend and no country totals (the user's decision, 29 December 2026: they
  * cluttered the page): an institution's own numbers are in its tooltip, beside the map and in the table. The map
  * has no filter of its own: the one filter above it, with the regions, changes the map and the table together (the user's
  * decision, December 2026). Partner marks are internal.
@@ -297,6 +300,8 @@ export function SiteMap<P extends MapDot>({
   // With few studies each, the dots stay small: the scale starts at a dozen.
   const sizeMax = Math.max(12, ...points.map(look.size));
   // Placed for exactly the zoom the map rests at; while it glides the dots keep their places beside each other, so nothing is worked out per frame.
+  // A listed partner is never a speck between a thousand dots: its own colour, and at least this size.
+  const sizeOf = (p: P, r: number) => (onOurLists(p) ? Math.max(PARTNER_R, r) : r);
   // Only in the browser, once it knows its frame (null until then): on the small live server the thousand dots of a large search
   // had held up its page for half a minute (28 December 2026).
   const [placedAt, setRest] = useState<number | null>(null);
@@ -313,18 +318,19 @@ export function SiteMap<P extends MapDot>({
       const a = base.get(p.key) ?? [0, 0];
       return [a[0] * rest, a[1] * rest];
     });
-    // The ring of a listed partner needs its own room.
-    return placeApart(at, visible.map((p) => radius(look.size(p)) + (onOurLists(p) ? 3.5 : 0)));
+    return placeApart(at, visible.map((p) => sizeOf(p, radius(look.size(p)))));
   }, [visible, base, rest, placedAt, radius, look]);
   const dots = (placedAt === null ? [] : visible)
     .flatMap((p, i) => {
       const a = base.get(p.key);
       if (!a) return [];
       const [cx, cy] = screen(a);
-      const d = { p, r: radius(look.size(p)), cx: cx + apart[i][0], cy: cy + apart[i][1] };
+      const d = { p, r: sizeOf(p, radius(look.size(p))), cx: cx + apart[i][0], cy: cy + apart[i][1] };
       return d.cx < -20 || d.cy < -20 || d.cx > W + 20 || d.cy > H + 20 ? [] : [d];
     })
     .sort((a, b) => b.r - a.r);
+  // Our partners are drawn last, over their neighbours.
+  const drawn = [...dots].sort((a, b) => Number(onOurLists(a.p)) - Number(onOurLists(b.p)));
   // Few in view: each with its name. More: each city's name once, beside its dots.
   const spots = (() => {
     if (dots.length <= NAMED) return dots.map((d) => ({ x: d.cx, y: d.cy, r: d.r, text: short(d.p.name), n: 1 }));
@@ -347,7 +353,7 @@ export function SiteMap<P extends MapDot>({
   const ringAt = (() => {
     if (!selected) return null;
     const d = dots.find((x) => x.p.key === selected);
-    return d ? { x: d.cx, y: d.cy, r: d.r + (onOurLists(d.p) ? 2 : 0) } : null;
+    return d ? { x: d.cx, y: d.cy, r: d.r } : null;
   })();
   // A row's "Show on the map": an institution outside the map is brought into view. Only then: when a filter changes which
   // institution is the first of the table, the map must not leave the place it is going to.
@@ -411,11 +417,13 @@ export function SiteMap<P extends MapDot>({
           )}
 
           <g>
+            {/* Our partners pulse, under all dots, so the glow covers no one and takes no click. */}
+            {dots.map(({ p, r, cx, cy }) => onOurLists(p) && <circle key={p.key} cx={cx} cy={cy} r={r} className="sx-pulse" data-testid="si-map-pulse" />)}
             {/* A little room around each dot to click, under all of them, so a neighbour's room never covers a dot. */}
-            {dots.map(({ p, r, cx, cy }) => (
+            {drawn.map(({ p, r, cx, cy }) => (
               <circle key={p.key} cx={cx} cy={cy} r={Math.max(r + 2, 9)} fill="transparent" className="sx-hit" onClick={() => !wasDrag() && onSelect(p.key)} />
             ))}
-            {dots.map(({ p, r, cx, cy }) => (
+            {drawn.map(({ p, r, cx, cy }) => (
               <g
                 key={p.key}
                 className={`sm-dot${selected === p.key ? " on" : ""}`}
@@ -441,8 +449,7 @@ export function SiteMap<P extends MapDot>({
                   </>,
                 )}
               >
-                {onOurLists(p) && <circle cx={cx} cy={cy} r={r + 3} className="sx-partner-ring" data-testid="si-map-partner" />}
-                <circle cx={cx} cy={cy} r={r} className="sx-dot-on" />
+                <circle cx={cx} cy={cy} r={r} className={onOurLists(p) ? "sx-dot-on sx-dot-partner" : "sx-dot-on"} data-testid={onOurLists(p) ? "si-map-partner" : undefined} />
               </g>
             ))}
             {ringAt && <circle cx={ringAt.x} cy={ringAt.y} r={ringAt.r + 6} className="sx-chosen" data-testid="sm-chosen" />}
@@ -493,12 +500,18 @@ export function SiteMap<P extends MapDot>({
               ))}
             {points.some(onOurLists) && (
               <span>
-                <svg width={18} height={18} aria-hidden="true">
-                  <circle cx={9} cy={9} r={6.5} className="sx-partner-ring" />
+                <svg width={14} height={14} aria-hidden="true">
+                  <circle cx={7} cy={7} r={6} className="sx-dot-partner" />
                 </svg>
-                Ring: on our partner lists (internal)
+                On our partner lists (internal; never drawn very small, so it can be seen)
               </span>
             )}
+            <span>
+              <svg width={18} height={18} aria-hidden="true">
+                <circle cx={9} cy={9} r={6.5} className="sx-chosen" />
+              </svg>
+              Ring: the institution shown beside the map
+            </span>
           </div>
           <p>
             The same institutions as in the table below: the filter above the map changes both. {look.placed} Every institution is a dot of its own. Where several would cover each other they stand side by side, so a dot can be a little off its place: zoom in and they move to it. Drag to move; click a country, double-click or Ctrl + scroll to zoom.

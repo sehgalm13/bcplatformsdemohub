@@ -339,7 +339,7 @@ async function Institutions({ o, q, sp, c, marks, partners, search, href }: { o:
       {partners !== null && (
         <div className="si-refine-checks">
           <label className="chip" data-testid="ov-partners-only">
-            <input type="checkbox" name="partners" value="1" defaultChecked={sp.partners === "1"} /> Only our partners ({nf(partners)})
+            <input type="checkbox" name="partners" value="1" defaultChecked={sp.partners === "1"} /> <span className="sx-partner-key" aria-hidden="true" /> Only our partners ({nf(partners)})
           </label>
         </div>
       )}

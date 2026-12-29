@@ -538,7 +538,7 @@ async function Results({
             </label>
             {partnerIdx && (
               <label className="chip">
-                <input type="checkbox" name="partners" value="1" defaultChecked={onlyPartners} data-testid="si-only-partners" /> Only our partners ({nf(listed + hinted)})
+                <input type="checkbox" name="partners" value="1" defaultChecked={onlyPartners} data-testid="si-only-partners" /> <span className="sx-partner-key" aria-hidden="true" /> Only our partners ({nf(listed + hinted)})
               </label>
             )}
           </div>
