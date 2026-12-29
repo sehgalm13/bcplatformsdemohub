@@ -99,6 +99,8 @@ export interface PubmedRecord {
 const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 export const plain = (s: string) =>
   s
+    // A power of ten keeps its raised number: without it "100 × 10³" had read "100 × 103".
+    .replace(/(10)<sup>\s*([-−–]?)(\d+)\s*<\/sup>/g, (_, ten: string, minus: string, n: string) => ten + (minus && "⁻") + [...n].map((x) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[Number(x)]).join(""))
     .replace(/<[^>]+>/g, "")
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
       if (e[0] !== "#") return NAMED[e.toLowerCase()] ?? m;

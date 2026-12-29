@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadSiteEpidemiology, SiteEpiFileSchema } from "@demo-hub/content";
-import { figureSentences, parsePubmedXml, pubmedStudies, pubmedTerm, statesFigure, titleIsAbout, titleNames } from "../src/lib/pubmed-model";
+import { figureSentences, parsePubmedXml, plain, pubmedStudies, pubmedTerm, statesFigure, titleIsAbout, titleNames } from "../src/lib/pubmed-model";
 import { ALL_COUNTRIES } from "../src/lib/site-intel-model";
 
 // Studies and figures below are made up for the tests.
@@ -93,4 +93,9 @@ test("studies: a chosen country in the title first, then worldwide; those about 
   assert.deepEqual(s.among.map((x) => [x.pmid, x.areas]), [["3", ["Germany"]]]);
   assert.equal(s.noFigure.length, 1);
   assert.equal(s.elsewhere, 1, "a data source's name does not make a study global");
+});
+
+test("a power of ten keeps its raised number; other markup is dropped as before", () => {
+  assert.equal(plain("below 100 x 10<sup>3</sup>/&#xb5;L and 5 x 10<sup>-9</sup>"), "below 100 x 10³/µL and 5 x 10⁻⁹");
+  assert.equal(plain("cells<sup>12</sup> and <i>TP53</i>"), "cells12 and TP53");
 });

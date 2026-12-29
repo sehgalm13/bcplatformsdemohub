@@ -154,8 +154,8 @@ function table(t: SnapTable, n: number, d: Dash): string {
   const under = all.filter((c) => c.j > 0 && UNDER.includes(c.label) && (c.email || c.label === "City"));
   const cols = all.filter((c) => c.email && !under.includes(c));
   // Rows in the order of a number carry it as a bar: the chart of who leads and the list are one.
-  const m = d.metrics[0];
-  const top = m && t.rows.length >= 4 && t.order.includes("most") ? new Map(ranking(t, d, m, NOTHING, t.rows.length).map((b) => [b.row, b])) : null;
+  const m = d.metrics.find((x) => t.order === `most ${x.label.toLowerCase()} first`);
+  const top = m && t.rows.length >= 4 ? new Map(ranking(t, d, m, NOTHING, t.rows.length).map((b) => [b.row, b])) : null;
   const max = top ? Math.max(1, ...[...top.values()].map((b) => b.n)) : 1;
   const labels = m?.parts?.map((x) => x.label);
   const at = (num?: true) => (num ? ' align="right"' : "");
@@ -234,6 +234,13 @@ function disease(i: SearchEmailInput, clinical: boolean): string {
 
 // ---------- the project background ----------
 
+/** Two beside each other; the last of an odd number has the whole width. */
+function research(cells: string[]): string {
+  const look = `style="border:1px solid ${LINE};border-radius:12px;padding:13px 14px 7px;"`;
+  const even = cells.length - (cells.length % 2);
+  return [even ? grid(cells.slice(0, even), 2, 3, look) : "", cells.length > even ? grid(cells.slice(even), 1, 0, look) : ""].filter(Boolean).join(space(12));
+}
+
 const PILL: Record<NeedStatus, [mark: string, color: string]> = { answered: ["&#10003;&nbsp;", C.ok], partly: ["", C.brand], open: ["", C.roadmap] };
 
 function background(i: SearchEmailInput, searches: SearchSnapshot[], by: string): string {
@@ -262,12 +269,7 @@ function background(i: SearchEmailInput, searches: SearchSnapshot[], by: string)
       b.customer.length ? `<table ${T} width="100%"><tr><td style="border-left:4px solid ${C["brand-highlight"]};padding:2px 0 2px 16px;">${p(esc(`What ${i.customer} wants`), f(13, C.brand, 700), "0 0 3px")}${p(esc(b.customer.join(" ")), f(14), "0")}</td></tr></table>${space(18)}` : "",
       b.needs.length ? `<table ${T} width="100%">${b.needs.map(need).join("")}</table>` : "",
       b.research.length
-        ? `<div style="border-top:1px solid ${C.border};font-size:1px;line-height:16px">&nbsp;</div>${h(3, `What our research shows${b.needs.length ? " beyond that" : ""}`, "0 0 10px")}${grid(
-            b.research.map((r) => `${p(esc(r.heading), f(13, C.brand, 700), "0 0 5px")}${r.points.map((x) => p(linked(x), f(13), "0 0 7px")).join("")}`),
-            2,
-            3,
-            `style="border:1px solid ${LINE};border-radius:12px;padding:13px 14px 7px;"`,
-          )}${space(16)}`
+        ? `<div style="border-top:1px solid ${C.border};font-size:1px;line-height:16px">&nbsp;</div>${h(3, `What our research shows${b.needs.length ? " beyond that" : ""}`, "0 0 10px")}${research(b.research.map((r) => `${p(esc(r.heading), f(13, C.brand, 700), "0 0 5px")}${r.points.map((x) => p(linked(x), f(13), "0 0 7px")).join("")}`))}${space(16)}`
         : "",
       b.clarify.length
         ? `<table ${T} width="100%"><tr><td bgcolor="${tint(C["highlight-100"], 0.55)}" style="background:${tint(C["highlight-100"], 0.55)};border-radius:12px;padding:15px 20px 10px;">${h(3, esc(`To settle with ${i.customer}`), "0 0 8px")}<ol style="margin:0;padding:0 0 0 20px;">${b.clarify.map((x) => `<li style="margin:0 0 6px;line-height:1.5">${sp(f(13), esc(x))}</li>`).join("")}</ol></td></tr></table>`

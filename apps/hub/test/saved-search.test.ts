@@ -206,6 +206,10 @@ test("the email looks like the page: charts from the lists, names that lead on, 
   assert.match(e.html, /<a href="https:\/\/ror\.org\/000example"[^>]*>Example Clinic 1<\/a> has 12 studies/);
   assert.match(e.html, /<a href="https:\/\/clinicaltrials\.gov\/study\/NCT00000003"[^>]*>NCT00000003<\/a>/);
   assert.deepEqual([...e.html.matchAll(/src="([^"]*)"/g)].map((x) => x[1]), ["cid:bc-platforms-logo", "cid:bc-search-map"], "nothing is loaded from a server");
+  // A bar under a name stands for the number the list is ordered by, never for another one.
+  const ranked = (rows: (string | number)[][]) => searchEmail({ ...input, background: null, snapshot: snapshot({ tables: [{ id: "hospitals", title: "Institutions", total: rows.length, order: "most studies first", columns: [{ label: "Institution", email: true }, { label: "Studies", num: true, email: true }, { label: "Papers co-written", num: true, email: true }], rows }] }) }).html;
+  assert.match(ranked([["A", 9, 1], ["B", 6, 5], ["C", 3, 0], ["D", 1, 2]]), /width="67%"/);
+  assert.ok(!/width="\d+%"><tr><td bgcolor/.test(ranked([["A", 1, 1], ["B", 1, 5], ["C", 1, 0], ["D", 1, 2]])));
   assert.ok(Buffer.byteLength(e.html) <= EMAIL_BYTES);
   assert.ok(e.html.includes("Said by the overview only."), "without an overview the background says what the disease is");
   assert.ok(!searchEmail({ ...input, snapshot: s }).html.includes("<img"), "without pictures the band says the name");
