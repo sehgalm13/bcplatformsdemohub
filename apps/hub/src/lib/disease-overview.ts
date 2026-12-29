@@ -124,6 +124,8 @@ async function writeText(key: string, names: string[], job: Job) {
   }
 }
 
+const papersOf = (n: number) => (n === 1 ? "1 review or guideline" : `${n} reviews and guidelines`);
+
 async function findPapers(names: string[], job: Job): Promise<SourceText[]> {
   const taken = new Set<string>();
   const papers: SourceText[] = [];
@@ -136,7 +138,7 @@ async function findPapers(names: string[], job: Job): Promise<SourceText[]> {
     const kept = choosePapers(read.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)), names, s.keep, taken);
     kept.forEach((p) => taken.add(p.id));
     papers.push(...kept.map((p) => ({ ...p, kind: s.kind })));
-    if (job.text) job.text.doing = `Reading ${papers.length} reviews and guidelines`;
+    if (job.text) job.text.doing = `Reading ${papersOf(papers.length)}`;
   }
   // The full article where its licence allows reuse: abstracts say little about symptoms and diagnosis.
   const open = papers.filter((p) => p.pmcid);
@@ -169,25 +171,28 @@ const Sorted = z.object({ medicines: z.array(z.object({ id: z.string(), use: z.e
 
 let client: Anthropic | null = null;
 async function ask<T extends z.ZodType>(schema: T, system: string, content: string, effort: "low" | "medium" | "high", what: string): Promise<{ answer: z.infer<T>; model: string }> {
-  client ??= new Anthropic({ maxRetries: 2, timeout: 300_000 });
-  const msg = await client.beta.messages.parse({
-    model: MODEL,
-    max_tokens: 16_000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    system,
-    output_config: { effort, format: betaZodOutputFormat(schema) },
-    messages: [{ role: "user", content }],
-  });
+  client ??= new Anthropic({ maxRetries: 2, timeout: 600_000 });
+  // Streamed: with the copied passages an answer is long, and thinking counts towards its limit (16,000 cut one off).
+  const msg = await client.beta.messages
+    .stream({
+      model: MODEL,
+      max_tokens: 40_000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system,
+      output_config: { effort, format: betaZodOutputFormat(schema) },
+      messages: [{ role: "user", content }],
+    })
+    .finalMessage();
   console.log(`[overview] ${what}: ${msg.usage.input_tokens} tokens in, ${msg.usage.output_tokens} out`);
   if (msg.stop_reason === "refusal" || msg.stop_reason === "max_tokens" || !msg.parsed_output) throw new Error(`Claude's answer could not be used (${msg.stop_reason})`);
   return { answer: msg.parsed_output as z.infer<T>, model: msg.model };
 }
 
 async function write(names: string[], papers: SourceText[], job: Job): Promise<{ text: OverviewText; model: string }> {
-  if (job.text) job.text.doing = `Claude is writing from ${papers.length} reviews and guidelines`;
+  if (job.text) job.text.doing = `Claude is writing from ${papersOf(papers.length)}`;
   const given = papers.map(({ id, title, journal, year, kind, full, text }) => ({ id, title, journal, year, kind, ...(full ? { full: true } : {}), text }));
-  const { answer, model } = await ask(Overview, prompts().overview.text, `<disease>${JSON.stringify(names)}</disease>\nThe papers follow as JSON between the markers.\n<papers>\n${JSON.stringify(given)}\n</papers>`, "high", `${names[0]}, text`);
+  const { answer, model } = await ask(Overview, prompts().overview.text, `<disease>${JSON.stringify(names)}</disease>\nThe papers follow as JSON between the markers.\n<papers>\n${JSON.stringify(given)}\n</papers>`, "medium", `${names[0]}, text`);
   const checked = checkOverview(answer, papers, names);
   if (!checked) throw new Error("too little of the overview passed the checks");
   if (job.text) job.text.doing = "Checking every statement against its papers";

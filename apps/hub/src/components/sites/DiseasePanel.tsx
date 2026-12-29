@@ -267,6 +267,7 @@ function About({ a }: { a: DiseaseOverviewAnswer }) {
       <ul>
         <li>EMA lists medicines authorised for the whole EU. Older ones authorised country by country (many generics, for example methotrexate tablets) are not on its list.</li>
         <li>A medicine whose official text uses only a wider or another name for the disease (insulin: &ldquo;diabetes mellitus&rdquo;) is not found. An empty list does not mean that nothing is used.</li>
+        <li>For a few medicines (Humira, for example) EMA&apos;s list gives no indication: they are named beside the other brands of their substance, to be checked in their product information.</li>
         <li>Medicines can be approved for some patients only: read the official wording, and the full label behind the link.</li>
         <li>&ldquo;Other products&rdquo; are further brands, generics and biosimilars of the same substance.</li>
       </ul>

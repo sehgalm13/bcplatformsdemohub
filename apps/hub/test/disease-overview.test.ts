@@ -97,6 +97,11 @@ describe("disease overview: medicines", () => {
     const c = candidates([product({}), product({ brand: "Examplinib", marks: ["generic"] }), product({ brand: "Exemplar Two", since: "2" }), product({ brand: "Else", indication: "For another illness." }), product({ agency: "eu", brand: "Examplinib Test", marks: ["generic"] })], ["examplitis"]);
     assert.deepEqual(c.map((x) => [x.product.agency, x.product.brand, x.others]), [["eu", "Examplinib Test", 0], ["us", "Exemplar", 1], ["us", "Exemplar Two", 0]]);
   });
+  it("names a brand whose indication EMA's list leaves out beside the copies of its substance", () => {
+    const c = candidates([product({ agency: "eu", brand: "Original", indication: "Please refer to the product information document." }), product({ agency: "eu", brand: "Copy", marks: ["biosimilar"] })], ["examplitis"]);
+    const l = medicineList(c, [{ id: c[0].id, use: "treats", quote: "Exemplar is indicated for examplitis", kind: "" }], ["examplitis"], READ);
+    assert.deepEqual(l.treats[0].eu?.brands.map((b) => [b.name, b.marks[0]]), [["Original", "read its product information"], ["Copy", "biosimilar"]]);
+  });
   it("lists a medicine as a treatment only when the official words say so", () => {
     const c = candidates([product({ agency: "eu", indication: "Exemplar is a kinase inhibitor for the treatment of examplitis." }), product({ indication: "( 1.2 ) indicated for examplitis in adults" }), product({ brand: "Nausafix", substance: "nausafixone", indication: "For vomiting in examplitis." }), product({ brand: "Notthis", substance: "notthisol", indication: "Not studied in examplitis." }), product({ brand: "Badquote", substance: "badquotine", indication: "For pain in examplitis." })], ["examplitis"]);
     const id = (b: string, a = "us") => c.find((x) => x.product.brand === b && x.product.agency === a)!.id;
@@ -119,7 +124,8 @@ describe("disease overview: medicines", () => {
     assert.deepEqual(emaProduct(ema), { agency: "eu", brand: "Exemplar", substance: "examplinib", indication: "For examplitis", url: ema.medicine_url, marks: ["orphan"], group: "", since: "2023-04-19" });
     assert.equal(emaProduct({ ...ema, medicine_status: "Withdrawn" }), null);
     assert.equal(emaProduct({ ...ema, category: "Veterinary" }), null);
-    const fda = { set_id: "00000000-0000-0000-0000-000000000000", indications_and_usage: ["1 INDICATIONS AND USAGE EXEMPLAR is indicated for examplitis."], openfda: { application_number: ["NDA999001"], brand_name: ["EXEMPLAR", "EXEMPLAR XR"], generic_name: ["EXAMPLINIB"] } };
+    const fda = { set_id: "00000000-0000-0000-0000-000000000000", indications_and_usage: ["1 INDICATIONS AND USAGE EXEMPLAR is indicated for examplitis."], openfda: { application_number: ["NDA999001"], brand_name: ["EXEMPLAR", "EXEMPLAR XR"], generic_name: ["EXAMPLINIB D/P"], substance_name: ["EXAMPLINIB MESYLATE"] } };
+    assert.equal(fdaProduct(fda)!.substance, "EXAMPLINIB MESYLATE");
     assert.deepEqual([fdaProduct(fda)!.brand, fdaProduct(fda)!.indication], ["EXEMPLAR / EXEMPLAR XR", "EXEMPLAR is indicated for examplitis."]);
     assert.equal(fdaProduct({ ...fda, openfda: { ...fda.openfda, application_number: undefined } }), null, "sold without an approval");
     assert.match(fdaSearch(["examplitis"], "NDA* BLA*"), /^indications_and_usage:\("examplitis"\) AND .*NDA\* BLA\*\)$/);

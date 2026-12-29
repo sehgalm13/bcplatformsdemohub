@@ -244,7 +244,11 @@ export interface Candidate {
   text: string;
   /** Other products of the same substance on this list that name the disease and are not judged one by one. */
   others: number;
+  /** Brands of the substance for which EMA's list gives no indication, only "refer to the product information" (Humira). */
+  unstated?: { name: string; url: string }[];
 }
+/** EMA's list leaves out the indication of a few medicines. */
+const UNSTATED = /^please refer to\b.{0,120}$/i;
 export function candidates(products: Product[], names: string[]): Candidate[] {
   const groups = new Map<string, Product[]>();
   for (const p of products) {
@@ -252,6 +256,8 @@ export function candidates(products: Product[], names: string[]): Candidate[] {
     const key = substanceKey(p.substance);
     if (key) groups.set(`${key}|${p.agency}`, [...(groups.get(`${key}|${p.agency}`) ?? []), p]);
   }
+  const unstated = new Map<string, { name: string; url: string }[]>();
+  for (const p of products) if (p.agency === "eu" && UNSTATED.test(p.indication)) unstated.set(substanceKey(p.substance), [...(unstated.get(substanceKey(p.substance)) ?? []), { name: p.brand, url: p.url }]);
   const out: Candidate[] = [];
   for (const [k, l] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
     const copy = (p: Product) => p.marks.some((m) => m === "generic" || m === "biosimilar") || foldText(p.brand) === foldText(p.substance) || substanceKey(p.brand) === substanceKey(p.substance);
@@ -260,7 +266,9 @@ export function candidates(products: Product[], names: string[]): Candidate[] {
     const distinct = sorted.filter((p) => !seen.has(foldText(p.brand)) && !!seen.add(foldText(p.brand)));
     const originals = distinct.filter((p) => !copy(p));
     const judged = (originals.length ? originals : distinct.slice(0, 1)).slice(0, JUDGED);
-    judged.forEach((product, i) => out.push({ id: `m${out.length + 1}`, key: k.slice(0, k.lastIndexOf("|")), product, text: excerpt(product.indication, names), others: i === 0 ? distinct.length - judged.length : 0 }));
+    const key = k.slice(0, k.lastIndexOf("|"));
+    const also = k.endsWith("|eu") ? unstated.get(key) : undefined;
+    judged.forEach((product, i) => out.push({ id: `m${out.length + 1}`, key, product, text: excerpt(product.indication, names), others: i === 0 ? distinct.length - judged.length : 0, ...(i === 0 && also ? { unstated: also } : {}) }));
   }
   return out;
 }
@@ -325,6 +333,7 @@ export function medicineList(cands: Candidate[], verdicts: Verdict[] | null, nam
     for (const r of [row.treats, row.related]) r.kind ||= kind;
     const m = row[use];
     const e = (m[c.product.agency] ??= { brands: [], others: c.others, quote: bare(span ? c.text.slice(...span) : ownPassage(c, names)) });
+    for (const u of c.unstated ?? []) e.brands.push({ ...u, marks: ["read its product information"] });
     e.brands.push({ name: titled(c.product.brand), url: c.product.url, marks: c.product.marks });
   }
   const group = new Map<string, string>();
@@ -378,7 +387,8 @@ export function fdaProduct(r: FdaLabel): Product | null {
   // A label shared by several brands names them all ("Ozempic", "Rybelsus").
   const brands = [...new Set(o.brand_name ?? [])].slice(0, 3);
   const app = o.application_number?.find((a) => /^(NDA|BLA|ANDA)\d+/.test(a));
-  const substance = o.generic_name?.[0] || o.substance_name?.join("; ") || "";
+  // The registered substances are tidier than the label's own wording ("ibuprofen famotidine", "prednisone d/p").
+  const substance = (o.substance_name?.length && o.substance_name.length <= 5 ? o.substance_name.join("; ") : "") || o.generic_name?.[0] || "";
   const indication = plain((r.indications_and_usage ?? []).join(" "));
   if (!app || !substance || !indication) return null;
   return {
