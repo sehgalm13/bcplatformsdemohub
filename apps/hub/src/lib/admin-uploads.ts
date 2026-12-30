@@ -6,6 +6,8 @@ import { importEmaExport } from "./ema-rwd";
 import { importEmaStudies } from "./ema-studies";
 import { DETAILED_INDEX, importDetailedPatients } from "./detailed-patients";
 import { DetailedImportError } from "./detailed-patients-model";
+import { RAW_PACK_ENDING, RawFilesError } from "./raw-pack";
+import { importRawFiles, RAW_INDEX, rawOutdated } from "./raw-patients";
 import { importNetworkList, importNetworkMembers, NETWORK_FILE_MAX } from "./partner-network";
 import { importMessage, PARTNER_NETWORK_URL, PartnerImportError } from "./partner-import-model";
 import { MembersImportError, membersMessage } from "./partner-match-model";
@@ -36,6 +38,8 @@ export interface UploadKind {
   /** What is read from the file and what never is. */
   reads: string;
   accept: string[];
+  /** A folder, read and packed in the browser (`RawFolderUpload`) instead of one file. */
+  folder?: boolean;
   maxBytes: number;
   /** Where the copy is kept, for the status of files uploaded before the upload log existed. */
   snapshot: string;
@@ -161,6 +165,33 @@ export function uploadKinds(): UploadKind[] {
         }
       },
     },
+    {
+      id: "raw-patients",
+      group: "Demo data",
+      title: "Raw files of the same patients (Synthea, before OMOP)",
+      used: { text: "BC Unify: from the real raw files to OMOP", href: "/unify" },
+      steps: ["Upload the OMOP patients first (the box before this one).", "Find the folder “csv” in Synthea's output folder, from the same run.", "Choose that folder, or a zip of it. Its size does not matter."],
+      links: [],
+      reads:
+        "The folder is read on your computer, and only part of it is sent: visits, diagnoses, medicines, results, procedures, vaccinations, allergies, care plans, devices, supplies and imaging, and of each patient the sex, year of birth and date of death. Names, addresses, birthdays, identifiers and social answers are dropped before anything is sent; billing, insurance, doctors and hospitals are not opened. The hub then finds every OMOP patient in the files and refuses files of another run.",
+      accept: [RAW_PACK_ENDING],
+      folder: true,
+      maxBytes: 20 * MB,
+      snapshot: RAW_INDEX,
+      unit: "patients",
+      run: async (file) => {
+        try {
+          const r = await importRawFiles(Buffer.from(await file.arrayBuffer()));
+          return {
+            message: `Loaded ${r.records.toLocaleString("en-GB")} raw records of ${r.patients} patients. Every patient was found in OMOP, and ${r.unexplained ? `${r.unexplained.toLocaleString("en-GB")} OMOP records have no raw record` : "every OMOP record has its raw record"}.`,
+            summary: `${r.patients} patients, ${r.records.toLocaleString("en-GB")} raw records`,
+          };
+        } catch (e) {
+          if (e instanceof RawFilesError) throw new UploadError(e.message);
+          throw e;
+        }
+      },
+    },
   ];
 }
 
@@ -193,6 +224,8 @@ export interface UploadStatus {
   by?: string;
   file?: string;
   summary: string;
+  /** Uploaded, but no longer used, and why. */
+  outdated?: string;
 }
 
 /** The last upload of every kind: from the log, else (files uploaded before it existed) from the stored copy's date and size. */
@@ -204,5 +237,6 @@ export async function uploadStatuses(kinds: UploadKind[]): Promise<Record<string
     const s = snaps.find((x) => x.source === k.snapshot);
     out[k.id] = l ? { at: l.at, by: l.by, file: l.file, summary: l.summary } : s ? { at: s.fetchedAt.toISOString(), summary: `${s.records} ${k.unit}` } : null;
   }
+  if (out["raw-patients"] && (await rawOutdated())) out["raw-patients"].outdated = "The OMOP patients were replaced after this upload: choose the raw folder of the new patients.";
   return out;
 }

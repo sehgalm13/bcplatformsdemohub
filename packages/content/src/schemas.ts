@@ -326,6 +326,37 @@ export const UnifyFileSchema = z
 
 export type UnifyFile = z.infer<typeof UnifyFileSchema>;
 
+const RawFileName = z.enum(["encounters", "conditions", "medications", "observations", "procedures", "immunizations", "allergies", "careplans", "devices", "supplies", "imaging_studies"]);
+const Pattern = z.string().refine((s) => { try { new RegExp(s, "i"); return true; } catch { return false; } }, "a valid pattern");
+/** The BC Unify walkthrough on the raw files of the uploaded patients: our own words; every number is counted from the files. */
+export const RawStoryFileSchema = z
+  .object({
+    opens_on: z.string().min(1),
+    framing: z.string().min(1),
+    stages: z.array(z.object({ id: z.enum(["ingest", "extract", "link", "map", "validate", "review", "ready"]), headline: z.string().min(3), explain: z.string().min(10), say: z.string().min(10), show: z.string().min(10) }).strict()).length(7),
+    files: z.record(RawFileName, z.string().min(3)),
+    decisions: z.array(z.object({ id: z.string().regex(/^[a-z-]+$/), kind: z.enum(["detail", "aside", "death", "unit"]), file: RawFileName.optional(), match: Pattern.optional(), code: z.string().optional(), title: z.string().min(3), why: z.string().min(10), approve: z.string().min(10) }).strict()).min(1),
+    questions: z.array(z.object({ id: z.string().regex(/^[a-z-]+$/), kind: z.enum(["found", "death", "unit"]), question: z.string().regex(/\?$/), file: RawFileName.optional(), match: Pattern.optional(), code: z.string().optional(), decision: z.string().optional(), why: z.string().min(5) }).strict()).min(1),
+    unit_notes: z.record(z.string(), z.string().min(5)),
+  })
+  .strict()
+  .superRefine((f, ctx) => {
+    const say = (message: string) => ctx.addIssue({ code: "custom", message });
+    const ids = new Set(f.decisions.map((d) => d.id));
+    if (ids.size !== f.decisions.length) say("two decisions have one id");
+    for (const d of f.decisions) {
+      if ((d.kind === "detail" || d.kind === "aside") && !d.file) say(`decision ${d.id} names no file`);
+      if (d.kind === "detail" && !d.match) say(`decision ${d.id} names no words`);
+      if (d.kind === "unit" && !d.code) say(`decision ${d.id} names no test`);
+    }
+    for (const q of f.questions) {
+      if (q.decision && !ids.has(q.decision)) say(`question ${q.id} names an unknown decision: ${q.decision}`);
+      if (q.kind === "found" && (!q.file || !q.match)) say(`question ${q.id} needs a file and words to look for`);
+      if (q.kind === "unit" && !q.code) say(`question ${q.id} names no test`);
+    }
+  });
+export type RawStoryFile = z.infer<typeof RawStoryFileSchema>;
+
 const Icd10Category = z.string().regex(/^[A-Z]\d{2}(\.\d)?$/, "an ICD-10 category such as E11, or a code such as U07.1");
 /**
  * The diseases of the uploaded detailed synthetic patients (content/synthea/diseases.yaml): our own names, OHDSI concept

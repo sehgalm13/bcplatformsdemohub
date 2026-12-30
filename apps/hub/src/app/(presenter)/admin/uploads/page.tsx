@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PageBand } from "@/components/brand/PageBand";
+import { RawFolderUpload } from "@/components/admin/RawFolderUpload";
 import { uploadKinds, uploadStatuses, type UploadKind, type UploadStatus } from "@/lib/admin-uploads";
 import { requireAdmin } from "@/lib/session";
 import { AdminTabs } from "../AdminTabs";
@@ -53,7 +54,7 @@ export default async function AdminUploadsPage({ searchParams }: { searchParams:
 
 function UploadCard({ k, s, msg, error }: { k: UploadKind; s: UploadStatus | null; msg: string; error: string }) {
   return (
-    <article className={`card au-card ${s ? "au-done" : "au-todo"}`} id={k.id} data-testid={`au-${k.id}`}>
+    <article className={`card au-card ${s && !s.outdated ? "au-done" : "au-todo"}`} id={k.id} data-testid={`au-${k.id}`}>
       <div className="au-head">
         <h3>{k.title}</h3>
         <span className="small" data-testid={`au-status-${k.id}`} title={s?.file ? `${s.file}${s.by ? `, uploaded by ${s.by}` : ""}` : undefined}>
@@ -90,6 +91,14 @@ function UploadCard({ k, s, msg, error }: { k: UploadKind; s: UploadStatus | nul
           {error}
         </p>
       )}
+      {s?.outdated && (
+        <p className="small issue-error" data-testid={`au-outdated-${k.id}`}>
+          {s.outdated}
+        </p>
+      )}
+      {k.folder ? (
+        <RawFolderUpload kind={k.id} title={k.title} send={uploadFile} />
+      ) : (
       <form action={uploadFile} className="au-form">
         <input type="hidden" name="kind" value={k.id} />
         <input type="file" name="file" accept={k.accept.join(",")} required aria-label={`${k.title}: ${k.accept.join(" or ")} file`} data-testid={`au-file-${k.id}`} />
@@ -97,8 +106,9 @@ function UploadCard({ k, s, msg, error }: { k: UploadKind; s: UploadStatus | nul
           Upload
         </button>
       </form>
+      )}
       <details className="small muted au-reads">
-        <summary>What is read ({k.accept.join(", ")}, up to {mb(k.maxBytes)})</summary>
+        <summary>{k.folder ? "What is read, and what never leaves your computer" : `What is read (${k.accept.join(", ")}, up to ${mb(k.maxBytes)})`}</summary>
         <p>{k.reads}</p>
       </details>
     </article>

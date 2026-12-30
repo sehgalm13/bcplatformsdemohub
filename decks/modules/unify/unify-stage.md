@@ -7,4 +7,4 @@ class: unify
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready')" height="410px" />
+<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '')" height="410px" />

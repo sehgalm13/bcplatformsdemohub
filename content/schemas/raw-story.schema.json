@@ -1,0 +1,241 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "opens_on": {
+      "type": "string",
+      "minLength": 1
+    },
+    "framing": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stages": {
+      "minItems": 7,
+      "maxItems": 7,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "ingest",
+              "extract",
+              "link",
+              "map",
+              "validate",
+              "review",
+              "ready"
+            ]
+          },
+          "headline": {
+            "type": "string",
+            "minLength": 3
+          },
+          "explain": {
+            "type": "string",
+            "minLength": 10
+          },
+          "say": {
+            "type": "string",
+            "minLength": 10
+          },
+          "show": {
+            "type": "string",
+            "minLength": 10
+          }
+        },
+        "required": [
+          "id",
+          "headline",
+          "explain",
+          "say",
+          "show"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "files": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "enum": [
+          "encounters",
+          "conditions",
+          "medications",
+          "observations",
+          "procedures",
+          "immunizations",
+          "allergies",
+          "careplans",
+          "devices",
+          "supplies",
+          "imaging_studies"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 3
+      },
+      "required": [
+        "encounters",
+        "conditions",
+        "medications",
+        "observations",
+        "procedures",
+        "immunizations",
+        "allergies",
+        "careplans",
+        "devices",
+        "supplies",
+        "imaging_studies"
+      ]
+    },
+    "decisions": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z-]+$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "detail",
+              "aside",
+              "death",
+              "unit"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "enum": [
+              "encounters",
+              "conditions",
+              "medications",
+              "observations",
+              "procedures",
+              "immunizations",
+              "allergies",
+              "careplans",
+              "devices",
+              "supplies",
+              "imaging_studies"
+            ]
+          },
+          "match": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 3
+          },
+          "why": {
+            "type": "string",
+            "minLength": 10
+          },
+          "approve": {
+            "type": "string",
+            "minLength": 10
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "why",
+          "approve"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "questions": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z-]+$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "found",
+              "death",
+              "unit"
+            ]
+          },
+          "question": {
+            "type": "string",
+            "pattern": "\\?$"
+          },
+          "file": {
+            "type": "string",
+            "enum": [
+              "encounters",
+              "conditions",
+              "medications",
+              "observations",
+              "procedures",
+              "immunizations",
+              "allergies",
+              "careplans",
+              "devices",
+              "supplies",
+              "imaging_studies"
+            ]
+          },
+          "match": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string",
+            "minLength": 5
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "question",
+          "why"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "unit_notes": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 5
+      }
+    }
+  },
+  "required": [
+    "opens_on",
+    "framing",
+    "stages",
+    "files",
+    "decisions",
+    "questions",
+    "unit_notes"
+  ],
+  "additionalProperties": false
+}

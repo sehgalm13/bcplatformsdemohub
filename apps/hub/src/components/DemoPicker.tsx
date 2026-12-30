@@ -8,7 +8,7 @@ import { Info } from "./sites/Info";
  * Which patient a demo shows: one of the indications of the synthetic extract, or an uploaded detailed patient by disease (and,
  * when several have it, which of them). Without an upload it is the plain list of indications.
  */
-export function DemoPicker({ value, options, choices, detailed, testId, onPick }: { value: string; options: { id: string; name: string }[]; choices: DetailedChoices; detailed?: DetailedView; testId: string; onPick: (q: { indication?: string; patient?: string }) => void }) {
+export function DemoPicker({ value, options, choices, detailed, raw = false, testId, onPick }: { value: string; options: { id: string; name: string }[]; choices: DetailedChoices; detailed?: DetailedView; raw?: boolean; testId: string; onPick: (q: { indication?: string; patient?: string }) => void }) {
   const list = options.map((x) => (
     <option key={x.id} value={x.id}>
       {x.name}
@@ -51,13 +51,13 @@ export function DemoPicker({ value, options, choices, detailed, testId, onPick }
           </select>
         </label>
       )}
-      {detailed && <AboutDetailed patient={detailed.key} />}
+      {detailed && <AboutDetailed patient={detailed.key} raw={raw} />}
     </Box>
   );
 }
 
 /** Where the detailed patients come from, behind the "i". */
-export function AboutDetailed({ patient }: { patient?: string }) {
+export function AboutDetailed({ patient, raw = false }: { patient?: string; raw?: boolean }) {
   return (
     <Info title="About the detailed patients" testid="dp-about">
       <ul>
@@ -65,7 +65,12 @@ export function AboutDetailed({ patient }: { patient?: string }) {
           <strong>Nobody is real.</strong> The patients were made with Synthea, an open-source generator of synthetic patients (The MITRE Corporation, Apache 2.0). It models care in the United States, so some medicines, vaccines and units differ from
           Europe.
         </li>
-        <li>They are shown at a synthetic hospital in the EU. Which system holds a record, its local codes, patient numbers, date formats, staff and times are scripted for the demo; contact and insurance details are placeholders.</li>
+        {raw && (
+          <li>
+            <strong>The raw files are real</strong> in the sense that Synthea wrote them: the csv files of these same patients, before any conversion. Every record was looked up in OMOP by its day and its original code. Names, addresses, identifiers and answers to social questions were left out before the upload. What is decided in the review step is not saved.
+          </li>
+        )}
+        <li>{raw ? "Under “Hospital systems (scripted)” they" : "They"} are shown at a synthetic hospital in the EU. Which system holds a record, its local codes, patient numbers, date formats, staff and times are scripted for the demo; contact and insurance details are placeholders.</li>
         <li>
           Their records were converted to OMOP with the open-source tool ETL-Synthea (OHDSI), <strong>not with BC Unify</strong>. Everything else shown is in the patient&apos;s history. What the history does not hold is &ldquo;nothing recorded&rdquo;.
         </li>

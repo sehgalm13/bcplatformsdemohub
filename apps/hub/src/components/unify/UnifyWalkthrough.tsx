@@ -9,6 +9,14 @@ import { DemoPicker } from "@/components/DemoPicker";
 import { useShowAll } from "@/components/ShowAll";
 import type { DetailedChoices, UnifyView } from "@/lib/unify";
 import type { Mapping, SourceSystem } from "@/lib/unify-model";
+import { AccountStep } from "./story/AccountStep";
+import { AnswerStep } from "./story/AnswerStep";
+import { FilesStep } from "./story/FilesStep";
+import { MapStep } from "./story/MapStep";
+import { Choice, n as nr } from "./story/parts";
+import { ReviewStep, type Decided } from "./story/ReviewStep";
+import { VisitStep } from "./story/VisitStep";
+import { WordsStep } from "./story/WordsStep";
 
 /** A standard concept without its number, for a slide. */
 const short = (s: string) => s.replace(/ \((?:synthetic concept|[A-Za-z ]+ [\w-]+, concept) \d+\)/, "");
@@ -39,6 +47,29 @@ export function UnifyWalkthrough({
   // In slides the reviewer's decisions are taken as made from the review stage on.
   const [approved, setApproved] = useState<Set<string>>(() => new Set());
   const stage = stages[i];
+  // With the raw files uploaded, an uploaded patient is shown on them; the version with hospital systems written for the demo stays a click away.
+  const [version, setVersion] = useState<"files" | "hospital">("files");
+  const story = version === "files" ? view.story : undefined;
+  const words = story?.stages.find((s) => s.id === stage.id);
+  const [decided, setDecided] = useState<Decided>({});
+  const [notesOn, setNotesOn] = useState(false);
+  useEffect(() => setNotesOn(localStorage.getItem("unify-notes") === "on"), []);
+  const toggleNotes = () => {
+    localStorage.setItem("unify-notes", notesOn ? "off" : "on");
+    setNotesOn(!notesOn);
+  };
+
+  // The arrow keys move between the steps, unless somebody is typing or choosing.
+  useEffect(() => {
+    if (embed) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.target as HTMLElement).closest?.("input, select, textarea, pre, dialog, [role=dialog]")) return;
+      if (e.key === "ArrowRight") setI((x) => Math.min(x + 1, stages.length - 1));
+      else if (e.key === "ArrowLeft") setI((x) => Math.max(x - 1, 0));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [embed, stages.length]);
 
   // In a slide, the deck drives the stage (each click is one stage).
   useEffect(() => {
@@ -58,8 +89,41 @@ export function UnifyWalkthrough({
   const effApproved = embed && stages.findIndex((s) => s.id === "review") <= i ? new Set(pending.map((m) => m.key)) : approved;
   const approve = (keys: string[]) => setApproved((a) => new Set([...a, ...keys]));
 
-  const panel = (
-    <StagePanel id={stage.id} view={view} approved={effApproved} onApprove={approve} embed={embed} goReview={() => setI(stages.findIndex((s) => s.id === "review"))} />
+  const goReview = () => setI(stages.findIndex((s) => s.id === "review"));
+  const panel = story ? (
+    <>
+      {stage.id === "ingest" && <FilesStep story={story} embed={embed} />}
+      {stage.id === "extract" && (
+        <WordsStep
+          story={story}
+          embed={embed}
+          note={
+            <details className="us-more">
+              <summary>Free text: a clinical note, written for this demo (these files hold none)</summary>
+              <Extract view={view} />
+            </details>
+          }
+        />
+      )}
+      {stage.id === "link" && <VisitStep story={story} embed={embed} />}
+      {stage.id === "map" && <MapStep story={story} embed={embed} />}
+      {stage.id === "validate" && (
+        <AccountStep
+          story={story}
+          embed={embed}
+          checks={
+            <details className="us-more">
+              <summary>Quality checks on everybody with {view.detailed?.diseaseName}</summary>
+              <Checks view={view} embed={false} />
+            </details>
+          }
+        />
+      )}
+      {stage.id === "review" && <ReviewStep story={story} decided={decided} decide={setDecided} embed={embed} csv={`/unify/export?patient=${view.detailed?.key}`} />}
+      {stage.id === "ready" && <AnswerStep story={story} decided={decided} goReview={goReview} embed={embed} use={<div className="us-use"><Use view={view} embed={false} /></div>} />}
+    </>
+  ) : (
+    <StagePanel id={stage.id} view={view} approved={effApproved} onApprove={approve} embed={embed} goReview={goReview} />
   );
 
   if (embed)
@@ -68,7 +132,7 @@ export function UnifyWalkthrough({
         <Pipeline stages={stages} i={i} onPick={setI} compact />
         <div className="uf-embed-head">
           <p className="uf-q">
-            <span className="uf-n">{i + 1}</span> {stage.title}: <span className="muted">{stage.question}</span>
+            <span className="uf-n">{i + 1}</span> {stage.title}: <span className="muted">{words?.headline ?? stage.question}</span>
           </p>
           <SyntheticLabel />
         </div>
@@ -83,18 +147,24 @@ export function UnifyWalkthrough({
         icon="harmonize"
         title="From raw source data to research-ready OMOP"
         actions={
+          <>
           <DemoPicker
             value={view.indication.id}
             options={view.indications}
             choices={choices}
             detailed={view.detailed}
+            raw={!!view.story}
             testId="unify-indication"
             onPick={(q) => startTransition(() => router.push(`/unify?${new URLSearchParams({ ...q, stage: stage.id })}`, { scroll: false }))}
           />
+          {view.story && (
+            <Choice value={version} onPick={setVersion} label="Which raw data" testId="unify-version" options={[{ id: "files", name: "Real raw files" }, { id: "hospital", name: "Hospital systems (scripted)" }]} />
+          )}
+          </>
         }
       >
         <p className="uf-framing" data-testid="unify-framing">
-          {view.content.framing}{" "}
+          {story?.framing ?? view.content.framing}{" "}
           <a href={view.content.product.source} target="_blank" rel="noopener noreferrer">
             Source: bcplatforms.com/bc-unify
           </a>
@@ -103,20 +173,32 @@ export function UnifyWalkthrough({
 
       <div className="uf-glance card" data-testid="unify-glance">
         <div className="uf-glance-side">
-          <span className="uf-glance-label">In: one synthetic hospital ({view.site.name})</span>
+          <span className="uf-glance-label">{story ? "In: the raw files" : `In: one synthetic hospital (${view.site.name})`}</span>
+          {story ? (
+            <span>
+              <strong>{story.files.length}</strong> files · <strong>{nr(story.all.total.rows)}</strong> records of <strong>{nr(story.patients)}</strong> patients · <strong>{nr(story.mine.total.rows)}</strong> of this patient
+            </span>
+          ) : (
           <span>
             <strong>{view.summary.systems}</strong> source systems · <strong>{view.summary.idSchemes}</strong> patient ID schemes ·{" "}
             <strong>{view.summary.dateFormats}</strong> date formats · <strong>{num(view.summary.rawRecords)}</strong> raw records
           </span>
+          )}
         </div>
         <span className="uf-glance-arrow" aria-hidden="true">
           →
         </span>
         <div className="uf-glance-side">
           <span className="uf-glance-label">Out: research-ready OMOP</span>
+          {story ? (
+            <span>
+              <strong>{nr(story.all.omop)}</strong> OMOP records · every one traced back to its raw line
+            </span>
+          ) : (
           <span>
             <strong>1</strong> person · <strong>{num(view.summary.omopRows)}</strong> OMOP rows · standard concepts and ISO dates
           </span>
+          )}
         </div>
         <SyntheticLabel />
       </div>
@@ -129,8 +211,21 @@ export function UnifyWalkthrough({
             Stage {i + 1} of {stages.length}
           </p>
           <h2>{stage.title}</h2>
-          <p className="uf-q">{stage.question}</p>
-          <p>{stage.explain}</p>
+          <p className="uf-q">{words?.headline ?? stage.question}</p>
+          <p>{words?.explain ?? stage.explain}</p>
+          {words && (
+            <button type="button" className="secondary ps-notes-toggle us-notes-toggle" aria-pressed={notesOn} onClick={toggleNotes} data-testid="unify-notes-toggle">
+              Presenter notes {notesOn ? "on" : "off"}
+            </button>
+          )}
+          {words && notesOn && (
+            <div className="ps-notes" data-testid="unify-notes">
+              <p className="ps-notes-h">Say</p>
+              <p>&ldquo;{words.say}&rdquo;</p>
+              <p className="ps-notes-h">Show</p>
+              <p>{words.show}</p>
+            </div>
+          )}
           <blockquote className="uf-quote" data-testid="unify-quote">
             <p>“{stage.product.trim()}”</p>
             <footer>
@@ -474,7 +569,6 @@ function Status({ m, approved }: { m: Mapping; approved: Set<string> }) {
 }
 
 function Validate({ view, embed }: { view: UnifyView; embed: boolean }) {
-  const groups = [...new Set(view.checks.map((c) => c.group))];
   return (
     <div className="uf-validate" data-testid="unify-validate">
       <div>
@@ -496,6 +590,15 @@ function Validate({ view, embed }: { view: UnifyView; embed: boolean }) {
           </tbody>
         </table>
       </div>
+      <Checks view={view} embed={embed} />
+    </div>
+  );
+}
+
+/** The checks over everybody with the disease. */
+export function Checks({ view, embed }: { view: UnifyView; embed: boolean }) {
+  const groups = [...new Set(view.checks.map((c) => c.group))];
+  return (
       <div>
         <div className="chart-head">
           <h3 className="uf-h3">
@@ -574,7 +677,6 @@ function Validate({ view, embed }: { view: UnifyView; embed: boolean }) {
           </p>
         )}
       </div>
-    </div>
   );
 }
 
@@ -695,8 +797,6 @@ function Whole({ view }: { view: UnifyView }) {
 
 function Ready({ view, approved, goReview, embed }: { view: UnifyView; approved: Set<string>; goReview: () => void; embed: boolean }) {
   const waiting = view.model.lineage.filter((l) => l.needs.some((k) => !approved.has(k)));
-  const q = `indication=${view.indication.id}`;
-  const d = view.detailed;
   const { rows, more } = useShowAll(view.model.lineage, embed ? 9 : 16, "rows");
   return (
     <div className="uf-ready" data-testid="unify-ready">
@@ -761,6 +861,16 @@ function Ready({ view, approved, goReview, embed }: { view: UnifyView; approved:
         {!embed && more}
         {!embed && <Whole view={view} />}
       </div>
+      <Use view={view} embed={embed} />
+    </div>
+  );
+}
+
+/** What is in OMOP now, and where the demos go on from here. */
+export function Use({ view, embed }: { view: UnifyView; embed: boolean }) {
+  const q = `indication=${view.indication.id}`;
+  const d = view.detailed;
+  return (
       <div>
         <h3 className="uf-h3">{d ? "This patient in OMOP" : `All of ${view.site.name} in OMOP (every indication)`}</h3>
         <table className="ev-table">
@@ -827,6 +937,5 @@ function Ready({ view, approved, goReview, embed }: { view: UnifyView; approved:
           </>
         )}
       </div>
-    </div>
   );
 }

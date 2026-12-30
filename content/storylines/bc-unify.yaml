@@ -254,6 +254,50 @@ agenda:
       stage: ingest
     talk_track: One click per stage, from ingest to research-ready. Use it for a technical audience.
 
+  - id: raw-files
+    title: Real raw files, line by line (appendix)
+    heading: Real raw files, line by line
+    kind: appendix
+    minutes: 0
+    module: modules/unify/unify-stage.md
+    slide:
+      stage: ingest
+      patient: type-2-diabetes
+    talk_track: Only for a technical audience. These are the files the generator Synthea wrote for a synthetic patient. The patients were first converted with an open-source tool, not with BC Unify.
+
+  - id: raw-map
+    title: What each raw record became (appendix)
+    heading: What each raw record became
+    kind: appendix
+    minutes: 0
+    module: modules/unify/unify-stage.md
+    slide:
+      stage: map
+      patient: type-2-diabetes
+    talk_track: Press play on the slide. Green keeps its code, blue gets the current one, orange found no match and waits for a person. Say again that this is an illustration on synthetic data.
+
+  - id: raw-account
+    title: Every record accounted for (appendix)
+    heading: Every record accounted for
+    kind: appendix
+    minutes: 0
+    module: modules/unify/unify-stage.md
+    slide:
+      stage: validate
+      patient: type-2-diabetes
+    talk_track: The question to ask of any conversion is what did not make it. Point at the zero first, then at what was kept aside.
+
+  - id: raw-answers
+    title: The same questions, before and after review (appendix)
+    heading: The same questions, before and after review
+    kind: appendix
+    minutes: 0
+    module: modules/unify/unify-stage.md
+    slide:
+      stage: ready
+      patient: type-2-diabetes
+    talk_track: A wrong zero looks just like a real one. The first answer was right from the start; the others needed a person to decide.
+
   - id: capabilities
     title: BC Unify, as BC Platforms describes it (appendix)
     heading: BC Unify, as BC Platforms describes it

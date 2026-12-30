@@ -1,0 +1,188 @@
+# yaml-language-server: $schema=../schemas/raw-story.schema.json
+#
+# The BC Unify walkthrough on the real raw files of the uploaded detailed patients (/unify?patient=...). Shown once an admin
+# has uploaded Synthea's csv folder; without it the walkthrough of unify.yaml is shown.
+#
+# Our own plain words. Every number on the page is counted from the files, so none is written here. Nothing here says how BC
+# Unify does a step: the quotes from its web page stay in unify.yaml. The first conversion was made with ETL-Synthea.
+
+# The disease whose first patient the page opens on.
+opens_on: type-2-diabetes
+
+framing: >-
+  Illustrative walkthrough on synthetic data, on the raw files the generator Synthea wrote. It follows the stages BC Unify
+  covers, but it is not the BC Unify interface: these patients were first converted with an open-source tool, not with BC Unify.
+
+stages:
+  - id: ingest
+    headline: This is what raw data looks like
+    explain: >-
+      These are the files as they were written, line by line. Each has its own columns, its own way to write a date and its own
+      codes. Pick a file to see this patient's lines.
+    say: This is one patient's raw data, exactly as it was written. Look at the dates, the codes and the units. Every file does it its own way.
+    show: Open observations, then medications, then allergies. Point at the coloured parts and at "What to notice".
+  - id: extract
+    headline: Some facts exist only as words
+    explain: >-
+      A medicine's name holds its substance, strength and form. A diagnosis can hold a stage or a cause. Until the words are taken
+      apart, nobody can count them.
+    say: The strength of this tablet is not in a column. It is in the name. The same goes for the stage of a cancer.
+    show: Point at one medicine and read its coloured parts aloud. Then show the stage in the lung cancer diagnosis.
+  - id: link
+    headline: Many files, one person, one visit
+    explain: >-
+      Diagnoses, results and medicines sit in different files. Only two numbers hold them together, the patient's and the visit's.
+      Put together, a visit can be read again.
+    say: These records were in different files. Now it is one visit again, and we can see why each medicine was given.
+    show: Pick a visit from the list. Read one medicine with its reason, then the results of the same day.
+  - id: map
+    headline: Everything in one language
+    explain: >-
+      Every code is compared with the standard code OMOP has for it. Most are kept, some have a newer standard code, and some find no match.
+      Those are kept aside for a person.
+    say: Watch the records cross. Green keeps its code. Blue gets the current one. Amber found no match, and nobody guesses.
+    show: Press play. When it ends, open one blue and one amber line. Then switch to all patients.
+  - id: validate
+    headline: Nothing disappears silently
+    explain: >-
+      Every raw record is counted again after the conversion. It is in OMOP, or it was left out on purpose, or it found no match. The
+      last number has to be zero.
+    say: This is the question to ask of any conversion. What did not make it, and does anybody know? Here every single record is accounted for.
+    show: Point at the zero first. Then open the vaccinations in the list of what found no match.
+  - id: review
+    headline: People decide, and it is recorded
+    explain: >-
+      What a rule cannot decide goes to a person. Approve or keep aside, and see in the last step what each decision changes. Every
+      record can be followed from its raw line to OMOP.
+    say: A machine should not decide this alone. You decide, and every decision and every record can be traced.
+    show: Approve the vaccinations and the stage. Then open one record on the right and read its trail.
+  - id: ready
+    headline: A wrong zero looks just like a real one
+    explain: >-
+      The same questions to the same patients, before and after your decisions. The first answer does not change, because it was right from
+      the start.
+    say: Before, this database said that nobody had ever had a flu vaccination. No error, no warning, just a zero. That is why the steps before matter.
+    show: Read one question aloud, pause at the zero, then show the number after the decision.
+
+# Files as people call them.
+files:
+  encounters: Visits
+  conditions: Diagnoses
+  medications: Medicines
+  observations: Results and measurements
+  procedures: Procedures
+  immunizations: Vaccinations
+  allergies: Allergies
+  careplans: Care plans
+  devices: Devices
+  supplies: Supplies
+  imaging_studies: Imaging studies
+
+# What a person is asked in the review step. `kind` says which records it is about:
+# - detail: OMOP has a broader standard code, and the words in `match` are no longer in its name
+# - aside: records of `file` that found no match (only those whose name fits `match`, when given)
+# - death: dates of death that differ from the recorded ones
+# - unit: the test `code`, written in more than one unit
+decisions:
+  - id: stage
+    kind: detail
+    file: conditions
+    match: 'stage \d'
+    title: Keep the cancer stage findable
+    why: The standard code only says "non-small cell lung cancer". The stage stands in a side field that a normal search does not read.
+    approve: Each stage is loaded as a record of its own, under its original code.
+  - id: vaccinations
+    kind: aside
+    file: immunizations
+    title: Load the vaccinations
+    why: Their codes found no match in this conversion, so not one vaccination was loaded.
+    approve: Every dose is loaded with its original vaccine code.
+  - id: allergies
+    kind: aside
+    file: allergies
+    title: Load the allergies to medicines and latex
+    why: The other allergies were loaded. These found no match, although they matter most when a medicine is chosen.
+    approve: Each is loaded as an allergy with its original code.
+  - id: visits
+    kind: aside
+    file: encounters
+    title: Load the missing visits
+    why: Urgent care, video, home, hospice and nursing visits have no visit record in OMOP. Results and medicines from there were loaded, but not that somebody came.
+    approve: Each visit is loaded with its own kind.
+  - id: history
+    kind: aside
+    file: conditions
+    title: Load the earlier events
+    why: Entries such as "History of appendectomy" found no match. They are facts about the past, not diagnoses of today.
+    approve: Each is loaded as medical history with its original code.
+  - id: deaths
+    kind: death
+    title: Use the recorded date of death
+    why: OMOP has the day of the death certificate, some days after the death itself. This changes every survival time.
+    approve: The date in the patients file is used.
+  - id: kidney-unit
+    kind: unit
+    file: observations
+    code: 33914-3
+    title: One unit for the kidney test (eGFR)
+    why: The same test is written in mL/min and in mL/min per 1.73 m². Its own name says per 1.73 m².
+    approve: Both are read as mL/min per 1.73 m². The original unit stays beside it.
+
+# The last step. `found`: people with a record in `file` whose name fits `match`; before the decision only those whose standard code still says so.
+questions:
+  - id: diabetes
+    kind: found
+    question: How many people have type 2 diabetes?
+    file: conditions
+    match: '^(diabetes mellitus type 2|type 2 diabetes mellitus)\b'
+    why: Right from the start. Most answers are.
+  - id: lung-stage
+    kind: found
+    question: How many lung cancer patients are recorded as stage 1?
+    file: conditions
+    match: 'lung.*stage 1\b'
+    decision: stage
+    why: The stage was there, but not in the standard code.
+  - id: flu
+    kind: found
+    question: How many people ever had a flu vaccination?
+    file: immunizations
+    match: influenza
+    decision: vaccinations
+    why: The vaccine codes had found no match.
+  - id: aspirin
+    kind: found
+    question: How many people are allergic to aspirin?
+    file: allergies
+    match: '^aspirin\b'
+    decision: allergies
+    why: This kind of allergy had found no match.
+  - id: urgent
+    kind: found
+    question: How many people have an urgent care visit on record?
+    file: encounters
+    match: urgent care
+    decision: visits
+    why: These visits had no visit record.
+  - id: death-dates
+    kind: death
+    question: How many dates of death are the recorded ones?
+    decision: deaths
+    why: The certificate's date had been used.
+  - id: kidney
+    kind: unit
+    question: How many people have all their kidney tests (eGFR) in one unit?
+    code: 33914-3
+    decision: kidney-unit
+    why: The others had two units for one test.
+
+# What two units of one test mean, by its code. Tests that are not listed are shown with their units only.
+unit_notes:
+  "33914-3": Both mean the same here. The test's own name says per 1.73 m².
+  "788-0": These are two different measures, a width in fL and a percentage. They must never be mixed.
+  "5811-5": Only the way the unit is written differs.
+  "5803-2": Only the way the unit is written differs.
+  "89579-7": The same amount, written in two ways.
+  "6768-6": The same unit, written in two ways.
+  "1742-6": The same unit, written in two ways.
+  "1920-8": The same unit, written in two ways.

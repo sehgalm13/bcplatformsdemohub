@@ -22,6 +22,8 @@ import {
   PatternsFileSchema,
   DetailedDiseasesFileSchema,
   UnifyFileSchema,
+  RawStoryFileSchema,
+  type RawStoryFile,
   PersonaFrontmatterSchema,
   StorylineSchema,
   type BannedTerms,
@@ -201,6 +203,10 @@ export function loadCatalyst(root = findRepoRoot()): CatalystFile {
 /** The diseases of the uploaded detailed synthetic patients (names, areas, OHDSI concept numbers, ICD-10). */
 export function loadDetailedDiseases(root = findRepoRoot()): DetailedDiseasesFile {
   return DetailedDiseasesFileSchema.parse(readYaml(contentPath(root, "synthea", "diseases.yaml")));
+}
+
+export function loadRawStory(root = findRepoRoot()): RawStoryFile {
+  return RawStoryFileSchema.parse(readYaml(contentPath(root, "unify", "raw-story.yaml")));
 }
 
 export function loadUnify(root = findRepoRoot()): UnifyFile {

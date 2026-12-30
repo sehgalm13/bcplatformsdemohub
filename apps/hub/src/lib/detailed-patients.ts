@@ -64,6 +64,19 @@ async function loadPatient(batch: string, no: number): Promise<DpPatient | null>
   return p;
 }
 
+/** One patient of an upload, for work on all of them: not kept in memory. */
+export async function onePatient(index: DpIndex, no: number): Promise<DpPatient> {
+  const row = await db.registrySnapshot.findUniqueOrThrow({ where: { source: `${PREFIX}${index.batch}:${no}` } });
+  return readJsonGz<DpPatient>(row.data);
+}
+export async function eachPatient(index: DpIndex, use: (p: DpPatient) => Promise<void>): Promise<void> {
+  const rest = breather();
+  for (const e of index.patients) {
+    await use(await onePatient(index, e.no));
+    await rest();
+  }
+}
+
 export interface PatientOption {
   id: string;
   name: string;

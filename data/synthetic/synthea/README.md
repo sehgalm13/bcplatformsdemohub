@@ -10,6 +10,11 @@ the other EHDS categories) come from one file that an admin uploads. The patient
 3. In pgAdmin, open the Query Tool on that database, open `export-patients.sql`, press F5, then F8 to save the result.
 4. In the hub, open Admin uploads and upload the file under "Synthetic patients (Synthea, OMOP)".
 
+5. For BC Unify on the real raw files: under "Raw files of the same patients", choose the folder `csv` that Synthea wrote in
+   the same run (its `exporter.csv.export` setting must be on), or a zip of it. The browser reads the folder and sends only
+   what is needed; names, addresses, identifiers and social answers never leave your computer. Upload step 4 first, and choose
+   the raw folder again whenever step 4 is repeated.
+
 Only patients made with Synthea may be uploaded, never real ones. The query leaves out names, addresses, identifiers,
 exact birthdays, race, insurance, costs and social findings, and the hub refuses a file with text that looks like them.
 

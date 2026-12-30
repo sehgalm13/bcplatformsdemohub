@@ -1,5 +1,5 @@
 import "server-only";
-import { loadUnify, type UnifyFile } from "@demo-hub/content";
+import { loadRawStory, loadUnify, type UnifyFile } from "@demo-hub/content";
 import { getContent } from "./content";
 import { siteInventory } from "./evidence";
 import { SimulatorError, querySynthetic, quote } from "./simulator";
@@ -7,6 +7,8 @@ import { detailedChecks, detailedUnify } from "./detailed-demos-model";
 import { samePicker, type DetailedChoices, type DetailedPatient } from "./detailed-patients";
 import { diseaseOf, inSentence, whoIs } from "./detailed-patients-model";
 import { euSite } from "./eu-site";
+import { rawAccount, rawStory } from "./raw-patients";
+import type { RawStory } from "./raw-story-model";
 import { readOnce } from "./shared";
 import { buildUnifyModel, type DateFormat, type OmopEvent, type UnifyModel } from "./unify-model";
 
@@ -29,6 +31,8 @@ export interface UnifyCheck {
 }
 
 export interface UnifyView {
+  /** The walkthrough on the real raw files, once they are uploaded. */
+  story?: RawStory;
   content: Pick<UnifyFile, "product" | "framing" | "stages">;
   indication: { id: string; name: string };
   indications: { id: string; name: string }[];
@@ -75,7 +79,17 @@ export async function unifyFor(indicationId: string | null): Promise<UnifyView> 
 }
 
 /** The same stages for one uploaded patient, shown at the largest synthetic hospital in the EU. */
+/** The walkthrough on the raw files of this patient, when an admin uploaded them. */
+async function storyFor(d: DetailedPatient): Promise<RawStory | undefined> {
+  const account = await rawAccount();
+  return (account && (await rawStory(account, d.patient.no, rawStoryText(), whoIs(d.entry)))) ?? undefined;
+}
+export const rawStoryText = () => readOnce("raw-story", () => loadRawStory());
+/** The patient the page opens on when the address names nobody: only with raw files to show. */
+export const opensOn = async (): Promise<string | null> => ((await rawAccount()) ? rawStoryText().opens_on : null);
+
 export async function unifyForDetailed(d: DetailedPatient): Promise<UnifyView> {
+  const story = await storyFor(d);
   const c = getContent();
   const content = readOnce("unify", () => loadUnify(c.root));
   const site = await euSite();
@@ -91,6 +105,7 @@ export async function unifyForDetailed(d: DetailedPatient): Promise<UnifyView> {
     inventory: demo.inventory,
     summary: demo.summary,
     detailed: detailedView(d),
+    ...(story ? { story } : {}),
   };
 }
 

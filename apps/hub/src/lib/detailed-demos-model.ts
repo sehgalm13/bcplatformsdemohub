@@ -57,7 +57,7 @@ export function telling(t: TestSeries): number {
 
 // ---------- BC Unify ----------
 
-const TABLE: Record<DpKind, string> = { condition: "condition_occurrence", drug: "drug_exposure", measurement: "measurement", observation: "observation", procedure: "procedure_occurrence", device: "device_exposure", visit: "visit_occurrence" };
+export const TABLE: Record<DpKind, string> = { condition: "condition_occurrence", drug: "drug_exposure", measurement: "measurement", observation: "observation", procedure: "procedure_occurrence", device: "device_exposure", visit: "visit_occurrence" };
 const TABLE_LABEL: Record<DpKind, string> = { condition: "Diagnoses", drug: "Medicines", measurement: "Results", observation: "Observations", procedure: "Procedures", device: "Devices", visit: "Visits" };
 const NO_CODE = "No standard code known here: kept aside for a person";
 /** Rows of one source that travel to the page; its total is always said. */
