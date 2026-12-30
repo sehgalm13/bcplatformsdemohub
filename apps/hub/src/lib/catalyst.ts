@@ -4,6 +4,7 @@ import type { PromptVocabulary } from "./catalyst-prompt";
 import { getContent } from "./content";
 import { buildCohort, querySynthetic, quote, runFeasibility } from "./simulator";
 import { count, type Count, type SimulatorRequestInput, type SimulatorResult } from "./simulator-query";
+import { readOnce } from "./shared";
 
 /**
  * The BC Catalyst walkthrough: fixed queries on the harmonized synthetic OMOP extract (the one
@@ -28,7 +29,7 @@ export interface Composition {
 }
 
 export function catalystContent(): Pick<CatalystFile, "product" | "framing" | "capabilities" | "benefits" | "questions" | "prompts"> {
-  const c = loadCatalyst(getContent().root);
+  const c = readOnce("catalyst", () => loadCatalyst(getContent().root));
   return { product: c.product, framing: c.framing, capabilities: c.capabilities, benefits: c.benefits, questions: c.questions, prompts: c.prompts };
 }
 

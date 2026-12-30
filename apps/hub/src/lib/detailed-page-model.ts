@@ -125,42 +125,63 @@ export const RECORD_KINDS = [
 ] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number]["id"];
 
-/** Every record of one kind, the latest first. */
-export function recordTable(x: DemoPatient, kind: RecordKind): TableRow[] {
+/** How many records of one kind there are, without building the table. */
+export function recordCount(x: DemoPatient, kind: RecordKind): number {
+  const p = x.patient;
+  const own: Partial<Record<RecordKind, number>> = {
+    diagnoses: p.records.condition.length,
+    medicines: p.records.drug.length,
+    results: p.records.measurement.length + p.records.observation.length,
+    procedures: p.records.procedure.length,
+    visits: p.records.visit.length,
+    devices: p.records.device.length,
+    stays: p.original.stay.length,
+    vaccinations: p.original.vaccination.length,
+    imaging: p.original.imaging.length,
+    plans: p.original["care plan"].length,
+  };
+  return own[kind] ?? recordTable(x, kind).length;
+}
+
+/** The records of one kind, the latest first: all of them, or only rows `from` to `to` (a history can hold 10,000 results). */
+export function recordTable(x: DemoPatient, kind: RecordKind, from = 0, to = Infinity): TableRow[] {
   const p = x.patient;
   const icd = icd10Of(x.file, x.icd);
-  const row = (r: DpRecord, name: string, note = "", value = ""): TableRow => ({ date: r.start, end: r.end && r.end >= r.start ? r.end : "", name, value, note, code: codeText(p, r.concept) });
-  const list: TableRow[] = (() => {
-    switch (kind) {
-      case "diagnoses":
-        return p.records.condition.map((r) => row(r, nameOf(p, r.concept), icd(r.concept) ? `ICD-10 ${icd(r.concept)!.code}` : ""));
-      case "medicines": {
-        const why = new Map(medicines(p).map((m) => [m.concept, m.reason]));
-        return p.records.drug.map((r) => row(r, nameOf(p, r.concept), why.get(r.concept) ?? ""));
-      }
-      case "results":
-        return [...p.records.measurement, ...p.records.observation].map((r) => row(r, valueOf(p, r) ? testName(p, r.concept) : nameOf(p, r.concept), "", valueOf(p, r)));
-      case "procedures": {
-        const why = new Map(procedures(p).map((m) => [m.concept, m.reason]));
-        return p.records.procedure.map((r) => row(r, nameOf(p, r.concept), why.get(r.concept) ?? ""));
-      }
-      case "visits":
-        return p.records.visit.map((r) => ({ ...row(r, nameOf(p, r.concept)), code: "" }));
-      case "stays":
-        return stays(p).map((s) => ({ date: s.start, end: s.end === s.start ? "" : s.end, name: { inpatient: "Hospital stay", emergency: "Emergency visit", hospice: "Hospice", nursing: "Nursing care" }[s.kind], value: "", note: s.reason ?? "", code: "" }));
-      case "vaccinations":
-        return vaccines(p).flatMap((v) => v.doses.map((d) => ({ date: d, end: "", name: v.name, value: "", note: "", code: `CVX ${v.code}` })));
-      case "allergies":
-        return allergies(p).map((a) => ({ date: a.date, end: "", name: a.name, value: "", note: [a.kind, ...a.reactions.map((r) => (r.severity ? `${r.name} (${r.severity})` : r.name))].join(", "), code: `${/medicine/.test(a.kind) ? "RxNorm" : "SNOMED CT"} ${a.code}` }));
-      case "devices":
-        return p.records.device.map((r) => row(r, nameOf(p, r.concept)));
-      case "imaging":
-        return imagingStudies(p).map((i) => ({ date: i.date, end: "", name: `${i.modality}, ${i.region}`, value: "", note: "", code: `DICOM ${i.code}` }));
-      case "plans":
-        return carePlans(p).map((c) => ({ date: c.start, end: c.end ?? "", name: c.name, value: "", note: c.reason ?? "", code: `SNOMED CT ${c.code}` }));
-      case "aside":
-        return unmapped(p).map((u) => ({ date: u.last, end: "", name: u.name, value: u.value, note: `${capital(u.kind)}, ${times(u.n)}`, code: /^\d+-\d$/.test(u.code) ? `LOINC ${u.code}` : /^\d+$/.test(u.code) ? `SNOMED CT ${u.code}` : u.code }));
+  // Sorted by their dates first and written out after, so that only the rows of the page are.
+  const rows = (records: DpRecord[], write: (r: DpRecord) => Partial<TableRow>) =>
+    [...records]
+      .sort((a, b) => b.start.localeCompare(a.start) || a.concept.localeCompare(b.concept))
+      .slice(from, to)
+      .map((r) => ({ date: r.start, end: r.end && r.end >= r.start ? r.end : "", name: nameOf(p, r.concept), value: "", note: "", code: codeText(p, r.concept), ...write(r) }));
+  const list = (entries: TableRow[]) => entries.sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name)).slice(from, to);
+  switch (kind) {
+    case "diagnoses":
+      return rows(p.records.condition, (r) => ({ note: icd(r.concept) ? `ICD-10 ${icd(r.concept)!.code}` : "" }));
+    case "medicines": {
+      const why = new Map(medicines(p).map((m) => [m.concept, m.reason]));
+      return rows(p.records.drug, (r) => ({ note: why.get(r.concept) ?? "" }));
     }
-  })();
-  return list.sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
+    case "results":
+      return rows([...p.records.measurement, ...p.records.observation], (r) => (valueOf(p, r) ? { name: testName(p, r.concept), value: valueOf(p, r) } : {}));
+    case "procedures": {
+      const why = new Map(procedures(p).map((m) => [m.concept, m.reason]));
+      return rows(p.records.procedure, (r) => ({ note: why.get(r.concept) ?? "" }));
+    }
+    case "visits":
+      return rows(p.records.visit, () => ({ code: "" }));
+    case "devices":
+      return rows(p.records.device, () => ({}));
+    case "stays":
+      return list(stays(p).map((s) => ({ date: s.start, end: s.end === s.start ? "" : s.end, name: { inpatient: "Hospital stay", emergency: "Emergency visit", hospice: "Hospice", nursing: "Nursing care" }[s.kind], value: "", note: s.reason ?? "", code: "" })));
+    case "vaccinations":
+      return list(vaccines(p).flatMap((v) => v.doses.map((d) => ({ date: d, end: "", name: v.name, value: "", note: "", code: `CVX ${v.code}` }))));
+    case "allergies":
+      return list(allergies(p).map((a) => ({ date: a.date, end: "", name: a.name, value: "", note: [a.kind, ...a.reactions.map((r) => (r.severity ? `${r.name} (${r.severity})` : r.name))].join(", "), code: `${/medicine/.test(a.kind) ? "RxNorm" : "SNOMED CT"} ${a.code}` })));
+    case "imaging":
+      return list(imagingStudies(p).map((i) => ({ date: i.date, end: "", name: `${i.modality}, ${i.region}`, value: "", note: "", code: `DICOM ${i.code}` })));
+    case "plans":
+      return list(carePlans(p).map((c) => ({ date: c.start, end: c.end ?? "", name: c.name, value: "", note: c.reason ?? "", code: `SNOMED CT ${c.code}` })));
+    case "aside":
+      return list(unmapped(p).map((u) => ({ date: u.last, end: "", name: u.name, value: u.value, note: `${capital(u.kind)}, ${times(u.n)}`, code: /^\d+-\d$/.test(u.code) ? `LOINC ${u.code}` : /^\d+$/.test(u.code) ? `SNOMED CT ${u.code}` : u.code })));
+  }
 }

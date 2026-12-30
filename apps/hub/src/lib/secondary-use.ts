@@ -6,10 +6,11 @@ import { categoryNamesFrom, type DatasetFacts } from "./secondary-use-model";
 import { querySynthetic, quote, SimulatorError } from "./simulator";
 import { requestWalkthrough, type RequestWalkthrough, type StudyMeta, type StudyRow } from "./su-request-model";
 import type { OptOutPerson } from "./su-optout-model";
+import { readOnce } from "./shared";
 
 /** EHDS Secondary use (roadmap offering): content from content/ehds/secondary-use.yaml. */
 export function getSecondaryUse(): SecondaryUseContent {
-  return loadSecondaryUse(getContent().root);
+  return readOnce("secondary-use", () => loadSecondaryUse(getContent().root));
 }
 
 /** BC Unify's own definition, quoted verbatim from content/unify/unify.yaml. */

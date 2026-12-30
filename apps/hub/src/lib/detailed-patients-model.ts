@@ -257,15 +257,17 @@ export function unitOf(p: Pick<DpPatient, "concepts">, r: DpRecord): string {
   return UNIT[u] ?? u;
 }
 
+/** Made once: a new one per number took most of the time of a long list. */
+const NUMBER = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
 /** A number, a coded answer or a text, as shown: "7.4 %". */
 export function valueOf(p: Pick<DpPatient, "concepts">, r: DpRecord): string {
   if (r.num !== undefined) {
     const u = unitOf(p, r);
-    return `${r.num.toLocaleString("en-GB", { maximumFractionDigits: 2 })}${u ? `${u === "%" || u === "°C" ? "" : " "}${u}` : ""}`;
+    return `${NUMBER.format(r.num)}${u ? `${u === "%" || u === "°C" ? "" : " "}${u}` : ""}`;
   }
   if (r.value) return nameOf(p, r.value);
   const n = numberOf(r);
-  return n !== null ? n.toLocaleString("en-GB", { maximumFractionDigits: 2 }) : r.text ? capital(plain(r.text)) : "";
+  return n !== null ? NUMBER.format(n) : r.text ? capital(plain(r.text)) : "";
 }
 /** A value as a number, also where it was stored as text ("1.0"). */
 export const numberOf = (r: DpRecord): number | null => r.num ?? (r.text && /^-?\d+(\.\d+)?$/.test(r.text) ? Number(r.text) : null);
@@ -336,7 +338,17 @@ export interface Episode {
 }
 
 /** One entry per diagnosis, medicine, procedure or device, the latest first. */
-export function episodes(p: DpPatient, kind: DpKind): Episode[] {
+const kept = new WeakMap<DpPatient, Map<string, unknown[]>>();
+/** A list worked out once per patient. Every caller gets a copy of its own, because callers sort. */
+function once<T>(p: DpPatient, name: string, make: () => T[]): T[] {
+  let lists = kept.get(p);
+  if (!lists) kept.set(p, (lists = new Map()));
+  if (!lists.has(name)) lists.set(name, make());
+  return [...(lists.get(name) as T[])];
+}
+
+export const episodes = (p: DpPatient, kind: DpKind): Episode[] => once(p, `episodes.${kind}`, () => makeEpisodes(p, kind));
+function makeEpisodes(p: DpPatient, kind: DpKind): Episode[] {
   const by = new Map<string, Episode>();
   for (const r of p.records[kind]) {
     const end = r.end && r.end >= r.start ? r.end : null;
@@ -367,7 +379,8 @@ const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.p
  * Diagnoses, the current ones first. Without an end a diagnosis is still there, with three exceptions: an event of long ago, an
  * earlier stage of the same disease, and prediabetes once there is diabetes.
  */
-export function diagnoses(p: DpPatient): Diagnosis[] {
+export const diagnoses = (p: DpPatient): Diagnosis[] => once(p, "diagnoses", () => makeDiagnoses(p));
+function makeDiagnoses(p: DpPatient): Diagnosis[] {
   const eps = episodes(p, "condition");
   const until = p.died ?? p.to;
   const stage = (e: Episode) => /^(.*) stage (\d)/i.exec(/end-stage renal/i.test(e.name) ? "Chronic kidney disease stage 5" : e.name);
@@ -425,7 +438,8 @@ function reasons(p: DpPatient, kind: "drug" | "procedure"): Map<string, { text: 
 
 const DENTAL = /dental|gingiv|tooth|teeth|plaque|denture/i;
 
-export function medicines(p: DpPatient): Medicine[] {
+export const medicines = (p: DpPatient): Medicine[] => once(p, "medicines", () => makeMedicines(p));
+function makeMedicines(p: DpPatient): Medicine[] {
   const why = reasons(p, "drug");
   const eps = episodes(p, "drug");
   const until = p.died ?? p.to;
@@ -449,7 +463,8 @@ export interface Procedure extends Episode {
 
 const ROUTINE = /assessment|examination|reconciliation|counsel|education|discussion|guidance|history|review|interview|planning|care plan|plan of care|specimen|collection|impression|evaluation|medication|hearing|triage|management|testing|preparation|anticipatory|cognitive and|walk|rehabilitation|physical therapy|movement therapy/i;
 
-export function procedures(p: DpPatient): Procedure[] {
+export const procedures = (p: DpPatient): Procedure[] => once(p, "procedures", () => makeProcedures(p));
+function makeProcedures(p: DpPatient): Procedure[] {
   const why = reasons(p, "procedure");
   return episodes(p, "procedure")
     .map((e) => {
@@ -478,10 +493,16 @@ const VITAL = /blood pressure|heart rate|respiratory rate|body (weight|height|ma
 const SCORE = /score|questionnaire|fall risk|percentage area|^symptom|nyha|pain|pregnancy status|tobacco/i;
 
 /** Every test with a value (number, answer or text), the latest first. Records that only say a test was done are left out. */
-export function tests(p: DpPatient): TestSeries[] {
+export const tests = (p: DpPatient): TestSeries[] => once(p, "tests", () => makeTests(p));
+function makeTests(p: DpPatient): TestSeries[] {
   const by = new Map<string, DpRecord[]>();
   for (const k of ["measurement", "observation"] as const)
-    for (const r of p.records[k]) if (r.num !== undefined || r.value || r.text) by.set(r.concept, [...(by.get(r.concept) ?? []), r]);
+    for (const r of p.records[k])
+      if (r.num !== undefined || r.value || r.text) {
+        const had = by.get(r.concept);
+        if (had) had.push(r);
+        else by.set(r.concept, [r]);
+      }
   return [...by]
     .map(([concept, values]) => {
       const full = p.concepts[concept]?.name ?? "";
@@ -711,6 +732,13 @@ export function diseaseGroups(file: DetailedDiseasesFile, index: Pick<DpIndex, "
       g.concepts.add(c);
       by.set(d.id, g);
     }
+  // Everybody without one of these diseases can still be picked.
+  const rest = file.diseases.find((d) => d.rest);
+  if (rest) {
+    const ill = new Set([...by.values()].flatMap((g) => [...g.patients.keys()]));
+    const others = (index?.patients ?? []).filter((p) => !ill.has(p.no));
+    if (others.length) by.set(rest.id, { patients: new Map(others.map((p) => [p.no, p])), concepts: new Set() });
+  }
   // Somebody who already stands first for another disease makes room, so that the diseases do not all show one person.
   const leads = new Map<number, number>();
   return file.diseases.map((disease) => {

@@ -85,6 +85,11 @@
             "default": false,
             "type": "boolean"
           },
+          "rest": {
+            "default": false,
+            "description": "The patients without any of the other diseases",
+            "type": "boolean"
+          },
           "from_age": {
             "description": "A first diagnosis before this age is not plausible: flagged, never shown first",
             "type": "integer",

@@ -7,7 +7,7 @@ import { PatientMenu } from "@/components/patients/PatientMenu";
 import { Timeline } from "@/components/patients/Timeline";
 import { ValueChart } from "@/components/patients/ValueChart";
 import { keyTests, telling, type DemoPatient } from "@/lib/detailed-demos-model";
-import { lanes, RECORD_KINDS, recordTable, valuePoints, type RecordKind } from "@/lib/detailed-page-model";
+import { lanes, RECORD_KINDS, recordCount, recordTable, valuePoints, type RecordKind } from "@/lib/detailed-page-model";
 import { allergies, diseaseOf, medicines, numberOf, tests, tooYoung, whoIs, type DiseaseGroup } from "@/lib/detailed-patients-model";
 import { detailedDiseases, detailedGroups, detailedPatient, samePicker, type DetailedPatient } from "@/lib/detailed-patients";
 import { requirePresenter } from "@/lib/session";
@@ -147,7 +147,7 @@ function Patient({ d, test, kind, page }: { d: DetailedPatient; test: string; ki
 
       <section className="card" aria-labelledby="dp-tl-h">
         <h2 id="dp-tl-h">The history</h2>
-        <Timeline key={d.key} lanes={lanes(x)} from={p.from} to={p.died ?? p.to} died={!!p.died} disease={group.disease.name} />
+        <Timeline key={d.key} lanes={lanes(x)} from={p.from} to={p.died ?? p.to} died={!!p.died} disease={group.disease.rest ? "" : group.disease.name} />
       </section>
 
       {shown && values && (
@@ -176,21 +176,22 @@ function Patient({ d, test, kind, page }: { d: DetailedPatient; test: string; ki
 }
 
 function Records({ x, base, kind, page }: { x: DemoPatient; base: Record<string, string>; kind: string; page: number }) {
-  const tables = RECORD_KINDS.map((k) => ({ ...k, rows: recordTable(x, k.id) }));
-  const t = tables.find((k) => k.id === kind) ?? tables[0];
-  const pages = Math.max(1, Math.ceil(t.rows.length / PAGE));
+  const chosen = RECORD_KINDS.find((k) => k.id === kind) ?? RECORD_KINDS[0];
+  const total = recordCount(x, chosen.id);
+  const pages = Math.max(1, Math.ceil(total / PAGE));
   const at = Math.min(Math.max(1, page), pages);
-  const rows = t.rows.slice((at - 1) * PAGE, at * PAGE);
-  const has = { end: t.rows.some((r) => r.end), value: t.rows.some((r) => r.value), note: t.rows.some((r) => r.note), code: t.rows.some((r) => r.code) };
+  const t = chosen;
+  const rows = recordTable(x, chosen.id, (at - 1) * PAGE, at * PAGE);
+  const has = { end: rows.some((r) => r.end), value: rows.some((r) => r.value), note: rows.some((r) => r.note), code: rows.some((r) => r.code) };
   const href = (q: Record<string, string>) => `/data/patients?${new URLSearchParams({ ...base, ...q })}#record`;
   const noteName: Partial<Record<RecordKind, string>> = { diagnoses: "Category", medicines: "For", procedures: "For", stays: "Reason", allergies: "Reaction", plans: "For", aside: "Kind" };
   return (
     <section className="card" id="record" aria-labelledby="dp-rec-h" data-testid="dp-record">
       <h2 id="dp-rec-h">Every record</h2>
       <nav className="dp-kinds" aria-label="Kind of record">
-        {tables.map((k) => (
-          <Link key={k.id} href={href({ kind: k.id })} aria-current={k.id === t.id ? "true" : undefined} data-zero={k.rows.length ? undefined : ""} scroll={false} data-testid={`dp-kind-${k.id}`}>
-            {k.title} <span>{count(k.rows.length)}</span>
+        {RECORD_KINDS.map((k) => ({ ...k, n: recordCount(x, k.id) })).map((k) => (
+          <Link key={k.id} href={href({ kind: k.id })} aria-current={k.id === t.id ? "true" : undefined} data-zero={k.n ? undefined : ""} scroll={false} data-testid={`dp-kind-${k.id}`}>
+            {k.title} <span>{count(k.n)}</span>
           </Link>
         ))}
       </nav>
@@ -233,7 +234,7 @@ function Records({ x, base, kind, page }: { x: DemoPatient; base: Record<string,
             </Link>
           )}
           <span>
-            {count((at - 1) * PAGE + 1)} to {count(Math.min(at * PAGE, t.rows.length))} of {count(t.rows.length)}
+            {count((at - 1) * PAGE + 1)} to {count(Math.min(at * PAGE, total))} of {count(total)}
           </span>
           {at < pages && (
             <Link href={href({ kind: t.id, page: String(at + 1) })} scroll={false} data-testid="dp-older">

@@ -7,6 +7,7 @@ import { detailedCategories, detailedSections, detailedSummary } from "./detaile
 import type { DetailedPatient } from "./detailed-patients";
 import { diseaseOf } from "./detailed-patients-model";
 import { euSite } from "./eu-site";
+import { readOnce } from "./shared";
 import { categoryExamples, type CategoryExample } from "./category-model";
 import { detailedView, type DetailedView } from "./unify";
 import type { PrimaryUseContent } from "@demo-hub/content";
@@ -77,7 +78,7 @@ const realCodes = <T extends PatientSummaryContent["stages"][number]>(s: T): T =
 /** The same summary for one uploaded patient, from their own history. */
 export async function patientSummaryForDetailed(d: DetailedPatient): Promise<PatientSummaryView> {
   const c = getContent();
-  const content = loadPatientSummary(c.root);
+  const content = readOnce("patient-summary", () => loadPatientSummary(c.root));
   const site = await euSite();
   const { summaryDate, diagnoses, ...model } = detailedSummary({ patient: d.patient, disease: d.group.disease, file: d.file, icd: d.index.icd, site }, content);
   return {
@@ -106,8 +107,8 @@ export async function categoryFor(id: CategoryExample["id"], examples: PrimaryUs
 
 async function readIndication(c: ReturnType<typeof getContent>, ind: Cfg["indications"][number]): Promise<PatientSummaryView> {
   const cfg = c.synthetic;
-  const content = loadPatientSummary(c.root);
-  const unify = loadUnify(c.root);
+  const content = readOnce("patient-summary", () => loadPatientSummary(c.root));
+  const unify = readOnce("unify", () => loadUnify(c.root));
   const indLit = quote(ind.id);
 
   const [site] = await querySynthetic(`

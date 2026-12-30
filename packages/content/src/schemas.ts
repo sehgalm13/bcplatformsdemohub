@@ -346,6 +346,7 @@ export const DetailedDiseaseSchema = z
       .optional()
       .describe("Patients whose newest value lies here are shown first"),
     rare: z.boolean().default(false),
+    rest: z.boolean().default(false).describe("The patients without any of the other diseases"),
     from_age: z.number().int().positive().optional().describe("A first diagnosis before this age is not plausible: flagged, never shown first"),
   })
   .strict();
@@ -363,7 +364,7 @@ export const DetailedDiseasesFileSchema = z
     for (const id of twice([...f.diseases, ...f.other_codes].flatMap((d) => d.concepts))) say(`Concept ${id} is listed twice`);
     for (const d of f.diseases) {
       if (!f.areas.includes(d.area)) say(`"${d.name}": the area "${d.area}" is not in the list of areas`);
-      if (!d.concepts.length && !d.icd10_match.length) say(`"${d.name}" needs concepts or icd10_match`);
+      if (!d.rest && !d.concepts.length && !d.icd10_match.length) say(`"${d.name}" needs concepts or icd10_match`);
     }
   });
 export type DetailedDisease = z.infer<typeof DetailedDiseaseSchema>;

@@ -9,13 +9,14 @@ import {
   type ScoredAnswer,
 } from "@demo-hub/content";
 import { getContent } from "./content";
+import { readOnce } from "./shared";
 
 /**
  * EHDS content for the hub: regulation excerpts, programme, readiness model, 5-week plan and the
  * fictional demo engagement. Read from the repo on each request, like the rest of the content.
  */
 export function getEhds(): EhdsContent {
-  return loadEhds(getContent().root);
+  return readOnce("ehds", () => loadEhds(getContent().root));
 }
 
 export type Excerpt = EhdsRegulation["excerpts"][number] & { sourceShort: string; oj: string; url: string };

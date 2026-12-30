@@ -9,9 +9,10 @@ import {
   type Issue,
   type Storyline,
 } from "@demo-hub/content";
+import { readOnce } from "./shared";
 
 /** Content is read from the repo on each request so editors see changes without a rebuild. */
-export function getContent() {
+function readContent() {
   const content = loadContent();
   return {
     ...content,
@@ -21,7 +22,10 @@ export function getContent() {
   };
 }
 
-export type Content = ReturnType<typeof getContent>;
+export type Content = ReturnType<typeof readContent>;
+
+/** Storylines, personas, rules and the synthetic data's settings, read once per server: it took 80 ms, several times per page. */
+export const getContent = (): Content => readOnce("hub", readContent);
 
 /** Structural checks and the demo principles (agenda, timing, modules, demo notes). */
 export function storylineIssues(s: Storyline, c: Content): Issue[] {

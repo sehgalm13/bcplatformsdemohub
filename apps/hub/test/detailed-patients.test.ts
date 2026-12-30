@@ -3,7 +3,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { loadDetailedDiseases, loadPatientSummary, loadPrimaryUse } from "@demo-hub/content";
 import { detailedCategories, detailedChecks, detailedSummary, detailedUnify } from "../src/lib/detailed-demos-model";
-import { joinSpans, lanes, RECORD_KINDS, recordTable, valuePoints } from "../src/lib/detailed-page-model";
+import { joinSpans, lanes, RECORD_KINDS, recordCount, recordTable, valuePoints } from "../src/lib/detailed-page-model";
 import { alerts, diagnoses, diseaseGroups, diseaseOf, icd10Of, inSentence, medicineName, medicines, personalText, pickPatient, plain, readDetailedExport, tests, whoIs } from "../src/lib/detailed-patients-model";
 import { csvRows } from "../src/lib/ema-studies-model";
 import { exportCsv, exportLines, type Line } from "./detailed-export-write";
@@ -66,6 +66,9 @@ test("diseases: by concept, else by ICD-10; living and plausible patients first"
   assert.deepEqual(of("type-2-diabetes").patients.map((p) => p.no), [1, 2]);
   assert.deepEqual(of("stroke").patients.map((p) => p.no), [2], "only by its ICD-10 code");
   assert.equal(of("lupus").patients.length, 0);
+  assert.equal(of("everyday-care").patients.length, 0);
+  const cold = { ...index, patients: index.patients.map((p) => (p.no === 3 ? { ...p, conditions: [["260139", "2017-01-01"]] as [string, string][] } : p)) };
+  assert.deepEqual(diseaseGroups(file, cold).find((x) => x.disease.rest)!.patients.map((p) => p.no), [3], "nobody is out of reach");
   assert.equal(g.length, file.diseases.length, "diseases without patients are listed too");
   assert.equal(pickPatient(g, "type-2-diabetes-2")!.entry.no, 2);
   assert.equal(pickPatient(g, "type-2-diabetes-3"), null);
@@ -150,5 +153,6 @@ test("the page: lanes, values and every record", async () => {
   assert.equal(v.points.length, 12);
   assert.equal(v.unit, "%");
   const n = Object.fromEntries(RECORD_KINDS.map((k) => [k.id, recordTable(x, k.id).length]));
+  assert.deepEqual(Object.fromEntries(RECORD_KINDS.map((k) => [k.id, recordCount(x, k.id)])), n);
   assert.deepEqual(n, { diagnoses: 5, medicines: 14, results: 15, procedures: 1, visits: 12, stays: 1, vaccinations: 2, allergies: 1, devices: 1, imaging: 1, plans: 1, aside: 1 });
 });

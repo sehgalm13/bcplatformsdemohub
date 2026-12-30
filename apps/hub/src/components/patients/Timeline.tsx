@@ -32,7 +32,11 @@ export function Timeline({ lanes, from, to, died, disease }: { lanes: Lane[]; fr
     <div className="chart dp-tl" ref={tip.ref} data-testid="dp-timeline">
       <div className="dp-tl-head">
         <p className="dp-tl-key small">
-          <span className="dp-key dp-key-own" /> {disease} and its treatment <span className="dp-key" /> everything else
+          {disease && (
+            <>
+              <span className="dp-key dp-key-own" /> {disease} and its treatment <span className="dp-key" /> everything else
+            </>
+          )}
         </p>
         <div className="dp-range" role="group" aria-label="Period">
           {RANGES.map(([id, name]) => (

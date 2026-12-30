@@ -10,6 +10,7 @@ import {
 import { z } from "zod";
 import { getContent } from "./content";
 import { db } from "./db";
+import { readOnce } from "./shared";
 
 /**
  * EHDS Primary use (roadmap offering): content, the fictional sample roadmap and client roadmaps.
@@ -17,7 +18,7 @@ import { db } from "./db";
  */
 
 export function getPrimaryUse(): PrimaryUseContent {
-  return loadPrimaryUse(getContent().root);
+  return readOnce("primary-use", () => loadPrimaryUse(getContent().root));
 }
 
 export const SAMPLE_KEY = "sample";

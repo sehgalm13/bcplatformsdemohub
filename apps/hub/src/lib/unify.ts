@@ -7,6 +7,7 @@ import { detailedChecks, detailedUnify } from "./detailed-demos-model";
 import { samePicker, type DetailedChoices, type DetailedPatient } from "./detailed-patients";
 import { diseaseOf, inSentence, whoIs } from "./detailed-patients-model";
 import { euSite } from "./eu-site";
+import { readOnce } from "./shared";
 import { buildUnifyModel, type DateFormat, type OmopEvent, type UnifyModel } from "./unify-model";
 
 /**
@@ -76,7 +77,7 @@ export async function unifyFor(indicationId: string | null): Promise<UnifyView> 
 /** The same stages for one uploaded patient, shown at the largest synthetic hospital in the EU. */
 export async function unifyForDetailed(d: DetailedPatient): Promise<UnifyView> {
   const c = getContent();
-  const content = loadUnify(c.root);
+  const content = readOnce("unify", () => loadUnify(c.root));
   const site = await euSite();
   const demo = detailedUnify({ patient: d.patient, disease: d.group.disease, file: d.file, icd: d.index.icd, site });
   return {
@@ -95,7 +96,7 @@ export async function unifyForDetailed(d: DetailedPatient): Promise<UnifyView> {
 
 async function readIndication(c: ReturnType<typeof getContent>, ind: ReturnType<typeof getContent>["synthetic"]["indications"][number]): Promise<UnifyView> {
   const cfg = c.synthetic;
-  const content = loadUnify(c.root);
+  const content = readOnce("unify", () => loadUnify(c.root));
   const indLit = quote(ind.id);
 
   // The hospital: the largest synthetic site for this indication.

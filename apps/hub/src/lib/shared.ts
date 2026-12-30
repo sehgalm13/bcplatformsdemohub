@@ -16,8 +16,16 @@ export function shared<T>(name: string, first: () => T): T {
  */
 export function readOnce<T>(name: string, read: () => T): T {
   const kept = shared(`content.${name}`, () => ({ at: 0, value: undefined as T | undefined }));
-  if (kept.value === undefined || (process.env.NODE_ENV !== "production" && Date.now() - kept.at > 60_000)) Object.assign(kept, { at: Date.now(), value: read() });
+  if (kept.value === undefined || (process.env.NODE_ENV !== "production" && Date.now() - kept.at > 60_000)) Object.assign(kept, { at: Date.now(), value: locked(read()) });
   return kept.value as T;
+}
+
+/** Everybody gets the same copy, so nobody may change it (sort a copy instead). Outside production a change fails at once. */
+function locked<T>(value: T): T {
+  if (process.env.NODE_ENV === "production" || value === null || typeof value !== "object" || Object.isFrozen(value)) return value;
+  Object.freeze(value);
+  for (const v of value instanceof Map ? value.values() : Object.values(value)) locked(v);
+  return value;
 }
 
 /** Lets the server answer others during long work: call it as often as you like, it pauses every 15 ms. */

@@ -106,7 +106,7 @@ export function detailedUnify(x: DemoPatient): DetailedUnify {
   const known = diagnoses(p).filter((d) => d.current && of(d.concept));
   const age = ageOf(p);
   text += `${p.sex === "F" ? "Female" : "Male"} patient, ${age} ${age === 1 ? "year" : "years"}. `;
-  text += `${disease.name}${own.length ? ` since ${own.map((r) => r.start).sort()[0].slice(0, 4)}` : ""}`;
+  text += disease.rest ? "No long-term disease known" : `${disease.name}${own.length ? ` since ${own.map((r) => r.start).sort()[0].slice(0, 4)}` : ""}`;
   const others = [...new Map(known.filter((d) => of(d.concept)!.id !== disease.id).map((d) => [of(d.concept)!.name, d])).entries()].slice(0, 4);
   text += others.length ? `; also ${others.map(([n, d]) => `${inSentence(n)} (${d.first.slice(0, 4)})`).join(", ")}. ` : ". ";
   const smoke = smoking(p);

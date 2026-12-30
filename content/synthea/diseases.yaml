@@ -93,6 +93,8 @@ diseases:
   - { id: reflux-disease, name: Reflux disease, area: Other, icd10: K21, icd10_text: Gastro-oesophageal reflux disease, concepts: [318800] }
   - { id: colon-polyps, name: Colon polyps, area: Other, icd10: K63, icd10_text: Other diseases of intestine, concepts: [4285898, 37017023] }
   - { id: opioid-use-disorder, name: Opioid use disorder, area: Other, icd10: F11, icd10_text: Mental and behavioural disorders due to use of opioids, concepts: [438130] }
+  # Everybody without any disease above: colds, teeth, injuries, check-ups.
+  - { id: everyday-care, name: Everyday care only, area: Other, icd10: Z00, icd10_text: General examination and investigation of persons without complaint and reported diagnosis, rest: true }
 
 # Everything else in the first upload (colds, dental problems, injuries, symptoms, findings): not pickable, but part of the
 # history, so it needs its ICD-10 category too.
