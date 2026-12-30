@@ -13,7 +13,8 @@ import { AccountStep } from "./story/AccountStep";
 import { AnswerStep } from "./story/AnswerStep";
 import { FilesStep } from "./story/FilesStep";
 import { MapStep } from "./story/MapStep";
-import { Choice, n as nr } from "./story/parts";
+import { Choice, n as nr, PartChoice, plural, type Part } from "./story/parts";
+import { QualityPart, QualityReview } from "./story/QualityPart";
 import { ReviewStep, type Decided } from "./story/ReviewStep";
 import { VisitStep } from "./story/VisitStep";
 import { WordsStep } from "./story/WordsStep";
@@ -32,11 +33,14 @@ export function UnifyWalkthrough({
   view,
   choices = NO_CHOICES,
   initial,
+  initialPart,
   embed = false,
 }: {
   view: UnifyView;
   choices?: DetailedChoices;
   initial?: StageId;
+  /** "quality" opens the data quality part of steps 5 and 6. */
+  initialPart?: Part;
   embed?: boolean;
 }) {
   const router = useRouter();
@@ -50,7 +54,11 @@ export function UnifyWalkthrough({
   // With the raw files uploaded, an uploaded patient is shown on them; the version with hospital systems written for the demo stays a click away.
   const [version, setVersion] = useState<"files" | "hospital">("files");
   const story = version === "files" ? view.story : undefined;
-  const words = story?.stages.find((s) => s.id === stage.id);
+  // Steps 5 and 6 have a second part, on the quality of the data itself, with its own words.
+  const [part, setPart] = useState<Part>(initialPart ?? "records");
+  const quality = story?.quality;
+  const qualityWords = quality && part === "quality" && (stage.id === "validate" || stage.id === "review") ? quality.stages[stage.id] : undefined;
+  const words = qualityWords ?? story?.stages.find((s) => s.id === stage.id);
   const [decided, setDecided] = useState<Decided>({});
   const [notesOn, setNotesOn] = useState(false);
   useEffect(() => setNotesOn(localStorage.getItem("unify-notes") === "on"), []);
@@ -89,7 +97,17 @@ export function UnifyWalkthrough({
   const effApproved = embed && stages.findIndex((s) => s.id === "review") <= i ? new Set(pending.map((m) => m.key)) : approved;
   const approve = (keys: string[]) => setApproved((a) => new Set([...a, ...keys]));
 
-  const goReview = () => setI(stages.findIndex((s) => s.id === "review"));
+  const goReview = (to: Part = "records") => {
+    setPart(to);
+    setI(stages.findIndex((s) => s.id === "review"));
+  };
+  const issues = quality?.counted?.issues.length;
+  const gaps = (
+    <details className="us-more">
+      <summary>Gaps and codes: the checks on everybody with {view.detailed?.diseaseName}</summary>
+      <Checks view={view} embed={false} />
+    </details>
+  );
   const panel = story ? (
     <>
       {stage.id === "ingest" && <FilesStep story={story} embed={embed} />}
@@ -107,19 +125,26 @@ export function UnifyWalkthrough({
       )}
       {stage.id === "link" && <VisitStep story={story} embed={embed} />}
       {stage.id === "map" && <MapStep story={story} embed={embed} />}
-      {stage.id === "validate" && (
-        <AccountStep
-          story={story}
-          embed={embed}
-          checks={
-            <details className="us-more">
-              <summary>Quality checks on everybody with {view.detailed?.diseaseName}</summary>
-              <Checks view={view} embed={false} />
-            </details>
-          }
+      {quality && !embed && (stage.id === "validate" || stage.id === "review") && (
+        <PartChoice
+          part={part}
+          pick={setPart}
+          label="Which part"
+          names={stage.id === "validate" ? ["Every record counted", `Data quality${issues ? `: ${plural(issues, "issue")}` : ""}`] : ["From the conversion", `Data quality${issues ? `: ${plural(quality.counted!.issues.filter((x) => x.suggest).length, "issue")}` : ""}`]}
         />
       )}
-      {stage.id === "review" && <ReviewStep story={story} decided={decided} decide={setDecided} embed={embed} csv={`/unify/export?patient=${view.detailed?.key}`} />}
+      {stage.id === "validate" &&
+        (qualityWords ? (
+          <QualityPart view={quality!} embed={embed} checks={gaps} />
+        ) : (
+          <AccountStep story={story} embed={embed} checks={quality ? undefined : gaps} />
+        ))}
+      {stage.id === "review" &&
+        (qualityWords ? (
+          <QualityReview view={quality!} decided={decided} decide={setDecided} embed={embed} />
+        ) : (
+          <ReviewStep story={story} decided={decided} decide={setDecided} embed={embed} csv={`/unify/export?patient=${view.detailed?.key}`} />
+        ))}
       {stage.id === "ready" && <AnswerStep story={story} decided={decided} goReview={goReview} embed={embed} use={<div className="us-use"><Use view={view} embed={false} /></div>} />}
     </>
   ) : (

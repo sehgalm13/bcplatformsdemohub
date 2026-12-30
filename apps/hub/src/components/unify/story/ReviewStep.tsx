@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { useShowAll } from "@/components/ShowAll";
+import type { Answer } from "@/lib/raw-quality-model";
 import type { RawStory, StoryCode } from "@/lib/raw-story-model";
 import { dayText } from "@/lib/raw-story-model";
 import { FateTag, labelOf, n, plural } from "./parts";
 
-export type Decided = Record<string, "yes" | "no" | undefined>;
+/** Answers by decision (yes, no) and by quality check (aside, ask, keep). */
+export type Decided = Record<string, "yes" | "no" | Answer | undefined>;
 
 /** Step 6: what a person decides, and any record followed from its raw line to OMOP. */
 export function ReviewStep({ story, decided, decide, embed, csv }: { story: RawStory; decided: Decided; decide: (d: Decided) => void; embed: boolean; csv: string }) {
@@ -36,7 +38,7 @@ export function ReviewStep({ story, decided, decide, embed, csv }: { story: RawS
             </button>
           )}
           {open.length < story.decisions.length && (
-            <button type="button" className="secondary" onClick={() => decide({})} data-testid="us-reset">
+            <button type="button" className="secondary" onClick={() => decide({ ...decided, ...Object.fromEntries(story.decisions.map((d) => [d.id, undefined])) })} data-testid="us-reset">
               Start again
             </button>
           )}

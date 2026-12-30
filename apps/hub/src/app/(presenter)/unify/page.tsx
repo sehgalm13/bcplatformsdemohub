@@ -19,5 +19,5 @@ export default async function UnifyPage({ searchParams }: { searchParams: Promis
     throw e;
   }
   const stage = view.content.stages.find((s) => s.id === q.stage)?.id;
-  return <UnifyWalkthrough key={view.detailed?.key ?? view.indication.id} view={view} choices={choices} initial={stage} />;
+  return <UnifyWalkthrough key={view.detailed?.key ?? view.indication.id} view={view} choices={choices} initial={stage} initialPart={q.part === "quality" ? "quality" : undefined} />;
 }

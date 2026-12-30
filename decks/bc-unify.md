@@ -64,7 +64,7 @@ stage: ready
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '')" height="410px" />
+<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '') + ($frontmatter.part ? '&part=' + $frontmatter.part : '')" height="410px" />
 
 <!--
 **Say:** This is the end result: one synthetic patient, harmonized to OMOP, from five source systems.
@@ -95,7 +95,7 @@ stage: extract
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '')" height="410px" />
+<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '') + ($frontmatter.part ? '&part=' + $frontmatter.part : '')" height="410px" />
 
 <!--
 **Say:** Stage and histology are written only in this note. Extraction turns them into fields that point back to the words.
@@ -126,7 +126,7 @@ stage: map
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '')" height="410px" />
+<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '') + ($frontmatter.part ? '&part=' + $frontmatter.part : '')" height="410px" />
 
 <!--
 **Say:** Local codes, result texts, dates and sex codes all become one standard.
@@ -157,7 +157,7 @@ stage: validate
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '')" height="410px" />
+<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '') + ($frontmatter.part ? '&part=' + $frontmatter.part : '')" height="410px" />
 
 <!--
 **Say:** Quality checks run across every record at the site and flag what a person should look at.
@@ -187,7 +187,7 @@ stage: review
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '')" height="410px" />
+<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '') + ($frontmatter.part ? '&part=' + $frontmatter.part : '')" height="410px" />
 
 <!--
 **Say:** Every OMOP row keeps its trail: source system, raw value, each change, and the approval.
@@ -300,7 +300,7 @@ stage: ingest
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '')" height="410px" />
+<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '') + ($frontmatter.part ? '&part=' + $frontmatter.part : '')" height="410px" />
 
 <!--
 Only if asked what the raw data looks like. Each system has its own ID, date format and codes.
@@ -318,7 +318,7 @@ stage: link
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '')" height="410px" />
+<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '') + ($frontmatter.part ? '&part=' + $frontmatter.part : '')" height="410px" />
 
 <!--
 Only if asked how records from different systems are joined. Identifiers are synthetic.
@@ -356,7 +356,7 @@ patient: type-2-diabetes
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '')" height="410px" />
+<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '') + ($frontmatter.part ? '&part=' + $frontmatter.part : '')" height="410px" />
 
 <!--
 Only for a technical audience. These are the files the generator Synthea wrote for a synthetic patient. The patients were first converted with an open-source tool, not with BC Unify.
@@ -375,7 +375,7 @@ patient: type-2-diabetes
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '')" height="410px" />
+<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '') + ($frontmatter.part ? '&part=' + $frontmatter.part : '')" height="410px" />
 
 <!--
 Press play on the slide. Green keeps its code, blue gets the current one, orange found no match and waits for a person. Say again that this is an illustration on synthetic data.
@@ -394,10 +394,30 @@ patient: type-2-diabetes
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '')" height="410px" />
+<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '') + ($frontmatter.part ? '&part=' + $frontmatter.part : '')" height="410px" />
 
 <!--
 The question to ask of any conversion is what did not make it. Point at the zero first, then at what was kept aside.
+-->
+
+---
+layout: default
+class: unify
+heading: The data itself is checked too
+eyebrow: Appendix
+stage: validate
+part: quality
+patient: type-2-diabetes
+---
+
+<p class="eyebrow">{{ $frontmatter.eyebrow }}</p>
+
+# {{ $frontmatter.heading }}
+
+<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '') + ($frontmatter.part ? '&part=' + $frontmatter.part : '')" height="410px" />
+
+<!--
+No hospital's data is perfect. The checks flag values that can hardly be true, facts that disagree and lines written twice. A flag is a question for a person, not a verdict. These patients are synthetic, and the checks run in this hub, not in BC Unify.
 -->
 
 ---
@@ -413,7 +433,7 @@ patient: type-2-diabetes
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '')" height="410px" />
+<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '') + ($frontmatter.part ? '&part=' + $frontmatter.part : '')" height="410px" />
 
 <!--
 A wrong zero looks just like a real one. The first answer was right from the start; the others needed a person to decide.

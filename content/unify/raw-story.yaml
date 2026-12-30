@@ -186,3 +186,154 @@ unit_notes:
   "6768-6": The same unit, written in two ways.
   "1742-6": The same unit, written in two ways.
   "1920-8": The same unit, written in two ways.
+
+# The data quality part of steps 5 to 7: what a check flags in the raw files, what a person decides, what it changes.
+# The checks run in this hub, not in BC Unify. The patients come from a generator, so nobody typed these mistakes: never say so.
+# A flag is a question, not a verdict: say "needs a look", not "wrong". A clinician should confirm the limits.
+#
+# `kind` says what a check looks for:
+# - range: a result of a test (`match`) below `below` or above `above`
+# - sex: a record in `files` whose name fits `match`, in somebody recorded as `sex`
+# - without: a diagnosis that fits `match` in somebody without any diagnosis that fits `needs`
+# - age: a diagnosis that fits `match` before the age `under`; `explained_by`: another diagnosis that can explain it
+# - twice: a line of `files` that is there a second time, the same in every column
+# - unit: the test `code` in more than one unit in one person (decided under `decision`, above)
+# - time: dates that cannot be: before_birth, after_death or end_first; `except`: names that are normal there (a death certificate)
+# `suggest` is the answer proposed in the review step: aside, ask or keep. `aside` says what setting aside does.
+quality:
+  about: >-
+    These checks run in this hub, on synthetic patients. Nobody typed these records: a generator made them. Real records hold
+    problems of the same kinds. A flag is a question for a person, not a verdict.
+  validate:
+    headline: Real data has mistakes. They must be seen
+    explain: >-
+      The checks go through every record of every patient. They look for values that can hardly be true, facts that disagree, and the
+      same thing written twice. Nothing is deleted and nothing is changed.
+    say: No hospital's data is perfect. What matters is that somebody sees it before the study does. Every flag leads back to the raw line behind it.
+    show: Open the first issue and read one raw line aloud. Then open osteoporosis in children, which looks wrong but can be true.
+  review:
+    headline: Flagged is not the same as wrong
+    explain: >-
+      For each issue a person decides. Set the records aside, keep them, or ask the hospital. The raw data stays as it is either way.
+    say: A check can only ask. Children hardly ever have osteoporosis, but these children have cerebral palsy, and then it can happen. A person has to decide that.
+    show: Set the low HbA1c values aside. Keep the osteoporosis. Then go to the last step and read the average HbA1c before and after.
+  checks:
+    - id: hba1c-low
+      kind: range
+      match: '^Hemoglobin A1c'
+      below: 3.5
+      title: HbA1c far too low
+      why: Healthy people are at about 4 to 5.6%. Values under 3.5% are very rare. A wrong entry, a wrong unit or a blood disease can be behind them.
+      suggest: aside
+      aside: These values are left out of every average. They stay in the raw data.
+    - id: creatinine-high
+      kind: range
+      match: '^Creatinine \[Mass'
+      above: 20
+      title: Creatinine far too high
+      why: Even when the kidneys have failed, values above 20 mg/dL are very rare. A lost decimal point would look the same.
+      suggest: ask
+      aside: These values are left out of the analysis. They stay in the raw data.
+    - id: ldl-negative
+      kind: range
+      match: '^Cholesterol in LDL'
+      below: 0
+      title: LDL cholesterol below zero
+      why: An amount in the blood cannot be below zero. LDL is often calculated from other values, and the formula can go wrong.
+      suggest: aside
+      aside: The value is left out of the analysis. It stays in the raw data.
+    - id: pregnancy-men
+      kind: sex
+      sex: M
+      files: [encounters, conditions, observations, procedures]
+      match: 'pregnan|antenatal|obstetric|fetal|childbirth'
+      title: Pregnancy records in men
+      why: The recorded sex can be wrong, or the record belongs to somebody else. Only the hospital can say which.
+      suggest: ask
+      aside: These records are left out of the analysis. They stay in the raw data.
+    - id: prostate-women
+      kind: sex
+      sex: F
+      files: [encounters, conditions, observations, procedures]
+      match: 'prostat'
+      title: Prostate records in women
+      why: The recorded sex can be wrong, or the record belongs to somebody else.
+      suggest: ask
+      aside: These records are left out of the analysis. They stay in the raw data.
+    - id: diabetes-missing
+      kind: without
+      match: 'due to (type 2 )?diabetes'
+      needs: '^(diabetes mellitus|type 2 diabetes)'
+      title: A complication of diabetes, but no diabetes
+      why: Kidney damage from diabetes is recorded, diabetes itself is not. Whoever counts people with diabetes misses them.
+      suggest: ask
+      aside: The complication is left out of the analysis. It stays in the raw data.
+    - id: breast-cancer-child
+      kind: age
+      match: '^(malignant neoplasm of breast|breast cancer)'
+      under: 18
+      title: Breast cancer diagnosed in a child
+      why: Almost unheard of. A wrong date, a wrong person or a family history entered as a diagnosis would look the same.
+      suggest: aside
+      aside: These diagnoses are left out of the study population until somebody has looked at them.
+    - id: osteoporosis-child
+      kind: age
+      match: '^osteoporosis'
+      under: 18
+      explained_by: '^cerebral palsy'
+      explained_name: cerebral palsy
+      title: Osteoporosis diagnosed in a child
+      why: A disease of older people. It can be true in children who hardly walk.
+      suggest: keep
+      aside: These diagnoses are left out of the study population until somebody has looked at them.
+    - id: twice
+      kind: twice
+      files: [medications, observations]
+      title: The same line twice
+      why: Date, time, code and value are all the same. Counted twice, it weighs twice.
+      suggest: aside
+      aside: Each is counted once. Both lines stay in the raw data.
+    - id: kidney-units
+      kind: unit
+      code: 33914-3
+      decision: kidney-unit
+      title: One kidney test in two units (eGFR)
+      why: The same test is written in mL/min and in mL/min per 1.73 m², in one and the same person.
+    - id: before-birth
+      kind: time
+      when: before_birth
+      title: Records from before the year of birth
+      why: A date in the wrong century or the wrong person would look like this.
+      suggest: ask
+      aside: These records are left out of the analysis. They stay in the raw data.
+    - id: after-death
+      kind: time
+      when: after_death
+      except: 'death certif|certificate of death'
+      title: Records from after the death
+      why: Either the date of death or the record is wrong.
+      suggest: ask
+      aside: These records are left out of the analysis. They stay in the raw data.
+    - id: end-first
+      kind: time
+      when: end_first
+      title: An end before its beginning
+      why: The two dates may have been swapped.
+      suggest: ask
+      aside: These records are left out of the analysis. They stay in the raw data.
+  # The last step. mean: the average of everybody's newest value; youngest: the lowest age at a first diagnosis.
+  questions:
+    - id: hba1c-mean
+      kind: mean
+      check: hba1c-low
+      question: What is the average HbA1c, from each person's newest value?
+      unit: '%'
+      decimals: 1
+      why: The values that are far too low pulled the average down.
+    - id: breast-youngest
+      kind: youngest
+      check: breast-cancer-child
+      question: How old was the youngest person when breast cancer was found?
+      unit: years
+      decimals: 0
+      why: One flagged diagnosis is enough to turn this answer around.

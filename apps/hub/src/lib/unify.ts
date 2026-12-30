@@ -1,13 +1,14 @@
 import "server-only";
-import { loadRawStory, loadUnify, type UnifyFile } from "@demo-hub/content";
+import { loadUnify, type UnifyFile } from "@demo-hub/content";
 import { getContent } from "./content";
 import { siteInventory } from "./evidence";
 import { SimulatorError, querySynthetic, quote } from "./simulator";
 import { detailedChecks, detailedUnify } from "./detailed-demos-model";
-import { samePicker, type DetailedChoices, type DetailedPatient } from "./detailed-patients";
-import { diseaseOf, inSentence, whoIs } from "./detailed-patients-model";
+import { detailedGroups, samePicker, type DetailedChoices, type DetailedPatient } from "./detailed-patients";
+import { diseaseOf, inSentence, patientKey, whoIs } from "./detailed-patients-model";
 import { euSite } from "./eu-site";
-import { rawAccount, rawStory } from "./raw-patients";
+import { rawAccount, rawQuality, rawStory, rawStoryText } from "./raw-patients";
+import { qualityView } from "./raw-quality-model";
 import type { RawStory } from "./raw-story-model";
 import { readOnce } from "./shared";
 import { buildUnifyModel, type DateFormat, type OmopEvent, type UnifyModel } from "./unify-model";
@@ -82,9 +83,17 @@ export async function unifyFor(indicationId: string | null): Promise<UnifyView> 
 /** The walkthrough on the raw files of this patient, when an admin uploaded them. */
 async function storyFor(d: DetailedPatient): Promise<RawStory | undefined> {
   const account = await rawAccount();
-  return (account && (await rawStory(account, d.patient.no, rawStoryText(), whoIs(d.entry)))) ?? undefined;
+  const words = rawStoryText();
+  const story = account && (await rawStory(account, d.patient.no, words, whoIs(d.entry)));
+  if (!story) return undefined;
+  // Every patient by the address that opens them: under this disease when they have it, else under the first they have.
+  const { index, groups } = await detailedGroups();
+  const keys = new Map<number, string>();
+  for (const g of [d.group, ...groups]) g.patients.forEach((p, i) => void (keys.has(p.no) || keys.set(p.no, patientKey(g.disease.id, i + 1))));
+  const people = new Map(index?.patients.map((p) => [p.no, whoIs(p)]));
+  return { ...story, flags: undefined, quality: qualityView(await rawQuality(account), account, words, story.flags ?? {}, d.patient.no, (no) => ({ key: keys.get(no) ?? null, who: people.get(no) ?? "" })) };
 }
-export const rawStoryText = () => readOnce("raw-story", () => loadRawStory());
+export { rawStoryText };
 /** The patient the page opens on when the address names nobody: only with raw files to show. */
 export const opensOn = async (): Promise<string | null> => ((await rawAccount()) ? rawStoryText().opens_on : null);
 

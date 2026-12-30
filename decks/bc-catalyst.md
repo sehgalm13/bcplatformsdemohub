@@ -184,7 +184,7 @@ stage: review
 
 # {{ $frontmatter.heading }}
 
-<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '')" height="410px" />
+<HubChart chart="unify" :query="'stage=' + ($frontmatter.stage ?? 'ready') + ($frontmatter.patient ? '&patient=' + $frontmatter.patient : '') + ($frontmatter.part ? '&part=' + $frontmatter.part : '')" height="410px" />
 
 <!--
 **Say:** The counts you just saw come from data that was harmonized first, with a trail for every value.

@@ -176,7 +176,7 @@ export default async function EmbedPage({
       return (
         <div className="embed" data-testid="embed-unify">
           <KeyForwarder />
-          <UnifyWalkthrough view={view} initial={stage} embed />
+          <UnifyWalkthrough view={view} initial={stage} initialPart={q.get("part") === "quality" ? "quality" : undefined} embed />
         </div>
       );
     } catch (e) {

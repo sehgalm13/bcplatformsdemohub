@@ -100,6 +100,36 @@ test("a decision changes the answers, a record can be followed, and the scripted
   await expect(page.locator("table.us-answers")).toContainText("flu vaccination");
 });
 
+test("the data itself is checked: an issue with its raw line, a person's answer, and what it changes", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/unify?patient=type-2-diabetes&stage=validate");
+  await page.getByTestId("us-part").getByRole("button", { name: /Data quality: 1 issues?/ }).click();
+  await expect(page.getByTestId("us-quality-about")).toContainText("These checks run in this hub");
+  await expect(page.getByTestId("us-clean")).toContainText("hbA1c far too low", { ignoreCase: true });
+  const issue = page.getByTestId("us-issue-breast-cancer-child");
+  await expect(issue).toContainText("1 diagnosis of 1 person");
+  await issue.locator("summary").click();
+  await expect(issue).toContainText("at the age of 7");
+  await expect(issue.locator(".us-line")).toContainText("conditions.csv 2017-01-01");
+  await issue.getByRole("link").first().click();
+  await expect(page.getByTestId("unify-indication")).toHaveValue("patient:breast-cancer");
+  await expect(page.getByTestId("us-issue-breast-cancer-child")).toContainText("This patient too");
+  await page.getByTestId("unify-next").click();
+  await page.getByTestId("us-keep-breast-cancer-child").click();
+  await page.getByTestId("unify-next").click();
+  await expect(page.getByTestId("us-q-breast-youngest")).toContainText("kept as it is");
+  await page.locator(".uf-pipe").getByRole("button", { name: /Review and trace/ }).click();
+  await page.getByTestId("us-quality-breast-cancer-child").getByRole("button", { name: "Undo" }).click();
+  await page.getByTestId("us-suggested").click();
+  await expect(page.getByTestId("us-quality-breast-cancer-child")).toContainText("Set aside.");
+  await page.getByTestId("unify-next").click();
+  await expect(page.getByTestId("us-q-breast-youngest").getByRole("cell").last()).toContainText("0 people");
+  const csv = await page.request.get("/unify/export?patient=breast-cancer");
+  expect(await csv.text()).toContain("Breast cancer diagnosed in a child");
+  await page.goto("/embed/unify?patient=type-2-diabetes&stage=validate&part=quality");
+  await expect(page.getByTestId("us-quality")).toContainText("Breast cancer diagnosed in a child");
+});
+
 test("with new OMOP patients the raw files are asked for again and not shown", async ({ page }) => {
   await signIn(page, "admin");
   await adminUpload(page, "detailed-patients", omop);

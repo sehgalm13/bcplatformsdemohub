@@ -5,11 +5,12 @@ import { createGunzip } from "node:zlib";
 import { db } from "./db";
 import { detailedIndex, eachPatient, onePatient } from "./detailed-patients";
 import { personalText } from "./detailed-patients-model";
-import type { RawStoryFile } from "@demo-hub/content";
+import { loadRawStory, type RawStoryFile } from "@demo-hub/content";
 import { RAW_FILES, RawFilesError } from "./raw-pack";
+import { mineOf, QualityBook, qualityKey, type QualityReport } from "./raw-quality-model";
 import { buildStory, type RawStory } from "./raw-story-model";
 import { AccountBook, marksOf, pairWith, readRawHead, readRawPatient, traceRaw, type RawAccount, type TracedPatient } from "./raw-trace-model";
-import { breather, shared } from "./shared";
+import { breather, readOnce, shared } from "./shared";
 import { readJsonGz, writeJsonGz } from "./snapshot-io";
 
 /**
@@ -19,9 +20,12 @@ import { readJsonGz, writeJsonGz } from "./snapshot-io";
  */
 export const RAW_INDEX = "synthea-raw-index";
 const PREFIX = "synthea-raw:";
+/** What the quality checks found over everybody: {key, report}. The key names the raw files and the checks it was counted with. */
+const QUALITY = "synthea-raw-quality";
 const KEPT = 8;
 type Stored = RawAccount & { rawBatch: string };
-const state = () => shared("raw-patients", () => ({ at: 0, account: null as Stored | null, stories: new Map<string, Promise<RawStory | null>>() }));
+const state = () => shared("raw-patients", () => ({ at: 0, account: null as Stored | null, stories: new Map<string, Promise<RawStory | null>>(), quality: null as { key: string; report: QualityReport } | null, counting: "", failed: 0 }));
+export const rawStoryText = () => readOnce("raw-story", () => loadRawStory());
 
 export async function importRawFiles(data: Buffer): Promise<{ patients: number; records: number; unexplained: number }> {
   const index = await detailedIndex();
@@ -34,6 +38,7 @@ export async function importRawFiles(data: Buffer): Promise<{ patients: number; 
   const paired = new Set<number>();
   const checked = new Set<string>();
   let book: AccountBook | null = null;
+  const quality = new QualityBook(rawStoryText());
   let announced = 0;
   let no = 0;
   let strangers = 0;
@@ -69,6 +74,7 @@ export async function importRawFiles(data: Buffer): Promise<{ patients: number; 
       paired.add(who);
       const p = await onePatient(index, who);
       const traced = traceRaw(raw, p);
+      quality.add(traced);
       book.add(traced, index.patients.find((e) => e.no === who)!.checks.rows);
       await db.registrySnapshot.create({ data: { source: `${PREFIX}${rawBatch}:${who}`, fetchedAt: at, records: 1, data: await writeJsonGz(traced) } });
       await rest();
@@ -80,6 +86,7 @@ export async function importRawFiles(data: Buffer): Promise<{ patients: number; 
     const packed = await writeJsonGz(account);
     await db.registrySnapshot.upsert({ where: { source: RAW_INDEX }, create: { source: RAW_INDEX, fetchedAt: at, records: paired.size, data: packed }, update: { fetchedAt: at, records: paired.size, data: packed } });
     await db.registrySnapshot.deleteMany({ where: { source: { startsWith: PREFIX }, NOT: { source: { startsWith: `${PREFIX}${rawBatch}:` } } } });
+    await keepQuality(account, quality.report());
     Object.assign(state(), { at: at.getTime(), account });
     state().stories.clear();
     return { patients: paired.size, records: account.files.reduce((n, f) => n + f.rows, 0), unexplained: account.unexplained };
@@ -124,10 +131,62 @@ export async function rawStory(a: Stored, no: number, words: RawStoryFile, label
   const { stories } = state();
   const key = `${a.rawBatch}:${no}`;
   const had = stories.get(key);
-  const work = had ?? rawPatient(a, no).then((t) => (t ? buildStory(t, a, words, label) : null));
+  const work = had ?? rawPatient(a, no).then((t) => (t ? { ...buildStory(t, a, words, label), flags: mineOf(t, words) } : null));
   stories.delete(key);
   stories.set(key, work);
   while (stories.size > KEPT) stories.delete(stories.keys().next().value!);
   if (!had) work.catch(() => stories.delete(key));
   return work;
+}
+
+// ---------- the quality checks over everybody ----------
+
+const keyOf = (a: Stored) => `${a.rawBatch} ${qualityKey(rawStoryText())}`;
+async function keepQuality(a: Stored, report: QualityReport) {
+  const value = { key: keyOf(a), report };
+  const data = await writeJsonGz(value);
+  const row = { fetchedAt: new Date(), records: report.records, data };
+  await db.registrySnapshot.upsert({ where: { source: QUALITY }, create: { source: QUALITY, ...row }, update: row });
+  state().quality = value;
+}
+
+/**
+ * What the checks found over everybody, or null while they are counted: after an upload the numbers are there at once; with
+ * raw files from before, or after a check was changed, one patient after the other is read again in the background.
+ */
+export async function rawQuality(a: Stored): Promise<QualityReport | null> {
+  const s = state();
+  const key = keyOf(a);
+  if (s.quality?.key === key) return s.quality.report;
+  const row = await db.registrySnapshot.findUnique({ where: { source: QUALITY } });
+  const kept = row && (await readJsonGz<{ key: string; report: QualityReport }>(row.data));
+  if (kept?.key === key) {
+    s.quality = kept;
+    return kept.report;
+  }
+  if (s.counting !== key && Date.now() - s.failed > 60_000) {
+    s.counting = key;
+    void countQuality(a)
+      .catch((e) => {
+        s.failed = Date.now();
+        console.error("[raw quality]", e);
+      })
+      .finally(() => {
+        if (s.counting === key) s.counting = "";
+      });
+  }
+  return null;
+}
+async function countQuality(a: Stored) {
+  const book = new QualityBook(rawStoryText());
+  const rows = await db.registrySnapshot.findMany({ where: { source: { startsWith: `${PREFIX}${a.rawBatch}:` } }, select: { source: true } });
+  for (const { source } of rows) {
+    const t = await rawPatient(a, Number(source.slice(source.lastIndexOf(":") + 1)));
+    // Another upload took these files away meanwhile.
+    if (!t) return;
+    book.add(t);
+    // The free server has a tenth of a processor: whoever opens a page meanwhile goes first.
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  if (rows.length === a.patients) await keepQuality(a, book.report());
 }

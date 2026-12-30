@@ -4,6 +4,7 @@
  * from content/unify/raw-story.yaml.
  */
 import type { RawStoryFile } from "@demo-hub/content";
+import type { Mine, QualityView } from "./raw-quality-model";
 import { capital, medicineName, plain, testName, unitOf, type DpKind } from "./detailed-patients-model";
 import { cell, RAW_COLUMNS, RAW_FILES, rawWhen, visitOf, type RawFile, type RawRow } from "./raw-pack";
 import { rawCode, rawDay, rawName, type CodeAccount, type Fate, type RawAccount, type TracedPatient } from "./raw-trace-model";
@@ -156,6 +157,9 @@ export interface RawStory {
   findings: { id: string; title: string; text: string; parts?: [string, number][] }[];
   decisions: StoryDecision[];
   questions: StoryQuestion[];
+  /** This patient's flags of the quality checks, and those of everybody (added by the server). */
+  flags?: Mine;
+  quality?: QualityView;
 }
 
 const LINES = 30;
@@ -166,7 +170,7 @@ export const dayText = (iso: string) => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? new Da
 // ---------- step 1: the files ----------
 
 const CATEGORY = ["laboratory", "vital-signs", "exam", "imaging", "procedure", "social-history", "therapy", "survey", ""];
-const lineOf = (f: RawFile, r: RawRow) => RAW_COLUMNS[f].map((c) => (c === "VISIT" ? "…" : cell(f, r, c)));
+export const lineOf = (f: RawFile, r: RawRow) => RAW_COLUMNS[f].map((c) => (c === "VISIT" ? "…" : cell(f, r, c)));
 
 function notices(f: RawFile, rows: RawRow[], a: RawAccount): string[] {
   const out: string[] = [];
@@ -294,7 +298,7 @@ export const visitKind = (cls: string) => CLASS[cls.toLowerCase()] ?? capital(cl
 const VISITS = 10;
 const PER_FILE = 7;
 
-function valueText(f: RawFile, r: RawRow): string {
+export function valueText(f: RawFile, r: RawRow): string {
   if (f === "observations") {
     const v = cell(f, r, "VALUE");
     const u = cell(f, r, "UNITS");
@@ -397,7 +401,8 @@ function findings(a: RawAccount, c: RawStoryFile): RawStory["findings"] {
     out.push({ id: "deaths", title: "Dates of death", text: `${fmt(wrong.length)} of ${fmt(a.deaths.length)} are ${lo === hi ? fmt(lo) : `${fmt(lo)} to ${fmt(hi)}`} ${hi === 1 ? "day" : "days"} later in OMOP than in the patients file. OMOP has the day of the certificate.` });
   }
   if (a.days.nextDay) out.push({ id: "days", title: "Two dates for one visit", text: `${fmt(a.days.nextDay)} of ${fmt(a.days.checked)} diagnoses carry the day after their visit began. Most likely because visits are written in world time and diagnoses with a local date.` });
-  for (const u of a.units.slice(0, 2)) out.push({ id: `unit-${u.code}`, title: `Two units: ${readable("observations", u.name)}`, text: c.unit_notes[u.code] ?? "The files hold this test in more than one unit.", parts: u.units.map(([x, n]) => [x, n]) });
+  const checked = new Set(c.quality.checks.map((q) => q.code));
+  for (const u of a.units.filter((x) => !checked.has(x.code)).slice(0, 2)) out.push({ id: `unit-${u.code}`, title: `Two units: ${readable("observations", u.name)}`, text: c.unit_notes[u.code] ?? "The files hold this test in more than one unit.", parts: u.units.map(([x, n]) => [x, n]) });
   return out;
 }
 
@@ -513,10 +518,10 @@ const quote = (v: string | number) => {
   const safe = /^[=+\-@\t]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s) ? `'${s}` : s;
   return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
-export function storyCsv(t: TracedPatient, c: RawStoryFile, label: string): string {
+export function storyCsv(t: TracedPatient, c: RawStoryFile, label: string, flagged: (f: RawFile, i: number) => string = () => ""): string {
   const out: (string | number)[][] = [
     ["Synthetic patient (made with Synthea). First converted to OMOP with ETL-Synthea, not with BC Unify.", label],
-    ["File", "Date as written", "Raw code", "Raw name", "Value", "Unit", "Given or done for", "Visit", "Result", "OMOP table", "Concept", "Vocabulary", "Standard code", "Standard name"],
+    ["File", "Date as written", "Raw code", "Raw name", "Value", "Unit", "Given or done for", "Visit", "Result", "OMOP table", "Concept", "Vocabulary", "Standard code", "Standard name", "Flagged by a check"],
   ];
   for (const f of RAW_FILES)
     t.rows[f].forEach((r, i) => {
@@ -524,7 +529,7 @@ export function storyCsv(t: TracedPatient, c: RawStoryFile, label: string): stri
       const to = tr.concept ? t.concepts[tr.concept] : null;
       const v = visitOf(f, r);
       const e = f === "encounters" ? r : v === null ? null : t.rows.encounters[v];
-      out.push([c.files[f], rawWhen(f, r), rawCode(f, r), rawName(f, r), f === "observations" ? cell(f, r, "VALUE") : valueText(f, r), f === "observations" ? cell(f, r, "UNITS") : "", RAW_COLUMNS[f].includes("REASONDESCRIPTION") ? cell(f, r, "REASONDESCRIPTION") : "", e ? `${visitKind(cell("encounters", e, "ENCOUNTERCLASS"))} ${rawDay("encounters", e)}` : "", tr.shared ? "Loaded as one with another visit" : FATE_TEXT[tr.fate], tr.kind ? OMOP_TABLE[tr.kind] : "", tr.concept ?? "", to ? vocab(to.vocabulary) : "", to?.code ?? "", to?.name ?? ""]);
+      out.push([c.files[f], rawWhen(f, r), rawCode(f, r), rawName(f, r), f === "observations" ? cell(f, r, "VALUE") : valueText(f, r), f === "observations" ? cell(f, r, "UNITS") : "", RAW_COLUMNS[f].includes("REASONDESCRIPTION") ? cell(f, r, "REASONDESCRIPTION") : "", e ? `${visitKind(cell("encounters", e, "ENCOUNTERCLASS"))} ${rawDay("encounters", e)}` : "", tr.shared ? "Loaded as one with another visit" : FATE_TEXT[tr.fate], tr.kind ? OMOP_TABLE[tr.kind] : "", tr.concept ?? "", to ? vocab(to.vocabulary) : "", to?.code ?? "", to?.name ?? "", flagged(f, i)]);
     });
   return `\uFEFF${out.map((l) => l.map(quote).join(",")).join("\r\n")}\r\n`;
 }

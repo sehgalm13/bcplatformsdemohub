@@ -44,3 +44,11 @@ export function Choice<T extends string>({ value, options, onPick, label, testId
     </span>
   );
 }
+
+export type Part = "records" | "quality";
+/** Steps 5 and 6 have two parts: the conversion, and the quality of the data itself. */
+export const PartChoice = ({ part, pick, names, label }: { part: Part; pick: (p: Part) => void; names: [string, string]; label: string }) => (
+  <p className="us-top">
+    <Choice value={part} onPick={pick} label={label} testId="us-part" options={[{ id: "records", name: names[0] }, { id: "quality", name: names[1] }]} />
+  </p>
+);

@@ -328,6 +328,32 @@ export type UnifyFile = z.infer<typeof UnifyFileSchema>;
 
 const RawFileName = z.enum(["encounters", "conditions", "medications", "observations", "procedures", "immunizations", "allergies", "careplans", "devices", "supplies", "imaging_studies"]);
 const Pattern = z.string().refine((s) => { try { new RegExp(s, "i"); return true; } catch { return false; } }, "a valid pattern");
+const QualityWords = z.object({ headline: z.string().min(3), explain: z.string().min(10), say: z.string().min(10), show: z.string().min(10) }).strict();
+/** A data quality check on the raw files (step 5 of the walkthrough), and what a person can answer. */
+const QualityCheckSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9-]+$/),
+    kind: z.enum(["range", "sex", "without", "age", "twice", "unit", "time"]),
+    match: Pattern.optional(),
+    below: z.number().optional(),
+    above: z.number().optional(),
+    sex: z.enum(["F", "M"]).optional(),
+    files: z.array(RawFileName).min(1).optional(),
+    needs: Pattern.optional(),
+    under: z.number().int().positive().optional(),
+    explained_by: Pattern.optional(),
+    explained_name: z.string().optional(),
+    code: z.string().optional(),
+    decision: z.string().optional(),
+    when: z.enum(["before_birth", "after_death", "end_first"]).optional(),
+    except: Pattern.optional(),
+    title: z.string().min(3),
+    why: z.string().min(10),
+    suggest: z.enum(["aside", "ask", "keep"]).optional().describe("The answer proposed in the review step"),
+    aside: z.string().min(10).optional().describe("What setting the records aside does"),
+  })
+  .strict();
+export type QualityCheck = z.infer<typeof QualityCheckSchema>;
 /** The BC Unify walkthrough on the raw files of the uploaded patients: our own words; every number is counted from the files. */
 export const RawStoryFileSchema = z
   .object({
@@ -338,6 +364,15 @@ export const RawStoryFileSchema = z
     decisions: z.array(z.object({ id: z.string().regex(/^[a-z-]+$/), kind: z.enum(["detail", "aside", "death", "unit"]), file: RawFileName.optional(), match: Pattern.optional(), code: z.string().optional(), title: z.string().min(3), why: z.string().min(10), approve: z.string().min(10) }).strict()).min(1),
     questions: z.array(z.object({ id: z.string().regex(/^[a-z-]+$/), kind: z.enum(["found", "death", "unit"]), question: z.string().regex(/\?$/), file: RawFileName.optional(), match: Pattern.optional(), code: z.string().optional(), decision: z.string().optional(), why: z.string().min(5) }).strict()).min(1),
     unit_notes: z.record(z.string(), z.string().min(5)),
+    quality: z
+      .object({
+        about: z.string().min(10),
+        validate: QualityWords,
+        review: QualityWords,
+        checks: z.array(QualityCheckSchema).min(1),
+        questions: z.array(z.object({ id: z.string().regex(/^[a-z0-9-]+$/), kind: z.enum(["mean", "youngest"]), check: z.string(), question: z.string().regex(/\?$/), unit: z.string(), decimals: z.number().int().min(0).max(2), why: z.string().min(5) }).strict()),
+      })
+      .strict(),
   })
   .strict()
   .superRefine((f, ctx) => {
@@ -354,6 +389,24 @@ export const RawStoryFileSchema = z
       if (q.kind === "found" && (!q.file || !q.match)) say(`question ${q.id} needs a file and words to look for`);
       if (q.kind === "unit" && !q.code) say(`question ${q.id} names no test`);
     }
+    const checks = new Map(f.quality.checks.map((q) => [q.id, q]));
+    if (checks.size !== f.quality.checks.length) say("two quality checks have one id");
+    for (const q of f.quality.checks) {
+      if (ids.has(q.id)) say(`quality check ${q.id} has the id of a decision`);
+      const needs: Record<QualityCheck["kind"], boolean> = {
+        range: !!q.match && (q.below !== undefined || q.above !== undefined),
+        sex: !!q.match && !!q.sex && !!q.files,
+        without: !!q.match && !!q.needs,
+        age: !!q.match && !!q.under,
+        twice: !!q.files,
+        unit: !!q.code && !!q.decision && ids.has(q.decision),
+        time: !!q.when,
+      };
+      if (!needs[q.kind]) say(`quality check ${q.id} lacks what a check of the kind ${q.kind} needs`);
+      if (q.kind !== "unit" && (!q.suggest || !q.aside)) say(`quality check ${q.id} needs suggest and aside`);
+      if (q.explained_by && !q.explained_name) say(`quality check ${q.id} needs explained_name`);
+    }
+    for (const q of f.quality.questions) if (checks.get(q.check)?.kind !== (q.kind === "mean" ? "range" : "age")) say(`quality question ${q.id} needs a check of the kind ${q.kind === "mean" ? "range" : "age"}`);
   });
 export type RawStoryFile = z.infer<typeof RawStoryFileSchema>;
 

@@ -287,6 +287,18 @@ agenda:
       patient: type-2-diabetes
     talk_track: The question to ask of any conversion is what did not make it. Point at the zero first, then at what was kept aside.
 
+  - id: raw-quality
+    title: The data itself is checked too (appendix)
+    heading: The data itself is checked too
+    kind: appendix
+    minutes: 0
+    module: modules/unify/unify-stage.md
+    slide:
+      stage: validate
+      part: quality
+      patient: type-2-diabetes
+    talk_track: No hospital's data is perfect. The checks flag values that can hardly be true, facts that disagree and lines written twice. A flag is a question for a person, not a verdict. These patients are synthetic, and the checks run in this hub, not in BC Unify.
+
   - id: raw-answers
     title: The same questions, before and after review (appendix)
     heading: The same questions, before and after review
