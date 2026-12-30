@@ -379,6 +379,7 @@ export const DetailedDiseaseSchema = z
     rare: z.boolean().default(false),
     rest: z.boolean().default(false).describe("The patients without any of the other diseases"),
     from_age: z.number().int().positive().optional().describe("A first diagnosis before this age is not plausible: flagged, never shown first"),
+    first_sex: z.enum(["F", "M"]).optional().describe("A disease mostly of one sex: its patients come first"),
     comes_with: z.string().optional().describe("The id of the disease this one follows from: patients who also have that diagnosis come first"),
   })
   .strict();

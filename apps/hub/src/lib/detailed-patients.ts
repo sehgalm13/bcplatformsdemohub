@@ -1,7 +1,7 @@
 import "server-only";
 import { loadDetailedDiseases, type DetailedDiseasesFile } from "@demo-hub/content";
 import { db } from "./db";
-import { diseaseGroups, patientKey, pickPatient, readDetailedExport, whoIs, type DiseaseGroup, type DpEntry, type DpIndex, type DpPatient } from "./detailed-patients-model";
+import { diseaseGroups, plain, unlistedDiagnoses, patientKey, pickPatient, readDetailedExport, whoIs, type DiseaseGroup, type DpEntry, type DpIndex, type DpPatient } from "./detailed-patients-model";
 import { csvRows } from "./ema-studies-model";
 import { breather, readOnce, shared } from "./shared";
 import { readJsonGz, writeJsonGz } from "./snapshot-io";
@@ -19,7 +19,7 @@ const state = () => shared("detailed-patients", () => ({ at: 0, index: null as D
 
 export const detailedDiseases = (): DetailedDiseasesFile => readOnce("detailed-diseases", () => loadDetailedDiseases());
 
-export async function importDetailedPatients(name: string, text: string): Promise<{ patients: number; diseases: number; records: number }> {
+export async function importDetailedPatients(name: string, text: string): Promise<{ patients: number; diseases: number; records: number; unlisted: string[] }> {
   const { index, patients } = await readDetailedExport(csvRows(text), name, breather());
   const batch = Date.now().toString(36);
   const at = new Date();
@@ -34,7 +34,8 @@ export async function importDetailedPatients(name: string, text: string): Promis
   await db.registrySnapshot.deleteMany({ where: { source: { startsWith: PREFIX }, NOT: { source: { startsWith: `${PREFIX}${batch}:` } } } });
   Object.assign(state(), { at: at.getTime(), index: { ...index, batch } });
   state().patients.clear();
-  return { patients: patients.length, diseases: diseaseGroups(detailedDiseases(), index).filter((g) => g.patients.length).length, records: index.patients.reduce((n, p) => n + p.checks.rows, 0) };
+  const unlisted = unlistedDiagnoses(detailedDiseases(), index).map((u) => plain(patients.find((p) => p.concepts[u.concept])?.concepts[u.concept].name ?? u.concept));
+  return { unlisted, patients: patients.length, diseases: diseaseGroups(detailedDiseases(), index).filter((g) => g.patients.length).length, records: index.patients.reduce((n, p) => n + p.checks.rows, 0) };
 }
 
 /** The index of the last upload, or null. Asked again when another upload has taken its place. */

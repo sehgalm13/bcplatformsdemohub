@@ -12,6 +12,7 @@
 # - `from_age`: a first diagnosis before this age is not plausible (Synthea has such cases); flagged, never shown first.
 # - `comes_with`: the disease this one follows from. Synthea gives some patients diabetic kidney disease without a diagnosis of
 #   diabetes; patients who have both come first.
+# - `first_sex`: a disease mostly of one sex: patients of that sex come first.
 # - `rare: true`: a rare disease (Orphanet), for the patient summary's section on rare diseases.
 # - A disease without patients shows 0. A diagnosis that is in no entry still shows in the patient's history.
 
@@ -25,11 +26,11 @@ diseases:
   - { id: heart-failure, name: Heart failure, area: Heart and circulation, icd10: I50, icd10_text: Heart failure, concepts: [4229440], typical: { test: Ejection fraction, to: 55 } }
   - { id: atrial-fibrillation, name: Atrial fibrillation, area: Heart and circulation, icd10: I48, icd10_text: Atrial fibrillation and flutter, concepts: [313217] }
   - { id: aortic-valve-disease, name: Aortic valve disease, area: Heart and circulation, icd10: I35, icd10_text: Nonrheumatic aortic valve disorders, concepts: [4189343, 315564] }
-  - { id: mitral-valve-disease, name: Mitral valve disease, area: Heart and circulation, icd10: I34, icd10_text: Nonrheumatic mitral valve disorders, concepts: [443962] }
+  - { id: mitral-valve-disease, name: Mitral valve disease, area: Heart and circulation, icd10: I34, icd10_text: Nonrheumatic mitral valve disorders, concepts: [443962, 315273] }
   - { id: pulmonary-valve-disease, name: Pulmonary valve disease, area: Heart and circulation, icd10: I37, icd10_text: Pulmonary valve disorders, concepts: [4209011, 4237202] }
   - { id: tricuspid-valve-disease, name: Tricuspid valve disease, area: Heart and circulation, icd10: I36, icd10_text: Nonrheumatic tricuspid valve disorders, concepts: [4176099, 4006971] }
   - { id: deep-vein-thrombosis, name: Deep vein thrombosis, area: Heart and circulation, icd10: I80, icd10_text: Phlebitis and thrombophlebitis, concepts: [44782746] }
-  - { id: stroke, name: Stroke, area: Heart and circulation, icd10: I64, icd10_text: "Stroke, not specified as haemorrhage or infarction", icd10_match: [I63, I64, I61] }
+  - { id: stroke, name: Stroke, area: Heart and circulation, icd10: I64, icd10_text: "Stroke, not specified as haemorrhage or infarction", concepts: [381316], icd10_match: [I63, I64, I61] }
   - { id: cardiac-arrest, name: Cardiac arrest, area: Heart and circulation, icd10: I46, icd10_text: Cardiac arrest, icd10_match: [I46] }
 
   # Metabolism, kidney and hormones
@@ -46,10 +47,10 @@ diseases:
   - { id: gout, name: Gout, area: "Metabolism, kidney and hormones", icd10: M10, icd10_text: Gout, concepts: [440674], from_age: 18 }
 
   # Cancer
-  - { id: non-small-cell-lung-cancer, name: Non-small cell lung cancer, area: Cancer, icd10: C34, icd10_text: Malignant neoplasm of bronchus and lung, concepts: [4115276], from_age: 18 }
+  - { id: non-small-cell-lung-cancer, name: Non-small cell lung cancer, area: Cancer, icd10: C34, icd10_text: Malignant neoplasm of bronchus and lung, concepts: [4115276], from_age: 18, typical: { test: eGFR, from: 60 } }
   - { id: small-cell-lung-cancer, name: Small cell lung cancer, area: Cancer, icd10: C34, icd10_text: Malignant neoplasm of bronchus and lung, icd10_match: [C34], from_age: 18 }
-  - { id: breast-cancer, name: Breast cancer, area: Cancer, icd10: C50, icd10_text: Malignant neoplasm of breast, concepts: [4112853], from_age: 18 }
-  - { id: colon-cancer, name: Colon cancer, area: Cancer, icd10: C18, icd10_text: Malignant neoplasm of colon, concepts: [197500, 79740], from_age: 18 }
+  - { id: breast-cancer, name: Breast cancer, area: Cancer, icd10: C50, icd10_text: Malignant neoplasm of breast, concepts: [4112853], from_age: 18, first_sex: F }
+  - { id: colon-cancer, name: Colon cancer, area: Cancer, icd10: C18, icd10_text: Malignant neoplasm of colon, concepts: [197500, 79740, 4180790], from_age: 18 }
   - { id: prostate-cancer, name: Prostate cancer, area: Cancer, icd10: C61, icd10_text: Malignant neoplasm of prostate, concepts: [4129902, 200970], icd10_match: [C61], from_age: 35 }
   - { id: acute-myeloid-leukaemia, name: Acute myeloid leukaemia, area: Cancer, icd10: C92, icd10_text: Myeloid leukaemia, icd10_match: [C92.0], rare: true }
 
@@ -68,15 +69,15 @@ diseases:
   - { id: migraine, name: Migraine, area: Brain and mental health, icd10: G43, icd10_text: Migraine, concepts: [43530652, 4141827] }
   - { id: adhd, name: ADHD, area: Brain and mental health, icd10: F90, icd10_text: Hyperkinetic disorders, concepts: [440086] }
   - { id: depression, name: Depression, area: Brain and mental health, icd10: F32, icd10_text: Depressive episode, concepts: [4152280] }
-  - { id: spina-bifida, name: Spina bifida, area: Brain and mental health, icd10: Q05, icd10_text: Spina bifida, concepts: [4062639], rare: true }
+  - { id: spina-bifida, name: Spina bifida, area: Brain and mental health, icd10: Q05, icd10_text: Spina bifida, concepts: [4062639, 4212197], rare: true }
   - { id: ptsd, name: Post-traumatic stress disorder, area: Brain and mental health, icd10: F43, icd10_text: "Reaction to severe stress, and adjustment disorders", icd10_match: [F43.1] }
 
   # Joints, bones and skin
   - { id: rheumatoid-arthritis, name: Rheumatoid arthritis, area: "Joints, bones and skin", icd10: M06, icd10_text: Other rheumatoid arthritis, concepts: [80809] }
-  - { id: osteoarthritis, name: Osteoarthritis, area: "Joints, bones and skin", icd10: M19, icd10_text: Other arthrosis, concepts: [4079750, 75036], from_age: 25 }
+  - { id: osteoarthritis, name: Osteoarthritis, area: "Joints, bones and skin", icd10: M19, icd10_text: Other arthrosis, concepts: [4079750, 75036, 4079749], from_age: 25 }
   - { id: osteoporosis, name: Osteoporosis, area: "Joints, bones and skin", icd10: M81, icd10_text: Osteoporosis without pathological fracture, concepts: [80502, 40480160], from_age: 30 }
   - { id: fibromyalgia, name: Fibromyalgia, area: "Joints, bones and skin", icd10: M79, icd10_text: "Other soft tissue disorders, not elsewhere classified", concepts: [4316217, 40405599] }
-  - { id: scoliosis, name: Scoliosis, area: "Joints, bones and skin", icd10: M41, icd10_text: Scoliosis, concepts: [4067872] }
+  - { id: scoliosis, name: Scoliosis, area: "Joints, bones and skin", icd10: M41, icd10_text: Scoliosis, concepts: [4067872, 72418] }
   - { id: eczema, name: Eczema (atopic dermatitis), area: "Joints, bones and skin", icd10: L20, icd10_text: Atopic dermatitis, concepts: [133834] }
   - { id: lupus, name: Lupus, area: "Joints, bones and skin", icd10: M32, icd10_text: Systemic lupus erythematosus, icd10_match: [M32], rare: true }
 
@@ -85,7 +86,7 @@ diseases:
   - { id: covid-19, name: COVID-19, area: Infections, icd10: U07.1, icd10_text: "COVID-19, virus identified", concepts: [37311061] }
   - { id: sepsis, name: Sepsis, area: Infections, icd10: A41, icd10_text: Other sepsis, concepts: [132797, 196236, 36674642] }
   - { id: pneumonia, name: Pneumonia, area: Infections, icd10: J18, icd10_text: "Pneumonia, organism unspecified", concepts: [255848] }
-  - { id: urinary-tract-infection, name: Urinary tract infections, area: Infections, icd10: N39, icd10_text: Other disorders of urinary system, concepts: [4056621, 4144035] }
+  - { id: urinary-tract-infection, name: Urinary tract infections, area: Infections, icd10: N39, icd10_text: Other disorders of urinary system, concepts: [4056621, 4144035, 81902] }
 
   # Other
   - { id: anaemia, name: Anaemia, area: Other, icd10: D64, icd10_text: Other anaemias, concepts: [439777], typical: { test: Hemoglobin, to: 12.5 } }
@@ -98,15 +99,21 @@ diseases:
   # Everybody without any disease above: colds, teeth, injuries, check-ups.
   - { id: everyday-care, name: Everyday care only, area: Other, icd10: Z00, icd10_text: General examination and investigation of persons without complaint and reported diagnosis, rest: true }
 
-# Everything else in the first upload (colds, dental problems, injuries, symptoms, findings): not pickable, but part of the
+# Everything else in the uploads (colds, dental problems, injuries, symptoms, findings): not pickable, but part of the
 # history, so it needs its ICD-10 category too.
 other_codes:
+  - { icd10: A49, icd10_text: "Bacterial infection of unspecified site", concepts: [433125, 4008261] }
+  - { icd10: B18, icd10_text: "Chronic viral hepatitis", concepts: [194574, 198964] }
+  - { icd10: C95, icd10_text: "Leukaemia of unspecified cell type", concepts: [317510] }
   - { icd10: F10, icd10_text: "Mental and behavioural disorders due to use of alcohol", concepts: [4218106] }
   - { icd10: F41, icd10_text: "Other anxiety disorders", concepts: [4214746] }
   - { icd10: F79, icd10_text: "Unspecified intellectual disability", concepts: [40277917] }
   - { icd10: G24, icd10_text: "Dystonia", concepts: [375800] }
   - { icd10: G47, icd10_text: "Sleep disorders", concepts: [435524] }
+  - { icd10: G91, icd10_text: "Hydrocephalus", concepts: [4043738] }
   - { icd10: H66, icd10_text: "Suppurative and unspecified otitis media", concepts: [372328] }
+  - { icd10: I20, icd10_text: "Angina pectoris", concepts: [315296] }
+  - { icd10: I26, icd10_text: "Pulmonary embolism", concepts: [45768439] }
   - { icd10: J01, icd10_text: "Acute sinusitis", concepts: [40481087, 4294548] }
   - { icd10: J02, icd10_text: "Acute pharyngitis", concepts: [4112343, 28060] }
   - { icd10: J20, icd10_text: "Acute bronchitis", concepts: [260139] }
@@ -125,6 +132,7 @@ other_codes:
   - { icd10: K59, icd10_text: "Other functional intestinal disorders", concepts: [75860] }
   - { icd10: K62, icd10_text: "Other diseases of anus and rectum", concepts: [4245614] }
   - { icd10: L25, icd10_text: "Unspecified contact dermatitis", concepts: [134438] }
+  - { icd10: L89, icd10_text: "Decubitus ulcer and pressure area", concepts: [37160748] }
   - { icd10: M25, icd10_text: "Other joint disorders, not elsewhere classified", concepts: [77074] }
   - { icd10: M54, icd10_text: "Dorsalgia", concepts: [4132891, 43530622] }
   - { icd10: M62, icd10_text: "Other disorders of muscle", concepts: [4160024] }
@@ -132,13 +140,19 @@ other_codes:
   - { icd10: O00, icd10_text: "Ectopic pregnancy", concepts: [199076] }
   - { icd10: O02, icd10_text: "Other abnormal products of conception", concepts: [4262136] }
   - { icd10: O03, icd10_text: "Spontaneous abortion", concepts: [4078393, 4224646, 40318618] }
+  - { icd10: O14, icd10_text: "Pre-eclampsia", concepts: [439393] }
   - { icd10: O15, icd10_text: "Eclampsia", concepts: [137613] }
   - { icd10: O35, icd10_text: "Maternal care for known or suspected fetal abnormality and damage", concepts: [4143203] }
+  - { icd10: Q07, icd10_text: "Other congenital malformations of nervous system", concepts: [4160043] }
   - { icd10: Q51, icd10_text: "Congenital malformations of uterus and cervix", concepts: [201388] }
   - { icd10: Q61, icd10_text: "Cystic kidney disease", concepts: [201111] }
+  - { icd10: Q66, icd10_text: "Congenital deformities of feet", concepts: [74472] }
+  - { icd10: R04, icd10_text: "Haemorrhage from respiratory passages", concepts: [261687] }
   - { icd10: R05, icd10_text: "Cough", concepts: [254761] }
   - { icd10: R06, icd10_text: "Abnormalities of breathing", concepts: [312437, 314754, 4158346] }
+  - { icd10: R07, icd10_text: "Pain in throat and chest", concepts: [4147326] }
   - { icd10: R09, icd10_text: "Other symptoms and signs involving the circulatory and respiratory systems", concepts: [4195085, 437390] }
+  - { icd10: R11, icd10_text: "Nausea and vomiting", concepts: [31967, 4096715] }
   - { icd10: R13, icd10_text: "Dysphagia", concepts: [4121085] }
   - { icd10: R25, icd10_text: "Abnormal involuntary movements", concepts: [4329728] }
   - { icd10: R33, icd10_text: "Retention of urine", concepts: [192450] }
@@ -159,6 +173,7 @@ other_codes:
   - { icd10: S22, icd10_text: "Fracture of rib(s), sternum and thoracic spine", concepts: [4142905] }
   - { icd10: S37, icd10_text: "Injury of urinary and pelvic organs", concepts: [4220631] }
   - { icd10: S42, icd10_text: "Fracture of shoulder and upper arm", concepts: [4237458] }
+  - { icd10: S46, icd10_text: "Injury of muscle and tendon at shoulder and upper arm level", concepts: [4146173] }
   - { icd10: S51, icd10_text: "Open wound of forearm", concepts: [4155034] }
   - { icd10: S52, icd10_text: "Fracture of forearm", concepts: [4278672] }
   - { icd10: S61, icd10_text: "Open wound of wrist and hand", concepts: [4113008] }
@@ -167,11 +182,14 @@ other_codes:
   - { icd10: S71, icd10_text: "Open wound of hip and thigh", concepts: [4152936] }
   - { icd10: S72, icd10_text: "Fracture of femur", concepts: [4230399] }
   - { icd10: S73, icd10_text: "Dislocation, sprain and strain of joint and ligaments of hip", concepts: [4306084] }
+  - { icd10: S76, icd10_text: "Injury of muscle and tendon at hip and thigh level", concepts: [4149245] }
   - { icd10: S82, icd10_text: "Fracture of lower leg, including ankle", concepts: [4059173] }
   - { icd10: S83, icd10_text: "Dislocation, sprain and strain of joints and ligaments of knee", concepts: [4035415, 40479768] }
   - { icd10: S89, icd10_text: "Other and unspecified injuries of lower leg", concepts: [444132] }
   - { icd10: S91, icd10_text: "Open wound of ankle and foot", concepts: [4109685] }
   - { icd10: S93, icd10_text: "Dislocation, sprain and strain of joints and ligaments at ankle and foot level", concepts: [81151] }
+  - { icd10: T08, icd10_text: "Fracture of spine, level unspecified", concepts: [4048695] }
+  - { icd10: T09, icd10_text: "Other injuries of spine and trunk, level unspecified", concepts: [4095850] }
   - { icd10: T14, icd10_text: "Injury of unspecified body region", concepts: [443419, 75053, 4094814, 4153697] }
   - { icd10: T30, icd10_text: "Burn and corrosion, body region unspecified", concepts: [4296204, 4296205] }
   - { icd10: T50, icd10_text: "Poisoning by diuretics and other and unspecified drugs, medicaments and biological substances", concepts: [607147] }

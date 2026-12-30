@@ -711,6 +711,14 @@ export function icd10Of(file: DetailedDiseasesFile, icd: Record<string, string[]
   };
 }
 
+/** Diagnoses of an upload that content/synthea/diseases.yaml does not know: they have no ICD-10 category and count for no disease. The most frequent first. */
+export function unlistedDiagnoses(file: DetailedDiseasesFile, index: Pick<DpIndex, "patients" | "icd">): { concept: string; patients: number }[] {
+  const known = icd10Of(file, index.icd);
+  const n = new Map<string, number>();
+  for (const p of index.patients) for (const [c] of p.conditions) if (!known(c)) n.set(c, (n.get(c) ?? 0) + 1);
+  return [...n].map(([concept, patients]) => ({ concept, patients })).sort((a, b) => b.patients - a.patients || Number(a.concept) - Number(b.concept));
+}
+
 /** How much there is to show: up to one point each for medicines, results, diagnoses and procedures, more when the disease is treated. */
 function completeness(e: DpEntry, concepts: Set<string>) {
   const part = (n: number, enough: number) => Math.min(n, enough) / enough;
@@ -744,13 +752,24 @@ export function diseaseGroups(file: DetailedDiseasesFile, index: Pick<DpIndex, "
   return file.diseases.map((disease) => {
     const g = by.get(disease.id);
     if (!g) return { disease, patients: [] };
-    const score = new Map([...g.patients.values()].map((p) => [p.no, completeness(p, g.concepts) + (isTypical(p, disease) ? 2 : 0) - (tooYoung(p, disease, of) ? 20 : 0) - (disease.comes_with && !by.get(disease.comes_with)?.patients.has(p.no) ? 20 : 0)]));
+    const score = new Map([...g.patients.values()].map((p) => {
+      const never = tooYoung(p, disease, of) || (disease.comes_with && !by.get(disease.comes_with)?.patients.has(p.no));
+      const odd = oddities(p, !!by.get("chronic-kidney-disease")?.patients.has(p.no)) + (disease.first_sex && p.sex !== disease.first_sex ? 1 : 0);
+      return [p.no, completeness(p, g.concepts) + (isTypical(p, disease) ? 2 : 0) - (never ? 20 : 0) - odd * 4] as const;
+    }));
     const patients = [...g.patients.values()].sort((a, b) => Number(!!a.died) - Number(!!b.died) || score.get(b.no)! - score.get(a.no)! || a.no - b.no);
     const first = patients.filter((p) => !p.died === !patients[0].died).sort((a, b) => score.get(b.no)! - (leads.get(b.no) ?? 0) - (score.get(a.no)! - (leads.get(a.no) ?? 0)) || a.no - b.no)[0];
     leads.set(first.no, (leads.get(first.no) ?? 0) + 1);
     return { disease, patients: [first, ...patients.filter((p) => p !== first)] };
   });
 }
+
+/**
+ * What a clinician would stop at: Synthea has long insulin users with an HbA1c no living person has, kidneys that fail
+ * without a diagnosis, and histories of many thousand records (years of dialysis). Such patients stay in the list, further down.
+ */
+export const oddities = (p: DpEntry, kidneyDisease: boolean) =>
+  Number(p.latest.HbA1c !== undefined && p.latest.HbA1c < 3.5) + Number(p.latest.eGFR !== undefined && p.latest.eGFR < 30 && !kidneyDisease) + Number(p.checks.rows > 5000);
 
 /** Synthea now and then gives a child a disease of adults: such a patient stays in the list, never first, and is flagged. */
 export const tooYoung = (p: DpEntry, disease: DetailedDisease, of: (concept: string) => DetailedDisease | null) =>

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { loadDetailedDiseases, loadPatientSummary, loadPrimaryUse } from "@demo-hub/content";
 import { detailedCategories, detailedChecks, detailedSummary, detailedUnify } from "../src/lib/detailed-demos-model";
 import { joinSpans, lanes, RECORD_KINDS, recordCount, recordTable, valuePoints } from "../src/lib/detailed-page-model";
-import { alerts, diagnoses, diseaseGroups, diseaseOf, icd10Of, inSentence, medicineName, medicines, personalText, pickPatient, plain, readDetailedExport, tests, whoIs } from "../src/lib/detailed-patients-model";
+import { alerts, diagnoses, diseaseGroups, diseaseOf, icd10Of, inSentence, medicineName, medicines, oddities, personalText, pickPatient, plain, readDetailedExport, tests, unlistedDiagnoses, whoIs } from "../src/lib/detailed-patients-model";
 import { csvRows } from "../src/lib/ema-studies-model";
 import { exportCsv, exportLines, type Line } from "./detailed-export-write";
 
@@ -76,6 +76,16 @@ test("diseases: by concept, else by ICD-10; living and plausible patients first"
   assert.equal(diseaseGroups(file, kidney).find((x) => x.disease.id === "diabetic-kidney-disease")!.patients[0].no, 1);
   const free = { ...file, diseases: file.diseases.map((d) => ({ ...d, comes_with: undefined, typical: undefined })) };
   assert.notEqual(diseaseGroups(free, kidney).find((x) => x.disease.id === "diabetic-kidney-disease")!.patients[0].no, 1, "without the rule it would be somebody else");
+  // What a clinician would stop at stands further down: an impossible HbA1c, failing kidneys without a diagnosis, endless histories; and a man with breast cancer.
+  const one = index.patients.find((p) => p.no === 1)!;
+  assert.equal(oddities(one, false), 0);
+  assert.equal(oddities({ ...one, latest: { HbA1c: 2.9, eGFR: 9 }, checks: { ...one.checks, rows: 19000 } }, false), 3);
+  assert.equal(oddities({ ...one, latest: { HbA1c: 6.1, eGFR: 9 } }, true), 0, "a diagnosis explains it");
+  const ill = (sex: "F" | "M", no: number) => ({ ...one, no, sex, conditions: [["4112853", "2015-01-01"]] as [string, string][] });
+  assert.deepEqual(diseaseGroups(file, { ...index, patients: [ill("M", 1), { ...ill("F", 2), distinct: { ...one.distinct, drug: 0 } }] }).find((x) => x.disease.id === "breast-cancer")!.patients.map((p) => p.no), [2, 1]);
+  // Diagnoses the list does not know are said after an upload.
+  assert.deepEqual(unlistedDiagnoses(file, index), []);
+  assert.deepEqual(unlistedDiagnoses(file, { ...index, icd: {} }), [{ concept: "900001", patients: 1 }]);
   assert.equal(g.length, file.diseases.length, "diseases without patients are listed too");
   assert.equal(pickPatient(g, "type-2-diabetes-2")!.entry.no, 2);
   assert.equal(pickPatient(g, "type-2-diabetes-3"), null);

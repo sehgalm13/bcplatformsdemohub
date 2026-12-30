@@ -158,7 +158,7 @@ export function uploadKinds(): UploadKind[] {
       run: async (file) => {
         try {
           const r = await importDetailedPatients(file.name, await file.text());
-          return { message: `Loaded ${r.patients} synthetic patients with ${r.records.toLocaleString("en-GB")} records from ${file.name}; ${r.diseases} diseases can be picked. They replace the previous upload.`, summary: `${r.patients} patients, ${r.diseases} diseases` };
+          return { message: `Loaded ${r.patients} synthetic patients with ${r.records.toLocaleString("en-GB")} records from ${file.name}; ${r.diseases} diseases can be picked. They replace the previous upload.${r.unlisted.length ? ` ${r.unlisted.length === 1 ? "One diagnosis is" : `${r.unlisted.length} diagnoses are`} new to the hub's disease list and ${r.unlisted.length === 1 ? "has" : "have"} no ICD-10 category yet: ${r.unlisted.slice(0, 12).join(", ")}${r.unlisted.length > 12 ? " and others" : ""}. Ask for ${r.unlisted.length === 1 ? "it" : "them"} to be added.` : ""}`, summary: `${r.patients} patients, ${r.diseases} diseases` };
         } catch (e) {
           if (e instanceof DetailedImportError) throw new UploadError(e.message);
           throw e;
