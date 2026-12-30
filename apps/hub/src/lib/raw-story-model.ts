@@ -13,7 +13,18 @@ const VOCABULARY: Record<string, string> = { SNOMED: "SNOMED CT" };
 const vocab = (v: string) => VOCABULARY[v] ?? v;
 
 /** A raw name as people read it. The commas Synthea took out left double blanks. */
+const names = new Map<string, string>();
 export function readable(f: RawFile, name: string): string {
+  const key = `${f}|${name}`;
+  let had = names.get(key);
+  if (had === undefined) {
+    // The codes of one upload are about 1,200; a new upload may bring others.
+    if (names.size > 5000) names.clear();
+    names.set(key, (had = makeReadable(f, name)));
+  }
+  return had;
+}
+function makeReadable(f: RawFile, name: string): string {
   if (f === "medications") return capital(medicineName(name));
   if (f === "observations" && !/\((?:observable entity|finding)\)$/.test(name)) return testName({ concepts: { x: { vocabulary: "LOINC", domain: "Measurement", code: "", name } } }, "x");
   return capital(plain(name.replace(/ {2,}/g, ", ")));
@@ -175,8 +186,16 @@ function notices(f: RawFile, rows: RawRow[], a: RawAccount): string[] {
 
 function storyFiles(t: TracedPatient, a: RawAccount, c: RawStoryFile): StoryFile[] {
   return RAW_FILES.map((f) => {
-    const rows = [...t.rows[f]].sort((x, y) => rawWhen(f, y).slice(0, 10).localeCompare(rawWhen(f, x).slice(0, 10)) || (f === "observations" ? CATEGORY.indexOf(cell(f, x, "CATEGORY")) - CATEGORY.indexOf(cell(f, y, "CATEGORY")) || first(cell(f, x, "DESCRIPTION")) - first(cell(f, y, "DESCRIPTION")) : 0));
-    return { file: f, label: c.files[f], columns: RAW_COLUMNS[f].map((x) => (x === "VISIT" ? "…" : x)), rows: rows.length, left: t.left[f] ?? 0, all: a.files.find((x) => x.file === f)?.rows ?? 0, lines: rows.slice(0, LINES).map((r) => lineOf(f, r)), notices: notices(f, rows, a) };
+    // The latest lines first; of one day, results in reading order. Only the days that are shown are put in that order.
+    const rows = t.rows[f];
+    const days = [...new Set(rows.map((r) => rawDay(f, r)))].sort((a, b) => b.localeCompare(a));
+    const shown: RawRow[] = [];
+    for (const d of days) {
+      if (shown.length >= LINES) break;
+      const own = rows.filter((r) => rawDay(f, r) === d);
+      shown.push(...(f === "observations" ? byNumber(own, readingOrder) : own));
+    }
+    return { file: f, label: c.files[f], columns: RAW_COLUMNS[f].map((x) => (x === "VISIT" ? "…" : x)), rows: rows.length, left: t.left[f] ?? 0, all: a.files.find((x) => x.file === f)?.rows ?? 0, lines: shown.slice(0, LINES).map((r) => lineOf(f, r)), notices: notices(f, rows, a) };
   });
 }
 
@@ -232,10 +251,22 @@ export function diagnosisWords(name: string): Word[] | null {
 }
 
 const READ_FIRST = [/^Hemoglobin A1c/, /^Glomerular filtration/, /^Creatinine/, /^Cholesterol in LDL/, /^Glucose/, /^Hemoglobin \[/, /^Triglyceride/, /^(Systolic|Diastolic)/, /^Potassium/, /^Cholesterol/, /^Leukocytes/, /^Body mass index/, /^Body weight/i];
+const firsts = new Map<string, number>();
 const first = (name: string) => {
-  const i = READ_FIRST.findIndex((re) => re.test(name));
-  return i < 0 ? READ_FIRST.length : i;
+  let had = firsts.get(name);
+  if (had === undefined) {
+    if (firsts.size > 5000) firsts.clear();
+    const i = READ_FIRST.findIndex((re) => re.test(name));
+    firsts.set(name, (had = i < 0 ? READ_FIRST.length : i));
+  }
+  return had;
 };
+/** Results in the order a clinician reads them: laboratory before vital signs, the telling tests first. */
+const readingOrder = (r: RawRow) => CATEGORY.indexOf(cell("observations", r, "CATEGORY")) * 100 + first(cell("observations", r, "DESCRIPTION"));
+/** Sorted by a number worked out once per row: a long history has thousands of results. */
+function byNumber(rows: RawRow[], of: (r: RawRow) => number): RawRow[] {
+  return rows.map((r) => [of(r), r] as const).sort((a, b) => a[0] - b[0]).map(([, r]) => r);
+}
 
 function words(codes: StoryCode[], a: RawAccount): RawStory["words"] {
   const own = (f: RawFile) => codes.filter((c) => c.file === f);
@@ -285,9 +316,11 @@ function storyVisits(t: TracedPatient, c: RawStoryFile): { visits: StoryVisit[];
     for (const r of t.rows[f]) {
       const v = visitOf(f, r);
       if (v === null) continue;
-      const files = by.get(v) ?? new Map<RawFile, RawRow[]>();
-      files.set(f, [...(files.get(f) ?? []), r]);
-      by.set(v, files);
+      let files = by.get(v);
+      if (!files) by.set(v, (files = new Map()));
+      const had = files.get(f);
+      if (had) had.push(r);
+      else files.set(f, [r]);
     }
   }
   const score = (v: number) => {
@@ -295,7 +328,7 @@ function storyVisits(t: TracedPatient, c: RawStoryFile): { visits: StoryVisit[];
     const why = (files.get("medications") ?? []).some((r) => reasonText("medications", r));
     return files.size * 100 + (why ? 60 : 0) + (files.has("conditions") ? 40 : 0) + Math.min(40, [...files.values()].reduce((n, x) => n + x.length, 0));
   };
-  const picked = [...by.keys()].filter((v) => t.rows.encounters[v]).sort((x, y) => score(y) - score(x) || y - x).slice(0, VISITS);
+  const picked = [...by.keys()].filter((v) => t.rows.encounters[v]).map((v) => [score(v), v] as const).sort((x, y) => y[0] - x[0] || y[1] - x[1]).slice(0, VISITS).map(([, v]) => v);
   const visits = picked.map((v): StoryVisit => {
     const e = t.rows.encounters[v];
     const when = rawWhen("encounters", e);
@@ -305,7 +338,7 @@ function storyVisits(t: TracedPatient, c: RawStoryFile): { visits: StoryVisit[];
     return {
       id: v, day, time: when.slice(11, 16), kind: visitKind(cell("encounters", e, "ENCOUNTERCLASS")), name: readable("encounters", cell("encounters", e, "DESCRIPTION")), reason: reasonText("encounters", e),
       files: RAW_FILES.filter((f) => files.has(f)).map((f) => {
-        const rows = [...files.get(f)!].sort((x, y) => (f === "observations" ? CATEGORY.indexOf(cell(f, x, "CATEGORY")) - CATEGORY.indexOf(cell(f, y, "CATEGORY")) || first(cell(f, x, "DESCRIPTION")) - first(cell(f, y, "DESCRIPTION")) : Number(!!reasonText(f, y)) - Number(!!reasonText(f, x))));
+        const rows = byNumber(files.get(f)!, f === "observations" ? readingOrder : (r) => (reasonText(f, r) ? 0 : 1));
         return { file: f, label: c.files[f], total: rows.length, rows: once(rows.map((r) => ({ name: readable(f, rawName(f, r)), value: valueText(f, r), reason: reasonText(f, r) }))).slice(0, PER_FILE) };
       }),
       otherDay: other ?? null,
@@ -318,6 +351,7 @@ function storyVisits(t: TracedPatient, c: RawStoryFile): { visits: StoryVisit[];
 
 function storyCodes(t: TracedPatient): StoryCode[] {
   const by = new Map<string, StoryCode>();
+  const latest = new Map<StoryCode, number>();
   for (const f of RAW_FILES)
     t.rows[f].forEach((r, i) => {
       const tr = t.traces[f][i];
@@ -331,11 +365,18 @@ function storyCodes(t: TracedPatient): StoryCode[] {
       }
       c.n++;
       if (day >= c.latest.day) {
-        const v = visitOf(f, r);
-        const e = v === null ? undefined : t.rows.encounters[v];
-        c.latest = { cells: lineOf(f, r), when: rawWhen(f, r), day, value: valueText(f, r), reason: reasonText(f, r), visit: e ? `${visitKind(cell("encounters", e, "ENCOUNTERCLASS"))}, ${dayText(rawDay("encounters", e))}` : "", ...(tr.value !== undefined ? { same: tr.value === 1 } : {}), ...(tr.shared ? { shared: true } : {}) };
+        c.latest.day = day;
+        latest.set(c, i);
       }
     });
+  for (const [c, i] of latest) {
+    const f = c.file;
+    const r = t.rows[f][i];
+    const tr = t.traces[f][i];
+    const v = visitOf(f, r);
+    const e = v === null ? undefined : t.rows.encounters[v];
+    c.latest = { cells: lineOf(f, r), when: rawWhen(f, r), day: c.latest.day, value: valueText(f, r), reason: reasonText(f, r), visit: e ? `${visitKind(cell("encounters", e, "ENCOUNTERCLASS"))}, ${dayText(rawDay("encounters", e))}` : "", ...(tr.value !== undefined ? { same: tr.value === 1 } : {}), ...(tr.shared ? { shared: true } : {}) };
+  }
   return [...by.values()].sort((x, y) => RAW_FILES.indexOf(x.file) - RAW_FILES.indexOf(y.file) || y.n - x.n || x.name.localeCompare(y.name));
 }
 
@@ -369,23 +410,24 @@ function fitsDecision(d: RawStoryFile["decisions"][number]) {
     x.file === d.file && (d.kind === "aside" ? x.fate === "aside" && (!re || re.test(x.name)) : d.kind === "detail" ? x.fate === "changed" && re!.test(x.name) && !re!.test(x.to?.name ?? "") : d.kind === "unit" && x.code === d.code);
 }
 
-function storyDecisions(t: TracedPatient, codes: StoryCode[], a: RawAccount, c: RawStoryFile): StoryDecision[] {
+/** The decisions as they are for everybody; `mine` is counted per patient. */
+function everybodysDecisions(a: RawAccount, c: RawStoryFile): StoryDecision[] {
   return c.decisions.flatMap((d): StoryDecision[] => {
-    const base = { id: d.id, title: d.title, why: d.why, approve: d.approve };
+    const base = { id: d.id, title: d.title, why: d.why, approve: d.approve, mine: 0 };
     if (d.kind === "death") {
       const wrong = a.deaths.filter((x) => x.raw !== x.omop);
-      return wrong.length ? [{ ...base, unit: "dates", n: wrong.length, people: wrong.length, mine: wrong.filter((x) => x.no === t.no).length, examples: wrong.slice(0, 3).map((x) => ({ raw: dayText(x.raw), to: `OMOP: ${dayText(x.omop)}` })) }] : [];
+      return wrong.length ? [{ ...base, unit: "dates", n: wrong.length, people: wrong.length, examples: wrong.slice(0, 3).map((x) => ({ raw: dayText(x.raw), to: `OMOP: ${dayText(x.omop)}` })) }] : [];
     }
     if (d.kind === "unit") {
       const u = a.units.find((x) => x.code === d.code);
       if (!u) return [];
-      return [{ ...base, unit: "results", n: u.units.reduce((n, [, k]) => n + k, 0), people: u.people.length, mine: codes.filter((x) => x.file === d.file && x.code === d.code).reduce((n, x) => n + x.n, 0), examples: u.units.map(([x, n]) => ({ raw: x, to: `${fmt(n)} results` })) }];
+      return [{ ...base, unit: "results", n: u.units.reduce((n, [, k]) => n + k, 0), people: u.people.length, examples: u.units.map(([x, n]) => ({ raw: x, to: `${fmt(n)} results` })) }];
     }
     const fits = fitsDecision(d);
     const hit = a.codes.filter(fits);
     if (!hit.length) return [];
     // Visits of one kind share one code: they are told by their code's name.
-    return [{ ...base, unit: d.file === "encounters" ? "visits" : d.file === "immunizations" ? "doses" : "records", n: hit.reduce((n, x) => n + x.n, 0), people: new Set(hit.flatMap((x) => x.people)).size, mine: codes.filter((x) => fits({ ...x, name: x.raw })).reduce((n, x) => n + x.n, 0), examples: hit.slice(0, 4).map((x) => ({ raw: `${x.code} ${readable(x.file, x.name)}`, to: x.to ? `${vocab(x.to.vocabulary)} ${x.to.code} ${plain(x.to.name)}` : `${fmt(x.n)} kept aside` })) }];
+    return [{ ...base, unit: d.file === "encounters" ? "visits" : d.file === "immunizations" ? "doses" : "records", n: hit.reduce((n, x) => n + x.n, 0), people: new Set(hit.flatMap((x) => x.people)).size, examples: hit.slice(0, 4).map((x) => ({ raw: `${x.code} ${readable(x.file, x.name)}`, to: x.to ? `${vocab(x.to.vocabulary)} ${x.to.code} ${plain(x.to.name)}` : `${fmt(x.n)} kept aside` })) }];
   });
 }
 
@@ -405,28 +447,60 @@ export function storyQuestions(a: RawAccount, c: RawStoryFile): StoryQuestion[] 
   });
 }
 
+/** What is the same for every patient of an upload, worked out once. */
+interface Everybody {
+  decisions: StoryDecision[];
+  /** Which decision a code waits for. */
+  decisionOf: (x: { file: RawFile; code: string; fate: Fate; name: string; to?: { name: string } }) => string | undefined;
+  questions: StoryQuestion[];
+  findings: RawStory["findings"];
+  allCodes: AllCode[];
+  all: RawStory["all"];
+}
+const everybody = new WeakMap<RawAccount, { words: RawStoryFile; value: Everybody }>();
+function forEverybody(a: RawAccount, c: RawStoryFile): Everybody {
+  const had = everybody.get(a);
+  if (had?.words === c) return had.value;
+  const all = a.files.map((f): FileTally => ({ file: f.file, label: c.files[f.file], rows: f.rows, fates: f.fates, left: f.left }));
+  const of = (fate: Fate) => a.codes.filter((x) => x.fate === fate);
+  const told = [...of("changed"), ...of("aside"), ...of("visit"), ...of("same").slice(0, 60)];
+  const fits = c.decisions.map((d) => [d.id, fitsDecision(d)] as const);
+  const value: Everybody = {
+    decisions: everybodysDecisions(a, c),
+    decisionOf: (x) => fits.find(([, f]) => f(x))?.[0],
+    questions: storyQuestions(a, c),
+    findings: findings(a, c),
+    allCodes: told.map((x) => ({ file: x.file, code: x.code, name: readable(x.file, x.name), fate: x.fate, n: x.n, people: x.people.length, ...(x.to ? { to: standardOf(x.to) } : {}) })),
+    all: { total: total(all), files: all, omop: a.omop },
+  };
+  everybody.set(a, { words: c, value });
+  return value;
+}
+
 export function buildStory(t: TracedPatient, a: RawAccount, c: RawStoryFile, label: string): RawStory {
+  const same = forEverybody(a, c);
   const codes = storyCodes(t);
+  const mineOf = new Map<string, number>();
   for (const x of codes) {
-    const d = c.decisions.find((y) => fitsDecision(y)({ ...x, name: x.raw }));
-    if (d) x.decision = d.id;
+    const id = same.decisionOf({ file: x.file, code: x.code, fate: x.fate, name: x.raw, to: x.to });
+    if (!id) continue;
+    x.decision = id;
+    mineOf.set(id, (mineOf.get(id) ?? 0) + x.n);
   }
+  const wrongDeath = a.deaths.some((d) => d.no === t.no && d.raw !== d.omop) ? 1 : 0;
   const v = storyVisits(t, c);
   const mine = RAW_FILES.map((f): FileTally => {
     const fates = noFates();
     for (const x of t.traces[f]) fates[x.fate]++;
     return { file: f, label: c.files[f], rows: t.rows[f].length + (t.left[f] ?? 0), fates, left: t.left[f] ?? 0 };
   });
-  const all = a.files.map((f): FileTally => ({ file: f.file, label: c.files[f.file], rows: f.rows, fates: f.fates, left: f.left }));
-  const same = a.codes.filter((x) => x.fate === "same").slice(0, 60);
-  const told = [...a.codes.filter((x) => x.fate === "changed"), ...a.codes.filter((x) => x.fate === "aside"), ...a.codes.filter((x) => x.fate === "visit"), ...same];
+  const isDeath = new Set(c.decisions.filter((d) => d.kind === "death").map((d) => d.id));
   return {
     opens_on: c.opens_on, framing: c.framing, stages: c.stages, who: { no: t.no, label }, patients: a.patients,
-    files: storyFiles(t, a, c), words: words(codes, a), visits: v.visits, visit: v.best, codes,
-    allCodes: told.map((x) => ({ file: x.file, code: x.code, name: readable(x.file, x.name), fate: x.fate, n: x.n, people: x.people.length, ...(x.to ? { to: standardOf(x.to) } : {}) })),
-    mine: { total: total(mine), files: mine }, all: { total: total(all), files: all, omop: a.omop },
+    files: storyFiles(t, a, c), words: words(codes, a), visits: v.visits, visit: v.best, codes, allCodes: same.allCodes,
+    mine: { total: total(mine), files: mine }, all: same.all,
     unexplained: { mine: t.unexplained, all: a.unexplained }, values: a.values,
-    findings: findings(a, c), decisions: storyDecisions(t, codes, a, c), questions: storyQuestions(a, c),
+    findings: same.findings, decisions: same.decisions.map((d) => ({ ...d, mine: isDeath.has(d.id) ? wrongDeath : (mineOf.get(d.id) ?? 0) })), questions: same.questions,
   };
 }
 export { people as peopleText };
