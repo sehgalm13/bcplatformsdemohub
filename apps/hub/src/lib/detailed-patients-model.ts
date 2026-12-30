@@ -744,7 +744,7 @@ export function diseaseGroups(file: DetailedDiseasesFile, index: Pick<DpIndex, "
   return file.diseases.map((disease) => {
     const g = by.get(disease.id);
     if (!g) return { disease, patients: [] };
-    const score = new Map([...g.patients.values()].map((p) => [p.no, completeness(p, g.concepts) + (isTypical(p, disease) ? 2 : 0) - (tooYoung(p, disease, of) ? 20 : 0)]));
+    const score = new Map([...g.patients.values()].map((p) => [p.no, completeness(p, g.concepts) + (isTypical(p, disease) ? 2 : 0) - (tooYoung(p, disease, of) ? 20 : 0) - (disease.comes_with && !by.get(disease.comes_with)?.patients.has(p.no) ? 20 : 0)]));
     const patients = [...g.patients.values()].sort((a, b) => Number(!!a.died) - Number(!!b.died) || score.get(b.no)! - score.get(a.no)! || a.no - b.no);
     const first = patients.filter((p) => !p.died === !patients[0].died).sort((a, b) => score.get(b.no)! - (leads.get(b.no) ?? 0) - (score.get(a.no)! - (leads.get(a.no) ?? 0)) || a.no - b.no)[0];
     leads.set(first.no, (leads.get(first.no) ?? 0) + 1);

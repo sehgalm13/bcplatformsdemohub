@@ -10,6 +10,8 @@
 # - `icd10` is the category a European hospital would record (WHO ICD-10, category level, checked by hand).
 # - `typical`: patients whose newest value of a test lies in this range are shown first, so that the disease is recognisable.
 # - `from_age`: a first diagnosis before this age is not plausible (Synthea has such cases); flagged, never shown first.
+# - `comes_with`: the disease this one follows from. Synthea gives some patients diabetic kidney disease without a diagnosis of
+#   diabetes; patients who have both come first.
 # - `rare: true`: a rare disease (Orphanet), for the patient summary's section on rare diseases.
 # - A disease without patients shows 0. A diagnosis that is in no entry still shows in the patient's history.
 
@@ -32,9 +34,9 @@ diseases:
 
   # Metabolism, kidney and hormones
   - { id: type-2-diabetes, name: Type 2 diabetes, area: "Metabolism, kidney and hormones", icd10: E11, icd10_text: Type 2 diabetes mellitus, concepts: [201826], from_age: 10, typical: { test: HbA1c, from: 6, to: 11 } }
-  - { id: diabetic-eye-disease, name: Diabetic eye disease, area: "Metabolism, kidney and hormones", icd10: H36, icd10_text: Retinal disorders in diseases classified elsewhere, concepts: [43530656, 45770830], icd10_match: [E11.31, E11.32, E11.33, E11.35] }
-  - { id: diabetic-nerve-disease, name: Diabetic nerve disease, area: "Metabolism, kidney and hormones", icd10: G63, icd10_text: Polyneuropathy in diseases classified elsewhere, concepts: [37016354], typical: { test: HbA1c, from: 6, to: 11 } }
-  - { id: diabetic-kidney-disease, name: Diabetic kidney disease, area: "Metabolism, kidney and hormones", icd10: N08, icd10_text: Glomerular disorders in diseases classified elsewhere, concepts: [192279, 45769905, 45757499], typical: { test: eGFR, to: 60 } }
+  - { id: diabetic-eye-disease, name: Diabetic eye disease, area: "Metabolism, kidney and hormones", icd10: H36, icd10_text: Retinal disorders in diseases classified elsewhere, concepts: [43530656, 45770830], icd10_match: [E11.31, E11.32, E11.33, E11.35], comes_with: type-2-diabetes }
+  - { id: diabetic-nerve-disease, name: Diabetic nerve disease, area: "Metabolism, kidney and hormones", icd10: G63, icd10_text: Polyneuropathy in diseases classified elsewhere, concepts: [37016354], typical: { test: HbA1c, from: 6, to: 11 }, comes_with: type-2-diabetes }
+  - { id: diabetic-kidney-disease, name: Diabetic kidney disease, area: "Metabolism, kidney and hormones", icd10: N08, icd10_text: Glomerular disorders in diseases classified elsewhere, concepts: [192279, 45769905, 45757499], typical: { test: eGFR, to: 60 }, comes_with: type-2-diabetes }
   - { id: chronic-kidney-disease, name: Chronic kidney disease, area: "Metabolism, kidney and hormones", icd10: N18, icd10_text: Chronic kidney disease, concepts: [443614, 443601, 443597, 443612, 193782], typical: { test: eGFR, to: 60 } }
   - { id: prediabetes, name: Prediabetes, area: "Metabolism, kidney and hormones", icd10: R73, icd10_text: Elevated blood glucose level, concepts: [37018196], typical: { test: HbA1c, from: 5.7, to: 6.5 } }
   - { id: metabolic-syndrome, name: Metabolic syndrome, area: "Metabolism, kidney and hormones", icd10: E88, icd10_text: Other metabolic disorders, concepts: [436940] }

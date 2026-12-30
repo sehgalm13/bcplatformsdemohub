@@ -95,6 +95,10 @@
             "type": "integer",
             "exclusiveMinimum": 0,
             "maximum": 9007199254740991
+          },
+          "comes_with": {
+            "description": "The id of the disease this one follows from: patients who also have that diagnosis come first",
+            "type": "string"
           }
         },
         "required": [

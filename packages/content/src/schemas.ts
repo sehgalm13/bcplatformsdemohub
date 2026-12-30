@@ -379,6 +379,7 @@ export const DetailedDiseaseSchema = z
     rare: z.boolean().default(false),
     rest: z.boolean().default(false).describe("The patients without any of the other diseases"),
     from_age: z.number().int().positive().optional().describe("A first diagnosis before this age is not plausible: flagged, never shown first"),
+    comes_with: z.string().optional().describe("The id of the disease this one follows from: patients who also have that diagnosis come first"),
   })
   .strict();
 export const DetailedDiseasesFileSchema = z
@@ -395,6 +396,7 @@ export const DetailedDiseasesFileSchema = z
     for (const id of twice([...f.diseases, ...f.other_codes].flatMap((d) => d.concepts))) say(`Concept ${id} is listed twice`);
     for (const d of f.diseases) {
       if (!f.areas.includes(d.area)) say(`"${d.name}": the area "${d.area}" is not in the list of areas`);
+      if (d.comes_with && (d.comes_with === d.id || !f.diseases.some((x) => x.id === d.comes_with))) say(`"${d.name}": comes_with "${d.comes_with}" is not another disease of the list`);
       if (!d.rest && !d.concepts.length && !d.icd10_match.length) say(`"${d.name}" needs concepts or icd10_match`);
     }
   });

@@ -69,6 +69,13 @@ test("diseases: by concept, else by ICD-10; living and plausible patients first"
   assert.equal(of("everyday-care").patients.length, 0);
   const cold = { ...index, patients: index.patients.map((p) => (p.no === 3 ? { ...p, conditions: [["260139", "2017-01-01"]] as [string, string][] } : p)) };
   assert.deepEqual(diseaseGroups(file, cold).find((x) => x.disease.rest)!.patients.map((p) => p.no), [3], "nobody is out of reach");
+  // Synthea gives diabetic kidney disease without a diagnosis of diabetes: whoever has both comes first, however short the history.
+  const poor = { drug: 0, measurement: 0, condition: 0, procedure: 0 };
+  const kidney = { ...index, patients: index.patients.filter((p) => !p.died).map((p) => ({ ...p, conditions: [...p.conditions, ["192279", "2020-01-01"] as [string, string]], ...(p.no === 1 ? { distinct: { ...p.distinct, ...poor } } : {}) })) };
+  assert.ok(kidney.patients.length > 1);
+  assert.equal(diseaseGroups(file, kidney).find((x) => x.disease.id === "diabetic-kidney-disease")!.patients[0].no, 1);
+  const free = { ...file, diseases: file.diseases.map((d) => ({ ...d, comes_with: undefined, typical: undefined })) };
+  assert.notEqual(diseaseGroups(free, kidney).find((x) => x.disease.id === "diabetic-kidney-disease")!.patients[0].no, 1, "without the rule it would be somebody else");
   assert.equal(g.length, file.diseases.length, "diseases without patients are listed too");
   assert.equal(pickPatient(g, "type-2-diabetes-2")!.entry.no, 2);
   assert.equal(pickPatient(g, "type-2-diabetes-3"), null);
