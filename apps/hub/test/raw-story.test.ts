@@ -23,12 +23,12 @@ const pack = async (files = rawFiles()) => {
 const withChanges = (): Line[] => [
   ...exportLines().map((l): Line => {
     if (l[0] === "records" && l[1] === 1 && l[2] === "measurement") return [l[0], l[1], l[2], Number(l[3]) + 2, `${l[4]};20260301,,900050,900051,64.2,,8554;20260401,,900050,900051,60,,900053`];
-    if (l[0] === "records" && l[1] === 1 && l[2] === "condition") return [l[0], l[1], l[2], Number(l[3]) + 1, `${l[4]};20250301,,254637007,900052`];
+    if (l[0] === "records" && l[1] === 1 && l[2] === "condition") return [l[0], l[1], l[2], Number(l[3]) + 1, `${l[4]};20250301,,900054,900052`];
     return l;
   }),
   ["concept", "NULL", "LOINC", 900050, "Measurement|77147-7|Glomerular filtration rate [Volume Rate/Area] in Serum, Plasma or Blood"],
   ["concept", "NULL", "LOINC", 900051, "Measurement|33914-3|Glomerular filtration rate [Volume Rate/Area] in Serum or Plasma"],
-  ["concept", "NULL", "SNOMED", 254637007, "Condition|EX-101|Non-small cell lung cancer (disorder)"],
+  ["concept", "NULL", "SNOMED", 900054, "Condition|EX-101|Non-small cell lung cancer (disorder)"],
   ["concept", "NULL", "SNOMED", 900052, "Condition|EX-102|Non-small cell carcinoma of lung  TNM stage 1 (disorder)"],
   ["concept", "NULL", "UCUM", 900053, "Unit|mL/min|milliliter per minute"],
 ];
