@@ -4,6 +4,7 @@ import { SyntheticLabel } from "@/components/charts/common";
 import { syntheticCatalog } from "@/lib/catalog";
 import { getContent } from "@/lib/content";
 import { requirePresenter } from "@/lib/session";
+import { DataTabs } from "./DataTabs";
 import { SimulatorError } from "@/lib/simulator";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +44,7 @@ export default async function DataCatalogPage() {
           <Link href="#countries">countries and data types</Link>
         </p>
       </PageBand>
+      <DataTabs current="catalog" />
 
       <section className="card" aria-labelledby="matrix-h">
         <div className="chart-head">

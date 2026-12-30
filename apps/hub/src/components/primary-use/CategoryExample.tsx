@@ -93,7 +93,7 @@ function Field({ f, source, compact, pseudonym }: { f: CxField; source?: Example
               )}
               {f.code && (
                 <li>
-                  Coded <code>{f.code.local}</code> → {f.code.conceptId} ({f.code.name})
+                  Coded <code>{f.code.local}</code> → {f.code.standard ?? f.code.conceptId} ({f.code.name})
                 </li>
               )}
               {f.author && (

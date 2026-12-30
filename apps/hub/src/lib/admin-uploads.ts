@@ -4,6 +4,8 @@ import { readJsonGz, writeJsonGz } from "./snapshot-io";
 import { forgetOverviews } from "./shared";
 import { importEmaExport } from "./ema-rwd";
 import { importEmaStudies } from "./ema-studies";
+import { DETAILED_INDEX, importDetailedPatients } from "./detailed-patients";
+import { DetailedImportError } from "./detailed-patients-model";
 import { importNetworkList, importNetworkMembers, NETWORK_FILE_MAX } from "./partner-network";
 import { importMessage, PARTNER_NETWORK_URL, PartnerImportError } from "./partner-import-model";
 import { MembersImportError, membersMessage } from "./partner-match-model";
@@ -135,6 +137,28 @@ export function uploadKinds(): UploadKind[] {
         forgetOverviews();
         if (!r.loaded) throw new UploadError(r.problems.join(" ") || "Nothing could be read from the file.");
         return { message: `Loaded ${r.loaded} studies from ${file.name} (${r.added} not in the previous upload). It replaces the previous copy; institutions are matched to ROR in the background.`, summary: `${r.loaded} studies` };
+      },
+    },
+    {
+      id: "detailed-patients",
+      group: "Demo data",
+      title: "Synthetic patients (Synthea, OMOP)",
+      used: { text: "Detailed patients; BC Unify, patient summary and the other EHDS categories", href: "/data/patients" },
+      steps: ["Generate patients with Synthea and convert them to OMOP with ETL-Synthea on your computer.", "In pgAdmin, open export-patients.sql on that database, run it (F5) and save the result (F8).", "Upload that file here."],
+      links: [],
+      reads: "Only patients made with Synthea: never real ones. The query leaves out names, addresses, identifiers, exact birthdays, race, insurance, costs and social findings; a file with text that looks like any of them is refused. Each upload replaces the previous patients, and only once the whole file has been checked.",
+      accept: [".csv"],
+      maxBytes: 20 * MB,
+      snapshot: DETAILED_INDEX,
+      unit: "patients",
+      run: async (file) => {
+        try {
+          const r = await importDetailedPatients(file.name, await file.text());
+          return { message: `Loaded ${r.patients} synthetic patients with ${r.records.toLocaleString("en-GB")} records from ${file.name}; ${r.diseases} diseases can be picked. They replace the previous upload.`, summary: `${r.patients} patients, ${r.diseases} diseases` };
+        } catch (e) {
+          if (e instanceof DetailedImportError) throw new UploadError(e.message);
+          throw e;
+        }
       },
     },
   ];

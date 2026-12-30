@@ -12,17 +12,17 @@ import { PatientSummaryWalkthrough } from "@/components/primary-use/PatientSumma
 import { PrimaryUseEmbed } from "@/components/primary-use/PrimaryUseEmbed";
 import { SecondaryUseEmbed } from "@/components/secondary-use/SecondaryUseEmbed";
 import { CategoryExample } from "@/components/primary-use/CategoryExample";
-import { categoryExamples } from "@/lib/category-model";
 import { getPrimaryUse } from "@/lib/primary-use";
 import { excerptMap, getEhds } from "@/lib/ehds";
-import { patientSummaryFor } from "@/lib/patient-summary";
+import { detailedPatient } from "@/lib/detailed-patients";
+import { categoryFor, patientSummaryFor, patientSummaryForDetailed } from "@/lib/patient-summary";
 import { EvidencePanel, InsideCompact } from "@/components/patterns/EvidencePanel";
 import { PatternExplorer } from "@/components/patterns/PatternExplorer";
 import { UnifyWalkthrough } from "@/components/unify/UnifyWalkthrough";
 import { BiomarkerPanel, ComposerResult, Icd10Panel, PromptAnswer } from "@/components/catalyst/CatalystPanels";
 import { catalystContent } from "@/lib/catalyst";
 import { catalystTool } from "@/lib/catalyst-view";
-import { unifyFor } from "@/lib/unify";
+import { unifyFor, unifyForDetailed } from "@/lib/unify";
 import { patternsProps } from "@/lib/patterns";
 import { requirePresenter } from "@/lib/session";
 import { SimulatorError, runFeasibility } from "@/lib/simulator";
@@ -100,7 +100,8 @@ export default async function EmbedPage({
   // EHDS Primary use (roadmap): one stage of the patient summary walkthrough.
   if (chart === "patient-summary") {
     try {
-      const view = await patientSummaryFor(q.get("indication"));
+      const patient = await detailedPatient(q.get("patient"));
+      const view = patient ? await patientSummaryForDetailed(patient) : await patientSummaryFor(q.get("indication"));
       const all = excerptMap(getEhds());
       const refs = Object.fromEntries([view.content.annex, ...view.content.refs].filter((id) => all[id]).map((id) => [id, all[id]]));
       const stage = view.content.stages.find((s) => s.id === q.get("stage"))?.id;
@@ -121,8 +122,10 @@ export default async function EmbedPage({
     try {
       const c = getPrimaryUse();
       const cat = c.categories.find((x) => x.id === q.get("category") && x.example !== "patient-summary") ?? c.categories.find((x) => x.id === "discharge-reports")!;
-      const view = await patientSummaryFor(q.get("indication"));
-      const x = categoryExamples(view.input, c.examples)[cat.example as Exclude<typeof cat.example, "patient-summary">];
+      const { x: full, detailed } = await categoryFor(cat.example as Exclude<typeof cat.example, "patient-summary">, c.examples, q.get("indication"), await detailedPatient(q.get("patient")));
+      // An uploaded patient has more than a slide holds: ten items in all.
+      const each = Math.max(3, Math.floor(10 / Math.max(1, full.groups.length)));
+      const x = detailed ? { ...full, groups: full.groups.map((g) => ({ ...g, fields: g.fields.slice(0, each) })) } : full;
       return (
         <div className="embed" data-testid="embed-category">
           <KeyForwarder />
@@ -167,7 +170,8 @@ export default async function EmbedPage({
   // BC Unify walkthrough: one stage, or the deck stepping through the stages from `stage`.
   if (chart === "unify") {
     try {
-      const view = await unifyFor(q.get("indication"));
+      const patient = await detailedPatient(q.get("patient"));
+      const view = patient ? await unifyForDetailed(patient) : await unifyFor(q.get("indication"));
       const stage = view.content.stages.find((s) => s.id === q.get("stage"))?.id;
       return (
         <div className="embed" data-testid="embed-unify">

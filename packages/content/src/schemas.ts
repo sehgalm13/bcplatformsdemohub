@@ -326,6 +326,49 @@ export const UnifyFileSchema = z
 
 export type UnifyFile = z.infer<typeof UnifyFileSchema>;
 
+const Icd10Category = z.string().regex(/^[A-Z]\d{2}(\.\d)?$/, "an ICD-10 category such as E11, or a code such as U07.1");
+/**
+ * The diseases of the uploaded detailed synthetic patients (content/synthea/diseases.yaml): our own names, OHDSI concept
+ * numbers and hand-checked ICD-10 categories. The patients themselves are never in the repository.
+ */
+export const DetailedDiseaseSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+    name: z.string().min(2),
+    area: z.string().min(2),
+    icd10: Icd10Category,
+    icd10_text: z.string().min(3),
+    concepts: z.array(z.number().int().positive()).default([]),
+    icd10_match: z.array(z.string().regex(/^[A-Z]\d{2}(\.\d{1,2})?$/)).default([]),
+    typical: z
+      .object({ test: z.enum(["HbA1c", "eGFR", "Systolic blood pressure", "LDL cholesterol", "Hemoglobin", "Body mass index", "Ejection fraction"]), from: z.number().optional(), to: z.number().optional() })
+      .strict()
+      .optional()
+      .describe("Patients whose newest value lies here are shown first"),
+    rare: z.boolean().default(false),
+    from_age: z.number().int().positive().optional().describe("A first diagnosis before this age is not plausible: flagged, never shown first"),
+  })
+  .strict();
+export const DetailedDiseasesFileSchema = z
+  .object({
+    areas: z.array(z.string().min(2)).min(1),
+    diseases: z.array(DetailedDiseaseSchema).min(1),
+    other_codes: z.array(z.object({ icd10: Icd10Category, icd10_text: z.string().min(3), concepts: z.array(z.number().int().positive()).min(1) }).strict()).default([]),
+  })
+  .strict()
+  .superRefine((f, ctx) => {
+    const say = (message: string) => ctx.addIssue({ code: "custom", message });
+    const twice = <T>(xs: T[]) => [...new Set(xs.filter((x, i) => xs.indexOf(x) !== i))];
+    for (const id of twice(f.diseases.map((d) => d.id))) say(`Disease id "${id}" is used twice`);
+    for (const id of twice([...f.diseases, ...f.other_codes].flatMap((d) => d.concepts))) say(`Concept ${id} is listed twice`);
+    for (const d of f.diseases) {
+      if (!f.areas.includes(d.area)) say(`"${d.name}": the area "${d.area}" is not in the list of areas`);
+      if (!d.concepts.length && !d.icd10_match.length) say(`"${d.name}" needs concepts or icd10_match`);
+    }
+  });
+export type DetailedDisease = z.infer<typeof DetailedDiseaseSchema>;
+export type DetailedDiseasesFile = z.infer<typeof DetailedDiseasesFileSchema>;
+
 const CatalystCapabilityId = z.enum(["catalyst-360", "biomarker", "composer", "trials", "icd10"]);
 
 /**

@@ -5,8 +5,14 @@ import { PageBand } from "@/components/brand/PageBand";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useMemo, useState, useTransition } from "react";
 import { SyntheticLabel } from "@/components/charts/common";
-import type { UnifyView } from "@/lib/unify";
+import { DemoPicker } from "@/components/DemoPicker";
+import { useShowAll } from "@/components/ShowAll";
+import type { DetailedChoices, UnifyView } from "@/lib/unify";
 import type { Mapping, SourceSystem } from "@/lib/unify-model";
+
+/** A standard concept without its number, for a slide. */
+const short = (s: string) => s.replace(/ \((?:synthetic concept|[A-Za-z ]+ [\w-]+, concept) \d+\)/, "");
+const NO_CHOICES: DetailedChoices = { areas: [] };
 
 type StageId = UnifyView["content"]["stages"][number]["id"];
 
@@ -16,10 +22,12 @@ type StageId = UnifyView["content"]["stages"][number]["id"];
  */
 export function UnifyWalkthrough({
   view,
+  choices = NO_CHOICES,
   initial,
   embed = false,
 }: {
   view: UnifyView;
+  choices?: DetailedChoices;
   initial?: StageId;
   embed?: boolean;
 }) {
@@ -75,20 +83,14 @@ export function UnifyWalkthrough({
         icon="harmonize"
         title="From raw source data to research-ready OMOP"
         actions={
-          <label className="ev-picker">
-            Indication:{" "}
-            <select
-              value={view.indication.id}
-              data-testid="unify-indication"
-              onChange={(e) => startTransition(() => router.push(`/unify?indication=${e.target.value}&stage=${stage.id}`, { scroll: false }))}
-            >
-              {view.indications.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <DemoPicker
+            value={view.indication.id}
+            options={view.indications}
+            choices={choices}
+            detailed={view.detailed}
+            testId="unify-indication"
+            onPick={(q) => startTransition(() => router.push(`/unify?${new URLSearchParams({ ...q, stage: stage.id })}`, { scroll: false }))}
+          />
         }
       >
         <p className="uf-framing" data-testid="unify-framing">
@@ -104,7 +106,7 @@ export function UnifyWalkthrough({
           <span className="uf-glance-label">In: one synthetic hospital ({view.site.name})</span>
           <span>
             <strong>{view.summary.systems}</strong> source systems · <strong>{view.summary.idSchemes}</strong> patient ID schemes ·{" "}
-            <strong>{view.summary.dateFormats}</strong> date formats · <strong>{view.summary.rawRecords}</strong> raw records
+            <strong>{view.summary.dateFormats}</strong> date formats · <strong>{num(view.summary.rawRecords)}</strong> raw records
           </span>
         </div>
         <span className="uf-glance-arrow" aria-hidden="true">
@@ -113,7 +115,7 @@ export function UnifyWalkthrough({
         <div className="uf-glance-side">
           <span className="uf-glance-label">Out: research-ready OMOP</span>
           <span>
-            <strong>1</strong> person · <strong>{view.summary.omopRows}</strong> OMOP rows · standard concepts and ISO dates
+            <strong>1</strong> person · <strong>{num(view.summary.omopRows)}</strong> OMOP rows · standard concepts and ISO dates
           </span>
         </div>
         <SyntheticLabel />
@@ -155,6 +157,8 @@ export function UnifyWalkthrough({
   );
 }
 
+const num = (n: number) => (n > 999 ? n.toLocaleString("en-GB") : n);
+
 function Pipeline({ stages, i, onPick, compact = false }: { stages: UnifyView["content"]["stages"]; i: number; onPick: (i: number) => void; compact?: boolean }) {
   return (
     <ol className={`uf-pipe ${compact ? "uf-pipe-compact" : ""}`} aria-label="Stages">
@@ -190,9 +194,9 @@ function StagePanel({
   switch (id) {
     case "ingest":
       return (
-        <div className="uf-sources" data-testid="unify-sources">
+        <div className={`uf-sources ${view.detailed ? "uf-sources-long" : ""}`} data-testid="unify-sources">
           {model.sources.map((s) => (
-            <SourceCard key={s.id} s={s} />
+            <SourceCard key={s.id} s={s} embed={embed} />
           ))}
         </div>
       );
@@ -201,7 +205,7 @@ function StagePanel({
     case "link":
       return <LinkPanel view={view} />;
     case "map":
-      return <MapPanel mappings={model.mappings} approved={approved} embed={embed} />;
+      return <MapPanel mappings={model.mappings} approved={approved} embed={embed} detailed={!!view.detailed} />;
     case "validate":
       return <Validate view={view} embed={embed} />;
     case "review":
@@ -211,7 +215,9 @@ function StagePanel({
   }
 }
 
-function SourceCard({ s }: { s: SourceSystem }) {
+function SourceCard({ s, embed }: { s: SourceSystem; embed: boolean }) {
+  const { rows: seen, more } = useShowAll(s.rows, s.total === undefined ? Infinity : 8, "listed");
+  const rows = embed && s.total !== undefined ? s.rows.slice(0, 3) : seen;
   return (
     <article className={`uf-source uf-source-${s.kind}`} data-testid="unify-source">
       <header>
@@ -242,7 +248,7 @@ function SourceCard({ s }: { s: SourceSystem }) {
               </tr>
             </thead>
             <tbody>
-              {s.rows.map((r, k) => (
+              {rows.map((r, k) => (
                 <tr key={k}>
                   {r.map((v, j) => (
                     <td key={j}>{v}</td>
@@ -254,6 +260,10 @@ function SourceCard({ s }: { s: SourceSystem }) {
         </div>
       ) : (
         <p className="small muted">{s.id === "registry" ? "No death record for this person (alive at last linkage)." : "No records for this person."}</p>
+      )}
+      {!embed && more}
+      {!!s.total && (s.shown || s.also) && (
+        <p className="small muted dp-src-note">{(embed ? [`${rows.length} of ${num(s.total)} records`] : [s.shown, s.also]).filter(Boolean).join(" · ")}</p>
       )}
     </article>
   );
@@ -297,6 +307,8 @@ function Extract({ view }: { view: UnifyView }) {
               <td>
                 {e.status === "new" ? (
                   <span className="uf-badge uf-badge-review">Only in the note: waits for review</span>
+                ) : e.status === "aside" ? (
+                  <span className="uf-badge">Only in the note: kept aside</span>
                 ) : (
                   <span className="uf-badge">Also in the lab system: loaded once</span>
                 )}
@@ -344,28 +356,31 @@ const KIND_LABEL: Record<Mapping["kind"], string> = {
   format: "Formats to one standard",
 };
 
-function MapPanel({ mappings, approved, embed }: { mappings: Mapping[]; approved: Set<string>; embed: boolean }) {
+function MapPanel({ mappings, approved, embed, detailed }: { mappings: Mapping[]; approved: Set<string>; embed: boolean; detailed: boolean }) {
   if (embed) {
+    // Hundreds of codes for an uploaded patient: a few of each system.
+    const seen = new Map<string, number>();
+    const few = (m: Mapping) => !detailed || (seen.set(m.system, (seen.get(m.system) ?? 0) + 1), seen.get(m.system)! <= 2);
     // In a slide: codes and values in one table; formats in one line.
     const formats = mappings.filter((m) => m.kind === "format");
     const dates = formats.filter((m) => m.field.includes("date"));
     const sexes = formats.filter((m) => m.field === "sex");
     return (
       <div data-testid="unify-map">
-        <table className="ev-table uf-map">
+        <table className={`ev-table uf-map ${detailed ? "uf-map-tight" : ""}`}>
           <thead>
             <tr>
               <th scope="col">Source</th>
               <th scope="col">Raw</th>
               <th scope="col" aria-label="becomes" />
-              <th scope="col">Standard concept (synthetic id)</th>
+              <th scope="col">{detailed ? "Standard concept" : "Standard concept (synthetic id)"}</th>
               <th scope="col">OMOP table</th>
               <th scope="col">Status</th>
             </tr>
           </thead>
           <tbody>
             {mappings
-              .filter((m) => m.kind !== "format")
+              .filter((m) => m.kind !== "format" && few(m))
               .map((m) => (
                 <tr key={m.key}>
                   <td>{m.systemName}</td>
@@ -373,7 +388,7 @@ function MapPanel({ mappings, approved, embed }: { mappings: Mapping[]; approved
                     <code>{m.raw}</code>
                   </td>
                   <td aria-hidden="true">→</td>
-                  <td>{m.standard.replace(" (synthetic concept ", " (").replace(/\)$/, ")")}</td>
+                  <td>{detailed ? short(m.standard) : m.standard.replace(" (synthetic concept ", " (").replace(/\)$/, ")")}</td>
                   <td>
                     <code>{m.table}</code>
                   </td>
@@ -393,13 +408,27 @@ function MapPanel({ mappings, approved, embed }: { mappings: Mapping[]; approved
   }
   return (
     <div data-testid="unify-map">
-      <p className="uf-panel-intro">Concept ids are from the synthetic vocabulary of this demo, not the standard OMOP vocabularies.</p>
+      <p className="uf-panel-intro">
+        {detailed ? "Each code once, with its place in the standard vocabularies of OMOP. Local codes are scripted for the demo." : "Concept ids are from the synthetic vocabulary of this demo, not the standard OMOP vocabularies."}
+      </p>
       {(["code", "value", "format"] as const).map((k) => {
         const rows = mappings.filter((m) => m.kind === k);
         if (!rows.length) return null;
         return (
           <Fragment key={k}>
             <h3 className="uf-h3">{KIND_LABEL[k]}</h3>
+            <MapTable rows={rows} approved={approved} />
+          </Fragment>
+        );
+      })}
+    </div>
+  );
+}
+
+function MapTable({ rows: list, approved }: { rows: Mapping[]; approved: Set<string> }) {
+  const { rows, more } = useShowAll(list, 14, "codes");
+  return (
+          <>
             <table className="ev-table uf-map">
               <thead>
                 <tr>
@@ -433,14 +462,13 @@ function MapPanel({ mappings, approved, embed }: { mappings: Mapping[]; approved
                 ))}
               </tbody>
             </table>
-          </Fragment>
-        );
-      })}
-    </div>
+            {more}
+          </>
   );
 }
 
 function Status({ m, approved }: { m: Mapping; approved: Set<string> }) {
+  if (m.aside) return <span className="uf-badge">Kept aside</span>;
   if (!m.review) return <span className="uf-badge">Standard rule</span>;
   return approved.has(m.key) ? <span className="uf-badge uf-badge-ok">Approved</span> : <span className="uf-badge uf-badge-review">Suggested: needs review</span>;
 }
@@ -459,7 +487,7 @@ function Validate({ view, embed }: { view: UnifyView; embed: boolean }) {
             </tr>
           </thead>
           <tbody>
-            {view.model.issues.map((x) => (
+            {(embed && view.detailed ? view.model.issues.slice(0, 6) : view.model.issues).map((x) => (
               <tr key={x.issue}>
                 <td>{x.issue}</td>
                 <td>{x.resolution}</td>
@@ -471,7 +499,9 @@ function Validate({ view, embed }: { view: UnifyView; embed: boolean }) {
       <div>
         <div className="chart-head">
           <h3 className="uf-h3">
-            All {view.site.patients.toLocaleString("en-GB")} patients with {view.indication.name.toLowerCase()} at {view.site.name}
+            {view.detailed
+              ? `${view.site.patients === 1 ? "The one detailed patient" : `All ${view.site.patients} detailed patients`} with ${view.detailed.diseaseName}`
+              : `All ${view.site.patients.toLocaleString("en-GB")} patients with ${view.indication.name.toLowerCase()} at ${view.site.name}`}
           </h3>
           {!embed && <SyntheticLabel />}
         </div>
@@ -490,7 +520,7 @@ function Validate({ view, embed }: { view: UnifyView; embed: boolean }) {
                   <td>{g}</td>
                   <td>
                     {view.checks.filter((c) => c.group === g).length} check{view.checks.filter((c) => c.group === g).length === 1 ? "" : "s"} ·{" "}
-                    {view.checks.filter((c) => c.group === g).reduce((n, c) => n + c.failing, 0).toLocaleString("en-GB")} records fail
+                    {((n) => `${n.toLocaleString("en-GB")} ${n === 1 ? "record fails" : "records fail"}`)(view.checks.filter((c) => c.group === g).reduce((n, c) => n + c.failing, 0))}
                   </td>
                   <td>
                     {view.checks.some((c) => c.group === g && c.status === "flag") ? (
@@ -551,6 +581,7 @@ function Validate({ view, embed }: { view: UnifyView; embed: boolean }) {
 function Review({ view, approved, onApprove, embed }: { view: UnifyView; approved: Set<string>; onApprove: (k: string[]) => void; embed: boolean }) {
   const queue = view.model.mappings.filter((m) => m.review);
   const open = queue.filter((m) => !approved.has(m.key));
+  const { rows: trail, more } = useShowAll(view.model.lineage.filter((l) => !embed || l.table !== "person"), embed ? 6 : 12, "traced rows");
   return (
     <div className="uf-review" data-testid="unify-review">
       <div>
@@ -560,7 +591,7 @@ function Review({ view, approved, onApprove, embed }: { view: UnifyView; approve
             {queue.map((m, k) => (
               <span key={m.key}>
                 {k > 0 && " · "}
-                <code>{m.raw}</code> → {m.standard.replace(/ \(synthetic concept \d+\)/, "")}
+                <code>{m.raw}</code> → {short(m.standard)}
               </span>
             ))}{" "}
             <span className="uf-badge uf-badge-ok">Approved by data steward</span>
@@ -608,7 +639,7 @@ function Review({ view, approved, onApprove, embed }: { view: UnifyView; approve
             </tr>
           </thead>
           <tbody>
-            {view.model.lineage.filter((l) => !embed || l.table !== "person").map((l) => {
+            {trail.map((l) => {
               const waiting = l.needs.filter((k) => !approved.has(k));
               return (
                 <tr key={l.key}>
@@ -629,7 +660,7 @@ function Review({ view, approved, onApprove, embed }: { view: UnifyView; approve
                   <td>
                     {embed ? (
                       <span className="uf-steps-inline">
-                        {[`From ${l.systemName}`, ...l.steps.map((s) => s.replace(/ \(synthetic concept \d+\)/, "")), ...(l.needs.length ? [waiting.length ? "Waiting for review" : "Approved by data steward"] : [])].join(" → ")}
+                        {[`From ${l.systemName}`, ...l.steps.map(short), ...(l.needs.length ? [waiting.length ? "Waiting for review" : "Approved by data steward"] : [])].join(" → ")}
                       </span>
                     ) : (
                       <ol className="uf-steps">
@@ -646,14 +677,27 @@ function Review({ view, approved, onApprove, embed }: { view: UnifyView; approve
             })}
           </tbody>
         </table>
+        {!embed && more}
+        {!embed && <Whole view={view} />}
       </div>
     </div>
   );
 }
 
+/** For an uploaded patient only one row of each kind is traced here; the whole history has its own page. */
+function Whole({ view }: { view: UnifyView }) {
+  return view.detailed ? (
+    <p className="small muted">
+      The latest row of each kind, out of {num(view.summary.omopRows)}. <Link href={`/data/patients?patient=${view.detailed.key}`}>The whole history →</Link>
+    </p>
+  ) : null;
+}
+
 function Ready({ view, approved, goReview, embed }: { view: UnifyView; approved: Set<string>; goReview: () => void; embed: boolean }) {
   const waiting = view.model.lineage.filter((l) => l.needs.some((k) => !approved.has(k)));
   const q = `indication=${view.indication.id}`;
+  const d = view.detailed;
+  const { rows, more } = useShowAll(view.model.lineage, embed ? 9 : 16, "rows");
   return (
     <div className="uf-ready" data-testid="unify-ready">
       <div>
@@ -682,7 +726,7 @@ function Ready({ view, approved, goReview, embed }: { view: UnifyView; approved:
             </tr>
           </thead>
           <tbody>
-            {view.model.lineage.map((l) => {
+            {rows.map((l) => {
               const w = l.needs.some((k) => !approved.has(k));
               const ev = view.omop.find((e) => e.table === l.table && e.date === l.date && l.row.startsWith(e.concept));
               return (
@@ -714,9 +758,11 @@ function Ready({ view, approved, goReview, embed }: { view: UnifyView; approved:
             })}
           </tbody>
         </table>
+        {!embed && more}
+        {!embed && <Whole view={view} />}
       </div>
       <div>
-        <h3 className="uf-h3">All of {view.site.name} in OMOP (every indication)</h3>
+        <h3 className="uf-h3">{d ? "This patient in OMOP" : `All of ${view.site.name} in OMOP (every indication)`}</h3>
         <table className="ev-table">
           <tbody>
             {view.inventory.map((t) => (
@@ -735,6 +781,22 @@ function Ready({ view, approved, goReview, embed }: { view: UnifyView; approved:
         {!embed && (
           <>
             <h3 className="uf-h3">Use the harmonized data</h3>
+            {d && (
+              <ul className="uf-use">
+                <li>
+                  <Link href={`/data/patients?patient=${d.key}`} data-testid="unify-to-history">
+                    <strong>This patient&apos;s whole history →</strong>
+                  </Link>
+                </li>
+                <li>
+                  <Link href={`/ehds/primary-use/patient-summary?patient=${d.key}`}>The same patient&apos;s summary for the EHDS (roadmap) →</Link>
+                </li>
+                <li>
+                  <Link href="/catalyst">BC Catalyst walkthrough, on the large synthetic dataset →</Link>
+                </li>
+              </ul>
+            )}
+            {!d && (
             <ul className="uf-use">
               <li>
                 <Link href={`/catalyst?tool=composer&${q}`} data-testid="unify-to-catalyst">
@@ -751,6 +813,7 @@ function Ready({ view, approved, goReview, embed }: { view: UnifyView; approved:
                 <Link href="/data">Data catalog →</Link>
               </li>
             </ul>
+            )}
             <details className="uf-notshown">
               <summary>Also described on bcplatforms.com, not shown in this walkthrough</summary>
               <ul>

@@ -30,7 +30,7 @@ export function formatDate(iso: string, f: DateFormat): string {
 }
 
 export interface OmopEvent {
-  table: "condition_occurrence" | "measurement" | "drug_exposure" | "procedure_occurrence" | "death";
+  table: "condition_occurrence" | "measurement" | "drug_exposure" | "procedure_occurrence" | "observation" | "device_exposure" | "visit_occurrence" | "death";
   date: string;
   conceptId: number | null;
   concept: string;
@@ -71,6 +71,10 @@ export interface SourceSystem {
   dateFormat: DateFormat | null;
   columns: string[];
   rows: string[][];
+  /** Records in all, when only the latest are listed; `shown` says so, `also` names what else the system holds. */
+  total?: number;
+  shown?: string;
+  also?: string;
   /** Free text, for the unstructured source. */
   text?: string;
 }
@@ -84,8 +88,8 @@ export interface Extracted {
   value: string;
   /** Where it lands in OMOP. */
   target: string;
-  /** "new": only in the note; "duplicate": also in a structured source, loaded once. */
-  status: "new" | "duplicate";
+  /** "new": only in the note; "duplicate": also in a structured source, loaded once; "aside": no standard code, so not loaded. */
+  status: "new" | "duplicate" | "aside";
 }
 
 export type MappingKind = "code" | "value" | "format";
@@ -101,6 +105,8 @@ export interface Mapping {
   table: string;
   /** Suggestions from free text and new local codes wait for a reviewer. */
   review: boolean;
+  /** No standard concept: kept aside, not loaded. */
+  aside?: boolean;
 }
 
 export interface Lineage {

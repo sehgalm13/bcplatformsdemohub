@@ -3,6 +3,10 @@ import { loadUnify, type UnifyFile } from "@demo-hub/content";
 import { getContent } from "./content";
 import { siteInventory } from "./evidence";
 import { SimulatorError, querySynthetic, quote } from "./simulator";
+import { detailedChecks, detailedUnify } from "./detailed-demos-model";
+import { samePicker, type DetailedChoices, type DetailedPatient } from "./detailed-patients";
+import { diseaseOf, inSentence, whoIs } from "./detailed-patients-model";
+import { euSite } from "./eu-site";
 import { buildUnifyModel, type DateFormat, type OmopEvent, type UnifyModel } from "./unify-model";
 
 /**
@@ -35,18 +39,62 @@ export interface UnifyView {
   inventory: { table: string; label: string; rows: string }[];
   /** Raw source rows in, OMOP rows out, for this person. */
   summary: { systems: number; idSchemes: number; dateFormats: number; rawRecords: number; omopRows: number };
+  /** An uploaded patient (Synthea) instead of one of the extract. */
+  detailed?: DetailedView;
 }
 
-const cache = new Map<string, UnifyView>();
+export interface DetailedView {
+  /** `?patient=` of this patient. */
+  key: string;
+  disease: string;
+  /** As written in the middle of a sentence. */
+  diseaseName: string;
+  who: string;
+  /** Everybody in the upload with the disease. */
+  people: { id: string; name: string }[];
+}
+export const detailedView = (d: DetailedPatient): DetailedView => ({ key: d.key, disease: d.group.disease.id, diseaseName: inSentence(d.group.disease.name), who: whoIs(d.entry), people: samePicker(d) });
+export type { DetailedChoices };
+
+const cache = new Map<string, Promise<UnifyView>>();
 const COMPLETENESS_FLAG = 0.5;
 
 export async function unifyFor(indicationId: string | null): Promise<UnifyView> {
   const c = getContent();
   const cfg = c.synthetic;
   const ind = cfg.indications.find((i) => i.id === indicationId) ?? cfg.indications.find((i) => i.id === "t2d") ?? cfg.indications[0];
-  const hit = cache.get(ind.id);
-  if (hit) return hit;
+  let hit = cache.get(ind.id);
+  if (!hit) {
+    // One reading for everybody who asks at the same time; a failed one is not kept.
+    hit = readIndication(c, ind);
+    cache.set(ind.id, hit);
+    hit.catch(() => cache.delete(ind.id));
+  }
+  return hit;
+}
 
+/** The same stages for one uploaded patient, shown at the largest synthetic hospital in the EU. */
+export async function unifyForDetailed(d: DetailedPatient): Promise<UnifyView> {
+  const c = getContent();
+  const content = loadUnify(c.root);
+  const site = await euSite();
+  const demo = detailedUnify({ patient: d.patient, disease: d.group.disease, file: d.file, icd: d.index.icd, site });
+  return {
+    content: { product: content.product, framing: content.framing.replace("the synthetic extract", "the uploaded synthetic patients").replace("synthetic\n  extract", "uploaded synthetic patients"), stages: content.stages },
+    indication: { id: d.group.disease.id, name: d.group.disease.name },
+    indications: c.synthetic.indications.map((i) => ({ id: i.id, name: i.name })),
+    site: { name: site.name, country: site.country, countryName: site.countryName, patients: d.group.patients.length },
+    model: demo.model,
+    omop: demo.omop,
+    checks: detailedChecks(d.group, diseaseOf(d.file, d.index.icd)),
+    inventory: demo.inventory,
+    summary: demo.summary,
+    detailed: detailedView(d),
+  };
+}
+
+async function readIndication(c: ReturnType<typeof getContent>, ind: ReturnType<typeof getContent>["synthetic"]["indications"][number]): Promise<UnifyView> {
+  const cfg = c.synthetic;
   const content = loadUnify(c.root);
   const indLit = quote(ind.id);
 
@@ -156,7 +204,7 @@ export async function unifyFor(indicationId: string | null): Promise<UnifyView> 
   }));
 
   const used = model.sources.filter((s) => s.rows.length || s.text);
-  const view: UnifyView = {
+  return {
     content: { product: content.product, framing: content.framing, stages: content.stages },
     indication: { id: ind.id, name: ind.name },
     indications: cfg.indications.map((i) => ({ id: i.id, name: i.name })),
@@ -173,8 +221,6 @@ export async function unifyFor(indicationId: string | null): Promise<UnifyView> 
       omopRows: events.length + 1,
     },
   };
-  cache.set(ind.id, view);
-  return view;
 }
 
 async function conceptName(name: string) {

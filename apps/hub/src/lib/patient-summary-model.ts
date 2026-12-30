@@ -54,12 +54,15 @@ export interface PsItem {
   /** As stored in the source system: local code, wording and date format. */
   raw: string;
   local: string | null;
-  standard: { conceptId: number; name: string } | null;
+  /** `code`: the international code to show in place of the synthetic concept number ("LOINC 4548-4"). */
+  standard: { conceptId: number; name: string; code?: string } | null;
   icd10: { code: string; text: string } | null;
   data: "extract" | "supplement" | "derived";
   origin: ItemOrigin;
   /** Items taken from free text wait for a clinician. */
   review: boolean;
+  /** What else a clinician is asked: "no end recorded: still taken?". */
+  ask?: string;
   /** The same fact held in other systems, loaded once. */
   duplicates: { system: string; raw: string }[];
 }
@@ -73,6 +76,8 @@ export interface PsSource {
   dateFormat: DateFormat;
   columns: string[];
   rows: string[][];
+  /** Records in all, when only some are listed. */
+  total?: number;
   text: string | null;
 }
 
@@ -417,7 +422,7 @@ export function structuredView(m: PatientSummaryModel, approved: Set<string>) {
           .filter((i) => !i.review || approved.has(i.key))
           .map((i) => ({
             display: i.label,
-            ...(i.standard ? { code: { system: "synthetic-vocabulary", value: i.standard.conceptId } } : {}),
+            ...(i.standard ? { code: i.standard.code ? { system: i.standard.code.replace(/ \S+$/, ""), value: i.standard.code.split(" ").pop() } : { system: "synthetic-vocabulary", value: i.standard.conceptId } } : {}),
             ...(i.icd10 ? { icd10: i.icd10.code } : {}),
             ...(i.date ? { date: i.date } : {}),
             ...(i.status ? { status: i.status } : {}),

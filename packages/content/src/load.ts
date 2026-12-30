@@ -20,6 +20,7 @@ import {
   type SiteClaimsFile,
   type SiteEpiFile,
   PatternsFileSchema,
+  DetailedDiseasesFileSchema,
   UnifyFileSchema,
   PersonaFrontmatterSchema,
   StorylineSchema,
@@ -27,6 +28,7 @@ import {
   type CatalystFile,
   type HomeFile,
   type PatternsFile,
+  type DetailedDiseasesFile,
   type UnifyFile,
   type PersonaFrontmatter,
   type Storyline,
@@ -194,6 +196,11 @@ export function loadSummaryPrompt(root = findRepoRoot()): { version: string; tex
 
 export function loadCatalyst(root = findRepoRoot()): CatalystFile {
   return CatalystFileSchema.parse(readYaml(contentPath(root, "catalyst", "catalyst.yaml")));
+}
+
+/** The diseases of the uploaded detailed synthetic patients (names, areas, OHDSI concept numbers, ICD-10). */
+export function loadDetailedDiseases(root = findRepoRoot()): DetailedDiseasesFile {
+  return DetailedDiseasesFileSchema.parse(readYaml(contentPath(root, "synthea", "diseases.yaml")));
 }
 
 export function loadUnify(root = findRepoRoot()): UnifyFile {

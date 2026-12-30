@@ -30,7 +30,7 @@ export interface CxField {
   system: string;
   /** As stored in the source system. */
   raw: string;
-  code: { local: string; conceptId: number; name: string } | null;
+  code: { local: string; conceptId: number; name: string; standard?: string } | null;
   /** Who registered it and when (synthetic). */
   author: string | null;
   at: string | null;

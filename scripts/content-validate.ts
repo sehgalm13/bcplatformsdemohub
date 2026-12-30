@@ -19,6 +19,7 @@ import {
   loadPatientSummary,
   loadPrimaryUse,
   loadEhds,
+  loadDetailedDiseases,
   loadHome,
   loadSiteTopics,
   loadSiteAliases,
@@ -149,6 +150,7 @@ if (patientSummary) {
 
 // Home page: presenters may show it in meetings, so it gets the same check as prospect pages.
 const home = attempt("content/home.yaml", () => loadHome(root));
+attempt("content/synthea/diseases.yaml", () => loadDetailedDiseases(root));
 attempt("content/sites/topics.yaml", () => loadSiteTopics(root));
 // Site Intelligence alias list: known countries, no spelling claimed twice in one city, each ROR id once.
 attempt("content/sites/aliases.yaml", () => {

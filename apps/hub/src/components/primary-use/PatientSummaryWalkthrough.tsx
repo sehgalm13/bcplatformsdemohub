@@ -6,10 +6,14 @@ import { SyntheticLabel } from "@/components/charts/common";
 import { PuNav } from "./PuNav";
 import { RegRef } from "@/components/ehds/RegRef";
 import type { Excerpt } from "@/lib/ehds";
+import { DemoPicker } from "@/components/DemoPicker";
+import { useShowAll } from "@/components/ShowAll";
+import type { DetailedChoices } from "@/lib/unify";
 import type { PatientSummaryView } from "@/lib/patient-summary";
 import { structuredView, type PsItem, type PsSection, type PsSource } from "@/lib/patient-summary-model";
 
 type StageId = PatientSummaryView["content"]["stages"][number]["id"];
+const NO_CHOICES: DetailedChoices = { areas: [] };
 const STATUS_LABEL: Record<PsSection["status"], string> = { filled: "Filled", empty: "Nothing recorded", "not-held": "Not held", "not-applicable": "Not applicable" };
 const released = (n: number) => (n > 0 && n < 10 ? "<10" : n.toLocaleString("en-GB"));
 
@@ -20,11 +24,13 @@ const released = (n: number) => (n > 0 && n < 10 ? "<10" : n.toLocaleString("en-
  */
 export function PatientSummaryWalkthrough({
   view,
+  choices = NO_CHOICES,
   refs,
   initial,
   embed = false,
 }: {
   view: PatientSummaryView;
+  choices?: DetailedChoices;
   refs: Record<string, Excerpt>;
   initial?: StageId;
   embed?: boolean;
@@ -48,7 +54,7 @@ export function PatientSummaryWalkthrough({
   const effApproved = embed && stages.findIndex((s) => s.id === "check") <= i ? new Set(pending.map((x) => x.key)) : approved;
   const approve = (keys: string[]) => setApproved((a) => new Set([...a, ...keys]));
   const go = (q: Record<string, string>) => {
-    const p = new URLSearchParams({ indication: view.indication.id, stage: stage.id, ...q });
+    const p = new URLSearchParams({ ...q, stage: stage.id });
     startTransition(() => router.push(`/ehds/primary-use/patient-summary?${p}`, { scroll: false }));
   };
 
@@ -78,16 +84,7 @@ export function PatientSummaryWalkthrough({
           <button type="button" className="secondary ps-notes-toggle" aria-pressed={notesOn} onClick={toggleNotes} data-testid="ps-notes-toggle">
             Presenter notes {notesOn ? "on" : "off"}
           </button>
-          <label className="ev-picker">
-            Indication:{" "}
-            <select value={view.indication.id} data-testid="ps-indication" onChange={(e) => go({ indication: e.target.value })}>
-              {view.indications.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <DemoPicker value={view.indication.id} options={view.indications} choices={choices} detailed={view.detailed} testId="ps-indication" onPick={(q) => go(q as Record<string, string>)} />
         </div>
       </div>
       <p className="uf-framing small muted" data-testid="ps-framing">
@@ -100,7 +97,7 @@ export function PatientSummaryWalkthrough({
             In: one hospital ({view.site.name})
           </span>
           <span>
-            <strong>{view.model.counts.systems}</strong> source systems · <strong>{view.model.counts.rawRecords}</strong> records ·{" "}
+            <strong>{view.model.counts.systems}</strong> source systems · <strong>{view.model.counts.rawRecords.toLocaleString("en-GB")}</strong> records ·{" "}
             <strong>{view.diagnoses}</strong> diagnoses
           </span>
         </div>
@@ -159,7 +156,7 @@ export function PatientSummaryWalkthrough({
           {i === stages.length - 1 && (
             <div className="pu-next" data-testid="ps-what-next">
               <p className="uf-q">What next?</p>
-              <a href={`/ehds/primary-use/categories/e-prescriptions?indication=${view.indication.id}`}>See this patient in the other five categories →</a>
+              <a href={`/ehds/primary-use/categories/e-prescriptions?${view.detailed ? `patient=${view.detailed.key}` : `indication=${view.indication.id}`}`}>See this patient in the other five categories →</a>
               <a href="/ehds/primary-use/sample">Plan it for a hospital: the integration roadmap →</a>
             </div>
           )}
@@ -194,7 +191,7 @@ function StagePanel({
   switch (id) {
     case "sources":
       return (
-        <div className="uf-sources" data-testid="ps-sources">
+        <div className={`uf-sources ${view.detailed ? "uf-sources-long" : ""}`} data-testid="ps-sources">
           {m.sources.map((s) => (
             <SourceCard key={s.id} s={s} />
           ))}
@@ -205,7 +202,7 @@ function StagePanel({
     case "assemble":
       return <SectionsPanel view={view} approved={approved} mode="assemble" />;
     case "code":
-      return <CodePanel items={m.items} names={new Map(m.sources.map((v) => [v.id, v.name]))} embed={embed} />;
+      return <CodePanel items={m.items} names={new Map(m.sources.map((v) => [v.id, v.name]))} embed={embed} detailed={!!view.detailed} />;
     case "check":
       return <CheckPanel view={view} approved={approved} onApprove={onApprove} embed={embed} />;
     case "deliver":
@@ -216,6 +213,7 @@ function StagePanel({
 }
 
 function SourceCard({ s }: { s: PsSource }) {
+  const { rows, more } = useShowAll(s.rows, s.total === undefined ? Infinity : 8, "listed");
   return (
     <article className={`uf-source uf-source-${s.kind}`} data-testid="ps-source">
       <header>
@@ -231,7 +229,7 @@ function SourceCard({ s }: { s: PsSource }) {
         <div className="uf-scroll">
           <table className="uf-raw">
             <tbody>
-              {s.rows.map((r, k) => (
+              {rows.map((r, k) => (
                 <tr key={k}>
                   {r.map((v, j) => (
                     <td key={j}>{v}</td>
@@ -243,6 +241,12 @@ function SourceCard({ s }: { s: PsSource }) {
         </div>
       ) : (
         <p className="small muted">No records for this patient.</p>
+      )}
+      {more}
+      {!!s.total && s.total > s.rows.length && (
+        <p className="small muted dp-src-note">
+          {s.rows.length} of {s.total} records in the summary
+        </p>
       )}
     </article>
   );
@@ -293,6 +297,7 @@ function ItemLine({ x, approved, names, showSource = true }: { x: PsItem; approv
           {x.origin === "free-text" ? " (free text)" : ""}
           {x.duplicates.length > 0 && <> · also in {x.duplicates.map((v) => names.get(v.system)).join(", ")}, kept once</>}
           {x.data === "supplement" && <> · synthetic supplement</>}
+          {x.ask && <> · {x.ask}</>}
         </span>
       )}
       {waiting && <span className="ps-chip ps-chip-review">awaiting review</span>}
@@ -317,14 +322,11 @@ function SectionsPanel({ view, approved, mode }: { view: PatientSummaryView; app
               <span className={`ps-status ps-status-${waiting ? "not-held" : s.status}`}>{waiting ? "Awaiting review" : STATUS_LABEL[s.status]}</span>
             </header>
             {items.length ? (
-              <ul>
-                {items.map((x) => (
-                  <ItemLine key={x.key} x={x} approved={approved} names={names} showSource={mode === "assemble"} />
-                ))}
-              </ul>
+              <SectionItems items={items} approved={approved} names={names} showSource={mode === "assemble"} />
             ) : (
               <p className="small muted">{waiting ? "Not shared until a clinician confirms it." : s.note}</p>
             )}
+            {items.length > 0 && s.note && mode === "assemble" && <p className="small muted dp-src-note">{s.note}</p>}
           </li>
         );
       })}
@@ -332,8 +334,23 @@ function SectionsPanel({ view, approved, mode }: { view: PatientSummaryView; app
   );
 }
 
-function CodePanel({ items, names, embed }: { items: PsItem[]; names: Map<string, string>; embed: boolean }) {
+function SectionItems({ items, approved, names, showSource }: { items: PsItem[]; approved: Set<string>; names: Map<string, string>; showSource: boolean }) {
+  const { rows, more } = useShowAll(items, 6);
+  return (
+    <>
+      <ul>
+        {rows.map((x) => (
+          <ItemLine key={x.key} x={x} approved={approved} names={names} showSource={showSource} />
+        ))}
+      </ul>
+      {more}
+    </>
+  );
+}
+
+function CodePanel({ items, names, embed, detailed }: { items: PsItem[]; names: Map<string, string>; embed: boolean; detailed: boolean }) {
   const coded = items.filter((x) => x.local);
+  const { rows, more } = useShowAll(coded, 25, "coded items");
   return (
     <div data-testid="ps-code">
       <div className={embed ? "" : "uf-scroll"}>
@@ -342,27 +359,29 @@ function CodePanel({ items, names, embed }: { items: PsItem[]; names: Map<string
             <tr>
               <th scope="col">Item</th>
               <th scope="col">Local code (system)</th>
-              <th scope="col">Standard code (synthetic vocabulary)</th>
+              <th scope="col">{detailed ? "Standard code" : "Standard code (synthetic vocabulary)"}</th>
               <th scope="col">ICD-10</th>
             </tr>
           </thead>
           <tbody>
-            {(embed ? coded.slice(0, 9) : coded).map((x) => (
+            {(embed ? coded.slice(0, 9) : rows).map((x) => (
               <tr key={x.key}>
                 <td>{x.label}</td>
                 <td>
                   <code>{x.local}</code> <span className="small muted">{names.get(x.system)}</span>
                 </td>
-                <td>{x.standard ? <code>{x.standard.conceptId}</code> : "·"}</td>
+                <td>{x.standard ? <code title={x.standard.code && x.standard.name}>{x.standard.code ?? x.standard.conceptId}</code> : "·"}</td>
                 <td>{x.icd10 ? <code title={x.icd10.text}>{x.icd10.code}</code> : ""}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        {!embed && more}
       </div>
       <p className="small muted">
-        Concept ids are from the demo&apos;s synthetic vocabulary, standing in for the coding systems the exchange format will set. Problems also carry an
-        ICD-10 code.
+        {detailed
+          ? "SNOMED CT, LOINC, RxNorm and CVX codes from the patient's history. Which coding systems the exchange format will use is set by implementing acts. Problems also carry an ICD-10 code."
+          : "Concept ids are from the demo's synthetic vocabulary, standing in for the coding systems the exchange format will set. Problems also carry an ICD-10 code."}
       </p>
     </div>
   );
@@ -408,10 +427,11 @@ function CheckPanel({ view, approved, onApprove, embed }: { view: PatientSummary
           <ul className="ps-review-list">
             {m.items
               .filter((x) => x.review)
+              .slice(0, embed && view.detailed ? 5 : undefined)
               .map((x) => (
                 <li key={x.key}>
                   <span>
-                    <strong>{x.label}</strong> <span className="small muted">(free text in {m.sources.find((v) => v.id === x.system)?.name})</span>
+                    <strong>{x.label}</strong> <span className="small muted">({x.ask ?? `free text in ${m.sources.find((v) => v.id === x.system)?.name}`})</span>
                   </span>
                   {approved.has(x.key) ? (
                     <span className="ok small">Confirmed</span>
@@ -432,7 +452,9 @@ function CheckPanel({ view, approved, onApprove, embed }: { view: PatientSummary
       {!embed && (
         <details className="ps-site" data-testid="ps-site-checks">
           <summary>
-            Across the synthetic site: section completeness for all {released(view.site.patients)} patients with {view.indication.name.toLowerCase()}
+            {view.detailed
+              ? `Across the detailed patients: section completeness for ${view.site.patients === 1 ? "the one patient" : `all ${view.site.patients} patients`} with ${view.detailed.diseaseName}`
+              : `Across the synthetic site: section completeness for all ${released(view.site.patients)} patients with ${view.indication.name.toLowerCase()}`}
           </summary>
           <table className="ev-table">
             <thead>
@@ -449,14 +471,14 @@ function CheckPanel({ view, approved, onApprove, embed }: { view: PatientSummary
                     {s.n}. {s.name}
                   </td>
                   <td>
-                    {s.status === "not-held" ? "·" : `${released(s.filled)} of ${released(s.applicable)} (${s.applicable ? Math.round((100 * s.filled) / s.applicable) : 0}%)`}
+                    {s.status === "not-held" ? "·" : `${view.detailed ? s.filled : released(s.filled)} of ${view.detailed ? s.applicable : released(s.applicable)} (${s.applicable ? Math.round((100 * s.filled) / s.applicable) : 0}%)`}
                   </td>
                   <td className={s.status === "pass" ? "ok" : "pu-flag"}>{s.status === "not-held" ? "Not held at this hospital" : s.status === "flag" ? "Gap: under 50%" : ""}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="small muted">Computed live on synthetic data, including the synthetic supplements. Illustrative (synthetic data).</p>
+          <p className="small muted">{view.detailed ? "Computed on the uploaded synthetic patients." : "Computed live on synthetic data, including the synthetic supplements."} Illustrative (synthetic data).</p>
         </details>
       )}
     </div>
@@ -472,7 +494,7 @@ function trail(x: PsItem, view: PatientSummaryView, approved: Set<string>): stri
     link ? `Linked by ${link.idLabel} ${link.idValue} to ${view.model.patientId}` : "",
     ...x.duplicates.map((d) => `Same fact in ${name(d.system)} (${d.raw}): kept once`),
     `Placed in section ${sec.n}, ${sec.name}`,
-    x.local && x.standard ? `Coded ${x.local} → ${x.standard.conceptId}${x.icd10 ? `, ICD-10 ${x.icd10.code}` : ""}` : "",
+    x.local && x.standard ? `Coded ${x.local} → ${x.standard.code ?? x.standard.conceptId}${x.icd10 ? `, ICD-10 ${x.icd10.code}` : ""}` : "",
     x.review ? (approved.has(x.key) ? "Confirmed by the responsible clinician" : "Awaiting clinician review: not shared yet") : "",
   ].filter(Boolean);
 }
@@ -550,6 +572,16 @@ const PLAIN: Record<string, string> = {
   rare: "Rare disease",
 };
 
+function PatientItems({ items, children }: { items: PsItem[]; children: (x: PsItem) => React.ReactNode }) {
+  const { rows, more } = useShowAll(items, 6);
+  return (
+    <>
+      <ul>{rows.map(children)}</ul>
+      {more}
+    </>
+  );
+}
+
 function PatientPanel({ view, refs, approved }: { view: PatientSummaryView; refs: Record<string, Excerpt>; approved: Set<string> }) {
   const byKey = new Map(view.model.items.map((x) => [x.key, x]));
   const access = refs["ehds-a3-1"];
@@ -565,15 +597,15 @@ function PatientPanel({ view, refs, approved }: { view: PatientSummaryView; refs
             return (
               <section key={s.n}>
                 <h4>{PLAIN[s.id] ?? s.name}</h4>
-                <ul>
-                  {items.map((x) => (
+                <PatientItems items={items}>
+                  {(x) => (
                     <li key={x.key}>
                       {x.label}
                       {x.status === "past" ? " (past)" : ""}
                       {x.detail && s.id !== "history" ? <span className="muted"> · {x.detail}</span> : s.id === "history" ? <span className="muted"> {x.detail}</span> : null}
                     </li>
-                  ))}
-                </ul>
+                  )}
+                </PatientItems>
               </section>
             );
           })}
@@ -657,6 +689,7 @@ function DeliverCompact({ view, approved }: { view: PatientSummaryView; approved
 const TELLING = ["problems", "medicines", "results", "allergies", "devices", "patient-provided"];
 
 function AssembleCompact({ view, approved }: { view: PatientSummaryView; approved: Set<string> }) {
+  const most = view.detailed ? 2 : 3;
   const byKey = new Map(view.model.items.map((x) => [x.key, x]));
   const names = new Map(view.model.sources.map((v) => [v.id, v.name]));
   return (
@@ -674,7 +707,7 @@ function AssembleCompact({ view, approved }: { view: PatientSummaryView; approve
               </header>
               {items.length ? (
                 <ul>
-                  {items.slice(0, 3).map((x) => (
+                  {items.slice(0, most).map((x) => (
                     <li key={x.key} className="ps-item">
                       <span className="ps-item-label">{x.label}</span>
                       {x.status && <span className={`ps-chip ps-chip-${x.status}`}>{x.status}</span>}
@@ -685,7 +718,7 @@ function AssembleCompact({ view, approved }: { view: PatientSummaryView; approve
                       </span>
                     </li>
                   ))}
-                  {items.length > 3 && <li className="small muted">and {items.length - 3} more</li>}
+                  {items.length > most && <li className="small muted">and {items.length - most} more</li>}
                 </ul>
               ) : (
                 <p className="small muted">{s.note}</p>
@@ -717,7 +750,7 @@ function SourcesCompact({ view }: { view: PatientSummaryView }) {
                   <code>{r.join(" | ")}</code>
                 </li>
               ))}
-              {s.rows.length > 3 && <li className="small muted">and {s.rows.length - 3} more</li>}
+              {s.rows.length > 3 && <li className="small muted">and {(s.total ?? s.rows.length) - 3} more</li>}
               {!s.rows.length && <li className="small muted">No records for this patient.</li>}
             </ul>
           )}

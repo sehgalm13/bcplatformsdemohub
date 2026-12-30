@@ -3,6 +3,13 @@ import { loadPatientSummary, loadUnify, type PatientSummaryContent } from "@demo
 import { getContent } from "./content";
 import { buildPatientSummary, type PatientSummaryModel, type PsDiagnosis, type PsEvent, type PsInput, type SectionStatus } from "./patient-summary-model";
 import { SimulatorError, querySynthetic, quote } from "./simulator";
+import { detailedCategories, detailedSections, detailedSummary } from "./detailed-demos-model";
+import type { DetailedPatient } from "./detailed-patients";
+import { diseaseOf } from "./detailed-patients-model";
+import { euSite } from "./eu-site";
+import { categoryExamples, type CategoryExample } from "./category-model";
+import { detailedView, type DetailedView } from "./unify";
+import type { PrimaryUseContent } from "@demo-hub/content";
 import type { DateFormat } from "./unify-model";
 
 /**
@@ -29,11 +36,12 @@ export interface PatientSummaryView {
   diagnoses: number;
   model: PatientSummaryModel;
   siteChecks: SiteSectionCheck[];
-  /** The synthetic patient's input, reused by the other categories' examples. */
-  input: PsInput;
+  /** The synthetic patient's input, reused by the other categories' examples; an uploaded patient has none. */
+  input: PsInput | null;
+  detailed?: DetailedView;
 }
 
-const cache = new Map<string, PatientSummaryView>();
+const cache = new Map<string, Promise<PatientSummaryView>>();
 export const SITE_FLAG = 0.5;
 
 type Cfg = ReturnType<typeof getContent>["synthetic"];
@@ -53,10 +61,51 @@ export async function patientSummaryFor(indicationId: string | null): Promise<Pa
   const c = getContent();
   const cfg = c.synthetic;
   const ind = cfg.indications.find((i) => i.id === indicationId) ?? cfg.indications.find((i) => i.id === "nsclc") ?? cfg.indications[0];
-  const key = ind.id;
-  const hit = cache.get(key);
-  if (hit) return hit;
+  let hit = cache.get(ind.id);
+  if (!hit) {
+    hit = readIndication(c, ind);
+    cache.set(ind.id, hit);
+    hit.catch(() => cache.delete(ind.id));
+  }
+  return hit;
+}
 
+/** The stage texts speak of a synthetic vocabulary: an uploaded patient carries the international codes. */
+const realCodes = <T extends PatientSummaryContent["stages"][number]>(s: T): T =>
+  s.id === "code" ? { ...s, explain: s.explain.replace(/ Here a synthetic vocabulary stands in for .*$/, " Here they are SNOMED CT, LOINC, RxNorm and CVX codes; the exchange format's coding systems are set by implementing acts.") } : s;
+
+/** The same summary for one uploaded patient, from their own history. */
+export async function patientSummaryForDetailed(d: DetailedPatient): Promise<PatientSummaryView> {
+  const c = getContent();
+  const content = loadPatientSummary(c.root);
+  const site = await euSite();
+  const { summaryDate, diagnoses, ...model } = detailedSummary({ patient: d.patient, disease: d.group.disease, file: d.file, icd: d.index.icd, site }, content);
+  return {
+    content: { framing: content.framing, stages: content.stages.map(realCodes), refs: content.refs, annex: content.annex },
+    indication: { id: d.group.disease.id, name: d.group.disease.name },
+    indications: c.synthetic.indications.map((i) => ({ id: i.id, name: i.name })),
+    site: { name: site.name, country: site.country, countryName: site.countryName, patients: d.group.patients.length },
+    summaryDate,
+    diagnoses,
+    model,
+    siteChecks: detailedSections(d.group, content, diseaseOf(d.file, d.index.icd)),
+    input: null,
+    detailed: detailedView(d),
+  };
+}
+
+/** One of the other five categories, for the patient of the walkthrough or an uploaded one. */
+export async function categoryFor(id: CategoryExample["id"], examples: PrimaryUseContent["examples"], indication: string | null, d: DetailedPatient | null) {
+  if (d) {
+    const site = await euSite();
+    return { indication: { id: d.group.disease.id, name: d.group.disease.name }, indications: getContent().synthetic.indications.map((i) => ({ id: i.id, name: i.name })), detailed: detailedView(d) as DetailedView | undefined, x: detailedCategories({ patient: d.patient, disease: d.group.disease, file: d.file, icd: d.index.icd, site }, examples)[id] };
+  }
+  const view = await patientSummaryFor(indication);
+  return { indication: view.indication, indications: view.indications, detailed: undefined, x: categoryExamples(view.input!, examples)[id] };
+}
+
+async function readIndication(c: ReturnType<typeof getContent>, ind: Cfg["indications"][number]): Promise<PatientSummaryView> {
+  const cfg = c.synthetic;
   const content = loadPatientSummary(c.root);
   const unify = loadUnify(c.root);
   const indLit = quote(ind.id);
@@ -181,7 +230,7 @@ export async function patientSummaryFor(indicationId: string | null): Promise<Pa
     };
   });
 
-  const view: PatientSummaryView = {
+  return {
     content: { framing: content.framing, stages: content.stages, refs: content.refs, annex: content.annex },
     indication: { id: ind.id, name: ind.name },
     indications: cfg.indications.map((i) => ({ id: i.id, name: i.name })),
@@ -192,6 +241,4 @@ export async function patientSummaryFor(indicationId: string | null): Promise<Pa
     siteChecks,
     input,
   };
-  cache.set(key, view);
-  return view;
 }

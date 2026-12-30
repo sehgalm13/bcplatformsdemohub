@@ -1,7 +1,8 @@
 import { UnifyWalkthrough } from "@/components/unify/UnifyWalkthrough";
 import { requirePresenter } from "@/lib/session";
 import { SimulatorError } from "@/lib/simulator";
-import { unifyFor } from "@/lib/unify";
+import { detailedChoices, detailedPatient } from "@/lib/detailed-patients";
+import { unifyFor, unifyForDetailed } from "@/lib/unify";
 
 export const dynamic = "force-dynamic";
 
@@ -9,13 +10,14 @@ export const dynamic = "force-dynamic";
 export default async function UnifyPage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   await requirePresenter();
   const q = await searchParams;
+  const [patient, choices] = await Promise.all([detailedPatient(q.patient), detailedChoices()]);
   let view;
   try {
-    view = await unifyFor(q.indication ?? null);
+    view = patient ? await unifyForDetailed(patient) : await unifyFor(q.indication ?? null);
   } catch (e) {
     if (e instanceof SimulatorError) return <p className="issue-error">The synthetic extract is missing. Run: pnpm data:generate</p>;
     throw e;
   }
   const stage = view.content.stages.find((s) => s.id === q.stage)?.id;
-  return <UnifyWalkthrough key={view.indication.id} view={view} initial={stage} />;
+  return <UnifyWalkthrough key={view.detailed?.key ?? view.indication.id} view={view} choices={choices} initial={stage} />;
 }
