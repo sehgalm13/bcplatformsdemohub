@@ -567,10 +567,13 @@ export interface TrialSite {
   name: string;
   studies: number;
 }
-type SiteLike = { key: string; name: string; city: string; country: string; ror?: { id: string }; studies: { key: string }[] };
+type SiteLike = { key: string; name: string; city: string; country: string; ror?: { id: string; name?: string; names?: string[] }; studies: { key: string }[] };
 /**
  * The trial sites of the same search. An organisation is taken for one by its ROR identifier, or, for a site without
  * one, when the site has exactly one of its names in its own city and country, and no other organisation has it too.
+ * ROR has two records for some hospitals ("Nordland Hospital" and "Nordland Hospital Trust" in Bodø), so an organisation
+ * found in neither way, nor through its parent, is also a site of exactly its name that was matched to another record,
+ * unless that record has the name as well.
  */
 export function withTrialSites(rows: OrgRow[], sites: SiteLike[]): OrgShown[] {
   const by = new Map(sites.flatMap((s) => (s.ror ? [[s.ror.id, s] as const] : [])));
@@ -583,15 +586,20 @@ export function withTrialSites(rows: OrgRow[], sites: SiteLike[]): OrgShown[] {
         named.set(k, named.has(k) && named.get(k) !== r ? null : r);
       }
   const exact = new Map<OrgRow, SiteLike[]>();
+  const otherRecord = new Map<OrgRow, SiteLike[]>();
   for (const s of sites) {
-    const r = s.ror ? null : named.get(place(countryCode(s.country), s.city, normaliseName(s.name)));
-    if (r) exact.set(r, [...(exact.get(r) ?? []), s]);
+    const name = normaliseName(s.name);
+    const r = named.get(place(countryCode(s.country), s.city, name));
+    if (!r || (s.ror && [s.ror.name ?? "", ...(s.ror.names ?? [])].some((n) => normaliseName(n) === name))) continue;
+    const to = s.ror ? otherRecord : exact;
+    to.set(r, [...(to.get(r) ?? []), s]);
   }
   const shown = (l: SiteLike[]): TrialSite => ({ keys: l.map((s) => s.key), name: l[0].name, studies: new Set(l.flatMap((s) => s.studies.map((x) => x.key))).size });
   return rows.map((r) => {
     const own = by.get(r.ror);
-    const found = [...(own ? [own] : []), ...(exact.get(r) ?? [])];
-    const p = found.length ? undefined : r.parentRors?.map((x) => by.get(x)).find((x) => x);
+    const sure = [...(own ? [own] : []), ...(exact.get(r) ?? [])];
+    const p = sure.length ? undefined : r.parentRors?.map((x) => by.get(x)).find((x) => x);
+    const found = sure.length || p ? sure : (otherRecord.get(r) ?? []);
     return { ...r, site: found.length ? shown(found) : null, ...(p ? { parentSite: shown([p]) } : {}) };
   });
 }
@@ -607,7 +615,10 @@ export interface SitePapers {
   /** Linked to it by OpenAlex only: not confirmed, never counted in. */
   open: number;
 }
-/** The papers per trial-site row (its key): the organisation it was found to be, by the rules of `withTrialSites`. */
+/**
+ * The papers per trial-site row (its key): the organisation it was found to be, by the rules of `withTrialSites`. When two
+ * records of one hospital lead to the same row, the larger count stands: they share papers, so they are never added up.
+ */
 export function papersBySite(rows: OrgShown[], papers: Paper[]): Map<string, SitePapers> {
   const by = new Map(papers.map((p) => [p.id, p]));
   const out = new Map<string, SitePapers>();

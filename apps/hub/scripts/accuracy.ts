@@ -23,6 +23,7 @@ const PANEL: [string, string[]][] = [
   ["Crohn's disease", ["France", "Belgium"]], // Reims's Robert Debré counted for Paris's
   ["amyotrophic lateral sclerosis", ["Germany", "Spain"]], // DRKS studies coded as motor neuron disease were missed
   ["small cell lung cancer", ["Netherlands", "Belgium"]], // six in seven trials listed were non-small cell
+  ["heart failure", ["Norway", "Italy"]], // Nordland Hospital Trust: its site was matched to ROR's other record of the hospital
 ];
 const POOL = [
   "rheumatoid arthritis", "type 2 diabetes", "cystic fibrosis", "melanoma", "ovarian cancer", "psoriasis", "heart failure", "Parkinson's disease", "multiple sclerosis", "haemophilia A", "sickle cell disease", "asthma", "COPD",
