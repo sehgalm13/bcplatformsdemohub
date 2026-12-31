@@ -948,6 +948,7 @@ test.describe("feasibility workflow", () => {
     await pa2.locator("summary").click();
     await pa2.getByTestId("fz-request-status").selectOption("received");
     await pa2.getByTestId("fz-request-save").click();
+    await expect(page.getByTestId("fz-partner").filter({ hasText: A }).getByTestId("fz-partner-status")).toContainText("Received");
     const pb2 = page.getByTestId("fz-partner").filter({ hasText: B });
     await pb2.locator("summary").click();
     await pb2.getByTestId("fz-request-status").selectOption("declined");

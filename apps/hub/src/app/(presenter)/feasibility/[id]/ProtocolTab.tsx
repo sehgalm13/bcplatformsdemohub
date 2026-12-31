@@ -2,13 +2,12 @@ import type { ReactNode } from "react";
 import { AutoRefresh } from "@/components/feasibility/AutoRefresh";
 import { BusyButton } from "@/components/feasibility/BusyButton";
 import { PdfInput } from "@/components/feasibility/PdfInput";
-import { InfoTip } from "@/components/sites/Info";
 import type { LoadedStudy } from "@/lib/feasibility";
 import { DOMAIN_LABEL, KIND_LABEL, codeLabel, valuesText, type StudyTypeDef } from "@/lib/feasibility-model";
 import { codeInText, codeOrigin, findQuote, foldWithMap, type CheckedCode } from "@/lib/protocol-check";
 import { JOB_STALE_MS } from "@/lib/protocol-extract";
 import { picksOf, selectedText, whereIs, whereLabel, type Layout } from "@/lib/protocol-layout";
-import { READING_GROUPS, groupLabel } from "@/lib/protocol-reading";
+import { groupLabel } from "@/lib/protocol-reading";
 import { T } from "@/components/feasibility/Term";
 import { checkUncovered, decideProposal, readWithAi, saveProtocol, saveSectionPicks, saveStudyTypes, uploadProtocolPdf, type ExtractJob } from "../actions";
 

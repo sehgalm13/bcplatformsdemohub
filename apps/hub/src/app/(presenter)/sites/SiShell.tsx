@@ -161,7 +161,7 @@ function StudySearch({ study, sp, mode, about }: { study: StudyHere; sp: Params;
   const day = study.last?.ranAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   return (
     <>
-      <StudyTop id={study.id} title={study.title} customer={study.customer} version={study.withPartners ? 2 : 1} sample={study.sample} steps={study.steps} current="search" />
+      <StudyTop title={study.title} customer={study.customer} version={study.withPartners ? 2 : 1} sample={study.sample} steps={study.steps} current="search" />
       <div className="sx-modes fs-searches">
         <nav aria-label="What to search" data-testid="si-modes">
           {tabs.map((t) => (

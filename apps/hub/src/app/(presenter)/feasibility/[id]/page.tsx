@@ -9,7 +9,7 @@ import { studySteps, type Tab } from "@/lib/feasibility-model";
 import { aiConfigured } from "@/lib/protocol-ai";
 import { GlanceLine, StudyGlance } from "./StudyGlance";
 import { extractConfigured, warmExtractor } from "@/lib/protocol-extract";
-import { currentPresenter, requirePresenter } from "@/lib/session";
+import { requirePresenter } from "@/lib/session";
 import { coverageMatrix, type CandidateData, type PublicSnapshot } from "@/lib/feasibility-public-model";
 import { AssessmentTab, type PublicAssessment } from "./AssessmentTab";
 import { CandidatesTab } from "./CandidatesTab";
@@ -54,7 +54,6 @@ const TABS: Tab[] = ["overview", "terms", "protocol", "criteria", "public", "can
 
 export default async function StudyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; msg?: string; error?: string; new?: string; run?: string; p?: string; edit?: string; focus?: string; view?: string; point?: string }> }) {
   const me = await requirePresenter();
-  const isAdmin = (await currentPresenter())?.isAdmin ?? false;
   const { id } = await params;
   const q = await searchParams;
   const l = await loadStudy(id);
@@ -145,7 +144,6 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
 
   return (
     <FzShell
-      id={s.id}
       title={s.title}
       customer={s.account.name}
       version={s.withPartners ? 2 : 1}
@@ -192,7 +190,7 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
         </section>
       )}
       {tab === "partners" && pd && (
-        <PartnersTab studyId={s.id} pd={pd} isAdmin={isAdmin} criteriaReady={l.issues.every((i) => i.level !== "blocker")} candidates={candidates.map((c) => ({ name: c.name, country: c.country }))} readonly={readonly} />
+        <PartnersTab studyId={s.id} pd={pd} criteriaReady={l.issues.every((i) => i.level !== "blocker")} readonly={readonly} />
       )}
       {tab === "counts" && pd && <CountsTab studyId={s.id} pd={pd} active={q.p} readonly={readonly} />}
       {tab === "partner-assessment" && pd && (

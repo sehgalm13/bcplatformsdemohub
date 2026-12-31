@@ -11,7 +11,7 @@ const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
 
 
 
-export function PartnersTab({ studyId, pd, isAdmin, criteriaReady, candidates, readonly }: { studyId: string; pd: PartnerData; isAdmin: boolean; criteriaReady: boolean; candidates: { name: string; country: string }[]; readonly: boolean }) {
+export function PartnersTab({ studyId, pd, criteriaReady, readonly }: { studyId: string; pd: PartnerData; criteriaReady: boolean; readonly: boolean }) {
   const today = new Date().toISOString().slice(0, 10);
   const attached = new Set(pd.rows.map((r) => r.sp.partnerId));
   const offered = pd.shared.filter((p) => !attached.has(p.id) && !p.name.endsWith("(fictional, sample)"));

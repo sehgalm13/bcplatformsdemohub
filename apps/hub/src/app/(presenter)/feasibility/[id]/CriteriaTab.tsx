@@ -9,7 +9,6 @@ import { QuestionsActions } from "@/components/feasibility/QuestionsActions";
 import { emlDraft } from "@/lib/leave-behind-email";
 import { QUESTION_KIND, questionsEmail } from "@/lib/questions-email";
 import { InfoTip } from "@/components/sites/Info";
-import { T } from "@/components/feasibility/Term";
 import { CODE_TAG, DOMAIN_LABEL, FACET_LABEL, KIND_ASK, KIND_HELP, KIND_LABEL, KIND_ORDER, codeLookupUrl, itemFacet, valuesText, type AskedOf, type StudyItem, type StudyQuestion } from "@/lib/feasibility-model";
 import type React from "react";
 import { CODE_SYSTEMS, ITEM_DOMAINS, ITEM_KINDS, findQuote, foldWithMap } from "@/lib/protocol-check";

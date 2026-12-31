@@ -23,7 +23,6 @@ const HEAD: Record<Tab, string> = {
  * explanations behind the "i", the step's views as tabs, and the page.
  */
 export function FzShell({
-  id,
   title,
   customer,
   version,
@@ -36,7 +35,6 @@ export function FzShell({
   views,
   children,
 }: {
-  id: string;
   title: string;
   customer: string;
   version: 1 | 2;
@@ -52,7 +50,7 @@ export function FzShell({
 }) {
   return (
     <div className="si-app si-atlas fs-app" data-testid="fz-study" data-sample={sample ? "1" : "0"} data-tab={current}>
-      <StudyTop id={id} title={title} customer={customer} version={version} sample={sample} steps={steps} current={stepOf(current)} next={stepOf(nextTab)} status={status} />
+      <StudyTop title={title} customer={customer} version={version} sample={sample} steps={steps} current={stepOf(current)} next={stepOf(nextTab)} status={status} />
       <div className="sx-doc">
         <div className="fs-page-head">
           <h1>{HEAD[current]}</h1>

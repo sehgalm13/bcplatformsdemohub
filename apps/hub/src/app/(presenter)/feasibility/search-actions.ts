@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { logStudy } from "@/lib/feasibility";
-import { siteKey, toInstitution, toRecord } from "@/lib/feasibility-public";
+import { toInstitution, toRecord } from "@/lib/feasibility-public";
 import { lineFor, type CandidateData } from "@/lib/feasibility-public-model";
 import { runOverview } from "@/lib/rwd-overview";
 import { OverviewQueryError, parseOverviewQuery, sourceDef } from "@/lib/rwd-overview-model";

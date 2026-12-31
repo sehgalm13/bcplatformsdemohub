@@ -56,11 +56,11 @@ export const toInstitution = (s: Site, found: Pick<Awaited<ReturnType<typeof run
 export async function runPublicSearch(q: SiteQuery, about: { search: string; narrowed: string[] }): Promise<PublicSnapshot> {
   const condition = q.condition.trim();
   const p = { condition, countries: q.countries };
-  const [reg, rwd, claims] = await Promise.all([
-    condition.length >= 3 ? runSiteSearch(q).catch((e: unknown) => ({ error: e instanceof Error ? e.message : "The registries could not be searched." })) : Promise.resolve({ error: "No condition: the trial registries need one (3 characters or more)." }),
-    runOverview({ condition, countries: p.countries, weak: true, holdersOnly: false }).catch((e: unknown) => ({ error: e instanceof Error ? e.message : "The real-world data sources could not be searched." })),
-    searchClaims(parseClaimsQuery({ countries: p.countries })).catch(() => null),
-  ]);
+  // One after the other: the registries' answer and the catalogues' copies are the two largest things the server ever holds.
+  const reg =
+    condition.length >= 3
+      ? await runSiteSearch(q).catch((e: unknown) => ({ error: e instanceof Error ? e.message : "The registries could not be searched." }))
+      : { error: "No condition: the trial registries need one (3 characters or more)." };
 
   const studyIndex: Record<string, SnapStudy> = {};
   const indexStudy = (st: SiteStudy) => {
@@ -89,6 +89,8 @@ export async function runPublicSearch(q: SiteQuery, about: { search: string; nar
           sourceLines: sourceLines(reg.fetched),
         };
 
+  const rwd = await runOverview({ condition, countries: p.countries, weak: true, holdersOnly: false }).catch((e: unknown) => ({ error: e instanceof Error ? e.message : "The real-world data sources could not be searched." }));
+  const claims = await searchClaims(parseClaimsQuery({ countries: p.countries })).catch(() => null);
   const rwdPart: PublicSnapshot["rwd"] =
     "error" in rwd
       ? { cards: [], records: [], institutions: [], summary: { headline: "", points: [] }, sourceLines: [], error: rwd.error }

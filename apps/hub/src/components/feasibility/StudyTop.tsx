@@ -7,7 +7,6 @@ import type { StepId, StudyStep } from "@/lib/feasibility-model";
  * own pages and over Site Intelligence while it searches for the study, so one never leaves the study.
  */
 export function StudyTop({
-  id,
   title,
   customer,
   version,
@@ -18,7 +17,6 @@ export function StudyTop({
   status,
   about,
 }: {
-  id: string;
   title: string;
   customer: string;
   version: 1 | 2;
