@@ -465,7 +465,15 @@ test.describe("feasibility workflow", () => {
     // No AI permission is needed to extract the text (PROTOCOL_EXTRACT_FIXTURE: a fictional extraction, no request made)
     await page.locator('input[name="pdf"]').setInputFiles(path.join(import.meta.dirname, "fixtures/protocol-extract.pdf"));
     await expect(page.getByTestId("fz-pdf-too-big")).toHaveCount(0);
+    // A refusal by the firewall in front of the hub (it answers with a page of its own) is said in words, and the page stays
+    await page.route("**/protocol-pdf?*", (r) => r.fulfill({ status: 403, contentType: "text/html", body: "<h1>Blocked</h1>" }), { times: 1 });
     await page.getByTestId("fz-upload").click();
+    await expect(page.getByTestId("fz-pdf-error")).toContainText("The firewall in front of the hub refused this file");
+    expect(page.url()).toBe(before);
+    // Sent as a plain PDF, never as a server action: the firewall takes some PDFs in those for an attack
+    const [sent] = await Promise.all([page.waitForRequest(/\/protocol-pdf\?name=protocol-extract\.pdf$/), page.getByTestId("fz-upload").click()]);
+    expect(sent.headers()["content-type"]).toBe("application/pdf");
+    expect(sent.headers()["next-action"]).toBeUndefined();
     await expect(page.getByTestId("fz-msg")).toContainText("Extracting the text from protocol-extract.pdf");
     // The page updates by itself when the job is done
     await expect(page.getByTestId("fz-extract")).toHaveAttribute("data-status", "done", { timeout: 30_000 });
@@ -958,6 +966,7 @@ test.describe("feasibility workflow", () => {
     await pb3.getByTestId("fz-request-status").selectOption("declined");
     await pb3.getByLabel(/^Reason/).fill("No ethics approval route for this question.");
     await pb3.getByTestId("fz-request-save").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("aved"); // before the page is left
     await page.goto(`${base}?tab=partner-assessment`);
     await expect(page.getByTestId("fz-pooled")).toContainText("Final cohort");
     await expect(page.getByTestId("fz-precision")).toContainText("135 events");

@@ -1,15 +1,16 @@
 import type { ReactNode } from "react";
 import { AutoRefresh } from "@/components/feasibility/AutoRefresh";
 import { BusyButton } from "@/components/feasibility/BusyButton";
-import { PdfInput } from "@/components/feasibility/PdfInput";
+import { PdfUpload } from "@/components/feasibility/PdfUpload";
 import type { LoadedStudy } from "@/lib/feasibility";
 import { DOMAIN_LABEL, KIND_LABEL, codeLabel, valuesText, type StudyTypeDef } from "@/lib/feasibility-model";
 import { codeInText, codeOrigin, findQuote, foldWithMap, type CheckedCode } from "@/lib/protocol-check";
 import { JOB_STALE_MS } from "@/lib/protocol-extract";
+import type { ExtractJob } from "@/lib/protocol-upload";
 import { picksOf, selectedText, whereIs, whereLabel, type Layout } from "@/lib/protocol-layout";
 import { groupLabel } from "@/lib/protocol-reading";
 import { T } from "@/components/feasibility/Term";
-import { checkUncovered, decideProposal, readWithAi, saveProtocol, saveSectionPicks, saveStudyTypes, uploadProtocolPdf, type ExtractJob } from "../actions";
+import { checkUncovered, decideProposal, readWithAi, saveProtocol, saveSectionPicks, saveStudyTypes } from "../actions";
 
 type Anchor = { at: number; id: string; page?: number };
 
@@ -168,19 +169,7 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
   const hasText = s.protocolText.trim().length >= 40;
   const words = s.protocolText.trim() ? s.protocolText.trim().split(/\s+/).length : 0;
   const upload = !readonly && (extractOn || aiOn) && (
-    <form action={uploadProtocolPdf} className="fz-inline fz-upload">
-      <input type="hidden" name="id" value={s.id} />
-      <label>
-        Upload the PDF{" "}
-        <span className="muted small">{extractOn ? "(up to 20 MB, about 10 seconds a page)" : "(up to 20 MB; Claude cites the study sections word for word, with pages)"}</span>
-        <PdfInput disabled={running} />
-      </label>
-      {extractOn ? (
-        <BusyButton label="Extract the text" busyLabel="Uploading…" testid="fz-upload" className="secondary" disabled={running} />
-      ) : (
-        <BusyButton label="Cite the sections" busyLabel="Reading the PDF…" hint="This can take a minute or two." testid="fz-upload" className="secondary" />
-      )}
-    </form>
+    <PdfUpload id={s.id} extract={extractOn} disabled={running} />
   );
   const textForm = (
     <form action={saveProtocol} className="fz-form">

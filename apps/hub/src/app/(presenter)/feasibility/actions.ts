@@ -15,9 +15,9 @@ import { draftReports } from "@/lib/feasibility-report";
 import { codeKey, customerQuestions, parseView, questionKey, type QuestionsSent } from "@/lib/feasibility-settle-model";
 import { customerStrings, sameReport, type PublicFeasibility } from "@/lib/feasibility-report-model";
 import { lintCustomerText, lintPublicAssessment, parseNextSteps } from "@/lib/feasibility-text";
-import { ProtocolAiError, aiConfigured, citeSections, explainCodes, readProtocol, suggestSettle } from "@/lib/protocol-ai";
-import { ExtractError, JOB_STALE_MS, extractConfigured, extractPdf } from "@/lib/protocol-extract";
-import { defaultSections, fromExtraction, layoutOf, looksScanned, picksOf, relocate, selectedText } from "@/lib/protocol-layout";
+import { ProtocolAiError, aiConfigured, explainCodes, readProtocol, suggestSettle } from "@/lib/protocol-ai";
+import { MAX_TEXT, rescope } from "@/lib/protocol-upload";
+import { layoutOf, picksOf, relocate, selectedText } from "@/lib/protocol-layout";
 import { CODE_SYSTEMS, ITEM_DOMAINS, ITEM_KINDS, checkCodes, cleanMeaning, codeProblem, findQuote, verifyItems, type CheckedItem, type CodeOrigin, type CodeSystem, type ItemValues } from "@/lib/protocol-check";
 import { READING_GROUPS, groupLabel, groupOfKind, isGroupId, mergeProposals, orderProposals, type GroupRun } from "@/lib/protocol-reading";
 import type { ReadingGroupId } from "@demo-hub/content";
@@ -25,8 +25,6 @@ import { ALL_COUNTRIES } from "@/lib/site-intel-model";
 import { requirePresenter } from "@/lib/session";
 import { startSummary, summaryJob, summaryOf } from "@/lib/study-summary";
 
-/** The longest protocol text kept (about 250 pages). */
-const MAX_TEXT = 1_000_000;
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const back = (id: string, tab: string, q = "") => `/feasibility/${id}?tab=${tab}${q ? `&${q}` : ""}`;
 const msg = (m: string) => `msg=${encodeURIComponent(m)}`;
@@ -68,22 +66,6 @@ export async function createStudy(f: FormData) {
   const s = await db.feasibilityStudy.create({ data: { accountId: account.id, title: input.data.title, lead: input.data.lead, studyTypes: [], countries: [], createdBy: by } });
   await logStudy(s.id, by, "created", input.data.title);
   redirect(back(s.id, "protocol"));
-}
-
-/** Keep pending proposals in step with the text: those whose quote is no longer in it are dropped, spans move. */
-function rescope(reading: StoredReading | null, text: string): StoredReading | null {
-  if (!reading) return null;
-  const proposals: Proposal[] = [];
-  for (const p of reading.proposals) {
-    if (p.status !== "pending") {
-      proposals.push(p);
-      continue;
-    }
-    const span = findQuote(text, p.quote);
-    if (span) proposals.push({ ...p, span });
-    else reading.dropped.push({ wording: p.wording, quote: p.quote, why: "quote no longer in the protocol text after an edit" });
-  }
-  return { ...reading, proposals };
 }
 
 export async function saveProtocol(f: FormData) {
@@ -147,87 +129,6 @@ export async function saveStudyTypes(f: FormData) {
   await logStudy(id, by, "study type saved", types.join(", ") || "none");
   revalidatePath(`/feasibility/${id}`);
   redirect(`${back(id, "protocol", msg(types.length ? "Study type saved." : "No study type chosen: the criteria cannot be ready without one."))}#fz-types`);
-}
-
-/** The PDF extraction job's record on the study (`protocolExtract`). */
-export interface ExtractJob {
-  status: "running" | "done" | "failed";
-  file: string;
-  startedAt: string;
-  finishedAt?: string;
-  pages?: number;
-  sections?: number;
-  tables?: number;
-  picked?: number;
-  error?: string;
-}
-
-/** Runs after the upload's answer is sent: extracts the PDF and stores its text and layout on the study. */
-async function extractJob(id: string, by: string, file: string, pdf: Buffer, startedAt: string) {
-  const t0 = Date.now();
-  const mine = async () => ((await db.feasibilityStudy.findUnique({ where: { id }, select: { protocolExtract: true } }))?.protocolExtract as unknown as ExtractJob | null)?.startedAt === startedAt;
-  try {
-    const x = await extractPdf(pdf, file);
-    const { text, layout } = fromExtraction(x);
-    if (looksScanned(text, x.pageCount)) throw new ExtractError("This PDF has no text layer (a scanned document?). Paste the text instead.");
-    if (!(await mine())) return;
-    const s = await db.feasibilityStudy.findUniqueOrThrow({ where: { id }, select: { reading: true } });
-    const picked = defaultSections(layout.sections).length;
-    const job: ExtractJob = { status: "done", file, startedAt, finishedAt: new Date().toISOString(), pages: x.pageCount, sections: layout.sections.length, tables: layout.tables, picked };
-    await db.feasibilityStudy.update({
-      where: { id },
-      data: {
-        protocolText: text.slice(0, MAX_TEXT),
-        protocolSource: `pdf:${file}`,
-        protocolPages: layout as object,
-        protocolExtract: job as object,
-        reading: (rescope(s.reading as unknown as StoredReading | null, text) ?? undefined) as object | undefined,
-      },
-    });
-    await logStudy(id, by, "PDF text extracted", `${file}; ${x.pageCount} pages, ${layout.sections.length} sections, ${layout.tables} tables; ${x.tool}; ${Math.round((Date.now() - t0) / 1000)} s`);
-  } catch (e) {
-    if (!(await mine().catch(() => false))) return;
-    const error = e instanceof ExtractError ? e.message : "Extracting the text failed. Upload again, or paste the text.";
-    await db.feasibilityStudy.update({ where: { id }, data: { protocolExtract: { status: "failed", file, startedAt, finishedAt: new Date().toISOString(), error } as object } }).catch(() => {});
-    await logStudy(id, by, "PDF extraction failed", `${file}: ${error}`).catch(() => {});
-  }
-  revalidatePath(`/feasibility/${id}`);
-}
-
-export async function uploadProtocolPdf(f: FormData) {
-  const by = await requirePresenter();
-  const id = str(f, "id");
-  const s = await editable(id);
-  const file = f.get("pdf");
-  if (!(file instanceof File) || !file.size) redirect(back(id, "protocol", err("Choose a PDF file.")));
-  if (file.size > 20 * 1024 * 1024 || !/pdf$/i.test(file.type || file.name)) redirect(back(id, "protocol", err("The file must be a PDF of 20 MB or less.")));
-  const name = file.name.replace(/[\r\n]/g, " ").slice(0, 160);
-  if (extractConfigured()) {
-    // Extracted on BC Platforms' own server (no AI). Runs after this answer is sent.
-    const job = s.protocolExtract as unknown as ExtractJob | null;
-    if (job?.status === "running" && Date.now() - Date.parse(job.startedAt) < JOB_STALE_MS) redirect(back(id, "protocol", err(`The text of ${job.file} is still being extracted. Wait for it to finish.`)));
-    const pdf = Buffer.from(await file.arrayBuffer());
-    const startedAt = new Date().toISOString();
-    await db.feasibilityStudy.update({ where: { id }, data: { protocolExtract: { status: "running", file: name, startedAt } as object } });
-    await logStudy(id, by, "PDF uploaded for extraction", name);
-    after(() => extractJob(id, by, name, pdf, startedAt));
-    revalidatePath(`/feasibility/${id}`);
-    redirect(`${back(id, "protocol", msg(`Extracting the text from ${name}. This page updates by itself when it is done.`))}#fz-extract`);
-  }
-  // Without the extraction service: Claude cites the study sections from the PDF.
-  let out: Awaited<ReturnType<typeof citeSections>>;
-  try {
-    out = await citeSections(Buffer.from(await file.arrayBuffer()));
-  } catch (e) {
-    redirect(back(id, "protocol", err(e instanceof ProtocolAiError ? e.message : "Reading the PDF failed.")));
-  }
-  await db.feasibilityStudy.update({
-    where: { id },
-    data: { protocolText: out.text, protocolSource: `pdf:${name}`, protocolPages: out.pages, reading: (rescope(s.reading as unknown as StoredReading | null, out.text) ?? undefined) as object | undefined },
-  });
-  await logStudy(id, by, "PDF read (cited sections)", `${name}; ${out.pages.length} passages; ${out.usage.model}; ${out.usage.inputTokens} in / ${out.usage.outputTokens} out`);
-  revalidatePath(`/feasibility/${id}`);
-  redirect(back(id, "protocol", msg(`${out.pages.length} passages cited from the PDF. Check the text, then read it.`)));
 }
 
 /** Which sections of an extracted PDF Claude reads. */
