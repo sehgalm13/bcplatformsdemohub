@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { AutoRefresh } from "@/components/feasibility/AutoRefresh";
 import { BusyButton } from "@/components/feasibility/BusyButton";
 import { PdfInput } from "@/components/feasibility/PdfInput";
+import { InfoTip } from "@/components/sites/Info";
 import type { LoadedStudy } from "@/lib/feasibility";
 import { DOMAIN_LABEL, KIND_LABEL, codeLabel, valuesText, type StudyTypeDef } from "@/lib/feasibility-model";
 import { codeInText, codeOrigin, findQuote, foldWithMap, type CheckedCode } from "@/lib/protocol-check";
@@ -112,10 +113,6 @@ function SectionPicks({ id, text, layout, readonly }: { id: string; text: string
         <strong>Sections Claude reads:</strong> {picked.size} of {layout.sections.length} ({chars.toLocaleString("en-GB")} of {text.length.toLocaleString("en-GB")} characters)
         {layout.picks === null ? ", as suggested" : ""}
       </summary>
-      <p className="small muted">
-        Ticked by default: design, population, criteria, exposure, outcomes, variables, follow-up and code lists. Background, references, statistics and administrative sections are left out. Only the
-        ticked sections are sent; the list of sentences not covered by any item counts them only. A subsection is read with its section.
-      </p>
       <form action={saveSectionPicks} className="fz-form">
         <input type="hidden" name="id" value={id} />
         <ul className="fz-section-list">
@@ -176,11 +173,7 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
       <input type="hidden" name="id" value={s.id} />
       <label>
         Upload the PDF{" "}
-        <span className="muted small">
-          {extractOn
-            ? "(up to 20 MB; the text is extracted on BC Platforms' own server, without AI, with headings, tables and page numbers; about 10 seconds a page on the current hosting plan)"
-            : "(up to 20 MB; Claude cites the study sections word for word, with pages, and they become the text below)"}
-        </span>
+        <span className="muted small">{extractOn ? "(up to 20 MB, about 10 seconds a page)" : "(up to 20 MB; Claude cites the study sections word for word, with pages)"}</span>
         <PdfInput disabled={running} />
       </label>
       {extractOn ? (
@@ -219,13 +212,6 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
   );
   return (
     <>
-      <p className="fz-intro small muted" data-testid="fz-protocol-intro">
-        <T>
-          {aiOn
-            ? "Bring the protocol in, let Claude propose the criteria (each quoting the protocol), accept or drop each one, then confirm the study type."
-            : "Bring the protocol in and confirm the study type, then add the criteria by hand on the Criteria step (reading by AI is off)."}
-        </T>
-      </p>
       <section className="card" data-testid="fz-protocol-form">
         <h2>
           {!readonly && <span className="fz-stepno">1</span>} The protocol
@@ -270,11 +256,7 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
             <form action={readWithAi} className="fz-inline">
               <input type="hidden" name="id" value={s.id} />
               <BusyButton label={l.reading ? "Read again" : "Read protocol"} busyLabel="Claude is reading…" hint="Five readers work at once; this takes about a minute." testid="fz-read" disabled={!hasText} />
-              <span className="small muted">
-                {!hasText
-                  ? "Upload the PDF or paste and save the protocol text first (step 1)."
-                  : `Five readers, each with its own instructions, read ${layout && layout.sections.length ? "the ticked sections" : "the text"}: ${READING_GROUPS.map((g) => g.label.toLowerCase()).join("; ")}. Each item quotes the protocol; the hub checks every quote, number and window; you confirm each item.`}
-              </span>
+              {!hasText && <span className="small muted">Upload the PDF or paste and save the protocol text first (step 1).</span>}
             </form>
           )}
           {l.reading && (
@@ -347,7 +329,7 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
               {highlighted(s.protocolText, marks, anchors)}
             </div>
             <div className="fz-props">
-              {l.pending.length === 0 && <p className="muted small">No items waiting. Confirmed items are shaded in the text on the left; edit them on the Criteria tab.</p>}
+              {l.pending.length === 0 && <p className="muted small">No items waiting. Confirmed items are shaded in the text on the left; edit them on the Criteria step.</p>}
               {l.pending.map((p) => (
                 <article key={p.key} className="fz-prop" data-testid="fz-proposal">
                   <p className="fz-prop-head">
@@ -414,7 +396,6 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
               <summary>
                 {l.uncovered.length} sentence{l.uncovered.length === 1 ? "" : "s"} of the protocol {l.uncovered.length === 1 ? "is" : "are"} not covered by any item
               </summary>
-              <p className="small muted">Most need an item; titles, background and purely descriptive sentences do not. Add the ones that matter, then mark the rest as checked.</p>
               <ul>
                 {l.uncovered.map((u, i) => (
                   <li key={i}>
@@ -443,7 +424,6 @@ export function ProtocolTab({ l, types, aiOn, extractOn, readonly }: { l: Loaded
         <h2>
           {!readonly && <span className="fz-stepno">{s.protocolText ? 4 : 3}</span>} Study type
         </h2>
-        <p className="small muted">The study type decides what the criteria must include (for example two arms and an outcome for a comparison) and which precision the partner counts give. Tick every type that applies.</p>
         {suggestedTypes.length > 0 && (
           <p className="small fz-ai-label" data-testid="fz-types-suggested">
             Ticked as the reading suggests: save to confirm. (Accepting all items also confirms them.)

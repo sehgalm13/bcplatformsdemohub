@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { PartnerData } from "@/lib/feasibility-partners";
 import { saveCounts } from "../actions";
-import { T } from "@/components/feasibility/Term";
+import { InfoTip } from "@/components/sites/Info";
 
 /** What each group of counts is for, in plain words. */
 const GROUP_HELP: Record<string, string> = {
@@ -25,12 +25,12 @@ export function CountsTab({ studyId, pd, active, readonly }: { studyId: string; 
       </p>
     );
   const asked = pd.rows.filter((r) => r.sp.status !== "not_sent");
-  if (!asked.length) return <p className="card muted">No partner has been sent the pack yet. Mark a partner as sent on the Partners tab.</p>;
+  if (!asked.length) return <p className="card muted">No partner has been sent the pack yet. Mark a partner as sent under Requests.</p>;
   const row = asked.find((r) => r.sp.id === active) ?? asked[0];
   const groups = [...new Set(pd.metrics.map((m) => m.group))];
   return (
     <>
-      <nav className="ct-tabs fz-partner-tabs" aria-label="Partner">
+      <nav className="si-views si-wrap fz-partner-tabs" aria-label="Partner">
         {asked.map((r) => (
           <Link key={r.sp.id} href={`/feasibility/${studyId}?tab=counts&p=${r.sp.id}`} aria-current={r.sp.id === row.sp.id ? "page" : undefined}>
             {r.sp.partner.name}
@@ -42,9 +42,6 @@ export function CountsTab({ studyId, pd, active, readonly }: { studyId: string; 
         <h2>
           {row.sp.partner.name} <span className="muted small">pack v{pd.current.version}</span>
         </h2>
-        <p className="small muted">
-          <T>{"Aggregate counts only. Write <10 for any count from 1 to 9 (an exact 1 to 9 is stored as <10). Leave a box empty when the partner did not give it; boxes marked optional are nice to have."}</T>
-        </p>
         {row.problems.length > 0 && (
           <ul className="issue-error fz-issues" data-testid="fz-count-problems">
             {row.problems.map((p, i) => (
@@ -72,18 +69,18 @@ export function CountsTab({ studyId, pd, active, readonly }: { studyId: string; 
               <input name="countSource" defaultValue={row.sp.countSource} maxLength={300} placeholder="e.g. BC Mosaic query, partner email of 12 January" disabled={readonly} />
             </label>
             <label>
-              Data as of <span className="muted small">the date the partner&apos;s data runs to</span>
+              Data as of <InfoTip title="Data as of" text="The date the partner's data runs to." />
               <input name="dataAsOf" defaultValue={row.sp.dataAsOf} maxLength={40} placeholder="e.g. 2026-11-30" disabled={readonly} />
             </label>
           </div>
           {groups.map((g) => (
             <fieldset key={g} className="fz-count-group">
-              <legend>{g}</legend>
-              {GROUP_HELP[g] && (
-                <p className="small muted fz-group-help">
-                  <T>{GROUP_HELP[g]}</T>
-                </p>
-              )}
+              <legend>
+                {g} {GROUP_HELP[g] && <InfoTip title={g} text={GROUP_HELP[g]} />}
+                <small className="muted">
+                  {pd.metrics.filter((m) => m.group === g && row.counts.has(m.key)).length} of {pd.metrics.filter((m) => m.group === g).length} given
+                </small>
+              </legend>
               <div className="fz-count-grid">
                 {pd.metrics
                   .filter((m) => m.group === g)
@@ -131,7 +128,7 @@ export function CountsTab({ studyId, pd, active, readonly }: { studyId: string; 
           </details>
         )}
         <p className="small muted">
-          Entered by {row.enteredBy.join(", ") || "nobody yet"}. Status: {row.sp.status}.{row.sp.status !== "received" && " Mark the partner as received on the Partners tab once the grid is complete."}
+          Entered by {row.enteredBy.join(", ") || "nobody yet"}. Status: {row.sp.status}.{row.sp.status !== "received" && " Mark the partner as received under Requests once the grid is complete."}
         </p>
       </section>
     </>

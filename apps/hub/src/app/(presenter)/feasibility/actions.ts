@@ -10,8 +10,7 @@ import { feasibilityGuidance, feasibilityTerms, loadStudy, logStudy, storedCodes
 import { checkSuggestion, type PlaybookItem } from "@/lib/feasibility-guidance-model";
 import { STUDY_TYPES, asAskedOf, nextStepsFromRows, parseCodeLines, type StudyType } from "@/lib/feasibility-model";
 import { freezeItems, packMetrics, parseCountCell, parsePasted, type Metric } from "@/lib/feasibility-partner-model";
-import { FIT_ITEMS, FIT_RATINGS, candidateFromInstitution, candidateFromRecord, candidateKeyOf, selectionChanges, shownPicks, type PublicSnapshot } from "@/lib/feasibility-public-model";
-import { runPublicSearch } from "@/lib/feasibility-public";
+import { FIT_ITEMS, FIT_RATINGS } from "@/lib/feasibility-public-model";
 import { draftReports } from "@/lib/feasibility-report";
 import { codeKey, customerQuestions, parseView, questionKey, type QuestionsSent } from "@/lib/feasibility-settle-model";
 import { customerStrings, sameReport, type PublicFeasibility } from "@/lib/feasibility-report-model";
@@ -614,88 +613,8 @@ export async function moveItem(f: FormData) {
   redirect(`${criteria(id, str(f, "view") || "all", "")}#item-${str(f, "itemId")}`);
 }
 
-/** The condition and countries of the public search, saved (and logged) only when they changed. */
-async function storeScope(id: string, by: string, f: FormData) {
-  const condition = str(f, "condition").slice(0, 120);
-  const countries = f.getAll("countries").map(String).filter((c) => ALL_COUNTRIES.includes(c));
-  const now = await db.feasibilityStudy.findUniqueOrThrow({ where: { id }, select: { condition: true, countries: true } });
-  if (now.condition === condition && now.countries.join() === countries.join()) return;
-  await db.feasibilityStudy.update({ where: { id }, data: { condition, countries } });
-  await logStudy(id, by, "search scope saved", `${condition}; ${countries.join(", ")}`);
-}
+// ---------- candidates and the public assessment (keeping them: search-actions.ts) ----------
 
-export async function saveSearchScope(f: FormData) {
-  const by = await requirePresenter();
-  const id = str(f, "id");
-  await editable(id);
-  await storeScope(id, by, f);
-  revalidatePath(`/feasibility/${id}`);
-  redirect(back(id, str(f, "tab") || "criteria", msg("Saved.")));
-}
-
-// ---------- Version 1: public search, candidates, assessment ----------
-
-
-export async function runPublic(f: FormData) {
-  const by = await requirePresenter();
-  const id = str(f, "id");
-  await editable(id);
-  // The condition and countries as typed in the same form are saved first, so the run uses what is shown.
-  if (f.has("condition")) await storeScope(id, by, f);
-  const s = await db.feasibilityStudy.findUniqueOrThrow({ where: { id }, select: { condition: true, countries: true, items: { where: { kind: "period" }, select: { values: true, wording: true } } } });
-  if (s.condition.trim().length < 3) redirect(back(id, "public", err("Set the condition first (3 characters or more).")));
-  const period = s.items.find((i) => (i.values as { from?: string }).from);
-  const fromYear = period ? Number(String((period.values as { from?: string }).from).slice(0, 4)) : NaN;
-  const since = Number.isInteger(fromYear) && fromYear >= 1990 && fromYear <= 2100 ? fromYear : null;
-  const snapshot = await runPublicSearch({ condition: s.condition, countries: s.countries, since, sinceFrom: since && period ? period.wording : "" });
-  const run = await db.feasibilityPublicRun.create({ data: { studyId: id, params: snapshot.params as object, snapshot: snapshot as unknown as object, ranBy: by } });
-  const named = snapshot.rwd.records.filter((r) => r.strong).length;
-  const inst = snapshot.registries.institutions.length;
-  await logStudy(id, by, "public search run", `${named} records naming the condition, ${inst} trial institutions`);
-  revalidatePath(`/feasibility/${id}`);
-  const found = `Public search done: ${named} data source record${named === 1 ? "" : "s"} name the condition, ${inst} trial institution${inst === 1 ? "" : "s"} found.`;
-  redirect(`${back(id, "public", `run=${run.id}&${msg(named || inst ? `${found} Tick the ones worth approaching below, then keep them as candidates.` : `${found} Check the condition's spelling or widen the countries.`)}`)}#fz-results`);
-}
-
-/**
- * The public search step's selection: every row has a tick box, ticked when it is a candidate.
- * Saving adds the ticked rows not yet kept and removes this run's kept rows left unticked.
- */
-export async function keepCandidates(f: FormData) {
-  const by = await requirePresenter();
-  const id = str(f, "id");
-  await editable(id);
-  const run = await db.feasibilityPublicRun.findFirst({ where: { id: str(f, "runId"), studyId: id } });
-  if (!run) redirect(back(id, "public", err("That search is no longer there: run it again.")));
-  const snap = run.snapshot as unknown as PublicSnapshot;
-  const kept = await db.feasibilityCandidate.findMany({ where: { studyId: id }, select: { id: true, key: true } });
-  const { add, remove } = selectionChanges(shownPicks(snap), f.getAll("pick").map(String), new Set(kept.map((c) => c.key)));
-  if (!add.length && !remove.length) redirect(back(id, "public", msg("Nothing changed: the ticked rows are already the candidates.")));
-  // Written ten at a time: "All" can tick 150 institutions, and one by one that is slow on the free server.
-  const writes: (() => Promise<unknown>)[] = [];
-  for (const k of add) {
-    const rec = k.startsWith("rec:") ? snap.rwd.records.find((r) => r.key === k.slice(4)) : null;
-    const inst = k.startsWith("inst:") ? snap.registries.institutions.find((i) => i.key === k.slice(5)) : null;
-    if (!rec && !inst) continue;
-    const data = rec ? candidateFromRecord(rec, snap.rwd.sourceLines) : candidateFromInstitution(inst!, snap.registries.sourceLines);
-    const key = candidateKeyOf(k);
-    writes.push(() =>
-      db.feasibilityCandidate.upsert({
-        where: { studyId_key: { studyId: id, key } },
-        update: { data: data as object, runId: run.id },
-        create: { studyId: id, runId: run.id, key, name: data.title.slice(0, 300), source: rec ? rec.sourceLabel : "Trial registries", country: rec ? rec.meta.countries.join(", ") : inst!.country, data: data as object, addedBy: by },
-      }),
-    );
-  }
-  for (let i = 0; i < writes.length; i += 10) await Promise.all(writes.slice(i, i + 10).map((w) => w()));
-  const removeKeys = remove.map(candidateKeyOf);
-  if (removeKeys.length) await db.feasibilityCandidate.deleteMany({ where: { studyId: id, key: { in: removeKeys } } });
-  const total = kept.length + writes.length - removeKeys.length;
-  await logStudy(id, by, "candidates selected", `${writes.length} added, ${removeKeys.length} removed`);
-  revalidatePath(`/feasibility/${id}`);
-  const parts = [writes.length ? `${writes.length} added` : "", removeKeys.length ? `${removeKeys.length} removed` : ""].filter(Boolean).join(", ");
-  redirect(back(id, "candidates", msg(`Selection saved: ${parts}. ${total} candidate${total === 1 ? "" : "s"} in all.`)));
-}
 
 export async function removeCandidate(f: FormData) {
   const by = await requirePresenter();

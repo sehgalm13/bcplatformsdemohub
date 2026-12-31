@@ -1,3 +1,5 @@
+import { InfoTip } from "@/components/sites/Info";
+
 /** Next steps as rows of action, owner and date (empty rows are skipped when saving). */
 export function NextStepRows({ saved, readonly }: { saved: { action: string; owner: string; date: string }[]; readonly: boolean }) {
   const empty = readonly ? (saved.length ? 0 : 1) : Math.max(3 - saved.length, 2);
@@ -5,7 +7,7 @@ export function NextStepRows({ saved, readonly }: { saved: { action: string; own
   return (
     <fieldset className="fz-ns" data-testid="fz-next-steps">
       <legend>
-        Next steps <span className="muted small">(what happens next, who does it and by when; empty rows are left out)</span>
+        Next steps <InfoTip title="Next steps" text="What happens next, who does it and by when. Empty rows are left out." />
       </legend>
       <div className="fz-ns-grid">
         <span className="small muted">Action</span>

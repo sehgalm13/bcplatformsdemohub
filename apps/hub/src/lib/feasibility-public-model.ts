@@ -29,6 +29,8 @@ export interface SnapInstitution {
   ror: string | null;
   studies: number;
   observational: number;
+  /** Not on runs before January 2027. */
+  interventional?: number;
   recruiting: number;
   recent: number;
   latestStart: string;
@@ -66,35 +68,10 @@ export interface SnapStudy {
   links: { label: string; href?: string; note?: string }[];
 }
 
-/** Studies listed per institution in a snapshot (the counts stay complete). */
-/** How many weaker data-source matches the public search step lists (each with its tick box). */
+/** How many weaker data-source matches of a kept search are listed. */
 export const WEAK_LISTED = 200;
 
-/** A tick box's value ("rec:<record key>", "inst:<institution key>") as the candidate key it stands for. */
-export const candidateKeyOf = (pick: string) => (pick.startsWith("rec:") ? pick.slice(4) : pick);
-
-/** Every tick box the public search step shows for a run: data sources naming the condition, the weaker matches listed, institutions. */
-export function shownPicks(snap: PublicSnapshot): string[] {
-  return [
-    ...snap.rwd.records.filter((r) => r.strong).map((r) => `rec:${r.key}`),
-    ...snap.rwd.records.filter((r) => !r.strong).slice(0, WEAK_LISTED).map((r) => `rec:${r.key}`),
-    ...snap.registries.institutions.map((i) => `inst:${i.key}`),
-  ];
-}
-
-/**
- * Saving the selection: every row shown has a tick box, ticked when it is a candidate. Ticked rows not yet
- * kept are added; kept rows of this run left unticked are removed. Candidates kept from other runs, not
- * shown here, are never touched. Ticks for rows the run does not show are ignored.
- */
-export function selectionChanges(shown: string[], ticked: string[], kept: Set<string>): { add: string[]; remove: string[] } {
-  const on = new Set(ticked);
-  return {
-    add: shown.filter((k) => on.has(k) && !kept.has(candidateKeyOf(k))),
-    remove: shown.filter((k) => !on.has(k) && kept.has(candidateKeyOf(k))),
-  };
-}
-
+/** Studies listed per institution in a snapshot (the counts stay complete). */
 export const SNAP_STUDIES_PER_SITE = 60;
 
 export type StudyFilter = "all" | "observational" | "recruiting" | "recent";
@@ -132,9 +109,22 @@ export interface SnapCard {
   asOf: string;
 }
 
+/** One institution of a run, in short: every one of them is kept, so runs can be compared and counted. [key, name, country, studies, recruiting here] */
+export type InstRef = [key: string, name: string, country: string, studies: number, recruiting: number];
+
 export interface PublicSnapshot {
   ranAt: string;
-  params: { condition: string; countries: string[]; since: number | null; sinceFrom: string };
+  params: {
+    condition: string;
+    countries: string[];
+    since: number | null;
+    sinceFrom: string;
+    /** Since January 2027: the search as its address has it (Site Intelligence's own parameters), and when the registries were read. */
+    search?: string;
+    readAt?: string;
+    /** What narrowed the registered studies, in words ("Study type: observational"). */
+    narrowed?: string[];
+  };
   registries: {
     studies: number;
     institutions: SnapInstitution[];
@@ -144,6 +134,8 @@ export interface PublicSnapshot {
     incomplete?: string[];
     sourceLines: string[];
     error?: string;
+    /** Every institution found, in short (runs before January 2027 have only the first `SNAP_INSTITUTIONS`, in `institutions`). */
+    all?: InstRef[];
     /** The studies the institutions' `studyRefs` point to. */
     studyIndex?: Record<string, SnapStudy>;
     /** "Recent starts" counts starts from this year on. */
@@ -154,16 +146,23 @@ export interface PublicSnapshot {
   claims: { title: string; country: string; holder: string; url: string }[];
 }
 
-/** Institutions kept in a snapshot (the rest are counted). */
+/** Institutions kept with their studies in a snapshot; all of them are in `registries.all`. */
 export const SNAP_INSTITUTIONS = 150;
+
+/** Every institution of a run. `cut`: an older run that kept only the first ones, so counts are "at least" and nothing can be called gone. */
+export function institutionsOf(s: PublicSnapshot): { list: InstRef[]; cut: boolean } {
+  const r = s.registries;
+  if (r.all) return { list: r.all, cut: false };
+  return { list: r.institutions.map((i) => [i.key, i.name, i.country, i.studies, i.recruiting]), cut: r.institutions.length >= SNAP_INSTITUTIONS };
+}
 
 // ---------- what changed between two runs ----------
 
 export interface RunChanges {
   newRecords: SnapRecord[];
   goneRecords: SnapRecord[];
-  newInstitutions: SnapInstitution[];
-  goneInstitutions: SnapInstitution[];
+  newInstitutions: { key: string; name: string; country: string }[];
+  goneInstitutions: { key: string; name: string; country: string }[];
   /** Institutions whose study count or recruiting count changed. */
   changedInstitutions: { name: string; studies: [number, number]; recruiting: [number, number] }[];
   /** What could not be read in full in one of the two runs, so it is not compared. */
@@ -173,11 +172,12 @@ export interface RunChanges {
 export function runChanges(prev: PublicSnapshot, cur: PublicSnapshot): RunChanges {
   const pr = new Map(prev.rwd.records.map((r) => [r.key, r]));
   const cr = new Map(cur.rwd.records.map((r) => [r.key, r]));
-  const pi = new Map(prev.registries.institutions.map((r) => [r.key, r]));
-  const ci = new Map(cur.registries.institutions.map((r) => [r.key, r]));
+  const [was, is] = [institutionsOf(prev), institutionsOf(cur)];
+  const pi = new Map(was.list.map((r) => [r[0], r]));
+  const ci = new Map(is.list.map((r) => [r[0], r]));
   // A source that failed in one run would make its records look new or gone.
   const unread = new Map([...prev.rwd.cards, ...cur.rwd.cards].filter((c) => c.status === "error" || c.status === "loading").map((c) => [c.source, c.label]));
-  const partial = [prev, cur].some((s) => s.registries.error || s.registries.incomplete?.length);
+  const partial = [prev, cur].some((s) => s.registries.error || s.registries.incomplete?.length) || was.cut || is.cut;
   const records = {
     newRecords: [...cr.values()].filter((r) => r.strong && !pr.has(r.key) && !unread.has(r.source)),
     goneRecords: [...pr.values()].filter((r) => r.strong && !cr.has(r.key) && !unread.has(r.source)),
@@ -186,11 +186,12 @@ export function runChanges(prev: PublicSnapshot, cur: PublicSnapshot): RunChange
   if (partial) return { ...records, newInstitutions: [], goneInstitutions: [], changedInstitutions: [] };
   return {
     ...records,
-    newInstitutions: [...ci.values()].filter((r) => !pi.has(r.key)),
-    goneInstitutions: [...pi.values()].filter((r) => !ci.has(r.key)),
-    changedInstitutions: [...ci.values()]
-      .filter((r) => pi.has(r.key) && (pi.get(r.key)!.studies !== r.studies || pi.get(r.key)!.recruiting !== r.recruiting))
-      .map((r) => ({ name: r.name, studies: [pi.get(r.key)!.studies, r.studies] as [number, number], recruiting: [pi.get(r.key)!.recruiting, r.recruiting] as [number, number] })),
+    newInstitutions: is.list.filter((r) => !pi.has(r[0])).map(([key, name, country]) => ({ key, name, country })),
+    goneInstitutions: was.list.filter((r) => !ci.has(r[0])).map(([key, name, country]) => ({ key, name, country })),
+    changedInstitutions: is.list.flatMap(([key, name, , studies, recruiting]) => {
+      const old = pi.get(key);
+      return old && (old[3] !== studies || old[4] !== recruiting) ? [{ name, studies: [old[3], studies] as [number, number], recruiting: [old[4], recruiting] as [number, number] }] : [];
+    }),
   };
 }
 export const changeCount = (c: RunChanges) => c.newRecords.length + c.goneRecords.length + c.newInstitutions.length + c.goneInstitutions.length + c.changedInstitutions.length;
@@ -209,6 +210,8 @@ export interface CountryLandscape {
   studies: number;
   institutions: number;
   recruitingInstitutions: number;
+  /** An older run that kept only the first institutions: the two numbers are the least there are. */
+  atLeast?: true;
   claims: number;
 }
 
@@ -221,15 +224,16 @@ const isStudy = (r: SnapRecord) => r.source === "emaStudies";
  */
 export function landscape(s: PublicSnapshot): CountryLandscape[] {
   const strong = s.rwd.records.filter((r) => r.strong);
+  const { list, cut } = institutionsOf(s);
   const countries = s.params.countries.length
     ? s.params.countries
-    : [...new Set([...strong.flatMap((r) => r.meta.countries), ...s.registries.institutions.map((i) => i.country)])].sort();
+    : [...new Set([...strong.flatMap((r) => r.meta.countries), ...list.map((i) => i[2])])].sort();
   const rows = countries.map((country) => {
     const here = strong.filter((r) => r.meta.countries.includes(country));
     const data = here.filter((r) => !isStudy(r));
     const bySource = new Map<string, number>();
     for (const r of data) bySource.set(r.sourceLabel, (bySource.get(r.sourceLabel) ?? 0) + 1);
-    const inst = s.registries.institutions.filter((i) => i.country === country);
+    const inst = list.filter((i) => i[2] === country);
     return {
       country,
       sources: [...bySource].map(([label, n]) => ({ label, n })),
@@ -239,7 +243,8 @@ export function landscape(s: PublicSnapshot): CountryLandscape[] {
       sizes: data.filter((r) => r.size).slice(0, 5).map((r) => ({ title: r.title, size: r.size })),
       studies: here.filter(isStudy).length,
       institutions: inst.length,
-      recruitingInstitutions: inst.filter((i) => i.recruiting > 0).length,
+      recruitingInstitutions: inst.filter((i) => i[4] > 0).length,
+      ...(cut ? { atLeast: true as const } : {}),
       claims: s.claims.filter((c) => c.country === country).length,
     };
   });
@@ -263,6 +268,8 @@ export function publicLimits(s: PublicSnapshot, notCheckable: string[]): string[
   const down = s.rwd.cards.filter((c) => c.status !== "ok" && c.status !== "out-of-scope").map((c) => `${c.label} (${c.note || c.status})`);
   if (down.length) out.push(`Not searched or not available at the time of the search: ${down.join("; ")}.`);
   if (s.registries.error) out.push(`Trial registries: ${s.registries.error}`);
+  if (s.params.narrowed?.length) out.push(`The registered studies behind the trial institutions are only those ${s.params.narrowed.join(", ")}.`);
+  if (institutionsOf(s).cut) out.push(`Only the first ${SNAP_INSTITUTIONS} trial institutions of that search were kept, so the numbers by country are the least there are.`);
   if (s.registries.incomplete?.length) out.push("Not every trial registry could be read in full at the time of the search, so the numbers of studies and trial institutions may be too low.");
   out.push("Many databases are not registered in any public catalogue.");
   return out;
@@ -305,7 +312,7 @@ export function candidateFromRecord(r: SnapRecord, sourceLines: string[]): Candi
 
 export function candidateFromInstitution(i: SnapInstitution, sourceLines: string[]): CandidateData {
   const ev = [
-    `${i.studies} stud${i.studies === 1 ? "y" : "ies"} in the condition (${i.observational} observational)`,
+    `${i.studies} stud${i.studies === 1 ? "y" : "ies"} in the condition (${i.observational} observational${i.interventional !== undefined ? `, ${i.interventional} interventional` : ""})`,
     i.recruiting ? `${i.recruiting} recruiting now` : "",
     i.recent ? `${i.recent} started in the last five years` : "",
     i.papers !== null ? `${i.papers} real-world paper${i.papers === 1 ? "" : "s"} (OpenAlex)` : "",

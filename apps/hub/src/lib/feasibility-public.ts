@@ -1,20 +1,20 @@
 import "server-only";
 import { searchClaims } from "./claims";
 import { parseClaimsQuery } from "./claims-model";
-import { SNAP_INSTITUTIONS, SNAP_STUDIES_PER_SITE, type PublicSnapshot, type SnapCard, type SnapRecord, type SnapStudy } from "./feasibility-public-model";
+import { SNAP_INSTITUTIONS, SNAP_STUDIES_PER_SITE, type PublicSnapshot, type InstRef, type SnapCard, type SnapInstitution, type SnapRecord, type SnapStudy } from "./feasibility-public-model";
 import { runOverview } from "./rwd-overview";
 import { overviewSummary, sourceDef, type OverviewRecord } from "./rwd-overview-model";
 import { incompleteReads, runSiteSearch, sourceLines } from "./site-intel";
-import { REGISTRIES, openalexWorksUrl, shownTitle, studyLinks, type SiteQuery, type SiteStudy } from "./site-intel-model";
+import { REGISTRIES, openalexWorksUrl, shownTitle, studyLinks, type Site, type SiteQuery, type SiteStudy } from "./site-intel-model";
 
 /**
  * Version 1's public search: the trial registries (as Site Intelligence's registry mode) and every
- * real-world data source (as its All sources overview), with the study's condition and countries and,
- * for the registries, studies starting from the study period's first year. Returns a compact, dated
+ * real-world data source (as its All sources overview), with the study's own search in Site Intelligence.
+ * The registries' answer is the very one the search page shows (one shared result). Returns a compact, dated
  * snapshot: what the report and the candidates refer to, whatever the sources say later.
  */
 
-const toRecord = (r: OverviewRecord): SnapRecord | null =>
+export const toRecord = (r: OverviewRecord): SnapRecord | null =>
   r.meta
     ? {
         key: `${r.source}:${r.id}`,
@@ -31,11 +31,33 @@ const toRecord = (r: OverviewRecord): SnapRecord | null =>
       }
     : null;
 
-export async function runPublicSearch(p: { condition: string; countries: string[]; since: number | null; sinceFrom: string }): Promise<PublicSnapshot> {
-  const condition = p.condition.trim();
-  const regQuery: SiteQuery = { condition, terms: "", countries: p.countries, types: [], status: "any", since: p.since, topic: null };
+/** An institution's key in a study: its ROR organisation when it was matched, else the search's own grouping key. */
+export const siteKey = (s: Pick<Site, "key" | "ror">) => (s.ror ? `ror:${s.ror.id}` : s.key);
+
+/** A row of the hospitals table as a study keeps it. */
+export const toInstitution = (s: Site, found: Pick<Awaited<ReturnType<typeof runSiteSearch>>, "names" | "papers">): SnapInstitution => ({
+  key: siteKey(s),
+  name: s.ror?.name ?? s.name,
+  city: s.city,
+  country: s.country,
+  ror: s.ror?.id ?? null,
+  studies: s.studies.length,
+  observational: s.observational,
+  interventional: s.interventional,
+  recruiting: s.recruitingHere,
+  recent: s.recentStarts,
+  latestStart: s.latestStart,
+  papers: s.papers ?? null,
+  registries: s.registries.map((r) => REGISTRIES[r].short),
+  sponsors: s.sponsors.slice(0, 5).map((x) => x.name),
+  ...(s.papers != null && s.openalexId ? { papersUrl: openalexWorksUrl(found.names, found.papers.from, found.papers.to, s.openalexId) } : {}),
+});
+
+export async function runPublicSearch(q: SiteQuery, about: { search: string; narrowed: string[] }): Promise<PublicSnapshot> {
+  const condition = q.condition.trim();
+  const p = { condition, countries: q.countries };
   const [reg, rwd, claims] = await Promise.all([
-    condition.length >= 3 ? runSiteSearch(regQuery).catch((e: unknown) => ({ error: e instanceof Error ? e.message : "The registries could not be searched." })) : Promise.resolve({ error: "No condition: the trial registries need one (3 characters or more)." }),
+    condition.length >= 3 ? runSiteSearch(q).catch((e: unknown) => ({ error: e instanceof Error ? e.message : "The registries could not be searched." })) : Promise.resolve({ error: "No condition: the trial registries need one (3 characters or more)." }),
     runOverview({ condition, countries: p.countries, weak: true, holdersOnly: false }).catch((e: unknown) => ({ error: e instanceof Error ? e.message : "The real-world data sources could not be searched." })),
     searchClaims(parseClaimsQuery({ countries: p.countries })).catch(() => null),
   ]);
@@ -60,23 +82,8 @@ export async function runPublicSearch(p: { condition: string; countries: string[
           shown: Math.min(reg.result.sites.length, SNAP_INSTITUTIONS),
           studyIndex,
           recentFrom: reg.recentFrom,
-          institutions: reg.result.sites.slice(0, SNAP_INSTITUTIONS).map((s) => ({
-            key: s.ror ? `ror:${s.ror.id}` : s.key,
-            name: s.ror?.name ?? s.name,
-            city: s.city,
-            country: s.country,
-            ror: s.ror?.id ?? null,
-            studies: s.studies.length,
-            observational: s.observational,
-            recruiting: s.recruitingHere,
-            recent: s.recentStarts,
-            latestStart: s.latestStart,
-            papers: s.papers ?? null,
-            registries: s.registries.map((r) => REGISTRIES[r].short),
-            sponsors: s.sponsors.slice(0, 5).map((x) => x.name),
-            studyRefs: s.studies.slice(0, SNAP_STUDIES_PER_SITE).map(indexStudy),
-            ...(s.papers != null && s.openalexId ? { papersUrl: openalexWorksUrl(reg.names, reg.papers.from, reg.papers.to, s.openalexId) } : {}),
-          })),
+          institutions: reg.result.sites.slice(0, SNAP_INSTITUTIONS).map((s) => ({ ...toInstitution(s, reg), studyRefs: s.studies.slice(0, SNAP_STUDIES_PER_SITE).map(indexStudy) })),
+          all: reg.result.sites.map((s): InstRef => [siteKey(s), s.ror?.name ?? s.name, s.country, s.studies.length, s.recruitingHere]),
           notes: reg.fetched.notes.map((n) => `${REGISTRIES[n.registry].label}: ${n.message}`),
           incomplete: incompleteReads(reg.fetched),
           sourceLines: sourceLines(reg.fetched),
@@ -106,7 +113,7 @@ export async function runPublicSearch(p: { condition: string; countries: string[
 
   return {
     ranAt: new Date().toISOString(),
-    params: p,
+    params: { ...p, since: q.since, sinceFrom: "", search: about.search, narrowed: about.narrowed, ...("error" in reg ? {} : { readAt: reg.fetched.retrievedAt }) },
     registries,
     rwd: rwdPart,
     claims: claims

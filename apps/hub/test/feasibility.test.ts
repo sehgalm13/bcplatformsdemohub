@@ -227,7 +227,7 @@ test("next step tells our work, unsent questions and waiting for the customer ap
   const wait = nextStep({ ...base, blockers: 2, customer: { open: 2, unsent: 0, sentOn: "2026-12-20" } });
   assert.equal(wait.tab, "public");
   assert.equal(wait.status, "Waiting for the customer");
-  assert.match(wait.text, /^While the customer answers 2 questions \(sent on 2026-12-20\): search the public/);
+  assert.match(wait.text, /^While the customer answers 2 questions \(sent on 2026-12-20\): search every trial registry/);
   // The report waits for the answers
   const rep = nextStep({ ...base, blockers: 1, publicRuns: 1, candidates: 1, publicAssessed: true, customer: { open: 1, unsent: 0, sentOn: "2026-12-20" } });
   assert.equal(rep.tab, "criteria");
@@ -591,23 +591,42 @@ test("institution links: ROR ids stored as full addresses are not prefixed twice
   assert.equal(pm.fixLink("https://catalogues.ema.europa.eu/node/1"), "https://catalogues.ema.europa.eu/node/1");
 });
 
-test("candidate selection: ticked rows added, unticked kept rows removed, other runs' candidates untouched", async () => {
+test("counts by country and changes use every institution, and an older run that kept the first 150 says so", async () => {
   const pm = await import("../src/lib/feasibility-public-model");
-  const rec = (key: string, strong: boolean) => ({ key, strong }) as unknown as import("../src/lib/feasibility-public-model").PublicSnapshot["rwd"]["records"][number];
-  const snap = {
-    rwd: { records: [rec("ema:a", true), rec("ema:b", false), rec("ema:c", true)] },
-    registries: { institutions: [{ key: "x" }, { key: "y" }] },
-  } as unknown as import("../src/lib/feasibility-public-model").PublicSnapshot;
-  const shown = pm.shownPicks(snap);
-  assert.deepEqual(shown, ["rec:ema:a", "rec:ema:c", "rec:ema:b", "inst:x", "inst:y"]);
-  // kept: ema:a and inst:x from this run, ema:old from an earlier run (not shown)
-  const kept = new Set(["ema:a", "inst:x", "ema:old"]);
-  // all ticked: add the rest, remove nothing
-  assert.deepEqual(pm.selectionChanges(shown, shown, kept), { add: ["rec:ema:c", "rec:ema:b", "inst:y"], remove: [] });
-  // nothing ticked: remove only this run's kept rows
-  assert.deepEqual(pm.selectionChanges(shown, [], kept), { add: [], remove: ["rec:ema:a", "inst:x"] });
-  // unchanged ticks: no change; a tick for a row not shown is ignored
-  assert.deepEqual(pm.selectionChanges(shown, ["rec:ema:a", "inst:x", "rec:ema:zzz"], kept), { add: [], remove: [] });
-  assert.equal(pm.candidateKeyOf("rec:ema:a"), "ema:a");
-  assert.equal(pm.candidateKeyOf("inst:x"), "inst:x");
+  type Snap = import("../src/lib/feasibility-public-model").PublicSnapshot;
+  const many = (n: number, over: (i: number) => [number, number] = () => [1, 0]): import("../src/lib/feasibility-public-model").InstRef[] => Array.from({ length: n }, (_, i) => [`k${i}`, `Hospital ${i}`, i % 2 ? "Finland" : "Germany", ...over(i)]);
+  const run = (all: ReturnType<typeof many>, keepsAll = true): Snap => ({
+    ranAt: "2026-12-17T10:00:00Z",
+    params: { condition: "lung cancer", countries: ["Finland", "Germany"], since: null, sinceFrom: "" },
+    registries: { studies: 9, institutions: all.slice(0, pm.SNAP_INSTITUTIONS).map(([key, name, country, studies, recruiting]) => ({ key, name, city: "", country, ror: null, studies, observational: 0, recruiting, recent: 0, latestStart: "", papers: null, registries: ["CT.gov"], sponsors: [] })), shown: pm.SNAP_INSTITUTIONS, notes: [], sourceLines: [], ...(keepsAll ? { all } : {}) },
+    rwd: { cards: [], records: [], institutions: [], summary: { headline: "", points: [] }, sourceLines: [] },
+    claims: [],
+  }) as unknown as Snap;
+  const land = (s: Snap) => Object.fromEntries(pm.landscape(s).map((c) => [c.country, [c.institutions, c.recruitingInstitutions, !!c.atLeast]]));
+  const full = run(many(401, (i) => [1, i < 200 ? 1 : 0]));
+  assert.deepEqual(land(full), { Finland: [200, 100, false], Germany: [201, 100, false] });
+  const old = run(many(401), false);
+  assert.deepEqual(land(old), { Finland: [75, 0, true], Germany: [75, 0, true] }, "at least");
+  assert.match(pm.publicLimits(old, []).join(" "), /Only the first 150 trial institutions/);
+  assert.doesNotMatch(pm.publicLimits(full, []).join(" "), /Only the first 150/);
+  // The 151st is not new, the last one is gone, and a cut run is not compared at all
+  const next = run([...many(400, (i) => (i === 300 ? [2, 0] : [1, i < 200 ? 1 : 0])), ["new", "New Hospital", "Finland", 1, 0]]);
+  const ch = pm.runChanges(full, next);
+  assert.deepEqual([ch.newInstitutions.map((i) => i.key), ch.goneInstitutions.map((i) => i.key), ch.changedInstitutions.map((i) => i.name)], [["new"], ["k400"], ["Hospital 300"]]);
+  const cut = pm.runChanges(old, full);
+  assert.deepEqual([cut.newInstitutions, cut.goneInstitutions, cut.notCompared], [[], [], ["trial institutions"]]);
+});
+
+test("six steps: every page belongs to one, the search opens Site Intelligence until something was searched", async () => {
+  const { STEP_TABS, stepOf, studySteps } = await import("../src/lib/feasibility-model");
+  const tabs = Object.values(STEP_TABS).flat();
+  assert.deepEqual([tabs.length, new Set(tabs).size], [11, 11], "each page in one step");
+  for (const t of tabs) assert.ok(STEP_TABS[stepOf(t)].includes(t), t);
+  const facts = { id: "s1", hasProtocol: true, pending: 0, studyTypes: 1, items: 3, blockers: 0, runs: 0, sample: false, candidates: 0, withPartners: false, partners: [], issued: false };
+  const href = (f: Partial<typeof facts>, id: string) => studySteps({ ...facts, ...f }).find((s) => s.id === id)!.href;
+  assert.equal(studySteps(facts).length, 7, "the overview and six steps");
+  assert.equal(href({}, "search"), "/sites?study=s1");
+  assert.equal(href({ runs: 1 }, "search"), "/feasibility/s1?tab=public");
+  assert.equal(href({ sample: true }, "search"), "/feasibility/s1?tab=public", "the sample never searches");
+  assert.deepEqual(studySteps(facts).filter((s) => s.done).map((s) => s.id), ["protocol", "criteria"]);
 });

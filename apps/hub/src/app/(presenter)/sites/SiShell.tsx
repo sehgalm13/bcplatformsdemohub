@@ -1,3 +1,7 @@
+import { StudyTop } from "@/components/feasibility/StudyTop";
+import { siteHref, studyHere, type StudyHere } from "@/lib/study-place";
+import { firstSearch, sameScope, sameSearch, searchIn } from "@/lib/study-search-model";
+import { makeStudySearch } from "../feasibility/search-actions";
 import Link from "next/link";
 import { Info } from "@/components/sites/Info";
 import { ViewTransition, type ReactNode } from "react";
@@ -81,7 +85,7 @@ function sourceHref(sp: Params, change: Params): string {
   const typed = typeof sp.condition === "string" ? sp.condition : "";
   const condition = (change.cat !== "erdri" && orphaName(typed)) || typed;
   const keep = { mode: "rwd", condition, countries, weak: sp.weak, holders: sp.holders };
-  return `/sites?${withParams({ ...keep, ...change }, sp.go === "1" ? { go: "1" } : {})}`;
+  return siteHref(`/sites?${withParams({ ...keep, ...change }, sp.go === "1" ? { go: "1" } : {})}`);
 }
 
 /** What a source's own form does not ask, kept with it for the other tabs: `own` are the fields the form has. */
@@ -133,6 +137,66 @@ export function ModeTabs({ mode, about }: { mode?: Mode | null; about?: ReactNod
   );
 }
 
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+const many = (v: string | string[] | undefined) => (Array.isArray(v) ? v : (v ?? "").split(",")).filter(Boolean);
+
+/**
+ * On top while the search works for a feasibility study: the study with its steps, and the four searches, each opening with the
+ * study's disease and countries. Trying other settings is free; it is said when they are not the study's own search, which is
+ * the one its assessment and report rest on.
+ */
+function StudySearch({ study, sp, mode, about }: { study: StudyHere; sp: Params; mode: Mode | null; about?: ReactNode }) {
+  const own = firstSearch(study, study.last?.params ?? null);
+  const scope = new URLSearchParams(own);
+  const place = new URLSearchParams([...scope].filter(([k]) => k === "condition" || k === "countries")).toString();
+  const tabs: { mode: Mode; href: string; icon: IconName; label: string }[] = [
+    { mode: "registries", href: siteHref(study.search), icon: "sites", label: "Hospitals and studies" },
+    { mode: "rwd", href: siteHref(`mode=rwd&cat=all${place ? `&go=1&view=records&${place}` : ""}`), icon: "data", label: "Real-world data" },
+    { mode: "epi", href: siteHref(`mode=epi${place ? `&${place}` : ""}`), icon: "research", label: "Disease epidemiology" },
+    { mode: "studies", href: siteHref(`mode=studies${place ? `&${place}` : ""}`), icon: "storylines", label: "Published studies" },
+  ];
+  const condition = one(sp.condition);
+  const here = mode === "registries" ? searchIn(sp) : "";
+  const isOwn = mode === "registries" ? !here || sameSearch(study.search, here) : !study.search || !condition || sameScope(study.search, condition, many(sp.countries));
+  const day = study.last?.ranAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  return (
+    <>
+      <StudyTop id={study.id} title={study.title} customer={study.customer} version={study.withPartners ? 2 : 1} sample={study.sample} steps={study.steps} current="search" />
+      <div className="sx-modes fs-searches">
+        <nav aria-label="What to search" data-testid="si-modes">
+          {tabs.map((t) => (
+            <Link key={t.mode} href={t.href} aria-current={mode === t.mode ? "page" : undefined}>
+              <Icon name={t.icon} size={16} />
+              {t.label}
+            </Link>
+          ))}
+        </nav>
+        {about}
+        {isOwn ? (
+          here && (
+            <p className="fs-own" data-testid="fk-own">
+              The study&apos;s own search{day ? `, last kept on ${day}` : ""}
+            </p>
+          )
+        ) : (
+          <div className="fs-own" data-testid="fk-other">
+            <span>Not the study&apos;s own search.</span> <Link href={mode === "registries" ? tabs[0].href : tabs[1].href}>Back to it</Link>
+            {here && !study.sample && (
+              <form action={makeStudySearch}>
+                <input type="hidden" name="study" value={study.id} />
+                <input type="hidden" name="search" value={here} />
+                <button type="submit" className="linklike" data-testid="fk-make-own">
+                  Make this the study&apos;s search
+                </button>
+              </form>
+            )}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
 /** The views of a real-world data search: the same tabs as in "Studies and sites", in the same place. */
 function RwdTabs({ sp, cat }: { sp: Params; cat: Cat }) {
   const group = GROUPS.find((g) => g.sources.some((t) => t.cat === cat));
@@ -141,9 +205,11 @@ function RwdTabs({ sp, cat }: { sp: Params; cat: Cat }) {
     <ViewTransition name="sx-tabs" share="sx-tabs" default="none">
       <div className="rw-tabs">
         <ViewTabs
-          current={cat === "all" ? (sp.view === "sources" ? "sources" : "institutions") : (group?.id ?? "")}
+          current={cat === "all" ? (sp.view === "sources" ? "sources" : sp.view === "records" && studyHere() ? "records" : "institutions") : (group?.id ?? "")}
           tabs={[
             { id: "institutions", label: "Institutions", href: sourceHref(sp, all) },
+            // Record by record, for a study: the coverage of its criteria is read from the entries themselves.
+            ...(studyHere() ? [{ id: "records", label: "Data sources", href: sourceHref(sp, { ...all, view: "records" }) }] : []),
             { id: "sources", label: "By source", href: sourceHref(sp, { ...all, view: "sources" }) },
             ...GROUPS.map((g) => ({ id: g.id, label: g.label, href: toSource(sp, g.sources[0]) })),
           ]}
@@ -235,19 +301,15 @@ export function SiShell({
   start?: boolean;
   children?: ReactNode;
 }) {
+  const study = studyHere();
+  const about = !title && intro && (
+    <Info title="About this page" testid={testid}>
+      {intro}
+    </Info>
+  );
   return (
-    <div className="si-app si-atlas" data-mode={mode ?? "shortlists"} data-layout={start ? "start" : "page"}>
-      <ModeTabs
-        mode={mode}
-        about={
-          !title &&
-          intro && (
-            <Info title="About this page" testid={testid}>
-              {intro}
-            </Info>
-          )
-        }
-      />
+    <div className="si-app si-atlas" data-mode={mode ?? "shortlists"} data-study={study ? "" : undefined} data-layout={start ? "start" : "page"}>
+      {study ? <StudySearch study={study} sp={sp} mode={mode} about={about} /> : <ModeTabs mode={mode} about={about} />}
       <div className="sx-doc">
         {name && <h1 className="sr-only">{name}</h1>}
         {title && (

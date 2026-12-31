@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SiteLink } from "@/components/sites/SiteLink";
 import { memberLabel, type ErnBadgeInfo } from "@/lib/ern-model";
 
 /**
@@ -12,23 +12,23 @@ export function ErnBadge({ info, compact }: { info?: ErnBadgeInfo; compact?: boo
   const parts = [...byType.entries()].map(([t, nets]) => `${nets.slice(0, 4).join(", ")}${nets.length > 4 ? ` and ${nets.length - 4} more` : ""} (${memberLabel(t).toLowerCase()})`);
   const coord = info.members.filter((m) => m.coordinator).map((m) => m.network);
   if (coord.length) parts.push(`coordinates ${coord.join(", ")}`);
-  const href = `/sites?mode=rwd&cat=ern&hospital=${encodeURIComponent(info.hospitalId)}`;
+  const query = `mode=rwd&cat=ern&hospital=${encodeURIComponent(info.hospitalId)}`;
   if (compact) {
     const nets = info.members.map((m) => m.network);
     const full = `ERN member: ${parts.join("; ")}`;
     return (
-      <Link href={href} className="si-rwd-chip si-rwd-badge" data-testid="si-ern" aria-label={full} title={full}>
+      <SiteLink query={query} className="si-rwd-chip si-rwd-badge" data-testid="si-ern" aria-label={full} title={full}>
         ERN: {nets.slice(0, 3).join(", ")}
         {nets.length > 3 ? ` +${nets.length - 3}` : ""}
-      </Link>
+      </SiteLink>
     );
   }
   return (
     <span className="si-place small" data-testid="si-ern">
       <span className="chip">ERN member</span>{" "}
-      <Link href={href} title={`${info.hospital}: its European Reference Networks`}>
+      <SiteLink query={query} title={`${info.hospital}: its European Reference Networks`}>
         {parts.join("; ")}
-      </Link>
+      </SiteLink>
     </span>
   );
 }

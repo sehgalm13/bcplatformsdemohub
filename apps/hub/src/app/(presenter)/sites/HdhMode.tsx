@@ -1,3 +1,5 @@
+import { siteHref } from "@/lib/study-place";
+import { StudyField } from "@/components/sites/StudyField";
 import { InfoTip } from "@/components/sites/Info";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
@@ -54,6 +56,7 @@ export async function HdhMode({ sp, conditions }: { sp: Params; conditions: stri
     <>
       <SearchBox key={JSON.stringify(sp)} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", ["France"])}>
       <form className="si-form" method="get" action="/sites" data-testid="hdh-form" data-follow="" data-steps={stepsAhead(tabSteps(SOURCE))}>
+        <StudyField />
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="hdhfr" />
         <input type="hidden" name="go" value="1" />
@@ -171,7 +174,7 @@ function HdhResults({ q, sp, f, ehden }: { q: HdhQuery; sp: Params; f: Fetch; eh
         </div>
         {q.holder && (
           <p className="small" data-testid="hdh-holder-note">
-            Showing one data holder&apos;s datasets. <Link href={`/sites?${withParams(sp, { holder: undefined })}`}>All data holders</Link>
+            Showing one data holder&apos;s datasets. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined })}`)}>All data holders</Link>
           </p>
         )}
         <dl className="si-kpis">
@@ -271,7 +274,7 @@ function Row({ r, sp, ehden }: { r: HdhRow; sp: Params; ehden?: string[] }) {
       </td>
       <td>
         {!sp.holder && r.holder !== "Not given" ? (
-          <Link href={`/sites?${withParams({ mode: "rwd", cat: "hdhfr", go: "1", condition: sp.condition, holder: r.holderId }, {})}`} title="All datasets of this holder">
+          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "hdhfr", go: "1", condition: sp.condition, holder: r.holderId }, {})}`)} title="All datasets of this holder">
             {r.holder}
           </Link>
         ) : (

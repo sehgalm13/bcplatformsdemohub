@@ -7,7 +7,7 @@ const src = path.join(import.meta.dirname, "..", "src");
 
 test("Site Intelligence uses one font and one short scale of sizes", () => {
   const css = readFileSync(path.join(src, "app/globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  const own = /\.(?:si-atlas|sx-|sv\b|sv-|pb-|nd-|db-|rw|dx\b|dx-|ss-|bt-|mn\b)/;
+  const own = /\.(?:si-atlas|sx-|fs-|fc-|ff-|fr-|fk-|fz-(?!matrix|cell)|sv\b|sv-|pb-|nd-|db-|rw|dx\b|dx-|ss-|bt-|mn\b)/;
   const stray = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].flatMap(([, selector, body]) =>
     own.test(selector) ? [...body.matchAll(/(?<![-\w])font-size:\s*([^;]+)/g)].map((m) => m[1].trim()).filter((v) => !/^(?:var\(--t-(?:sup|xs|s|m|l|xl|xxl)\)|inherit|0|1px|[\d.]+pt)(?: !important)?$/.test(v)).map((v) => `${selector.trim()}: ${v}`) : [],
   );

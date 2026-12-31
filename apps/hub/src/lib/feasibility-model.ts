@@ -179,8 +179,8 @@ export function readyIssues(input: {
   const { items } = input;
   const out: Issue[] = [];
   for (const q of input.questions ?? []) if (!q.answer.trim()) out.push({ level: "blocker", questionId: q.id, text: `Open point about the study as a whole: ${q.question}` });
-  if (!input.studyTypes.length) out.push({ level: "blocker", text: "Choose the study type (on the Protocol tab)." });
-  if (input.pendingProposals) out.push({ level: "blocker", text: `${input.pendingProposals} item${input.pendingProposals === 1 ? "" : "s"} from the protocol reading still need accepting or dropping (Protocol tab).` });
+  if (!input.studyTypes.length) out.push({ level: "blocker", text: "Choose the study type (on the Protocol step)." });
+  if (input.pendingProposals) out.push({ level: "blocker", text: `${input.pendingProposals} item${input.pendingProposals === 1 ? "" : "s"} from the protocol reading still need accepting or dropping (Protocol step).` });
   if (!items.length) out.push({ level: "blocker", text: "No criteria yet: read the protocol, or add items by hand." });
   const needs = new Set(input.studyTypes.flatMap((t) => input.types.find((d) => d.id === t)?.needs ?? []));
   for (const need of needs) {
@@ -196,7 +196,7 @@ export function readyIssues(input: {
       out.push({ level: "check", itemId: it.id, text: `"${it.wording}" has no codes yet (partners need them in Version 2).` });
     if (it.codes.some((c) => c.origin === "ai")) out.push({ level: "check", itemId: it.id, text: `"${it.wording}" has AI-suggested codes: check them.` });
   }
-  if (input.uncovered) out.push({ level: "check", text: `${input.uncovered} sentence${input.uncovered === 1 ? "" : "s"} of the protocol ${input.uncovered === 1 ? "is" : "are"} not covered by any item (Protocol tab).` });
+  if (input.uncovered) out.push({ level: "check", text: `${input.uncovered} sentence${input.uncovered === 1 ? "" : "s"} of the protocol ${input.uncovered === 1 ? "is" : "are"} not covered by any item (Protocol step).` });
   return out;
 }
 
@@ -300,6 +300,59 @@ export interface StudyProgress {
 }
 
 export type Tab = "overview" | "terms" | "protocol" | "criteria" | "public" | "candidates" | "assessment" | "partners" | "counts" | "partner-assessment" | "report";
+
+// ---------- the steps of a study ----------
+
+/** The six steps, and the overview before them. Each opens on its first page; the others stand as tabs under its heading. */
+export type StepId = "overview" | "protocol" | "criteria" | "search" | "candidates" | "partners" | "report";
+export const STEP_TABS: Record<StepId, Tab[]> = {
+  overview: ["overview", "terms"],
+  protocol: ["protocol"],
+  criteria: ["criteria"],
+  search: ["public"],
+  candidates: ["candidates"],
+  partners: ["partners", "counts"],
+  report: ["assessment", "partner-assessment", "report"],
+};
+export const stepOf = (tab: Tab): StepId => (Object.keys(STEP_TABS) as StepId[]).find((s) => STEP_TABS[s].includes(tab))!;
+export interface StudyStep {
+  id: StepId;
+  label: string;
+  done: boolean;
+  /** Where the step opens. */
+  href: string;
+}
+/** What the step bar needs to know, whichever page shows it (the study's own or a search in Site Intelligence). */
+export interface StepFacts {
+  id: string;
+  sample: boolean;
+  hasProtocol: boolean;
+  pending: number;
+  studyTypes: number;
+  items: number;
+  blockers: number;
+  runs: number;
+  candidates: number;
+  withPartners: boolean;
+  partners: { status: string }[];
+  /** An issued report of the study's version. */
+  issued: boolean;
+}
+const ANSWERED = ["received", "declined", "excluded"];
+export function studySteps(f: StepFacts): StudyStep[] {
+  const at = (tab: Tab) => `/feasibility/${f.id}?tab=${tab}`;
+  return [
+    { id: "overview", label: "Overview", done: false, href: at("overview") },
+    { id: "protocol", label: "Protocol", done: f.hasProtocol && !f.pending && f.studyTypes > 0, href: at("protocol") },
+    { id: "criteria", label: "Criteria", done: f.items > 0 && f.blockers === 0, href: at("criteria") },
+    // Nothing searched yet: the step is the search form itself.
+    { id: "search", label: "Search", done: f.runs > 0, href: f.runs || f.sample ? at("public") : `/sites?study=${f.id}` },
+    { id: "candidates", label: "Candidates", done: f.candidates > 0, href: at("candidates") },
+    { id: "partners", label: "Partners", done: f.withPartners && f.partners.length > 0 && f.partners.every((p) => ANSWERED.includes(p.status)), href: at("partners") },
+    { id: "report", label: "Report", done: f.issued, href: at(f.issued ? "report" : "assessment") },
+  ];
+}
+
 export interface NextStep {
   status: string;
   text: string;
@@ -348,10 +401,10 @@ export function nextStep(p: StudyProgress): NextStep {
     p.latestReport && !p.latestReport.published
       ? { status: st, text: `Put report v${p.latestReport.version} on the customer's account page, so their private link shows it.`, tab: "report", button: "Open the report" }
       : null;
-  if (!p.publicRuns) return { status: waitStatus("Criteria ready"), text: wait + lower("Search the public registries and catalogues for this study."), tab: "public", button: "Run the public search" };
-  if (!p.candidates) return { status: waitStatus("Public search done"), text: wait + lower("Keep the data sources and institutions worth approaching as candidates."), tab: "public", button: "Choose candidates" };
-  if (!p.publicAssessed) return { status: waitStatus("Public search done"), text: wait + lower("Write the public-data assessment: the verdict, the limits and the next steps."), tab: "assessment", button: "Open the assessment" };
-  if (!p.withPartners && !p.reportsIssued) return asked.open ? reportWaits() : { status: "Assessed (public data)", text: "Issue the Version 1 report, or add data partners for eligible-patient counts.", tab: "report", button: "Open the report" };
+  if (!p.publicRuns) return { status: waitStatus("Criteria ready"), text: wait + lower("Search every trial registry, publication database and data catalogue for this study."), tab: "public", button: "Search for this study" };
+  if (!p.candidates) return { status: waitStatus("Searched"), text: wait + lower("Keep the data sources and institutions worth approaching as candidates."), tab: "public", button: "Choose candidates" };
+  if (!p.publicAssessed) return { status: waitStatus("Searched"), text: wait + lower("Write the public-data assessment: the verdict, the limits and the next steps."), tab: "assessment", button: "Open the assessment" };
+  if (!p.withPartners && !p.reportsIssued) return asked.open ? reportWaits() : { status: "Assessed (public data)", text: "Issue the report, or add data partners first when eligible patients must be counted.", tab: "report", button: "Open the report" };
   if (!p.withPartners) return unpublished("Report issued (public data)") ?? { status: "Report issued (public data)", text: "Add data partners when the customer needs eligible-patient counts.", tab: "partners", button: "Add data partners" };
   if (!p.partners.length) return { status: waitStatus("Partners to choose"), text: wait + lower("Choose the data partners to ask."), tab: "partners", button: "Choose partners" };
   if (!p.packs) return { status: waitStatus("Partners to ask"), text: wait + lower("Create the query pack the partners will answer."), tab: "partners", button: "Create the query pack" };
@@ -361,7 +414,7 @@ export function nextStep(p: StudyProgress): NextStep {
   const toEnter = p.partners.filter((x) => x.status === "sent" && !x.countsComplete).length;
   if (waiting) return { status: "Waiting for counts", text: `${p.partners.length - waiting} of ${p.partners.length} partners answered. Enter counts as they arrive.`, tab: "counts", button: toEnter ? "Enter counts" : "Open Counts" };
   if (!p.partnerAssessed) return { status: "Counts in", text: "Write the partner assessment: verdict, limits and next steps.", tab: "partner-assessment", button: "Open the assessment" };
-  if (!p.partnerReportIssued) return asked.open ? reportWaits() : { status: "Assessed (with partners)", text: "Issue the Version 2 report.", tab: "report", button: "Open the report" };
+  if (!p.partnerReportIssued) return asked.open ? reportWaits() : { status: "Assessed (with partners)", text: "Issue the report with the partners' counts.", tab: "report", button: "Open the report" };
   const pub = unpublished("Report issued (with partners)");
   if (pub) return pub;
   return { status: "Report issued (with partners)", text: "Done. Re-issue the report if the protocol or the counts change.", tab: "report", button: "Open the report" };

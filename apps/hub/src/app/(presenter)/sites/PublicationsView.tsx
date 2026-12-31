@@ -1,3 +1,4 @@
+import { siteHref } from "@/lib/study-place";
 import { ProgressSlot } from "@/components/sites/ProgressSlot";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -84,7 +85,7 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
     u.delete("kind");
     u.delete("ptype");
     if (c) u.set("ptype", c);
-    return `/sites?${u}`;
+    return siteHref(`/sites?${u}`);
   };
   const papersSrc = (r: { ror: string }, which: "confirmed" | "open" | "trials" | PaperChoice) => `/sites/publications?${query}&org=${encodeURIComponent(r.ror)}&which=${which}`;
   return (

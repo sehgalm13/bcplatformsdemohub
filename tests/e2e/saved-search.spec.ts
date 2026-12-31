@@ -283,3 +283,48 @@ test("a real-world data search is saved too, and only its people see it", async 
   await expect(o.getByTestId("ss-none")).toBeVisible();
   await other.close();
 });
+
+test("a feasibility study links to a saved search: colleagues can open it, and nothing of the study shows on it", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  await page.goto(SEARCH);
+  await save(page, "E2E Fictional Pharma", "Before the protocol");
+  const saved = page.url().split("?")[0];
+  const colleague = await (await browser.newContext()).newPage();
+  await colleague.goto("/login");
+  await signInHere(colleague, "e2e-admin");
+  await expect(colleague.getByRole("heading", { name: "Welcome to the Demo Hub" })).toBeVisible();
+  await colleague.goto(saved);
+  await expect(colleague.getByTestId("ss-none")).toBeVisible();
+
+  await page.goto("/feasibility");
+  if (!(await page.getByTestId("fz-create").isVisible())) await page.getByTestId("fz-start-link").click();
+  const title = `E2E linked study ${Date.now()}`;
+  await page.getByLabel("Customer").fill("E2E Fictional Pharma");
+  await page.getByLabel("Study title").fill(title);
+  await page.getByLabel("Lead").fill("E2E lead");
+  await page.getByTestId("fz-create").click();
+  await expect(page).toHaveURL(/tab=protocol/);
+  await page.goto(`${page.url().split("?")[0]}?tab=overview`);
+  const study = page.url();
+  await page.getByTestId("fs-saved-open").click();
+  await page.getByLabel("Saved search", { exact: true }).selectOption(saved.split("/").pop()!);
+  await page.getByRole("button", { name: "Link it" }).click();
+  await expect(page.getByTestId("fs-saved-link")).toHaveAttribute("href", `/sites/saved/${saved.split("/").pop()}`);
+
+  // The study can be opened by everyone in the hub, and so can the search it links to
+  await colleague.goto(study);
+  await colleague.getByTestId("fs-saved-link").click();
+  await expect(colleague.getByTestId("ss-settings")).toBeVisible();
+  await colleague.reload(); // the browser still holds the study's page it came from
+  await expect(colleague.getByTestId("ss-settings")).toBeVisible();
+  expect(await colleague.content()).not.toContain(title);
+  await page.goto(saved);
+  await expect(page.getByTestId("ss-settings")).toBeVisible();
+  expect(await page.content()).not.toContain(title);
+  // Taken off again
+  await page.goto(study);
+  await page.getByRole("button", { name: "Take the link off" }).click();
+  await expect(page.getByTestId("fs-saved-link")).toHaveCount(0);
+  await colleague.context().close();
+});

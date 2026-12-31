@@ -6,8 +6,6 @@ export function TermsTab() {
   const groups = [...new Set(g.map((x) => x.group))];
   return (
     <section className="card" data-testid="fz-terms">
-      <h2>Terms explained</h2>
-      <p className="small muted">The same explanations appear when you point at a word with a dotted underline on any step. The team can edit them in content/feasibility/terms.yaml.</p>
       <div className="fz-terms">
         {groups.map((grp) => (
           <div key={grp}>

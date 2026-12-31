@@ -8,6 +8,7 @@ import { KeepDraft } from "@/components/feasibility/KeepDraft";
 import { QuestionsActions } from "@/components/feasibility/QuestionsActions";
 import { emlDraft } from "@/lib/leave-behind-email";
 import { QUESTION_KIND, questionsEmail } from "@/lib/questions-email";
+import { InfoTip } from "@/components/sites/Info";
 import { T } from "@/components/feasibility/Term";
 import { CODE_TAG, DOMAIN_LABEL, FACET_LABEL, KIND_ASK, KIND_HELP, KIND_LABEL, KIND_ORDER, codeLookupUrl, itemFacet, valuesText, type AskedOf, type StudyItem, type StudyQuestion } from "@/lib/feasibility-model";
 import type React from "react";
@@ -82,7 +83,7 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], codes, 
   );
   const domain = (
     <label>
-      Domain <span className="muted small">the type of record that holds it</span>
+      Domain <InfoTip title="Domain" text={"The type of record that holds it."} />
       <select name="domain" defaultValue={item?.domain ?? "condition"} disabled={readonly}>
         {ITEM_DOMAINS.map((d) => (
           <option key={d} value={d}>
@@ -95,7 +96,7 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], codes, 
   const arm = (
     <label>
       {k === "arm" ? "Arm or cohort name" : "Arm"}{" "}
-      <span className="muted small">{k === "arm" ? "short, e.g. Treatment A" : "only when this item applies to one arm: its name; empty when it applies to all"}</span>
+      <InfoTip title="Arm" text={k === "arm" ? "A short name, e.g. Treatment A." : "Only when this item applies to one arm: its name. Empty when it applies to all."} />
       <input name="arm" defaultValue={item?.arm ?? ""} maxLength={120} disabled={readonly} {...need("arm")} />
     </label>
   );
@@ -117,18 +118,18 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], codes, 
   ];
   const period = [
     <label key="from">
-      From <span className="muted small">first year or date of the data</span>
+      From <InfoTip title="From" text={"First year or date of the data."} />
       <input name="from" defaultValue={v.from ?? ""} disabled={readonly} {...need("from", "e.g. 2015 or 2015-01-01")} />
     </label>,
     <label key="to">
-      To <span className="muted small">last year or date</span>
+      To <InfoTip title="To" text={"Last year or date of the data."} />
       <input name="to" defaultValue={v.to ?? ""} disabled={readonly} {...need("to", "e.g. 2023 or 2023-12-31")} />
     </label>,
   ];
   const codeField = (
     <div className="fz-field">
       <span className="fz-field-label">
-        Codes <span className="muted small">the codes that find it in the data: choose the system, type the code, then &ldquo;Add code&rdquo;</span>
+        Codes <InfoTip title="Codes" text={"The codes that find it in the data: choose the system, type the code, then \"Add code\"."} />
       </span>
       <CodeEditor
         key={codes.map((c) => `${c.system} ${c.code} ${c.origin}`).join("|")}
@@ -143,20 +144,23 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], codes, 
   const windowField = (
     <label>
       Window{" "}
-      <span className="muted small">
-        {k === "outcome"
-          ? "when it counts, relative to the index date, e.g. from index to 5 years after"
-          : k === "index"
-            ? "rarely needed: the index event is the date windows count from"
-            : "when it must be found, relative to the index date; empty when the protocol sets no limit"}
-      </span>
+      <InfoTip
+        title="Window"
+        text={
+          k === "outcome"
+            ? "When it counts, relative to the index date, e.g. from index to 5 years after."
+            : k === "index"
+              ? "Rarely needed: the index event is the date windows count from."
+              : "When it must be found, relative to the index date. Empty when the protocol sets no limit."
+        }
+      />
       <input name="window" defaultValue={item?.window ?? ""} maxLength={300} disabled={readonly} {...need("window", k === "outcome" ? "e.g. up to 5 years after index" : "e.g. within 365 days before index")} />
     </label>
   );
   const openDecision = (
     <div className="fz-field">
       <label>
-        Open decision <span className="muted small">optional: a point the protocol leaves unclear, as a question; it then waits in the Decisions stage</span>
+        Open decision <span className="muted small">(optional)</span> <InfoTip title="Open decision" text={"A point the protocol leaves unclear, as a question. It then waits in the Decisions stage."} />
         <input name="decision" defaultValue="" maxLength={500} disabled={readonly} />
       </label>
       <AskedOfChoice name="decisionFor" value={item?.decisionFor ?? "customer"} disabled={readonly} />
@@ -186,7 +190,7 @@ function ItemForm({ studyId, item, readonly, prefill, formId, gaps = [], codes, 
           <AskedOfChoice name="decisionFor" value={item.decisionFor ?? "customer"} disabled={readonly} testId="fz-settle-who" />
           <label className="fz-settle-answer">
             <span className="small">
-              Decision <span className="muted">(fill it to settle this point; correct the wording, codes and window below in the same save)</span>
+              Decision <InfoTip title="Decision" text={"Fill it to settle this point; correct the wording, codes and window below in the same save."} />
             </span>
             <input name="answer" maxLength={500} className="fz-need" placeholder="Decision: — (please write what was decided)" aria-label="How it was settled" disabled={readonly} />
           </label>
@@ -357,14 +361,14 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, aiOn, 
         ? `Not ready yet: ${plural(asked.unsent, asked.unsent === asked.open ? "question" : "new question")} to send to the customer`
         : asked.open
           ? `Waiting for the customer: ${plural(asked.open, "answer")} (asked on ${asked.sentOn})`
-          : "✓ Ready for the public search";
+          : "✓ Ready for the search";
   const readySub = !l.items.length
     ? ""
     : `${nClear} of ${l.items.length} items clear. ${
         ourBlockers > 0 || asked.unsent
           ? "Work through the stages in order; each asks for one kind of thing."
           : asked.open
-            ? "The public search can go ahead; the report waits for the answers."
+            ? "The search can go ahead; the report waits for the answers."
             : stillOpen
               ? "What the stages still hold is checked before the report."
               : "Nothing left to settle."
@@ -459,7 +463,7 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, aiOn, 
           {otherChecks.length > 0 && (
             <ul className="fz-issues fz-issues-check small" data-testid="fz-checks">
               {otherChecks.map((i, n) => (
-                <li key={n}>{/Protocol tab/.test(i.text) ? <Link href={`/feasibility/${s.id}?tab=protocol`}>{i.text}</Link> : i.text}</li>
+                <li key={n}>{/Protocol step/.test(i.text) ? <Link href={`/feasibility/${s.id}?tab=protocol`}>{i.text}</Link> : i.text}</li>
               ))}
             </ul>
           )}
@@ -469,12 +473,8 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, aiOn, 
             return (
               <section key={kind} className="card fz-group" data-testid={`fz-group-${kind}`}>
                 <h2>
-                  {KIND_LABEL[kind]} <span className="muted small">{items.length}</span>
+                  {KIND_LABEL[kind]} ({items.length}) <InfoTip title={KIND_LABEL[kind]} text={`${KIND_HELP[kind]}${kind === "inclusion" || kind === "exclusion" ? " The order is the attrition order; ↑ and ↓ change it." : ""}`} />
                 </h2>
-                <p className="small muted fz-kind-help" data-testid="fz-kind-help">
-                  <T>{KIND_HELP[kind]}</T>
-                  {!readonly && items.length > 1 && (kind === "inclusion" || kind === "exclusion") && " Use ↑ and ↓ to change the order."}
-                </p>
                 <ol className="fz-items">
                   {items.map((it, n) => {
                     const gaps = gapsOf.get(it.id)!;
@@ -665,12 +665,14 @@ function DecisionsStage({
   );
   return (
     <section className="card fz-stage-body" data-testid="fz-decisions">
-      <h2>1 Decisions</h2>
-      <p className="small muted">{STAGE_LABEL.decisions.intro}</p>
+      <h2>
+        Decisions <InfoTip title="Decisions" text={STAGE_LABEL.decisions.intro} />
+      </h2>
       {missing.length > 0 && (
         <div className="fz-missing" data-testid="fz-missing">
-          <h3>Missing from the criteria</h3>
-          <p className="small muted">The study type needs these, and no item gives them yet.</p>
+          <h3>
+            Missing from the criteria <InfoTip title="Missing from the criteria" text={"The study type needs these, and no item gives them yet."} />
+          </h3>
           <ul className="fz-issues" data-testid="fz-blockers">
             {missing.map((i, n) => (
               <li key={n} id={`fix-${i.need}`}>
@@ -790,7 +792,7 @@ function DecisionCard({ studyId, item, q, who, readonly, where, also, viewHref, 
               <button type="submit" name="op" value="customer" className="secondary" formNoValidate data-testid="fz-dec-to-customer">
                 Ask the customer instead
               </button>
-              <span className="small muted">puts the question in the email to the customer</span>
+              <InfoTip title="Ask the customer instead" text={"Puts the question in the email to the customer."} />
             </div>
             <KeepDraft formId={formId} />
           </form>
@@ -817,7 +819,7 @@ function DecisionCard({ studyId, item, q, who, readonly, where, also, viewHref, 
               <button type="submit" name="op" value="team" className="secondary" formNoValidate data-testid="fz-dec-to-team">
                 We decide it ourselves
               </button>
-              <span className="small muted">moves it to &ldquo;For us to decide&rdquo; and out of the email</span>
+              <InfoTip title="We decide it ourselves" text={"Moves it to \"For us to decide\" and out of the email."} />
             </div>
             <KeepDraft formId={formId} />
           </form>
@@ -841,8 +843,9 @@ function DetailsStage({ studyId, items, gapsOf, readonly, quoteWhere, viewHref, 
   const left = stageOpen(counts, "decisions") + stageOpen(counts, "codes");
   return (
     <section className="card fz-stage-body" data-testid="fz-details">
-      <h2>3 Details</h2>
-      <p className="small muted">{STAGE_LABEL.details.intro}</p>
+      <h2>
+        Details <InfoTip title="Details" text={STAGE_LABEL.details.intro} />
+      </h2>
       {!items.length && (
         <p className="fz-stage-done-msg" data-testid="fz-details-done">
           ✓ Nothing left to fill. {left ? <Link href={viewHref(stageOpen(counts, "decisions") ? "decisions" : "codes")}>Back to what is still open →</Link> : <Link href={viewHref("all")}>See all items</Link>}
@@ -974,8 +977,9 @@ function CodesStage({ studyId, items, readonly, viewHref, ai, nextOpen }: { stud
     );
   return (
     <section className="card fz-stage-body" data-testid="fz-codes-list">
-      <h2>2 Codes</h2>
-      <p className="small muted">{STAGE_LABEL.codes.intro}</p>
+      <h2>
+        Codes <InfoTip title="Codes" text={STAGE_LABEL.codes.intro} />
+      </h2>
       {withAi.length > 0 && !readonly && (
         <ol className="fz-do-steps small" data-testid="fz-codes-steps">
           <li>
@@ -1005,7 +1009,7 @@ function CodesStage({ studyId, items, readonly, viewHref, ai, nextOpen }: { stud
               <button type="submit" className="secondary" data-testid="fz-codes-explain-button">
                 Ask Claude what {unexplained === 1 ? "it stands" : "they stand"} for
               </button>
-              <span className="small muted"> Sends only these items&apos; wordings, the protocol&apos;s words for them and their codes.</span>
+              <InfoTip title="What is sent" text={"Only these items' wordings, the protocol's words for them and their codes."} />
             </form>
           ) : (
             <p className="small muted">
@@ -1158,18 +1162,18 @@ function CustomerQuestionsView({
     );
   return (
     <section className="card fz-questions" data-testid="fz-questions">
-      <h2>Questions for the customer</h2>
-      <p className="small muted">
-        {questions.length === 1 ? "The point" : `The ${questions.length} points`} the protocol leaves open, as an email to the customer: the protocol&apos;s own words and where they are, the
-        question, and a space under each for their answer, so they can reply in place. Internal notes and codes are not included. You send it from your own mailbox; the hub sends
-        nothing. Subject: <strong data-testid="fz-q-subject">{email.subject}</strong>.
-      </p>
+      <h2>
+        Questions for the customer <InfoTip title="Questions for the customer" text={"Every point the protocol leaves open, as an email to the customer: the protocol's own words and where they are, the question, and a space under each for their answer, so they can reply in place. Internal notes and codes are not included. You send it from your own mailbox; the hub sends nothing."} />
+      </h2>
       {team}
       <ol className="fz-do-steps small" data-testid="fz-q-steps">
         <li>Send it: &ldquo;Send by email&rdquo; (paste into the message it opens) or &ldquo;Download as Outlook draft&rdquo;.</li>
         <li>Then press &ldquo;I sent it&rdquo;, so the study shows that the customer has the questions.</li>
         <li>When they reply, write each answer on its point (links below).</li>
       </ol>
+      <p className="small">
+        Subject: <strong data-testid="fz-q-subject">{email.subject}</strong>
+      </p>
       <QuestionsActions subject={email.subject} html={email.html} text={email.text} eml={email.eml} />
       <div className="fz-q-sent" data-testid="fz-q-sent">
         <p className="small">
@@ -1190,7 +1194,6 @@ function CustomerQuestionsView({
       </div>
       <iframe className="email-preview" title="Email preview" sandbox="" srcDoc={email.html} data-testid="fz-q-preview" />
       <h3>When the customer answers</h3>
-      <p className="small muted">Write each answer on its point in the Decisions stage: the link opens it.</p>
       <ol className="fz-q-list">
         {questions.map((q) => (
           <li key={q.itemId || q.questionId} data-testid="fz-question">
@@ -1217,17 +1220,14 @@ function AddPoint({ studyId, items, preselect }: { studyId: string; items: Study
     <details className="card fz-add-point" id="add-point" data-testid="fz-add-point" open={!!preselect}>
       <summary data-testid="fz-add-point-open">
         <span className="fz-add-point-title">+ Add a point to settle</span>{" "}
-        <span className="small muted">something the protocol leaves open that the reading did not raise</span>
+        <InfoTip title="Add a point to settle" text={"Something the protocol leaves open that the reading did not raise. It blocks the criteria until it is settled. Asked of the customer, it goes into the questions for the customer and their email; settled by us, it never does."} />
       </summary>
-      <p className="small muted">
-        It blocks the criteria until it is settled. Asked of the customer, it goes into the questions for the customer and their email; settled by us, it never does.
-      </p>
       <form action={addPoint} className="fz-form" id="fz-add-point-form">
         <input type="hidden" name="id" value={studyId} />
         <input type="hidden" name="view" value="decisions" />
         <div className="fz-row">
           <label>
-            About <span className="muted small">the whole study, or one item</span>
+            About <InfoTip title="About" text={"The whole study, or one item. Items that already have an open point are not listed: settle that point first, or add this one to the whole study."} />
             <select name="target" defaultValue={chosen} key={chosen} data-testid="fz-point-target">
               <option value="study">The study as a whole</option>
               {KIND_ORDER.map((k) => {
@@ -1245,7 +1245,7 @@ function AddPoint({ studyId, items, preselect }: { studyId: string; items: Study
             </select>
           </label>
           <label>
-            The point <span className="muted small">(written as a question if you ask the customer)</span>
+            The point <InfoTip title="The point" text={"Written as a question if you ask the customer."} />
             <input name="point" required minLength={3} maxLength={500} autoFocus={!!preselect} data-testid="fz-point-text" placeholder="e.g. Should patients treated in a clinical trial be left out?" />
           </label>
         </div>
@@ -1257,7 +1257,6 @@ function AddPoint({ studyId, items, preselect }: { studyId: string; items: Study
         </div>
         <KeepDraft formId="fz-add-point-form" />
       </form>
-      {items.length > free.length && <p className="small muted">Items that already have an open point are not listed: settle that point first, or add this one to the whole study.</p>}
     </details>
   );
 }

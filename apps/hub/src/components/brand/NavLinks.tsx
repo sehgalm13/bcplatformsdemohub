@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 
 export interface NavGroup {
   label: string;
@@ -10,7 +11,19 @@ export interface NavGroup {
 
 /** Header navigation in labelled groups; the current section is marked for screen readers and styled. */
 export function NavLinks({ groups }: { groups: NavGroup[] }) {
-  const path = usePathname();
+  return (
+    <Suspense fallback={<Links groups={groups} study={false} />}>
+      <Here groups={groups} />
+    </Suspense>
+  );
+}
+/** Site Intelligence searching for a feasibility study is a part of Feasibility. */
+function Here({ groups }: { groups: NavGroup[] }) {
+  return <Links groups={groups} study={useSearchParams().has("study")} />;
+}
+function Links({ groups, study }: { groups: NavGroup[]; study: boolean }) {
+  const at = usePathname();
+  const path = study && at === "/sites" ? "/feasibility" : at;
   const current = (href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
   return (
     <nav aria-label="Main">

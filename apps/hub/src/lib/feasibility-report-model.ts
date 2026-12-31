@@ -97,7 +97,6 @@ export interface ReportInput {
 
 const RATING: Record<string, string> = { yes: "Yes", partly: "Partly", no: "No", unknown: "Unknown" };
 
-/** What stops a report being issued, in plain words. */
 /** A reason a report cannot be issued yet, and the step (and Criteria view) that settles it. */
 export interface IssueBlocker {
   text: string;
@@ -118,7 +117,7 @@ export function issueBlockers(input: {
   if (blockers.length) out.push({ text: `The criteria are not ready: ${blockers.length} thing${blockers.length === 1 ? "" : "s"} to settle.`, tab: "criteria" });
   const aiCodes = input.items.filter((i) => i.codes.some((c) => c.origin === "ai"));
   if (aiCodes.length) out.push({ text: `${aiCodes.length} item${aiCodes.length === 1 ? " has" : "s have"} AI-suggested codes not yet manually confirmed.`, tab: "criteria", view: "codes" });
-  if (!input.snapshot) out.push({ text: "Run the public search.", tab: "public" });
+  if (!input.snapshot) out.push({ text: "Search for the study.", tab: "public" });
   if (!input.candidates) out.push({ text: "Keep at least one candidate source or institution.", tab: "public" });
   if (!input.assessment) out.push({ text: "Save the public assessment.", tab: "assessment" });
   if (input.partners) {
@@ -142,6 +141,13 @@ export function sameReport(a: PublicFeasibility, b: PublicFeasibility | null | u
   const body = (r: PublicFeasibility) => JSON.stringify(canon({ ...r, version: 0, issuedAt: "" }));
   return body(a) === body(b);
 }
+
+/** What an institution was kept for: registries list its studies, a catalogue names it as the holder of data, or both. */
+export const INSTITUTION = { trials: "Institution with trial experience", both: "Institution with trial experience and real-world data", data: "Institution holding or studying real-world data" } as const;
+const institutionType = (match: string) => {
+  const trials = !match || match.includes("Trial experience");
+  return !trials ? INSTITUTION.data : match.includes(";") ? INSTITUTION.both : INSTITUTION.trials;
+};
 
 export function buildPublicReport(input: ReportInput, meta: { version: number; issuedAt: string }): PublicFeasibility {
   const snap = input.snapshot;
@@ -185,7 +191,7 @@ export function buildPublicReport(input: ReportInput, meta: { version: number; i
           matrix: { columns: mx.columns.map((c) => c.label), rows: mx.rows.map((r) => ({ title: r.title, cells: r.cells })), notCheckable: mx.notCheckable },
           candidates: input.candidates.map((c) => ({
             title: c.title,
-            type: c.data.kind === "source" ? c.data.sourceLabel : "Institution with trial experience",
+            type: c.data.kind === "source" ? c.data.sourceLabel : institutionType(c.data.matchLabel),
             holder: c.data.holder,
             size: c.data.size,
             url: fixLink(c.data.url),

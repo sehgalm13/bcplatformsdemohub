@@ -1,3 +1,5 @@
+import { siteHref } from "@/lib/study-place";
+import { StudyField } from "@/components/sites/StudyField";
 import { InfoTip } from "@/components/sites/Info";
 import { TickMenu } from "@/components/sites/TickMenu";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
@@ -63,6 +65,7 @@ export async function HriMode({ sp, conditions }: { sp: Params; conditions: stri
     <>
       <SearchBox key={JSON.stringify(sp)} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", ["Netherlands"])}>
       <form className="si-form" method="get" action="/sites" data-testid="hri-form" data-follow="" data-steps={stepsAhead(tabSteps(SOURCE))}>
+        <StudyField />
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="hri" />
         <input type="hidden" name="go" value="1" />
@@ -186,7 +189,7 @@ function HriResults({ q, sp, f, ehden, ern }: { q: HriQuery; sp: Params; f: Fetc
         </div>
         {q.holder && (
           <p className="small" data-testid="hri-holder-note">
-            Showing one data holder&apos;s datasets. <Link href={`/sites?${withParams(sp, { holder: undefined })}`}>All data holders</Link>
+            Showing one data holder&apos;s datasets. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined })}`)}>All data holders</Link>
           </p>
         )}
         <dl className="si-kpis">
@@ -285,7 +288,7 @@ function Row({ r, sp, ehden, ern }: { r: HriRow; sp: Params; ehden?: string[]; e
       </td>
       <td>
         {holder && r.holderId && !sp.holder ? (
-          <Link href={`/sites?${withParams({ mode: "rwd", cat: "hri", go: "1", condition: sp.condition, holder: r.holderId }, {})}`} title="All datasets of this holder">
+          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "hri", go: "1", condition: sp.condition, holder: r.holderId }, {})}`)} title="All datasets of this holder">
             {holder}
           </Link>
         ) : holder ? (

@@ -177,9 +177,11 @@ function fixture(s: SearchSnapshot): { raw: RawSearchSummary; model: string } {
 /** Its author and those it was shared with (or who opened one of its links while signed in). */
 const mine = (username: string) => ({ OR: [{ createdBy: username }, { members: { some: { username } } }] });
 
+/** One that a feasibility study links to can be opened by everyone in the hub, as the study can. */
+const orLinked = (username: string) => ({ OR: [...mine(username).OR, { studies: { some: {} } }] });
 export async function searchFor(username: string, id: string) {
   return db.savedSearch.findFirst({
-    where: { id, ...mine(username) },
+    where: { id, ...orLinked(username) },
     include: {
       versions: { orderBy: { number: "asc" }, select: { id: true, number: true, query: true, status: true, startedAt: true, error: true, createdBy: true, createdAt: true } },
       comments: { orderBy: { createdAt: "asc" } },

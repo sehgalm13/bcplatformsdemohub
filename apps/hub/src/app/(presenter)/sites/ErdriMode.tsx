@@ -1,3 +1,5 @@
+import { siteHref } from "@/lib/study-place";
+import { StudyField } from "@/components/sites/StudyField";
 import { CountryMenu } from "@/components/sites/CountryMenu";
 import { TickMenu } from "@/components/sites/TickMenu";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
@@ -61,6 +63,7 @@ export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: st
     <>
       <SearchBox key={JSON.stringify(sp)} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [])}>
       <form className="si-form" method="get" action="/sites" data-testid="erdri-form" data-follow="" data-steps={stepsAhead(tabSteps(SOURCE))}>
+        <StudyField />
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="erdri" />
         <input type="hidden" name="go" value="1" />
@@ -190,7 +193,7 @@ function ErdriResults({ q, sp, f, ern }: { q: ErdriQuery; sp: Params; f: Fetch; 
         </div>
         {q.holder && (
           <p className="small" data-testid="erdri-holder-note">
-            Showing one data holder&apos;s registries. <Link href={`/sites?${withParams(sp, { holder: undefined })}`}>Show all holders</Link>
+            Showing one data holder&apos;s registries. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined })}`)}>Show all holders</Link>
           </p>
         )}
         <dl className="si-kpis">
@@ -299,7 +302,7 @@ function Row({ r, sp, ern }: { r: ErdriRow; sp: Params; ern?: ErnBadgeInfo }) {
       </td>
       <td className="small">
         {r.holderId ? (
-          <Link href={`/sites?${withParams({ mode: "rwd", cat: "erdri", go: "1", condition: sp.condition, holder: r.holderId }, {})}`} title="All registries of this holder">
+          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "erdri", go: "1", condition: sp.condition, holder: r.holderId }, {})}`)} title="All registries of this holder">
             {r.institution || r.facility}
           </Link>
         ) : (

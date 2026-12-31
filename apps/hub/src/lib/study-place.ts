@@ -1,0 +1,131 @@
+import "server-only";
+import { cache } from "react";
+import { db } from "./db";
+import { feasibilityTerms, logStudy, studyTypeDefs, toStudyItem } from "./feasibility";
+import { nextStep, readyIssues, stepOf, studySteps, type StudyStep, type StudyType } from "./feasibility-model";
+import { runPublicSearch } from "./feasibility-public";
+import type { PublicSnapshot } from "./feasibility-public-model";
+import { narrowedBy, queryIn, sameSearch } from "./study-search-model";
+import { siteTopicList } from "./site-intel";
+
+/**
+ * Site Intelligence working for one feasibility study (`/sites?study=<id>&…`): the same pages and the same search, with the
+ * study's steps on top and its candidates to keep. The study is known to every server component of the request, so no link or
+ * form has to be handed it: they use `siteHref` and `StudyField`. Without a study nothing on these pages differs.
+ */
+export interface StudyHere {
+  id: string;
+  title: string;
+  customer: string;
+  sample: boolean;
+  withPartners: boolean;
+  condition: string;
+  countries: string[];
+  /** The study's own search ("" until the first). */
+  search: string;
+  /** Its last run: when, and with which search. */
+  last: { ranAt: Date; params: PublicSnapshot["params"] } | null;
+  /** The study period as the criteria word it, for the form's hint. */
+  period: string;
+  /** Keys of what is kept. */
+  kept: Set<string>;
+  steps: StudyStep[];
+  next: string;
+}
+
+const place = cache((): { study: StudyHere | null } => ({ study: null }));
+export const studyHere = () => place().study;
+
+/** A Site Intelligence address, for the study of this request when there is one. */
+export function siteHref(query: string): string {
+  const s = studyHere();
+  const q = query.replace(/^(\/sites)?\??/, "");
+  if (!s || /(^|&)study=/.test(q)) return q ? `/sites?${q}` : "/sites";
+  return `/sites?study=${s.id}${q ? `&${q}` : ""}`;
+}
+
+/** Reads the study a page is for (`?study=`) and makes it known to the request. An unknown one leaves the plain search. */
+export async function enterStudy(id: string | string[] | undefined): Promise<StudyHere | null> {
+  if (typeof id !== "string" || !/^[a-z0-9]{10,40}$/.test(id)) return null;
+  const s = await db.feasibilityStudy.findUnique({
+    where: { id },
+    select: {
+      id: true, title: true, sample: true, withPartners: true, condition: true, countries: true, search: true, protocolSource: true, studyTypes: true, reading: true,
+      account: { select: { name: true } },
+      items: { orderBy: { order: "asc" } },
+      questions: { select: { id: true, question: true, answer: true } },
+      partners: { select: { status: true } },
+      reports: { select: { kind: true } },
+      candidates: { select: { key: true } },
+      _count: { select: { runs: true } },
+    },
+  });
+  if (!s) return null;
+  const last = await db.feasibilityPublicRun.findFirst({ where: { studyId: id }, orderBy: { ranAt: "desc" }, select: { ranAt: true, params: true } });
+  const items = s.items.map(toStudyItem);
+  const pending = ((s.reading as { proposals?: { status: string }[] } | null)?.proposals ?? []).filter((p) => p.status === "pending").length;
+  const issues = readyIssues({ studyTypes: s.studyTypes as StudyType[], items, types: studyTypeDefs(), biomarkerWords: feasibilityTerms().biomarker_words, pendingProposals: pending, uncovered: 0, questions: s.questions });
+  const facts = {
+    id,
+    sample: s.sample,
+    hasProtocol: !!s.protocolSource || items.length > 0,
+    pending,
+    studyTypes: s.studyTypes.length,
+    items: items.length,
+    blockers: issues.filter((i) => i.level === "blocker").length,
+    runs: s._count.runs,
+    candidates: s.candidates.length,
+    withPartners: s.withPartners,
+    partners: s.partners,
+    issued: s.reports.some((r) => !s.withPartners || r.kind === "partners"),
+  };
+  const next = nextStep({ ...facts, pendingProposals: pending, publicRuns: facts.runs, publicAssessed: true, reportsIssued: s.reports.length, partners: [], packs: 0, partnerAssessed: false, partnerReportIssued: false });
+  return (place().study = {
+    id,
+    title: s.title,
+    customer: s.account.name,
+    sample: s.sample,
+    withPartners: s.withPartners,
+    condition: s.condition,
+    countries: s.countries,
+    search: s.search,
+    last: last ? { ranAt: last.ranAt, params: last.params as unknown as PublicSnapshot["params"] } : null,
+    period: items.find((i) => i.kind === "period")?.wording ?? "",
+    kept: new Set(s.candidates.map((c) => c.key)),
+    steps: studySteps(facts),
+    next: stepOf(next.tab),
+  });
+}
+
+/** One run a day of one search: a later one of the same day takes its place, so looking at the results again does not pile up runs. */
+const DAY = 24 * 60 * 60 * 1000;
+const running = new Set<string>();
+
+/**
+ * Keeps the study's search as a dated run, once it has answered: what the assessment and the report rest on. `readAt`: when the
+ * registries were read; the same reading is not kept twice. The registries' answer is the one the page just showed (shared
+ * result), so page, assessment and report agree.
+ */
+export async function keepRun(studyId: string, search: string, readAt: string, by: string): Promise<void> {
+  const q = queryIn(search);
+  const lock = `${studyId}|${search}|${readAt}`;
+  if (!q || running.has(lock)) return;
+  running.add(lock);
+  try {
+    const s = await db.feasibilityStudy.findUnique({ where: { id: studyId }, select: { sample: true, search: true } });
+    if (!s || s.sample || !sameSearch(s.search, search)) return;
+    const last = await db.feasibilityPublicRun.findFirst({ where: { studyId }, orderBy: { ranAt: "desc" }, select: { id: true, ranAt: true, params: true } });
+    const was = last?.params as unknown as PublicSnapshot["params"] | undefined;
+    if (was?.search && sameSearch(was.search, search) && was.readAt === readAt) return;
+    const topics = new Map(siteTopicList().map((t) => [t.id, t.label]));
+    const snapshot = await runPublicSearch(q, { search, narrowed: narrowedBy(q, (id) => topics.get(id)) });
+    const data = { params: snapshot.params as object, snapshot: snapshot as unknown as object, ranBy: by, ranAt: new Date(snapshot.ranAt) };
+    const again = last && was?.search && sameSearch(was.search, search) && Date.now() - last.ranAt.getTime() < DAY;
+    if (again) await db.feasibilityPublicRun.update({ where: { id: last.id }, data });
+    else await db.feasibilityPublicRun.create({ data: { studyId, ...data } });
+    const named = snapshot.rwd.records.filter((r) => r.strong).length;
+    if (!again) await logStudy(studyId, by, "public search run", `${named} records naming the condition, ${snapshot.registries.all?.length ?? 0} trial institutions`);
+  } finally {
+    running.delete(lock);
+  }
+}

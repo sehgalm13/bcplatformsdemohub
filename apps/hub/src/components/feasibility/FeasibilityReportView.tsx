@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { fixLink } from "@/lib/feasibility-public-model";
-import type { PublicFeasibility } from "@/lib/feasibility-report-model";
+import { INSTITUTION, type PublicFeasibility } from "@/lib/feasibility-report-model";
 
 const STATE = { declared: "Declared", "declared-no": "Declared as not", "not-stated": "Not stated", "not-checkable": "Not checkable" } as const;
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -10,7 +10,6 @@ const verdictTone = (v: string) => (/not feasible/i.test(v) ? "no" : /condition|
 const ratingTone = (r: string) => ({ Yes: "yes", Partly: "partly", No: "no" })[r] ?? "unknown";
 const RATING_MARK: Record<string, string> = { yes: "✓", partly: "~", no: "✕", unknown: "?" };
 const EMPTY = new Set(["", "–", "—", "-"]);
-const INSTITUTION = "Institution with trial experience";
 
 function Section({ title, intro, children, testId, className }: { title: string; intro?: ReactNode; children: ReactNode; testId?: string; className?: string }) {
   return (
@@ -58,8 +57,9 @@ export function FeasibilityReportView({ r }: { r: PublicFeasibility }) {
   const tone = verdictTone(r.verdict);
   const countRows = v2 ? v2.pooled.rows.filter((row) => !(row.perPartner.every((v) => EMPTY.has(String(v).trim())) && EMPTY.has(String(row.pooled).trim()))) : [];
   const hiddenRows = v2 ? v2.pooled.rows.length - countRows.length : 0;
-  const sources = p ? p.candidates.filter((c) => c.type !== INSTITUTION) : [];
-  const institutions = p ? p.candidates.filter((c) => c.type === INSTITUTION) : [];
+  const sources = p ? p.candidates.filter((c) => !Object.values<string>(INSTITUTION).includes(c.type)) : [];
+  const institutions = p ? p.candidates.filter((c) => c.type === INSTITUTION.trials || c.type === INSTITUTION.both) : [];
+  const holders = p ? p.candidates.filter((c) => c.type === INSTITUTION.data) : [];
   const anyFit = [...sources, ...institutions].some((c) => c.fit.length) || (v2?.partners ?? []).some((x) => x.fit.length);
   return (
     <div className="fzr" data-testid="fz-report-customer">
@@ -262,6 +262,7 @@ export function FeasibilityReportView({ r }: { r: PublicFeasibility }) {
                         </td>
                       ))}
                       <td className={`fzr-num${c.institutions ? "" : " fzr-muted"}`}>
+                        {c.atLeast ? "≥ " : ""}
                         {c.institutions} <span className="fzr-muted">({c.recruitingInstitutions})</span>
                       </td>
                       <td className={`fzr-num${c.claims ? "" : " fzr-muted"}`}>{c.claims}</td>
@@ -331,37 +332,8 @@ export function FeasibilityReportView({ r }: { r: PublicFeasibility }) {
                 </div>
               </>
             )}
-            {institutions.length > 0 && (
-              <>
-                <h3 className="fzr-h3">Institutions with trial experience in the condition ({institutions.length})</h3>
-                <div className="table-scroll">
-                  <table className="fzr-table fzr-insts">
-                    <thead>
-                      <tr>
-                        <th scope="col">Institution</th>
-                        <th scope="col">Place</th>
-                        <th scope="col">Experience in the registries</th>
-                        {institutions.some((c) => c.fit.length) && <th scope="col">Fit for purpose</th>}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {institutions.map((c, i) => (
-                        <tr key={i}>
-                          <td>{c.url ? <a href={fixLink(c.url)}>{c.title}</a> : c.title}</td>
-                          <td className="fzr-muted">{c.holder || "–"}</td>
-                          <td>{c.evidence.join(" · ") || "–"}</td>
-                          {institutions.some((x) => x.fit.length) && (
-                            <td>
-                              <Fit fit={c.fit} />
-                            </td>
-                          )}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
+            <Institutions title="Institutions with trial experience in the condition" evidence={institutions.some((c) => c.type === INSTITUTION.both) ? "What public sources show" : "Experience in the registries"} rows={institutions} />
+            <Institutions title="Institutions that hold or study real-world data on the condition" evidence="What the catalogues list" rows={holders} />
             {r.approach && (
               <p className="fzr-callout">
                 <strong>To approach:</strong> {r.approach}
@@ -425,5 +397,43 @@ export function FeasibilityReportView({ r }: { r: PublicFeasibility }) {
         </p>
       </Section>
     </div>
+  );
+}
+
+function Institutions({ title, evidence, rows }: { title: string; evidence: string; rows: NonNullable<PublicFeasibility["public"]>["candidates"] }) {
+  if (!rows.length) return null;
+  const rated = rows.some((c) => c.fit.length);
+  return (
+    <>
+      <h3 className="fzr-h3">
+        {title} ({rows.length})
+      </h3>
+      <div className="table-scroll">
+        <table className="fzr-table fzr-insts">
+          <thead>
+            <tr>
+              <th scope="col">Institution</th>
+              <th scope="col">Place</th>
+              <th scope="col">{evidence}</th>
+              {rated && <th scope="col">Fit for purpose</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((c, i) => (
+              <tr key={i}>
+                <td>{c.url ? <a href={fixLink(c.url)}>{c.title}</a> : c.title}</td>
+                <td className="fzr-muted">{c.holder || "–"}</td>
+                <td>{c.evidence.join(" · ") || "–"}</td>
+                {rated && (
+                  <td>
+                    <Fit fit={c.fit} />
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }

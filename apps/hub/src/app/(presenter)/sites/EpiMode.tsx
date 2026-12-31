@@ -1,3 +1,5 @@
+import { siteHref } from "@/lib/study-place";
+import { StudyField } from "@/components/sites/StudyField";
 import { CountryMenu } from "@/components/sites/CountryMenu";
 import { Info, InfoTip } from "@/components/sites/Info";
 import { REAL_DATA, SourceNote } from "@/components/sites/SourceNote";
@@ -44,6 +46,7 @@ export async function EpiMode({ sp }: { sp: Params }) {
     <>
       <SearchBox open={!q || !!error} summary={searchSummary(typed, q && q.countries.length < ALL_COUNTRIES.length ? q.countries : [], [sources.size < EPI_SOURCES.length ? [...sources].map((s) => EPI_SOURCE_NAME[s as EpiSource]).join(", ") : ""])}>
         <form className="si-form" method="get" action="/sites" data-testid="epi-form" key={withParams(sp, {})}>
+          <StudyField />
           <input type="hidden" name="mode" value="epi" />
           <div className="si-row sx-menus">
             <label>
@@ -141,7 +144,7 @@ function Results({ r, sp }: { r: EpiResult; sp: Params }) {
               <>
                 {" "}
                 Orphanet&apos;s closest term is{" "}
-                <a href={`/sites?${withParams(sp, { condition: r.orpha.closest.term })}`} data-testid="epi-closest">
+                <a href={siteHref(`/sites?${withParams(sp, { condition: r.orpha.closest.term })}`)} data-testid="epi-closest">
                   {r.orpha.closest.term} (ORPHA:{r.orpha.closest.code})
                 </a>
                 : open it if that is what you meant.
@@ -152,7 +155,7 @@ function Results({ r, sp }: { r: EpiResult; sp: Params }) {
         {c && r.orpha.closest && !r.orpha.disease && (
           <p className="small muted" data-testid="epi-closest-note">
             Orphanet lists a related rare disease:{" "}
-            <a href={`/sites?${withParams(sp, { condition: r.orpha.closest.term })}`} data-testid="epi-closest">
+            <a href={siteHref(`/sites?${withParams(sp, { condition: r.orpha.closest.term })}`)} data-testid="epi-closest">
               {r.orpha.closest.term} (ORPHA:{r.orpha.closest.code})
             </a>
             .

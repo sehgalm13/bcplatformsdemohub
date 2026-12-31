@@ -1,6 +1,6 @@
 import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
 import Link from "next/link";
-import { T } from "@/components/feasibility/Term";
+import { InfoTip } from "@/components/sites/Info";
 import type { PartnerData } from "@/lib/feasibility-partners";
 import { LIST_LABEL, PARTNER_LISTS, type PartnerList } from "@/lib/partner-import-model";
 import { NetworkList } from "./NetworkList";
@@ -19,9 +19,7 @@ export function PartnersTab({ studyId, pd, isAdmin, criteriaReady, candidates, r
   const net = pd.network;
   return (
     <>
-      <p className="fz-intro small muted">
-        <T>{"Choose the data partners, freeze the criteria in a query pack and send it to each partner. Partners run it on their own data and return aggregate counts; track each request and its governance steps here."}</T>
-      </p>
+      <div className="fs-two">
       <section className="card" data-testid="fz-add-partner">
         <h2>
           {!readonly && <span className="fz-stepno">1</span>} Partners to ask
@@ -62,9 +60,6 @@ export function PartnersTab({ studyId, pd, isAdmin, criteriaReady, candidates, r
                     )}
                   </select>
                 </label>
-                <p className="small muted">
-                  Only partners in BC Platforms&apos; lists can be asked. A partner that is missing is added in Unify; then upload the new export on the <Link href="/partners#uploads">Data partners page</Link>.
-                </p>
                 <div>
                   <button type="submit" data-testid="fz-add-partner-button">
                     Add partner
@@ -99,6 +94,8 @@ export function PartnersTab({ studyId, pd, isAdmin, criteriaReady, candidates, r
         )}
       </section>
 
+      </div>
+
       <section className="card" data-testid="fz-partners">
         <h2>
           {!readonly && <span className="fz-stepno">3</span>} Send the pack and track each request
@@ -107,9 +104,7 @@ export function PartnersTab({ studyId, pd, isAdmin, criteriaReady, candidates, r
           <p className="muted">Add the partners first (step 1).</p>
         ) : !pd.current ? (
           <p className="muted">Create the query pack first (step 2); then download it for each partner here, send it and mark it sent.</p>
-        ) : (
-          <p className="small muted">For each partner: download its pack (printable or CSV template), send it, then set the status to Sent. When the counts come back, enter them on the Counts step.</p>
-        )}
+        ) : null}
         {pd.rows.map(({ sp, counts }) => {
           const overdue = sp.status === "sent" && sp.dueAt && day(sp.dueAt) < today;
           return (
@@ -168,12 +163,12 @@ export function PartnersTab({ studyId, pd, isAdmin, criteriaReady, candidates, r
                     </label>
                   </div>
                   <label>
-                    Reason <span className="muted small">(needed when declined or excluded)</span>
+                    Reason <InfoTip title="Reason" text="Needed when the partner declined or was excluded." />
                     <input name="reason" defaultValue={sp.reason} maxLength={500} disabled={readonly} />
                   </label>
                   <label>
                     Governance steps{" "}
-                    <span className="muted small">the approvals the partner says the study needs, one per line: the step, a | sign, then the time the partner gives for it (never estimated by the hub)</span>
+                    <InfoTip title="Governance steps" text="The approvals the partner says the study needs, one per line: the step, a | sign, then the time the partner gives for it. The hub never estimates it." />
                     <textarea name="governance" rows={2} placeholder={"e.g. Ethics committee approval | 8 weeks\nData access committee | 4 weeks"} defaultValue={((sp.governance ?? []) as { step: string; duration: string }[]).map((g) => `${g.step} | ${g.duration}`).join("\n")} disabled={readonly} />
                   </label>
                   <label>

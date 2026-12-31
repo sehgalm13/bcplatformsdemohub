@@ -9,7 +9,8 @@ import type { ErnBadgeInfo } from "@/lib/ern-model";
 import type { PartnerMark } from "@/lib/partner-match-model";
 import { DATA_LOOK, type DataItem, type HeldIn } from "@/lib/rwd-map-model";
 import type { StudyListItem } from "@/lib/site-intel-model";
-import { Atlas, Latest, useDetails, type AtlasFrame, type AtlasLists } from "./SiteAtlas";
+import { KeepOne } from "./KeepForm";
+import { Atlas, Latest, useDetails, type AtlasFrame, type AtlasLists, type Keeping } from "./SiteAtlas";
 import { StudyCount } from "./StudyCount";
 
 const nf = (n: number) => n.toLocaleString("en-GB");
@@ -55,8 +56,10 @@ export function DataAtlas({
   shortlists,
   onShortlists,
   page,
+  keeping,
   ...frame
 }: AtlasFrame<DataItem> & {
+  keeping?: Keeping;
   /** Marks and badges of the institutions that have any. */
   extra: Record<string, DataExtra>;
   shortlists: AtlasLists[];
@@ -68,12 +71,12 @@ export function DataAtlas({
     <Atlas
       {...frame}
       look={DATA_LOOK}
-      details={(x, close) => <Details key={x.key} x={x} query={frame.query} extra={extra[x.key]} shortlists={shortlists} on={onShortlists[x.key]} page={page} onClose={close} />}
+      details={(x, close) => <Details key={x.key} x={x} query={frame.query} extra={extra[x.key]} shortlists={shortlists} on={onShortlists[x.key]} keeping={keeping} page={page} onClose={close} />}
     />
   );
 }
 
-function Details({ x, query, extra, shortlists, on, page, onClose }: { x: DataItem; query: string; extra?: DataExtra; shortlists: AtlasLists[]; on?: AtlasLists[]; page: string; onClose: () => void }) {
+function Details({ x, query, extra, shortlists, on, keeping, page, onClose }: { keeping?: Keeping; x: DataItem; query: string; extra?: DataExtra; shortlists: AtlasLists[]; on?: AtlasLists[]; page: string; onClose: () => void }) {
   const got = useDetails<{ studies: StudyListItem[] }>(`/sites/records?${query}&inst=${encodeURIComponent(x.key)}&which=all`);
   const list = got && !("error" in got) ? got.studies : null;
   const big = (n: number, which: string, what: string) => (n ? <RecordCount n={n} name={x.name} inst={x.key} query={query} which={which} what={what} testId={`sm-card-${which}`} /> : <span className="muted">0</span>);
@@ -122,22 +125,26 @@ function Details({ x, query, extra, shortlists, on, page, onClose }: { x: DataIt
           ))}
         </p>
       )}
-      <form action={addRwdToShortlist} className="sx-add" data-testid="sx-add">
-        <input type="hidden" name="page" value={page} />
-        <input type="hidden" name="inst" value={x.key} />
-        <div>
-          <select name="shortlist" defaultValue={shortlists[0]?.id ?? "new"} aria-label="Shortlist">
-            <option value="new">a new shortlist named…</option>
-            {shortlists.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-          <input name="newName" maxLength={120} placeholder="or name a new one" aria-label="Name of a new shortlist" title="A name here creates a new shortlist" />
-        </div>
-        <button type="submit">Add to shortlist</button>
-      </form>
+      {keeping ? (
+        !keeping.readonly && <KeepOne study={keeping.study} search={query} name="inst" value={x.key} kept={keeping.kept.includes(x.key)} />
+      ) : (
+        <form action={addRwdToShortlist} className="sx-add" data-testid="sx-add">
+          <input type="hidden" name="page" value={page} />
+          <input type="hidden" name="inst" value={x.key} />
+          <div>
+            <select name="shortlist" defaultValue={shortlists[0]?.id ?? "new"} aria-label="Shortlist">
+              <option value="new">a new shortlist named…</option>
+              {shortlists.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+            <input name="newName" maxLength={120} placeholder="or name a new one" aria-label="Name of a new shortlist" title="A name here creates a new shortlist" />
+          </div>
+          <button type="submit">Add to shortlist</button>
+        </form>
+      )}
     </section>
   );
 }

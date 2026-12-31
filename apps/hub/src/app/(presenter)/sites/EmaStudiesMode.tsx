@@ -1,3 +1,5 @@
+import { siteHref } from "@/lib/study-place";
+import { StudyField } from "@/components/sites/StudyField";
 import { CountryMenu } from "@/components/sites/CountryMenu";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
@@ -57,6 +59,7 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
     <>
       <SearchBox key={JSON.stringify(sp)} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [])}>
       <form className="si-form" method="get" action="/sites" data-testid="study-form" data-follow="" data-steps={stepsAhead(tabSteps(SOURCE))}>
+        <StudyField />
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="view" value="studies" />
         <input type="hidden" name="go" value="1" />
@@ -158,7 +161,7 @@ function SourceLink({ name, sources, testid }: { name: string; sources: Map<stri
       </span>
     );
   return (
-    <Link href={`/sites?${withParams({ mode: "rwd", go: "1", source: id }, {})}`} title="Open this data source" data-testid={testid}>
+    <Link href={siteHref(`/sites?${withParams({ mode: "rwd", go: "1", source: id }, {})}`)} title="Open this data source" data-testid={testid}>
       {name}
     </Link>
   );
@@ -169,7 +172,7 @@ function StudyResults({ q, sp, f, sources }: { q: StudyQuery; sp: Params; f: Fet
   const named = f.rows.filter((r) => r.match === "named").length;
   const instName = q.inst ? f.rows.flatMap((r) => [...r.institutions, ...r.otherInstitutions]).find((n) => nameKey(n) === q.inst) : undefined;
   const dsName = q.ds ? f.rows.flatMap((r) => r.dataSources).find((n) => nameKey(n) === q.ds) : undefined;
-  const filterLink = (change: Params) => `/sites?${withParams({ mode: "rwd", view: "studies", go: "1", condition: sp.condition, countries: sp.countries }, change)}`;
+  const filterLink = (change: Params) => siteHref(`/sites?${withParams({ mode: "rwd", view: "studies", go: "1", condition: sp.condition, countries: sp.countries }, change)}`);
   return (
     <>
       <section className="sx-sum" data-testid="study-summary" aria-labelledby="study-sum-h">
@@ -196,7 +199,7 @@ function StudyResults({ q, sp, f, sources }: { q: StudyQuery; sp: Params; f: Fet
           <p className="small" data-testid="study-filter-note">
             {instName ? `Studies with ${instName}. ` : ""}
             {dsName ? `Studies that used ${dsName}. ` : ""}
-            <Link href={`/sites?${withParams(sp, { inst: undefined, ds: undefined })}`}>All studies</Link>
+            <Link href={siteHref(`/sites?${withParams(sp, { inst: undefined, ds: undefined })}`)}>All studies</Link>
           </p>
         )}
         <dl className="si-kpis">

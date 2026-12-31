@@ -1,15 +1,14 @@
 import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
 import Link from "next/link";
-import { T } from "@/components/feasibility/Term";
 import type { IssueBlocker } from "@/lib/feasibility-report-model";
 import { issueReport, publishReport, unpublishReport } from "../actions";
 
-/** The step each blocker links to, named as in the sidebar. */
+/** The step each blocker links to, named as in the step bar. */
 const STEP_NAME: Record<IssueBlocker["tab"], string> = {
   criteria: "Criteria",
-  public: "Public search",
+  public: "Search",
   assessment: "Public assessment",
-  partners: "Partners and requests",
+  partners: "Partners",
   "partner-assessment": "Partner assessment",
 };
 
@@ -33,9 +32,6 @@ export function ReportTab({
 }) {
   return (
     <>
-      <p className="fz-intro small muted">
-        <T>{"Issue a numbered report once nothing blocks it. The customer version shows only what the customer may see (no internal notes, sponsors or count sources); the internal version keeps everything. Issued versions never change."}</T>
-      </p>
       <section className={`card fz-ready ${blockers.length || unchangedSince ? "" : "fz-ready-ok"}`} data-testid="fz-issue">
         <h2>{blockers.length ? "Before the report can be issued" : unchangedSince ? `Nothing new since v${unchangedSince}` : "Ready to issue"}</h2>
         {blockers.length > 0 ? (
@@ -50,7 +46,7 @@ export function ReportTab({
         ) : unchangedSince ? (
           <p data-testid="fz-unchanged">The customer would get the same report as v{unchangedSince}. Change the criteria, candidates, counts or an assessment first; a new version is issued only when something changed.</p>
         ) : (
-          <p>Issuing freezes a numbered version: what the customer gets stays as it is, and later changes need a new version.</p>
+          <p>Nothing blocks it.</p>
         )}
         <div className="fz-inline">
           <Link className="btn secondary" href={`/feasibility/${studyId}/report?draft=1`} data-testid="fz-preview">
@@ -70,7 +66,7 @@ export function ReportTab({
       <section className="card" data-testid="fz-reports">
         <h2>Issued versions</h2>
         {reports.length ? (
-          <table>
+          <table className="si-table">
             <thead>
               <tr>
                 <th scope="col">Version</th>

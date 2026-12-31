@@ -9,6 +9,8 @@ const FX = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures/prot
 async function newStudy(page: Page, title: string, customer = "E2E Fictional Pharma") {
   await page.goto("/feasibility");
   await expect(page.getByTestId("fz-band")).toBeVisible();
+  // With studies in the list the form is folded behind its button
+  if (!(await page.getByTestId("fz-create").isVisible())) await page.getByTestId("fz-start-link").click();
   await page.getByLabel("Customer").fill(customer);
   await page.getByLabel("Study title").fill(title);
   await page.getByLabel("Lead").fill("E2E lead");
@@ -58,17 +60,39 @@ async function checkAllAiCodes(page: Page, base: string) {
   await expect(page.getByTestId("fz-codes-none")).toBeVisible();
 }
 
-/** A Version 1 study ready to issue: decision settled, codes checked, public search run, one candidate, assessment saved. */
+/** Searches for the study in Site Intelligence, filled in from the protocol, and waits until that day's copy is kept with the study. */
+async function searchForStudy(page: Page, base: string) {
+  await page.goto(`${base}?tab=public`);
+  await page.getByTestId("fz-open-search").click();
+  await expect(page).toHaveURL(/\/sites\?study=/);
+  await page.getByRole("button", { name: "Find sites" }).click();
+  await expect(page.getByTestId("fk-own")).toContainText("The study's own search");
+  await expect(async () => {
+    await page.goto(`${base}?tab=public`);
+    await expect(page.getByTestId("fz-run-result")).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 30_000 });
+}
+/** Ticks the first rows of the study's search and keeps them: data sources (Real-world data), then hospitals. */
+async function keepRows(page: Page, base: string, records: number, hospitals: number) {
+  for (const [tile, name, n] of [["fz-tile-data", "rec", records], ["fz-tile-hospitals", "site", hospitals]] as const) {
+    if (!n) continue;
+    await page.goto(`${base}?tab=public`);
+    await page.getByTestId(tile).click();
+    const boxes = page.locator(`tbody input[name="${name}"]`);
+    await expect(boxes.first()).toBeVisible();
+    for (let i = 0; i < n; i++) await boxes.nth(i).check();
+    await page.getByTestId("fk-keep").click();
+    await expect(page.getByTestId("fk-said")).toContainText(`${n} kept.`);
+  }
+}
+
+/** A Version 1 study ready to issue: decision settled, codes checked, searched, one candidate, assessment saved. */
 async function v1Ready(page: Page, title: string, customer?: string): Promise<string> {
   const base = await studyWithCriteria(page, title, customer);
   await settleTrial(page, base, "Excluded where the source records it");
   await checkAllAiCodes(page, base);
-  await page.goto(`${base}?tab=public`);
-  await page.getByTestId("fz-run").click();
-  await expect(page.getByTestId("fz-msg")).toContainText("Public search done:");
-  await page.getByTestId("fz-records").locator('tbody input[name="pick"]').first().check();
-  await page.getByTestId("fz-keep").click();
-  await expect(page.getByTestId("fz-msg")).toContainText("candidate");
+  await searchForStudy(page, base);
+  await keepRows(page, base, 1, 0);
   await page.goto(`${base}?tab=assessment`);
   await page.getByLabel(/Feasible to pursue/).check();
   await page.getByLabel(/^Rationale/).fill("Sources name the condition; counts need the partners.");
@@ -86,7 +110,7 @@ test.describe("feasibility workflow", () => {
   test("protocol: Claude's reading is checked, confirmed item by item, and becomes the criteria", async ({ page }) => {
     await signIn(page);
     await newStudy(page, `E2E study ${Date.now()}`);
-    await expect(page.getByTestId("fz-version")).toHaveText(/Version 1/);
+    await expect(page.getByTestId("fz-version")).toHaveText("Public data");
     await expect(page.getByTestId("fz-status")).toHaveText("Draft");
 
     // No question about AI: the text goes straight to step 2, read with Claude
@@ -162,7 +186,9 @@ test.describe("feasibility workflow", () => {
     await page.getByTestId("fz-step-criteria").click();
     await page.getByTestId("fz-view-all").click();
     // Each group says what it means; codes can be looked up at their source
-    await expect(page.getByTestId("fz-group-exclusion").getByTestId("fz-kind-help")).toContainText("removed");
+    await page.getByTestId("fz-group-exclusion").locator("h2 .si-i").click();
+    await expect(page.locator("dialog[open]")).toContainText("removed");
+    await page.keyboard.press("Escape");
     await expect(page.getByTestId("fz-code-look").first()).toHaveAttribute("href", "https://icd.who.int/browse10/2019/en#/C34");
 
     // Every item says in its corner whether it is clear, needs us, or only waits for the customer; the counts agree
@@ -253,7 +279,7 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-msg")).toHaveText("Decision saved: the point is settled.");
     await expect(page).toHaveURL(/view=decisions/);
     await expect(page.getByTestId("fz-decisions-done")).toBeVisible();
-    await expect(page.getByTestId("fz-ready")).toContainText("Ready for the public search");
+    await expect(page.getByTestId("fz-ready")).toContainText("Ready for the search");
     await expect(page.getByTestId("fz-stage-decisions")).toContainText("Done");
     await page.getByTestId("fz-view-all").click();
     await expect(page.getByTestId("fz-item").filter({ hasText: "In an interventional trial" })).toContainText("Customer: use the trial registry flag");
@@ -324,7 +350,7 @@ test.describe("feasibility workflow", () => {
     await teamDec.getByTestId("fz-dec-answer").fill("Latest data cut at each partner");
     await teamDec.getByTestId("fz-dec-save").click();
     await expect(page.getByTestId("fz-msg")).toHaveText("Decision saved: the point is settled.");
-    await expect(page.getByTestId("fz-ready")).toContainText("Ready for the public search");
+    await expect(page.getByTestId("fz-ready")).toContainText("Ready for the search");
     await page.getByTestId("fz-view-all").click();
     await expect(page.locator(".fz-view-on")).toHaveText(/^All items/);
 
@@ -355,10 +381,10 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-group-covariate")).toContainText("ICD-10 C79.3");
     await expect(page.getByTestId("fz-group-covariate")).toContainText("ICD-10 C79.8");
 
-    // Overview: the next step is the public search
+    // Overview: the next step is the search
     await page.getByTestId("fz-step-overview").click();
     await expect(page.getByTestId("fz-status")).toHaveText("Criteria ready");
-    await expect(page.getByTestId("fz-next")).toContainText("Search the public registries");
+    await expect(page.getByTestId("fz-next")).toContainText("Search every trial registry");
     // Recent activity shows the latest changes (the reading itself is further back by now)
     await expect(page.getByTestId("fz-log")).toContainText("point added (About the study as a whole (asked of the customer)");
     await expect(page.getByTestId("fz-log")).toContainText("point settled");
@@ -374,6 +400,8 @@ test.describe("feasibility workflow", () => {
     await page.getByTestId("fz-read").click();
     // The five readers' items show at once; the summary is written after them, in the background
     await expect(page.getByTestId("fz-msg")).toContainText("writing the study at a glance");
+    // It is read on the overview; the Protocol step only says so
+    await page.getByTestId("fz-glance-line").getByRole("link").click();
     const glance = page.getByTestId("fz-glance");
     await expect(glance.getByTestId("fz-glance-points")).toBeVisible({ timeout: 20_000 });
     await expect(glance).toContainText("Written by Claude · AI-suggested, check");
@@ -407,9 +435,6 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-glance-gap").first()).toContainText("A point to settle");
     await expect(page.getByTestId("fz-glance-gap").first().getByTestId("fz-gap-add")).toHaveCount(0);
     const base = page.url().split("?")[0];
-    // On the Overview too
-    await page.goto(`${base}?tab=overview`);
-    await expect(page.getByTestId("fz-glance").getByTestId("fz-flow")).toBeVisible();
     await page.goto(`${base}?tab=criteria&view=questions`);
     await expect(page.locator("main")).toContainText("When does follow-up end for patients who are still alive");
     // Accepting a proposal unchanged is not a change to the criteria; dropping one is
@@ -417,7 +442,10 @@ test.describe("feasibility workflow", () => {
     const before = await page.getByTestId("fz-proposal").count();
     await page.getByTestId("fz-proposal").first().getByTestId("fz-accept").click();
     await expect(page.getByTestId("fz-proposal")).toHaveCount(before - 1);
+    await page.goto(`${base}?tab=overview`);
+    await expect(page.getByTestId("fz-glance")).toBeVisible();
     await expect(page.getByTestId("fz-glance-changed")).toHaveCount(0);
+    await page.goto(`${base}?tab=protocol`);
     await page.getByTestId("fz-proposal").first().getByTestId("fz-drop").click();
     await expect(page.getByTestId("fz-proposal")).toHaveCount(before - 2); // saved, before the page is left
     await page.goto(`${base}?tab=overview`);
@@ -594,73 +622,90 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-log")).toContainText("suggestions asked (AI)");
   });
 
-  test("Version 1: the public search, candidates with a coverage matrix, and the public assessment", async ({ page }) => {
-    test.setTimeout(120_000);
+  test("Version 1: the study's own search is Site Intelligence, its candidates with a coverage matrix, and the public assessment", async ({ page }) => {
+    test.setTimeout(150_000);
     await signIn(page);
     const base = await studyWithCriteria(page, `E2E public ${Date.now()}`);
+    const id = base.split("/").pop()!;
+    // The Search step opens Site Intelligence under the study's steps, filled in from the protocol; the start year stays open
+    await page.getByTestId("fz-step-search").click();
+    await expect(page).toHaveURL(new RegExp(`/sites\\?study=${id}`));
+    await expect(page.getByTestId("fz-steps")).toBeVisible();
+    await expect(page.getByLabel(/^Condition/)).toHaveValue("lung cancer");
+    await expect(page.locator('input[name="countries"]:checked')).toHaveCount(3);
+    await expect(page.locator('input[name="since"]')).toHaveValue("");
+    await page.getByRole("button", { name: "Find sites" }).click();
+    await expect(page.getByTestId("fk-own")).toContainText("The study's own search");
+    // Everything a plain search shows, without its shortlists and saved searches
+    await expect(page.getByTestId("si-map")).toBeVisible();
+    await expect(page.getByTestId("ss-save")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /shortlist/i })).toHaveCount(0);
+    const plain = await page.context().newPage();
+    await plain.goto(page.url().replace(/study=[^&]+&/, ""));
+    await expect(plain.getByTestId("fz-steps")).toHaveCount(0);
+    for (const x of ["si-row"]) {
+      await expect(plain.getByTestId(x)).not.toHaveCount(0);
+      expect(await page.getByTestId(x).count()).toBe(await plain.getByTestId(x).count());
+    }
+    await plain.close();
+
+    // One hospital is kept, in place; the row then says so
+    await page.locator('tbody input[name="site"]').first().check();
+    await page.getByTestId("fk-keep").click();
+    await expect(page.getByTestId("fk-said")).toContainText("1 kept. 1 candidate in all.");
+    await expect(page.locator("tbody .fk-mark")).toHaveCount(1);
+    // Another setting can be tried; it says that it is not the study's search
+    await page.goto(`${page.url().split("#")[0]}&since=2024`);
+    await expect(page.getByTestId("fk-other")).toContainText("Not the study's own search");
+    await expect(page.getByTestId("fk-make-own")).toBeVisible();
+
+    // The data sources, each with what its catalogue entry says
     await page.goto(`${base}?tab=public`);
-    // The reading set the condition and countries; the period item gives the registries' start year
-    await expect(page.getByTestId("fz-condition")).toHaveValue("lung cancer");
-    // An edit is used by Run without a separate save (here: the same condition, typed differently)
-    await page.getByTestId("fz-condition").fill("Lung cancer");
-    await page.getByTestId("fz-run").click();
-    await expect(page.getByTestId("fz-msg")).toContainText("Public search done:");
-    await expect(page.getByTestId("fz-condition")).toHaveValue("Lung cancer");
-    await expect(page.getByTestId("fz-searched-with")).toContainText("Lung cancer");
-    await expect(page.getByTestId("fz-searched-with")).toContainText("studies starting 2016 or later");
-    await expect(page.getByTestId("fz-run-result")).toContainText("not eligible-patient counts");
-    await expect(page.getByTestId("fz-record")).not.toHaveCount(0);
-    // Lead sponsors are shown here, internally
-    await expect(page.getByTestId("fz-institutions")).toContainText("Lead sponsors (internal)");
-    // Each count opens the studies behind it, with links to the registry entries
-    await expect(page.getByTestId("fz-studies-hint")).toContainText("Click a number to see the studies behind it");
-    await page.getByTestId("fz-studies-all").first().click();
-    const pop = page.locator(".fz-studypop:popover-open");
-    await expect(pop).toBeVisible();
-    await expect(pop.locator('a[href^="https://"]').first()).toBeVisible();
-    await pop.getByRole("button", { name: "Close" }).click();
-    await expect(page.locator(".fz-studypop:popover-open")).toHaveCount(0);
+    await expect(page.getByTestId("fz-searched-with")).toContainText("Searched");
+    await expect(page.getByTestId("fz-searched-with")).not.toContainText("started in");
+    await page.getByTestId("fz-tile-data").click();
+    await expect(page.getByTestId("fr-row")).not.toHaveCount(0);
+    const strong = await page.getByTestId("fr-row").count();
+    await page.getByTestId("fr-weaker").check();
+    await page.getByTestId("fr-apply").click();
+    await expect.poll(() => page.getByTestId("fr-row").count()).toBeGreaterThan(strong);
+    const boxes = page.locator('tbody input[name="rec"]');
+    await boxes.nth(0).check();
+    await boxes.nth(1).check();
+    await page.getByTestId("fk-keep").click();
+    await expect(page.getByTestId("fk-said")).toContainText("2 kept. 3 candidates in all.");
 
-    // Institution names open their ROR record (one prefix, never doubled)
-    const rorLinks = page.getByTestId("fz-institutions").locator('a[href*="ror.org"]');
-    if (await rorLinks.count()) await expect(rorLinks.first()).toHaveAttribute("href", /^https:\/\/ror\.org\/(?!https)/);
-    // "All" ticks every institution, and clears them again
-    const instBoxes = page.getByTestId("fz-institutions").locator('tbody input[name="pick"]');
-    await page.getByTestId("fz-institutions-all").check();
-    for (const b of await instBoxes.all()) await expect(b).toBeChecked();
-    await page.getByTestId("fz-institutions-all").uncheck();
-    for (const b of await instBoxes.all()) await expect(b).not.toBeChecked();
-
-    // Keep two data sources and one institution
-    const recs = page.getByTestId("fz-records").locator('tbody input[name="pick"]');
-    await recs.nth(0).check();
-    await recs.nth(1).check();
-    await page.getByTestId("fz-institutions").locator('tbody input[name="pick"]').first().check();
-    await page.getByTestId("fz-keep").click();
-    await expect(page.getByTestId("fz-msg")).toHaveText("Selection saved: 3 added. 3 candidates in all.");
+    await page.getByTestId("fz-step-candidates").click();
     await expect(page.getByTestId("fz-candidate")).toHaveCount(3);
-    await expect(page.getByTestId("fz-matrix-row")).toHaveCount(2);
+    await expect(page.getByTestId("fz-matrix").getByTestId("fz-candidate")).toHaveCount(2);
     await expect(page.getByTestId("fz-matrix")).toContainText("Not stated");
     await expect(page.getByTestId("fz-not-checkable")).toContainText("Third-generation EGFR inhibitor");
-    // Each candidate carries its own source line only
-    await expect(page.getByTestId("fz-candidate").first()).not.toContainText("ERDRI.dor");
-
-    // Rate one; the ratings fold into one line
+    const rorLinks = page.getByTestId("fz-institution-candidates").locator('a[href*="ror.org"]');
+    if (await rorLinks.count()) await expect(rorLinks.first()).toHaveAttribute("href", /^https:\/\/ror\.org\/(?!https)/);
+    // A row opens its ratings; saved, they show in short
     const first = page.getByTestId("fz-candidate").first();
-    await first.getByLabel(/Large enough for the question/).selectOption("partly");
-    await first.getByTestId("fz-rate").click();
+    const more = page.locator(`#${await first.getAttribute("id")}-more`);
+    await expect(more).toBeHidden();
+    await first.getByRole("button", { name: /^Open / }).click();
+    await expect(more).not.toContainText("ERDRI.dor"); // its own source line only
+    await more.getByLabel(/^Large enough for the question/).selectOption("partly");
+    await more.getByTestId("fz-rate").click();
     await expect(page.getByTestId("fz-msg")).toHaveText("Ratings saved.");
-    await expect(page.getByTestId("fz-candidate").first().getByTestId("fz-fit-summary")).toContainText("Large enough for the question partly");
+    await expect(page.getByTestId("fz-candidate").first().getByTestId("fz-fit-summary")).toContainText("partly");
 
-    // Kept items are marked on the search page
-    await page.getByTestId("fz-step-public").click();
-    await expect(page.getByTestId("fz-records").locator(".fz-kept")).toHaveCount(2);
-    // Kept rows stay ticked; the bottom bar counts each list
-    await expect(page.getByTestId("fz-records").locator('tbody input[name="pick"]:checked')).toHaveCount(2);
-    await expect(page.getByTestId("fz-sel-inst")).toContainText("1 of");
+    // The Search step: the figures of that day, what is kept, and the lists behind them
+    await page.getByTestId("fz-step-search").click();
+    await expect(page.getByTestId("fz-tile-kept")).toContainText("3");
+    await expect(page.getByTestId("fz-kept-institutions")).toBeAttached();
+    await page.getByTestId("fz-kept-institutions").locator("summary").first().click();
+    await expect(page.getByTestId("fz-institutions")).toContainText("Lead sponsors (internal)");
+    await page.getByTestId("fz-studies-all").first().click();
+    const pop = page.locator(".fz-studypop:popover-open");
+    await expect(pop.locator('a[href^="https://"]').first()).toBeVisible();
+    await pop.getByRole("button", { name: "Close" }).click();
 
     // Assessment: the landscape, the limits, and customer text checked for pricing
-    await page.getByTestId("fz-step-assessment").click();
+    await page.getByTestId("fz-step-report").click();
     await expect(page.getByTestId("fz-land-row")).not.toHaveCount(0);
     await expect(page.getByTestId("fz-limits")).toContainText("nothing here counts patients");
     await page.getByLabel(/Feasible to pursue/).check();
@@ -677,42 +722,56 @@ test.describe("feasibility workflow", () => {
     await page.getByLabel(/^Rationale/).fill("Two sources name the condition in Germany; counts need the partners.");
     await page.getByTestId("fz-save-assessment").click();
     await expect(page.getByTestId("fz-msg")).toHaveText("Assessment saved.");
-    await page.getByTestId("fz-step-overview").click();
-    await expect(page.getByTestId("fz-step-assessment")).toHaveAttribute("data-done", "1");
 
-    // The weaker matches have their own Select all and Deselect all
-    await page.getByTestId("fz-step-public").click();
-    await page.locator(".fz-weak summary").click();
-    const weakBoxes = page.locator('.fz-weak input[name="pick"]');
-    await expect(page.getByTestId("fz-weak-all-count")).toContainText("ticked");
-    const nWeak = await weakBoxes.count();
-    expect(nWeak).toBeGreaterThan(0);
-    await page.getByTestId("fz-weak-all-select").click();
-    await expect(page.getByTestId("fz-weak-all-count")).toHaveText(`${nWeak} of ${nWeak} ticked`);
-    await expect(page.getByTestId("fz-sel-weak")).toContainText(`${nWeak} of ${nWeak}`);
-    await page.getByTestId("fz-weak-all-deselect").click();
-    await expect(page.getByTestId("fz-weak-all-count")).toHaveText(`0 of ${nWeak} ticked`);
-
-    // The bar's "All" ticks every institution; saving adds only those not yet kept
-    await page.getByTestId("fz-step-public").click();
-    await expect(page.getByTestId("fz-sel-inst")).toContainText("1 of");
-    const insts = page.getByTestId("fz-institutions").locator('tbody input[name="pick"]');
-    const nInst = await insts.count();
-    await page.getByTestId("fz-sel-inst-all").click();
-    await expect(page.getByTestId("fz-sel-inst")).toContainText(`${nInst} of ${nInst}`);
-    await expect(page.getByTestId("fz-institutions-all")).toBeChecked();
-    await expect(page.getByTestId("fz-sel-change")).toHaveText(`${nInst - 1} to add`);
-    await page.getByTestId("fz-keep").click();
-    await expect(page.getByTestId("fz-msg")).toHaveText(`Selection saved: ${nInst - 1} added. ${nInst + 2} candidates in all.`);
-    // Unticking kept rows and saving removes them (asked once)
-    await page.getByTestId("fz-step-public").click();
-    await expect(page.getByTestId("fz-institutions-all")).toBeChecked();
-    await page.getByTestId("fz-sel-inst-none").click();
-    await expect(page.getByTestId("fz-sel-change")).toHaveText(`${nInst} to remove`);
+    // Taken out again on the Candidates page, asked once
+    await page.getByTestId("fz-step-candidates").click();
+    await page.getByTestId("fz-institution-candidates").getByRole("button", { name: /^Open / }).click();
     page.once("dialog", (d) => d.accept());
-    await page.getByTestId("fz-keep").click();
-    await expect(page.getByTestId("fz-msg")).toHaveText(`Selection saved: ${nInst} removed. 2 candidates in all.`);
+    await page.getByTestId("fz-institution-candidates").getByRole("button", { name: "Remove from the candidates" }).click();
     await expect(page.getByTestId("fz-candidate")).toHaveCount(2);
+  });
+
+  test("a study's search never leaves the study, and a plain search knows nothing of it", async ({ page }) => {
+    test.setTimeout(150_000);
+    await signIn(page);
+    const base = await studyWithCriteria(page, `E2E crawl ${Date.now()}`);
+    const id = base.split("/").pop()!;
+    await searchForStudy(page, base);
+    await page.getByTestId("fz-tile-hospitals").click();
+    await expect(page.getByTestId("fk-own")).toBeVisible();
+    // Every page of the search that can be reached: no link, and no form, that drops the study
+    const seen = new Set<string>();
+    const key = (u: string) => {
+      const q = new URL(u, "http://x").searchParams;
+      return ["mode", "cat", "view"].map((k) => q.get(k) ?? "").join("|");
+    };
+    const queue = [page.url()];
+    while (queue.length && seen.size < 30) {
+      const u = queue.shift()!;
+      if (seen.has(key(u))) continue;
+      seen.add(key(u));
+      await page.goto(u);
+      await expect(page.locator(".fs-searches a").first()).toBeVisible();
+      await expect(page.getByTestId("si-loading")).toHaveCount(0);
+      const found = await page.locator("main").evaluate((m) => ({
+        links: [...m.querySelectorAll<HTMLAnchorElement>('a[href^="/sites?"], a[href="/sites"]')].map((a) => a.getAttribute("href")!),
+        forms: [...m.querySelectorAll<HTMLFormElement>('form[action="/sites"]')].map((f) => new FormData(f).get("study")),
+        shortlist: /shortlist/i.test((m as HTMLElement).innerText),
+      }));
+      expect(found.links.filter((h) => !h.includes(`study=${id}`)), `links of ${u}`).toEqual([]);
+      expect(found.forms.filter((s) => s !== id), `forms of ${u}`).toEqual([]);
+      expect(found.shortlist, `shortlists on ${u}`).toBe(false);
+      queue.push(...found.links.map((h) => new URL(h, page.url()).href));
+    }
+    expect(seen.size).toBeGreaterThan(15);
+    // Without a study in the address: the modes, the shortlists, and no trace of a study
+    await page.goto("/sites?condition=lung+cancer&countries=Germany");
+    await expect(page.getByRole("link", { name: "Shortlists" })).toBeVisible();
+    expect(await page.content()).not.toContain(id);
+    // An address of a study that does not exist is a plain search
+    await page.goto("/sites?study=nosuchstudy&condition=lung+cancer&countries=Germany");
+    await expect(page.getByTestId("fz-steps")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Shortlists" })).toBeVisible();
   });
 
   test("report: issued versions are frozen, the customer version is an allowlist, and it goes on the private page", async ({ page, context }) => {
@@ -721,20 +780,19 @@ test.describe("feasibility workflow", () => {
     const base = await studyWithCriteria(page, `E2E report ${Date.now()}`, "E2E Feasibility Customer");
     // Settle the open decision and check the AI-suggested codes
     await settleTrial(page, base, "Excluded where the source records it");
-    // Report tab lists what is missing
-    await page.getByTestId("fz-step-report").click();
+    // Report lists what is missing
+    await page.goto(`${base}?tab=report`);
     await expect(page.getByTestId("fz-issue-blockers")).toContainText("AI-suggested codes not yet manually confirmed");
-    await expect(page.getByTestId("fz-issue-blockers")).toContainText("Run the public search");
+    await expect(page.getByTestId("fz-issue-blockers")).toContainText("Search for the study");
     await expect(page.getByTestId("fz-issue-button")).toBeDisabled();
     await checkAllAiCodes(page, base);
-    await page.goto(`${base}?tab=public`);
-    await page.getByTestId("fz-run").click();
-    await expect(page.getByTestId("fz-msg")).toContainText("Public search done:");
-    await page.getByTestId("fz-records").locator('tbody input[name="pick"]').first().check();
-    await page.getByTestId("fz-institutions").locator('tbody input[name="pick"]').first().check();
-    await page.getByTestId("fz-keep").click();
-    await page.getByTestId("fz-candidate").first().getByTestId("fz-rate").click();
-    await page.getByTestId("fz-step-assessment").click();
+    await searchForStudy(page, base);
+    await keepRows(page, base, 1, 1);
+    await page.goto(`${base}?tab=candidates`);
+    await page.getByTestId("fz-candidate").first().getByRole("button", { name: /^Open / }).click();
+    await page.getByTestId("fz-rate").first().click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("Ratings saved.");
+    await page.goto(`${base}?tab=assessment`);
     await page.getByLabel(/Feasible to pursue/).check();
     await page.getByLabel(/^Rationale/).fill("Sources name the condition in Germany and France; counts need the partners.");
     await page.getByLabel("Next step 1: action").fill("Ask the holders for counts");
@@ -744,7 +802,7 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-msg")).toHaveText("Assessment saved.");
 
     // Issue v1; the customer version has no sponsors; the internal one does
-    await page.getByTestId("fz-step-report").click();
+    await page.goto(`${base}?tab=report`);
     await expect(page.getByTestId("fz-issue")).toContainText("Ready to issue");
     await page.getByTestId("fz-issue-button").click();
     await expect(page.getByTestId("fz-msg")).toContainText("Report v1 issued");
@@ -799,11 +857,10 @@ test.describe("feasibility workflow", () => {
     await uploadPartnerFile(page, "direct", "direct.csv", `Name,Country\n"${A}",Finland\n"${B}",Germany\n`);
     await expect(page.getByTestId("au-result-partners-direct")).toContainText("Direct data partners updated from direct.csv");
 
-    // Upgrade keeps everything; the sidebar gains the partner steps
+    // Upgrade keeps everything; the Partners step gains the counts
     await page.goto(`${base}?tab=partners`);
     await page.getByTestId("fz-upgrade-button").click();
-    await expect(page.getByTestId("fz-version")).toContainText("Version 2");
-    await expect(page.getByTestId("fz-step-counts")).toBeVisible();
+    await expect(page.getByTestId("fz-version")).toHaveText("Public data and partners");
     // The Feasibility module only shows the lists and links to where they are uploaded
     await expect(page.getByTestId("fz-network-manage")).toHaveAttribute("href", "/partners");
     await expect(page.locator('input[type="file"]')).toHaveCount(0);
@@ -834,7 +891,7 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-partner").filter({ hasText: B }).getByTestId("fz-partner-status")).toContainText("Sent");
 
     // Counts for A: a rising attrition step is shown in words
-    await page.getByTestId("fz-step-counts").click();
+    await page.locator(".fs-page-head").getByRole("link", { name: "Counts" }).click();
     await page.getByRole("link", { name: new RegExp(A.replace(/[()]/g, ".")) }).click();
     const grid = page.getByTestId("fz-counts");
     const val = (label: RegExp, v: string) => grid.getByLabel(label).fill(v);
@@ -915,7 +972,7 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-msg")).toHaveText("Assessment saved.");
 
     // Issue: a Version 2 report with partners named and counts pooled
-    await page.getByTestId("fz-step-report").click();
+    await page.goto(`${base}?tab=report`);
     await page.getByTestId("fz-issue-button").click();
     await expect(page.getByTestId("fz-msg")).toContainText("issued");
     await page.getByRole("link", { name: "Customer version" }).first().click();
@@ -970,10 +1027,7 @@ test.describe("feasibility workflow", () => {
     test.setTimeout(150_000);
     await signIn(page, "admin");
     const base = await studyWithCriteria(page, `E2E marks ${Date.now()}`);
-    await page.goto(`${base}?tab=public`);
-    await page.getByTestId("fz-run").click();
-    await expect(page.getByTestId("fz-msg")).toContainText("Public search done:");
-    await expect(page.getByTestId("fz-partner-summary")).toBeVisible();
+    await searchForStudy(page, base);
     // The members file (fictional): one hospital by name and town, one data holder by name only, one network without members
     const csv = [
       "Network,Member as named by the source,Town,Country,Kind (as the source says),Source page,Read on",
@@ -994,16 +1048,19 @@ test.describe("feasibility workflow", () => {
     const dpCsv = await (await page.request.get("/partners/export?q=Klinik+Muster")).text();
     expect(dpCsv).toContain("Klinik Muster Musterburg (fictional),Musterburg,Germany,Hospital,https://care.example/musterburg,2026-12-23");
     await page.goto(`${base}?tab=public`);
+    await page.getByTestId("fz-kept-institutions").locator("summary").first().click();
     // Marks: the institution (name and town), the data source's holder (name, unique in its country), the network named in a holder
     await expect(page.getByTestId("fz-institutions").getByTestId("fz-pmark-member").first()).toContainText("Member of E2E Care Group (fictional)");
+    await page.getByTestId("fz-kept-records").locator("summary").first().click();
     await expect(page.getByTestId("fz-records").getByTestId("fz-pmark-member").first()).toBeVisible();
-    await expect(page.getByTestId("fz-partner-count")).toContainText("on, or linked to, our lists");
-    await expect(page.getByTestId("fz-partner-summary").getByTestId("fz-pmark-member").first()).toHaveAttribute("title", /per care\.example, read 2026-12-23\. Membership of the network does not show/);
+    await expect(page.getByTestId("fz-tile-kept")).toContainText("on our partner lists");
+    await expect(page.getByTestId("fz-institutions").getByTestId("fz-pmark-member").first()).toHaveAttribute("title", /per care\.example, read 2026-12-23\. Membership of the network does not show/);
     await expect(page.locator("body")).not.toContainText("someone@example.org");
     // Kept as candidates, they carry the marks there too
-    await page.getByTestId("fz-institutions").locator("tr", { has: page.getByTestId("fz-pmark-member") }).locator('input[name="pick"]').first().check();
-    await page.getByTestId("fz-keep").click();
-    await expect(page.getByTestId("fz-msg")).toContainText("Selection saved: 1 added.");
+    await page.getByTestId("fz-tile-hospitals").click();
+    await page.getByTestId("si-row").filter({ hasText: "Klinik Muster" }).locator('input[name="site"]').check();
+    await page.getByTestId("fk-keep").click();
+    await expect(page.getByTestId("fk-said")).toContainText("1 kept.");
     await page.goto(`${base}?tab=candidates`);
     await expect(page.getByTestId("fz-candidate").getByTestId("fz-pmark-member")).toHaveCount(1);
     // Never in the customer report's draft
@@ -1019,9 +1076,9 @@ test.describe("feasibility workflow", () => {
   test("the sample study: fictional, finished, view-only", async ({ page }) => {
     await signIn(page);
     await page.goto("/feasibility");
-    await page.getByTestId("fz-sample-strip").getByRole("link").click();
+    await page.getByTestId("fz-sample-strip").click();
     await expect(page.getByTestId("fz-sample-note")).toContainText("fictional");
-    await expect(page.getByTestId("fz-version")).toContainText("Version 2");
+    await expect(page.getByTestId("fz-version")).toHaveText("Public data and partners");
     await expect(page.getByTestId("fz-status")).toHaveText("Report issued (with partners)");
     const base = page.url().split("?")[0];
     await page.goto(`${base}?tab=report`);
@@ -1044,6 +1101,7 @@ test.describe("feasibility workflow", () => {
     const base = page.url().split("?")[0];
     await page.goto(`${base}?tab=overview`);
     page.once("dialog", (d) => d.accept());
+    await page.getByTestId("fz-delete-study").locator("summary").click();
     await page.getByTestId("fz-delete-study-button").click();
     await expect(page).toHaveURL(/\/feasibility\?msg=/);
     await expect(page.getByTestId("fz-msg")).toContainText("Deleted: E2E study to delete.");
@@ -1051,7 +1109,7 @@ test.describe("feasibility workflow", () => {
     expect((await page.goto(base))?.status()).toBe(404);
     // The sample has no delete button
     await page.goto("/feasibility");
-    await page.getByTestId("fz-sample-strip").getByRole("link").click();
+    await page.getByTestId("fz-sample-strip").click();
     await expect(page.getByTestId("fz-sample-note")).toBeVisible();
     await expect(page.getByTestId("fz-delete-study")).toHaveCount(0);
   });

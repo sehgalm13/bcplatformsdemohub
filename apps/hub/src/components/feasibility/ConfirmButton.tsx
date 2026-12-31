@@ -11,6 +11,7 @@ export function ConfirmButton({
   value,
   testid,
   formNoValidate,
+  formAction,
 }: {
   confirm: string;
   children: ReactNode;
@@ -19,6 +20,8 @@ export function ConfirmButton({
   value?: string;
   testid?: string;
   formNoValidate?: boolean;
+  /** Another action than the form's own. */
+  formAction?: (f: FormData) => Promise<void>;
 }) {
   return (
     <button
@@ -28,6 +31,7 @@ export function ConfirmButton({
       value={value}
       data-testid={testid}
       formNoValidate={formNoValidate}
+      formAction={formAction}
       onClick={(e) => {
         if (!window.confirm(confirm)) e.preventDefault();
       }}

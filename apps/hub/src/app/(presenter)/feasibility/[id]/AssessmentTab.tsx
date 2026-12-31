@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InfoTip } from "@/components/sites/Info";
 import { landscape, publicLimits, type PublicSnapshot } from "@/lib/feasibility-public-model";
 import { KeepDraft } from "@/components/feasibility/KeepDraft";
 import { T } from "@/components/feasibility/Term";
@@ -38,24 +39,23 @@ export function AssessmentTab({
   if (!snap)
     return (
       <p className="card muted">
-        Run the <Link href={`/feasibility/${studyId}?tab=public`}>public search</Link> first: the assessment is written from what it found.
+        <Link href={`/feasibility/${studyId}?tab=public`}>Search for this study</Link> first: the assessment is written from what it found.
       </p>
     );
   const land = landscape(snap);
   const limits = publicLimits(snap, notCheckable);
+  // Written before the numbers it speaks of were read again
+  const stale = !readonly && !!saved?.at && saved.at < snap.ranAt;
   const approach = saved?.approach ?? candidates.map((c) => `${c.name}${c.country ? ` (${c.country})` : ""}`).join("; ");
   return (
     <>
-      <p className="fz-intro small muted">
-        <T>{"Read what public data shows country by country and what it cannot tell, then give your verdict. The verdict, rationale, sources to approach, limits and next steps go into the customer report."}</T>
-      </p>
       <section className="card" data-testid="fz-landscape">
-        <h2>Landscape by country</h2>
-        <p className="small muted">
-          From the public search of {snap.ranAt.slice(0, 10)}. <T>{"Declared sizes are shown per source and never added up: sources overlap."}</T>
-        </p>
+        <h2>
+          Landscape by country <small>as found on {new Date(snap.ranAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}</small>{" "}
+          <InfoTip title="Landscape by country" text="Declared sizes are shown per source and never added up: sources overlap. Data sources naming the condition are listed by their catalogue. Trial institutions: hospitals a registry lists as a site of a study of this disease; in brackets those recruiting now." />
+        </h2>
         <div className="table-scroll">
-          <table className="fz-landscape">
+          <table className="si-table fz-landscape">
             <thead>
               <tr>
                 <th scope="col">Country</th>
@@ -81,6 +81,7 @@ export function AssessmentTab({
                   <td className="small">{c.sizes.length ? c.sizes.map((x) => `${x.title}: ${x.size}`).join("; ") : "–"}</td>
                   <td>{c.studies}</td>
                   <td>
+                    {c.atLeast ? "at least " : ""}
                     {c.institutions} ({c.recruitingInstitutions})
                   </td>
                   <td>{c.claims}</td>
@@ -91,6 +92,12 @@ export function AssessmentTab({
         </div>
       </section>
 
+      {stale && (
+        <p className="issue-warning small" data-testid="fz-assess-older">
+          The study was searched again after this assessment was saved: read the numbers above once more and save it again.
+        </p>
+      )}
+      <div className="fs-verdict">
       <section className="card" data-testid="fz-limits">
         <h2>What public data cannot tell</h2>
         <ul>
@@ -104,8 +111,7 @@ export function AssessmentTab({
         <h2>Your assessment</h2>
         {saved?.at && (
           <p className="small muted">
-            Saved by {saved.by} on {saved.at.slice(0, 16).replace("T", " ")}. The customer sees the verdict, rationale, sources to approach, limits and next steps: no pricing,
-            competitors or other customers&apos; names.
+            Saved by {saved.by} on {saved.at.slice(0, 16).replace("T", " ")}
           </p>
         )}
         <form action={savePublicAssessment} className="fz-form" id="fz-assess">
@@ -122,15 +128,15 @@ export function AssessmentTab({
             </div>
           </fieldset>
           <label>
-            Rationale <span className="muted small">(why this verdict, in two to five sentences: what public data shows, and what it leaves open)</span>
+            Rationale <InfoTip title="Rationale" text="Why this verdict, in two to five sentences: what public data shows, and what it leaves open." />
             <textarea name="rationale" rows={4} defaultValue={saved?.rationale ?? ""} disabled={readonly} required />
           </label>
           <label>
-            Data sources and countries to approach <span className="muted small">(which sources to ask for counts next, by name and country; shown to the customer)</span>
+            Data sources and countries to approach <InfoTip title="Data sources and countries to approach" text="Which sources to ask for counts next, by name and country. Shown to the customer." />
             <textarea name="approach" rows={3} defaultValue={approach} disabled={readonly} />
           </label>
           <label>
-            Limits to add <span className="muted small">(optional: anything else public data cannot tell; the list above is already in the report)</span>
+            Limits to add <span className="muted small">(optional)</span> <InfoTip title="Limits to add" text="Anything else public data cannot tell. The list above is already in the report." />
             <textarea name="limits" rows={3} defaultValue={saved?.limits ?? ""} disabled={readonly} />
           </label>
           <NextStepRows saved={saved?.nextSteps ?? []} readonly={readonly} />
@@ -143,6 +149,7 @@ export function AssessmentTab({
           )}
         </form>
       </section>
+      </div>
     </>
   );
 }

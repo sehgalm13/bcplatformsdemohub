@@ -1,3 +1,5 @@
+import { siteHref } from "@/lib/study-place";
+import { StudyField } from "@/components/sites/StudyField";
 import { InfoTip } from "@/components/sites/Info";
 import { CountryMenu } from "@/components/sites/CountryMenu";
 import { TickMenu } from "@/components/sites/TickMenu";
@@ -134,6 +136,7 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
     <>
       <SearchBox key={JSON.stringify(sp)} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [])}>
       <form className="si-form" method="get" action="/sites" data-testid="rwd-form" data-follow="" data-steps={stepsAhead(tabSteps(SOURCE))}>
+        <StudyField />
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="go" value="1" />
         <Carried sp={sp} own={["go", "condition", "countries"]} />
@@ -276,12 +279,12 @@ function RwdResults({ q, sp, f, ehden, usage }: { q: RwdQuery; sp: Params; f: Aw
         </div>
         {q.source && (
           <p className="small" data-testid="rwd-source-note">
-            Showing one data source. <Link href={`/sites?${withParams({ mode: "rwd", go: "1" }, {})}`}>All data sources</Link>
+            Showing one data source. <Link href={siteHref(`/sites?${withParams({ mode: "rwd", go: "1" }, {})}`)}>All data sources</Link>
           </p>
         )}
         {q.holder && (
           <p className="small" data-testid="rwd-holder-note">
-            Showing one data holder&apos;s sources. <Link href={`/sites?${withParams(sp, { holder: undefined })}`}>All data holders</Link>
+            Showing one data holder&apos;s sources. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined })}`)}>All data holders</Link>
           </p>
         )}
         <dl className="si-kpis">
@@ -369,7 +372,7 @@ function Row({ r, ehden, studies, condition }: { r: RwdRow; ehden?: string[]; st
             r.firstCollection && ["Data since", r.firstCollection.slice(0, 4)],
             studies && [
               "Used in",
-              <Link key="s" href={`/sites?${withParams({ mode: "rwd", view: "studies", go: "1", condition, ds: nameKey(r.name) }, {})}`}>
+              <Link key="s" href={siteHref(`/sites?${withParams({ mode: "rwd", view: "studies", go: "1", condition, ds: nameKey(r.name) }, {})}`)}>
                 {studies} {studies === 1 ? "study" : "studies"} in the catalogue
               </Link>,
               "rwd-study-use",

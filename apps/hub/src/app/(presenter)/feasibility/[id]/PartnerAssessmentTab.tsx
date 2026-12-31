@@ -4,6 +4,7 @@ import { partnerLimits, type PartnerData } from "@/lib/feasibility-partners";
 import { FIT_HELP, FIT_ITEMS, FIT_RATINGS } from "@/lib/feasibility-public-model";
 import { KeepDraft } from "@/components/feasibility/KeepDraft";
 import { T } from "@/components/feasibility/Term";
+import { InfoTip } from "@/components/sites/Info";
 import { ratePartner, savePartnerAssessment } from "../actions";
 import { NextStepRows } from "./NextStepRows";
 import type { PublicAssessment } from "./AssessmentTab";
@@ -21,9 +22,6 @@ export function PartnerAssessmentTab({ studyId, studyTypes, pd, saved, readonly 
   const open = pd.rows.filter((r) => r.sp.status === "not_sent" || r.sp.status === "sent");
   return (
     <>
-      <p className="fz-intro small muted">
-        <T>{"The partners' aggregate counts, pooled, with the precision they allow for the study type. Rate each partner, then give the verdict that goes into the report with partners."}</T>
-      </p>
       {open.length > 0 && (
         <p className="card issue-warning" data-testid="fz-open-partners">
           Still waiting for {open.map((r) => r.sp.partner.name).join(", ")}. The assessment can be saved once every partner is received, declined or excluded.
@@ -31,12 +29,9 @@ export function PartnerAssessmentTab({ studyId, studyTypes, pd, saved, readonly 
       )}
       <section className="card" data-testid="fz-pooled">
         <h2>Counts by partner and pooled</h2>
-        <p className="small muted">
-          <T>{"Counts of 1 to 9 show as <10 and are left out of pooled totals, which then read \"at least\". A dash means the partner did not give the count."}</T>
-        </p>
         {names.length ? (
           <div className="table-scroll">
-            <table>
+            <table className="si-table fs-counts">
               <thead>
                 <tr>
                   <th scope="col">Count</th>
@@ -87,52 +82,70 @@ export function PartnerAssessmentTab({ studyId, studyTypes, pd, saved, readonly 
               </li>
             ))}
           </ul>
-          <p className="small muted">
-            <T>{"Precision is computed from the counts above with the formula shown; it is not a study result."}</T>
-          </p>
         </section>
       )}
 
-      {pd.answered.map(({ sp }) => (
-        <section key={sp.id} id={`sp-${sp.id}`} className="card fz-cand" data-testid="fz-partner-fit">
+      {pd.answered.length > 0 && (
+        <section className="card" data-testid="fz-partner-fits">
           <h2>
-            {sp.partner.name} <span className="muted small">{sp.partner.country}</span>
+            <T>Fit for purpose</T> <InfoTip title="Fit for purpose" text="From what the partner told you: relevance (right patients and variables) and reliability (data model, period, provenance). Large enough: is the partner's final cohort, in the counts above, large enough for the question?" />
           </h2>
-          <p className="small muted">
-            {[sp.dataAsOf && `Data as of ${sp.dataAsOf}`, ...((sp.governance ?? []) as { step: string; duration: string }[]).map((g) => `${g.step}${g.duration ? `: ${g.duration}` : ""}`)].filter(Boolean).join(" · ") || "No governance steps recorded."}
-          </p>
-          <form action={ratePartner} className="fz-form">
-            <input type="hidden" name="id" value={studyId} />
-            <input type="hidden" name="spId" value={sp.id} />
-            <p className="small muted">
-              <T>{"Fit for purpose, from what the partner told you: relevance (right patients and variables) and reliability (data model, period, provenance)."}</T>
-            </p>
-            <div className="fz-row">
-              {FIT_ITEMS.map((f) => (
-                <label key={f.id}>
-                  {f.label}
-                  <span className="fz-fit-help small muted">{f.id === "size" ? "Is the partner's final cohort (in the counts above) large enough for the question?" : FIT_HELP[f.id]}</span>
-                  <select name={`fit_${f.id}`} defaultValue={((sp.fit ?? {}) as Record<string, string>)[f.id] ?? "unknown"} disabled={readonly}>
-                    {FIT_RATINGS.map((r) => (
-                      <option key={r} value={r}>
-                        {RATING_TEXT[r]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-            </div>
-            {!readonly && (
-              <div>
-                <button type="submit" className="secondary">
-                  Save ratings
-                </button>
-              </div>
-            )}
-          </form>
+          <div className="table-scroll">
+            <table className="si-table fs-fits">
+              <thead>
+                <tr>
+                  <th scope="col">Partner</th>
+                  {FIT_ITEMS.map((f) => (
+                    <th key={f.id} scope="col" title={f.id === "size" ? "Is the partner's final cohort large enough for the question?" : FIT_HELP[f.id]}>
+                      {f.label}
+                    </th>
+                  ))}
+                  {!readonly && <th scope="col" aria-label="Save" />}
+                </tr>
+              </thead>
+              <tbody>
+                {pd.answered.map(({ sp }) => (
+                  <tr key={sp.id} id={`sp-${sp.id}`} data-testid="fz-partner-fit">
+                    <th scope="row">
+                      {sp.partner.name}
+                      <span className="si-place">
+                        {[sp.partner.country, sp.dataAsOf && `data as of ${sp.dataAsOf}`, ...((sp.governance ?? []) as { step: string; duration: string }[]).map((g) => `${g.step}${g.duration ? `: ${g.duration}` : ""}`)].filter(Boolean).join(" · ")}
+                      </span>
+                    </th>
+                    {FIT_ITEMS.map((f) => {
+                      const v = ((sp.fit ?? {}) as Record<string, string>)[f.id] ?? "unknown";
+                      return (
+                        <td key={f.id}>
+                          <select form={`fit-${sp.id}`} name={`fit_${f.id}`} defaultValue={v} data-rating={v} disabled={readonly} aria-label={`${f.label} for ${sp.partner.name}`}>
+                            {FIT_RATINGS.map((r) => (
+                              <option key={r} value={r}>
+                                {RATING_TEXT[r]}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                      );
+                    })}
+                    {!readonly && (
+                      <td>
+                        <form action={ratePartner} id={`fit-${sp.id}`}>
+                          <input type="hidden" name="id" value={studyId} />
+                          <input type="hidden" name="spId" value={sp.id} />
+                          <button type="submit" className="secondary">
+                            Save ratings
+                          </button>
+                        </form>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
-      ))}
+      )}
 
+      <div className="fs-verdict">
       <section className="card" data-testid="fz-partner-limits">
         <h2>What these counts cannot tell</h2>
         <ul>
@@ -158,15 +171,15 @@ export function PartnerAssessmentTab({ studyId, studyTypes, pd, saved, readonly 
             </div>
           </fieldset>
           <label>
-            Rationale <span className="muted small">(why this verdict, in two to five sentences)</span>
+            Rationale <InfoTip title="Rationale" text="Why this verdict, in two to five sentences." />
             <textarea name="rationale" rows={4} defaultValue={saved?.rationale ?? ""} disabled={readonly} required />
           </label>
           <label>
-            Conditions or partners to start with <span className="muted small">(what the verdict depends on, or which partners to start with; shown to the customer)</span>
+            Conditions or partners to start with <InfoTip title="Conditions or partners to start with" text="What the verdict depends on, or which partners to start with. Shown to the customer." />
             <textarea name="approach" rows={2} defaultValue={saved?.approach ?? ""} disabled={readonly} />
           </label>
           <label>
-            Limits to add <span className="muted small">(optional: anything else the counts cannot tell; the list above is already in the report)</span>
+            Limits to add <span className="muted small">(optional)</span> <InfoTip title="Limits to add" text="Anything else the counts cannot tell. The list above is already in the report." />
             <textarea name="limits" rows={3} defaultValue={saved?.limits ?? ""} disabled={readonly} />
           </label>
           <NextStepRows saved={saved?.nextSteps ?? []} readonly={readonly} />
@@ -179,6 +192,7 @@ export function PartnerAssessmentTab({ studyId, studyTypes, pd, saved, readonly 
           )}
         </form>
       </section>
+      </div>
     </>
   );
 }

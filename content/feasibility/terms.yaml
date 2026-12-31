@@ -125,7 +125,7 @@ glossary:
   - term: Candidate source
     group: Public data
     match: [candidate source, candidate sources]
-    text: A data source or institution the team keeps from the public search as worth approaching. Keeping it records its evidence and source line.
+    text: A data source or institution the team keeps from the study's search as worth approaching. Keeping it records its evidence and source line.
   - term: Coverage matrix
     group: Public data
     match: [coverage matrix, coverage]

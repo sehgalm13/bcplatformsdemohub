@@ -1,3 +1,9 @@
+import { after } from "next/server";
+import { enterStudy, keepRun, siteHref, studyHere } from "@/lib/study-place";
+import { firstSearch, institutionKey, queryIn, sameSearch, searchOf } from "@/lib/study-search-model";
+import { siteKey } from "@/lib/feasibility-public";
+import { KeepForm, KeptMark } from "@/components/sites/KeepForm";
+import { StudyField } from "@/components/sites/StudyField";
 import { plan, step, stepsAhead, tracked } from "@/lib/progress";
 import Link from "next/link";
 import { Fragment, Suspense, ViewTransition, type ReactNode } from "react";
@@ -118,8 +124,11 @@ const INTRO_EPI = <p>How common a disease is: official prevalence and incidence 
 const INTRO_STUDIES = <p>What published studies say about how common a disease is, from PubMed and PubMed Central. Real publications, no patient data. Internal only.</p>;
 
 export default async function SiteIntelligencePage({ searchParams }: { searchParams: Promise<Params> }) {
-  await requirePresenter();
-  const sp = await searchParams;
+  const username = await requirePresenter();
+  const given = await searchParams;
+  // For a feasibility study the same pages carry its steps, start from its protocol and keep what is ticked as its candidates.
+  const study = await enterStudy(given.study);
+  const sp: Params = study || !given.study ? given : { ...given, study: undefined };
   const conditions = getContent().synthetic.indications.map((i) => i.name);
   if (sp.mode === "epi")
     return (
@@ -141,6 +150,8 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
         </SiShell>
       </ViewTransition>
     );
+  // What the form of a study starts from: its own search, else the protocol's disease and countries.
+  const from = study && !sp.condition ? queryIn(firstSearch(study, study.last?.params ?? null)) : null;
   const sort = (typeof sp.sort === "string" && sp.sort in SORTS ? sp.sort : "studies") as SiteSort;
   const recentFrom = new Date().getUTCFullYear() - 4;
 
@@ -171,6 +182,15 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
     if (e instanceof SiteQueryError) error = e.message;
     else throw e;
   }
+  if (study && !study.sample && q && fetched) {
+    // The first search of a study is its own; it is kept as a dated run each time it was read anew.
+    const [mine, readAt] = [searchOf(q), fetched.retrievedAt];
+    if (!study.search) {
+      await db.feasibilityStudy.update({ where: { id: study.id }, data: { search: mine, condition: q.condition, countries: q.countries } });
+      study.search = mine;
+    }
+    if (sameSearch(study.search, mine)) after(() => keepRun(study.id, mine, readAt, username).catch((e: unknown) => console.error("[feasibility] the search could not be kept", e)));
+  }
   const shortlists = q ? await db.siteShortlist.findMany({ orderBy: { updatedAt: "desc" }, select: { id: true, name: true }, take: 50 }) : [];
   const onShortlists = new Map<string, { id: string; name: string }[]>();
   if (result) {
@@ -178,9 +198,9 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
     const entries = await db.siteShortlistEntry.findMany({ where: { siteKey: { in: keys } }, select: { siteKey: true, shortlist: { select: { id: true, name: true } } } });
     for (const e of entries) onShortlists.set(e.siteKey, [...(onShortlists.get(e.siteKey) ?? []), e.shortlist]);
   }
-  const chosen = new Set(q?.countries ?? (Array.isArray(sp.countries) ? sp.countries : sp.countries ? [sp.countries] : ["Germany"]));
-  const types = new Set(q?.types ?? []);
-  const cond = q?.condition ?? (typeof sp.condition === "string" ? sp.condition : "");
+  const chosen = new Set(q?.countries ?? from?.countries ?? (Array.isArray(sp.countries) ? sp.countries : sp.countries ? [sp.countries] : ["Germany"]));
+  const types = new Set((q ?? from)?.types ?? []);
+  const cond = (q ?? from)?.condition ?? (typeof sp.condition === "string" ? sp.condition : "");
 
   // Beside the button of an empty search: what it searches, how to use it, and what to know before using the result.
   const start = (
@@ -200,6 +220,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   );
   const form = (
       <form className="si-form sx-form" method="get" action="/sites" data-testid="si-form" data-follow="" data-steps={stepsAhead(SEARCH_STEPS)} key={withParams(sp, {})}>
+        <StudyField />
         <div className="sx-form-first">
           <label className="sx-disease">
             Condition
@@ -212,7 +233,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           </label>
           <label>
             Other terms <span className="muted small">(optional)</span>
-            <input name="terms" maxLength={120} defaultValue={q?.terms ?? ""} placeholder="e.g. EGFR, real-world, registry" />
+            <input name="terms" maxLength={120} defaultValue={(q ?? from)?.terms ?? ""} placeholder="e.g. EGFR, real-world, registry" />
           </label>
         </div>
         <CountryField chosen={chosen} testid="si-countries" />
@@ -230,7 +251,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           </fieldset>
           <label>
             Study status
-            <select name="status" defaultValue={q?.status ?? "any"}>
+            <select name="status" defaultValue={(q ?? from)?.status ?? "any"}>
               {Object.entries(STATUS_SETS).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v.label}
@@ -239,15 +260,23 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
             </select>
           </label>
           <label>
-            Started in or after
-            <input name="since" type="number" min={1990} max={2100} defaultValue={q?.since ?? ""} placeholder="any year" />
+            <span>
+              Started in or after
+              {study && (
+                <InfoTip
+                  title="When the registered studies started"
+                  text={`Usually left empty: older trials show a hospital's experience too. This is not the period the patients' data come from${study.period ? ` ("${study.period}" in the criteria)` : ""}; that is checked for each data source on the study's Candidates page.`}
+                />
+              )}
+            </span>
+            <input name="since" type="number" min={1990} max={2100} defaultValue={(q ?? from)?.since ?? ""} placeholder="any year" />
           </label>
           <label className="si-topic-pick">
             <span>
               Topic <span className="muted small">(optional)</span>
               <InfoTip text="Keeps only studies with the topic in their title. Topics and their keywords are in content/sites/topics.yaml." />
             </span>
-            <select name="topic" defaultValue={q?.topic ?? (typeof sp.topic === "string" ? sp.topic : "")} data-testid="si-topic">
+            <select name="topic" defaultValue={(q ?? from)?.topic ?? (typeof sp.topic === "string" ? sp.topic : "")} data-testid="si-topic">
               <option value="">Any topic</option>
               {topicGroups.map((g) => (
                 <optgroup key={g.label} label={g.label}>
@@ -276,6 +305,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
       <SiShell sp={sp} mode="registries" start>
         <section className="sx-panel sx-start">
           <h1>Which hospitals have studied this disease?</h1>
+          {from && !study?.search && !study?.last && <p className="small muted" data-testid="fk-filled">Filled in from the protocol: check the disease and the countries.</p>}
           {error && (
             <p className="issue-error" role="alert" data-testid="si-error">
               {error}
@@ -303,6 +333,41 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
       topicGroups={topicGroups}
       partnerIdx={partnerIdx}
     />
+  );
+}
+
+/** The form around the hospitals' table: its ticked rows go on a shortlist, or become candidates of the study the search works for. */
+function Rows({ study, search, scope, rows, shortlists, error, children }: { study: string | null; search: string; scope: string; rows: string; shortlists: { id: string; name: string }[]; error?: string; children: ReactNode }) {
+  if (studyHere())
+    return study ? (
+      <KeepForm study={study} search={search} name="site" scope={`${study}|${scope}`} rows={rows} testId="si-shortlist-form">
+        {children}
+      </KeepForm>
+    ) : (
+      <>{children}</>
+    );
+  return (
+    <form action={addToShortlist} data-testid="si-shortlist-form">
+      <input type="hidden" name="search" value={search} />
+      <div className="si-add-bar">
+        <span className="small">Add to</span>
+        <select name="shortlist" defaultValue={shortlists[0]?.id ?? "new"} aria-label="Shortlist">
+          <option value="new">a new shortlist named…</option>
+          {shortlists.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+        <input name="newName" maxLength={120} placeholder="or name a new shortlist" aria-label="Name of a new shortlist" title="A name here creates a new shortlist" />
+        <button type="submit" className="secondary">
+          Add to shortlist
+        </button>
+        <KeptTicks name="site" scope={scope} rows={rows} refused={!!error} />
+        {error && <span className="issue-error small">{error}</span>}
+      </div>
+      {children}
+    </form>
   );
 }
 
@@ -388,7 +453,7 @@ async function Results({
     fetched.isrctn && `${nf(fetched.isrctn.studies.length)} ISRCTN`,
     fetched.drks && `${nf(fetched.drks.studies.length)} DRKS`,
   ].filter(Boolean);
-  const href = (change: Params) => `/sites?${withParams(sp, { page: undefined, ...change })}`;
+  const href = (change: Params) => siteHref(`/sites?${withParams(sp, { page: undefined, ...change })}`);
   const where = placesOf(r, q);
   const topStudies = Math.max(1, ...r.sites.map((s) => s.studies.length));
 
@@ -774,6 +839,9 @@ async function Results({
     </>
   );
 
+  // The feasibility study this search works for: what is ticked becomes its candidates.
+  const study = studyHere();
+  const isKept = (s: Site) => !!study?.kept.has(institutionKey(siteKey(s)));
   // What identifies the search itself, whatever its table's filter, order, page or view: ticks and the map belong to it.
   const inMap = view === "map" ? sites.slice(0, MAP_TOP) : [];
   const onMap = new Set(inMap.map((s) => s.key));
@@ -790,7 +858,7 @@ async function Results({
           </h2>
           <InfoTip
             title="Trials on the left, papers on the right"
-            text="Tick institutions to add them to a shortlist. Left: a registry lists the hospital as a trial site. Right: someone there co-wrote a paper. A paper does not show that patients were recruited there, so the two are never added up. Each side has its own scale. Interventional: the researchers assigned a treatment and tested it (a clinical trial). Observational: they followed patients or read their records. Real-world papers are a separate count from OpenAlex, of the last five years only; do not add them to the bar."
+            text={`Tick institutions to ${study ? "keep them as candidates of this study" : "add them to a shortlist"}. Left: a registry lists the hospital as a trial site. Right: someone there co-wrote a paper. A paper does not show that patients were recruited there, so the two are never added up. Each side has its own scale. Interventional: the researchers assigned a treatment and tested it (a clinical trial). Observational: they followed patients or read their records. Real-world papers are a separate count from OpenAlex, of the last five years only; do not add them to the bar.`}
           />
           {/* Part of the filter form above, so another order never drops a filter that was filled in but not yet applied. */}
           <label className="bt-sort">
@@ -815,31 +883,20 @@ async function Results({
         {sites.length === 0 ? (
           none
         ) : (
-          <form action={addToShortlist} data-testid="si-shortlist-form">
-            <input type="hidden" name="search" value={withParams(sp, { page: undefined, shortlistError: undefined })} />
-            <div className="si-add-bar">
-              <span className="small">Add to</span>
-              <select name="shortlist" defaultValue={shortlists[0]?.id ?? "new"} aria-label="Shortlist">
-                <option value="new">a new shortlist named…</option>
-                {shortlists.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
-              <input name="newName" maxLength={120} placeholder="or name a new shortlist" aria-label="Name of a new shortlist" title="A name here creates a new shortlist" />
-              <button type="submit" className="secondary">
-                Add to shortlist
-              </button>
-              <KeptTicks name="site" scope={searchOnly} rows={`${query}|${pg.page}`} refused={typeof sp.shortlistError === "string"} />
-              {typeof sp.shortlistError === "string" && <span className="issue-error small">{sp.shortlistError}</span>}
-            </div>
+          <Rows
+            study={study && !study.sample ? study.id : null}
+            search={withParams(sp, { page: undefined, shortlistError: undefined })}
+            scope={searchOnly}
+            rows={`${query}|${pg.page}`}
+            shortlists={shortlists}
+            error={typeof sp.shortlistError === "string" ? sp.shortlistError : undefined}
+          >
           <div className="table-scroll bt-scroll">
             <table className="bt" data-testid="si-table">
               <thead>
                 <tr>
                   <th scope="col">
-                    <TickAll name="site" label="Tick every institution on this page" />
+                    {!study?.sample && <TickAll name="site" label="Tick every institution on this page" />}
                   </th>
                   <th scope="col" className="bt-left">
                     <span className="bt-key bt-key-all">Studies</span> <span className="bt-key bt-key-rec">recruiting now</span>
@@ -868,7 +925,7 @@ async function Results({
                   return (
                   <tr key={s.key} data-key={s.key} data-testid="si-row">
                     <td className="bt-tick">
-                      <input type="checkbox" name="site" value={shortlistKey(s)} aria-label={`Pick ${s.name}`} />
+                      {isKept(s) ? <KeptMark /> : !study?.sample && <input type="checkbox" name="site" value={shortlistKey(s)} aria-label={`Pick ${s.name}`} />}
                       <span className="muted">{pg.from + i + 1}</span>
                     </td>
                     <td className="bt-side bt-left">
@@ -1011,7 +1068,7 @@ async function Results({
               </tbody>
             </table>
           </div>
-          </form>
+          </Rows>
         )}
         {pg.pages > 1 && (
           <nav className="si-pager" aria-label="Pages of the institutions table" data-testid="si-pager">
@@ -1071,6 +1128,7 @@ async function Results({
           years={[papers.from, papers.to]}
           shortlists={shortlists}
           onShortlists={Object.fromEntries(onShortlists)}
+          keeping={study ? { study: study.id, readonly: study.sample, kept: inMap.filter(isKept).map(shortlistKey) } : undefined}
           region={region}
           stamp={`${query}|${pg.page}`}
           filters={refine}

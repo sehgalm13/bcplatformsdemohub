@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { AutoRefresh } from "@/components/feasibility/AutoRefresh";
 import { BusyButton } from "@/components/feasibility/BusyButton";
 import { SchematicTable, StudyFlow, StudyTimeline } from "@/components/feasibility/StudySchematic";
+import { Info } from "@/components/sites/Info";
 import type { LoadedStudy } from "@/lib/feasibility";
 import { whereLabel } from "@/lib/protocol-layout";
 import { summaryItems, summaryOf } from "@/lib/study-summary";
@@ -10,9 +12,9 @@ import { addGapAsPoint, summariseWithAi } from "../actions";
 /**
  * "Study at a glance": Claude's summary, the medicines with their mechanism of action (AI-suggested), the
  * major gaps (each can become a point to settle) and the schematic the hub draws from the checked design and
- * the criteria. On the Overview and at the end of the Protocol step.
+ * the criteria. On the Overview; the Protocol step says when it is there (`GlanceLine`).
  */
-export function StudyGlance({ l, tab, aiOn, readonly }: { l: LoadedStudy; tab: "overview" | "protocol"; aiOn: boolean; readonly: boolean }) {
+export function StudyGlance({ l, aiOn, readonly }: { l: LoadedStudy; aiOn: boolean; readonly: boolean }) {
   const s = l.study;
   const sum = summaryOf(s.summary);
   const set = summaryItems(l.items, l.reading);
@@ -26,7 +28,7 @@ export function StudyGlance({ l, tab, aiOn, readonly }: { l: LoadedStudy; tab: "
     canWrite && !running ? (
       <form action={summariseWithAi} className="fz-inline">
         <input type="hidden" name="id" value={s.id} />
-        <input type="hidden" name="tab" value={tab} />
+        <input type="hidden" name="tab" value="overview" />
         <BusyButton className="secondary small" label={label} busyLabel="Starting…" testid="fz-glance-write" />
       </form>
     ) : null;
@@ -34,7 +36,19 @@ export function StudyGlance({ l, tab, aiOn, readonly }: { l: LoadedStudy; tab: "
     <section className="card fz-glance" id="glance" data-testid="fz-glance">
       <div className="fz-glance-head">
         <h2>Study at a glance</h2>
-        {sum?.status === "done" && <span className="fz-ai-tag">Written by Claude · AI-suggested, check</span>}
+        {sum?.status === "done" && (
+          <>
+            <Info title="How it was written" testid="fz-glance-about">
+              <p>Written by Claude from the protocol&apos;s words, on {sum.at?.slice(0, 10)}. The hub kept only parts whose quote is in the protocol, medicines the protocol names and window numbers its words state.</p>
+              <p>The class and how each medicine works come from Claude&apos;s own knowledge, not from the protocol: check them before using them.</p>
+              <p>
+                The schematic is drawn by the hub from the parts Claude read (each checked against the protocol) and the criteria
+                {set.from === "proposals" ? `, including ${set.pending} proposal${set.pending === 1 ? "" : "s"} not yet accepted` : ""}. Click a box to open its item; hover for the protocol&apos;s words.
+              </p>
+            </Info>
+            <span className="fz-ai-tag">Written by Claude · AI-suggested, check</span>
+          </>
+        )}
       </div>
       {running && (
         <p className="fz-glance-status" data-testid="fz-glance-running">
@@ -56,7 +70,6 @@ export function StudyGlance({ l, tab, aiOn, readonly }: { l: LoadedStudy; tab: "
       )}
       {sum?.status === "done" && (
         <div className="small muted fz-glance-meta">
-          From the protocol&apos;s words, on {sum.at?.slice(0, 10)}. The hub kept only parts whose quote is in the protocol, medicines the protocol names and window numbers its words state.{" "}
           {changed && (
             <strong className="fz-glance-changed" data-testid="fz-glance-changed">
               The criteria changed since: the schematic&apos;s criteria are current, but the summary and the design may not be.{" "}
@@ -112,7 +125,6 @@ export function StudyGlance({ l, tab, aiOn, readonly }: { l: LoadedStudy; tab: "
             ) : (
               <p className="small muted">The protocol names no medicine.</p>
             )}
-            <p className="small muted">The class and how each medicine works come from Claude&apos;s own knowledge, not from the protocol: check them before using them.</p>
           </div>
         </div>
       )}
@@ -121,10 +133,6 @@ export function StudyGlance({ l, tab, aiOn, readonly }: { l: LoadedStudy; tab: "
           <h3>
             Schematic <span className="muted small">{schematic.shapeLabel}</span>
           </h3>
-          <p className="small muted">
-            Drawn by the hub from the parts Claude read (each checked against the protocol) and the criteria
-            {set.from === "proposals" ? `, including ${set.pending} proposal${set.pending === 1 ? "" : "s"} not yet accepted` : ""}. Click a box to open its item; hover for the protocol&apos;s words.
-          </p>
           <div className="fz-schematic-grid">
             <div>
               <h4>Who is in the study</h4>
@@ -171,7 +179,7 @@ export function StudyGlance({ l, tab, aiOn, readonly }: { l: LoadedStudy; tab: "
                     !readonly && (
                       <form action={addGapAsPoint} className="fz-inline">
                         <input type="hidden" name="id" value={s.id} />
-                        <input type="hidden" name="tab" value={tab} />
+                        <input type="hidden" name="tab" value="overview" />
                         <input type="hidden" name="gap" value={i} />
                         <BusyButton className="secondary small" label="Add as a point to settle" busyLabel="Adding…" testid="fz-gap-add" />
                       </form>
@@ -206,5 +214,17 @@ export function StudyGlance({ l, tab, aiOn, readonly }: { l: LoadedStudy; tab: "
         </p>
       )}
     </section>
+  );
+}
+
+/** On the Protocol step: that the study at a glance is written, or being written, and where it is. */
+export function GlanceLine({ l }: { l: LoadedStudy }) {
+  const sum = summaryOf(l.study.summary);
+  if (!sum) return null;
+  return (
+    <p className="small fs-glance-line" data-testid="fz-glance-line">
+      <Link href={`/feasibility/${l.study.id}?tab=overview#glance`}>Study at a glance</Link>{" "}
+      {sum.status === "running" ? "is being written by Claude from this protocol." : sum.status === "failed" ? "could not be written: see why." : "is on the overview: the study in plain words, its medicines, the major gaps and a schematic."}
+    </p>
   );
 }

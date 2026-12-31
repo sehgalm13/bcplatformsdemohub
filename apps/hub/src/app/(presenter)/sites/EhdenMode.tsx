@@ -1,3 +1,4 @@
+import { StudyField } from "@/components/sites/StudyField";
 import { CountryMenu } from "@/components/sites/CountryMenu";
 import { InfoTip } from "@/components/sites/Info";
 import { NoResults, SourceNote } from "@/components/sites/SourceNote";
@@ -45,6 +46,7 @@ export async function EhdenMode({ sp }: { sp: Params }) {
     <>
       <SearchBox open={!!error} summary={searchSummary("All data partners", q.countries, [q.text ? `name or region: ${q.text}` : ""])}>
       <form className="si-form" method="get" action="/sites" data-testid="ehden-form">
+        <StudyField />
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="ehden" />
         <Carried sp={sp} own={["countries"]} />

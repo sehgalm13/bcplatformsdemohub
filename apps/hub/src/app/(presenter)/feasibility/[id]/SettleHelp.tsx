@@ -1,3 +1,4 @@
+import { InfoTip } from "@/components/sites/Info";
 import type { StoredSuggestion } from "@/lib/feasibility";
 import { CODE_EXAMPLE } from "@/lib/protocol-check";
 import { DOMAIN_LABEL, KIND_LABEL, codeLookupUrl, type StudyItem } from "@/lib/feasibility-model";
@@ -109,7 +110,7 @@ export function SettleSuggestions({
           <button type="submit" data-testid="fz-pick-settle">
             Settle this point with the ticked options
           </button>
-          <span className="small muted">The ticked options become the decision (kept in the item&apos;s notes); the items they add appear under All items, codes still to fill.</span>
+          <InfoTip title="Settle with the ticked options" text={"The ticked options become the decision (kept in the item's notes); the items they add appear under All items, codes still to fill."} />
         </form>
       )}
     </div>
@@ -247,7 +248,7 @@ export function AiBlock({ studyId, item, suggestion, guidance, readonly, ai, com
           <button type="submit" className="secondary" data-testid="fz-ask-claude">
             {suggestion ? "Ask Claude again" : item.decision ? "Ask Claude for options" : "Ask Claude for codes"}
           </button>
-          <span className="small muted">sends this item&apos;s words (not the whole protocol) to Claude; about 20 seconds</span>
+          <InfoTip title="Ask Claude" text={"Sends this item's words, not the whole protocol, to Claude. About 20 seconds."} />
         </form>
       )}
     </div>
