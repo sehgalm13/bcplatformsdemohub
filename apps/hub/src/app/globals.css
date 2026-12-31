@@ -2385,7 +2385,7 @@ main :where(p, li, dd, blockquote, figcaption) { max-width: 140ch; }
 .fz-radios { display: flex; flex-wrap: wrap; gap: 6px; }
 .fz-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
 .fz-type { display: flex !important; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--bc-color-border-soft); border-radius: var(--bc-radius-md); background: var(--bc-color-paper); font-weight: 400 !important; }
-.fz-type span { display: grid; gap: 2px; }
+.fz-type > span { display: grid; gap: 2px; }
 .fz-type:has(input:checked) { border-color: var(--bc-color-brand); background: var(--bc-color-brand-50); }
 
 .fz-inline { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
@@ -4654,8 +4654,8 @@ a.fs-tile:hover { background: var(--bc-color-brand-50); }
 .fs-top-wait { height: 119px; }
 
 /* Forms and cards of the study's pages: a label and its "i" on one line, the field under it; cards use the page's width */
-.fs-app .fz-form label:not(.fz-type, .chip, .fz-check, .fz-asked *, .fz-count-grid *, .fc-grid *, .fz-codes-editor *) { display: block; }
-.fs-app .fz-form label:not(.fz-type, .chip, .fz-check, .fz-asked *, .fz-count-grid *, .fc-grid *, .fz-codes-editor *) > :is(input, select, textarea) { display: block; margin-top: 5px; }
+.fs-app .fz-form label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, textarea)):not(.fz-type, .chip, .fz-check, .fz-asked *, .fz-count-grid *, .fc-grid *, .fz-codes-editor *) { display: block; }
+.fs-app .fz-form label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, textarea)):not(.fz-type, .chip, .fz-check, .fz-asked *, .fz-count-grid *, .fc-grid *, .fz-codes-editor *) > :is(input, select, textarea) { display: block; margin-top: 5px; }
 .fs-app .fz-form { gap: 14px; }
 .fs-app :is(h2, h3, legend) .si-i { margin-left: 5px; vertical-align: -2px; }
 .fs-app :is(.fz-items, .fz-decs, .fz-readers, .fz-codes-check, .fz-q-list) > li { max-width: none; }
@@ -4672,6 +4672,7 @@ a.fs-tile:hover { background: var(--bc-color-brand-50); }
 .fs-new > summary::-webkit-details-marker { display: none; }
 .fs-studies td:nth-child(1) { width: 34%; }
 .fs-studies td:nth-child(3) { width: 30%; }
+.fs-studies td:nth-child(5) { white-space: nowrap; }
 .fs-glance-line { margin: 0 4px 14px; color: var(--bc-color-muted); }
 .fs-app .card > :is(.fz-items, .fz-decs, .fz-readers, .fz-codes-check, .fz-q-list) { max-width: none; }
 .fs-app .fz-det-codes .fz-inline select { width: auto !important; }
@@ -4679,3 +4680,6 @@ a.fs-tile:hover { background: var(--bc-color-brand-50); }
 .fs-found-head > div { display: contents; }
 .fs-found-head p { flex-basis: 100%; order: 2; }
 .fc-grid label > span { white-space: nowrap; }
+.fs-app .fz-form label:has(> [type="checkbox"]):not(.fz-type, .chip) { display: flex; align-items: baseline; gap: 8px; font-weight: 400; }
+.fs-app .fz-form label > [type="checkbox"] { flex: none; }
+.fs-app :is(section, li, p, tr)[id] { scroll-margin-top: 72px; }
