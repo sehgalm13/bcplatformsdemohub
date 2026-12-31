@@ -4,7 +4,7 @@ import { getContent } from "./content";
 import { buildPatientSummary, type PatientSummaryModel, type PsDiagnosis, type PsEvent, type PsInput, type SectionStatus } from "./patient-summary-model";
 import { SimulatorError, querySynthetic, quote } from "./simulator";
 import { detailedCategories, detailedSections, detailedSummary } from "./detailed-demos-model";
-import type { DetailedPatient } from "./detailed-patients";
+import { detailedPatient, type DetailedPatient } from "./detailed-patients";
 import { diseaseOf } from "./detailed-patients-model";
 import { euSite } from "./eu-site";
 import { readOnce } from "./shared";
@@ -71,9 +71,19 @@ export async function patientSummaryFor(indicationId: string | null): Promise<Pa
   return hit;
 }
 
-/** The stage texts speak of a synthetic vocabulary: an uploaded patient carries the international codes. */
-const realCodes = <T extends PatientSummaryContent["stages"][number]>(s: T): T =>
-  s.id === "code" ? { ...s, explain: s.explain.replace(/ Here a synthetic vocabulary stands in for .*$/, " Here they are SNOMED CT, LOINC, RxNorm and CVX codes; the exchange format's coding systems are set by implementing acts.") } : s;
+/** The stage words that differ for an uploaded patient (`detailed` in the YAML): their codes are the international ones. */
+const forDetailed = ({ detailed: d, ...s }: PatientSummaryContent["stages"][number]): PatientSummaryContent["stages"][number] =>
+  d ? { ...s, explain: d.explain ?? s.explain, notes: { say: d.say ?? s.notes.say, point: d.point ?? s.notes.point } } : s;
+
+/**
+ * The patient these pages show: the one the address names, else (when it names no indication either) the uploaded patient of
+ * `opens_on`, the same one in the walkthrough and the other five categories. Null: the patient of the extract.
+ */
+export async function pagePatient(q: { patient?: string; indication?: string }): Promise<DetailedPatient | null> {
+  if (q.patient) return detailedPatient(q.patient);
+  if (q.indication) return null;
+  return detailedPatient(readOnce("patient-summary", () => loadPatientSummary(getContent().root)).opens_on);
+}
 
 /** The same summary for one uploaded patient, from their own history. */
 export async function patientSummaryForDetailed(d: DetailedPatient): Promise<PatientSummaryView> {
@@ -82,7 +92,7 @@ export async function patientSummaryForDetailed(d: DetailedPatient): Promise<Pat
   const site = await euSite();
   const { summaryDate, diagnoses, ...model } = detailedSummary({ patient: d.patient, disease: d.group.disease, file: d.file, icd: d.index.icd, site }, content);
   return {
-    content: { framing: content.framing, stages: content.stages.map(realCodes), refs: content.refs, annex: content.annex },
+    content: { framing: content.framing, stages: content.stages.map(forDetailed), refs: content.refs, annex: content.annex },
     indication: { id: d.group.disease.id, name: d.group.disease.name },
     indications: c.synthetic.indications.map((i) => ({ id: i.id, name: i.name })),
     site: { name: site.name, country: site.country, countryName: site.countryName, patients: d.group.patients.length },

@@ -1,7 +1,7 @@
 import { PatientSummaryWalkthrough } from "@/components/primary-use/PatientSummaryWalkthrough";
 import { excerptMap, getEhds } from "@/lib/ehds";
-import { detailedChoices, detailedPatient } from "@/lib/detailed-patients";
-import { patientSummaryFor, patientSummaryForDetailed } from "@/lib/patient-summary";
+import { detailedChoices } from "@/lib/detailed-patients";
+import { pagePatient, patientSummaryFor, patientSummaryForDetailed } from "@/lib/patient-summary";
 import { requirePresenter } from "@/lib/session";
 import { SimulatorError } from "@/lib/simulator";
 
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function PatientSummaryPage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   await requirePresenter();
   const q = await searchParams;
-  const [patient, choices] = await Promise.all([detailedPatient(q.patient), detailedChoices()]);
+  const [patient, choices] = await Promise.all([pagePatient(q), detailedChoices()]);
   let view;
   try {
     view = patient ? await patientSummaryForDetailed(patient) : await patientSummaryFor(q.indication ?? null);

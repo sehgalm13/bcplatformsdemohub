@@ -68,6 +68,31 @@ test("the same patient in BC Unify, the patient summary and a category, and on a
   await page.getByTestId("pu-indication").selectOption("nsclc");
   await expect(page).toHaveURL(/indication=nsclc/);
   await expect(page.getByTestId("pu-indication-patient")).toHaveCount(0);
+  // The patient chosen goes along: the other categories, and the summary through the menu.
+  await page.locator(".pu-cat-tabs").getByRole("link", { name: "Imaging" }).click();
+  await expect(page).toHaveURL(/categories\/imaging\?indication=nsclc/);
+  await page.getByTestId("pu-nav").getByRole("link", { name: "Patient summary" }).click();
+  await expect(page.getByTestId("ps-indication")).toHaveValue("nsclc");
+
+  // Opened without a choice, the summary and the other five categories show the same detailed patient.
+  await page.goto("/ehds/primary-use/patient-summary?stage=code");
+  await expect(page.getByTestId("ps-indication")).toHaveValue("patient:type-2-diabetes");
+  await expect(page.getByTestId("ps-glance")).toBeVisible();
+  // The presenter's words fit: international codes, not a synthetic vocabulary.
+  await page.getByTestId("ps-notes-toggle").click();
+  await expect(page.getByTestId("ps-notes")).toContainText("SNOMED CT, LOINC, RxNorm and CVX");
+  await expect(page.getByTestId("ps-notes")).not.toContainText("synthetic vocabulary");
+  await page.getByTestId("ps-notes-toggle").click();
+  await page.goto("/ehds/primary-use");
+  await page.getByTestId("demo-categories").click();
+  for (const cat of ["Prescriptions", "Dispensations", "Imaging", "Test results", "Discharge"]) {
+    await page.locator(".pu-cat-tabs").getByRole("link", { name: new RegExp(cat, "i") }).click();
+    await expect(page.locator(".pu-cat-tabs [aria-current=page]")).toHaveText(new RegExp(cat, "i"));
+    await expect(page.getByTestId("pu-indication")).toHaveValue("patient:type-2-diabetes");
+  }
+  // A slide without a patient keeps the lung cancer patient of the extract.
+  await page.goto("/embed/patient-summary?stage=sources");
+  await expect(page.getByTestId("embed-patient-summary")).not.toContainText("SYN-D");
   await page.goto("/embed/unify?patient=type-2-diabetes&stage=map");
   await expect(page.getByTestId("unify-map")).toContainText("Type 2 diabetes, example");
 });

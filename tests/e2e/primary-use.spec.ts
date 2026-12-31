@@ -289,6 +289,8 @@ test("patient summary walkthrough: sources to patient view, with review and line
   await page.goto("/ehds/primary-use");
   await page.getByTestId("demo-patient-summary").click();
   await page.waitForURL(/\/ehds\/primary-use\/patient-summary/);
+  // Without uploaded patients this is where it opens; with them (detailed-patients.spec.ts) it is one click away.
+  await page.goto("/ehds/primary-use/patient-summary?indication=nsclc");
   const w = page.getByTestId("patient-summary");
   await expect(page.getByTestId("ps-glance")).toContainText("In: one hospital");
   // The EHDS is an EU regulation: the synthetic hospital is in an EU member state.

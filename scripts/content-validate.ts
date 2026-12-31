@@ -142,7 +142,7 @@ if (secondaryUse && ehds) {
 
 // The patient summary walkthrough: Annex I section wording verbatim, systems and synthetic catalogs.
 const patientSummary = attempt("content/ehds/patient-summary.yaml", () => loadPatientSummary(root));
-if (patientSummary && ehds) issues.push(...checkPatientSummary(patientSummary, ehds.regulation));
+if (patientSummary && ehds) issues.push(...checkPatientSummary(patientSummary, ehds.regulation, attempt("content/synthea/diseases.yaml", () => loadDetailedDiseases(root))?.diseases.map((d) => d.id)));
 if (patientSummary) {
   const known = new Set(loadSyntheticConfig(root).countries.map((x) => x.code));
   for (const cc of patientSummary.countries)
@@ -151,7 +151,6 @@ if (patientSummary) {
 
 // Home page: presenters may show it in meetings, so it gets the same check as prospect pages.
 const home = attempt("content/home.yaml", () => loadHome(root));
-attempt("content/synthea/diseases.yaml", () => loadDetailedDiseases(root));
 attempt("content/unify/raw-story.yaml", () => {
   const story = loadRawStory(root);
   if (!loadDetailedDiseases(root).diseases.some((d) => d.id === story.opens_on)) throw new Error(`opens_on names a disease that is not in diseases.yaml: ${story.opens_on}`);

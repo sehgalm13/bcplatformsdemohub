@@ -22,6 +22,8 @@ const src = computed(() => {
   q.set("ch", String(parseInt(props.height ?? "340", 10)));
   return `/embed/${props.chart}?${q}`;
 });
+// The same patient as on the slide: without one, the embed shows the lung cancer patient of the synthetic extract.
+const who = (q: URLSearchParams) => (q.get("patient") ? `patient=${q.get("patient")}` : `indication=${q.get("indication") || "nsclc"}`);
 const simulatorHref = computed(() => {
   const q = new URLSearchParams(criteria.value);
   q.delete("level");
@@ -30,8 +32,8 @@ const simulatorHref = computed(() => {
     const tab = ({ coverage: "coverage", roadmap: "roadmap", capabilities: "capabilities", map: "map", suppliers: "systems" } as Record<string, string>)[q.get("view") ?? "coverage"];
     return tab ? `/ehds/primary-use/sample?tab=${tab}` : "/ehds/primary-use";
   }
-  if (props.chart === "category") return `/ehds/primary-use/categories/${q.get("category") ?? "discharge-reports"}?indication=${q.get("indication") ?? ""}`;
-  if (props.chart === "patient-summary") return `/ehds/primary-use/patient-summary?indication=${q.get("indication") ?? ""}&stage=${q.get("stage") ?? "sources"}`;
+  if (props.chart === "category") return `/ehds/primary-use/categories/${q.get("category") ?? "discharge-reports"}?${who(q)}`;
+  if (props.chart === "patient-summary") return `/ehds/primary-use/patient-summary?${who(q)}&stage=${q.get("stage") ?? "sources"}`;
   if (props.chart === "secondary-use") {
     const v = q.get("view") ?? "payoff";
     if (v === "catalogue" || v === "label") return "/ehds/secondary-use/catalogue?dataset=cancer-registry";

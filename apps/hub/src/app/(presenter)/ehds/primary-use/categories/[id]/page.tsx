@@ -9,8 +9,8 @@ import { LevelCell } from "@/components/primary-use/CoverageMatrix";
 import { IndicationPicker } from "@/components/primary-use/IndicationPicker";
 import { RoadmapLanes } from "@/components/primary-use/RoadmapLanes";
 import { excerptMap, getEhds } from "@/lib/ehds";
-import { detailedChoices, detailedPatient } from "@/lib/detailed-patients";
-import { categoryFor } from "@/lib/patient-summary";
+import { detailedChoices } from "@/lib/detailed-patients";
+import { categoryFor, pagePatient } from "@/lib/patient-summary";
 import { getPrimaryUse, glossaryFor, sampleView } from "@/lib/primary-use";
 import { Gloss } from "@/components/primary-use/Gloss";
 import { SimulatorError } from "@/lib/simulator";
@@ -44,9 +44,11 @@ export default async function CategoryPage({ params, searchParams }: { params: P
   let example: Awaited<ReturnType<typeof categoryFor>> | null = null;
   const choices = x.example === "patient-summary" ? { areas: [] } : await detailedChoices();
   let missing = false;
+  // The patient chosen here goes along to every other category and to the summary.
+  const who = q.patient ? `?patient=${encodeURIComponent(q.patient)}` : q.indication ? `?indication=${encodeURIComponent(q.indication)}` : "";
   if (x.example !== "patient-summary") {
     try {
-      example = await categoryFor(x.example, c.examples, q.indication ?? null, await detailedPatient(q.patient));
+      example = await categoryFor(x.example, c.examples, q.indication ?? null, await pagePatient(q));
     } catch (e) {
       if (!(e instanceof SimulatorError)) throw e;
       missing = true;
@@ -58,7 +60,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
       <PuNav />
       <nav className="pu-cat-tabs" aria-label="Priority categories">
         {c.categories.map((k) => (
-          <Link key={k.id} href={`/ehds/primary-use/categories/${k.id}${example?.detailed ? `?patient=${example.detailed.key}` : ""}`} aria-current={k.id === x.id ? "page" : undefined}>
+          <Link key={k.id} href={`/ehds/primary-use/categories/${k.id}${who}`} aria-current={k.id === x.id ? "page" : undefined}>
             {k.short}
           </Link>
         ))}
@@ -105,7 +107,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
             checked and reviewed.
           </p>
           <p>
-            <Link className="btn" href="/ehds/primary-use/patient-summary">
+            <Link className="btn" href={`/ehds/primary-use/patient-summary${who}`}>
               Open the patient summary walkthrough
             </Link>
           </p>
@@ -222,8 +224,8 @@ export default async function CategoryPage({ params, searchParams }: { params: P
       </section>
 
       <nav className="pu-prevnext">
-        {prev ? <Link href={`/ehds/primary-use/categories/${prev.id}`}>← {prev.short}</Link> : <span />}
-        {next ? <Link href={`/ehds/primary-use/categories/${next.id}`}>{next.short} →</Link> : <Link href="/ehds/primary-use">Back to Primary use →</Link>}
+        {prev ? <Link href={`/ehds/primary-use/categories/${prev.id}${who}`}>← {prev.short}</Link> : <span />}
+        {next ? <Link href={`/ehds/primary-use/categories/${next.id}${who}`}>{next.short} →</Link> : <Link href="/ehds/primary-use">Back to Primary use →</Link>}
       </nav>
     </div>
   );

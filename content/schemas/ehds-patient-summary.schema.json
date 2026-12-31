@@ -26,6 +26,10 @@
         "pattern": "^[A-Z]{2}$"
       }
     },
+    "opens_on": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
     "stages": {
       "minItems": 7,
       "maxItems": 7,
@@ -77,6 +81,28 @@
               "say",
               "point"
             ],
+            "additionalProperties": false
+          },
+          "detailed": {
+            "type": "object",
+            "properties": {
+              "explain": {
+                "type": "string",
+                "minLength": 1
+              },
+              "say": {
+                "type": "string",
+                "minLength": 1
+              },
+              "point": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
             "additionalProperties": false
           }
         },
@@ -577,6 +603,7 @@
     "framing",
     "annex",
     "countries",
+    "opens_on",
     "stages",
     "sections",
     "systems",

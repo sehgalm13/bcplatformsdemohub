@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 const LINKS = [
   { href: "/ehds/primary-use", label: "Overview", match: (p: string) => p === "/ehds/primary-use" },
-  { href: "/ehds/primary-use/patient-summary", label: "Patient summary", match: (p: string) => p.startsWith("/ehds/primary-use/patient-summary") },
-  { href: "/ehds/primary-use/categories/e-prescriptions", label: "Other categories", match: (p: string) => p.startsWith("/ehds/primary-use/categories") },
+  { href: "/ehds/primary-use/patient-summary", label: "Patient summary", patient: true, match: (p: string) => p.startsWith("/ehds/primary-use/patient-summary") },
+  { href: "/ehds/primary-use/categories/e-prescriptions", label: "Other categories", patient: true, match: (p: string) => p.startsWith("/ehds/primary-use/categories") },
   { href: "/ehds/primary-use/roadmaps", label: "Integration roadmaps", match: (p: string) => p.startsWith("/ehds/primary-use/roadmaps") || p.startsWith("/ehds/primary-use/sample") },
 ];
 
@@ -16,6 +16,10 @@ const LINKS = [
  */
 export function PuNav() {
   const path = usePathname() ?? "";
+  // The patient chosen on one of the two patient pages goes along to the other.
+  const params = useSearchParams();
+  const key = ["patient", "indication"].find((k) => params.get(k));
+  const who = key ? `?${key}=${encodeURIComponent(params.get(key)!)}` : "";
   return (
     <div className="pu-top no-print" data-testid="pu-nav">
       <p className="eyebrow-hub pu-crumbs">
@@ -26,7 +30,7 @@ export function PuNav() {
       </p>
       <nav className="pu-menu" aria-label="Primary use">
         {LINKS.map((l) => (
-          <Link key={l.href} href={l.href} aria-current={l.match(path) ? "page" : undefined}>
+          <Link key={l.href} href={l.patient ? l.href + who : l.href} aria-current={l.match(path) ? "page" : undefined}>
             {l.label}
           </Link>
         ))}

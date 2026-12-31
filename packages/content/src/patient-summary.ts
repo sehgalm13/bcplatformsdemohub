@@ -24,6 +24,7 @@ export const PatientSummarySchema = z
     annex: id,
     refs: z.array(id).default([]),
     countries: z.array(z.string().regex(/^[A-Z]{2}$/)).min(1),
+    opens_on: id,
     stages: z
       .array(
         z
@@ -33,6 +34,7 @@ export const PatientSummarySchema = z
             question: z.string().min(1),
             explain: z.string().min(1),
             notes: z.object({ say: z.string().min(1), point: z.array(z.string().min(1)).min(1) }).strict(),
+            detailed: z.object({ explain: z.string().min(1).optional(), say: z.string().min(1).optional(), point: z.array(z.string().min(1)).min(1).optional() }).strict().optional(),
           })
           .strict(),
       )
@@ -78,7 +80,7 @@ export const loadPatientSummary = (root: string): PatientSummaryContent =>
   PatientSummarySchema.parse(parse(readFileSync(path.join(root, "content", "ehds", "patient-summary.yaml"), "utf8")));
 
 /** Section wording is verbatim from Annex I; sections name known systems; codes and concepts are unique. */
-export function checkPatientSummary(c: PatientSummaryContent, regulation: EhdsRegulation): Issue[] {
+export function checkPatientSummary(c: PatientSummaryContent, regulation: EhdsRegulation, diseases: string[] = []): Issue[] {
   const issues: Issue[] = [];
   const err = (message: string) => issues.push({ level: "error", rule: "patient-summary", message, file: "content/ehds/patient-summary.yaml" });
   const excerpt = new Map(regulation.excerpts.map((e) => [e.id, e]));
@@ -91,6 +93,7 @@ export function checkPatientSummary(c: PatientSummaryContent, regulation: EhdsRe
     for (const sys of s.from) if (!c.systems.some((x) => x.id === sys)) err(`Section ${s.n}: unknown system ${sys}`);
   }
   if (c.stages.map((s) => s.id).join() !== PS_STAGES.join()) err(`Stages must be ${PS_STAGES.join(", ")} in order`);
+  if (diseases.length && !diseases.includes(c.opens_on.replace(/-\d+$/, "")) && !diseases.includes(c.opens_on)) err(`opens_on: no disease ${c.opens_on} in content/synthea/diseases.yaml`);
   const s = c.supplements;
   const entries = [...s.allergies, ...s.alerts, ...s.vaccinations, ...s.devices, ...s.functional, ...s.smoking, s.pregnancy, ...s.plans, s.insurance];
   const dup = (list: (string | number)[]) => list.filter((x, i) => list.indexOf(x) !== i);
