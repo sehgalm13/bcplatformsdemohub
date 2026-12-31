@@ -58,6 +58,7 @@ export async function getJson<T>(source: Asked, url: string, accept = "applicati
   // Long questions go in the request's body.
   const { address, init } = ncbi || source === "epmc" ? ncbiRequest(url) : { address: url, init: {} };
   const ask = () => fetch(address, { ...init, headers: { "user-agent": UA, accept }, signal: AbortSignal.timeout(source === "epmc" ? TIMEOUT_EPMC_MS : TIMEOUT_MS) });
+  const slow = (e: unknown) => ncbi && e instanceof Error && e.name === "TimeoutError";
   const once = async (): Promise<T> => {
     let res = await ask();
     // One more try after a short pause when the source has a passing server error.
@@ -86,9 +87,10 @@ export async function getJson<T>(source: Asked, url: string, accept = "applicati
     return (await read(res)) as T;
   };
   try {
-    // A dropped connection (not a slow answer) is tried once more: one of a search's many requests must not cost the whole of it.
+    // A dropped connection is tried once more: one of a search's many requests must not cost the whole of it. So is a slow answer
+    // of PubMed or PubMed Central, which every search needs: the wait is often this server's own, busy with another search.
     const data = await once().catch(async (e: unknown) => {
-      if (!isDropped(e)) throw e;
+      if (!isDropped(e) && !slow(e)) throw e;
       await new Promise((r) => setTimeout(r, 1500));
       return once();
     });
@@ -102,7 +104,7 @@ export async function getJson<T>(source: Asked, url: string, accept = "applicati
     const cause = e instanceof Error && e.cause instanceof Error ? ((e.cause as { code?: string }).code ?? e.cause.message) : "";
     const message = e instanceof Error ? (e.name === "TimeoutError" ? "the source did not answer in time" : e.message + (cause ? ` (${cause})` : "")) : String(e);
     if (!/answered/.test(message)) console.warn(`[epi] ${source}: ${message}`);
-    failed.set(source, { at: Date.now(), message, wait: (ncbi && /request limit/.test(message)) || (isDropped(e) && (ncbi || source === "epmc")) ? RETRY_BUSY_MS : /answered 5\d\d/.test(message) ? RETRY_SERVER_ERROR_MS : RETRY_SMALL_MS });
+    failed.set(source, { at: Date.now(), message, wait: (ncbi && /request limit/.test(message)) || slow(e) || (isDropped(e) && (ncbi || source === "epmc")) ? RETRY_BUSY_MS : /answered 5\d\d/.test(message) ? RETRY_SERVER_ERROR_MS : RETRY_SMALL_MS });
     throw new Error(message);
   }
 }
