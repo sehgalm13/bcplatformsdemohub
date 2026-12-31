@@ -67,10 +67,9 @@ async function searchForStudy(page: Page, base: string) {
   await expect(page).toHaveURL(/\/sites\?study=/);
   await page.getByRole("button", { name: "Find sites" }).click();
   await expect(page.getByTestId("fk-own")).toContainText("The study's own search");
-  await expect(async () => {
-    await page.goto(`${base}?tab=public`);
-    await expect(page.getByTestId("fz-run-result")).toBeVisible({ timeout: 1_000 });
-  }).toPass({ timeout: 30_000 });
+  // The study's pages need no reload: a copy still being written shows as soon as it is there
+  await page.goto(`${base}?tab=public`);
+  await expect(page.getByTestId("fz-run-result")).toBeVisible({ timeout: 30_000 });
 }
 /** Ticks the first rows of the study's search and keeps them: data sources (Real-world data), then hospitals. */
 async function keepRows(page: Page, base: string, records: number, hospitals: number) {

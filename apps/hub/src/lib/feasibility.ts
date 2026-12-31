@@ -170,7 +170,7 @@ export async function loadStudy(id: string) {
     pendingProposals: pending.length,
     items: items.length,
     blockers,
-    publicRuns: s._count.runs,
+    publicRuns: s._count.runs || (s.search ? 1 : 0),
     candidates: s._count.candidates,
     publicAssessed: !!s.publicAssessment,
     reportsIssued: s._count.reports,

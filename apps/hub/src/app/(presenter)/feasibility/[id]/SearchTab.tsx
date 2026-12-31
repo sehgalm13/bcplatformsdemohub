@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AutoRefresh } from "@/components/feasibility/AutoRefresh";
 import { Info, InfoTip } from "@/components/sites/Info";
 import { StudyLinks } from "@/components/sites/StudyLinks";
 import { PartnerBadges } from "@/components/partners/PartnerBadges";
@@ -413,5 +414,27 @@ function InstitutionRows({ snap, marks, kept }: { snap: PublicSnapshot; marks: M
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** The study's search has answered and its dated copy is being written, or could not be. */
+export function Keeping({ state, studyId, search }: { state: "keeping" | "failed"; studyId: string; search: string }) {
+  const open = (
+    <Link href={`/sites?study=${studyId}&${search}`} data-testid="fz-keeping-open">
+      Open the search
+    </Link>
+  );
+  if (state === "failed")
+    return (
+      <p className="issue-warning" data-testid="fz-keeping" data-state={state}>
+        The results of the search could not be kept with the study. It is tried again in a few minutes. {open}
+      </p>
+    );
+  return (
+    <p className="card fs-keeping" role="status" data-testid="fz-keeping" data-state={state}>
+      <AutoRefresh seconds={3} />
+      <span className="dx-dot" aria-hidden="true" />
+      The results of the search are being kept with the study. This page updates by itself. {open}
+    </p>
   );
 }

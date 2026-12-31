@@ -6,6 +6,8 @@ import { nextStep, readyIssues, stepOf, studySteps, type StudyStep, type StudyTy
 import { runPublicSearch } from "./feasibility-public";
 import type { PublicSnapshot } from "./feasibility-public-model";
 import { narrowedBy, queryIn, sameSearch } from "./study-search-model";
+import { sharedWork } from "./progress";
+import { shared } from "./shared";
 import { siteTopicList } from "./site-intel";
 
 /**
@@ -73,7 +75,7 @@ export async function enterStudy(id: string | string[] | undefined): Promise<Stu
     studyTypes: s.studyTypes.length,
     items: items.length,
     blockers: issues.filter((i) => i.level === "blocker").length,
-    runs: s._count.runs,
+    runs: s._count.runs || (s.search ? 1 : 0),
     candidates: s.candidates.length,
     withPartners: s.withPartners,
     partners: s.partners,
@@ -99,33 +101,71 @@ export async function enterStudy(id: string | string[] | undefined): Promise<Stu
 
 /** One run a day of one search: a later one of the same day takes its place, so looking at the results again does not pile up runs. */
 const DAY = 24 * 60 * 60 * 1000;
-const running = new Set<string>();
+/** Searches being kept, and those that could not be (tried again after a while). */
+const keeping = shared("feasibility.keeping", () => new Map<string, { now: () => void; failedAt?: number }>());
+const TRY_AGAIN_MS = 5 * 60_000;
+const WAIT_MS = 5 * 60_000;
 
 /**
- * Keeps the study's search as a dated run, once it has answered: what the assessment and the report rest on. `readAt`: when the
- * registries were read; the same reading is not kept twice. The registries' answer is the one the page just showed (shared
- * result), so page, assessment and report agree.
+ * Keeps the study's search in the background, whatever becomes of the page that asked for it. `after`: work of the same search to
+ * let finish first, for the server's memory (reading the papers takes minutes on the live server; until 31 December 2026 the
+ * study said "nothing searched yet" all that time). A page of the study that needs the run asks without it and gets it at once.
  */
-export async function keepRun(studyId: string, search: string, readAt: string, by: string): Promise<void> {
-  const q = queryIn(search);
-  const lock = `${studyId}|${search}|${readAt}`;
-  if (!q || running.has(lock)) return;
-  running.add(lock);
-  try {
-    const s = await db.feasibilityStudy.findUnique({ where: { id: studyId }, select: { sample: true, search: true } });
-    if (!s || s.sample || !sameSearch(s.search, search)) return;
-    const last = await db.feasibilityPublicRun.findFirst({ where: { studyId }, orderBy: { ranAt: "desc" }, select: { id: true, ranAt: true, params: true } });
-    const was = last?.params as unknown as PublicSnapshot["params"] | undefined;
-    if (was?.search && sameSearch(was.search, search) && was.readAt === readAt) return;
-    const topics = new Map(siteTopicList().map((t) => [t.id, t.label]));
-    const snapshot = await runPublicSearch(q, { search, narrowed: narrowedBy(q, (id) => topics.get(id)) });
-    const data = { params: snapshot.params as object, snapshot: snapshot as unknown as object, ranBy: by, ranAt: new Date(snapshot.ranAt) };
-    const again = last && was?.search && sameSearch(was.search, search) && Date.now() - last.ranAt.getTime() < DAY;
-    if (again) await db.feasibilityPublicRun.update({ where: { id: last.id }, data });
-    else await db.feasibilityPublicRun.create({ data: { studyId, ...data } });
-    const named = snapshot.rwd.records.filter((r) => r.strong).length;
-    if (!again) await logStudy(studyId, by, "public search run", `${named} records naming the condition, ${snapshot.registries.all?.length ?? 0} trial institutions`);
-  } finally {
-    running.delete(lock);
+export function keepSearch(studyId: string, search: string, by: string, how: { readAt?: string; after?: Promise<unknown> } = {}): "keeping" | "failed" {
+  how.after?.catch(() => {}); // told where it is shown
+  const key = `${studyId}|${search}`;
+  const there = keeping.get(key);
+  if (there?.failedAt && Date.now() - there.failedAt < TRY_AGAIN_MS) return "failed";
+  if (there && !there.failedAt) {
+    if (!how.after) there.now();
+    return "keeping";
   }
+  let now = () => {};
+  const asked = new Promise<void>((done) => (now = done));
+  keeping.set(key, { now });
+  const work = async () => {
+    if (how.after) {
+      const timer = setTimeout(now, WAIT_MS);
+      await Promise.race([how.after.catch(() => {}), asked]);
+      clearTimeout(timer);
+    }
+    await keepRun(studyId, search, how.readAt, by);
+  };
+  sharedWork(work).value.then(
+    () => keeping.delete(key),
+    (e: unknown) => {
+      keeping.set(key, { now: () => {}, failedAt: Date.now() });
+      console.error("[feasibility] the search could not be kept", e);
+    },
+  );
+  return "keeping";
+}
+
+/** The study's own search is not among its runs yet: it is kept now, and the page says so. Null when the latest run is that search. */
+export function runMissing(study: { id: string; sample: boolean; search: string }, latest: PublicSnapshot["params"] | undefined, by: string): "keeping" | "failed" | null {
+  if (study.sample || !study.search || (latest?.search && sameSearch(latest.search, study.search))) return null;
+  return keepSearch(study.id, study.search, by);
+}
+
+/**
+ * Writes the study's search as a dated run: what the assessment and the report rest on. `readAt`: when the registries were read;
+ * the same reading is not kept twice. The registries' answer is the one the page just showed (shared result), so page,
+ * assessment and report agree.
+ */
+async function keepRun(studyId: string, search: string, readAt: string | undefined, by: string): Promise<void> {
+  const q = queryIn(search);
+  if (!q) return;
+  const s = await db.feasibilityStudy.findUnique({ where: { id: studyId }, select: { sample: true, search: true } });
+  if (!s || s.sample || !sameSearch(s.search, search)) return;
+  const last = await db.feasibilityPublicRun.findFirst({ where: { studyId }, orderBy: { ranAt: "desc" }, select: { id: true, ranAt: true, params: true } });
+  const was = last?.params as unknown as PublicSnapshot["params"] | undefined;
+  if (was?.search && sameSearch(was.search, search) && readAt && was.readAt === readAt) return;
+  const topics = new Map(siteTopicList().map((t) => [t.id, t.label]));
+  const snapshot = await runPublicSearch(q, { search, narrowed: narrowedBy(q, (id) => topics.get(id)) });
+  const data = { params: snapshot.params as object, snapshot: snapshot as unknown as object, ranBy: by, ranAt: new Date(snapshot.ranAt) };
+  const again = last && was?.search && sameSearch(was.search, search) && Date.now() - last.ranAt.getTime() < DAY;
+  if (again) await db.feasibilityPublicRun.update({ where: { id: last.id }, data });
+  else await db.feasibilityPublicRun.create({ data: { studyId, ...data } });
+  const named = snapshot.rwd.records.filter((r) => r.strong).length;
+  if (!again) await logStudy(studyId, by, "public search run", `${named} records naming the condition, ${snapshot.registries.all?.length ?? 0} trial institutions`);
 }
