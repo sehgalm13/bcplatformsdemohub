@@ -4683,3 +4683,4 @@ a.fs-tile:hover { background: var(--bc-color-brand-50); }
 .fs-app .fz-form label:has(> [type="checkbox"]):not(.fz-type, .chip) { display: flex; align-items: baseline; gap: 8px; font-weight: 400; }
 .fs-app .fz-form label > [type="checkbox"] { flex: none; }
 .fs-app :is(section, li, p, tr)[id] { scroll-margin-top: 72px; }
+.fs-keeping { display: flex; align-items: center; gap: 10px; }

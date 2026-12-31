@@ -1,5 +1,4 @@
-import { after } from "next/server";
-import { enterStudy, keepRun, siteHref, studyHere } from "@/lib/study-place";
+import { enterStudy, keepSearch, siteHref, studyHere } from "@/lib/study-place";
 import { firstSearch, institutionKey, queryIn, sameSearch, searchOf } from "@/lib/study-search-model";
 import { siteKey } from "@/lib/feasibility-public";
 import { KeepForm, KeptMark } from "@/components/sites/KeepForm";
@@ -189,7 +188,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
       await db.feasibilityStudy.update({ where: { id: study.id }, data: { search: mine, condition: q.condition, countries: q.countries } });
       study.search = mine;
     }
-    if (sameSearch(study.search, mine)) after(() => keepRun(study.id, mine, readAt, username).catch((e: unknown) => console.error("[feasibility] the search could not be kept", e)));
+    if (sameSearch(study.search, mine)) keepSearch(study.id, study.search, username, { readAt, after: runPublications(q, chosenNames(sp.names)) });
   }
   const shortlists = q ? await db.siteShortlist.findMany({ orderBy: { updatedAt: "desc" }, select: { id: true, name: true }, take: 50 }) : [];
   const onShortlists = new Map<string, { id: string; name: string }[]>();

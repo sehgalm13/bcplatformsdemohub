@@ -14,7 +14,8 @@ import { coverageMatrix, type CandidateData, type PublicSnapshot } from "@/lib/f
 import { AssessmentTab, type PublicAssessment } from "./AssessmentTab";
 import { CandidatesTab } from "./CandidatesTab";
 import { CriteriaTab } from "./CriteriaTab";
-import { SearchTab, type RunHead } from "./SearchTab";
+import { runMissing } from "@/lib/study-place";
+import { Keeping, SearchTab, type RunHead } from "./SearchTab";
 import { ReportTab } from "./ReportTab";
 import { CountsTab } from "./CountsTab";
 import { PartnerAssessmentTab } from "./PartnerAssessmentTab";
@@ -73,7 +74,8 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
     studyTypes: s.studyTypes.length,
     items: l.items.length,
     blockers,
-    runs: s._count.runs,
+    // A search that is just being kept counts as done
+    runs: s._count.runs || (s.search ? 1 : 0),
     candidates: s._count.candidates,
     withPartners: s.withPartners,
     partners: s.partners,
@@ -94,15 +96,17 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
       : [null, []];
   // The runs by their heads; only the one shown, and the one before it, are read whole (a large search is over a megabyte).
   const runs: RunHead[] =
-    tab === "public" || tab === "assessment"
+    tab === "public" || tab === "assessment" || tab === "report"
       ? (await db.feasibilityPublicRun.findMany({ where: { studyId: id }, orderBy: { ranAt: "desc" }, take: 20, select: { id: true, ranAt: true, ranBy: true, params: true } })).map((r) => ({ ...r, params: r.params as unknown as PublicSnapshot["params"] }))
       : [];
   const whole = async (r: RunHead | undefined) => {
     const row = r && (await db.feasibilityPublicRun.findUnique({ where: { id: r.id }, select: { snapshot: true } }));
     return r && row ? { ...r, snapshot: row.snapshot as unknown as PublicSnapshot } : null;
   };
+  // The study's own search must be among its runs: where it is not (just searched, or the server restarted), it is kept now.
+  const missing = (tab === "public" || tab === "assessment" || tab === "report") && !q.run ? runMissing({ id, sample: s.sample, search: s.search }, runs[0]?.params, me) : null;
   const shown = runs.find((r) => r.id === q.run) ?? runs[0];
-  const currentRun = await whole(shown);
+  const currentRun = tab === "report" ? null : await whole(shown);
   const earlier = tab === "public" && shown ? runs[runs.indexOf(shown) + 1] : undefined;
   const beforeRun = await whole(earlier && likeRun(earlier.params, shown!.params) ? earlier : undefined);
   const candidates =
@@ -171,7 +175,8 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
         </>
       )}
       {tab === "criteria" && <CriteriaTab l={l} biomarkerWords={terms.biomarker_words} readonly={readonly} prefill={q.new?.slice(0, 500)} edit={q.edit} aiOn={aiConfigured()} view={q.view} point={q.point} />}
-      {tab === "public" && (
+      {missing && <Keeping state={missing} studyId={s.id} search={s.search} />}
+      {tab === "public" && !(missing && !currentRun) && (
         <SearchTab study={{ id: s.id, sample: s.sample, search: s.search, condition: s.condition, countries: s.countries }} runs={runs} current={currentRun} before={beforeRun} kept={new Set(candidates.map((c) => c.key))} partners={partnerLists!} />
       )}
       {tab === "candidates" && <CandidatesTab studyId={s.id} items={l.items} countries={s.countries} biomarkerWords={terms.biomarker_words} candidates={candidates} readonly={readonly} partnerIndex={partnerLists?.index ?? null} />}
@@ -199,7 +204,7 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
       {tab === "report" && reportData && (
         <ReportTab studyId={s.id} accountId={s.account.id} blockers={reportData.blockers} reports={reportData.reports} publishedId={reportData.published?.feasibilityReportId ?? null} unchangedSince={reportData.unchanged} readonly={readonly} />
       )}
-      {tab === "assessment" && (
+      {tab === "assessment" && !(missing && !currentRun) && (
         <AssessmentTab studyId={s.id} snap={currentRun?.snapshot ?? null} notCheckable={notCheckable} candidates={candidates} saved={(s.publicAssessment ?? null) as unknown as PublicAssessment | null} readonly={readonly} />
       )}
     </FzShell>
