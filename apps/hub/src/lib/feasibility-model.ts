@@ -407,7 +407,7 @@ export function nextStep(p: StudyProgress): NextStep {
   if (!p.hasSearch) return { status: st("Criteria ready"), text: wait + lower("Choose the saved search the hospitals come from."), tab: "ranking", button: "Choose the search" };
   if (!p.asked.length) {
     if (p.issued) return pub ?? { status: "Report issued (public data)", text: "Choose hospitals to ask when the customer needs numbers of eligible patients.", tab: "ranking", button: "Open the ranking" };
-    if (p.assessed) return report("Assessed (public data)");
+    if (p.assessed) return report("Verdict given (public data)");
     return { status: st("Criteria ready"), text: wait + lower("The hospitals are ranked by your protocol: choose the ones to ask."), tab: "ranking", button: "Open the ranking" };
   }
   const n = p.asked.length;
@@ -419,9 +419,9 @@ export function nextStep(p: StudyProgress): NextStep {
   const answered = p.asked.filter(hasAnswered).length;
   if (!answered && open) return { status: "Waiting for answers", text: `${plural(n, "hospital")} asked, none answered yet. Write each reply in as it arrives.`, tab: "answers", button: "Open Answers" };
   if (p.issued) return pub ?? { status: "Report issued", text: open ? `${answered} of ${n} answered. Write in what still arrives, then issue a new version.` : "Done. Issue a new version when the criteria or the answers change.", tab: open ? "answers" : "report", button: open ? "Open Answers" : "Open the report" };
-  if (p.assessed) return report("Assessed");
-  if (open) return { status: "Answers coming in", text: `${answered} of ${n} answered. Write in the others as they arrive, or assess what there is.`, tab: "answers", button: "Open Answers" };
-  return { status: "Answers in", text: "Everybody answered: give your verdict.", tab: "assessment", button: "Open the assessment" };
+  if (p.assessed) return report("Verdict given");
+  if (open) return { status: "Answers coming in", text: `${answered} of ${n} answered. Write in the others as they arrive, or give your verdict on what there is.`, tab: "answers", button: "Open Answers" };
+  return { status: "Answers in", text: "Everybody answered: give your verdict.", tab: "assessment", button: "Give your verdict" };
 }
 
 // ---------- partner counts ----------

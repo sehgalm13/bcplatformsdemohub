@@ -414,7 +414,8 @@ export interface AnswerFigures {
   answered: number;
   declined: number;
   overdue: number;
-  interested: number;
+  /** Null when nobody said whether they would take part. */
+  interested: number | null;
   /** The hospitals' own estimates of eligible patients a year, together; null when none gave one. */
   eligible: (Amount & { hospitals: number }) | null;
 }
@@ -426,7 +427,7 @@ export function answerFigures(rows: AskedHospital[], due: (h: AskedHospital) => 
     answered: answered.length,
     declined: rows.filter((r) => r.status === "declined").length,
     overdue: rows.filter((r) => r.status === "sent" && due(r) && due(r) < today).length,
-    interested: answered.filter((r) => r.answers.interest?.value === "yes").length,
+    interested: answered.some((r) => r.answers.interest?.value) ? answered.filter((r) => r.answers.interest?.value === "yes").length : null,
     eligible: amounts.length ? { ...addAmounts(amounts), hospitals: amounts.length } : null,
   };
 }

@@ -2834,6 +2834,7 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .fzr-tone-no .fzr-verdict { color: var(--bc-color-danger); }
 .fzr-rationale { margin: 0; white-space: pre-wrap; max-width: 140ch; }
 .fzr-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 0; }
+.fzr-facts + .table-scroll { margin-top: 14px; }
 .fzr-facts > div { background: var(--bc-color-surface); border-radius: var(--bc-radius-md); padding: 12px 14px; }
 .fzr-facts dt { font-size: 0.78em; font-weight: 700; color: var(--bc-color-muted); }
 .fzr-facts dd { margin: 4px 0 0; font-weight: 600; }

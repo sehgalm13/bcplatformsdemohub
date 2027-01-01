@@ -44,7 +44,7 @@ export function AnswersTab({ v, counts, of: given, readonly }: { v: HospitalsVie
               `${f.answered} answered`,
               f.declined ? `${f.declined} declined` : "",
               f.overdue ? `${f.overdue} overdue` : "",
-              f.answered ? `${f.interested} interested` : "",
+              f.interested !== null ? `${f.interested} interested` : "",
               f.eligible ? `${amountWords(f.eligible)} eligible patients a year (estimates of ${s(f.eligible.hospitals, "hospital")})` : "",
             ]
               .filter(Boolean)

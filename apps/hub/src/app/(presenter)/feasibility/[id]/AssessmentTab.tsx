@@ -69,7 +69,7 @@ export function AssessmentTab({
           </h2>
           <ul className="as-points">
             <li>
-              <strong>{hospitals.interested}</strong> would take part{hospitals.declined ? `; ${hospitals.declined} declined` : ""}.
+              {hospitals.interested === null ? "Nobody said whether they would take part" : <><strong>{hospitals.interested}</strong> would take part</>}{hospitals.declined ? `; ${hospitals.declined} declined` : ""}.
             </li>
             {hospitals.eligible && (
               <li>

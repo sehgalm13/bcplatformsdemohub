@@ -405,9 +405,9 @@ export function FeasibilityReportView({ r }: { r: PublicFeasibility }) {
 /** Everybody asked, with what they answered: their own estimates, as given. */
 function Asked({ h }: { h: HospitalPart }) {
   const tiles: [string, string][] = [
-    [`${h.answered} of ${h.asked}`, "answered"],
-    [String(h.interested), "would take part"],
-    ...(h.eligible ? ([[h.eligible, `eligible patients a year, as ${h.eligibleFrom} ${h.eligibleFrom === 1 ? "hospital estimates" : "hospitals estimate"}`]] as [string, string][]) : []),
+    [`${h.answered} of ${h.asked}`, "Answered"],
+    ...(h.interested === null ? [] : ([[String(h.interested), "Would take part"]] as [string, string][])),
+    ...(h.eligible ? ([[h.eligible, `Eligible patients a year, as ${h.eligibleFrom} ${h.eligibleFrom === 1 ? "hospital estimates" : "hospitals estimate"}`]] as [string, string][]) : []),
   ];
   const counted = h.rows.some((r) => r.counted);
   return (

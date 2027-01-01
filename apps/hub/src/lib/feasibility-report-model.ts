@@ -28,7 +28,8 @@ export interface HospitalPart {
   asked: number;
   answered: number;
   declined: number;
-  interested: number;
+  /** Null when nobody said. */
+  interested: number | null;
   /** "37 to 42", or "" when nobody gave a number; and how many gave one. */
   eligible: string;
   eligibleFrom: number;

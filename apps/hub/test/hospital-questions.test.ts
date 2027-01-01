@@ -133,6 +133,7 @@ test("figures and the file: estimates together, nobody without one counted, rewo
   const f = answerFigures(rows, () => "2027-01-10", "2027-01-11");
   assert.deepEqual([f.asked, f.answered, f.declined, f.overdue, f.interested], [4, 2, 1, 1, 1]);
   assert.deepEqual(f.eligible, { low: 37, high: 42, hospitals: 2 });
+  assert.equal(answerFigures([row({ status: "answered", answers: {} })], () => "", "").interested, null, "nobody said: not none");
   const ranked = [3, 1, 2].map((at) => row({ id: `r${at}`, rank: { place: at === 1 ? 1 : 2, tied: 1, of: 3, on: "", at } })).sort(byRank);
   assert.deepEqual(ranked.map((r) => r.id), ["r1", "r2", "r3"]);
   const csv = hospitalsCsv("Study", set, rows, "2027-01-11");
