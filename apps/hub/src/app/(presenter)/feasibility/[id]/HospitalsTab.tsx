@@ -188,8 +188,9 @@ function Hospitals({ v, readonly }: { v: HospitalsView; readonly: boolean }) {
   const due = (h: AskedHospital) => set?.versions.find((x) => x.n === h.version)?.due ?? "";
   const f = answerFigures(rows, due, today);
   const unsent = rows.filter((r) => r.status === "not_sent").length;
-  // Columns only once there is something to compare.
-  const cols = rows.some((r) => Object.keys(r.answers).length) ? (last ?? set!.draft).questions : [];
+  // Columns only once there is something to compare; who wants to take part first, as the last ones can need scrolling.
+  const all = rows.some((r) => Object.keys(r.answers).length) ? (last ?? set!.draft).questions : [];
+  const cols = [...all.filter((q) => q.id === "interest"), ...all.filter((q) => q.id !== "interest")];
   return (
     <section className="card" data-testid="hq-hospitals">
       <div className="hq-head">
@@ -321,7 +322,7 @@ function Hospitals({ v, readonly }: { v: HospitalsView; readonly: boolean }) {
                           <span className="hq-status" data-status={late ? "late" : h.status} data-testid="hq-status">
                             {late ? "Overdue" : HOSPITAL_STATUS[h.status]}
                           </span>
-                          {h.sentOn && h.status !== "not_sent" && <span className="si-place">sent {h.sentOn}</span>}
+                          {h.sentOn && h.status !== "not_sent" && <span className="si-place hq-sent">{h.status === "sent" ? h.sentOn : `sent ${h.sentOn}`}</span>}
                         </td>
                         {cols.map((q) => {
                           const a = h.answers[q.id];

@@ -1228,6 +1228,7 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("hq-row")).toHaveCount(3);
     await expect(page.getByTestId("hq-figures")).toContainText("37 to 42 eligible patients a year (estimates of 2 hospitals)");
     await expect(page.getByTestId("hq-first-10")).toHaveCount(0);
+    await expect(page.getByTestId("hq-hospitals").locator("thead th").nth(4)).toHaveText("Interested");
     await page.goto(`${base}?tab=partner-assessment`);
     await expect(page.getByTestId("fz-precision")).toContainText("Comparative");
     await expect(page.getByTestId("fz-save-partner-assessment")).toHaveCount(0);

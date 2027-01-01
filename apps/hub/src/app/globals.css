@@ -4749,7 +4749,8 @@ a.fs-tile:hover { background: var(--bc-color-brand-50); }
 .hq-status[data-status="sent"] { background: var(--bc-color-brand-50); color: var(--bc-color-brand-700); }
 .hq-status[data-status="answered"] { background: var(--bc-color-brand); color: var(--bc-color-paper); }
 .hq-status[data-status="late"] { background: color-mix(in srgb, var(--bc-color-roadmap) 14%, var(--bc-color-paper)); color: var(--bc-color-roadmap); }
-.hq-cell { min-width: 104px; max-width: 190px; }
+.hq-sent { white-space: nowrap; }
+.hq-cell { min-width: 100px; max-width: 190px; }
 .hq-cell .fc-rating { margin: 0; }
 .hq-words { font-variant-numeric: tabular-nums; }
 .hq-words, .hq-more { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
