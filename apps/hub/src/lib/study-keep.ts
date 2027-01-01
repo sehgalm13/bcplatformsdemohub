@@ -64,10 +64,10 @@ export async function rankingOf(study: { id: string; sample: boolean; search: st
   if (!on) return { is: "no-criteria" };
   const changed = !!kept && kept.by !== on.print;
   const ready = () => ({ is: "ready" as const, runId: run!.id, ranking: kept!, changed });
-  if (kept && !again && (!changed || (await db.feasibilityHospital.count({ where: { studyId: study.id, status: { not: "not_sent" } } })))) return ready();
   const key = `${study.id}|${study.search}|${on.print}`;
   const there = ranking.get(key);
   if (there && !there.failedAt) return { is: "working" };
+  if (kept && !again && (!changed || (await db.feasibilityHospital.count({ where: { studyId: study.id, status: { not: "not_sent" } } })))) return ready();
   if (there?.failedAt && !again && Date.now() - there.failedAt < TRY_AGAIN_MS) return kept ? ready() : { is: "failed" };
   ranking.set(key, {});
   sharedWork(() => tracked({ study: study.id }, () => rank(study.id, study.search, on, by))).value.then(

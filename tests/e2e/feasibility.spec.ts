@@ -780,7 +780,7 @@ test.describe("feasibility workflow", () => {
     // Report lists what is missing
     await page.goto(`${base}?tab=report`);
     await expect(page.getByTestId("fz-issue-blockers")).toContainText("AI-suggested codes not yet manually confirmed");
-    await expect(page.getByTestId("fz-issue-blockers")).toContainText("Choose at least one hospital, or keep one data source.");
+    await expect(page.getByTestId("fz-issue-blockers")).toContainText(/Choose at least one hospital, or keep one data source\.|The hospitals are not ranked yet\./);
     await expect(page.getByTestId("fz-issue-button")).toBeDisabled();
     await checkAllAiCodes(page, base);
     await choose(page, base, 1);
@@ -842,6 +842,9 @@ test.describe("feasibility workflow", () => {
     await prospect.close();
   });
 
+  // Both upload the list of direct data partners: one after the other
+  test.describe("partner files", () => {
+  test.describe.configure({ mode: "default" });
   test("queries: a data partner and a hospital asked alike, counts read from the Excel file, stale marks, pooling and the report", async ({ page }) => {
     test.setTimeout(180_000);
     await signIn(page, "admin");
@@ -1010,6 +1013,7 @@ test.describe("feasibility workflow", () => {
     // A file without a name column is refused in words
     await uploadPartnerFile(page, "network", "bad.csv", "Country,Type\nFinland,x\n");
     await expect(page.getByTestId("au-result-partners-network")).toContainText("No column for the partner's name was found.");
+  });
   });
 
   test("partner marks: public search rows on our lists or networks are marked, internally", async ({ page }) => {
