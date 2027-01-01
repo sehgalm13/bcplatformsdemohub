@@ -3141,7 +3141,6 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 /* The modes: a slim bar under the menu, and Shortlists at its end */
 .sx-modes { display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; padding: 0 var(--hub-gutter); background: var(--bc-color-paper); border-bottom: 1px solid var(--sx-line); }
 .sx-modes nav { display: flex; flex-wrap: wrap; gap: 0 28px; }
-.sx-modes nav[data-testid="si-saved"] { margin-left: auto; }
 .sx-modes > .si-i { margin-left: -14px; }
 .sx-modes a { position: relative; display: inline-flex; align-items: center; min-height: 44px; font-size: var(--t-s); font-weight: 500; line-height: 1.2; color: var(--bc-color-muted); text-decoration: none; }
 .sx-modes a::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; border-radius: 2px 2px 0 0; background: transparent; }
@@ -3264,8 +3263,6 @@ dl.sx-facts { display: grid; grid-template-columns: 1fr auto; gap: 5px 16px; mar
 .si-atlas[data-layout="start"] .sx-doc { min-height: calc(100vh - 103px); }
 .sx-start { max-width: 860px; margin: 40px auto 0; padding: 34px 40px 28px; border-radius: 18px; box-shadow: 0 14px 44px color-mix(in srgb, var(--bc-color-brand-900) 18%, transparent); }
 .sx-start h1 { margin: 0 0 22px; font-size: var(--t-xxl); line-height: 1.15; letter-spacing: -0.03em; }
-.sx-start-foot { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--sx-line); color: var(--bc-color-muted); }
-.sx-start-foot p { margin: 0 0 8px; }
 .sx-form { gap: 20px; }
 /* A field's hint stands on its label's line; the fields of a row stand on one line. */
 .si-atlas .si-form .si-row { align-items: end; }
@@ -3675,15 +3672,9 @@ button.auth-submit:disabled { opacity: 0.85; cursor: progress; }
 .rw .si-kpis div:not(:last-child)::after { content: ", "; }
 .rw .si-kpis div:last-child::after { content: "."; }
 /* Before a search: the form on a card over the map */
-.rw-start .si-searchbox { margin: 0; padding: 0; border: 0; box-shadow: none; background: none; }
-.si-atlas .rw-start .si-form:not(.sx-form) .si-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 14px; }
-.si-atlas .rw-start .si-form:not(.sx-form) .si-row > label:has(> input[name="condition"]) { grid-column: 1 / -1; }
-.si-atlas .rw-start .si-form:not(.sx-form) .si-row > label > input[name="condition"] { min-height: 56px; border: 2px solid var(--bc-color-brand); border-radius: 9px; font-size: var(--t-l); font-weight: 500; }
-.si-atlas .rw-start .si-form button[type="submit"][data-testid="si-submit"] { min-height: 52px; padding: 0 28px; font-size: var(--t-m); }
-.rw-start .rw-two, .rw .rw-two { grid-template-columns: 1fr 1fr; }
+.rw .rw-two { grid-template-columns: 1fr 1fr; }
 .rw-group { display: grid; grid-template-columns: 170px minmax(0, 1fr); align-items: baseline; gap: 2px 14px; padding: 5px 0; font-size: var(--t-s); }
 .rw-group > div { display: flex; flex-wrap: wrap; gap: 4px 18px; grid-column: 2; }
-.rw-start .sx-start-foot > p { margin-bottom: 6px; color: var(--bc-color-ink); }
 .rw-group a[aria-current="page"] { color: var(--bc-color-ink); font-weight: 600; text-decoration: none; }
 /* The filter's sources, one field among the others */
 .sx-filters .sx-menu { position: relative; min-width: 150px; margin: 0; padding: 0; border: 0; }
@@ -3702,7 +3693,7 @@ dl.sx-facts dd .rw-weaker { margin-left: 4px; }
   .rw { grid-template-columns: minmax(0, 1fr); }
   .rw > .rw-tabs { grid-column: 1; justify-self: start; margin: 8px 0 0; max-width: 100%; }
 }
-@media (max-width: 760px) { .si-atlas .rw-start .si-form:not(.sx-form) .si-row, .rw-start .rw-two, .rw .rw-two { grid-template-columns: minmax(0, 1fr); } .rw-group { grid-template-columns: minmax(0, 1fr); } .rw-group > div { grid-column: 1; } }
+@media (max-width: 760px) { .rw .rw-two { grid-template-columns: minmax(0, 1fr); } .rw-group { grid-template-columns: minmax(0, 1fr); } .rw-group > div { grid-column: 1; } }
 
 /* ---------- The disease overview over a search (Studies and sites, Real-world data sources) ---------- */
 .dx { padding: 16px 22px 18px; margin: 0 0 16px; }
@@ -4629,7 +4620,6 @@ i.us-w { width: 14px; height: 12px; padding: 0; }
   .fs-over, .fs-verdict, .fs-two { grid-template-columns: minmax(0, 1fr); }
   .fs-start-form { grid-template-columns: 1fr 1fr; }
 }
-.fs-top-wait { height: 119px; }
 
 /* Forms and cards of the study's pages: a label and its "i" on one line, the field under it; cards use the page's width */
 .fs-app .fz-form label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, textarea)):not(.fz-type, .chip, .fz-check, .fz-asked *, .fz-count-grid *, .fc-grid *, .fz-codes-editor *) { display: block; }

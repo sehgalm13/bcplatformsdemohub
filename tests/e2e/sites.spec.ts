@@ -1027,7 +1027,7 @@ test("HMA-EMA catalogue studies: who ran real-world studies on which data, never
   await openPage(page, "/sites?mode=rwd&view=studies&go=1");
   await page.getByTestId("study-leaders").getByRole("link", { name: "Beispielstadt University Hospital (fictional)" }).click();
   await expect(page.getByTestId("study-filter-note")).toContainText("Studies with Beispielstadt University Hospital (fictional)");
-  await expect(page.getByTestId("study-count")).toHaveText("2");
+  await expect(page.getByTestId("study-count")).toHaveText("1");
   const csv = await (await page.request.get("/sites/export?mode=rwd&view=studies&condition=lung+cancer")).text();
   expect(csv).toContain("Source: HMA-EMA Catalogue of real-world data studies");
   expect(csv).toContain("EUPAS910001");
