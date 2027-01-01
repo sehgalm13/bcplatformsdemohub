@@ -10,7 +10,8 @@ import { emlDraft, LOGO_CID, LOGO_FILE } from "@/lib/leave-behind-email";
 import { searchEmail, type SearchEmail } from "@/lib/saved-search-email";
 import { MAP_CID, MAP_FILE, TITLE_CID, TITLE_FILE } from "@/lib/saved-search-email-html";
 import { cleanQuery, kindOf, versionStatus } from "@/lib/saved-search-model";
-import { addMember, backgroundDue, buildVersion, diseaseOf, keptOverview, paramsOf, searchFor, startVersion, titleOf, touch, versionContent } from "@/lib/saved-search";
+import { addMember, backgroundDue, buildVersion, diseaseOf, keptOverview, newSearch, paramsOf, searchFor, titleOf, touch, versionContent } from "@/lib/saved-search";
+import { moveStudy } from "@/lib/study-basis";
 import { presenterOrNull, requireAdmin, requirePresenter } from "@/lib/session";
 import { linkTtlDays, newLinkToken } from "@/lib/tokens";
 
@@ -21,29 +22,47 @@ export interface SaveState {
   error?: string;
 }
 
-/** Saves the open search: a new one for a customer, or (with `searchId`) a further version of a saved one. */
+/**
+ * Saves the open search for a customer. One that was run again from a saved search (`parentId`) becomes its child; when that was
+ * done for a feasibility study (`study`), the study then rests on the new one.
+ */
 export async function saveSearch(_: SaveState, formData: FormData): Promise<SaveState> {
   const me = await requirePresenter();
   const query = cleanQuery(text(formData, "query", 6000));
   const p = paramsOf(query);
   if (kindOf(p) === "sites" && !p.condition?.[0]) return { error: "Run a search first, then save it." };
   const comment = text(formData, "comment", COMMENT_MAX);
-  const into = text(formData, "searchId", 40);
-  let id = into;
-  if (into) {
-    if (!(await searchFor(me, into))) return { error: "This saved search no longer exists, or it was not shared with you. Save it as a new one." };
-  } else {
-    const customer = text(formData, "customer", 160);
-    if (!customer) return { error: "Say which customer the search is for." };
-    id = (await db.savedSearch.create({ data: { title: titleOf(p), customer, createdBy: me, updatedBy: me } })).id;
-  }
-  const v = await startVersion(id, query, me);
-  if (comment) await db.savedSearchComment.create({ data: { searchId: id, version: v.number, author: me, body: comment } });
-  if (into) await db.savedSearch.update({ where: { id }, data: { title: titleOf(p), updatedAt: new Date(), updatedBy: me } });
-  await addMember(id, me, true);
-  after(() => buildVersion(v.id));
+  const from = text(formData, "parentId", 40);
+  const parent = from ? await searchFor(me, from) : null;
+  if (from && !parent) return { error: "The search it was run again from no longer exists, or it was not shared with you. Save it as a separate search." };
+  const customer = parent?.customer ?? text(formData, "customer", 160);
+  if (!customer) return { error: "Say which customer the search is for." };
+  const made = await newSearch({ query, by: me, customer, comment, parentId: parent?.id });
+  after(() => buildVersion(made.versionId));
   revalidatePath("/sites/saved");
-  redirect(`/sites/saved/${id}?v=${v.number}`);
+  const study = parent ? text(formData, "study", 40) : "";
+  if (study) await toStudy(study, { id: made.id, title: titleOf(p), customer }, query, me);
+  redirect(`/sites/saved/${made.id}?v=1`);
+}
+/** The study it was run again for rests on the new search from now on; back to the study's ranking. */
+async function toStudy(study: string, saved: { id: string; title: string; customer: string }, query: string, me: string): Promise<never> {
+  const moved = await moveStudy(study, saved, { number: 1, query }, me);
+  revalidatePath(`/feasibility/${study}`);
+  redirect(`/feasibility/${study}?tab=ranking&${moved ? `msg=${encodeURIComponent("The new search is saved, and the study rests on it now.")}` : `error=${encodeURIComponent("The new search is saved, but the study could not move to it: somebody was already sent the questions, or the search names no disease.")}`}`);
+}
+
+/** Runs a saved search again with the same settings, as a new search: the child of the old one. */
+export async function runAgain(formData: FormData) {
+  const me = await requirePresenter();
+  const s = await searchFor(me, text(formData, "searchId", 40));
+  const v = s?.versions.find((x) => x.number === Number(formData.get("version"))) ?? s?.versions.at(-1);
+  if (!s || !v) redirect("/sites/saved");
+  const made = await newSearch({ query: v.query, by: me, customer: s.customer, parentId: s.id });
+  after(() => buildVersion(made.versionId));
+  revalidatePath("/sites/saved");
+  const study = text(formData, "study", 40);
+  if (study) await toStudy(study, { id: made.id, title: s.title, customer: s.customer }, v.query, me);
+  redirect(`/sites/saved/${made.id}?v=1`);
 }
 
 /** Starts the work on a version again for what it lacks: its results when they failed, Claude's summary, the overview of the disease, the project background (also when comments were added since). */

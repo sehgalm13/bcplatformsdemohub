@@ -33,9 +33,12 @@ export interface HospitalText {
   /** When answers are wanted (YYYY-MM-DD), or "". */
   due: string;
 }
-export type HospitalVersion = HospitalText & { n: number; at: string; by: string };
+/** `pack`: the version of the queries that goes with the text; missing when only the questions are sent. */
+export type HospitalVersion = HospitalText & { n: number; at: string; by: string; pack?: number };
 export interface QuestionSet {
   draft: HospitalText;
+  /** Only the questions are sent, no queries. */
+  noQueries?: boolean;
   /** The approved texts, newest last; a hospital is sent the newest. */
   versions: HospitalVersion[];
   /** Claude's part: when, by whom, and what the checks left out. */
@@ -183,6 +186,14 @@ export const sameText = (a: HospitalText, b: HospitalText | undefined): boolean 
   const body = (t: HospitalText) => JSON.stringify([t.about, t.criteria, t.questions.map((q) => [q.id, q.short, q.text, q.answer]), t.due]);
   return !!b && body(a) === body(b);
 };
+/**
+ * Whether what stands there is what was approved last: the same text, and the same queries with it (or none). `pack`: the version
+ * that holds the queries as the criteria stand now, if there is one.
+ */
+export function approvedAsIs(set: QuestionSet | null, pack: number | null): boolean {
+  const last = set?.versions.at(-1);
+  return !!set && !!last && sameText(set.draft, last) && (set.noQueries ? last.pack === undefined : last.pack !== undefined && last.pack === pack);
+}
 /** Every string of a text a hospital reads, by where it stands. */
 export const strings = (t: HospitalText): Record<string, string> => ({
   "About the study": t.about,
@@ -201,6 +212,28 @@ export function textProblems(t: HospitalText, secret: Secret, today: string): st
     const hit = secret.names.find((n) => names(s, n));
     if (hit) out.push(`${where} names "${hit}": a hospital must not learn who the customer is or which protocol it is.`);
     else if (CONTACT.test(s)) out.push(`${where} holds an address: leave it out.`);
+  }
+  return out;
+}
+/** A reason the queries cannot be sent yet, and where it is put right. */
+export interface QueryProblem {
+  text: string;
+  /** The Criteria view, and the item when it is about one. */
+  view: "decisions" | "codes" | "all";
+  item?: string;
+}
+/**
+ * What must be put right before the queries can be sent: a hospital runs them as they are, so the criteria are settled and a
+ * person has looked up every code; and they name neither the customer nor the study, like the questions.
+ */
+export function queryProblems(items: StudyItem[], blockers: number, secret: Secret): QueryProblem[] {
+  const out: QueryProblem[] = [];
+  if (blockers) out.push({ text: `${blockers} thing${blockers === 1 ? " is" : "s are"} still to settle in the criteria.`, view: "decisions" });
+  const open = items.reduce((n, i) => n + i.codes.filter((c) => c.origin === "ai").length, 0);
+  if (open) out.push({ text: `${open} code${open === 1 ? "" : "s"} Claude suggested ${open === 1 ? "is" : "are"} not checked yet.`, view: "codes" });
+  for (const i of items) {
+    const hit = secret.names.find((n) => names(`${i.wording} ${i.arm} ${i.window}`, n));
+    if (hit) out.push({ text: `"${i.wording}" names "${hit}": a hospital must not learn who the customer is or which study it is. Word it differently.`, view: "all", item: i.id });
   }
   return out;
 }
@@ -328,10 +361,12 @@ export const answerWords = (q: Pick<HospitalQuestion, "answer">, a: Answer | und
 
 // ---------- the hospitals ----------
 
-export const HOSPITAL_STATUS = { not_sent: "Not sent", sent: "Sent", answered: "Answered", declined: "Declined" } as const;
+export const HOSPITAL_STATUS = { not_sent: "Not sent", sent: "Sent", answered: "Answered", declined: "Declined", excluded: "Left out" } as const;
 export type HospitalStatus = keyof typeof HOSPITAL_STATUS;
 export interface AskedHospital {
   id: string;
+  /** What it is: "inst:<hospital>" of the ranking, "own:…" added by hand, "partner:<id>" from our lists. */
+  key: string;
   name: string;
   city: string;
   country: string;
@@ -345,6 +380,16 @@ export interface AskedHospital {
   sentOn: string;
   answers: Answers;
   notes: string;
+  /** One of BC Platforms' data partners, asked from our lists: what the lists say about its data. */
+  partner: { id: string; setting: string; dataModel: string; dataPeriod: string; accessRoute: string } | null;
+  /** The queries it was sent. */
+  packVersion: number | null;
+  /** Why it declined or is left out. */
+  reason: string;
+  governance: { step: string; duration: string }[];
+  fit: Record<string, string>;
+  countSource: string;
+  dataAsOf: string;
 }
 export interface HospitalRank {
   place: number;
@@ -369,7 +414,8 @@ export interface AnswerFigures {
   answered: number;
   declined: number;
   overdue: number;
-  interested: number;
+  /** Null when nobody said whether they would take part. */
+  interested: number | null;
   /** The hospitals' own estimates of eligible patients a year, together; null when none gave one. */
   eligible: (Amount & { hospitals: number }) | null;
 }
@@ -381,7 +427,7 @@ export function answerFigures(rows: AskedHospital[], due: (h: AskedHospital) => 
     answered: answered.length,
     declined: rows.filter((r) => r.status === "declined").length,
     overdue: rows.filter((r) => r.status === "sent" && due(r) && due(r) < today).length,
-    interested: answered.filter((r) => r.answers.interest?.value === "yes").length,
+    interested: answered.some((r) => r.answers.interest?.value) ? answered.filter((r) => r.answers.interest?.value === "yes").length : null,
     eligible: amounts.length ? { ...addAmounts(amounts), hospitals: amounts.length } : null,
   };
 }

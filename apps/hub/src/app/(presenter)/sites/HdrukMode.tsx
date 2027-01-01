@@ -1,5 +1,4 @@
-import { siteHref } from "@/lib/study-place";
-import { StudyField } from "@/components/sites/StudyField";
+import { siteHref } from "@/lib/site-href";
 import { InfoTip } from "@/components/sites/Info";
 import { CountryMenu } from "@/components/sites/CountryMenu";
 import { TickMenu } from "@/components/sites/TickMenu";
@@ -67,7 +66,6 @@ export async function HdrukMode({ sp, conditions }: { sp: Params; conditions: st
     <>
       <SearchBox key={JSON.stringify(sp)} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [])}>
       <form className="si-form" method="get" action="/sites" data-testid="hdr-form" data-follow="" data-steps={stepsAhead(tabSteps(SOURCE))}>
-        <StudyField />
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="hdruk" />
         <input type="hidden" name="go" value="1" />

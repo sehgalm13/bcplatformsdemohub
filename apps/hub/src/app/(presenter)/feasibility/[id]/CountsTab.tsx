@@ -1,11 +1,14 @@
 import Link from "next/link";
-import type { PartnerData } from "@/lib/feasibility-partners";
-import { saveCounts } from "../actions";
 import { InfoTip } from "@/components/sites/Info";
+import { T } from "@/components/feasibility/Term";
+import type { StudyType } from "@/lib/feasibility-model";
+import { precisionLines, shownRows } from "@/lib/feasibility-partner-model";
+import { countLimits, type CountData } from "@/lib/study-counts";
+import { saveCounts } from "../hospital-actions";
 
 /** What each group of counts is for, in plain words. */
 const GROUP_HELP: Record<string, string> = {
-  Attrition: "Patients left after each criterion, in the attrition order of the query pack. Each number should be the same as or smaller than the one before.",
+  Attrition: "Patients left after each criterion, in the order of the queries. Each number should be the same as or smaller than the one before.",
   Cohort: "Patients who meet every criterion: the final cohort.",
   Arms: "The final cohort split into the arms the study compares.",
   "Index year": "The final cohort by the calendar year of the index date.",
@@ -17,31 +20,47 @@ const GROUP_HELP: Record<string, string> = {
   "Person-time": "Total follow-up time in person-years, for rates.",
 };
 
-export function CountsTab({ studyId, pd, active, readonly }: { studyId: string; pd: PartnerData; active?: string; readonly: boolean }) {
-  if (!pd.current)
+/** The counts that came back for the queries: side by side and pooled, or (`active`) one place's, to write in. */
+export function CountsTab({ studyId, studyTypes, cd, active, readonly }: { studyId: string; studyTypes: StudyType[]; cd: CountData; active?: string; readonly: boolean }) {
+  const at = `/feasibility/${studyId}?tab=answers`;
+  const row = cd.rows.find((r) => r.h.id === active);
+  if (!cd.current || !cd.rows.some((r) => r.h.packVersion || r.counts.size))
     return (
-      <p className="card muted">
-        Create the query pack first (<Link href={`/feasibility/${studyId}?tab=partners`}>Partners</Link>): the counts grid is generated from it.
-      </p>
+      <section className="sx-panel fs-start" data-testid="fz-no-counts">
+        <h2>No counts yet</h2>
+        <p>{cd.current ? "Once the queries are sent, the counts that come back are written in here." : "The queries were not sent. They are prepared beside the questions."}</p>
+        <Link className="btn" href={`/feasibility/${studyId}?tab=questions`}>
+          Questions and queries
+        </Link>
+      </section>
     );
-  const asked = pd.rows.filter((r) => r.sp.status !== "not_sent");
-  if (!asked.length) return <p className="card muted">No partner has been sent the pack yet. Mark a partner as sent under Requests.</p>;
-  const row = asked.find((r) => r.sp.id === active) ?? asked[0];
-  const groups = [...new Set(pd.metrics.map((m) => m.group))];
-  return (
+  if (!row) return <SideBySide studyId={studyId} studyTypes={studyTypes} cd={cd} readonly={readonly} />;
+  const groups = [...new Set(cd.metrics.map((m) => m.group))];
+  const ids = (
     <>
-      <nav className="si-views si-wrap fz-partner-tabs" aria-label="Partner">
-        {asked.map((r) => (
-          <Link key={r.sp.id} href={`/feasibility/${studyId}?tab=counts&p=${r.sp.id}`} aria-current={r.sp.id === row.sp.id ? "page" : undefined}>
-            {r.sp.partner.name}
-            <span className="small muted"> {r.counts.size}/{pd.metrics.length}</span>
-          </Link>
-        ))}
-      </nav>
+      <input type="hidden" name="id" value={studyId} />
+      <input type="hidden" name="h" value={row.h.id} />
+    </>
+  );
+  return (
       <section className="card" data-testid="fz-counts">
-        <h2>
-          {row.sp.partner.name} <span className="muted small">pack v{pd.current.version}</span>
-        </h2>
+        <p className="small">
+          <Link href={`${at}&view=counts`}>‹ All counts</Link>
+        </p>
+        <h2>{row.h.name}</h2>
+        {!readonly && (
+          <form action={saveCounts} className="ct-file" data-testid="fz-file-form">
+            {ids}
+            <label>
+              The Excel file it sent back
+              <input type="file" name="file" accept=".xlsx" required data-testid="fz-file" />
+            </label>
+            <button type="submit" data-testid="fz-file-read">
+              Read its counts
+            </button>
+            <span className="muted small">or write them in below</span>
+          </form>
+        )}
         {row.problems.length > 0 && (
           <ul className="issue-error fz-issues" data-testid="fz-count-problems">
             {row.problems.map((p, i) => (
@@ -61,16 +80,15 @@ export function CountsTab({ studyId, pd, active, readonly }: { studyId: string; 
           </p>
         )}
         <form action={saveCounts} className="fz-form">
-          <input type="hidden" name="id" value={studyId} />
-          <input type="hidden" name="spId" value={row.sp.id} />
+          {ids}
           <div className="fz-row">
             <label>
               Where the counts come from <span className="muted small">(internal)</span>
-              <input name="countSource" defaultValue={row.sp.countSource} maxLength={300} placeholder="e.g. BC Mosaic query, partner email of 12 January" disabled={readonly} />
+              <input name="countSource" defaultValue={row.h.countSource} maxLength={300} placeholder="e.g. its email of 12 January" disabled={readonly} />
             </label>
             <label>
-              Data as of <InfoTip title="Data as of" text="The date the partner's data runs to." />
-              <input name="dataAsOf" defaultValue={row.sp.dataAsOf} maxLength={40} placeholder="e.g. 2026-11-30" disabled={readonly} />
+              Data as of <InfoTip title="Data as of" text="The date its records run to." />
+              <input name="dataAsOf" defaultValue={row.h.dataAsOf} maxLength={40} placeholder="e.g. 2026-11-30" disabled={readonly} />
             </label>
           </div>
           {groups.map((g) => (
@@ -78,11 +96,11 @@ export function CountsTab({ studyId, pd, active, readonly }: { studyId: string; 
               <legend>
                 {g} {GROUP_HELP[g] && <InfoTip title={g} text={GROUP_HELP[g]} />}
                 <small className="muted">
-                  {pd.metrics.filter((m) => m.group === g && row.counts.has(m.key)).length} of {pd.metrics.filter((m) => m.group === g).length} given
+                  {cd.metrics.filter((m) => m.group === g && row.counts.has(m.key)).length} of {cd.metrics.filter((m) => m.group === g).length} given
                 </small>
               </legend>
               <div className="fz-count-grid">
-                {pd.metrics
+                {cd.metrics
                   .filter((m) => m.group === g)
                   .map((m) => {
                     const c = row.counts.get(m.key);
@@ -111,12 +129,11 @@ export function CountsTab({ studyId, pd, active, readonly }: { studyId: string; 
         </form>
         {!readonly && (
           <details className="fz-paste">
-            <summary>Paste the partner&apos;s returned CSV template instead</summary>
+            <summary>Paste the rows of its table instead</summary>
             <form action={saveCounts} className="fz-form">
-              <input type="hidden" name="id" value={studyId} />
-              <input type="hidden" name="spId" value={row.sp.id} />
+              {ids}
               <label>
-                The template&apos;s rows (metric_key, what to count, value) or just the value column, in the template&apos;s order
+                The rows with their keys (key, what to count, count), or only the column of counts, in the order of the file
                 <textarea name="paste" rows={6} data-testid="fz-paste" />
               </label>
               <div>
@@ -127,10 +144,97 @@ export function CountsTab({ studyId, pd, active, readonly }: { studyId: string; 
             </form>
           </details>
         )}
-        <p className="small muted">
-          Entered by {row.enteredBy.join(", ") || "nobody yet"}. Status: {row.sp.status}.{row.sp.status !== "received" && " Mark the partner as received under Requests once the grid is complete."}
-        </p>
+        {row.enteredBy.length > 0 && <p className="small muted">Written in by {row.enteredBy.join(", ")}.</p>}
       </section>
+  );
+}
+
+function SideBySide({ studyId, studyTypes, cd, readonly }: { studyId: string; studyTypes: StudyType[]; cd: CountData; readonly: boolean }) {
+  const at = `/feasibility/${studyId}?tab=answers&view=counts`;
+  const precision = precisionLines(studyTypes, cd.metrics, cd.pooled);
+  const open = cd.rows.filter((r) => r.h.status !== "excluded" && r.h.status !== "declined" && (r.h.packVersion || r.counts.size) && !cd.given.includes(r));
+  return (
+    <>
+      <section className="card" data-testid="fz-pooled">
+        <h2>
+          {cd.given.length ? `Counts from ${cd.given.length} ${cd.given.length === 1 ? "place" : "places"}` : "No counts written in yet"}{" "}
+          <InfoTip title="Counts" text={'Run by each place on its own records with the queries it was sent. 1 to 9 shows as <10 and is left out of the pooled totals, which then read "at least". A dash means it did not give the count.'} />
+        </h2>
+        {open.length > 0 && (
+          <p className="ct-open" data-testid="fz-counts-open">
+            Not written in:{" "}
+            {open.map((r, i) => (
+              <span key={r.h.id}>
+                {i > 0 && ", "}
+                {readonly ? r.h.name : <Link href={`${at}&p=${r.h.id}`}>{r.h.name}</Link>}
+              </span>
+            ))}
+          </p>
+        )}
+        {cd.given.length > 0 && (
+          <div className="table-scroll">
+            <table className="si-table fs-counts">
+              <thead>
+                <tr>
+                  <th scope="col">Count</th>
+                  {cd.given.map((r) => (
+                    <th key={r.h.id} scope="col">
+                      {readonly ? r.h.name : <Link href={`${at}&p=${r.h.id}`}>{r.h.name}</Link>}
+                    </th>
+                  ))}
+                  <th scope="col">Pooled</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shownRows(cd.pooled).map((p) => (
+                  <tr key={p.metric.key} data-testid="fz-pooled-row">
+                    <th scope="row" className="small">
+                      {p.metric.label}
+                    </th>
+                    {p.perPartner.map((v, i) => (
+                      <td key={i}>{v}</td>
+                    ))}
+                    <td>
+                      <strong>{p.pooled}</strong>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      {precision.length > 0 && (
+        <section className="card" data-testid="fz-precision">
+          <h2>
+            What the pooled counts allow <InfoTip title="What the pooled counts allow" text="Worked out from the counts with the formula shown; it is not a study result." />
+          </h2>
+          <ul className="fz-precision">
+            {precision.map((p, i) => (
+              <li key={i}>
+                <strong>{p.title}:</strong> <span data-testid="fz-plain">{p.plain}</span>
+                <details className="small">
+                  <summary>The figures and how they are computed</summary>
+                  <p>
+                    <T>{p.text}</T>
+                  </p>
+                  <p className="muted">{p.formula}</p>
+                </details>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {cd.given.length > 0 && (
+        <section className="card" data-testid="fz-partner-limits">
+          <h2>What these counts cannot tell</h2>
+          <ul>
+            {countLimits(cd).map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   );
 }

@@ -1,5 +1,5 @@
 /**
- * Version 1 of the feasibility workflow, public data only (pure, unit-tested): the dated snapshot of
+ * What a feasibility study keeps of public data (pure, unit-tested): the dated snapshot of
  * one public search, what changed between two runs, the landscape by country and the limits. Declared
  * sizes are shown per source and never added up (sources overlap); nothing here is "eligible patients".
  */
@@ -69,8 +69,6 @@ export interface SnapStudy {
   links: { label: string; href?: string; note?: string }[];
 }
 
-/** How many weaker data-source matches of a kept search are listed. */
-export const WEAK_LISTED = 200;
 
 /** Studies listed per institution in a snapshot (the counts stay complete). */
 export const SNAP_STUDIES_PER_SITE = 60;
@@ -157,46 +155,6 @@ export function institutionsOf(s: PublicSnapshot): { list: InstRef[]; cut: boole
   return { list: r.institutions.map((i) => [i.key, i.name, i.country, i.studies, i.recruiting]), cut: r.institutions.length >= SNAP_INSTITUTIONS };
 }
 
-// ---------- what changed between two runs ----------
-
-export interface RunChanges {
-  newRecords: SnapRecord[];
-  goneRecords: SnapRecord[];
-  newInstitutions: { key: string; name: string; country: string }[];
-  goneInstitutions: { key: string; name: string; country: string }[];
-  /** Institutions whose study count or recruiting count changed. */
-  changedInstitutions: { name: string; studies: [number, number]; recruiting: [number, number] }[];
-  /** What could not be read in full in one of the two runs, so it is not compared. */
-  notCompared: string[];
-}
-
-export function runChanges(prev: PublicSnapshot, cur: PublicSnapshot): RunChanges {
-  const pr = new Map(prev.rwd.records.map((r) => [r.key, r]));
-  const cr = new Map(cur.rwd.records.map((r) => [r.key, r]));
-  const [was, is] = [institutionsOf(prev), institutionsOf(cur)];
-  const pi = new Map(was.list.map((r) => [r[0], r]));
-  const ci = new Map(is.list.map((r) => [r[0], r]));
-  // A source that failed in one run would make its records look new or gone.
-  const unread = new Map([...prev.rwd.cards, ...cur.rwd.cards].filter((c) => c.status === "error" || c.status === "loading").map((c) => [c.source, c.label]));
-  const partial = [prev, cur].some((s) => s.registries.error || s.registries.incomplete?.length) || was.cut || is.cut;
-  const records = {
-    newRecords: [...cr.values()].filter((r) => r.strong && !pr.has(r.key) && !unread.has(r.source)),
-    goneRecords: [...pr.values()].filter((r) => r.strong && !cr.has(r.key) && !unread.has(r.source)),
-    notCompared: [...(partial ? ["trial institutions"] : []), ...unread.values()],
-  };
-  if (partial) return { ...records, newInstitutions: [], goneInstitutions: [], changedInstitutions: [] };
-  return {
-    ...records,
-    newInstitutions: is.list.filter((r) => !pi.has(r[0])).map(([key, name, country]) => ({ key, name, country })),
-    goneInstitutions: was.list.filter((r) => !ci.has(r[0])).map(([key, name, country]) => ({ key, name, country })),
-    changedInstitutions: is.list.flatMap(([key, name, , studies, recruiting]) => {
-      const old = pi.get(key);
-      return old && (old[3] !== studies || old[4] !== recruiting) ? [{ name, studies: [old[3], studies] as [number, number], recruiting: [old[4], recruiting] as [number, number] }] : [];
-    }),
-  };
-}
-export const changeCount = (c: RunChanges) => c.newRecords.length + c.goneRecords.length + c.newInstitutions.length + c.goneInstitutions.length + c.changedInstitutions.length;
-
 // ---------- the landscape by country ----------
 
 export interface CountryLandscape {
@@ -263,7 +221,7 @@ export function publicLimits(s: PublicSnapshot, notCheckable: string[]): string[
     "Public catalogues describe data sources as their holders declare them; nothing here counts patients who meet the protocol's criteria, and declared sizes are never added up (sources overlap).",
     "Being listed says nothing about access, costs, timelines or a holder's willingness to take part.",
   ];
-  if (notCheckable.length) out.push(`Public metadata cannot check: ${notCheckable.join("; ")}. Only partner counts (Version 2) can.`);
+  if (notCheckable.length) out.push(`Public metadata cannot check: ${notCheckable.join("; ")}. Only counts from the records can.`);
   const empty = landscape(s).filter((c) => c.country !== "Country not stated" && c.dataSources === 0).map((c) => c.country);
   if (empty.length) out.push(`No data source naming the condition was found for ${empty.join(", ")}.`);
   const down = s.rwd.cards.filter((c) => c.status !== "ok" && c.status !== "out-of-scope").map((c) => `${c.label} (${c.note || c.status})`);

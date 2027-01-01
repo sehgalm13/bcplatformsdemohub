@@ -3,9 +3,7 @@
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Dossier, DossierPapers } from "@/app/(presenter)/sites/dossier/route";
 import { addToShortlist } from "@/app/(presenter)/sites/shortlists/actions";
-import { RankWhy } from "./RankWhy";
 import { PartnerBadges } from "@/components/partners/PartnerBadges";
-import { KeepOne } from "@/components/sites/KeepForm";
 import { SiteMap, type Preset } from "@/components/sites/SiteMap";
 import { Info } from "@/components/sites/Info";
 import { StudyCount } from "@/components/sites/StudyCount";
@@ -15,15 +13,6 @@ import { TRIAL_LOOK, type AtlasItem, type MapDot, type MapLook } from "@/lib/sit
 
 const nf = (n: number) => n.toLocaleString("en-GB");
 const REGISTRY_NAME: Record<string, string> = { ctgov: "ClinicalTrials.gov", ctis: "EU CTIS", isrctn: "ISRCTN", drks: "DRKS" };
-
-/** The feasibility study the search works for: its rows are kept as candidates instead of going on a shortlist. */
-export interface Keeping {
-  study: string;
-  /** The fictional sample: to look at only. */
-  readonly: boolean;
-  /** Rows kept already, by the value of their tick box. */
-  kept: string[];
-}
 
 export interface AtlasLists {
   id: string;
@@ -98,10 +87,8 @@ export function SiteAtlas({
   years,
   shortlists,
   onShortlists,
-  keeping,
   ...frame
 }: AtlasFrame<AtlasItem> & {
-  keeping?: Keeping;
   marks: Record<string, PartnerMark[]>;
   /** All names of the disease that were looked for. */
   names: string[];
@@ -115,7 +102,7 @@ export function SiteAtlas({
       {...frame}
       look={TRIAL_LOOK}
       details={(x, close) => (
-        <Details key={x.key} x={x} query={frame.query} names={names} years={years} marks={marks[x.key]} shortlists={shortlists} on={onShortlists[x.pick]} keeping={keeping} onClose={close} />
+        <Details key={x.key} x={x} query={frame.query} names={names} years={years} marks={marks[x.key]} shortlists={shortlists} on={onShortlists[x.pick]} onClose={close} />
       )}
     />
   );
@@ -262,7 +249,6 @@ function Details({
   marks,
   shortlists,
   on,
-  keeping,
   onClose,
 }: {
   x: AtlasItem;
@@ -273,7 +259,6 @@ function Details({
   marks?: PartnerMark[];
   shortlists: AtlasLists[];
   on?: AtlasLists[];
-  keeping?: Keeping;
   /** Back to the list of the bubble it was picked from. */
   onClose: () => void;
 }) {
@@ -294,7 +279,6 @@ function Details({
   const d = info && !("error" in info) ? info : null;
   const more = (
     <>
-      {d?.why && <RankWhy why={d.why} customer={d.customer} />}
       <dl className="si-facts-list" data-testid="sx-more">
         {facts && (
           <>
@@ -375,7 +359,6 @@ function Details({
         <PartnerBadges marks={marks} block short />
       </header>
 
-      {d?.why && <RankWhy why={d.why} customer={d.customer} first={1} />}
       <div className="sx-pair">
         <div>
           <strong>{count(x.studies, "all")}</strong>
@@ -448,26 +431,22 @@ function Details({
       {!info && <p className="small muted">Loading the latest studies…</p>}
       {info && !("error" in info) && <Latest title="Latest studies" list={info.latest} />}
       {mine && mine.latest.length > 0 && <Latest title="Latest papers" list={mine.latest} />}
-      {keeping ? (
-        !keeping.readonly && <KeepOne study={keeping.study} search={query} name="site" value={x.pick} kept={keeping.kept.includes(x.pick)} />
-      ) : (
-        <form action={addToShortlist} className="sx-add" data-testid="sx-add">
-          <input type="hidden" name="search" value={query} />
-          <input type="hidden" name="site" value={x.pick} />
-          <div>
-            <select name="shortlist" defaultValue={shortlists[0]?.id ?? "new"} aria-label="Shortlist">
-              <option value="new">a new shortlist named…</option>
-              {shortlists.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-            <input name="newName" maxLength={120} placeholder="or name a new one" aria-label="Name of a new shortlist" title="A name here creates a new shortlist" />
-          </div>
-          <button type="submit">Add to shortlist</button>
-        </form>
-      )}
+      <form action={addToShortlist} className="sx-add" data-testid="sx-add">
+        <input type="hidden" name="search" value={query} />
+        <input type="hidden" name="site" value={x.pick} />
+        <div>
+          <select name="shortlist" defaultValue={shortlists[0]?.id ?? "new"} aria-label="Shortlist">
+            <option value="new">a new shortlist named…</option>
+            {shortlists.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+          <input name="newName" maxLength={120} placeholder="or name a new one" aria-label="Name of a new shortlist" title="A name here creates a new shortlist" />
+        </div>
+        <button type="submit">Add to shortlist</button>
+      </form>
     </section>
   );
 }

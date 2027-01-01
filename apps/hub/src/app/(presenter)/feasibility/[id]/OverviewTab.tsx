@@ -3,22 +3,15 @@ import type { ReactNode } from "react";
 import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
 import { InfoTip } from "@/components/sites/Info";
 import type { LoadedStudy } from "@/lib/feasibility";
+import type { StudyBasis } from "@/lib/study-basis";
 import type { StudyTypeDef } from "@/lib/feasibility-model";
 import { STAGES, stageLine, stageOpen, stagesFor } from "@/lib/feasibility-settle-model";
 import { deleteStudy } from "../actions";
-import { linkSavedSearch } from "../search-actions";
 
 /** A log detail kept to one line, cut at a word with "…". */
 const short = (t: string, n = 140) => (t.length <= n ? t : `${t.slice(0, n).replace(/\s+\S*$/, "")}…`);
 const STAGE_NAME = { decisions: "Decisions", codes: "Codes", details: "Details" } as const;
 const day = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-
-export interface SavedChoice {
-  id: string;
-  title: string;
-  customer: string;
-  createdAt: Date;
-}
 
 /** Where a study stands: the one thing to do next, what is still open, and what it is. */
 export function OverviewTab({
@@ -27,8 +20,7 @@ export function OverviewTab({
   blockers,
   types,
   logs,
-  linked,
-  saved,
+  basis,
   readonly,
   children,
 }: {
@@ -37,10 +29,8 @@ export function OverviewTab({
   blockers: number;
   types: StudyTypeDef[];
   logs: { id: string; at: Date; by: string; action: string; detail: string }[];
-  /** The saved search from before the protocol that the study links to. */
-  linked: SavedChoice | null;
-  /** The presenter's own saved searches, to link one. */
-  saved: SavedChoice[];
+  /** The saved search it rests on. */
+  basis: StudyBasis;
   readonly: boolean;
   /** The study at a glance. */
   children: ReactNode;
@@ -55,7 +45,7 @@ export function OverviewTab({
         <section className="sx-panel fs-next" data-testid="fz-next">
           <h2>Next</h2>
           <p className="fs-next-text">{l.next.text}</p>
-          <Link className="btn" href={l.next.tab === "public" && !s._count.runs ? `/sites?study=${s.id}` : at(`${l.next.tab}${l.next.view ? `&view=${l.next.view}` : ""}`)} data-testid="fz-next-button">
+          <Link className="btn" href={at(`${l.next.tab}${l.next.view ? `&view=${l.next.view}` : ""}`)} data-testid="fz-next-button">
             {l.next.button}
           </Link>
           {(open.length > 0 || others.length > 0) && l.items.length + l.pending.length > 0 && (
@@ -110,57 +100,24 @@ export function OverviewTab({
             </dd>
             <dt>Disease and countries</dt>
             <dd>{s.condition || s.countries.length ? `${s.condition || "No disease"}, ${s.countries.join(", ") || "all countries"}` : "Not set yet"}</dd>
-            {(linked || !readonly) && (
-              <>
-                <dt>
-                  Earlier search{" "}
-                  <InfoTip
-                    title="A search from before the protocol"
-                    text="The saved Site Intelligence search this study was planned from, or that was linked here. A study planned from one starts its own search with the same settings; of a linked one nothing is taken. Everyone using the hub can open it. The private link a customer may have, and the email, never show that this study exists."
-                  />
-                </dt>
-                <dd data-testid="fs-saved">
-                  {linked ? (
-                    <>
-                      <Link href={`/sites/saved/${linked.id}`} data-testid="fs-saved-link">
-                        {linked.title}, {linked.customer}
-                      </Link>{" "}
-                      <span className="muted">({day(linked.createdAt)})</span>
-                      {!readonly && (
-                        <form action={linkSavedSearch}>
-                          <input type="hidden" name="study" value={s.id} />
-                          <button type="submit" className="linklike">
-                            Take the link off
-                          </button>
-                        </form>
-                      )}
-                    </>
-                  ) : saved.length ? (
-                    <details>
-                      <summary data-testid="fs-saved-open">Link a saved search</summary>
-                      <form action={linkSavedSearch} className="fs-link">
-                        <input type="hidden" name="study" value={s.id} />
-                        <select name="saved" required defaultValue="" aria-label="Saved search">
-                          <option value="" disabled>
-                            Choose…
-                          </option>
-                          {saved.map((x) => (
-                            <option key={x.id} value={x.id}>
-                              {x.title}, {x.customer} ({day(x.createdAt)})
-                            </option>
-                          ))}
-                        </select>
-                        <button type="submit" className="secondary">
-                          Link it
-                        </button>
-                      </form>
-                    </details>
-                  ) : (
-                    <span className="muted">None linked</span>
-                  )}
-                </dd>
-              </>
-            )}
+            <dt>
+              Saved search{" "}
+              <InfoTip title="The search the study rests on" text="Its hospitals come from this search. Its settings are fixed. Everyone in the hub can open it; the private link a customer may have, and the email, never show that this study exists." />
+            </dt>
+            <dd data-testid="fs-saved">
+              {basis.saved ? (
+                <>
+                  <Link href={`/sites/saved/${basis.saved.id}`} data-testid="fs-saved-link">
+                    {basis.saved.title}, {basis.saved.customer}
+                  </Link>
+                  {basis.saved.on && <span className="muted"> (run on {day(basis.saved.on)})</span>}
+                </>
+              ) : readonly ? (
+                "Fictional"
+              ) : (
+                <span className="muted">{basis.search ? "Searched before studies started from a saved search" : "Not chosen yet"}</span>
+              )}
+            </dd>
           </dl>
         </section>
       </div>
@@ -172,11 +129,11 @@ export function OverviewTab({
             <h2>Delete this study</h2>
           </summary>
           <p className="small">
-            Removes the study with its protocol text, items, searches, partners, counts, reports and activity, for everyone. It cannot be undone. A report on an account page is taken off it.
+            Removes the study with its protocol text, items, ranking, answers, counts, reports and activity, for everyone. It cannot be undone. A report on an account page is taken off it.
           </p>
           <form action={deleteStudy}>
             <input type="hidden" name="id" value={s.id} />
-            <ConfirmButton className="secondary" testid="fz-delete-study-button" confirm={`Delete "${s.title}" for everyone? Its protocol, items, searches, counts and reports are removed. This cannot be undone.`}>
+            <ConfirmButton className="secondary" testid="fz-delete-study-button" confirm={`Delete "${s.title}" for everyone? Its protocol, items, answers, counts and reports are removed. This cannot be undone.`}>
               Delete this study
             </ConfirmButton>
           </form>

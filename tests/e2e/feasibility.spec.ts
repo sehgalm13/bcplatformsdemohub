@@ -1,20 +1,37 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { makeXlsx } from "../../apps/hub/test/xlsx-write";
+import { readXlsx } from "../../apps/hub/src/lib/xlsx-lite";
 import { adminUpload, signIn } from "./helpers";
 
 // The fictional protocol and the canned AI reading (PROTOCOL_AI_FIXTURE): no request leaves the server.
 const FX = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures/protocol-ai.json"), "utf8")) as { protocol: string };
 
+/** The saved search the studies of these tests rest on: the disease and countries the fictional protocol names. One per worker. */
+let savedSearch = "";
 async function newStudy(page: Page, title: string, customer = "E2E Fictional Pharma") {
-  await page.goto("/feasibility");
-  await expect(page.getByTestId("fz-band")).toBeVisible();
-  // With studies in the list the form is folded behind its button
-  if (!(await page.getByTestId("fz-create").isVisible())) await page.getByTestId("fz-start-link").click();
-  await page.getByLabel("Customer").fill(customer);
-  await page.getByLabel("Study title").fill(title);
-  await page.getByLabel("Lead").fill("E2E lead");
-  await page.getByTestId("fz-create").click();
+  // Saved by another user, it can be opened as long as a study rests on it
+  if (savedSearch) {
+    await page.goto(savedSearch);
+    if (await page.getByTestId("ss-none").count()) savedSearch = "";
+  }
+  if (!savedSearch) {
+    await page.goto("/sites?condition=lung+cancer&countries=Finland&countries=France&countries=Germany");
+    await page.getByTestId("ss-save").click();
+    await page.getByTestId("ss-customer").fill("E2E Fictional Pharma");
+    await page.getByTestId("ss-submit").click();
+    await page.waitForURL(/\/sites\/saved\/[a-z0-9]+/);
+    savedSearch = page.url().split("?")[0];
+  }
+  await page.goto(`${savedSearch}?plan=1`);
+  await page.getByTestId("ps-box").waitFor();
+  // Once it has a study, a further one is behind "Plan another one"
+  if (await page.getByTestId("ps-another").count()) await page.getByTestId("ps-another").click();
+  await page.getByTestId("ps-customer").fill(customer);
+  await page.getByTestId("ps-title").fill(title);
+  await page.getByTestId("ps-lead").fill("E2E lead");
+  await page.getByTestId("ps-submit").click();
   await expect(page).toHaveURL(/\/feasibility\/[^/?]+\?tab=protocol/);
 }
 
@@ -60,43 +77,39 @@ async function checkAllAiCodes(page: Page, base: string) {
   await expect(page.getByTestId("fz-codes-none")).toBeVisible();
 }
 
-/** Searches for the study in Site Intelligence, filled in from the protocol, and waits until that day's copy is kept with the study. */
-async function searchForStudy(page: Page, base: string) {
-  await page.goto(`${base}?tab=public`);
-  await page.getByTestId("fz-open-search").click();
-  await expect(page).toHaveURL(/\/sites\?study=/);
-  await page.getByRole("button", { name: "Find sites" }).click();
-  await expect(page.getByTestId("fk-own")).toContainText("The study's own search");
-  // The study's pages need no reload: a copy still being written shows as soon as it is there
-  await page.goto(`${base}?tab=public`);
-  await expect(page.getByTestId("fz-run-result")).toBeVisible({ timeout: 30_000 });
+/** Opens the ranking, which is made in the background the first time. */
+async function ranked(page: Page, base: string) {
+  await page.goto(`${base}?tab=ranking`);
+  await expect(page.getByTestId("rs-ranking")).toBeVisible({ timeout: 30_000 });
 }
-/** Ticks the first rows of the study's search and keeps them: data sources (Real-world data), then hospitals. */
-async function keepRows(page: Page, base: string, records: number, hospitals: number) {
-  for (const [tile, name, n] of [["fz-tile-data", "rec", records], ["fz-tile-hospitals", "site", hospitals]] as const) {
-    if (!n) continue;
-    await page.goto(`${base}?tab=public`);
-    await page.getByTestId(tile).click();
-    const boxes = page.locator(`tbody input[name="${name}"]`);
-    await expect(boxes.first()).toBeVisible();
-    for (let i = 0; i < n; i++) await boxes.nth(i).check();
-    await page.getByTestId("fk-keep").click();
-    await expect(page.getByTestId("fk-said")).toContainText(`${n} kept.`);
+/** Ticks the first hospitals of the ranking to ask. */
+async function choose(page: Page, base: string, n: number) {
+  await ranked(page, base);
+  for (let i = 0; i < n; i++) await page.getByTestId("rs-row").nth(i).getByRole("checkbox").check();
+  await expect(page.getByTestId("pk-bar")).toContainText(`${n} chosen to ask`);
+  // A tick is saved in the background
+  await expect.poll(async () => (await (await page.request.get(`${base}/ranking-csv`)).text()).match(/,yes,/g)?.length ?? 0).toBe(n);
+}
+async function keepSources(page: Page, base: string, n: number) {
+  await ranked(page, base);
+  await page.goto(`${base}?tab=ranking&view=data`);
+  for (let i = 0; i < n; i++) {
+    await page.getByTestId("fr-row").nth(i).getByRole("checkbox").check();
+    await expect(page.getByTestId("fz-candidate")).toHaveCount(i + 1);
   }
 }
 
-/** A Version 1 study ready to issue: decision settled, codes checked, searched, one candidate, assessment saved. */
+/** A study ready for its first report, on public data: decision settled, codes checked, one data source kept, a verdict given. */
 async function v1Ready(page: Page, title: string, customer?: string): Promise<string> {
   const base = await studyWithCriteria(page, title, customer);
   await settleTrial(page, base, "Excluded where the source records it");
   await checkAllAiCodes(page, base);
-  await searchForStudy(page, base);
-  await keepRows(page, base, 1, 0);
+  await keepSources(page, base, 1);
   await page.goto(`${base}?tab=assessment`);
   await page.getByLabel(/Feasible to pursue/).check();
-  await page.getByLabel(/^Rationale/).fill("Sources name the condition; counts need the partners.");
+  await page.getByLabel(/^Rationale/).fill("Sources name the condition; the hospitals have to be asked.");
   await page.getByTestId("fz-save-assessment").click();
-  await expect(page.getByTestId("fz-msg")).toHaveText("Assessment saved.");
+  await expect(page.getByTestId("fz-msg")).toHaveText("Verdict saved.");
   return base;
 }
 
@@ -109,7 +122,6 @@ test.describe("feasibility workflow", () => {
   test("protocol: Claude's reading is checked, confirmed item by item, and becomes the criteria", async ({ page }) => {
     await signIn(page);
     await newStudy(page, `E2E study ${Date.now()}`);
-    await expect(page.getByTestId("fz-version")).toHaveText("Public data");
     await expect(page.getByTestId("fz-status")).toHaveText("Draft");
 
     // No question about AI: the text goes straight to step 2, read with Claude
@@ -278,7 +290,7 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-msg")).toHaveText("Decision saved: the point is settled.");
     await expect(page).toHaveURL(/view=decisions/);
     await expect(page.getByTestId("fz-decisions-done")).toBeVisible();
-    await expect(page.getByTestId("fz-ready")).toContainText("Ready for the search");
+    await expect(page.getByTestId("fz-ready")).toContainText("The criteria are ready");
     await expect(page.getByTestId("fz-stage-decisions")).toContainText("Done");
     await page.getByTestId("fz-view-all").click();
     await expect(page.getByTestId("fz-item").filter({ hasText: "In an interventional trial" })).toContainText("Customer: use the trial registry flag");
@@ -349,7 +361,7 @@ test.describe("feasibility workflow", () => {
     await teamDec.getByTestId("fz-dec-answer").fill("Latest data cut at each partner");
     await teamDec.getByTestId("fz-dec-save").click();
     await expect(page.getByTestId("fz-msg")).toHaveText("Decision saved: the point is settled.");
-    await expect(page.getByTestId("fz-ready")).toContainText("Ready for the search");
+    await expect(page.getByTestId("fz-ready")).toContainText("The criteria are ready");
     await page.getByTestId("fz-view-all").click();
     await expect(page.locator(".fz-view-on")).toHaveText(/^All items/);
 
@@ -383,7 +395,7 @@ test.describe("feasibility workflow", () => {
     // Overview: the next step is the search
     await page.getByTestId("fz-step-overview").click();
     await expect(page.getByTestId("fz-status")).toHaveText("Criteria ready");
-    await expect(page.getByTestId("fz-next")).toContainText("Search every trial registry");
+    await expect(page.getByTestId("fz-next")).toContainText("The hospitals are ranked by your protocol");
     // Recent activity shows the latest changes (the reading itself is further back by now)
     await expect(page.getByTestId("fz-log")).toContainText("point added (About the study as a whole (asked of the customer)");
     await expect(page.getByTestId("fz-log")).toContainText("point settled");
@@ -629,90 +641,80 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-log")).toContainText("suggestions asked (AI)");
   });
 
-  test("Version 1: the study's own search is Site Intelligence, its candidates with a coverage matrix, and the public assessment", async ({ page }) => {
+  test("after the criteria: the ranked hospitals of the fixed search, whom to ask, data sources and KOLs, never a search page", async ({ page }) => {
     test.setTimeout(150_000);
     await signIn(page);
-    const base = await studyWithCriteria(page, `E2E public ${Date.now()}`);
-    const id = base.split("/").pop()!;
-    // The Search step opens Site Intelligence under the study's steps, filled in from the protocol; the start year stays open
-    await page.getByTestId("fz-step-search").click();
-    await expect(page).toHaveURL(new RegExp(`/sites\\?study=${id}`));
-    await expect(page.getByTestId("fz-steps")).toBeVisible();
-    await expect(page.getByLabel(/^Condition/)).toHaveValue("lung cancer");
-    await expect(page.locator('input[name="countries"]:checked')).toHaveCount(3);
-    await expect(page.locator('input[name="since"]')).toHaveValue("");
-    await page.getByRole("button", { name: "Find sites" }).click();
-    await expect(page.getByTestId("fk-own")).toContainText("The study's own search");
-    // Everything a plain search shows, without its shortlists and saved searches
-    await expect(page.getByTestId("si-map")).toBeVisible();
-    await expect(page.getByTestId("ss-save")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /shortlist/i })).toHaveCount(0);
-    // The hospitals come in the order to ask them: closest to the protocol first, with the studies and words that put them there
-    await expect(page.getByTestId("si-sort")).toHaveValue("match");
-    await expect(page.getByTestId("rk-line").first()).toContainText(/In both: .*third-generation/i);
-    await page.getByTestId("si-row").first().getByTestId("si-inst-info-i").click();
-    const why = page.getByRole("dialog").getByTestId("rk-why");
-    await expect(why).toContainText(/Rank 1 of \d+/);
-    await expect(why.locator('a[href^="https://clinicaltrials.gov/study/NCT"]').first()).toBeVisible();
-    await page.keyboard.press("Escape");
+    const base = await studyWithCriteria(page, `E2E ranking ${Date.now()}`);
+    await settleTrial(page, base, "Excluded where the source records it");
+    await page.goto(`${base}?tab=criteria`);
+    await expect(page.getByTestId("fz-ready-line")).toContainText("The criteria are ready");
+    await page.getByTestId("fz-to-ranking").click();
+    await expect(page.getByTestId("rs-ranking")).toBeVisible({ timeout: 30_000 });
+    // The search it rests on, with its date; nothing to change in it
+    await expect(page.getByTestId("rs-basis")).toContainText(/From the search Lung cancer, E2E Fictional Pharma of \d+ \w+ \d{4}: Finland, France, Germany\./);
+    await expect(page.getByTestId("rs-differs")).toHaveCount(0);
+    await expect(page.locator('main a[href^="/sites?"], main form[action="/sites"]')).toHaveCount(0);
+    // Best placed first, with the words and studies that put them there
+    const rows = page.getByTestId("rs-row");
+    const n = await rows.count();
+    expect(n).toBeGreaterThan(2);
+    await expect(page.getByRole("heading", { name: `${n} hospitals, best placed first` })).toBeVisible();
+    await expect(rows.first().locator(".rs-place")).toHaveText("1");
+    await expect(rows.first()).toContainText(/third-generation/i);
+    await rows.first().getByRole("button", { name: /^Open / }).click();
+    await expect(page.getByTestId("rk-why").first().locator('a[href^="https://clinicaltrials.gov/study/NCT"]').first()).toBeVisible();
+    await expect(page.getByTestId("rk-why").first()).toContainText(/In both: .*third-generation/i);
     await page.getByTestId("rk-about-i").click();
     await expect(page.getByTestId("rk-about")).toContainText("It does not show how many patients a hospital has");
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("sm-card").getByTestId("rk-why").first()).toContainText("Rank 1 of");
-    const file = await (await page.request.get((await page.getByTestId("si-csv").getAttribute("href"))!)).text();
-    expect(file).toMatch(/\nRank for this study,Institution,/);
-    expect(file).toMatch(/\n1,/);
-    await page.getByTestId("si-sort").selectOption("studies");
-    await expect(page).toHaveURL(/sort=studies/);
-    await page.getByTestId("si-sort").selectOption("match");
-    await expect(page).not.toHaveURL(/sort=/);
-    const plain = await page.context().newPage();
-    await plain.goto(page.url().replace(/study=[^&]+&/, ""));
-    await expect(plain.getByTestId("si-row").first()).toBeVisible();
-    await expect(plain.getByTestId("si-sort")).toHaveValue("studies");
-    await expect(plain.locator('option[value="match"]')).toHaveCount(0);
-    await expect(plain.getByTestId("rk-line")).toHaveCount(0);
-    await expect(plain.getByTestId("fz-steps")).toHaveCount(0);
-    for (const x of ["si-row"]) {
-      await expect(plain.getByTestId(x)).not.toHaveCount(0);
-      expect(await page.getByTestId(x).count()).toBe(await plain.getByTestId(x).count());
-    }
-    await plain.close();
+    // Every number opens its studies
+    const count = rows.first().getByTestId("rs-count-all");
+    await count.click();
+    const pop = page.locator(".fz-studypop:popover-open");
+    await expect(pop.locator("li")).toHaveCount(Number(await count.innerText()));
+    await expect(pop.locator('a[href^="https://"]').first()).toBeVisible();
+    await page.keyboard.press("Escape");
 
-    // One hospital is kept, in place; the row then says so
-    await page.locator('tbody input[name="site"]').first().check();
-    await page.getByTestId("fk-keep").click();
-    await expect(page.getByTestId("fk-said")).toContainText("1 kept. 1 candidate in all.");
-    await expect(page.locator("tbody .fk-mark")).toHaveCount(1);
-    // Another setting can be tried; it says that it is not the study's search
-    await page.goto(`${page.url().split("#")[0]}&since=2024`);
-    await expect(page.getByTestId("fk-other")).toContainText("Not the study's own search");
-    await expect(page.getByTestId("fk-make-own")).toBeVisible();
+    // Ticks are saved as they are set, and stay through a filter and a reload
+    await rows.nth(0).getByRole("checkbox").check();
+    await rows.nth(2).getByRole("checkbox").check();
+    await rows.nth(2).getByRole("checkbox").uncheck();
+    await rows.nth(1).getByRole("checkbox").check();
+    await expect(page.getByTestId("pk-bar")).toContainText("2 chosen to ask");
+    const csv = async () => (await page.request.get(`${base}/ranking-csv`)).text();
+    await expect.poll(async () => (await csv()).match(/,yes,/g)?.length).toBe(2);
+    expect(await csv()).toContain("It shows relevant experience, not patient numbers");
+    await page.getByTestId("rs-country").selectOption("France");
+    await page.getByTestId("rs-filter").getByRole("button", { name: "Apply" }).click();
+    await expect(page).toHaveURL(/country=France/);
+    await expect(page.getByTestId("pk-bar")).toContainText("2 chosen to ask");
+    await page.goto(`${base}?tab=ranking`);
+    await expect(page.locator(".pk-box:checked")).toHaveCount(2);
+    await page.getByTestId("rs-first-10").click();
+    await expect(page.getByTestId("fz-msg")).toContainText(`${n - 2} hospital`);
+    await expect(page.locator(".pk-box:checked")).toHaveCount(n);
+    // Somebody no registry names, added by hand and taken off again
+    await page.getByTestId("rs-other").fill("E2E Hospital by Hand (fictional)");
+    await page.getByLabel("Country", { exact: true }).last().fill("Finland");
+    await page.getByTestId("rs-other-add").click();
+    await expect(page.getByTestId("rs-others-list")).toContainText("E2E Hospital by Hand (fictional) Finland");
+    await expect(page.getByTestId("pk-bar")).toContainText(`${n + 1} chosen to ask`);
+    await page.getByTestId("rs-others-list").getByRole("button", { name: "Take off" }).click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("Taken off the list.");
 
-    // The data sources, each with what its catalogue entry says
-    await page.goto(`${base}?tab=public`);
-    await expect(page.getByTestId("fz-searched-with")).toContainText("Searched");
-    await expect(page.getByTestId("fz-searched-with")).not.toContainText("started in");
-    await page.getByTestId("fz-tile-data").click();
+    // The data sources, each with what its catalogue entry says; kept, they are compared with the criteria
+    await page.getByRole("link", { name: "Data sources", exact: true }).click();
     await expect(page.getByTestId("fr-row")).not.toHaveCount(0);
     const strong = await page.getByTestId("fr-row").count();
     await page.getByTestId("fr-weaker").check();
     await page.getByTestId("fr-apply").click();
     await expect.poll(() => page.getByTestId("fr-row").count()).toBeGreaterThan(strong);
-    const boxes = page.locator('tbody input[name="rec"]');
-    await boxes.nth(0).check();
-    await boxes.nth(1).check();
-    await page.getByTestId("fk-keep").click();
-    await expect(page.getByTestId("fk-said")).toContainText("2 kept. 3 candidates in all.");
-
-    await page.getByTestId("fz-step-candidates").click();
-    await expect(page.getByTestId("fz-candidate")).toHaveCount(3);
-    await expect(page.getByTestId("fz-matrix").getByTestId("fz-candidate")).toHaveCount(2);
+    await page.getByTestId("fr-row").nth(0).getByRole("checkbox").check();
+    await expect(page.getByTestId("fz-candidate")).toHaveCount(1);
+    await page.getByTestId("fr-row").nth(1).getByRole("checkbox").check();
+    await expect(page.getByTestId("fz-candidate")).toHaveCount(2);
     await expect(page.getByTestId("fz-matrix")).toContainText("Not stated");
     await expect(page.getByTestId("fz-not-checkable")).toContainText("Third-generation EGFR inhibitor");
-    const rorLinks = page.getByTestId("fz-institution-candidates").locator('a[href*="ror.org"]');
-    if (await rorLinks.count()) await expect(rorLinks.first()).toHaveAttribute("href", /^https:\/\/ror\.org\/(?!https)/);
-    // A row opens its ratings; saved, they show in short
     const first = page.getByTestId("fz-candidate").first();
     const more = page.locator(`#${await first.getAttribute("id")}-more`);
     await expect(more).toBeHidden();
@@ -722,25 +724,27 @@ test.describe("feasibility workflow", () => {
     await more.getByTestId("fz-rate").click();
     await expect(page.getByTestId("fz-msg")).toHaveText("Ratings saved.");
     await expect(page.getByTestId("fz-candidate").first().getByTestId("fz-fit-summary")).toContainText("partly");
+    // One that was rated is not lost by a click on its tick
+    await page.getByTestId("fr-row").nth(0).getByRole("checkbox").uncheck();
+    await expect(page.getByTestId("pk-error")).toContainText("It was rated or has notes");
+    await expect(page.getByTestId("fr-row").nth(0).getByRole("checkbox")).toBeChecked();
 
-    // The Search step: the figures of that day, what is kept, and the lists behind them
-    await page.getByTestId("fz-step-search").click();
-    await expect(page.getByTestId("fz-tile-kept")).toContainText("3");
-    await expect(page.getByTestId("fz-kept-institutions")).toBeAttached();
-    await page.getByTestId("fz-kept-institutions").locator("summary").first().click();
-    await expect(page.getByTestId("fz-institutions")).toContainText("Lead sponsors (internal)");
-    await page.getByTestId("fz-studies-all").first().click();
-    const pop = page.locator(".fz-studypop:popover-open");
-    await expect(pop.locator('a[href^="https://"]').first()).toBeVisible();
-    await pop.getByRole("button", { name: "Close" }).click();
+    // The people to write to, with the rank of where they work
+    await page.getByRole("link", { name: "KOLs", exact: true }).click();
+    await expect(page.getByTestId("kol-row")).not.toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByTestId("kol-table")).toContainText("trial site, rank 1");
+    await page.getByTestId("kol-who").fill("nobody of that name");
+    await page.getByTestId("kol-filter").getByRole("button", { name: "Apply" }).click();
+    await expect(page).toHaveURL(/\/feasibility\/.*view=kols/);
+    await expect(page.getByTestId("kol-nobody")).toBeVisible();
 
-    // Assessment: the landscape, the limits, and customer text checked for pricing
+    // The verdict on public data: the landscape, the limits, and customer text checked for pricing
     await page.getByTestId("fz-step-report").click();
     await expect(page.getByTestId("fz-land-row")).not.toHaveCount(0);
     await expect(page.getByTestId("fz-limits")).toContainText("nothing here counts patients");
     await page.getByLabel(/Feasible to pursue/).check();
     await page.getByLabel(/^Rationale/).fill("Two sources name the condition in Germany; a quote follows.");
-    await page.getByLabel("Next step 1: action").fill("Ask the holders for counts");
+    await page.getByLabel("Next step 1: action").fill("Ask the hospitals");
     await page.getByLabel("Next step 1: owner").fill("BC Platforms");
     await page.getByLabel("Next step 1: date").fill("January 2027");
     await page.getByTestId("fz-save-assessment").click();
@@ -749,59 +753,22 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByLabel(/^Rationale/)).toHaveValue(/a quote follows/);
     await expect(page.getByLabel("Next step 1: owner")).toHaveValue("BC Platforms");
     await expect(page.getByLabel(/Feasible to pursue/)).toBeChecked();
-    await page.getByLabel(/^Rationale/).fill("Two sources name the condition in Germany; counts need the partners.");
+    await page.getByLabel(/^Rationale/).fill("Two sources name the condition in Germany; the hospitals have to be asked.");
     await page.getByTestId("fz-save-assessment").click();
-    await expect(page.getByTestId("fz-msg")).toHaveText("Assessment saved.");
+    await expect(page.getByTestId("fz-msg")).toHaveText("Verdict saved.");
 
-    // Taken out again on the Candidates page, asked once
-    await page.getByTestId("fz-step-candidates").click();
-    await page.getByTestId("fz-institution-candidates").getByRole("button", { name: /^Open / }).click();
-    page.once("dialog", (d) => d.accept());
-    await page.getByTestId("fz-institution-candidates").getByRole("button", { name: "Remove from the candidates" }).click();
-    await expect(page.getByTestId("fz-candidate")).toHaveCount(2);
-  });
-
-  test("a study's search never leaves the study, and a plain search knows nothing of it", async ({ page }) => {
-    test.setTimeout(150_000);
-    await signIn(page);
-    const base = await studyWithCriteria(page, `E2E crawl ${Date.now()}`);
+    // Addresses from before lead to the study's own pages, and a plain search knows nothing of it
     const id = base.split("/").pop()!;
-    await searchForStudy(page, base);
-    await page.getByTestId("fz-tile-hospitals").click();
-    await expect(page.getByTestId("fk-own")).toBeVisible();
-    // Every page of the search that can be reached: no link, and no form, that drops the study
-    const seen = new Set<string>();
-    const key = (u: string) => {
-      const q = new URL(u, "http://x").searchParams;
-      return ["mode", "cat", "view"].map((k) => q.get(k) ?? "").join("|");
-    };
-    const queue = [page.url()];
-    while (queue.length && seen.size < 30) {
-      const u = queue.shift()!;
-      if (seen.has(key(u))) continue;
-      seen.add(key(u));
-      await page.goto(u);
-      await expect(page.locator(".fs-searches a").first()).toBeVisible();
-      await expect(page.getByTestId("si-loading")).toHaveCount(0);
-      const found = await page.locator("main").evaluate((m) => ({
-        links: [...m.querySelectorAll<HTMLAnchorElement>('a[href^="/sites?"], a[href="/sites"]')].map((a) => a.getAttribute("href")!),
-        forms: [...m.querySelectorAll<HTMLFormElement>('form[action="/sites"]')].map((f) => new FormData(f).get("study")),
-        shortlist: /shortlist/i.test((m as HTMLElement).innerText),
-      }));
-      expect(found.links.filter((h) => !h.includes(`study=${id}`)), `links of ${u}`).toEqual([]);
-      expect(found.forms.filter((s) => s !== id), `forms of ${u}`).toEqual([]);
-      expect(found.shortlist, `shortlists on ${u}`).toBe(false);
-      queue.push(...found.links.map((h) => new URL(h, page.url()).href));
+    for (const [old, now] of [["public", "rs-ranking"], ["candidates", "fr-records"], ["partners", "hq-start"], ["hospitals", "hq-start"], ["counts", "fz-no-counts"], ["partner-assessment", "fz-assess-form"]]) {
+      await page.goto(`${base}?tab=${old}`);
+      await expect(page.getByTestId(now), old).toBeVisible();
     }
-    expect(seen.size).toBeGreaterThan(15);
-    // Without a study in the address: the modes, the shortlists, and no trace of a study
+    await page.goto(`/sites?study=${id}&condition=lung+cancer&countries=Germany`);
+    await expect(page).toHaveURL(new RegExp(`/feasibility/${id}\\?tab=ranking`));
     await page.goto("/sites?condition=lung+cancer&countries=Germany");
-    await expect(page.getByRole("link", { name: "Shortlists" })).toBeVisible();
+    await expect(page.getByTestId("si-row").first()).toBeVisible();
+    await expect(page.locator('option[value="match"]')).toHaveCount(0);
     expect(await page.content()).not.toContain(id);
-    // An address of a study that does not exist is a plain search
-    await page.goto("/sites?study=nosuchstudy&condition=lung+cancer&countries=Germany");
-    await expect(page.getByTestId("fz-steps")).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Shortlists" })).toBeVisible();
   });
 
   test("report: issued versions are frozen, the customer version is an allowlist, and it goes on the private page", async ({ page, context }) => {
@@ -813,23 +780,22 @@ test.describe("feasibility workflow", () => {
     // Report lists what is missing
     await page.goto(`${base}?tab=report`);
     await expect(page.getByTestId("fz-issue-blockers")).toContainText("AI-suggested codes not yet manually confirmed");
-    await expect(page.getByTestId("fz-issue-blockers")).toContainText("Search for the study");
+    await expect(page.getByTestId("fz-issue-blockers")).toContainText(/Choose at least one hospital, or keep one data source\.|The hospitals are not ranked yet\./);
     await expect(page.getByTestId("fz-issue-button")).toBeDisabled();
     await checkAllAiCodes(page, base);
-    await searchForStudy(page, base);
-    await keepRows(page, base, 1, 1);
-    await page.goto(`${base}?tab=candidates`);
+    await choose(page, base, 1);
+    await keepSources(page, base, 1);
     await page.getByTestId("fz-candidate").first().getByRole("button", { name: /^Open / }).click();
     await page.getByTestId("fz-rate").first().click();
     await expect(page.getByTestId("fz-msg")).toHaveText("Ratings saved.");
     await page.goto(`${base}?tab=assessment`);
     await page.getByLabel(/Feasible to pursue/).check();
-    await page.getByLabel(/^Rationale/).fill("Sources name the condition in Germany and France; counts need the partners.");
+    await page.getByLabel(/^Rationale/).fill("Sources name the condition in Germany and France; the hospitals have to be asked.");
     await page.getByLabel("Next step 1: action").fill("Ask the holders for counts");
     await page.getByLabel("Next step 1: owner").fill("BC Platforms");
     await page.getByLabel("Next step 1: date").fill("January 2027");
     await page.getByTestId("fz-save-assessment").click();
-    await expect(page.getByTestId("fz-msg")).toHaveText("Assessment saved.");
+    await expect(page.getByTestId("fz-msg")).toHaveText("Verdict saved.");
 
     // Issue v1; the customer version has no sponsors; the internal one does
     await page.goto(`${base}?tab=report`);
@@ -840,7 +806,7 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-unchanged")).toContainText("same report as v1");
     await expect(page.getByTestId("fz-issue-button")).toBeDisabled();
     await page.getByRole("link", { name: "Customer version" }).click();
-    await expect(page.getByTestId("fz-report-verdict")).toHaveText("Feasible to pursue: partner counts needed");
+    await expect(page.getByTestId("fz-report-verdict")).toHaveText("Feasible to pursue: numbers from hospitals needed");
     await expect(page.getByTestId("fz-report")).toContainText("Public data only: no eligible-patient counts");
     await expect(page.getByTestId("fz-report")).not.toContainText("Other Example Pharma");
     await expect(page.getByTestId("fz-report")).not.toContainText("Lead sponsors");
@@ -853,7 +819,7 @@ test.describe("feasibility workflow", () => {
     await page.getByLabel(/Feasible to pursue/).check();
     await page.getByTestId("fz-save-assessment").click();
     await page.goto(`${base}/report?v=1`);
-    await expect(page.getByTestId("fz-report")).toContainText("counts need the partners");
+    await expect(page.getByTestId("fz-report")).toContainText("the hospitals have to be asked");
     await expect(page.getByTestId("fz-report")).not.toContainText("Changed after issuing");
     // ... and the change makes a new version possible
     await page.goto(`${base}?tab=report`);
@@ -870,148 +836,141 @@ test.describe("feasibility workflow", () => {
     const url = (await page.getByTestId("new-link").locator(".link-box").innerText()).trim();
     const prospect = await context.browser()!.newPage();
     await prospect.goto(url);
-    await expect(prospect.getByTestId("prospect-feasibility")).toContainText("Feasible to pursue: partner counts needed");
+    await expect(prospect.getByTestId("prospect-feasibility")).toContainText("Feasible to pursue: numbers from hospitals needed");
     await expect(prospect.getByTestId("prospect-feasibility")).not.toContainText("Other Example Pharma");
     await expect(page.getByTestId("email-preview")).toBeVisible();
     await prospect.close();
   });
 
-  test("Version 2: partners, a versioned query pack, counts with checks, stale marks, pooling and the report", async ({ page }) => {
+  // Both upload the list of direct data partners: one after the other
+  test.describe("partner files", () => {
+  test.describe.configure({ mode: "default" });
+  test("queries: a data partner and a hospital asked alike, counts read from the Excel file, stale marks, pooling and the report", async ({ page }) => {
     test.setTimeout(180_000);
     await signIn(page, "admin");
-    const base = await v1Ready(page, `E2E partners ${Date.now()}`);
-    const tag = Date.now().toString(36);
-    const A = `E2E Partner A ${tag} (fictional)`;
-    const B = `E2E Partner B ${tag} (fictional)`;
-    // Partners come only from the lists uploaded on the Data partners page
-    await uploadPartnerFile(page, "direct", "direct.csv", `Name,Country\n"${A}",Finland\n"${B}",Germany\n`);
+    const base = await v1Ready(page, `E2E queries ${Date.now()}`);
+    const A = `E2E Partner A ${Date.now().toString(36)} (fictional)`;
+    // Data partners come only from the lists uploaded on Admin uploads
+    await uploadPartnerFile(page, "direct", "direct.csv", `Name,Country\n"${A}",Finland\n`);
     await expect(page.getByTestId("au-result-partners-direct")).toContainText("Direct data partners updated from direct.csv");
+    await choose(page, base, 1);
+    const hospital = (await page.getByTestId("rs-row").first().locator(".fc-name").innerText()).split("\n")[0];
+    await page.getByTestId("rs-partner").selectOption({ label: `${A} (Finland)` });
+    await page.getByTestId("rs-partner-add").click();
+    await expect(page.getByTestId("rs-others-list")).toContainText(`${A} Finland, our data partner`);
+    await expect(page.locator('main input[type="file"]')).toHaveCount(0);
+    await page.getByTestId("pk-next").click();
+    await expect(page.getByTestId("hq-who")).toContainText(`For 2 hospitals: ${hospital}, ${A}.`);
 
-    // Upgrade keeps everything; the Partners step gains the counts
-    await page.goto(`${base}?tab=partners`);
-    await page.getByTestId("fz-upgrade-button").click();
-    await expect(page.getByTestId("fz-version")).toHaveText("Public data and partners");
-    // The Feasibility module only shows the lists and links to where they are uploaded
-    await expect(page.getByTestId("fz-network-manage")).toHaveAttribute("href", "/partners");
-    await expect(page.locator('input[type="file"]')).toHaveCount(0);
-    await expect(page.getByTestId("fz-partner-name")).toHaveCount(0);
-    for (const name of [A, B]) {
-      const value = await page.getByTestId("fz-partner-pick").locator("option", { hasText: name }).getAttribute("value");
-      await page.getByTestId("fz-partner-pick").selectOption(value!);
-      await page.getByTestId("fz-add-partner-button").click();
-      await expect(page.getByTestId("fz-msg")).toHaveText("Partner added.");
-    }
-    await page.getByTestId("fz-create-pack").click();
-    await expect(page.getByTestId("fz-msg")).toContainText("Query pack v1 created");
-    // The CSV template lists the counts, with the small-cell rule
-    const csvUrl = await page.getByTestId("fz-pack-csv").first().getAttribute("href");
-    const csv = await (await page.request.get(csvUrl!)).text();
-    expect(csv).toContain("Write <10 for any count from 1 to 9");
-    expect(csv).toContain("metric_key,what to count,value,note");
+    // The same package for both: questions, and the queries with their codes; approved together
+    await page.getByTestId("hq-standard").click();
+    await expect(page.getByTestId("hq-query-problems")).toHaveCount(0);
+    await page.getByTestId("hq-query-open").click();
+    await expect(page.getByTestId("hq-query-criteria")).toContainText("ICD-10 C34");
+    await expect(page.getByTestId("hq-query-counts")).toContainText("Final cohort (all criteria)");
+    expect((await page.request.get(`${base}/query-file`)).status()).toBe(404);
+    page.on("dialog", (d) => d.accept());
+    await page.getByTestId("hq-approve").click();
+    await expect(page.getByTestId("hq-state")).toContainText("Version 1, approved");
+    const file = Buffer.from(await (await page.request.get(`${base}/query-file`)).body());
+    const sheet = readXlsx(file).get("Counts")!;
+    expect(JSON.stringify(sheet)).toContain("Write <10 for any count from 1 to 9");
+    for (const secret of ["E2E", "Fictional Pharma"]) expect(JSON.stringify([...readXlsx(file).values()])).not.toContain(secret);
+    await page.getByTestId("hq-sent-all").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("2 emails marked as sent.");
+    await page.getByTestId("hq-to-answers").click();
 
-    // Mark both sent; A is overdue
-    const pa = page.getByTestId("fz-partner").filter({ hasText: A });
-    await pa.getByTestId("fz-request-status").selectOption("sent");
-    await pa.getByTestId("fz-request-due").fill("2026-01-01");
-    await pa.getByTestId("fz-request-save").click();
-    await expect(page.getByTestId("fz-partner").filter({ hasText: A }).getByTestId("fz-partner-status")).toContainText("overdue");
-    const pb = page.getByTestId("fz-partner").filter({ hasText: B });
-    await pb.getByTestId("fz-request-status").selectOption("sent");
-    await pb.getByTestId("fz-request-save").click();
-    await expect(page.getByTestId("fz-partner").filter({ hasText: B }).getByTestId("fz-partner-status")).toContainText("Sent");
-
-    // Counts for A: a rising attrition step is shown in words
-    await page.locator(".fs-page-head").getByRole("link", { name: "Counts" }).click();
-    await page.getByRole("link", { name: new RegExp(A.replace(/[()]/g, ".")) }).click();
-    const grid = page.getByTestId("fz-counts");
-    const val = (label: RegExp, v: string) => grid.getByLabel(label).fill(v);
-    await val(/^Meeting: Advanced non-small cell/, "900");
-    await val(/^Meeting: Age 18/, "880");
-    await val(/^Meeting: EGFR mutation/, "300");
-    await val(/^Meeting: At least 6 months/, "320");
-    await val(/^After excluding: Other primary/, "250");
-    await val(/^After excluding: In an interventional/, "240");
-    await val(/^Final cohort/, "240");
-    await val(/^In arm: Third-generation/, "130");
-    await val(/^In arm: Earlier-generation/, "110");
-    await val(/^Overall survival: events in arm Third/, "60");
-    await val(/^Overall survival: events in arm Earlier/, "75");
-    await grid.getByTestId("fz-save-counts").click();
-    await expect(page.getByTestId("fz-msg")).toContainText("values saved");
+    // Nobody waited for: one is written in by hand, a rising step is shown in words
+    const row = (name: string) => page.getByTestId("hq-row").filter({ hasText: name });
+    await expect(row(A)).toContainText("our data partner");
+    await row(A).getByTestId("an-counts").click();
+    const val = (label: RegExp, v: string) => page.getByTestId("fz-counts").getByLabel(label).fill(v);
+    const given: [RegExp, string][] = [[/^Meeting: Advanced non-small cell/, "900"], [/^Meeting: Age 18/, "880"], [/^Meeting: EGFR mutation/, "300"], [/^Meeting: At least 6 months/, "320"], [/^After excluding: Other primary/, "250"], [/^After excluding: In an interventional/, "240"], [/^Final cohort/, "240"], [/^In arm: Third-generation/, "130"], [/^In arm: Earlier-generation/, "110"], [/^Overall survival: events in arm Third/, "60"], [/^Overall survival: events in arm Earlier/, "75"]];
+    for (const [l, v] of given) await val(l, v);
+    await page.getByTestId("fz-save-counts").click();
+    await expect(page.getByTestId("fz-msg")).toContainText(`${A}: 11 counts saved.`);
     await expect(page.getByTestId("fz-count-problems")).toContainText("more than the step before it");
-    await page.getByTestId("fz-counts").getByLabel(/^Meeting: At least 6 months/).fill("290");
-    await page.getByTestId("fz-counts").getByTestId("fz-save-counts").click();
+    await val(/^Meeting: At least 6 months/, "290");
+    await page.getByTestId("fz-save-counts").click();
     await expect(page.getByTestId("fz-count-problems")).toHaveCount(0);
 
-    // B pastes its returned template: an exact 4 is stored as <10
-    await page.getByRole("link", { name: new RegExp(B.replace(/[()]/g, ".")) }).click();
-    await page.getByTestId("fz-counts").locator("summary", { hasText: "Paste" }).click();
-    const lines = csv.split(/\r?\n/).filter((l) => /^(attr:|cohort)/.test(l));
-    await page.getByTestId("fz-paste").fill(lines.map((l) => `${l.split(",")[0]},x,4,`).join("\n"));
-    await page.getByTestId("fz-paste-save").click();
-    await expect(page.getByTestId("fz-msg")).toContainText("values saved");
+    // The other sends its Excel file back: an exact 4 is stored as <10; a file of something else is refused in words
+    await page.goto(`${base}?tab=answers`);
+    await row(hospital).getByTestId("an-counts").click();
+    await page.getByTestId("fz-file").setInputFiles({ name: "other.xlsx", mimeType: "application/octet-stream", buffer: makeXlsx({ Sheet1: [["something", "else"]] }) });
+    await page.getByTestId("fz-file-read").click();
+    await expect(page.getByTestId("fz-error")).toContainText("No counts of our queries are in this file");
+    const back = sheet.map((r) => (/^(attr:|cohort)/.test(r[0] ?? "") ? [r[0], r[1], "4", "small"] : r.map((c) => c ?? "")));
+    await page.getByTestId("fz-file").setInputFiles({ name: "counts.xlsx", mimeType: "application/octet-stream", buffer: makeXlsx({ Counts: back, Notes: [["hello"]] }) });
+    await page.getByTestId("fz-file-read").click();
+    await expect(page.getByTestId("fz-msg")).toContainText(`${hospital}: 7 counts saved.`);
     await expect(page.getByTestId("fz-counts").getByLabel(/^Final cohort/)).toHaveValue("<10");
 
-    // A criterion changes: a new pack; A's counts for it are marked, not mixed in
+    // Side by side and pooled, with what the numbers allow
+    await page.goto(`${base}?tab=answers&view=counts`);
+    await expect(page.getByTestId("fz-pooled-row").filter({ hasText: "Final cohort" })).toContainText("at least 240 (1 place reported <10)");
+    await expect(page.getByTestId("fz-precision")).toContainText("135 events");
+    await expect(page.getByTestId("fz-plain").first()).toContainText("lowers the risk of the outcome");
+    await expect(page.getByTestId("fz-partner-limits")).toContainText("A patient known to two of these places is counted at both");
+
+    // A criterion changes: the queries are approved again, and counts for the old ones are marked, not mixed in
     await page.goto(`${base}?tab=criteria&view=all`);
     const egfr = page.getByTestId("fz-item").filter({ hasText: "EGFR mutation detected" });
     await openItem(egfr);
     await egfr.getByLabel("Wording").fill("EGFR exon 19 deletion or L858R detected");
     await egfr.getByTestId("fz-item-save").click();
-    await page.goto(`${base}?tab=partners`);
-    await page.getByTestId("fz-create-pack").click();
-    await expect(page.getByTestId("fz-msg")).toContainText("Query pack v2 created");
-    await page.goto(`${base}?tab=counts`);
-    await page.getByRole("link", { name: new RegExp(A.replace(/[()]/g, ".")) }).click();
+    await expect(page.getByTestId("fz-msg")).toBeVisible();
+    await page.goto(`${base}?tab=ranking`);
+    await expect(page.getByTestId("rs-changed")).toContainText("The criteria were changed after this ranking");
+    await expect(page.getByTestId("rs-row").first().getByRole("checkbox")).toBeDisabled();
+    await expect(page.getByTestId("rs-rerun"), "asked already: the search stays").toHaveCount(0);
+    await page.getByTestId("rs-changed").getByRole("button", { name: "Rank again" }).click();
+    await expect(page.getByTestId("rs-changed")).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByTestId("rs-row").first().getByRole("checkbox")).toBeChecked();
+    await page.goto(`${base}?tab=questions`);
+    await expect(page.getByTestId("hq-state")).toHaveText("Changed since version 1: not approved");
+    await page.getByTestId("hq-approve").click();
+    await expect(page.getByTestId("hq-state")).toContainText("Version 2, approved");
+    await page.goto(`${base}?tab=answers`);
+    await row(A).getByTestId("an-counts").click();
     await expect(page.getByTestId("fz-stale")).toBeVisible();
-    // The partner confirms its counts for v2: saving the grid again records them against v2
-    await page.getByTestId("fz-counts").getByTestId("fz-save-counts").click();
-    await expect(page.getByTestId("fz-msg")).toContainText("values saved");
+    await page.getByTestId("fz-save-counts").click(); // confirmed for the new wording
     await expect(page.getByTestId("fz-stale")).toHaveCount(0);
 
-    // The assessment waits for every partner; then pooling reads "at least" and precision is shown
-    await page.goto(`${base}?tab=partner-assessment`);
-    await expect(page.getByTestId("fz-open-partners")).toBeVisible();
-    await expect(page.getByTestId("fz-save-partner-assessment")).toBeDisabled();
-    await page.goto(`${base}?tab=partners`);
-    const pa2 = page.getByTestId("fz-partner").filter({ hasText: A });
-    await pa2.locator("summary").click();
-    await pa2.getByTestId("fz-request-status").selectOption("received");
-    await pa2.getByTestId("fz-request-save").click();
-    await expect(page.getByTestId("fz-partner").filter({ hasText: A }).getByTestId("fz-partner-status")).toContainText("Received");
-    const pb2 = page.getByTestId("fz-partner").filter({ hasText: B });
-    await pb2.locator("summary").click();
-    await pb2.getByTestId("fz-request-status").selectOption("declined");
-    await pb2.getByTestId("fz-request-save").click();
+    // The hospital is left out, with the reason; then it stands again
+    await page.goto(`${base}?tab=answers`);
+    await row(hospital).getByRole("button", { name: /^Open / }).click();
+    const more = page.locator(`#${await row(hospital).getAttribute("id")}-more`);
+    await more.locator("summary", { hasText: "Approval steps" }).click();
+    await more.getByLabel("Leave it out of the results and the report").check();
+    await more.getByTestId("an-request-save").click();
     await expect(page.getByTestId("fz-error")).toContainText("Say why");
-    const pb3 = page.getByTestId("fz-partner").filter({ hasText: B });
-    await pb3.locator("summary").click();
-    await pb3.getByTestId("fz-request-status").selectOption("declined");
-    await pb3.getByLabel(/^Reason/).fill("No ethics approval route for this question.");
-    await pb3.getByTestId("fz-request-save").click();
-    await expect(page.getByTestId("fz-msg")).toContainText("aved"); // before the page is left
-    await page.goto(`${base}?tab=partner-assessment`);
-    await expect(page.getByTestId("fz-pooled")).toContainText("Final cohort");
-    await expect(page.getByTestId("fz-precision")).toContainText("135 events");
-    await expect(page.getByTestId("fz-plain").first()).toContainText("lowers the risk of the outcome");
-    await expect(page.getByTestId("fz-partner-limits")).toContainText("No ethics approval route");
-    await page.getByLabel("Feasible with conditions").check();
-    await page.getByLabel(/^Rationale/).fill("One partner holds 240 patients after all criteria; the comparison is underpowered for small effects.");
-    await page.getByLabel("Next step 1: action").fill("Scope a full study with Partner A");
-    await page.getByLabel("Next step 1: owner").fill("BC Platforms");
-    await page.getByLabel("Next step 1: date").fill("February 2027");
-    await page.getByTestId("fz-save-partner-assessment").click();
-    await expect(page.getByTestId("fz-msg")).toHaveText("Assessment saved.");
+    const again = page.locator(`#${await row(hospital).getAttribute("id")}-more`);
+    await again.locator("summary", { hasText: "Approval steps" }).click();
+    await again.getByLabel(/^Why it declined/).fill("Its records start in 2024.");
+    await again.getByLabel("Leave it out of the results and the report").check();
+    await again.getByLabel(/^Approval steps it names/).fill("Ethics committee | 8 weeks");
+    await again.getByTestId("an-request-save").click();
+    await expect(row(hospital).getByTestId("hq-status")).toHaveText("Left out");
 
-    // Issue: a Version 2 report with partners named and counts pooled
+    // The verdict on the answers starts from the one on public data, which stays as it was
+    await page.goto(`${base}?tab=assessment`);
+    await expect(page.getByTestId("as-answers")).toContainText("240 patients meet every criterion in the records of 1 place.");
+    await expect(page.getByLabel(/^Rationale/)).toHaveValue(/the hospitals have to be asked/);
+    await page.getByLabel("Feasible with conditions").check();
+    await page.getByLabel(/^Rationale/).fill("One place holds 240 patients after all criteria; the comparison is underpowered for small effects.");
+    await page.getByTestId("fz-save-assessment").click();
+    await expect(page.getByTestId("fz-msg")).toHaveText("Verdict saved.");
     await page.goto(`${base}?tab=report`);
     await page.getByTestId("fz-issue-button").click();
     await expect(page.getByTestId("fz-msg")).toContainText("issued");
     await page.getByRole("link", { name: "Customer version" }).first().click();
     await expect(page.getByTestId("fz-report-verdict")).toHaveText("Feasible with conditions");
-    await expect(page.getByTestId("fz-report-partners")).toContainText(A);
-    await expect(page.getByTestId("fz-report")).toContainText("Public data and data partners' counts");
-    await expect(page.getByTestId("fz-report")).not.toContainText("partner email");
+    await expect(page.getByTestId("fz-report-hospitals")).toContainText(A);
+    await expect(page.getByTestId("fz-report-partners")).toContainText("240");
+    await expect(page.getByTestId("fz-report")).toContainText("the answers of 1 hospital or data partner");
+    await expect(page.getByTestId("fz-report")).not.toContainText(hospital);
+    await expect(page.getByTestId("fz-report")).not.toContainText("our data partner");
   });
 
   test("partner lists: an admin uploads direct data partners and data networks separately on Admin uploads; people's columns are never read", async ({ page }) => {
@@ -1040,26 +999,28 @@ test.describe("feasibility workflow", () => {
     await expect(page.locator("body")).not.toContainText("E2E Person Sentinel");
     await expect(page.locator("body")).not.toContainText("sentinel@example.org");
     // The Feasibility module reads them: shown apart in the picker
-    await newStudy(page, `E2E network ${Date.now()}`);
-    const base = page.url().split("?")[0];
-    await page.goto(`${base}?tab=partners`);
-    await page.getByTestId("fz-upgrade-button").click();
+    const base = await studyWithCriteria(page, `E2E network ${Date.now()}`);
+    await ranked(page, base);
+    await page.getByTestId("rk-about-i").click();
     await expect(page.getByTestId("fz-network-meta-direct")).toContainText("2 direct partners");
     await expect(page.getByTestId("fz-network-meta-network")).toContainText("1 data network (");
-    const pick = page.getByTestId("fz-partner-pick");
-    await expect(pick.locator("optgroup", { hasText: hospital })).toHaveAttribute("label", /^Direct data partners \(Unify list, uploaded /);
-    await expect(pick.locator("optgroup", { hasText: network })).toHaveAttribute("label", /^Data networks \(Unify list, uploaded /);
+    await expect(page.getByTestId("fz-network-manage")).toHaveAttribute("href", "/partners");
+    await page.keyboard.press("Escape");
+    const pick = page.getByTestId("rs-partner");
+    await expect(pick.locator("optgroup", { hasText: hospital })).toHaveAttribute("label", "Direct data partners");
+    await expect(pick.locator("optgroup", { hasText: network })).toHaveAttribute("label", "Data networks");
     await expect(pick.locator("optgroup", { hasText: network }).locator("option", { hasText: hospital })).toHaveCount(0);
     // A file without a name column is refused in words
     await uploadPartnerFile(page, "network", "bad.csv", "Country,Type\nFinland,x\n");
     await expect(page.getByTestId("au-result-partners-network")).toContainText("No column for the partner's name was found.");
+  });
   });
 
   test("partner marks: public search rows on our lists or networks are marked, internally", async ({ page }) => {
     test.setTimeout(150_000);
     await signIn(page, "admin");
     const base = await studyWithCriteria(page, `E2E marks ${Date.now()}`);
-    await searchForStudy(page, base);
+    await ranked(page, base);
     // The members file (fictional): one hospital by name and town, one data holder by name only, one network without members
     const csv = [
       "Network,Member as named by the source,Town,Country,Kind (as the source says),Source page,Read on",
@@ -1079,28 +1040,26 @@ test.describe("feasibility workflow", () => {
     await expect(page.locator("body")).not.toContainText("someone@example.org");
     const dpCsv = await (await page.request.get("/partners/export?q=Klinik+Muster")).text();
     expect(dpCsv).toContain("Klinik Muster Musterburg (fictional),Musterburg,Germany,Hospital,https://care.example/musterburg,2026-12-23");
-    await page.goto(`${base}?tab=public`);
-    await page.getByTestId("fz-kept-institutions").locator("summary").first().click();
-    // Marks: the institution (name and town), the data source's holder (name, unique in its country), the network named in a holder
-    await expect(page.getByTestId("fz-institutions").getByTestId("fz-pmark-member").first()).toContainText("Member of E2E Care Group (fictional)");
-    await page.getByTestId("fz-kept-records").locator("summary").first().click();
-    await expect(page.getByTestId("fz-records").getByTestId("fz-pmark-member").first()).toBeVisible();
-    await expect(page.getByTestId("fz-tile-kept")).toContainText("on our partner lists");
-    await expect(page.getByTestId("fz-institutions").getByTestId("fz-pmark-member").first()).toHaveAttribute("title", /per care\.example, read 2026-12-23\. Membership of the network does not show/);
-    await expect(page.locator("body")).not.toContainText("someone@example.org");
-    // Kept as candidates, they carry the marks there too
-    await page.getByTestId("fz-tile-hospitals").click();
-    await page.getByTestId("si-row").filter({ hasText: "Klinik Muster" }).locator('input[name="site"]').check();
-    await page.getByTestId("fk-keep").click();
-    await expect(page.getByTestId("fk-said")).toContainText("1 kept.");
-    await page.goto(`${base}?tab=candidates`);
+    await page.goto(`${base}?tab=ranking`);
+    // Marks: the institution (name and town); who it is changes nothing of the ranking, and only they can be shown
+    const marked = page.getByTestId("rs-row").filter({ has: page.getByTestId("fz-pmark-member") });
+    await expect(marked.first()).toContainText("Member of E2E Care Group (fictional)");
+    await expect(page.getByTestId("rs-ranking").getByTestId("fz-pmark-member").first()).toHaveAttribute("title", /per care\.example, read 2026-12-23\. Membership of the network does not show/);
+    const all = await page.getByTestId("rs-row").count();
+    await page.getByTestId("rs-partners").check();
+    await page.getByTestId("rs-filter").getByRole("button", { name: "Apply" }).click();
+    await expect.poll(() => page.getByTestId("rs-row").count()).toBeLessThan(all);
+    expect(await (await page.request.get(`${base}/ranking-csv`)).text()).toContain("Member of E2E Care Group (fictional)");
+    // The data source's holder (name, unique in its country)
+    await page.goto(`${base}?tab=ranking&view=data`);
+    await expect(page.getByTestId("fr-records").getByTestId("fz-pmark-member").first()).toBeVisible();
+    await page.getByTestId("fr-row").filter({ has: page.getByTestId("fz-pmark-member") }).first().getByRole("checkbox").check();
     await expect(page.getByTestId("fz-candidate").getByTestId("fz-pmark-member")).toHaveCount(1);
+    await expect(page.locator("body")).not.toContainText("someone@example.org");
     // Never in the customer report's draft
-    await page.goto(`${base}?tab=report`);
+    await page.goto(`${base}/report?draft=1`);
     await expect(page.locator("body")).not.toContainText("E2E Care Group");
-    // No upload in the Feasibility module; a file without the columns is refused in words on the Data partners page
-    await page.goto(`${base}?tab=public`);
-    await expect(page.locator('input[type="file"]')).toHaveCount(0);
+    // A file without the columns is refused in words on Admin uploads
     await uploadPartnerFile(page, "members", "bad.csv", "Name,Country\nX,Germany\n");
     await expect(page.getByTestId("au-result-partners-members")).toContainText('"Network" and "Member" at least');
   });
@@ -1109,12 +1068,9 @@ test.describe("feasibility workflow", () => {
     test.setTimeout(60_000);
     await signIn(page);
     const base = await studyWithCriteria(page, `E2E hospital questions ${Date.now()}`);
-    await page.goto(`${base}?tab=hospitals`);
-    await expect(page.getByTestId("hq-hospitals")).toContainText("Search for the study first");
-    await expect(page.getByTestId("hq-first-10")).toHaveCount(0);
-    await searchForStudy(page, base);
-    await page.goto(`${base}?tab=candidates`);
-    await page.getByRole("link", { name: "Hospital questions" }).click();
+    await settleTrial(page, base, "Excluded where the source records it");
+    await page.goto(`${base}?tab=questions`);
+    await expect(page.getByTestId("hq-who")).toContainText("Nobody is chosen yet");
     await expect(page.getByTestId("hq-start")).toBeVisible();
 
     // Written from the criteria: an invented number, the customer's name and a question asked anyway are left out.
@@ -1130,13 +1086,13 @@ test.describe("feasibility workflow", () => {
     for (const wrong of ["E2E Fictional Pharma", "9 months", "at least 77"]) await expect(page.getByTestId("hq-card").locator(".hq-text")).not.toContainText(wrong);
     await expect(page.getByTestId("hq-state")).toHaveText("Draft: not approved");
 
-    // No email before the approval.
-    await page.getByTestId("hq-first-10").click();
-    await expect(page.getByTestId("fz-msg")).toContainText(/hospitals? added\./, { timeout: 30_000 });
-    const rows = page.getByTestId("hq-row");
-    const n = await rows.count();
-    expect(n).toBeGreaterThan(1);
-    await expect(page.getByTestId("hq-hospitals")).toContainText("Approve the questions to get the emails.");
+    // No email before the approval; the queries wait for the codes to be checked.
+    await expect(page.getByTestId("hq-query-problems")).toContainText("codes Claude suggested are not checked yet");
+    await expect(page.getByTestId("hq-approve")).toBeDisabled();
+    await choose(page, base, 3);
+    await page.getByTestId("pk-next").click();
+    await expect(page.getByTestId("hq-who")).toContainText("For 3 hospitals:");
+    const n = 3;
     expect((await page.request.get(`${base}/hospital-drafts`)).status()).toBe(404);
 
     // A text that names the customer cannot be approved.
@@ -1155,23 +1111,40 @@ test.describe("feasibility workflow", () => {
     await expect(list).toHaveCount(9);
     await expect(list.nth(7)).toContainText("searched by test result");
     page.on("dialog", (d) => d.accept());
+    // Only the questions can go out; then the codes are checked and the queries go with them.
+    await page.getByTestId("hq-queries-toggle").click();
+    await expect(page.getByTestId("hq-queries")).toContainText("Queries: not sent");
+    await expect(page.getByTestId("hq-approve")).toBeEnabled();
+    await page.getByTestId("hq-queries-toggle").click();
+    await expect(page.getByTestId("hq-approve")).toBeDisabled();
+    await checkAllAiCodes(page, base);
+    await page.goto(`${base}?tab=questions`);
     await page.getByTestId("hq-approve").click();
     await expect(page.getByTestId("hq-state")).toContainText("Version 1, approved");
 
     // One draft per hospital, naming that hospital only and nothing of the customer.
+    const zip = await page.request.get(`${base}/hospital-drafts`);
+    expect(zip.headers()["content-type"]).toBe("application/zip");
+    expect((await zip.body()).toString("latin1").match(/\.eml/g)!.length).toBeGreaterThanOrEqual(n);
+    await page.getByTestId("hq-sent-all").click();
+    await expect(page.getByTestId("fz-msg")).toContainText(`${n} emails marked as sent.`);
+    await page.getByTestId("hq-to-answers").click();
+    const rows = page.getByTestId("hq-row");
+    await expect(rows).toHaveCount(n);
+    await expect(page.getByTestId("hq-figures")).toHaveText("0 answered");
     const name = (await rows.first().locator(".fc-name a, .fc-name").first().innerText()).split("\n")[0];
     await rows.first().getByRole("button").first().click();
     const eml = await (await page.request.get((await page.getByTestId("hq-draft").first().getAttribute("href"))!)).text();
     const body = Buffer.from(eml.split(/Content-Transfer-Encoding: base64\r?\n\r?\n/)[1].split(/\r?\n--/)[0], "base64").toString();
     expect(eml).toContain("X-Unsent: 1");
+    expect(eml).toContain('filename="counts-to-fill-in-v1.xlsx"');
     expect(body).toContain(`Dear colleagues at ${name}`);
+    expect(body).toContain("please also fill in the attached Excel file");
     expect(body).toContain("9. Would your hospital be interested in taking part?");
-    for (const secret of ["E2E", "Fictional Pharma", "ICD-10", "C34"]) expect(body).not.toContain(secret);
-    const zip = await page.request.get(`${base}/hospital-drafts`);
-    expect(zip.headers()["content-type"]).toBe("application/zip");
-    await page.getByTestId("hq-sent-all").click();
-    await expect(page.getByTestId("fz-msg")).toContainText(`${n} hospitals marked as sent.`);
-    await expect(page.getByTestId("hq-figures")).toHaveText(`${n} asked · 0 answered`);
+    const attached = Buffer.from(eml.split('filename="counts-to-fill-in-v1.xlsx"')[1].split(/\r?\n--/)[0].replace(/\s/g, ""), "base64");
+    const queries = JSON.stringify([...readXlsx(attached).values()]);
+    expect(queries).toContain("ICD-10 C34");
+    for (const secret of ["E2E", "Fictional Pharma"]) expect(body + queries).not.toContain(secret);
 
     // A reply is taken apart in the browser; the signature is not taken along.
     // The row opened before is still open
@@ -1193,21 +1166,25 @@ test.describe("feasibility workflow", () => {
     await form.getByLabel("Patients a year: number").fill("240");
     await form.getByTestId("hq-save-answers").click();
     await expect(form.getByTestId("hq-saved")).toBeVisible();
-    await expect(page.getByTestId("hq-figures")).toHaveText(`${n} asked · 1 answered · 1 interested · 25 to 30 eligible patients a year (estimates of 1 hospital)`);
+    await expect(page.getByTestId("hq-figures")).toHaveText(`1 answered · 1 interested · 25 to 30 eligible patients a year (estimates of 1 hospital)`);
     await expect(rows.first().getByTestId("hq-status")).toHaveText("Answered");
     const csv = await (await page.request.get(`${base}/hospitals-csv`)).text();
     expect(csv).toContain("25 to 30");
     expect(csv + (await page.content())).not.toContain("Unterschrift");
 
     // Changed afterwards: the approved text stays what was sent until the new one is approved.
-    await page.goto(`${base}?tab=hospitals&edit=text`);
+    await page.goto(`${base}?tab=questions&edit=text`);
     await page.getByLabel("Remove question 5").click();
     await page.getByTestId("hq-save").click();
     await expect(page.getByTestId("hq-state")).toHaveText("Changed since version 1: not approved");
+    await page.goto(`${base}?tab=answers`);
     await expect(rows.first()).toContainText("25 to 30");
-    // Nothing of it reaches the customer's report.
+    // The customer's report has the hospital's numbers and whether it would take part, never what it wrote beside them.
     await page.goto(`${base}/report?draft=1`);
-    expect(await page.content()).not.toContain("25 to 30");
+    await expect(page.getByTestId("fz-report-hospitals")).toContainText("25 to 30");
+    await expect(page.getByTestId("fz-report-hospitals")).toContainText("1 of 3");
+    await expect(page.getByTestId("fz-report-hospitals")).toContainText("No answer yet");
+    for (const x of ["since 2017", "Ethics committee, 8 weeks", "Unterschrift"]) expect(await page.content()).not.toContain(x);
   });
 
   test("feasibility studies stand in Site Intelligence, beside the saved searches", async ({ page }) => {
@@ -1234,8 +1211,8 @@ test.describe("feasibility workflow", () => {
     await page.goto("/feasibility");
     await page.getByTestId("fz-sample-strip").click();
     await expect(page.getByTestId("fz-sample-note")).toContainText("fictional");
-    await expect(page.getByTestId("fz-version")).toHaveText("Public data and partners");
-    await expect(page.getByTestId("fz-status")).toHaveText("Report issued (with partners)");
+    await expect(page.getByTestId("fz-status")).toHaveText("Report issued");
+    await expect(page.locator('[data-testid^="fz-step-"][data-done="1"]')).toHaveCount(6);
     const base = page.url().split("?")[0];
     await page.goto(`${base}?tab=report`);
     await expect(page.getByTestId("fz-report-row")).toHaveCount(2);
@@ -1243,14 +1220,23 @@ test.describe("feasibility workflow", () => {
     await page.goto(`${base}?tab=protocol`);
     await expect(page.getByTestId("fz-protocol-text")).toBeDisabled();
     await expect(page.getByTestId("fz-ai")).toHaveCount(0);
-    await page.goto(`${base}?tab=hospitals`);
-    await expect(page.getByTestId("hq-row")).toHaveCount(3);
+    await page.goto(`${base}?tab=ranking`);
+    await expect(page.getByTestId("rs-row")).toHaveCount(3);
+    await expect(page.getByTestId("rs-row").first()).toContainText("EGFR, malignancy");
+    await expect(page.locator(".pk-box:enabled")).toHaveCount(0);
+    for (const gone of ["rs-first-10", "rs-other-add", "rs-rerun"]) await expect(page.getByTestId(gone)).toHaveCount(0);
+    await page.goto(`${base}?tab=questions`);
+    await expect(page.getByTestId("hq-state")).toContainText("Version 1, approved");
+    await expect(page.getByTestId("hq-approve")).toHaveCount(0);
+    await page.goto(`${base}?tab=answers`);
+    await expect(page.getByTestId("hq-row")).toHaveCount(5);
     await expect(page.getByTestId("hq-figures")).toContainText("37 to 42 eligible patients a year (estimates of 2 hospitals)");
-    await expect(page.getByTestId("hq-first-10")).toHaveCount(0);
-    await expect(page.getByTestId("hq-hospitals").locator("thead th").nth(4)).toHaveText("Interested");
-    await page.goto(`${base}?tab=partner-assessment`);
+    await expect(page.getByTestId("hq-hospitals").locator("thead th").nth(5)).toHaveText("Interested");
+    await page.goto(`${base}?tab=answers&view=counts`);
     await expect(page.getByTestId("fz-precision")).toContainText("Comparative");
-    await expect(page.getByTestId("fz-save-partner-assessment")).toHaveCount(0);
+    await expect(page.getByTestId("fz-pooled-row").filter({ hasText: "Final cohort" })).toContainText("570");
+    await page.goto(`${base}?tab=assessment`);
+    await expect(page.getByTestId("fz-save-assessment")).toHaveCount(0);
     // Real studies never offer the sample's fictional partners
     await page.goto("/feasibility");
     expect(await page.getByTestId("fz-row").count()).toBeGreaterThanOrEqual(0);

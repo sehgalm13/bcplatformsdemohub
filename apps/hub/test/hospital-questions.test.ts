@@ -8,7 +8,7 @@ import { loadHospitalQuestions } from "@demo-hub/content";
 import { hospitalsCsv } from "../src/lib/hospital-csv";
 import { hospitalEmail } from "../src/lib/hospital-email";
 import {
-  addAmounts, amountWords, answerFigures, answersFrom, asAnswer, byRank, checkWritten, editedText, medicinesNamed, names, parseAmount, parseYesNo, plainText, readReply, rewritten, sameText, studyCodes, textProblems, withStandard,
+  addAmounts, amountWords, answerFigures, answersFrom, approvedAsIs, asAnswer, queryProblems, byRank, checkWritten, editedText, medicinesNamed, names, parseAmount, parseYesNo, plainText, readReply, rewritten, sameText, studyCodes, textProblems, withStandard,
   type AskedHospital, type HospitalText, type QuestionSet,
 } from "../src/lib/hospital-questions-model";
 import { zipStore } from "../src/lib/zip-store";
@@ -133,6 +133,7 @@ test("figures and the file: estimates together, nobody without one counted, rewo
   const f = answerFigures(rows, () => "2027-01-10", "2027-01-11");
   assert.deepEqual([f.asked, f.answered, f.declined, f.overdue, f.interested], [4, 2, 1, 1, 1]);
   assert.deepEqual(f.eligible, { low: 37, high: 42, hospitals: 2 });
+  assert.equal(answerFigures([row({ status: "answered", answers: {} })], () => "", "").interested, null, "nobody said: not none");
   const ranked = [3, 1, 2].map((at) => row({ id: `r${at}`, rank: { place: at === 1 ? 1 : 2, tied: 1, of: 3, on: "", at } })).sort(byRank);
   assert.deepEqual(ranked.map((r) => r.id), ["r1", "r2", "r3"]);
   const csv = hospitalsCsv("Study", set, rows, "2027-01-11");
@@ -148,4 +149,36 @@ test("the zip of drafts opens", () => {
   writeFileSync(f, zipStore([{ name: "Klinikum Köln.eml", data: "ä" }, { name: "b.eml", data: "two" }]));
   const out = execFileSync("python3", ["-I", "-c", "import sys,zipfile,json;z=zipfile.ZipFile(sys.argv[1]);print(z.testzip(), json.dumps([[n,z.read(n).decode()] for n in z.namelist()]))", f]).toString();
   assert.equal(out.trim(), 'None [["Klinikum K\\u00f6ln.eml", "\\u00e4"], ["b.eml", "two"]]');
+});
+
+test("the queries wait for settled criteria and checked codes, and name nobody", () => {
+  const it = (over: object) => ({ id: "i1", order: 1, arm: "", domain: "condition", codes: [], notes: "", origin: "ai", decision: "", ...items[0], ...over }) as unknown as Parameters<typeof queryProblems>[0][number];
+  assert.deepEqual(queryProblems([it({ codes: [{ system: "ICD-10", code: "C34", origin: "checked" }] })], 0, secret), []);
+  const all = queryProblems([it({ codes: [{ system: "ICD-10", code: "C34", origin: "ai" }, { system: "ICD-10", code: "C35", origin: "ai" }] }), it({ id: "i2", wording: "Treated in FICTIVE-3" })], 1, secret);
+  assert.deepEqual(all.map((p) => [p.view, p.item]), [["decisions", undefined], ["codes", undefined], ["all", "i2"]]);
+  assert.match(all[0].text, /^1 thing is still to settle/);
+  assert.match(all[1].text, /^2 codes/);
+  assert.match(all[2].text, /names "FICTIVE-3"/);
+});
+
+test("what was approved stands until the text, the queries or whether they are sent changes", () => {
+  const t = text();
+  const set = (over: object, version: object): QuestionSet => ({ draft: t, versions: [{ ...t, n: 1, at: "", by: "", ...version }], ...over });
+  assert.ok(approvedAsIs(set({}, { pack: 2 }), 2));
+  assert.ok(!approvedAsIs(set({}, { pack: 1 }), 2), "the criteria changed, so the queries did");
+  assert.ok(!approvedAsIs(set({}, { pack: 1 }), null));
+  assert.ok(!approvedAsIs(set({}, {}), 2), "approved without the queries");
+  assert.ok(approvedAsIs(set({ noQueries: true }, {}), 2));
+  assert.ok(!approvedAsIs(set({ noQueries: true }, { pack: 2 }), 2));
+  assert.ok(!approvedAsIs({ draft: t, versions: [] }, 2));
+  assert.ok(!approvedAsIs(null, null));
+});
+
+test("the email says what the attached file is for, only when there is one, and who gets the answers", () => {
+  const mail = (counts?: number) => hospitalEmail({ hospital: "", condition: "fictional disease", text: text(), counts });
+  assert.match(mail(28).text, /attached Excel file: it lists 28 counts/);
+  assert.match(mail(28).text, /<10 for any count from 1 to 9/);
+  assert.match(mail(28).html, /&lt;10/);
+  assert.doesNotMatch(mail().text, /attached/);
+  assert.match(mail().text, /share your hospital's answers with the company that plans the study/);
 });

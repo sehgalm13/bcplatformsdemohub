@@ -2,16 +2,17 @@ import "server-only";
 import { searchClaims } from "./claims";
 import { parseClaimsQuery } from "./claims-model";
 import { SNAP_INSTITUTIONS, SNAP_STUDIES_PER_SITE, type PublicSnapshot, type InstRef, type SnapCard, type SnapInstitution, type SnapRecord, type SnapStudy } from "./feasibility-public-model";
+import type { Ranking } from "./ranking";
 import { runOverview } from "./rwd-overview";
 import { overviewSummary, sourceDef, type OverviewRecord } from "./rwd-overview-model";
 import { incompleteReads, runSiteSearch, sourceLines } from "./site-intel";
+import { RANKED_KEPT, RANKED_WITH_STUDIES, type RankedHospital, type StudyRanking } from "./study-ranking-model";
 import { REGISTRIES, openalexWorksUrl, shownTitle, studyLinks, type Site, type SiteQuery, type SiteStudy } from "./site-intel-model";
 
 /**
- * Version 1's public search: the trial registries (as Site Intelligence's registry mode) and every
- * real-world data source (as its All sources overview), with the study's own search in Site Intelligence.
- * The registries' answer is the very one the search page shows (one shared result). Returns a compact, dated
- * snapshot: what the report and the candidates refer to, whatever the sources say later.
+ * What a study keeps of its search: the trial registries (as Site Intelligence's "Studies and sites") and every real-world data
+ * source (as its All sources overview), read with the settings of the saved search it rests on. A compact, dated snapshot, and
+ * the ranking of the hospitals in it: what the study's pages and its report refer to, whatever the sources say later.
  */
 
 export const toRecord = (r: OverviewRecord): SnapRecord | null =>
@@ -53,36 +54,67 @@ export const toInstitution = (s: Site, found: Pick<Awaited<ReturnType<typeof run
   ...(s.papers != null && s.openalexId ? { papersUrl: openalexWorksUrl(found.names, found.papers.from, found.papers.to, s.openalexId) } : {}),
 });
 
-export async function runPublicSearch(q: SiteQuery, about: { search: string; narrowed: string[] }): Promise<PublicSnapshot> {
+type Found = Awaited<ReturnType<typeof runSiteSearch>>;
+const snapStudy = (st: SiteStudy): SnapStudy => ({
+  title: shownTitle(st),
+  observational: st.type === "OBSERVATIONAL",
+  type: [st.type === "OBSERVATIONAL" ? (st.patientRegistry ? "observational, registry" : "observational") : st.type.toLowerCase() || "type not given", st.phase].filter(Boolean).join(", "),
+  start: st.start,
+  sponsor: st.sponsor,
+  links: studyLinks(st),
+});
+
+/** A ranking as the study keeps it: the first hospitals with their reasons, and the studies behind the numbers of those on top. */
+export function toRanking(found: Found, r: Ranking, by: string): StudyRanking {
+  const index: Record<string, SnapStudy> = {};
+  const keep = (st: SiteStudy) => void (index[st.key] ??= snapStudy(st));
+  const order = [...found.result.sites].sort((a, b) => r.by.get(a.key)!.at - r.by.get(b.key)!.at);
+  const rows = order.slice(0, RANKED_KEPT).map((s, i): RankedHospital => {
+    const x = r.by.get(s.key)!;
+    const why = x.reasons.flatMap((y) => {
+      const st = s.studies.find((z) => z.key === y.key);
+      if (st) keep(st);
+      return st ? [{ key: y.key, words: y.words ?? null, own: y.own }] : [];
+    });
+    const refs = i < RANKED_WITH_STUDIES ? s.studies.slice(0, SNAP_STUDIES_PER_SITE) : null;
+    refs?.forEach(keep);
+    return { ...toInstitution(s, found), place: x.place, tied: x.tied, own: x.own, names: [...new Set([s.name, ...s.variants])].filter((n) => n !== (s.ror?.name ?? s.name)), why, ...(refs ? { studyRefs: refs.map((st) => ({ key: st.key, here: st.recruitingHere })) } : {}) };
+  });
+  return {
+    at: new Date().toISOString(),
+    by,
+    of: order.length,
+    recruiting: order.filter((s) => s.recruitingHere > 0).length,
+    studies: found.result.studies,
+    compared: r.compared,
+    recentFrom: found.recentFrom,
+    rows,
+    index,
+    notes: found.fetched.notes.map((n) => `${REGISTRIES[n.registry].label}: ${n.message}`),
+    sourceLines: sourceLines(found.fetched),
+  };
+}
+
+/** `found`: the registries' answer, when it is at hand already. */
+export async function runPublicSearch(q: SiteQuery, about: { search: string; narrowed: string[] }, found?: Found): Promise<PublicSnapshot> {
   const condition = q.condition.trim();
   const p = { condition, countries: q.countries };
   // One after the other: the registries' answer and the catalogues' copies are the two largest things the server ever holds.
   const reg =
-    condition.length >= 3
+    found ??
+    (condition.length >= 3
       ? await runSiteSearch(q).catch((e: unknown) => ({ error: e instanceof Error ? e.message : "The registries could not be searched." }))
-      : { error: "No condition: the trial registries need one (3 characters or more)." };
+      : { error: "No condition: the trial registries need one (3 characters or more)." });
 
-  const studyIndex: Record<string, SnapStudy> = {};
-  const indexStudy = (st: SiteStudy) => {
-    studyIndex[st.key] ??= {
-      title: shownTitle(st),
-      observational: st.type === "OBSERVATIONAL",
-      type: [st.type === "OBSERVATIONAL" ? (st.patientRegistry ? "observational, registry" : "observational") : st.type.toLowerCase() || "type not given", st.phase].filter(Boolean).join(", "),
-      start: st.start,
-      sponsor: st.sponsor,
-      links: studyLinks(st),
-    };
-    return { key: st.key, here: st.recruitingHere };
-  };
   const registries: PublicSnapshot["registries"] =
     "error" in reg
       ? { studies: 0, institutions: [], shown: 0, notes: [], sourceLines: [], error: reg.error }
       : {
           studies: reg.result.studies,
           shown: Math.min(reg.result.sites.length, SNAP_INSTITUTIONS),
-          studyIndex,
           recentFrom: reg.recentFrom,
-          institutions: reg.result.sites.slice(0, SNAP_INSTITUTIONS).map((s) => ({ ...toInstitution(s, reg), studyRefs: s.studies.slice(0, SNAP_STUDIES_PER_SITE).map(indexStudy) })),
+          // The studies behind each number are kept with the ranking.
+          institutions: reg.result.sites.slice(0, SNAP_INSTITUTIONS).map((s) => toInstitution(s, reg)),
           all: reg.result.sites.map((s): InstRef => [siteKey(s), s.ror?.name ?? s.name, s.country, s.studies.length, s.recruitingHere]),
           notes: reg.fetched.notes.map((n) => `${REGISTRIES[n.registry].label}: ${n.message}`),
           incomplete: incompleteReads(reg.fetched),

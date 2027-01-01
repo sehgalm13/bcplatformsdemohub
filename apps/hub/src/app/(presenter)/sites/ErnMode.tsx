@@ -1,5 +1,4 @@
-import { siteHref } from "@/lib/study-place";
-import { StudyField } from "@/components/sites/StudyField";
+import { siteHref } from "@/lib/site-href";
 import { CountryMenu } from "@/components/sites/CountryMenu";
 import { TickMenu } from "@/components/sites/TickMenu";
 import Link from "next/link";
@@ -52,7 +51,6 @@ export async function ErnMode({ sp }: { sp: Params }) {
     <>
       <SearchBox open={!!error} summary={searchSummary(q.networks.length ? q.networks.join(", ") : "all networks", q.countries, [q.fullOnly ? "full members only" : "", q.text ? `name: ${q.text}` : ""])}>
       <form className="si-form" method="get" action="/sites" data-testid="ern-form">
-        <StudyField />
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="ern" />
         <Carried sp={sp} own={["countries"]} />

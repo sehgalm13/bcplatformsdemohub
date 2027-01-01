@@ -1,5 +1,4 @@
-import { siteHref } from "@/lib/study-place";
-import { StudyField } from "@/components/sites/StudyField";
+import { siteHref } from "@/lib/site-href";
 import { InfoTip } from "@/components/sites/Info";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
@@ -56,7 +55,6 @@ export async function HdhMode({ sp, conditions }: { sp: Params; conditions: stri
     <>
       <SearchBox key={JSON.stringify(sp)} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", ["France"])}>
       <form className="si-form" method="get" action="/sites" data-testid="hdh-form" data-follow="" data-steps={stepsAhead(tabSteps(SOURCE))}>
-        <StudyField />
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="hdhfr" />
         <input type="hidden" name="go" value="1" />

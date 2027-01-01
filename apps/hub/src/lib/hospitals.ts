@@ -1,10 +1,12 @@
 import "server-only";
 import { loadHospitalQuestions, loadSiteSponsors } from "@demo-hub/content";
 import { db } from "./db";
-import { toStudyItem } from "./feasibility";
+import { feasibilityTerms, toStudyItem } from "./feasibility";
+import type { StudyItem, StudyType } from "./feasibility-model";
+import { freezeItems, packMetrics, sameQueries, type Queries } from "./feasibility-partner-model";
 import type { CandidateData } from "./feasibility-public-model";
 import { lintCustomerText } from "./feasibility-text";
-import { byRank, checkWritten, medicinesNamed, names, plainText, rewritten, sameText, strings, studyCodes, textProblems, withStandard, type Answers, type AskedHospital, type HospitalStatus, type HospitalText, type QuestionSet, type Secret } from "./hospital-questions-model";
+import { approvedAsIs, byRank, checkWritten, medicinesNamed, names, plainText, queryProblems, type QueryProblem, rewritten, strings, studyCodes, textProblems, withStandard, type Answers, type AskedHospital, type HospitalStatus, type HospitalText, type QuestionSet, type Secret } from "./hospital-questions-model";
 import { writeHospitalQuestions } from "./protocol-ai";
 import { customerNames } from "./ranking-model";
 import { readOnce } from "./shared";
@@ -22,7 +24,7 @@ export const setOf = (stored: unknown): QuestionSet | null => {
 async function studyOf(id: string) {
   const s = await db.feasibilityStudy.findUnique({
     where: { id },
-    select: { id: true, accountId: true, title: true, protocolRef: true, condition: true, countries: true, sample: true, search: true, hospitalQuestions: true, summary: true, account: { select: { name: true } }, items: { orderBy: { order: "asc" } } },
+    select: { id: true, accountId: true, title: true, protocolRef: true, condition: true, countries: true, sample: true, search: true, studyTypes: true, hospitalQuestions: true, summary: true, account: { select: { name: true } }, items: { orderBy: { order: "asc" } } },
   });
   if (!s) return null;
   const items = s.items.map(toStudyItem);
@@ -35,18 +37,44 @@ export type HospitalStudy = NonNullable<Awaited<ReturnType<typeof studyOf>>>;
 export const hospitalStudy = studyOf;
 
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
+/** Everybody a study asks, best placed first: the hospitals chosen from its ranking or added by hand, then data partners from our lists. */
 export async function askedHospitals(studyId: string): Promise<AskedHospital[]> {
-  const rows = await db.feasibilityHospital.findMany({ where: { studyId }, include: { candidate: { select: { name: true, country: true, data: true } } }, orderBy: [{ addedAt: "asc" }, { id: "asc" }] });
+  const rows = await db.feasibilityHospital.findMany({ where: { studyId }, include: { candidate: { select: { key: true, name: true, country: true, data: true } }, partner: true }, orderBy: [{ addedAt: "asc" }, { id: "asc" }] });
   return rows
     .map((r): AskedHospital => {
-      const d = r.candidate.data as unknown as CandidateData;
-      const country = r.candidate.country;
+      const d = r.candidate?.data as unknown as CandidateData | undefined;
+      const country = r.candidate?.country ?? r.partner?.country ?? "";
       // "Town, Country": the country stands apart.
-      const city = country && d.holder.endsWith(`, ${country}`) ? d.holder.slice(0, -country.length - 2) : d.holder === country ? "" : d.holder;
-      return { id: r.id, name: r.candidate.name, city, country, rank: d.rank ?? null, ror: /^https:\/\/ror\.org\//.test(d.url) ? d.url : "", status: r.status as HospitalStatus, version: r.version, sentOn: iso(r.sentAt), answers: (r.answers ?? {}) as unknown as Answers, notes: r.notes };
+      const city = !d ? "" : country && d.holder.endsWith(`, ${country}`) ? d.holder.slice(0, -country.length - 2) : d.holder === country ? "" : d.holder;
+      const p = r.partner;
+      return {
+        id: r.id,
+        key: r.candidate?.key ?? `partner:${r.partnerId}`,
+        name: r.candidate?.name ?? p?.name ?? "",
+        city,
+        country,
+        rank: d?.rank ?? null,
+        ror: d && /^https:\/\/ror\.org\//.test(d.url) ? d.url : "",
+        status: r.status as HospitalStatus,
+        version: r.version,
+        sentOn: iso(r.sentAt),
+        answers: (r.answers ?? {}) as unknown as Answers,
+        notes: r.notes,
+        partner: p && { id: p.id, setting: p.setting, dataModel: p.dataModel, dataPeriod: p.dataPeriod, accessRoute: p.accessRoute },
+        packVersion: r.packVersion,
+        reason: r.reason,
+        governance: (r.governance ?? []) as unknown as AskedHospital["governance"],
+        fit: (r.fit ?? {}) as Record<string, string>,
+        countSource: r.countSource,
+        dataAsOf: r.dataAsOf,
+      };
     })
     .sort(byRank);
 }
+
+/** The queries as the criteria stand now, and the pack that holds them already. */
+export const queriesNow = (items: StudyItem[], studyTypes: string[]): Queries => ({ items: freezeItems(items), metrics: packMetrics(items, studyTypes as StudyType[], feasibilityTerms().biomarker_words) });
+export const packOf = (packs: { version: number; items: unknown; metrics: unknown }[], now: Queries): number | null => packs.find((p) => sameQueries(p, now))?.version ?? null;
 
 /** What stands in the way of approving a text, and what to agree with the customer. */
 export async function checkText(s: HospitalStudy, t: HospitalText): Promise<{ problems: string[]; medicines: string[] }> {
@@ -59,35 +87,24 @@ export interface HospitalsView {
   study: HospitalStudy;
   set: QuestionSet | null;
   rows: AskedHospital[];
-  /** Kept institutions not asked yet. */
-  others: { id: string; name: string; place: string; rank: number | null }[];
   problems: string[];
   medicines: string[];
-  /** The draft differs from the newest approved text. */
+  /** The queries as they stand, what keeps them from being sent, and the pack that holds them already. */
+  queries: Queries & { problems: QueryProblem[]; pack: number | null };
+  /** What stands there differs from the newest approved version: the text, or the queries with it. */
   changed: boolean;
 }
-export async function loadHospitals(studyId: string): Promise<HospitalsView | null> {
+/** `blockers`: what is still to settle in the criteria. */
+export async function loadHospitals(studyId: string, blockers: number): Promise<HospitalsView | null> {
   const s = await studyOf(studyId);
   if (!s) return null;
   const set = setOf(s.hospitalQuestions);
-  const [rows, free] = await Promise.all([
-    askedHospitals(studyId),
-    db.feasibilityCandidate.findMany({ where: { studyId, hospital: null }, select: { id: true, name: true, country: true, data: true }, orderBy: [{ addedAt: "asc" }, { id: "asc" }] }),
-  ]);
-  const changed = !!set && !sameText(set.draft, set.versions.at(-1));
+  const now = queriesNow(s.items, s.studyTypes);
+  const [rows, packs] = await Promise.all([askedHospitals(studyId), db.feasibilityPack.findMany({ where: { studyId }, orderBy: { version: "desc" } })]);
+  const pack = packOf(packs, now);
+  const changed = !!set && !approvedAsIs(set, pack);
   const check = set && changed ? await checkText(s, set.draft) : { problems: [], medicines: [] };
-  return {
-    study: s,
-    set,
-    rows,
-    others: free
-      .map((c) => ({ ...c, d: c.data as unknown as CandidateData }))
-      .filter((c) => c.d.kind === "institution")
-      .map((c) => ({ id: c.id, name: c.name, place: c.d.holder, rank: c.d.rank?.place ?? null }))
-      .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || 0),
-    changed,
-    ...check,
-  };
+  return { study: s, set, rows, queries: { ...now, problems: queryProblems(s.items, blockers, s.secret), pack }, changed, ...check };
 }
 
 /** The set's start without Claude. */

@@ -8,16 +8,17 @@ import { feasibilityTerms } from "./feasibility";
 import type { PublicSnapshot } from "./feasibility-public-model";
 import { draftReports } from "./feasibility-report";
 import { withStandard, type QuestionSet } from "./hospital-questions-model";
+import type { StudyRanking } from "./study-ranking-model";
 
 /**
  * The fictional sample study (content/feasibility/sample-study.yaml), created on first use in every
- * database: a finished Version 2 study with both reports issued, for training and demos. View-only.
+ * database: a finished study, its first report on public data and its second with the answers, for training and demos. View-only.
  */
 let building: Promise<void> | null = null;
 export async function ensureSampleStudy(): Promise<void> {
-  const there = await db.feasibilityStudy.findFirst({ where: { sample: true }, select: { id: true, hospitalQuestions: true } });
-  if (there?.hospitalQuestions) return;
-  // One from before the questions to hospitals existed is made anew: everything in it comes from the file.
+  const there = await db.feasibilityStudy.findFirst({ where: { sample: true }, select: { id: true, runs: { select: { ranking: true } } } });
+  if (there?.runs.some((r) => r.ranking)) return;
+  // One from before a part existed is made anew: everything in it comes from the file.
   building ??= (there ? db.feasibilityStudy.deleteMany({ where: { id: there.id, sample: true } }).then(build) : build()).finally(() => {
     building = null;
   });
@@ -96,7 +97,24 @@ async function build() {
     },
     claims: [],
   };
-  const run = await db.feasibilityPublicRun.create({ data: { studyId: study.id, params: snapshot.params as object, snapshot: snapshot as unknown as object, ranBy: BY } });
+  const places = new Map(y.public.hospitals.asked.map((a) => [a.key, a.rank]));
+  const index = Object.fromEntries(y.public.studies.map((st) => [st.key, { title: st.title, observational: st.type.includes("observational"), type: st.type, start: st.start, sponsor: "Sample Sponsor (fictional)", links: [] }]));
+  const ranking: StudyRanking = {
+    at,
+    by: "sample",
+    of: y.public.institutions.length,
+    recruiting: y.public.institutions.filter((i) => i.recruiting).length,
+    studies: snapshot.registries.studies,
+    compared: snapshot.registries.studies,
+    recentFrom: new Date().getUTCFullYear() - 4,
+    rows: [...snapshot.registries.institutions]
+      .sort((a, b) => (places.get(a.key) ?? 99) - (places.get(b.key) ?? 99))
+      .map((i, n) => ({ ...i, place: places.get(i.key) ?? n + 1, tied: 0, own: 0, names: [], why: y.public.studies.filter((st) => st.at.includes(i.key)).map((st) => ({ key: st.key, words: st.words, own: false })) })),
+    index,
+    notes: [],
+    sourceLines: snapshot.registries.sourceLines,
+  };
+  const run = await db.feasibilityPublicRun.create({ data: { studyId: study.id, params: snapshot.params as object, snapshot: snapshot as unknown as object, ranking: ranking as unknown as object, ranBy: BY } });
   for (const key of y.public.candidates) {
     const rec = snapshot.rwd.records.find((r) => r.id === key);
     const inst = snapshot.registries.institutions.find((i) => i.key === key);
@@ -107,53 +125,46 @@ async function build() {
       data: { studyId: study.id, runId: run.id, key: rec ? rec.key : `inst:${inst!.key}`, name: data.title, source: rec ? rec.sourceLabel : "Trial registries", country: rec ? rec.meta.countries.join(", ") : inst!.country, data: data as object, fit: y.public.fit[key] ?? {}, addedBy: BY },
     });
   }
-  const h = y.public.hospitals;
-  const own = h.questions.map((q) => ({ ...q, origin: "ai" as const }));
-  const text = { about: h.about.trim(), criteria: h.criteria, questions: withStandard(loadHospitalQuestions(), "advanced non-small cell lung cancer", own), due: "" };
-  const set: QuestionSet = { draft: text, versions: [{ ...text, n: 1, at, by: BY }] };
-  await db.feasibilityStudy.update({ where: { id: study.id }, data: { hospitalQuestions: set as object } });
-  for (const a of h.asked) {
-    const c = await db.feasibilityCandidate.findUnique({ where: { studyId_key: { studyId: study.id, key: `inst:${a.key}` } } });
-    if (!c) continue;
-    await db.feasibilityCandidate.update({ where: { id: c.id }, data: { data: { ...(c.data as object), rank: { place: a.rank, tied: 0, of: y.public.institutions.length, on: at.slice(0, 10) } } } });
-    await db.feasibilityHospital.create({ data: { studyId: study.id, candidateId: c.id, status: a.status, version: 1, sentAt: new Date(at), answers: a.answers, addedBy: BY } });
-  }
   await db.feasibilityStudy.update({ where: { id: study.id }, data: { publicAssessment: { ...y.public.assessment, by: BY, at } } });
   const v1 = await draftReports(study.id, 1, at);
   if (v1) await db.feasibilityReport.create({ data: { studyId: study.id, version: 1, kind: "public", customer: v1.customer as object, internal: v1.internal as object, issuedBy: BY } });
 
-  // Version 2
-  await db.feasibilityStudy.update({ where: { id: study.id }, data: { withPartners: true } });
+
+  // Then the hospitals, and two data partners, are asked and answer.
   const l = await loadStudy(study.id);
   const metrics = packMetrics(l!.items, y.study.study_types as StudyType[], feasibilityTerms().biomarker_words);
   await db.feasibilityPack.create({ data: { studyId: study.id, version: 1, items: freezeItems(l!.items) as object, metrics: metrics as object, createdBy: BY } });
+  const h = y.public.hospitals;
+  const own = h.questions.map((q) => ({ ...q, origin: "ai" as const }));
+  const text = { about: h.about.trim(), criteria: h.criteria, questions: withStandard(loadHospitalQuestions(), "advanced non-small cell lung cancer", own), due: "" };
+  const set: QuestionSet = { draft: text, versions: [{ ...text, n: 1, at, by: BY, pack: 1 }] };
+  await db.feasibilityStudy.update({ where: { id: study.id }, data: { hospitalQuestions: set as object } });
   const metricKey = (k: string) => k.replace(/^(attr|ev|cmp|bm|fu):([a-z0-9]+)/, (_, kind: string, item: string) => `${kind}:${ids.get(item) ?? item}`);
+  type Gave = { dataAsOf?: string; governance?: object[]; fit?: object; counts?: Record<string, number | "small"> };
+  const gave = (x: Gave) => ({ governance: x.governance ?? [], fit: x.fit ?? {}, dataAsOf: x.dataAsOf ?? "", countSource: x.counts ? "Fictional counts for the sample study" : "" });
+  const count = async (hospitalId: string, x: Gave) => {
+    for (const [k, v] of Object.entries(x.counts ?? {})) {
+      const metric = metricKey(k);
+      if (metrics.some((m) => m.key === metric)) await db.feasibilityCount.create({ data: { hospitalId, metric, value: v === "small" ? null : v, small: v === "small", packVersion: 1, enteredBy: BY } });
+    }
+  };
+  for (const a of h.asked) {
+    const c = await db.feasibilityCandidate.findUnique({ where: { studyId_key: { studyId: study.id, key: `inst:${a.key}` } } });
+    if (!c) continue;
+    await db.feasibilityCandidate.update({ where: { id: c.id }, data: { data: { ...(c.data as object), rank: { place: a.rank, tied: 0, of: y.public.institutions.length, on: at.slice(0, 10) } } } });
+    const asked = await db.feasibilityHospital.create({ data: { studyId: study.id, candidateId: c.id, status: a.status, version: 1, packVersion: 1, sentAt: new Date(at), answers: a.answers, reason: a.reason ?? "", addedBy: BY, ...gave(a) } });
+    await count(asked.id, a);
+  }
   for (const p of y.partners) {
     const partner = await db.dataPartner.upsert({
       where: { name: p.name },
       update: {},
       create: { name: p.name, country: p.country, setting: p.setting ?? "", dataModel: p.dataModel ?? "", dataPeriod: p.dataPeriod ?? "", createdBy: BY },
     });
-    const sp = await db.feasibilityStudyPartner.create({
-      data: {
-        studyId: study.id,
-        partnerId: partner.id,
-        status: p.status,
-        packVersion: 1,
-        sentAt: new Date(at),
-        receivedAt: p.status === "received" ? new Date(at) : null,
-        reason: p.reason ?? "",
-        governance: p.governance ?? [],
-        fit: p.fit ?? {},
-        dataAsOf: p.dataAsOf ?? "",
-        countSource: "Fictional counts for the sample study",
-      },
+    const asked = await db.feasibilityHospital.create({
+      data: { studyId: study.id, partnerId: partner.id, status: p.status === "received" ? "answered" : p.status, version: 1, packVersion: 1, sentAt: new Date(at), reason: p.reason ?? "", addedBy: BY, ...gave(p) },
     });
-    for (const [k, v] of Object.entries(p.counts ?? {})) {
-      const key = metricKey(k);
-      if (!metrics.some((m) => m.key === key)) continue;
-      await db.feasibilityCount.create({ data: { studyPartnerId: sp.id, metric: key, value: v === "small" ? null : v, small: v === "small", packVersion: 1, enteredBy: BY } });
-    }
+    await count(asked.id, p);
   }
   await db.feasibilityStudy.update({ where: { id: study.id }, data: { partnerAssessment: { ...y.assessment, by: BY, at } } });
   const v2 = await draftReports(study.id, 2, at);

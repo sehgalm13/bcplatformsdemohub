@@ -1,4 +1,3 @@
-import { StudyField } from "@/components/sites/StudyField";
 import { CountryMenu } from "@/components/sites/CountryMenu";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { InfoTip } from "@/components/sites/Info";
@@ -47,7 +46,6 @@ export async function StudiesMode({ sp }: { sp: Params }) {
     <>
       <SearchBox open={!q || !!error} summary={searchSummary(typed, q && q.countries.length < ALL_COUNTRIES.length ? q.countries : [], [])}>
         <form className="si-form" method="get" action="/sites" data-testid="pm-form" key={withParams(sp, {})}>
-          <StudyField />
           <input type="hidden" name="mode" value="studies" />
           <div className="si-row sx-menus">
             <label>

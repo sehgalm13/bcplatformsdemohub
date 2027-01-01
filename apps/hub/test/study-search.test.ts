@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import type { SnapInstitution, SnapRecord } from "../src/lib/feasibility-public-model";
 import { recordCounts, recordRows, parseRecordFilter, periodWords, statedWords } from "../src/lib/study-records-model";
-import { firstSearch, institutionKey, joined, keepHolder, keepRecord, keepSite, keptWords, narrowedBy, otherScope, plannedFrom, queryIn, sameScope, sameSearch, searchIn } from "../src/lib/study-search-model";
+import { institutionKey, joined, keepRecord, keepSite, narrowedBy, otherScope, plannedFrom, queryIn, sameSearch, searchIn } from "../src/lib/study-search-model";
 
 test("the study's search: what decides what is found, and nothing else", () => {
   const s = searchIn({ study: "abc", condition: " Lung cancer ", countries: ["Finland", "Germany"], status: "any", view: "studies", page: "2", find: "x", partners: "1" });
@@ -15,18 +15,6 @@ test("the study's search: what decides what is found, and nothing else", () => {
   assert.ok(!sameSearch("", ""), "no search is not a search");
   assert.equal(searchIn({}), "");
   assert.equal(searchIn({ condition: "ab" }), "", "one that cannot be searched");
-  assert.ok(sameScope(s, "lung cancer", ["Germany", "Finland"]));
-  assert.ok(!sameScope(s, "lung cancer", ["Germany"]));
-});
-
-test("a study starts from the protocol's disease and countries, never from its first year", () => {
-  assert.equal(firstSearch({ search: "", condition: "asthma", countries: ["Italy"] }, null), "condition=asthma&countries=Italy");
-  assert.equal(firstSearch({ search: "condition=copd", condition: "asthma", countries: ["Italy"] }, null), "condition=copd", "its own search goes before");
-  assert.equal(firstSearch({ search: "", condition: "asthma", countries: ["Italy"] }, { condition: "severe asthma", countries: ["Spain"], since: 2016, sinceFrom: "" }), "condition=severe+asthma&countries=Spain");
-  assert.equal(firstSearch({ search: "", condition: "", countries: [] }, null), "");
-  const planned = { search: "", startSearch: "condition=copd&since=2015", condition: "asthma", countries: ["Italy"] };
-  assert.equal(firstSearch(planned, null), "condition=copd&since=2015", "the saved search it was planned from, settings and all");
-  assert.equal(firstSearch({ ...planned, search: "condition=gout" }, null), "condition=gout");
 });
 
 test("a study planned from a saved search: its settings, and what the protocol names instead", () => {
@@ -51,21 +39,16 @@ test("what narrows a search is said in words", () => {
 });
 
 const site = { key: "ror:https://ror.org/01", name: "Example Hospital", city: "Town", country: "Finland", ror: "https://ror.org/01", studies: 3, observational: 1, interventional: 2, recruiting: 1, recent: 0, latestStart: "", papers: null, registries: ["CT.gov"], sponsors: ["Some Pharma"] } as unknown as SnapInstitution;
-test("an institution found by both searches is one candidate, its evidence joined and its own words kept", () => {
+test("an institution kept again gains what is new, and its own words stay", () => {
   const a = keepSite(site, ["ClinicalTrials.gov line"]);
-  const b = keepHolder({ key: site.key, name: "EXAMPLE HOSPITAL", ror: site.ror!, city: "Town", countries: ["Finland"], evidence: ["2 data sources (EMA)"] }, "Catalogue line");
-  assert.equal(a.key, b.key);
   assert.equal(a.key, institutionKey(site.key));
-  const both = joined(a.data, b.data);
+  const more = { ...a.data, title: "EXAMPLE HOSPITAL", evidence: ["2 data sources (EMA)"], matchLabel: "Holds or studies real-world data" };
+  const both = joined(a.data, more);
   assert.equal(both.title, "Example Hospital");
   assert.equal(both.matchLabel, "Trial experience; Holds or studies real-world data");
   assert.ok(both.evidence.includes("2 data sources (EMA)") && both.evidence.length === a.data.evidence.length + 1);
-  assert.deepEqual(joined(both, b.data), both, "keeping it again changes nothing");
+  assert.deepEqual(joined(both, more), both, "keeping it again changes nothing");
   assert.ok(!JSON.stringify(a).includes("Some Pharma"), "sponsors stay internal");
-});
-test("what keeping did, in words", () => {
-  assert.equal(keptWords(3, 1, 12), "3 kept. 1 was already kept. 12 candidates in all.");
-  assert.equal(keptWords(0, 2, 2), "2 were already kept: nothing new. 2 candidates in all.");
 });
 
 const rec = (id: string, over: Partial<SnapRecord> = {}, meta: Partial<SnapRecord["meta"]> = {}) =>
@@ -87,4 +70,31 @@ test("records of a real-world data search: kinds, weaker matches, filters", () =
   assert.equal(periodWords({ periodFrom: "2010-01-01", periodTo: null }), "from 2010");
   assert.equal(statedWords(null, "yes", "no"), "not stated");
   assert.equal(keepRecord(all[1], []).key, "ema:a");
+});
+
+test("the ranking a study keeps: filters, places, words and the file", async () => {
+  const { filterRanking, parseRankFilter, placeWords, rankCountries, rankingCsv, sharedWords } = await import("../src/lib/study-ranking-model");
+  type Hospital = import("../src/lib/study-ranking-model").RankedHospital;
+  const h = (name: string, country: string, place: number, over: Partial<Hospital> = {}): Hospital => ({ ...site, key: name, name, country, place, tied: 0, own: 0, names: [], why: [], ...over });
+  const rows = [h("Hôpital Exemple", "France", 1, { names: ["CHU Exemple"], why: [{ key: "n", words: null, own: false }, { key: "a", words: ["egfr", "stage"], own: true }], own: 1 }), h("Klinik Muster", "Germany", 2, { tied: 1 }), h("=EVIL()", "Germany", 2, { tied: 1 })];
+  const names = (sp: Record<string, string>) => filterRanking(rows, parseRankFilter(sp), (r) => r.name.startsWith("Klinik")).map((r) => r.name);
+  assert.equal(names({}).length, 3);
+  assert.deepEqual(names({ find: "hopital" }), ["Hôpital Exemple"], "accents do not matter");
+  assert.deepEqual(names({ find: "chu" }), ["Hôpital Exemple"], "nor the spelling a registry uses");
+  assert.deepEqual(names({ country: "Germany", partners: "1" }), ["Klinik Muster"]);
+  assert.deepEqual(rankCountries(rows), [["Germany", 2], ["France", 1]]);
+  assert.deepEqual(rows.map(placeWords), ["1", "2=", "2="]);
+  assert.equal(sharedWords(rows[0]), "egfr, stage", "of the closest study that could be compared");
+  const csv = rankingCsv({ at: "2027-01-01T00:00:00Z", by: "x", of: 9, recruiting: 1, studies: 3, compared: 2, recentFrom: 2023, rows, index: { a: { title: "A", observational: true, type: "", start: "", sponsor: "", links: [{ label: "NCT1", href: "x" }] } }, notes: [], sourceLines: ["ClinicalTrials.gov line"] }, { title: "Study", customer: "Customer (fictional)", search: "asthma" }, () => "", (r) => r.place === 1);
+  assert.match(csv, /NCT1 \(egfr, stage\)/);
+  assert.match(csv, /3 of 9 hospitals/);
+  assert.doesNotMatch(csv, /,=EVIL/, "no formula");
+});
+
+test("how old a saved search is, by the calendar", async () => {
+  const { agoWords, daysSince, OLD_DAYS } = await import("../src/lib/saved-search-model");
+  const now = new Date("2027-01-31T01:00:00Z");
+  assert.equal(daysSince(new Date("2027-01-30T23:00:00Z"), now), 1);
+  assert.equal(daysSince(new Date("2027-01-01T12:00:00Z"), now), OLD_DAYS, "30 days old is not more than 30");
+  assert.deepEqual([0, 1, 45].map(agoWords), ["today", "yesterday", "45 days ago"]);
 });

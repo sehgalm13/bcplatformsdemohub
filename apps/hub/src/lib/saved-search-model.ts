@@ -86,6 +86,7 @@ export function cleanQuery(search: string): string {
   const p = new URLSearchParams(search.replace(/^\?/, ""));
   for (const k of PAGE_ONLY) p.delete(k);
   // The order by closeness belongs to a feasibility study.
+  // An order only studies had, in addresses from before January 2027.
   if (p.get("sort") === "match") p.delete("sort");
   if (p.get("mode") !== "rwd" || p.get("cat") === "all") p.delete("view");
   for (const [k, v] of [...p]) if (!v.trim()) p.delete(k, v);
@@ -441,3 +442,12 @@ export const STALE_MS = 16 * 60 * 1000;
 export type VersionStatus = "results" | "summary" | "done" | "failed";
 export const versionStatus = (v: { status: string; startedAt: Date }, now = Date.now()): VersionStatus =>
   v.status === "done" || v.status === "failed" ? v.status : now - v.startedAt.getTime() > STALE_MS ? "failed" : v.status === "summary" ? "summary" : "results";
+
+// ---------- running a search again ----------
+
+/** Registries change every day: after so many days a search is better run again before a study rests on it. */
+export const OLD_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Whole days since, by the calendar (UTC). */
+export const daysSince = (at: Date, now = new Date()): number => Math.max(0, Math.floor(now.getTime() / DAY_MS) - Math.floor(at.getTime() / DAY_MS));
+export const agoWords = (days: number): string => (days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`);

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { siteHref } from "@/lib/study-place";
 import { Info, InfoTip } from "@/components/sites/Info";
 import { MoreRows } from "@/components/sites/MoreRows";
 import { ProgressSlot } from "@/components/sites/ProgressSlot";
@@ -12,7 +11,6 @@ import { EXPERT_SORTS, filterExperts, parseExpertFilter, type ExpertRow } from "
 import { siteMarks, type PartnerIndex } from "@/lib/partner-match-model";
 import { PublicationsError } from "@/lib/publications";
 import { chosenNames, countryName, PUBLICATION_YEARS, withTrialSites } from "@/lib/publications-model";
-import type { Ranking } from "@/lib/ranking";
 import type { Site, SiteQuery } from "@/lib/site-intel-model";
 
 type Params = Record<string, string | string[] | undefined>;
@@ -42,7 +40,7 @@ export function ExpertsLoading({ query }: { query: string }) {
 }
 
 /** The key opinion leaders of a search: one row per person, each number opening the papers, guidelines or studies it counts. */
-export async function ExpertsView({ q, sp, sites, partnerIdx, query, ranks }: { q: SiteQuery; sp: Params; sites: Site[]; partnerIdx: PartnerIndex | null; query: string; ranks: Ranking | null }) {
+export async function ExpertsView({ q, sp, sites, partnerIdx, query, at, placeOf }: { q: SiteQuery; sp: Params; sites: Site[]; partnerIdx: PartnerIndex | null; query: string; /** Where the view stands, when that is a feasibility study: its page, and what its address always holds. */ at?: { path: string; keep: Record<string, string> }; /** A hospital's place in that study's ranking, by its ROR identifier. */ placeOf?: (ror: string) => number | undefined }) {
   let found: Awaited<ReturnType<typeof runExperts>>;
   try {
     found = await runExperts(q, chosenNames(sp.names));
@@ -112,8 +110,8 @@ export async function ExpertsView({ q, sp, sites, partnerIdx, query, ranks }: { 
         <NoResults testid="kol-none" what="people with two papers" tips={["Tick more countries.", "Tick more names of the condition in the Publications view."]} />
       ) : (
         <>
-          <SoftForm action="/sites" className="kol-filter" testId="kol-filter" usual={{ esort: "active" }} key={query}>
-            {Object.entries(sp).flatMap(([k, v]) => (EXPERT_KEYS.includes(k) || k === "page" || k === "refresh" || v === undefined ? [] : (Array.isArray(v) ? v : [v]).map((y, i) => <input key={`${k}${i}`} type="hidden" name={k} value={y} />)))}
+          <SoftForm action={at?.path ?? "/sites"} className="kol-filter" testId="kol-filter" usual={{ esort: "active" }} key={query}>
+            {Object.entries(at?.keep ?? sp).flatMap(([k, v]) => (EXPERT_KEYS.includes(k) || k === "page" || k === "refresh" || v === undefined ? [] : (Array.isArray(v) ? v : [v]).map((y, i) => <input key={`${k}${i}`} type="hidden" name={k} value={y} />)))}
             <label>
               <span className="sr-only">Find</span>
               <input name="who" type="search" maxLength={80} defaultValue={f.who} placeholder="Person, hospital or city" data-testid="kol-who" />
@@ -148,7 +146,7 @@ export async function ExpertsView({ q, sp, sites, partnerIdx, query, ranks }: { 
           {f.ror && (
             <p className="small" data-testid="kol-at">
               {rows.length ? <>People who work at {x.rows.flatMap((e) => e.orgs).find((o) => o.ror.endsWith(`/${f.ror}`))?.name}, also beside another hospital. </> : "Nobody with two papers on the disease names this hospital as their workplace. "}
-              <Link href={siteHref(`/sites?${allOf(query)}`)}>Show everybody</Link>
+              <Link href={at ? `${at.path}?${new URLSearchParams(at.keep)}` : `/sites?${allOf(query)}`}>Show everybody</Link>
             </p>
           )}
           {rows.length === 0 ? (
@@ -174,7 +172,7 @@ export async function ExpertsView({ q, sp, sites, partnerIdx, query, ranks }: { 
                     {rows.slice(0, ROWS_TOP).map((e, i) => {
                       const [main, ...more] = e.orgs;
                       const keys = site.get(main.ror);
-                      const place = keys && ranks ? Math.min(...keys.map((k) => ranks.by.get(k)?.place ?? Infinity)) : Infinity;
+                      const place = keys && placeOf?.(main.ror);
                       return (
                         <tr key={e.id} className={i >= SHOWN ? "si-extra" : undefined} data-testid="kol-row">
                           <td className="si-name">
@@ -203,7 +201,7 @@ export async function ExpertsView({ q, sp, sites, partnerIdx, query, ranks }: { 
                             )}
                             <span className="si-place si-flush">
                               {[main.city, countryName(main.cc)].filter(Boolean).join(", ")}
-                              {keys && (Number.isFinite(place) ? ` · trial site, rank ${nf(place)}` : " · also a trial site")}
+                              {keys && (place ? ` · trial site, rank ${nf(place)}` : " · also a trial site")}
                             </span>
                             {more.length > 0 && <span className="si-place si-flush">Also: {more.slice(0, 2).map((o) => o.name).join("; ")}</span>}
                             <PartnerBadges marks={siteMarks(partnerIdx, { name: main.name, city: main.city, country: countryName(main.cc) })} short />

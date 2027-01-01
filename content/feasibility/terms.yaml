@@ -114,7 +114,7 @@ glossary:
     match: [biomarker, biomarkers]
     text: A measurable sign in the body, such as a gene mutation (EGFR) or protein expression (PD-L1), that defines a subgroup of patients.
   # Public data
-  - term: Public data (Version 1)
+  - term: Public data
     group: Public data
     match: [public search]
     text: What public trial registries and data catalogues say about themselves. It shows where data and study experience are, never how many patients meet the criteria.
@@ -125,7 +125,7 @@ glossary:
   - term: Candidate source
     group: Public data
     match: [candidate source, candidate sources]
-    text: A data source or institution the team keeps from the study's search as worth approaching. Keeping it records its evidence and source line.
+    text: A data source or institution the team keeps as worth approaching. Keeping it records its evidence and source line.
   - term: Coverage matrix
     group: Public data
     match: [coverage matrix, coverage]
@@ -158,35 +158,43 @@ glossary:
     group: Public data
     match: [source line, source lines]
     text: The credit and date each public source requires when its information is reused. Every candidate and the customer report carry them.
-  # Version 2
+  # Asking hospitals
   - term: Data partner
-    group: Data partners and counts
+    group: Questions, queries and counts
     match: [data partner, data partners]
-    text: A BC Platforms partner that holds patient data and runs the study's criteria on its own data, returning aggregate counts only. The data never leaves the partner.
+    text: A hospital, registry or network BC Platforms already works with. It is asked the same as every other hospital and returns aggregate counts only; the data never leaves it.
+  - term: Questions
+    group: Questions, queries and counts
+    match: [questions to hospitals]
+    text: What a doctor or study team can answer from experience, in a few minutes - how many such patients they see, whether the study fits, whether they would take part. Their numbers are estimates.
+  - term: Queries
+    group: Questions, queries and counts
+    match: [queries]
+    text: The study as exact counts to run on a hospital's own records. Each criterion with its codes, in the order to apply them, and what to count. They go out as an Excel file to fill in; only counts come back.
   - term: Query pack
-    group: Data partners and counts
+    group: Questions, queries and counts
     match: [query pack]
-    text: The frozen criteria and the list of counts the partners are asked for, printable and as a CSV template. If the criteria change, a new pack version is made.
+    text: One version of the queries, kept as it was when it was approved. If the criteria change, a new version is made.
   - term: Aggregate counts
-    group: Data partners and counts
+    group: Questions, queries and counts
     match: [aggregate counts]
     text: Numbers of patients (for example 330 meet all criteria), never records about any one patient.
   - term: "<10"
-    group: Data partners and counts
+    group: Questions, queries and counts
     match: ["<10", small cell, small cells]
     text: Any count from 1 to 9 is written "<10" so that small groups of patients cannot be singled out. Pooled totals then read "at least N".
   - term: Pooled
-    group: Data partners and counts
+    group: Questions, queries and counts
     match: [pooled, pooling]
-    text: The partners' counts added together for the same criterion. Percentages are not pooled.
+    text: The counts of all who ran the queries, added together for the same criterion. Percentages are not pooled.
   - term: Stale count
-    group: Data partners and counts
+    group: Questions, queries and counts
     match: [stale, earlier pack]
-    text: A count that answered an earlier version of the criteria. It is left out until the partner answers the current pack.
-  - term: Governance steps
-    group: Data partners and counts
-    match: [governance, governance steps]
-    text: The approvals a partner needs before it runs a query (for example a data permit or a board review), as the partner states them. The hub never estimates how long they take.
+    text: A count that answered an earlier version of the criteria. It is left out until the current queries are answered.
+  - term: Approval steps
+    group: Questions, queries and counts
+    match: [approval steps, governance]
+    text: The approvals a hospital needs before it takes part or runs a query (for example a data permit or a board review), as it states them. The hub never estimates how long they take.
   - term: Person-years
     group: Statistics
     match: [person-years, person-time]

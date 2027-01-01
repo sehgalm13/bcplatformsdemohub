@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { planStudy, type PlanState } from "@/app/(presenter)/feasibility/search-actions";
+import { agoWords, OLD_DAYS } from "@/lib/saved-search-model";
+import { RunAgain, type Again } from "./SaveSearch";
 
 export interface PlannedStudy {
   id: string;
@@ -11,10 +13,15 @@ export interface PlannedStudy {
   customer: string;
 }
 
-/** "Plan feasibility study" on a saved search: the study it becomes once the customer sends the protocol, or the one there is. */
-export function PlanStudy({ searchId, version, title, customer, lead, studies }: { searchId: string; version: number; title: string; customer: string; lead: string; studies: PlannedStudy[] }) {
+/**
+ * "Plan feasibility study" on a saved search: the study it becomes once the customer sends the protocol, or the one there is.
+ * The study rests on this search from then on, so its date is said first, and one that is old is better run again before.
+ */
+export function PlanStudy({ from, query, version, days, title, lead, studies, open = false }: { from: Again; query: string; version: number; /** How old the search is. */ days: number; title: string; lead: string; studies: PlannedStudy[]; /** Opens by itself. */ open?: boolean }) {
+  const customer = from.customer.slice(0, 120);
+  const old = days > OLD_DAYS;
   const box = useRef<HTMLDialogElement>(null);
-  const [made, setMade] = useState(false);
+  const [made, setMade] = useState(open);
   // Kept by the page, not the form: an answer that was refused would empty them.
   const [now, setNow] = useState({ customer, title, lead });
   const [state, action, pending] = useActionState<PlanState, FormData>(planStudy, {});
@@ -29,9 +36,16 @@ export function PlanStudy({ searchId, version, title, customer, lead, studies }:
   );
   const form = (
     <form action={action} className="ss-form" data-testid="ps-form">
-        <input type="hidden" name="saved" value={searchId} />
+        <input type="hidden" name="saved" value={from.id} />
         <input type="hidden" name="version" value={version} />
-        <p>You add the customer&apos;s protocol next. Once it is read, this search opens with the same settings and its hospitals are ranked by the protocol.</p>
+        <p data-testid="ps-date" className={old ? "issue-warning" : undefined}>
+          This search was run on <strong>{from.on}</strong> ({agoWords(days)}). {old ? `It is more than ${OLD_DAYS} days old: better run it again first, then plan the study from the new one.` : "The study rests on it, and its settings stay as they are."}
+        </p>
+        {old && (
+          <div className="ss-buttons">
+            <RunAgain from={from} query={query} version={version} label="Run it again first" className="" testid="ps-rerun" />
+          </div>
+        )}
         {field("customer", "Customer", 120)}
         {field("title", "Study title", 200, 3)}
         {field("lead", "Lead", 120)}
@@ -42,8 +56,8 @@ export function PlanStudy({ searchId, version, title, customer, lead, studies }:
           </p>
         )}
         <div className="ss-buttons">
-          <button type="submit" aria-busy={pending} disabled={pending} data-testid="ps-submit">
-            {pending ? "Planning…" : "Continue to the protocol"}
+          <button type="submit" className={old ? "secondary" : undefined} aria-busy={pending} disabled={pending} data-testid="ps-submit">
+            {pending ? "Planning…" : old ? "Plan with this search anyway" : "Continue to the protocol"}
           </button>
         </div>
       </form>

@@ -193,26 +193,37 @@ test("coverage cells never count a catalogue's silence as yes", () => {
   assert.equal(coverageCell("condition", { ...meta, conditionMatch: "weak" }, { countries: [] }).state, "not-stated");
 });
 
-test("next step follows the work in order", () => {
-  const p: StudyProgress = { hasProtocol: false, studyTypes: 0, pendingProposals: 0, items: 0, blockers: 0, publicRuns: 0, candidates: 0, publicAssessed: false, reportsIssued: 0, withPartners: false, partners: [], packs: 0, partnerAssessed: false, partnerReportIssued: false };
-  assert.equal(nextStep(p).tab, "protocol");
-  assert.equal(nextStep({ ...p, hasProtocol: true, pendingProposals: 3 }).button, "Review the items");
-  assert.equal(nextStep({ ...p, hasProtocol: true, items: 4, studyTypes: 1, blockers: 2 }).tab, "criteria");
-  const ready = { ...p, hasProtocol: true, items: 4, studyTypes: 1 };
-  assert.equal(nextStep(ready).tab, "public");
-  assert.equal(nextStep({ ...ready, publicRuns: 1, candidates: 2 }).tab, "assessment");
-  assert.equal(nextStep({ ...ready, publicRuns: 1, candidates: 2, publicAssessed: true }).tab, "report");
-  const v2 = { ...ready, publicRuns: 1, candidates: 2, publicAssessed: true, reportsIssued: 1, withPartners: true };
-  assert.equal(nextStep(v2).button, "Choose partners");
-  assert.equal(nextStep({ ...v2, partners: [{ status: "not_sent", countsComplete: false }] }).button, "Create the query pack");
-  const waiting = nextStep({ ...v2, packs: 1, partners: [{ status: "sent", countsComplete: false }, { status: "received", countsComplete: true }] });
-  assert.equal(waiting.status, "Waiting for counts");
-  assert.match(waiting.text, /1 of 2 partners answered/);
-  assert.equal(nextStep({ ...v2, packs: 1, partners: [{ status: "received", countsComplete: true }, { status: "declined", countsComplete: false }] }).tab, "partner-assessment");
+const PROGRESS: StudyProgress = { hasProtocol: true, studyTypes: 1, pendingProposals: 0, items: 4, blockers: 0, hasSearch: true, asked: [], text: "none", assessed: false, issued: false };
+const asked = (...s: string[]) => s.map((status) => ({ status }));
+test("next step: protocol, criteria, ranking, questions, answers, report, and never back to a search", () => {
+  const p = PROGRESS;
+  assert.equal(nextStep({ ...p, hasProtocol: false, items: 0, studyTypes: 0 }).tab, "protocol");
+  assert.equal(nextStep({ ...p, pendingProposals: 3 }).button, "Review the items");
+  assert.equal(nextStep({ ...p, blockers: 2 }).tab, "criteria");
+  assert.equal(nextStep({ ...p, hasSearch: false }).button, "Choose the search", "a study from before searches were fixed");
+  const ranked = nextStep(p);
+  assert.deepEqual([ranked.tab, ranked.button], ["ranking", "Open the ranking"]);
+  assert.match(ranked.text, /ranked by your protocol/);
+  const chosen = { ...p, asked: asked("not_sent", "not_sent") };
+  assert.deepEqual([nextStep(chosen).tab, nextStep(chosen).button], ["questions", "Prepare them"]);
+  assert.equal(nextStep({ ...chosen, text: "draft" }).button, "Check them");
+  assert.match(nextStep({ ...chosen, text: "approved" }).text, /Send the 2 emails, then mark them as sent/);
+  assert.match(nextStep({ ...chosen, text: "approved", asked: asked("sent", "not_sent") }).text, /Send 1 more email, then mark it as sent/);
+  assert.equal(nextStep({ ...chosen, text: "approved", asked: asked("sent", "sent") }).status, "Waiting for answers");
+  const some = { ...p, text: "approved" as const, asked: asked("answered", "sent", "declined") };
+  assert.match(nextStep(some).text, /1 of 3 answered/);
+  assert.equal(nextStep({ ...some, asked: asked("answered", "declined", "excluded") }).tab, "assessment");
+  assert.equal(nextStep({ ...some, assessed: true }).tab, "report", "the report does not wait for those who never answer");
+  // Everybody was sent something: a text changed since is not asked for again
+  assert.equal(nextStep({ ...some, text: "draft" }).tab, "answers");
+  assert.equal(nextStep({ ...some, assessed: true, issued: true, latestReport: { version: 2, published: true } }).tab, "answers");
+  // On public data alone, without asking anybody
+  assert.equal(nextStep({ ...p, assessed: true }).tab, "report");
+  assert.equal(nextStep({ ...p, assessed: true, issued: true, latestReport: { version: 1, published: true } }).tab, "ranking");
 });
 
 test("next step tells our work, unsent questions and waiting for the customer apart", () => {
-  const base: StudyProgress = { hasProtocol: true, studyTypes: 1, pendingProposals: 0, items: 5, blockers: 0, publicRuns: 0, candidates: 0, publicAssessed: false, reportsIssued: 0, withPartners: false, partners: [], packs: 0, partnerAssessed: false, partnerReportIssued: false };
+  const base = PROGRESS;
   // 3 blockers, 2 of them customer questions: one thing is ours
   const ours = nextStep({ ...base, blockers: 3, customer: { open: 2, unsent: 2, sentOn: "" } });
   assert.equal(ours.tab, "criteria");
@@ -223,22 +234,19 @@ test("next step tells our work, unsent questions and waiting for the customer ap
   assert.equal(send.button, "Open the email");
   assert.match(send.text, /the 2 questions/);
   assert.match(nextStep({ ...base, blockers: 2, customer: { open: 2, unsent: 1, sentOn: "2026-12-20" } }).text, /the 1 new question/);
-  // Sent: the public steps go on while waiting
+  // Sent: hospitals can be chosen while waiting
   const wait = nextStep({ ...base, blockers: 2, customer: { open: 2, unsent: 0, sentOn: "2026-12-20" } });
-  assert.equal(wait.tab, "public");
+  assert.equal(wait.tab, "ranking");
   assert.equal(wait.status, "Waiting for the customer");
-  assert.match(wait.text, /^While the customer answers 2 questions \(sent on 2026-12-20\): search every trial registry/);
+  assert.match(wait.text, /^While the customer answers 2 questions \(sent on 2026-12-20\): the hospitals are ranked/);
   // The report waits for the answers
-  const rep = nextStep({ ...base, blockers: 1, publicRuns: 1, candidates: 1, publicAssessed: true, customer: { open: 1, unsent: 0, sentOn: "2026-12-20" } });
-  assert.equal(rep.tab, "criteria");
-  assert.equal(rep.view, "decisions");
+  const rep = nextStep({ ...base, blockers: 1, assessed: true, customer: { open: 1, unsent: 0, sentOn: "2026-12-20" } });
+  assert.deepEqual([rep.tab, rep.view], ["criteria", "decisions"]);
   assert.match(rep.text, /waits for the customer's answers to 1 question/);
   // An issued report not on the account page
-  const done = { ...base, publicRuns: 1, candidates: 1, publicAssessed: true, reportsIssued: 1 };
-  const pub = nextStep({ ...done, latestReport: { version: 1, published: false } });
+  const pub = nextStep({ ...base, assessed: true, issued: true, latestReport: { version: 1, published: false } });
   assert.equal(pub.tab, "report");
   assert.match(pub.text, /Put report v1 on the customer's account page/);
-  assert.equal(nextStep({ ...done, latestReport: { version: 1, published: true } }).tab, "partners");
 });
 
 test("counts: small cells, attrition, parts, percentages and pooling", () => {
@@ -261,7 +269,7 @@ test("counts: small cells, attrition, parts, percentages and pooling", () => {
   assert.match(percentProblem("ECOG completeness", { value: 120, small: false })!, /between 0 and 100/);
   const p = pool([{ value: 120, small: false }, { value: null, small: true }, undefined, { value: 30, small: false }]);
   assert.deepEqual([p.total, p.small, p.missing], [150, 1, 1]);
-  assert.equal(p.text, "at least 150 (1 partner reported <10)");
+  assert.equal(p.text, "at least 150 (1 place reported <10)");
 });
 
 test("precision: Schoenfeld, detectable hazard ratio, proportions and rates against known values", () => {
@@ -295,7 +303,7 @@ test("code lines as typed: one system per line, unknown lines explained", async 
   assert.deepEqual(parseCodeLines("SNOMED CT: 254637007").codes, [{ system: "SNOMED CT", code: "254637007" }]);
 });
 
-test("public snapshot: changes, landscape (sizes never summed), limits, coverage matrix and fit hints", async () => {
+test("public snapshot: landscape (sizes never summed), limits, coverage matrix and fit hints", async () => {
   const pm = await import("../src/lib/feasibility-public-model");
   const meta = (over: Partial<RecordMeta> = {}): RecordMeta => ({ countries: ["Finland"], conditionMatch: "strong", dataModel: null, genomic: null, linkage: null, periodFrom: null, periodTo: null, ageMin: null, ageMax: null, size: "", ...over });
   const rec = (id: string, over: Partial<RecordMeta> = {}, source = "ema", strong = true) => ({ key: `${source}:${id}`, source, sourceLabel: source === "emaStudies" ? "EMA studies" : "EMA data sources", id, title: `Source ${id}`, holder: "Example holder (fictional)", url: "", size: over.size ?? "", strong, matchLabel: strong ? "Names it" : "In description", meta: meta(over) });
@@ -308,16 +316,7 @@ test("public snapshot: changes, landscape (sizes never summed), limits, coverage
     claims: [{ title: "Claims DB", country: "Finland", holder: "x", url: "" }],
   });
   const a = snap([rec("1", { size: "500,000 people", dataModel: "OMOP 5.4 (completed)" }), rec("2", { size: "40,000 people", genomic: true }), rec("3", {}, "emaStudies"), rec("4", { countries: [] }), rec("5", {}, "ema", false)], [inst("A", 3, 1), inst("B", 2)]);
-  const b = snap([rec("1", { size: "500,000 people" }), rec("6")], [inst("A", 4, 1), inst("C", 1)]);
-  const ch = pm.runChanges(a, b);
-  assert.deepEqual([ch.newRecords.map((r) => r.id), ch.goneRecords.map((r) => r.id).sort(), ch.newInstitutions.map((i) => i.key), ch.goneInstitutions.map((i) => i.key)], [["6"], ["2", "3", "4"], ["C"], ["B"]]);
-  assert.deepEqual(ch.changedInstitutions, [{ name: "A", studies: [3, 4], recruiting: [1, 1] }]);
-  assert.deepEqual(ch.notCompared, ["BBMRI-ERIC"], "a source that failed is named, not read as empty");
-  const cut = { ...b, registries: { ...b.registries, incomplete: ["120 of 348 CTIS trial records could not be read yet"] } };
-  const chCut = pm.runChanges(a, cut);
-  assert.deepEqual([chCut.newInstitutions, chCut.goneInstitutions, chCut.changedInstitutions, chCut.notCompared], [[], [], [], ["trial institutions", "BBMRI-ERIC"]]);
-  const emaDown = { ...b, rwd: { ...b.rwd, records: [], cards: [{ source: "ema", label: "EMA data sources", status: "error", note: "", strong: 0, weak: 0, total: 0, asOf: "" }] } };
-  assert.deepEqual(pm.runChanges(a, emaDown).goneRecords.map((r) => r.source), ["emaStudies"]);
+  const cut = { ...a, registries: { ...a.registries, incomplete: ["120 of 348 CTIS trial records could not be read yet"] } };
   assert.match(pm.publicLimits(cut, []).join(" "), /may be too low/);
   const land = pm.landscape(a);
   const fi = land.find((c) => c.country === "Finland")!;
@@ -380,16 +379,16 @@ test("report: issue blockers, the customer allowlist (no AI-unchecked codes, spo
     assessment: { verdict: "partners", rationale: "One source names it.", approach: "Registry X", limits: "Our own limit.", nextSteps: [{ action: "Ask", owner: "BC", date: "Jan" }] },
     aiRead: true,
   };
-  const blockers = rm.issueBlockers({ criteriaIssues: [], items, snapshot, assessment: input.assessment, candidates: 1 });
+  const blockers = rm.issueBlockers({ criteriaIssues: [], items, snapshot, assessment: input.assessment, chosen: 1 });
   assert.deepEqual(blockers, [{ text: "1 item has AI-suggested codes not yet manually confirmed.", tab: "criteria", view: "codes" }]);
-  assert.equal(rm.issueBlockers({ criteriaIssues: [{ level: "blocker", text: "x" }], items: [], snapshot: null, assessment: null, candidates: 0 }).length, 4);
+  assert.deepEqual(rm.issueBlockers({ criteriaIssues: [{ level: "blocker", text: "x" }], items: [], snapshot: null, assessment: null, chosen: 0 }).map((b) => b.tab), ["criteria", "ranking", "assessment"]);
   const c = rm.buildPublicReport(input, { version: 2, issuedAt: "2026-12-17T11:00:00Z" });
   const json = JSON.stringify(c);
   assert.ok(!json.includes("Rival Pharma"), "no trial sponsors");
   assert.ok(!json.includes("call them first"), "no internal notes");
   assert.ok(!json.includes("L01EB"), "no unchecked AI codes");
   assert.ok(json.includes("ICD-10: C34"));
-  assert.equal(c.verdict, "Feasible to pursue: partner counts needed");
+  assert.equal(c.verdict, "Feasible to pursue: numbers from hospitals needed");
   assert.equal(c.public!.limits.at(-1), "Our own limit.");
   assert.deepEqual(c.public!.candidates[0].fit, [{ label: "Holds the condition", rating: "Yes" }]);
   assert.match(c.method[0], /AI tool/);
@@ -402,9 +401,24 @@ test("report: issue blockers, the customer allowlist (no AI-unchecked codes, spo
   assert.ok(!rm.sameReport(c, null));
   const reordered = JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(c).reverse()))) as typeof c;
   assert.ok(rm.sameReport(c, reordered), "key order (as Postgres jsonb stores it) does not matter");
+
+  // Once somebody answered: the verdict on the answers, everybody asked named with their own numbers, and no hospital told twice
+  const inst = { title: "Inst A", data: pm.candidateFromInstitution(snapshot.registries.institutions[0], []), fit: {}, notes: "", asked: true };
+  const verdict = { verdict: "conditions", rationale: "Three would take part.", approach: "", limits: "Few patients.", nextSteps: [] };
+  const hospitals = { asked: 2, answered: 1, declined: 1, interested: 1, eligible: "25 to 30", eligibleFrom: 1, rows: [{ name: "Inst A", place: "Finland", experience: "1 study", status: "Answered", reason: "", interest: "Yes", eligible: "25 to 30", counted: "" }, { name: "Inst B", place: "", experience: "", status: "Declined", reason: "No time.", interest: "", eligible: "", counted: "" }] };
+  const withAnswers = { ...input, candidates: [...input.candidates, inst], answers: { hospitals, counts: null, assessment: verdict, countSources: [] } };
+  const a = rm.buildPublicReport(withAnswers, { version: 3, issuedAt: "" });
+  assert.deepEqual([a.kind, a.verdict, a.rationale, a.partners], ["partners", "Feasible with conditions", "Three would take part.", null]);
+  assert.deepEqual(a.public!.candidates.map((x) => x.title), ["Registry X (fictional)"]);
+  assert.equal(a.public!.limits.at(-1), "Few patients.", "the limits of this verdict, not of the one before");
+  assert.ok(!a.public!.limits.includes("Our own limit."));
+  assert.match(a.method.join(" "), /their own estimates/);
+  assert.doesNotMatch(a.method.join(" "), /queries/, "nobody ran them");
+  assert.equal(rm.customerStrings(a)["Reason of Inst B"], "No time.");
+  assert.equal(rm.buildPublicReport({ ...input, candidates: [inst] }, { version: 1, issuedAt: "" }).public!.candidates.length, 1, "asked but nobody answered: it stands with the public data");
 });
 
-test("partners: pack metrics, stale counts, entry, checks, pooling and precision", async () => {
+test("queries: metrics, stale counts, entry, checks, pooling and precision", async () => {
   const pm = await import("../src/lib/feasibility-partner-model");
   const items = [
     st({ id: "c", kind: "inclusion", domain: "condition", wording: "NSCLC" }),
@@ -466,7 +480,7 @@ test("partners: pack metrics, stale counts, entry, checks, pooling and precision
   const pooled = pm.pooledTable(m, [p1, p2]);
   const cohortRow = pooled.find((r) => r.metric.key === "cohort")!;
   assert.deepEqual(cohortRow.perPartner, ["400", "<10"]);
-  assert.equal(cohortRow.pooled, "at least 400 (1 partner reported <10)");
+  assert.equal(cohortRow.pooled, "at least 400 (1 place reported <10)");
   const lines = pm.precisionLines(["comparative", "biomarker"], m, pooled);
   const comp = lines.find((l) => l.title.startsWith("Comparative"))!;
   assert.match(comp.text, /247 events .* 0\.70 or below/);
@@ -477,10 +491,22 @@ test("partners: pack metrics, stale counts, entry, checks, pooling and precision
   assert.match(comp.plain, /Showing a 30% lower risk needs 247 events: the pooled counts have enough/);
   assert.match(lines.find((l) => l.title.startsWith("Biomarker"))!.plain, /About 50% of tested patients meet the biomarker criterion, which gives 450 patients/);
 
-  const csv = pm.packCsv({ study: "S", partner: "Partner (fictional)", version: 2, created: "2026-12-17" }, v2, m);
-  assert.match(csv, /Return aggregate counts only/);
-  assert.match(csv, /^metric_key,what to count,value,note$/m);
-  assert.match(csv, /^attr:c,Meeting: NSCLC,,$/m);
+  // The Excel file they travel in: read back as a hospital returns it, whatever else it wrote
+  const { writeXlsx } = await import("../src/lib/xlsx-write");
+  const { readXlsx } = await import("../src/lib/xlsx-lite");
+  const sheets = pm.querySheets("lung <cancer> & more", 2, v2, m);
+  const book = readXlsx(writeXlsx(sheets, { head: "005A70", fill: "EEF6F8", line: "DDE5E8" }));
+  assert.deepEqual([...book.keys()], ["Counts", "Criteria and codes"]);
+  const text = JSON.stringify([...book.values()]);
+  assert.match(text, /planned study on lung <cancer> & more \(queries v2\)/);
+  assert.match(text, /Write <10 for any count from 1 to 9/);
+  assert.match(text, /EGFR exon 19 deletion/);
+  const filled = [...book.values()].map((rows) => rows.map((r) => (r[0] === "attr:c" ? [r[0], r[1], "512", "from 2016"] : r[0] === "attr:b" ? [r[0], r[1], "<10"] : r)));
+  const back = pm.parsePasted(pm.countsInSheets(filled, m), m);
+  assert.deepEqual([back.values.get("attr:c"), back.values.get("attr:b"), back.values.get("cohort")], ["512", "<10", ""]);
+  assert.equal(pm.countsInSheets([[["a", "b", "1"]]], m), "", "another file holds none of them");
+  assert.ok(pm.sameQueries({ items: JSON.parse(JSON.stringify(v2)), metrics: m }, { items: v2.map((i) => Object.fromEntries(Object.entries(i).reverse())), metrics: m }), "the order of keys does not matter");
+  assert.ok(!pm.sameQueries({ items: v1, metrics: m }, { items: v2, metrics: m }));
 });
 
 test("pooling says when a partner did not give a count; rows nobody gave are hidden unless required", async () => {
@@ -491,7 +517,7 @@ test("pooling says when a partner did not give a count; rows nobody gave are hid
     { key: "cohort", label: "Final cohort", group: "Cohort" as const, kind: "count" as const, required: true, items: [] },
   ];
   const rows = pm.pooledTable(m, [new Map([["sex:female", { value: 205, small: false }]]), new Map()]);
-  assert.equal(rows[0].pooled, "205 (1 partner did not give it)");
+  assert.equal(rows[0].pooled, "205 (1 place did not give it)");
   assert.deepEqual(pm.shownRows(rows).map((r) => r.metric.key), ["sex:female", "cohort"]);
 });
 
@@ -591,7 +617,7 @@ test("institution links: ROR ids stored as full addresses are not prefixed twice
   assert.equal(pm.fixLink("https://catalogues.ema.europa.eu/node/1"), "https://catalogues.ema.europa.eu/node/1");
 });
 
-test("counts by country and changes use every institution, and an older run that kept the first 150 says so", async () => {
+test("counts by country use every institution, and an older run that kept the first 150 says so", async () => {
   const pm = await import("../src/lib/feasibility-public-model");
   type Snap = import("../src/lib/feasibility-public-model").PublicSnapshot;
   const many = (n: number, over: (i: number) => [number, number] = () => [1, 0]): import("../src/lib/feasibility-public-model").InstRef[] => Array.from({ length: n }, (_, i) => [`k${i}`, `Hospital ${i}`, i % 2 ? "Finland" : "Germany", ...over(i)]);
@@ -609,24 +635,20 @@ test("counts by country and changes use every institution, and an older run that
   assert.deepEqual(land(old), { Finland: [75, 0, true], Germany: [75, 0, true] }, "at least");
   assert.match(pm.publicLimits(old, []).join(" "), /Only the first 150 trial institutions/);
   assert.doesNotMatch(pm.publicLimits(full, []).join(" "), /Only the first 150/);
-  // The 151st is not new, the last one is gone, and a cut run is not compared at all
-  const next = run([...many(400, (i) => (i === 300 ? [2, 0] : [1, i < 200 ? 1 : 0])), ["new", "New Hospital", "Finland", 1, 0]]);
-  const ch = pm.runChanges(full, next);
-  assert.deepEqual([ch.newInstitutions.map((i) => i.key), ch.goneInstitutions.map((i) => i.key), ch.changedInstitutions.map((i) => i.name)], [["new"], ["k400"], ["Hospital 300"]]);
-  const cut = pm.runChanges(old, full);
-  assert.deepEqual([cut.newInstitutions, cut.goneInstitutions, cut.notCompared], [[], [], ["trial institutions"]]);
 });
 
-test("six steps: every page belongs to one, the search opens Site Intelligence until something was searched", async () => {
-  const { STEP_TABS, stepOf, studySteps } = await import("../src/lib/feasibility-model");
+test("six steps: every page belongs to one, none leads to a search, and old addresses find their page", async () => {
+  const { OLD_TABS, STEP_TABS, stepOf, studySteps } = await import("../src/lib/feasibility-model");
   const tabs = Object.values(STEP_TABS).flat();
-  assert.deepEqual([tabs.length, new Set(tabs).size], [12, 12], "each page in one step");
+  assert.deepEqual([tabs.length, new Set(tabs).size], [9, 9], "each page in one step");
   for (const t of tabs) assert.ok(STEP_TABS[stepOf(t)].includes(t), t);
-  const facts = { id: "s1", hasProtocol: true, pending: 0, studyTypes: 1, items: 3, blockers: 0, runs: 0, sample: false, candidates: 0, withPartners: false, partners: [], issued: false };
-  const href = (f: Partial<typeof facts>, id: string) => studySteps({ ...facts, ...f }).find((s) => s.id === id)!.href;
-  assert.equal(studySteps(facts).length, 7, "the overview and six steps");
-  assert.equal(href({}, "search"), "/sites?study=s1");
-  assert.equal(href({ runs: 1 }, "search"), "/feasibility/s1?tab=public");
-  assert.equal(href({ sample: true }, "search"), "/feasibility/s1?tab=public", "the sample never searches");
-  assert.deepEqual(studySteps(facts).filter((s) => s.done).map((s) => s.id), ["protocol", "criteria"]);
+  for (const o of Object.values(OLD_TABS)) assert.ok(tabs.includes(o.tab));
+  const steps = studySteps("s1", PROGRESS);
+  assert.deepEqual(steps.map((s) => s.label), ["Overview", "Protocol", "Criteria", "Ranking", "Questions and queries", "Answers", "Report"]);
+  assert.ok(steps.every((s) => s.href.startsWith("/feasibility/s1?tab=")));
+  const done = (p: Partial<StudyProgress>) => studySteps("s1", { ...PROGRESS, ...p }).filter((s) => s.done).map((s) => s.id);
+  assert.deepEqual(done({}), ["protocol", "criteria"]);
+  assert.deepEqual(done({ asked: asked("not_sent") }), ["protocol", "criteria", "ranking"]);
+  assert.deepEqual(done({ asked: asked("sent", "answered") }), ["protocol", "criteria", "ranking", "questions"]);
+  assert.deepEqual(done({ asked: asked("excluded", "answered"), issued: true }), ["protocol", "criteria", "ranking", "questions", "answers", "report"]);
 });

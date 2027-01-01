@@ -38,6 +38,34 @@ export async function startVersion(searchId: string, query: string, by: string):
   return { id: v.id, number };
 }
 
+/**
+ * Saves a search: a new one for a customer, or the child of the one it was run again from, which brings the comments (what the
+ * customer wants to know) and the people it is shared with. The parent stays as it is.
+ */
+export async function newSearch(x: { query: string; by: string; customer: string; comment?: string; parentId?: string }): Promise<{ id: string; versionId: string }> {
+  const { id } = await db.savedSearch.create({ data: { title: titleOf(paramsOf(x.query)), customer: x.customer, parentId: x.parentId ?? null, createdBy: x.by, updatedBy: x.by } });
+  const v = await startVersion(id, x.query, x.by);
+  if (x.parentId) {
+    const from = await db.savedSearch.findUniqueOrThrow({ where: { id: x.parentId }, select: { comments: { orderBy: { createdAt: "asc" } }, members: { select: { username: true } } } });
+    await db.savedSearchComment.createMany({ data: from.comments.map((c) => ({ searchId: id, version: 1, author: c.author, body: c.body, createdAt: c.createdAt })) });
+    await db.savedSearchMember.createMany({ data: from.members.filter((m) => m.username !== x.by).map((m) => ({ searchId: id, username: m.username })), skipDuplicates: true });
+  }
+  if (x.comment) await db.savedSearchComment.create({ data: { searchId: id, version: 1, author: x.by, body: x.comment } });
+  await addMember(id, x.by, true);
+  return { id, versionId: v.id };
+}
+
+/** The search one was run again from, with its last version, and those run again from it: as far as this person may open them. */
+export async function familyOf(username: string, s: { id: string; parentId: string | null }) {
+  const with_ = { id: true, title: true, versions: { orderBy: { number: "desc" as const }, take: 1, select: { id: true, createdAt: true } } };
+  const [parent, children] = await Promise.all([
+    s.parentId ? db.savedSearch.findFirst({ where: { id: s.parentId, ...orLinked(username) }, select: with_ }) : null,
+    db.savedSearch.findMany({ where: { parentId: s.id, ...orLinked(username) }, orderBy: { createdAt: "asc" }, select: with_ }),
+  ]);
+  const plain = (x: NonNullable<typeof parent>) => ({ id: x.id, title: x.title, versionId: x.versions[0]?.id ?? "", on: x.versions[0]?.createdAt ?? new Date(0) });
+  return { parent: parent && plain(parent), children: children.map(plain) };
+}
+
 /** The disease a search names, "" for a list without one: its overview is saved with the search. */
 export function diseaseOf(query: string): string {
   const c = paramsOf(query).condition?.[0] ?? "";
@@ -194,7 +222,7 @@ export async function searchesOf(username: string) {
   const rows = await db.savedSearch.findMany({
     where: mine(username),
     orderBy: { updatedAt: "desc" },
-    include: { versions: { orderBy: { number: "desc" }, take: 1, select: { number: true, query: true, status: true, startedAt: true } }, members: { select: { username: true, seenAt: true, addedAt: true } }, _count: { select: { comments: true } } },
+    include: { versions: { orderBy: { number: "desc" }, take: 1, select: { number: true, query: true, status: true, startedAt: true, createdAt: true } }, parent: { select: { versions: { orderBy: { number: "desc" }, take: 1, select: { createdAt: true } } } }, members: { select: { username: true, seenAt: true, addedAt: true } }, _count: { select: { comments: true } } },
   });
   return rows.map((r) => {
     const me = r.members.find((m) => m.username === username);

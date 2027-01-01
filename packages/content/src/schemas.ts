@@ -654,7 +654,7 @@ export type EpiCondition = z.infer<typeof EpiConditionSchema>;
  * by a person).
  */
 export const FEASIBILITY_NEEDS = ["condition", "index", "two_arms", "outcome", "period", "biomarker"] as const;
-export const FEASIBILITY_GLOSSARY_GROUPS = ["Protocol and criteria", "Public data", "Data partners and counts", "Statistics"] as const;
+export const FEASIBILITY_GLOSSARY_GROUPS = ["Protocol and criteria", "Public data", "Questions, queries and counts", "Statistics"] as const;
 export const FeasibilityTermsFileSchema = z
   .object({
     study_types: z
@@ -802,6 +802,13 @@ const SampleAssessment = z
   })
   .strict();
 const fictional = (s: string) => /\(fictional/.test(s);
+/** What a place that ran the queries gave. */
+const SampleCounts = {
+  dataAsOf: z.string().optional(),
+  governance: z.array(z.object({ step: z.string(), duration: z.string() }).strict()).optional(),
+  fit: z.record(z.string(), z.enum(["yes", "partly", "no", "unknown"])).optional(),
+  counts: z.record(z.string(), z.union([z.number().nonnegative(), z.literal("small")])).optional(),
+};
 export const FeasibilitySampleFileSchema = z
   .object({
     study: z
@@ -864,6 +871,8 @@ export const FeasibilitySampleFileSchema = z
             })
             .strict(),
         ),
+        /** The studies behind the ranking, and the words they share with the criteria. */
+        studies: z.array(z.object({ key: z.string(), title: z.string().refine(fictional, "every sample study is marked (fictional)"), type: z.string(), start: z.string(), words: z.array(z.string()), at: z.array(z.string()) }).strict()),
         candidates: z.array(z.string()),
         /** The hospitals asked, with their fictional answers by question id. */
         hospitals: z
@@ -877,6 +886,8 @@ export const FeasibilitySampleFileSchema = z
                   key: z.string(),
                   rank: z.number().int().positive(),
                   status: z.enum(["sent", "answered", "declined"]),
+                  reason: z.string().optional(),
+                  ...SampleCounts,
                   answers: z.record(z.string(), z.object({ value: z.string().default(""), text: z.string().default("") }).strict()).default({}),
                 })
                 .strict(),
@@ -897,10 +908,7 @@ export const FeasibilitySampleFileSchema = z
           dataPeriod: z.string().optional(),
           status: z.enum(["received", "declined", "excluded"]),
           reason: z.string().optional(),
-          dataAsOf: z.string().optional(),
-          governance: z.array(z.object({ step: z.string(), duration: z.string() }).strict()).optional(),
-          fit: z.record(z.string(), z.enum(["yes", "partly", "no", "unknown"])).optional(),
-          counts: z.record(z.string(), z.union([z.number().nonnegative(), z.literal("small")])).optional(),
+          ...SampleCounts,
         })
         .strict(),
     ),

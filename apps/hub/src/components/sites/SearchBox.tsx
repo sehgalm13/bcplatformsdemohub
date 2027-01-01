@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { studyHere } from "@/lib/study-place";
 import { SaveSearch } from "./SaveSearch";
 
 /**
@@ -17,7 +16,7 @@ export function SearchBox({ open, summary, children, testid }: { open: boolean; 
           <span className="when-open">Hide search</span>
         </span>
         {/* A study keeps its search by itself. */}
-        {!open && !studyHere() && <SaveSearch />}
+        {!open && <SaveSearch />}
       </summary>
       {children}
     </details>

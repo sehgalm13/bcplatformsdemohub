@@ -15,7 +15,7 @@ export function NextStepRows({ saved, readonly }: { saved: { action: string; own
         <span className="small muted">Date</span>
         {rows.map((r, i) => (
           <div key={i} className="fz-ns-row">
-            <input name="ns_action" defaultValue={r.action} maxLength={500} disabled={readonly} aria-label={`Next step ${i + 1}: action`} placeholder={i === 0 ? "e.g. Ask the two registries for counts" : ""} />
+            <input name="ns_action" defaultValue={r.action} maxLength={500} disabled={readonly} aria-label={`Next step ${i + 1}: action`} placeholder={i === 0 ? "e.g. Visit the three hospitals that would take part" : ""} />
             <input name="ns_owner" defaultValue={r.owner} maxLength={200} disabled={readonly} aria-label={`Next step ${i + 1}: owner`} placeholder={i === 0 ? "e.g. BC Platforms" : ""} />
             <input name="ns_date" defaultValue={r.date} maxLength={100} disabled={readonly} aria-label={`Next step ${i + 1}: date`} placeholder={i === 0 ? "e.g. January 2027" : ""} />
           </div>

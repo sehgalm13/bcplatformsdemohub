@@ -47,6 +47,8 @@ export function sharedWork<T>(work: () => Promise<T>): { track: Track; value: Pr
   value.then(end, end);
   return { track, value };
 }
+/** Work whose own steps are not shown: the page says it in one. */
+export const inOneStep = <T>(work: () => Promise<T>): Promise<T> => here.run({ at: Date.now(), items: [] }, work);
 export function joinWork(track: Track) {
   const t = here.getStore();
   if (t && t !== track) t.items.push(track);

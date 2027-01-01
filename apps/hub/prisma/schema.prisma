@@ -316,6 +316,10 @@ model SavedSearch {
   title     String
   /// The customer the search was made for; sent to Claude only for the project background
   customer  String
+  /// The search it was run again from, with the same or other settings: its parent. Each run is a search of its own.
+  parentId  String?
+  parent    SavedSearch?         @relation("SearchRunAgain", fields: [parentId], references: [id], onDelete: SetNull)
+  children  SavedSearch[]        @relation("SearchRunAgain")
   createdBy String
   createdAt DateTime             @default(now())
   /// The last version or comment, and whose it was
@@ -329,6 +333,7 @@ model SavedSearch {
   studies   FeasibilityStudy[]
 
   @@index([createdBy])
+  @@index([parentId])
 }
 
 /// One state of a saved search. Never changed once complete: other settings make a new version.
@@ -492,16 +497,13 @@ model FeasibilityStudy {
   /// For the public search
   condition    String   @default("")
   countries    String[]
-  /// The study's own search in Site Intelligence (its address, without the page's filters): what the assessment and the report rest on
+  /// The settings of the saved search the study rests on (its address): fixed from the start. Another search means another saved one
   search       String   @default("")
-  /// The saved Site Intelligence search from before the protocol, linked for whoever wants to look
+  /// That saved search, and its version
   savedSearchId String?
-  /// The settings of the saved search it was planned from ("Plan feasibility study"): its own search starts with them
-  startSearch  String   @default("")
+  savedVersion  Int?
   savedSearch  SavedSearch? @relation(fields: [savedSearchId], references: [id], onDelete: SetNull)
-  /// Version 2: data partners added
-  withPartners Boolean  @default(false)
-  /// The consultant's assessment per version: { verdict, rationale, limits, nextSteps[] }
+  /// The consultant's assessment: on public data alone, and once somebody answered: { verdict, rationale, limits, nextSteps[] }
   publicAssessment  Json?
   partnerAssessment Json?
   /// Internal notes (never in the customer report)
@@ -517,7 +519,6 @@ model FeasibilityStudy {
   runs         FeasibilityPublicRun[]
   candidates   FeasibilityCandidate[]
   packs        FeasibilityPack[]
-  partners     FeasibilityStudyPartner[]
   hospitals    FeasibilityHospital[]
   reports      FeasibilityReport[]
   logs         FeasibilityLog[]
@@ -581,6 +582,8 @@ model FeasibilityPublicRun {
   study    FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
   params   Json
   snapshot Json
+  /// StudyRanking (`study-ranking-model.ts`): every hospital found, in the order to ask them, with the reasons
+  ranking  Json?
   ranBy    String
   ranAt    DateTime @default(now())
   candidates FeasibilityCandidate[]
@@ -611,26 +614,39 @@ model FeasibilityCandidate {
   @@unique([studyId, key])
 }
 
-/// A hospital asked in a study (always one of its candidates): what it was sent and what it answered, in its own words and
-/// estimates. Never details of patients, and no contact person.
+/// Somebody a study asks: a hospital (of its ranking, or added by hand) or one of BC Platforms' data partners. Everybody gets
+/// the same package, the questions and the queries; answers and counts are kept here. Never their email address.
 model FeasibilityHospital {
   id          String   @id @default(cuid())
   studyId     String
   study       FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
-  candidateId String   @unique
-  candidate   FeasibilityCandidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
-  /// not_sent | sent | answered | declined
+  /// The hospital as kept from the ranking, or the data partner: one of the two
+  candidateId String?  @unique
+  candidate   FeasibilityCandidate? @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  partnerId   String?
+  partner     DataPartner? @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  /// not_sent | sent | answered | declined | excluded
   status      String   @default("not_sent")
-  /// The approved text it was sent
+  /// The approved text it was sent, and the query pack that went with it
   version     Int?
+  packVersion Int?
   sentAt      DateTime?
   /// { <question id>: { value, text } }
   answers     Json     @default("{}")
+  counts      FeasibilityCount[]
+  /// Why it declined or is left out
+  reason      String   @default("")
+  /// [{ step, duration }] as it states them
+  governance  Json     @default("[]")
+  fit         Json     @default("{}")
+  countSource String   @default("")
+  dataAsOf    String   @default("")
   notes       String   @default("")
   addedBy     String
   addedAt     DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  @@unique([studyId, partnerId])
   @@index([studyId])
 }
 
@@ -665,41 +681,14 @@ model DataPartner {
   createdBy   String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-  studies     FeasibilityStudyPartner[]
-}
-
-/// A partner asked in one study: the request, governance as stated, ratings and the counts entered.
-model FeasibilityStudyPartner {
-  id          String   @id @default(cuid())
-  studyId     String
-  study       FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
-  partnerId   String
-  partner     DataPartner @relation(fields: [partnerId], references: [id], onDelete: Restrict)
-  /// not_sent | sent | received | declined | excluded
-  status      String   @default("not_sent")
-  packVersion Int?
-  sentAt      DateTime?
-  dueAt       DateTime?
-  receivedAt  DateTime?
-  reason      String   @default("")
-  /// [{ step, duration }] as the partner states them
-  governance  Json     @default("[]")
-  fit         Json     @default("{}")
-  countSource String   @default("")
-  dataAsOf    String   @default("")
-  notes       String   @default("")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  counts      FeasibilityCount[]
-
-  @@unique([studyId, partnerId])
+  asked       FeasibilityHospital[]
 }
 
 /// One aggregate count from one partner. `small`: the partner reported 1 to 9 ("<10"); `value` is then null.
 model FeasibilityCount {
   id          String   @id @default(cuid())
-  studyPartnerId String
-  studyPartner   FeasibilityStudyPartner @relation(fields: [studyPartnerId], references: [id], onDelete: Cascade)
+  hospitalId  String
+  hospital    FeasibilityHospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
   metric      String
   value       Float?
   small       Boolean  @default(false)
@@ -707,7 +696,7 @@ model FeasibilityCount {
   enteredBy   String
   enteredAt   DateTime @default(now())
 
-  @@unique([studyPartnerId, metric])
+  @@unique([hospitalId, metric])
 }
 
 /// An issued report: frozen customer and internal versions, numbered per study.

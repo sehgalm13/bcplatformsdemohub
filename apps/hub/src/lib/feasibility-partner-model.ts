@@ -1,6 +1,6 @@
 /**
- * Version 2 of the feasibility workflow, with data partners (pure, unit-tested): the counts a query pack
- * asks for, the checks on what partners return, pooling, and precision. Counts are aggregate only and
+ * The queries of a feasibility study (pure, unit-tested): the counts a hospital or data partner is asked to run on its own
+ * records, the file they travel in, the checks on what comes back, pooling, and precision. Counts are aggregate only and
  * entered by BC staff; 1 to 9 is always "<10". Nothing here estimates a count, a duration or a cost.
  */
 import {
@@ -15,11 +15,13 @@ import {
   rateCi,
   showCount,
   valuesText,
+  KIND_LABEL,
   type CountValue,
   type StudyItem,
   type StudyType,
 } from "./feasibility-model";
 import { csvCell } from "./site-intel-model";
+import type { Sheet } from "./xlsx-write";
 
 export type MetricKind = "count" | "percent" | "number";
 export interface Metric {
@@ -37,7 +39,7 @@ const isBio = (it: StudyItem, words: string[]) =>
 
 export const AGE_BANDS = ["18-44", "45-64", "65-74", "75+"];
 
-/** The counts a query pack asks each partner for, in the order they should be filled. */
+/** The counts the queries ask for, in the order they should be filled. */
 export function packMetrics(items: StudyItem[], studyTypes: StudyType[], biomarkerWords: string[]): Metric[] {
   const m: Metric[] = [];
   const crit = items.filter((i) => i.kind === "inclusion" || i.kind === "exclusion");
@@ -77,6 +79,15 @@ export function packMetrics(items: StudyItem[], studyTypes: StudyType[], biomark
 /** The items as frozen in a pack (what the counts answer). */
 export type PackItem = Pick<StudyItem, "id" | "kind" | "arm" | "wording" | "domain" | "codes" | "values" | "window">;
 export const freezeItems = (items: StudyItem[]): PackItem[] => items.map(({ id, kind, arm, wording, domain, codes, values, window }) => ({ id, kind, arm, wording, domain, codes, values, window }));
+
+/** The queries as the criteria stand: each criterion with its codes, and every count asked for. */
+export interface Queries {
+  items: PackItem[];
+  metrics: Metric[];
+}
+/** Postgres gives JSON back with its own order of keys. */
+const canonical = (v: unknown): string => JSON.stringify(v, (_, x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+export const sameQueries = (a: { items: unknown; metrics: unknown }, b: { items: unknown; metrics: unknown }): boolean => canonical(a.items) === canonical(b.items) && canonical(a.metrics) === canonical(b.metrics);
 
 /** Items whose definition differs between two packs (added, removed or changed). */
 export function changedItems(older: PackItem[], newer: PackItem[]): Set<string> {
@@ -214,7 +225,7 @@ export function pooledTable(metrics: Metric[], partners: Map<string, CountValue>
     const cells = partners.map((p) => p.get(m.key));
     if (m.kind !== "count") return { metric: m, perPartner: cells.map((c) => (c?.value === null || !c ? "–" : m.kind === "percent" ? `${c.value}%` : c.value.toLocaleString("en-GB"))), pooled: m.kind === "number" ? pool(cells).text : "not pooled", total: pool(cells).total, small: 0 };
     const p = pool(cells);
-    const gaps = p.missing && p.missing < cells.length ? ` (${p.missing} partner${p.missing === 1 ? "" : "s"} did not give it)` : "";
+    const gaps = p.missing && p.missing < cells.length ? ` (${p.missing} place${p.missing === 1 ? "" : "s"} did not give it)` : "";
     return { metric: m, perPartner: cells.map((c) => showCount(c)), pooled: p.missing === cells.length ? "–" : `${p.text}${gaps}`, total: p.total, small: p.small };
   });
 }
@@ -274,16 +285,49 @@ export function precisionLines(studyTypes: StudyType[], metrics: Metric[], poole
   return out;
 }
 
-// ---------- the query pack ----------
+// ---------- the file the queries travel in ----------
 
-export function packCsv(meta: { study: string; partner: string; version: number; created: string }, items: PackItem[], metrics: Metric[]): string {
-  const rows: string[][] = [
-    [`# Feasibility query pack v${meta.version} for ${meta.partner}: ${meta.study}. Created ${meta.created.slice(0, 10)}.`],
-    ["# Return aggregate counts only, never patient-level records. Write <10 for any count from 1 to 9."],
-    ["# Criteria (in attrition order):"],
-    ...items.map((i) => [`# ${i.kind}: ${i.wording}${valuesText(i.values) ? ` (${valuesText(i.values)})` : ""}${i.window ? ` [window: ${i.window}]` : ""}${i.codes.length ? ` codes ${i.codes.map((c) => `${c.system} ${c.code}`).join(", ")}` : ""}`]),
-    ["metric_key", "what to count", "value", "note"],
-    ...metrics.map((m) => [m.key, `${m.label}${m.kind === "percent" ? " (%)" : m.kind === "number" ? " (number)" : ""}${m.required ? "" : " (if available)"}`, "", ""]),
+const HEAD = ["Key", "What to count", "Your count", "Comment"];
+export const unitOf = (m: Pick<Metric, "kind" | "required">) => `${m.kind === "percent" ? " (%)" : m.kind === "number" ? " (number)" : ""}${m.required ? "" : " (if available)"}`;
+
+/** The two sheets of the Excel file a hospital fills in: what to count, and the criteria with their codes. It names no customer and no study. */
+export function querySheets(condition: string, version: number, items: PackItem[], metrics: Metric[]): Sheet[] {
+  return [
+    {
+      name: "Counts",
+      widths: [26, 80, 16, 40],
+      rows: [
+        [{ t: `Counts for a planned study on ${condition} (queries v${version})`, style: "title" }],
+        [{ t: "Please write one number in the third column. Counts only, never data of single patients. Write <10 for any count from 1 to 9, and leave empty what your records cannot give." }],
+        [],
+        HEAD.map((t) => ({ t, style: "head" as const })),
+        ...metrics.map((m) => [{ t: m.key, style: "key" as const }, { t: `${m.label}${unitOf(m)}` }, { t: "", style: "fill" as const }, { t: "", style: "fill" as const }]),
+      ],
+    },
+    {
+      name: "Criteria and codes",
+      widths: [18, 70, 46, 60],
+      rows: [
+        [{ t: "The criteria, in the order to apply them", style: "title" }],
+        [],
+        ["Kind", "Criterion", "Details", "Codes"].map((t) => ({ t, style: "head" as const })),
+        ...items.map((i) => [
+          { t: KIND_LABEL[i.kind] },
+          { t: i.wording },
+          { t: [valuesText(i.values), i.window ? `window: ${i.window}` : "", i.arm ? `arm: ${i.arm}` : ""].filter(Boolean).join("; ") },
+          { t: i.codes.map((c) => `${c.system} ${c.code}`).join(", ") },
+        ]),
+      ],
+    },
   ];
-  return rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
+}
+
+/** The rows of a returned Excel file as text `parsePasted` reads: the sheet that holds the keys, whatever was done to the rest. */
+export function countsInSheets(sheets: Iterable<string[][]>, metrics: Metric[]): string {
+  const keys = new Set(metrics.map((m) => m.key));
+  for (const rows of sheets) {
+    const mine = rows.filter((r) => keys.has((r[0] ?? "").trim()));
+    if (mine.length) return mine.map((r) => [r[0].trim(), "", (r[2] ?? "").trim()].map(csvCell).join(",")).join("\n");
+  }
+  return "";
 }
