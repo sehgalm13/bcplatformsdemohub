@@ -1,7 +1,9 @@
 import "server-only";
 import { db } from "./db";
 import { logStudy } from "./feasibility";
-import { plannedFrom, queryIn } from "./study-search-model";
+import { naming } from "./disease-names";
+import { allNamesOf } from "./epi-fetch";
+import { otherScope, plannedFrom, queryIn } from "./study-search-model";
 
 /**
  * The saved search a feasibility study rests on. It is fixed when the study starts: other settings or a newer reading mean
@@ -14,7 +16,7 @@ export async function studyBasis(studyId: string) {
   return {
     search: s.search,
     /** The saved search it started from; only linked (`on` null) for studies from before searches were fixed. */
-    saved: s.savedSearch ? { id: s.savedSearch.id, title: s.savedSearch.title, customer: s.savedSearch.customer, on: v?.createdAt ?? null } : null,
+    saved: s.savedSearch ? { id: s.savedSearch.id, title: s.savedSearch.title, customer: s.savedSearch.customer, on: v?.createdAt ?? null, version: v?.number ?? 0 } : null,
     /** Another search can still be taken. */
     open: !s.sample && !s.hospitals.length,
   };
@@ -35,4 +37,12 @@ export async function moveStudy(studyId: string, saved: { id: string; title: str
   await db.feasibilityStudy.update({ where: { id: studyId }, data: next });
   await logStudy(studyId, by, there.search ? "moved to another saved search" : "saved search chosen", `${saved.title}, ${saved.customer}: ${decodeURIComponent(next.search.replace(/\+/g, " "))}`);
   return true;
+}
+
+/** By any of its names, and also when one is a form of the other ("severe asthma"): only another disease is worth a word. */
+const sameDisease = (a: string, b: string) => [[a, b], [b, a]].some(([x, y]) => naming([x, ...allNamesOf(x)], y) === "named");
+/** What the protocol names and the study's search does not, or the other way round; null when they agree. */
+export function differsFromProtocol(search: string, reading: unknown) {
+  const r = reading as { condition?: string; countries?: string[] } | null;
+  return otherScope(search, { condition: r?.condition ?? "", countries: r?.countries ?? [] }, sameDisease);
 }

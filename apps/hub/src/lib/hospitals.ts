@@ -39,7 +39,7 @@ export const hospitalStudy = studyOf;
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
 /** Everybody a study asks, best placed first: the hospitals chosen from its ranking or added by hand, then data partners from our lists. */
 export async function askedHospitals(studyId: string): Promise<AskedHospital[]> {
-  const rows = await db.feasibilityHospital.findMany({ where: { studyId }, include: { candidate: { select: { name: true, country: true, data: true } }, partner: true }, orderBy: [{ addedAt: "asc" }, { id: "asc" }] });
+  const rows = await db.feasibilityHospital.findMany({ where: { studyId }, include: { candidate: { select: { key: true, name: true, country: true, data: true } }, partner: true }, orderBy: [{ addedAt: "asc" }, { id: "asc" }] });
   return rows
     .map((r): AskedHospital => {
       const d = r.candidate?.data as unknown as CandidateData | undefined;
@@ -49,6 +49,7 @@ export async function askedHospitals(studyId: string): Promise<AskedHospital[]> 
       const p = r.partner;
       return {
         id: r.id,
+        key: r.candidate?.key ?? `partner:${r.partnerId}`,
         name: r.candidate?.name ?? p?.name ?? "",
         city,
         country,

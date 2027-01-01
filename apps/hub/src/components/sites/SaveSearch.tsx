@@ -69,7 +69,8 @@ export function RunAgain({ from, query, version, label = "Run again", className 
             <form className="si-dialog-body ss-form" action={start}>
               <input type="hidden" name="searchId" value={from.id} />
               <input type="hidden" name="version" value={version} />
-              <p>It becomes a new saved search with its own date and results, linked to this one of {from.on}. The comments come along; this one stays as it is.</p>
+              {from.study && <input type="hidden" name="study" value={from.study.id} />}
+              <p>It becomes a new saved search with its own date and results, linked to this one of {from.on}. The comments come along; this one stays as it is.{from.study ? " The study then rests on the new one; its protocol, criteria and chosen hospitals stay." : ""}</p>
               <div className="ss-buttons">
                 <button type="submit" aria-busy={pending} disabled={pending} data-testid="ss-rerun-same">
                   {pending ? "Starting…" : "Same settings"}

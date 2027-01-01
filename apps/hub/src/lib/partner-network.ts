@@ -141,7 +141,7 @@ export async function loadDirectory(): Promise<{ partners: DirectoryPartner[]; m
     db.dataPartner.findMany({
       select: {
         id: true, name: true, country: true, setting: true, dataModel: true, dataPeriod: true, refresh: true, accessRoute: true, list: true,
-        studies: { where: { study: { sample: false } }, select: { study: { select: { id: true, title: true } } } },
+        asked: { where: { study: { sample: false } }, select: { study: { select: { id: true, title: true } } } },
       },
     }),
     readMembers(),
@@ -149,7 +149,7 @@ export async function loadDirectory(): Promise<{ partners: DirectoryPartner[]; m
   ]);
   const partners: DirectoryPartner[] = rows
     // Hand-added partners that no real study asks (e.g. left by the sample) are not ours to list.
-    .filter((r) => r.list || r.studies.length)
-    .map(({ studies, ...r }) => ({ ...r, studies: studies.map((s) => s.study) }));
+    .filter((r) => r.list || r.asked.length)
+    .map(({ asked, ...r }) => ({ ...r, studies: asked.map((s) => s.study) }));
   return { partners, members: m?.members ?? [], meta, membersMeta: m?.meta ?? null };
 }

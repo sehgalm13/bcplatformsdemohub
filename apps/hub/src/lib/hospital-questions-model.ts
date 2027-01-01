@@ -365,6 +365,8 @@ export const HOSPITAL_STATUS = { not_sent: "Not sent", sent: "Sent", answered: "
 export type HospitalStatus = keyof typeof HOSPITAL_STATUS;
 export interface AskedHospital {
   id: string;
+  /** What it is: "inst:<hospital>" of the ranking, "own:…" added by hand, "partner:<id>" from our lists. */
+  key: string;
   name: string;
   city: string;
   country: string;

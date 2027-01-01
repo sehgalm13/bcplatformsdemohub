@@ -41,12 +41,14 @@ export async function saveSearch(_: SaveState, formData: FormData): Promise<Save
   after(() => buildVersion(made.versionId));
   revalidatePath("/sites/saved");
   const study = parent ? text(formData, "study", 40) : "";
-  if (study) {
-    const moved = await moveStudy(study, { id: made.id, title: titleOf(p), customer }, { number: 1, query }, me);
-    revalidatePath(`/feasibility/${study}`);
-    redirect(`/feasibility/${study}?tab=ranking&${moved ? `msg=${encodeURIComponent("The new search is saved, and the study rests on it now.")}` : `error=${encodeURIComponent("The new search is saved, but the study could not move to it: somebody was already sent the questions, or the search names no disease.")}`}`);
-  }
+  if (study) await toStudy(study, { id: made.id, title: titleOf(p), customer }, query, me);
   redirect(`/sites/saved/${made.id}?v=1`);
+}
+/** The study it was run again for rests on the new search from now on; back to the study's ranking. */
+async function toStudy(study: string, saved: { id: string; title: string; customer: string }, query: string, me: string): Promise<never> {
+  const moved = await moveStudy(study, saved, { number: 1, query }, me);
+  revalidatePath(`/feasibility/${study}`);
+  redirect(`/feasibility/${study}?tab=ranking&${moved ? `msg=${encodeURIComponent("The new search is saved, and the study rests on it now.")}` : `error=${encodeURIComponent("The new search is saved, but the study could not move to it: somebody was already sent the questions, or the search names no disease.")}`}`);
 }
 
 /** Runs a saved search again with the same settings, as a new search: the child of the old one. */
@@ -58,6 +60,8 @@ export async function runAgain(formData: FormData) {
   const made = await newSearch({ query: v.query, by: me, customer: s.customer, parentId: s.id });
   after(() => buildVersion(made.versionId));
   revalidatePath("/sites/saved");
+  const study = text(formData, "study", 40);
+  if (study) await toStudy(study, { id: made.id, title: s.title, customer: s.customer }, v.query, me);
   redirect(`/sites/saved/${made.id}?v=1`);
 }
 
