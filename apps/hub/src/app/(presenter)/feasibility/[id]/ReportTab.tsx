@@ -6,10 +6,8 @@ import { issueReport, publishReport, unpublishReport } from "../actions";
 /** The step each blocker links to, named as in the step bar. */
 const STEP_NAME: Record<IssueBlocker["tab"], string> = {
   criteria: "Criteria",
-  public: "Search",
-  assessment: "Public assessment",
-  partners: "Partners",
-  "partner-assessment": "Partner assessment",
+  ranking: "Ranking",
+  assessment: "Assessment",
 };
 
 export function ReportTab({
@@ -19,6 +17,8 @@ export function ReportTab({
   reports,
   publishedId,
   unchangedSince,
+  waiting,
+  late,
   readonly,
 }: {
   studyId: string;
@@ -28,6 +28,10 @@ export function ReportTab({
   publishedId: string | null;
   /** The version the draft would repeat word for word, if any */
   unchangedSince: number | null;
+  /** Asked, and no answer yet. */
+  waiting: number;
+  /** Answers came in after the verdict was saved. */
+  late: boolean;
   readonly: boolean;
 }) {
   return (
@@ -44,9 +48,19 @@ export function ReportTab({
             ))}
           </ul>
         ) : unchangedSince ? (
-          <p data-testid="fz-unchanged">The customer would get the same report as v{unchangedSince}. Change the criteria, candidates, counts or an assessment first; a new version is issued only when something changed.</p>
+          <p data-testid="fz-unchanged">The customer would get the same report as v{unchangedSince}. A new version is issued only when something changed.</p>
         ) : (
           <p>Nothing blocks it.</p>
+        )}
+        {waiting > 0 && (
+          <p className="small" data-testid="fz-report-waiting">
+            {waiting} of those asked {waiting === 1 ? "has" : "have"} not answered yet. The report says so; you can issue a new version when more comes in.
+          </p>
+        )}
+        {late && !blockers.length && (
+          <p className="issue-warning small">
+            Answers came in after your verdict was saved. <Link href={`/feasibility/${studyId}?tab=assessment`}>Read it once more</Link>
+          </p>
         )}
         <div className="fz-inline">
           <Link className="btn secondary" href={`/feasibility/${studyId}/report?draft=1`} data-testid="fz-preview">
@@ -80,7 +94,7 @@ export function ReportTab({
               {reports.map((r) => (
                 <tr key={r.id} data-testid="fz-report-row">
                   <td>v{r.version}</td>
-                  <td>{r.kind === "public" ? "Version 1: public data" : "Version 2: public data + partners"}</td>
+                  <td>{r.kind === "public" ? "Public data" : "Public data and answers"}</td>
                   <td className="small">
                     {r.issuedAt.toISOString().slice(0, 16).replace("T", " ")} by {r.issuedBy}
                   </td>

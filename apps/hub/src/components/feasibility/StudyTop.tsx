@@ -3,13 +3,12 @@ import { ViewTransition, type ReactNode } from "react";
 import type { StepId, StudyStep } from "@/lib/feasibility-model";
 
 /**
- * The top of every page of a feasibility study: what it is, for whom, and its six steps. The same bar stands over the study's
- * own pages and over Site Intelligence while it searches for the study, so one never leaves the study.
+ * The top of every page of a feasibility study: what it is, for whom, and its six steps. It stands over each of the study's
+ * own pages.
  */
 export function StudyTop({
   title,
   customer,
-  version,
   sample,
   steps,
   current,
@@ -19,7 +18,6 @@ export function StudyTop({
 }: {
   title: string;
   customer: string;
-  version: 1 | 2;
   sample: boolean;
   steps: StudyStep[];
   current: StepId;
@@ -42,9 +40,6 @@ export function StudyTop({
           </strong>
           {about}
           <span className="fs-who">{customer}</span>
-          <span className="fs-ver" data-testid="fz-version" title={version === 2 ? "Version 2: public data and counts from data partners" : "Version 1: public data only"}>
-            {version === 2 ? "Public data and partners" : "Public data"}
-          </span>
           {sample && (
             <span className="fs-sample" data-testid="fz-sample-note">
               Sample: fictional, to look at only

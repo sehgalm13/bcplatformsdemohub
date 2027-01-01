@@ -9,13 +9,10 @@ const HEAD: Record<Tab, string> = {
   terms: "Terms explained",
   protocol: "Protocol",
   criteria: "Criteria",
-  public: "Search",
-  candidates: "Candidates",
-  hospitals: "Candidates",
-  partners: "Partners",
-  counts: "Partners",
+  ranking: "Ranking",
+  questions: "Questions and queries",
+  answers: "Answers",
   assessment: "Report",
-  "partner-assessment": "Report",
   report: "Report",
 };
 
@@ -26,9 +23,9 @@ const HEAD: Record<Tab, string> = {
 export function FzShell({
   title,
   customer,
-  version,
   steps,
   current,
+  view,
   nextTab,
   sample,
   status,
@@ -38,9 +35,10 @@ export function FzShell({
 }: {
   title: string;
   customer: string;
-  version: 1 | 2;
   steps: StudyStep[];
   current: Tab;
+  /** Which of the step's views is open. */
+  view: string;
   nextTab: Tab;
   sample: boolean;
   status: string;
@@ -51,12 +49,12 @@ export function FzShell({
 }) {
   return (
     <div className="si-app si-atlas fs-app" data-testid="fz-study" data-sample={sample ? "1" : "0"} data-tab={current}>
-      <StudyTop title={title} customer={customer} version={version} sample={sample} steps={steps} current={stepOf(current)} next={stepOf(nextTab)} status={status} />
+      <StudyTop title={title} customer={customer} sample={sample} steps={steps} current={stepOf(current)} next={stepOf(nextTab)} status={status} />
       <div className="sx-doc">
         <div className="fs-page-head">
           <h1>{HEAD[current]}</h1>
           {about}
-          {views && views.length > 1 && <ViewTabs current={current} tabs={views} />}
+          {views && views.length > 1 && <ViewTabs current={view} tabs={views} />}
         </div>
         {children}
       </div>

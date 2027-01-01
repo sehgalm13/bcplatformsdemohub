@@ -1,13 +1,18 @@
 import Link from "next/link";
 import { InfoTip } from "@/components/sites/Info";
-import { landscape, publicLimits, type PublicSnapshot } from "@/lib/feasibility-public-model";
+import { FIT_HELP, FIT_ITEMS, FIT_RATINGS, landscape, publicLimits, type PublicSnapshot } from "@/lib/feasibility-public-model";
 import { KeepDraft } from "@/components/feasibility/KeepDraft";
 import { T } from "@/components/feasibility/Term";
-import { savePublicAssessment } from "../actions";
+import type { StudyType } from "@/lib/feasibility-model";
+import { precisionLines } from "@/lib/feasibility-partner-model";
+import { PARTNER_VERDICT, VERDICT_TEXT, type HospitalPart } from "@/lib/feasibility-report-model";
+import { countLimits, type CountData } from "@/lib/study-counts";
+import { saveAssessment } from "../actions";
+import { rateAsked } from "../hospital-actions";
 import { NextStepRows } from "./NextStepRows";
 
-export interface PublicAssessment {
-  verdict: "enough" | "partners" | "not-feasible";
+export interface SavedAssessment {
+  verdict: string;
   rationale: string;
   approach: string;
   limits: string;
@@ -15,40 +20,198 @@ export interface PublicAssessment {
   by?: string;
   at?: string;
 }
-export const VERDICT_TEXT = {
-  enough: "Public data answers this question",
-  partners: "Feasible to pursue: partner counts needed (Version 2)",
-  "not-feasible": "Not feasible with the sources found",
-} as const;
+const RATING_TEXT = { yes: "Yes", partly: "Partly", no: "No", unknown: "Unknown" } as const;
 
+/** The verdict, with what it rests on beside it: what came back from those asked, and what public data shows. */
 export function AssessmentTab({
   studyId,
+  studyTypes,
   snap,
   notCheckable,
-  candidates,
+  suggested,
+  hospitals,
+  cd,
   saved,
+  before,
+  late,
   readonly,
 }: {
   studyId: string;
-  snap: PublicSnapshot | null;
+  studyTypes: StudyType[];
+  snap: PublicSnapshot;
   notCheckable: string[];
-  candidates: { name: string; country: string; fit: Record<string, string> }[];
-  saved: PublicAssessment | null;
+  /** Whom to approach, before anything was written. */
+  suggested: string;
+  /** What those asked answered; null while nobody has. */
+  hospitals: HospitalPart | null;
+  cd: CountData;
+  saved: SavedAssessment | null;
+  /** The verdict on public data, to start from once somebody answered. */
+  before: SavedAssessment | null;
+  /** Something came in or was read again after it was saved. */
+  late: boolean;
   readonly: boolean;
 }) {
-  if (!snap)
-    return (
-      <p className="card muted">
-        <Link href={`/feasibility/${studyId}?tab=public`}>Search for this study</Link> first: the assessment is written from what it found.
-      </p>
-    );
+  const answered = !!hospitals;
+  const verdicts: Record<string, string> = answered ? PARTNER_VERDICT : VERDICT_TEXT;
+  const start = saved ?? before;
+  const approach = saved?.approach ?? suggested;
   const land = landscape(snap);
-  const limits = publicLimits(snap, notCheckable);
-  // Written before the numbers it speaks of were read again
-  const stale = !readonly && !!saved?.at && saved.at < snap.ranAt;
-  const approach = saved?.approach ?? candidates.map((c) => `${c.name}${c.country ? ` (${c.country})` : ""}`).join("; ");
+  const limits = [...countLimits(cd), ...publicLimits(snap, notCheckable)];
+  const precision = precisionLines(studyTypes, cd.metrics, cd.pooled);
+  const cohort = cd.pooled.find((p) => p.metric.key === "cohort");
   return (
     <>
+      {hospitals && (
+        <section className="card" data-testid="as-answers">
+          <h2>
+            What those asked say <small>{hospitals.answered} of {hospitals.asked} answered</small>
+          </h2>
+          <ul className="as-points">
+            <li>
+              <strong>{hospitals.interested}</strong> would take part{hospitals.declined ? `; ${hospitals.declined} declined` : ""}.
+            </li>
+            {hospitals.eligible && (
+              <li>
+                <strong>{hospitals.eligible}</strong> eligible patients a year, as {hospitals.eligibleFrom} {hospitals.eligibleFrom === 1 ? "hospital estimates" : "hospitals estimate"} it.
+              </li>
+            )}
+            {cohort && cd.given.length > 0 && (
+              <li>
+                <strong>{cohort.pooled}</strong> patients meet every criterion in the records of {cd.given.length} {cd.given.length === 1 ? "place" : "places"}.
+              </li>
+            )}
+            {precision.map((p) => (
+              <li key={p.title}>{p.plain}</li>
+            ))}
+          </ul>
+          <p className="small">
+            <Link href={`/feasibility/${studyId}?tab=answers`}>Every answer</Link>
+            {cd.given.length > 0 && (
+              <>
+                {" · "}
+                <Link href={`/feasibility/${studyId}?tab=answers&view=counts`}>Every count</Link>
+              </>
+            )}
+          </p>
+        </section>
+      )}
+      {late && !readonly && (
+        <p className="issue-warning small" data-testid="fz-assess-older">
+          Something came in after this was saved. Read it once more and save it again.
+        </p>
+      )}
+      <div className="fs-verdict">
+      <section className="card" data-testid="fz-assess-form">
+        <h2>Your assessment</h2>
+        {saved?.at && (
+          <p className="small muted">
+            Saved by {saved.by} on {saved.at.slice(0, 16).replace("T", " ")}
+          </p>
+        )}
+        <form action={saveAssessment} className="fz-form" id="fz-assess">
+          <KeepDraft formId="fz-assess" />
+          <input type="hidden" name="id" value={studyId} />
+          <fieldset>
+            <legend>Verdict</legend>
+            <div className="fz-radios">
+              {(Object.keys(verdicts)).map((v) => (
+                <label key={v} className="chip">
+                  <input type="radio" name="verdict" value={v} defaultChecked={saved?.verdict === v} required disabled={readonly} /> <T>{verdicts[v]}</T>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <label>
+            Rationale <InfoTip title="Rationale" text="Why this verdict, in two to five sentences: what is known now, and what it leaves open." />
+            <textarea name="rationale" rows={4} defaultValue={start?.rationale ?? ""} disabled={readonly} required />
+          </label>
+          <label>
+            {answered ? "Conditions, or whom to start with" : "Whom to approach"} <InfoTip title="Shown to the customer" text={answered ? "What the verdict depends on, or which hospitals to start with." : "Which hospitals and data sources to ask next, by name and country."} />
+            <textarea name="approach" rows={3} defaultValue={approach} disabled={readonly} />
+          </label>
+          <label>
+            Limits to add <span className="muted small">(optional)</span> <InfoTip title="Limits to add" text="Anything else nobody can tell yet. The list beside this is in the report already." />
+            <textarea name="limits" rows={3} defaultValue={start?.limits ?? ""} disabled={readonly} />
+          </label>
+          <NextStepRows saved={start?.nextSteps ?? []} readonly={readonly} />
+          {!readonly && (
+            <div>
+              <button type="submit" data-testid="fz-save-assessment">
+                Save the assessment
+              </button>
+            </div>
+          )}
+        </form>
+      </section>
+      <section className="card" data-testid="fz-limits">
+        <h2>What this cannot tell</h2>
+        <ul>
+          {limits.map((l) => (
+            <li key={l}>{l}</li>
+          ))}
+        </ul>
+      </section>
+      </div>
+      {cd.given.length > 0 && (
+        <section className="card" data-testid="fz-partner-fits">
+          <h2>
+            <T>Fit for purpose</T> <InfoTip title="Fit for purpose" text="From what it told you: relevance (right patients and variables) and reliability (data model, period, provenance). Large enough: is its final cohort, in the counts above, large enough for the question?" />
+          </h2>
+          <div className="table-scroll">
+            <table className="si-table fs-fits">
+              <thead>
+                <tr>
+                  <th scope="col">Hospital</th>
+                  {FIT_ITEMS.map((f) => (
+                    <th key={f.id} scope="col" title={f.id === "size" ? "Is its final cohort large enough for the question?" : FIT_HELP[f.id]}>
+                      {f.label}
+                    </th>
+                  ))}
+                  {!readonly && <th scope="col" aria-label="Save" />}
+                </tr>
+              </thead>
+              <tbody>
+                {cd.given.map(({ h }) => (
+                  <tr key={h.id} id={`fit-${h.id}`} data-testid="fz-partner-fit">
+                    <th scope="row">
+                      {h.name}
+                      <span className="si-place">
+                        {[h.country, h.dataAsOf && `data as of ${h.dataAsOf}`, ...h.governance.map((g) => `${g.step}${g.duration ? `: ${g.duration}` : ""}`)].filter(Boolean).join(" · ")}
+                      </span>
+                    </th>
+                    {FIT_ITEMS.map((f) => {
+                      const v = h.fit[f.id] ?? "unknown";
+                      return (
+                        <td key={f.id}>
+                          <select form={`fit-${h.id}`} name={`fit_${f.id}`} defaultValue={v} data-rating={v} disabled={readonly} aria-label={`${f.label} for ${h.name}`}>
+                            {FIT_RATINGS.map((r) => (
+                              <option key={r} value={r}>
+                                {RATING_TEXT[r]}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                      );
+                    })}
+                    {!readonly && (
+                      <td>
+                        <form action={rateAsked} id={`fit-${h.id}`}>
+                          <input type="hidden" name="id" value={studyId} />
+                          <input type="hidden" name="h" value={h.id} />
+                          <button type="submit" className="secondary">
+                            Save ratings
+                          </button>
+                        </form>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       <section className="card" data-testid="fz-landscape">
         <h2>
           Landscape by country <small>as found on {new Date(snap.ranAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}</small>{" "}
@@ -91,65 +254,6 @@ export function AssessmentTab({
           </table>
         </div>
       </section>
-
-      {stale && (
-        <p className="issue-warning small" data-testid="fz-assess-older">
-          The study was searched again after this assessment was saved: read the numbers above once more and save it again.
-        </p>
-      )}
-      <div className="fs-verdict">
-      <section className="card" data-testid="fz-limits">
-        <h2>What public data cannot tell</h2>
-        <ul>
-          {limits.map((l, i) => (
-            <li key={i}>{l}</li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="card" data-testid="fz-assess-form">
-        <h2>Your assessment</h2>
-        {saved?.at && (
-          <p className="small muted">
-            Saved by {saved.by} on {saved.at.slice(0, 16).replace("T", " ")}
-          </p>
-        )}
-        <form action={savePublicAssessment} className="fz-form" id="fz-assess">
-          <KeepDraft formId="fz-assess" />
-          <input type="hidden" name="id" value={studyId} />
-          <fieldset>
-            <legend>Verdict</legend>
-            <div className="fz-radios">
-              {(Object.keys(VERDICT_TEXT) as (keyof typeof VERDICT_TEXT)[]).map((v) => (
-                <label key={v} className="chip">
-                  <input type="radio" name="verdict" value={v} defaultChecked={saved?.verdict === v} required disabled={readonly} /> <T>{VERDICT_TEXT[v]}</T>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <label>
-            Rationale <InfoTip title="Rationale" text="Why this verdict, in two to five sentences: what public data shows, and what it leaves open." />
-            <textarea name="rationale" rows={4} defaultValue={saved?.rationale ?? ""} disabled={readonly} required />
-          </label>
-          <label>
-            Data sources and countries to approach <InfoTip title="Data sources and countries to approach" text="Which sources to ask for counts next, by name and country. Shown to the customer." />
-            <textarea name="approach" rows={3} defaultValue={approach} disabled={readonly} />
-          </label>
-          <label>
-            Limits to add <span className="muted small">(optional)</span> <InfoTip title="Limits to add" text="Anything else public data cannot tell. The list above is already in the report." />
-            <textarea name="limits" rows={3} defaultValue={saved?.limits ?? ""} disabled={readonly} />
-          </label>
-          <NextStepRows saved={saved?.nextSteps ?? []} readonly={readonly} />
-          {!readonly && (
-            <div>
-              <button type="submit" data-testid="fz-save-assessment">
-                Save the assessment
-              </button>
-            </div>
-          )}
-        </form>
-      </section>
-      </div>
     </>
   );
 }
