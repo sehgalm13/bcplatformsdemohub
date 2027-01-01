@@ -395,7 +395,7 @@ test.describe("feasibility workflow", () => {
     // Overview: the next step is the search
     await page.getByTestId("fz-step-overview").click();
     await expect(page.getByTestId("fz-status")).toHaveText("Criteria ready");
-    await expect(page.getByTestId("fz-next")).toContainText("Search every trial registry");
+    await expect(page.getByTestId("fz-next")).toContainText("The hospitals are ranked by your protocol");
     // Recent activity shows the latest changes (the reading itself is further back by now)
     await expect(page.getByTestId("fz-log")).toContainText("point added (About the study as a whole (asked of the customer)");
     await expect(page.getByTestId("fz-log")).toContainText("point settled");
