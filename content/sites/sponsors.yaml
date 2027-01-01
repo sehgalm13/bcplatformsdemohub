@@ -1,0 +1,21 @@
+# Companies that registries list under several names, so that a customer's own earlier trials are recognised in the ranking
+# ("JNJ" is registered as Janssen). Only names a company itself uses or used for a company it owns. A name matches a registry's
+# sponsor when it stands at its start, as whole words. Merck KGaA (Germany) and Merck & Co. (MSD) are two companies.
+companies:
+  - { name: "Johnson & Johnson", names: ["JNJ", "J&J", "Johnson & Johnson", "Janssen", "Actelion", "Momenta"] }
+  - { name: "Roche", names: ["Roche", "Hoffmann-La Roche", "Genentech", "Chugai"] }
+  - { name: "Novartis", names: ["Novartis"] }
+  - { name: "Pfizer", names: ["Pfizer", "Wyeth", "Seagen"] }
+  - { name: "MSD", names: ["MSD", "Merck Sharp & Dohme", "Merck & Co"] }
+  - { name: "Merck KGaA", names: ["Merck KGaA", "EMD Serono", "Merck Healthcare KGaA"] }
+  - { name: "Sanofi", names: ["Sanofi", "Genzyme", "Bioverativ", "Ablynx"] }
+  - { name: "AstraZeneca", names: ["AstraZeneca", "MedImmune", "Alexion"] }
+  - { name: "Bristol-Myers Squibb", names: ["Bristol-Myers Squibb", "BMS", "Celgene", "Juno Therapeutics"] }
+  - { name: "GSK", names: ["GSK", "GlaxoSmithKline", "ViiV Healthcare"] }
+  - { name: "AbbVie", names: ["AbbVie", "Allergan"] }
+  - { name: "Takeda", names: ["Takeda", "Shire", "Baxalta"] }
+  - { name: "Gilead", names: ["Gilead", "Kite"] }
+  - { name: "Amgen", names: ["Amgen", "Horizon Therapeutics"] }
+  - { name: "Eli Lilly", names: ["Eli Lilly", "Lilly"] }
+  - { name: "Boehringer Ingelheim", names: ["Boehringer Ingelheim"] }
+  - { name: "Novo Nordisk", names: ["Novo Nordisk"] }

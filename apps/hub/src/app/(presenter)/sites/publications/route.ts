@@ -1,3 +1,4 @@
+import { runExperts } from "@/lib/experts";
 import { presenterOrNull } from "@/lib/session";
 import { papersById, PublicationsError, runPublications } from "@/lib/publications";
 import { chosenNames, isChoice, isTrial, PAPER_CHOICES, paperItem, unconfirmed, type PaperChoice } from "@/lib/publications-model";
@@ -22,6 +23,21 @@ export async function GET(req: Request) {
   for (const [k, v] of new URL(req.url).searchParams) (sp[k] ??= []).push(v);
   const answer = (studies: StudyListItem[]) => Response.json({ studies }, { headers: { "Cache-Control": "private, no-store" } });
   try {
+    if (sp.person) {
+      const q = parseSiteQuery(sp);
+      if (!q) return Response.json({ error: "A condition is required" }, { status: 400 });
+      const { p, x } = await runExperts(q, chosenNames(sp.names));
+      const e = x.rows.find((r) => r.id === sp.person[0]);
+      if (!e) return Response.json({ error: "This person is no longer in the result of the search. Open the view again." }, { status: 404 });
+      const which = sp.which?.[0];
+      if (which === "guidelines") {
+        const found = new Map((await papersById(e.guidelines)).map((g) => [g.id, g]));
+        return answer(e.guidelines.map((id) => paperItem(found.get(id) ?? { id, title: "", journal: "", year: "", trials: [], types: [] })));
+      }
+      const want = which === "recent" ? e.recent : which === "lead" ? e.lead : e.papers;
+      const all = new Map(p.papers.map((y) => [y.id, y]));
+      return answer(want.flatMap((id) => (all.has(id) ? [paperItem(all.get(id)!)] : [])));
+    }
     if (sp.org) {
       const q = parseSiteQuery(sp);
       if (!q) return Response.json({ error: "A condition is required" }, { status: 400 });

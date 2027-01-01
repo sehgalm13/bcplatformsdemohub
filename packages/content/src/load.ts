@@ -5,7 +5,9 @@ import {
   BannedTermsSchema,
   CatalystFileSchema,
   HomeFileSchema,
+  SiteSponsorsFileSchema,
   SiteTopicsFileSchema,
+  type SiteSponsorsFile,
   type SiteTopicsFile,
   SiteAliasesFileSchema,
   type SiteAliasesFile,
@@ -110,6 +112,9 @@ export function loadHome(root = findRepoRoot()): HomeFile {
   return HomeFileSchema.parse(readYaml(contentPath(root, "home.yaml")));
 }
 
+export function loadSiteSponsors(root = findRepoRoot()): SiteSponsorsFile {
+  return SiteSponsorsFileSchema.parse(readYaml(contentPath(root, "sites", "sponsors.yaml")));
+}
 export function loadSiteTopics(root = findRepoRoot()): SiteTopicsFile {
   return SiteTopicsFileSchema.parse(readYaml(contentPath(root, "sites", "topics.yaml")));
 }

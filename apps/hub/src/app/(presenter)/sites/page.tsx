@@ -11,6 +11,8 @@ import { CTIS_CAP } from "@/lib/ctis";
 import { ISRCTN_CAP } from "@/lib/isrctn";
 import { PARTNERS_STEP, runSiteSearch, SEARCH_STEPS, siteTopicGroups, sourceLines, type RegistriesFetch } from "@/lib/site-intel";
 import { PAPERS_TOP } from "@/lib/openalex";
+import { RANK_STEP, rankHospitals, sharedWords, whyOf, type Ranking } from "@/lib/ranking";
+import { RankWhy } from "@/components/sites/RankWhy";
 import type { RorInfo } from "@/lib/ror";
 import type { PapersInfo } from "@/lib/openalex";
 import { RegionButtons, ShowOnMap, SiteAtlas } from "@/components/sites/SiteAtlas";
@@ -75,6 +77,7 @@ import { StudyCount } from "@/components/sites/StudyCount";
 import { StudyLinks } from "@/components/sites/StudyLinks";
 import { EpiMode } from "./EpiMode";
 import { StudiesMode } from "./StudiesMode";
+import { EXPERT_KEYS, ExpertsLoading, ExpertsView } from "./ExpertsView";
 import { PublicationsLoading, PublicationsView } from "./PublicationsView";
 import { chosenNames, DATABASES, papersBySite, PUBLICATION_YEARS, withTrialSites, type SitePapers } from "@/lib/publications-model";
 import { PublicationsError, runPublications, type Publications } from "@/lib/publications";
@@ -96,9 +99,11 @@ const nf = (n: number) => n.toLocaleString("en-GB");
 /** Rows per page of the institutions table. */
 const PAGE = SHOWN;
 /** Query parameters of the hospitals' filter, order and view (not the search): kept when the search is edited. */
-const TABLE_KEYS = ["view", "region", "partners", "find", "country", "recruiting", "design", "sort"];
+const TABLE_KEYS = ["view", "region", "partners", "find", "country", "recruiting", "design", "sort", ...EXPERT_KEYS];
 
 type Params = Record<string, string | string[] | undefined>;
+/** The orders of the hospitals; "match" only for a feasibility study. */
+type Order = SiteSort | "match";
 
 function withParams(base: Params, change: Params): string {
   const p = new URLSearchParams();
@@ -151,7 +156,9 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
     );
   // What the form of a study starts from: its own search, else the protocol's disease and countries.
   const from = study && !sp.condition ? queryIn(firstSearch(study, study.last?.params ?? null)) : null;
-  const sort = (typeof sp.sort === "string" && sp.sort in SORTS ? sp.sort : "studies") as SiteSort;
+  // For a study whose protocol was read, the hospitals come in the order to ask them.
+  const usual = study?.question ? "match" : "studies";
+  const sort: Order = typeof sp.sort === "string" && (sp.sort in SORTS || sp.sort === usual) ? (sp.sort as Order) : usual;
   const recentFrom = new Date().getUTCFullYear() - 4;
 
   let q: SiteQuery | null = null;
@@ -163,6 +170,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   let topic: { def: TopicDef; before: number } | null = null;
   let names: string[] = [];
   let partnerIdx: PartnerIndex | null = null;
+  let ranking: Ranking | string | null = null;
   const topicGroups = siteTopicGroups();
   try {
     q = parseSiteQuery(sp);
@@ -171,8 +179,11 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
       // The waiting screen follows the search step by step (`/sites/progress`).
       ({ fetched, result, ror, papers, topic, names } = await tracked(sp, async () => {
         const search = runSiteSearch(query, { refresh: sp.refresh === "1" });
-        plan([PARTNERS_STEP]);
+        // After the search, not beside it: together they are more than the server's memory for a large one.
+        plan(study?.question ? [RANK_STEP, PARTNERS_STEP] : [PARTNERS_STEP]);
         const found = await search;
+        if (study?.question)
+          ranking = await step("rank", "comparing them", () => rankHospitals(query, found.result.sites, study).catch((e: unknown) => (e instanceof Error ? e.message : String(e))), (x) => (typeof x === "string" ? { state: "failed", note: x } : `${nf(x.compared)} studies compared`));
         partnerIdx = await step("partners", "comparing with our partner lists", () => loadPartnerIndex(), (p) => (p ? "ready" : "no partner lists uploaded"));
         return found;
       }));
@@ -218,7 +229,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
     </Info>
   );
   const form = (
-      <form className="si-form sx-form" method="get" action="/sites" data-testid="si-form" data-follow="" data-steps={stepsAhead(SEARCH_STEPS)} key={withParams(sp, {})}>
+      <form className="si-form sx-form" method="get" action="/sites" data-testid="si-form" data-follow="" data-steps={stepsAhead(study?.question ? [...SEARCH_STEPS.filter((x) => x !== PARTNERS_STEP), RANK_STEP, PARTNERS_STEP] : SEARCH_STEPS)} key={withParams(sp, {})}>
         <StudyField />
         <div className="sx-form-first">
           <label className="sx-disease">
@@ -331,6 +342,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
       topic={topic}
       topicGroups={topicGroups}
       partnerIdx={partnerIdx}
+      ranking={ranking}
     />
   );
 }
@@ -390,12 +402,13 @@ async function Results({
   topic,
   topicGroups,
   partnerIdx,
+  ranking,
 }: {
   q: SiteQuery;
   sp: Params;
   /** The search form, filled with this search. */
   form: ReactNode;
-  sort: SiteSort;
+  sort: Order;
   fetched: RegistriesFetch;
   r: SiteResult;
   ror: RorInfo;
@@ -407,7 +420,12 @@ async function Results({
   topic: { def: TopicDef; before: number } | null;
   topicGroups: { label: string; topics: TopicDef[] }[];
   partnerIdx: PartnerIndex | null;
+  /** The order to ask the hospitals in, for a feasibility study; why there is none when it failed. */
+  ranking: Ranking | string | null;
 }) {
+  const study = studyHere();
+  const ranks = ranking && typeof ranking !== "string" ? ranking : null;
+  const usual = study?.question ? "match" : "studies";
   // The publication databases run with every search; the page does not wait for them (they stream in when read).
   const papersRead: Promise<Publications | string> = runPublications(q, chosenNames(sp.names)).catch((e: unknown) => {
     if (!(e instanceof PublicationsError)) console.error("site publications", e);
@@ -416,7 +434,8 @@ async function Results({
   const sitePapers = papersRead.then((p) => siteCounts(p, r.sites));
   // Ordered by its papers the list has to wait for them; a partial read gives no ranking.
   const cowrote = sort === "cowrote" ? await sitePapers : null;
-  const byStudies = sortSites(r.sites, sort);
+  const byStudies = sortSites(r.sites, sort === "match" ? "studies" : sort);
+  if (sort === "match" && ranks) byStudies.sort((a, b) => ranks.by.get(a.key)!.at - ranks.by.get(b.key)!.at);
   const sorted = cowrote?.by && !cowrote.partial ? byStudies.sort((a, b) => (cowrote.by!.get(b.key)?.n ?? 0) - (cowrote.by!.get(a.key)?.n ?? 0)) : byStudies;
   // BC Platforms' partner lists (Data partners page): internal marks, matched by name and country (and town for members).
   const marks = new Map(sorted.map((s) => [s.key, siteMarks(partnerIdx, s)]));
@@ -428,7 +447,7 @@ async function Results({
   const regions = siteRegions(r.sites);
   const region = askedRegion(sp.region, tf.country, regions);
   const filtering = tableFilterActive(tf) || onlyPartners || region !== "world";
-  const view = sp.view === "sponsors" || sp.view === "studies" || sp.view === "publications" ? sp.view : "map";
+  const view = sp.view === "sponsors" || sp.view === "studies" || sp.view === "publications" || sp.view === "experts" ? sp.view : "map";
   const sites = filterSites(
     sorted.filter((s) => (!onlyPartners || marks.get(s.key)!.length > 0) && (region === "world" || regions.get(s.country) === region)),
     tf,
@@ -481,6 +500,7 @@ async function Results({
               ["map", "Hospitals"],
               ["studies", "Studies"],
               ["publications", "Publications"],
+              ["experts", "KOLs"],
               ["sponsors", "Sponsors"],
             ] as const
           ).map(([id, label]) => ({ id, label, href: href({ view: id === "map" ? undefined : id }) }))}
@@ -556,7 +576,7 @@ async function Results({
   );
   // One filter for the map and the table, above both.
   const refine = (
-        <SoftForm action="/sites" className="sx-panel si-refine sx-filters" testId="si-refine" id="si-filters" usual={{ sort: "studies" }} key={query /* re-drawn on every change, so a link's filter shows in the fields */}>
+        <SoftForm action="/sites" className="sx-panel si-refine sx-filters" testId="si-refine" id="si-filters" usual={{ sort: usual }} key={query /* re-drawn on every change, so a link's filter shows in the fields */}>
           <RegionButtons
             given={region}
             regions={[
@@ -748,7 +768,7 @@ async function Results({
   );
   const actions = (
         <div className="sx-tools">
-          {view !== "publications" && (
+          {view !== "publications" && view !== "experts" && (
             <a href={`/sites/export?${query}`} data-testid="si-csv">
               Download CSV (
               {view === "sponsors"
@@ -838,8 +858,7 @@ async function Results({
     </>
   );
 
-  // The feasibility study this search works for: what is ticked becomes its candidates.
-  const study = studyHere();
+  // What is ticked becomes the study's candidates.
   const isKept = (s: Site) => !!study?.kept.has(institutionKey(siteKey(s)));
   // What identifies the search itself, whatever its table's filter, order, page or view: ticks and the map belong to it.
   const inMap = view === "map" ? sites.slice(0, MAP_TOP) : [];
@@ -863,6 +882,7 @@ async function Results({
           <label className="bt-sort">
             Sort by
             <FormMenu name="sort" form="si-filters" defaultValue={sort} data-testid="si-sort">
+              {study?.question && <option value="match">Closest to the protocol</option>}
               {Object.entries(SORTS).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
@@ -870,7 +890,30 @@ async function Results({
               ))}
             </FormMenu>
           </label>
+          {ranks && (
+            <Info title="How the hospitals are ranked" testid="rk-about">
+              <p>
+                Each of the {nf(ranks.compared)} studies on ClinicalTrials.gov is compared with this study&apos;s criteria, treatments and outcomes by the words both use; rare words such as a medicine count most. A hospital&apos;s rank comes from the sum over its studies: closer
+                studies count more, a study loses a tenth of its weight every year, and studies for {study!.customer} count twice.
+              </p>
+              <p>
+                <strong>How good is it?</strong> Tested on 628 cases: real observational studies were hidden and the hospitals ranked with what was public before. Of the first 15 places, 29% went to hospitals that took part; counting studies gave 26%, chance 3%.
+              </p>
+              <p>It shows relevant experience. It does not show how many patients a hospital has or whether it wants to take part: that is what to ask them.</p>
+              <p>Studies only in CTIS, ISRCTN or DRKS cannot be compared and count as average. No AI is used, and the protocol&apos;s words stay in the hub.</p>
+            </Info>
+          )}
         </div>
+        {typeof ranking === "string" && (
+          <p className="small issue-warning" data-testid="rk-failed">
+            The hospitals could not be compared with the protocol ({ranking.replace(/\.?$/, "")}), so they are in order of their studies. Reload the page to try again.
+          </p>
+        )}
+        {study && !study.question && !study.sample && (
+          <p className="small" data-testid="rk-none">
+            These hospitals are in order of their studies. <Link href={`/feasibility/${study.id}?tab=protocol`}>Read the protocol</Link> to rank them by how close their studies are to it.
+          </p>
+        )}
         {sort === "cowrote" && cowrote && (cowrote.partial || !cowrote.by) && (
           <p className="small issue-warning" data-testid="si-cowrote-note">
             {cowrote.by ? "Not every paper found was read, so the institutions are not ranked by papers." : "The papers could not be read, so the institutions are not ranked by papers."} They are in order of their studies.
@@ -913,6 +956,7 @@ async function Results({
                 {sites.slice(pg.from, pg.to).map((s, i) => {
                   const tops = siteTopicsByGroup(s, topicGroups, matchAll);
                   const all = s.studies.length;
+                  const why = ranks && whyOf(ranks, s);
                   const count = (w: StudyWhich, n: number) => (
                     <StudyCount
                       n={n}
@@ -925,7 +969,14 @@ async function Results({
                   <tr key={s.key} data-key={s.key} data-testid="si-row">
                     <td className="bt-tick">
                       {isKept(s) ? <KeptMark /> : !study?.sample && <input type="checkbox" name="site" value={shortlistKey(s)} aria-label={`Pick ${s.name}`} />}
-                      <span className="muted">{pg.from + i + 1}</span>
+                      {why && sort === "match" ? (
+                        <span className="muted" title={why.tied ? `Rank ${nf(why.place)}, shared with ${nf(why.tied)} whose studies are equally close` : undefined}>
+                          {nf(why.place)}
+                          {why.tied > 0 && "="}
+                        </span>
+                      ) : (
+                        <span className="muted">{pg.from + i + 1}</span>
+                      )}
                     </td>
                     <td className="bt-side bt-left">
                       <div className="bt-main">
@@ -1034,6 +1085,7 @@ async function Results({
                             </Fragment>
                           ))}
                         </dl>
+                        {why && <RankWhy why={why} customer={study!.customer} />}
                         {onMap.has(s.key) && <ShowOnMap id={s.key} />}
                       </Info>
                       <span className="si-place">
@@ -1041,6 +1093,16 @@ async function Results({
                         {s.country}
                       </span>
                       <PartnerBadges marks={marks.get(s.key)} block short />
+                      {why && (sharedWords(why) || why.own > 0) && (
+                        <span className="rk-line" data-testid="rk-line" title="Words its closest study shares with the protocol">
+                          {sharedWords(why) && `In both: ${sharedWords(why)}`}
+                          {why.own > 0 && (
+                            <b>
+                              {nf(why.own)} for {study!.customer}
+                            </b>
+                          )}
+                        </span>
+                      )}
                     </th>
                     <td className="bt-side bt-right">
                       <Suspense fallback={<div className="bt-main small muted">reading the papers…</div>}>
@@ -1139,6 +1201,11 @@ async function Results({
       {view === "publications" && (
         <Suspense key={query} fallback={<PublicationsLoading query={query} />}>
           <PublicationsView q={q} sp={sp} studies={fetched.studies} sites={r.sites} partnerIdx={partnerIdx} query={query} />
+        </Suspense>
+      )}
+      {view === "experts" && (
+        <Suspense key={query} fallback={<ExpertsLoading query={query} />}>
+          <ExpertsView q={q} sp={sp} sites={r.sites} partnerIdx={partnerIdx} query={query} ranks={ranks} />
         </Suspense>
       )}
       {view === "sponsors" && <SponsorTable rows={sponsorList} query={query} />}
@@ -1287,7 +1354,7 @@ function Limits() {
         entity where ClinicalTrials.gov names a hospital.
       </li>
       <li>CTIS is read through the calls its public search page makes, not a documented service; if they change, CTIS shows an error here and the rest still works.</li>
-      <li>No contact details are read or shown. Contact sites through the usual BC Platforms channels.</li>
+      <li>No contact details are read or shown. People are named in the KOLs view only. Contact sites through the usual BC Platforms channels.</li>
     </ul>
   );
 }
@@ -1304,7 +1371,7 @@ function Attribution({ fetched }: { fetched: RegistriesFetch }) {
       </p>
       <p>
         Changes made: facility names cleaned (site numbers removed) and grouped by spelling, city and country across registries, and by ROR organisation where matched; sponsor placeholders listed separately;
-        studies counted once per institution, and a CTIS trial that records an NCT number counted once with that study. Investigator names and contact details are not
+        studies counted once per institution, and a CTIS trial that records an NCT number counted once with that study. Contact details are not
         read or shown.
       </p>
     </div>

@@ -34,7 +34,7 @@ export const PARTNERS_STEP: Planned = { id: "partners", label: "Marking our part
 export const SEARCH_STEPS = [...REGISTRY_STEPS, ...COUNT_STEPS, PARTNERS_STEP];
 
 /** The search with all names of its disease (the team's list in content/sites/epidemiology.yaml, and common short forms). */
-const allNames = (q: SiteQuery) => withNames(q, epiFile().title_names);
+export const allNames = (q: SiteQuery) => withNames(q, epiFile().title_names);
 
 export interface RegistriesFetch {
   studies: RegStudy[];

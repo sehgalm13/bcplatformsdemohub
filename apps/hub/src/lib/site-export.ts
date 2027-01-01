@@ -23,6 +23,10 @@ import { ehdenCsv, EhdenQueryError, parseEhdenQuery } from "./ehden-model";
 import { ERN_SOURCE_LINE, searchErn } from "./ern";
 import { claimsSourceLines, searchClaims } from "./claims";
 import { claimsCsv, ClaimsQueryError, parseClaimsQuery } from "./claims-model";
+import { expertSources, runExperts } from "./experts";
+import { expertsCsv, filterExperts, parseExpertFilter } from "./experts-model";
+import { RANK_NOTE, rankHospitals, whyOf } from "./ranking";
+import { enterStudy } from "./study-place";
 import { runOverview } from "./rwd-overview";
 import { epiSourceLines, runEpiSearch } from "./epi";
 import { EPI_SOURCE_NAME, epiCsv, EpiQueryError, parseEpiQuery } from "./epi-model";
@@ -37,7 +41,7 @@ import { runSiteSearch, siteTopicGroups, siteTopicList, sourceLines } from "./si
 import { loadPartnerIndex } from "./partner-network";
 import { rwdMarks, siteMarks } from "./partner-match-model";
 import { askedRegion, REGIONS, siteRegions } from "./site-map-model";
-import { siteTopicsByGroup, filterSites, STUDY_DESIGNS, parseSiteTableFilter, sponsorRows, studyRows, topicMatcher, viewCsv, RWE_TERMS, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type SiteSort } from "./site-intel-model";
+import { siteTopicsByGroup, filterSites, STUDY_DESIGNS, parseSiteTableFilter, sponsorRows, studyRows, topicMatcher, viewCsv, RWE_TERMS, parseSiteQuery, REGISTRIES, SiteQueryError, SORTS, sortSites, sitesCsv, type Site, type SiteSort } from "./site-intel-model";
 
 /** A Site Intelligence search of any mode and source as CSV, with the sources and our changes stated. The caller checks who asks. */
 export async function siteExport(sp: Record<string, string[]>): Promise<Response> {
@@ -53,6 +57,7 @@ export async function siteExport(sp: Record<string, string[]>): Promise<Response
     const label = new Map(topics.map((t) => [t.id, t.label]));
     if (!f.ctgov && !f.ctis && !f.isrctn && !f.drks) return new Response(f.notes.map((n) => n.message).join(" ") || "No registry could be searched", { status: 502 });
     const sort = (sp.sort?.[0] && sp.sort[0] in SORTS ? sp.sort[0] : "studies") as SiteSort;
+    const study = await enterStudy(sp.study?.[0]);
     const counts = [
       f.ctgov && (f.ctgov.capped ? `ClinicalTrials.gov: first ${f.ctgov.studies.length} of ${f.ctgov.total} studies` : `ClinicalTrials.gov: ${f.ctgov.total} studies`),
       f.ctis && (f.ctis.capped ? `CTIS: latest ${f.ctis.read} of ${f.ctis.matched} trials` : `CTIS: ${f.ctis.studies.length} trials`),
@@ -83,7 +88,19 @@ export async function siteExport(sp: Record<string, string[]>): Promise<Response
     const view = sp.view?.[0] === "sponsors" || sp.view?.[0] === "studies" ? sp.view[0] : null;
     const studies = studyRows(f.studies, q.countries);
     const papersView = sp.view?.[0] === "publications";
-    const csv = papersView
+    const expertsView = sp.view?.[0] === "experts";
+    const csv = expertsView
+      ? await (async () => {
+          const { p, x } = await runExperts(q, chosenNames(sp.names));
+          const filter = parseExpertFilter(sp);
+          return expertsCsv(filterExperts(x.rows, filter, countryName), countryName, {
+            query: `KOLs for "${q.condition}" in ${q.countries.length ? q.countries.join("; ") : "any country"}${filter.who ? `; "${filter.who}"` : ""}${filter.country ? `; ${filter.country}` : ""}`,
+            sources: expertSources(p, x),
+            partial: [p.complete ? "" : `Only ${p.papers.length} of ${p.total} papers were read, so somebody can be missing`, x.guidelines.failed ? "The guidelines could not be read" : "", x.leads.failed ? "The leaders of the studies could not be read" : ""].filter(Boolean).join(". "),
+            thisYear: new Date().getUTCFullYear(),
+          });
+        })()
+      : papersView
       ? await (async () => {
           const p = await runPublications(q, chosenNames(sp.names));
           // Participants as Claude read them, where a page has shown the paper before; the file itself asks for nothing.
@@ -116,6 +133,9 @@ export async function siteExport(sp: Record<string, string[]>): Promise<Response
           const whole = typeof p !== "string" && p.complete;
           const ordered = sortSites(r.sites, sort);
           if (sort === "cowrote" && by && whole) ordered.sort((a, b) => (by.get(b.key)?.n ?? 0) - (by.get(a.key)?.n ?? 0));
+          // For a feasibility study: the order to ask them in, as on the page.
+          const ranking = study?.question ? await rankHospitals(q, ordered, study).catch(() => null) : null;
+          if (ranking && (!sp.sort?.[0] || sp.sort[0] === "match")) ordered.sort((a, b) => ranking.by.get(a.key)!.at - ranking.by.get(b.key)!.at);
           const regions = siteRegions(r.sites);
           const region = askedRegion(sp.region?.[0], tf.country, regions);
           const rows = filterSites(
@@ -143,6 +163,15 @@ export async function siteExport(sp: Record<string, string[]>): Promise<Response
               ? `Papers co-written: papers with an author whose own address names the institution; they do not show that patients were recruited there.${whole ? "" : " Not every paper found was read, so these numbers are too low and not a ranking."}`
               : `The papers co-written by the institutions could not be read: ${typeof p === "string" ? p : p.orgsFailed}`,
             ...(papers.error ? {} : { papersLabel: `Real-world papers ${recentFrom}-${toYear} (OpenAlex)` }),
+            ...(ranking
+              ? {
+                  placeOf: (s: Site): [number, string, number] => {
+                    const w = whyOf(ranking, s)!;
+                    return [w.place, w.studies.map((x) => `${x.links[0]?.label ?? x.key}${x.words?.length ? ` (${x.words.join(", ")})` : ""}`).join("; "), w.own];
+                  },
+                  placeNote: RANK_NOTE,
+                }
+              : {}),
             topicsOf: (s) => siteTopicsByGroup(s, siteTopicGroups(), matchAll).map((t) => `${label.get(t.id)} (${t.n})`).join("; "),
             retrieved: f.retrievedAt,
           });
@@ -151,7 +180,7 @@ export async function siteExport(sp: Record<string, string[]>): Promise<Response
     return new Response("﻿" + csv, {
       headers: {
         "content-type": "text/csv; charset=utf-8",
-        "content-disposition": `attachment; filename="${papersView ? "publications" : (view ?? "sites")}-${slug || "search"}-${f.retrievedAt.slice(0, 10)}.csv"`,
+        "content-disposition": `attachment; filename="${expertsView ? "kols" : papersView ? "publications" : (view ?? "sites")}-${slug || "search"}-${f.retrievedAt.slice(0, 10)}.csv"`,
         "cache-control": "private, no-store",
       },
     });

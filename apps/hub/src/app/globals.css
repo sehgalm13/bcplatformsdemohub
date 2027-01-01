@@ -4684,3 +4684,26 @@ a.fs-tile:hover { background: var(--bc-color-brand-50); }
 .fs-app .fz-form label > [type="checkbox"] { flex: none; }
 .fs-app :is(section, li, p, tr)[id] { scroll-margin-top: 72px; }
 .fs-keeping { display: flex; align-items: center; gap: 10px; }
+
+/* ---------- The hospitals' order for a feasibility study, and why ---------- */
+.rk-line { display: block; margin-top: 4px; color: var(--bc-color-muted); font-size: var(--t-xs); line-height: 1.4; }
+.rk-line b { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: var(--bc-radius-pill); background: var(--bc-color-brand-50); color: var(--bc-color-brand); font-weight: 600; white-space: nowrap; }
+.rk-line b:first-child { margin-left: 0; }
+.rk-why { margin: 10px 0 4px; font-size: var(--t-s); line-height: 1.45; text-align: left; }
+.rk-why p { margin: 0 0 4px; }
+.rk-why ol { margin: 0; padding-left: 1.3em; }
+.rk-why ol:has(> li:only-child) { padding-left: 0; list-style: none; }
+.rk-why li { margin: 0 0 6px; }
+.rk-words { display: block; color: var(--bc-color-muted); font-size: var(--t-xs); }
+
+/* ---------- Key opinion leaders ---------- */
+.kol-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+.kol-filter :is(input, select, button) { height: 36px; padding-block: 4px; font-size: var(--t-s); }
+.kol-filter input[type="search"] { width: 260px; max-width: 100%; }
+.kol-table td { vertical-align: top; }
+.kol-table :is(th, td):nth-child(1) { width: 26%; }
+.kol-table :is(th, td):nth-child(2) { width: 38%; }
+.kol-table :is(th, td):nth-child(n + 3) { white-space: nowrap; }
+.kol-next { margin-left: 8px; }
+.rk-why li::marker { color: var(--bc-color-muted); }
+.kol-twin { margin-left: 8px; padding: 0 7px; border: 1px dashed var(--bc-color-border); border-radius: var(--bc-radius-pill); cursor: help; }

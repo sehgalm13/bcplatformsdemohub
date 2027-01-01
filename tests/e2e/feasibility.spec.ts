@@ -647,8 +647,31 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("si-map")).toBeVisible();
     await expect(page.getByTestId("ss-save")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /shortlist/i })).toHaveCount(0);
+    // The hospitals come in the order to ask them: closest to the protocol first, with the studies and words that put them there
+    await expect(page.getByTestId("si-sort")).toHaveValue("match");
+    await expect(page.getByTestId("rk-line").first()).toContainText(/In both: .*third-generation/i);
+    await page.getByTestId("si-row").first().getByTestId("si-inst-info-i").click();
+    const why = page.getByRole("dialog").getByTestId("rk-why");
+    await expect(why).toContainText(/Rank 1 of \d+/);
+    await expect(why.locator('a[href^="https://clinicaltrials.gov/study/NCT"]').first()).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByTestId("rk-about-i").click();
+    await expect(page.getByTestId("rk-about")).toContainText("It does not show how many patients a hospital has");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("sm-card").getByTestId("rk-why").first()).toContainText("Rank 1 of");
+    const file = await (await page.request.get((await page.getByTestId("si-csv").getAttribute("href"))!)).text();
+    expect(file).toMatch(/\nRank for this study,Institution,/);
+    expect(file).toMatch(/\n1,/);
+    await page.getByTestId("si-sort").selectOption("studies");
+    await expect(page).toHaveURL(/sort=studies/);
+    await page.getByTestId("si-sort").selectOption("match");
+    await expect(page).not.toHaveURL(/sort=/);
     const plain = await page.context().newPage();
     await plain.goto(page.url().replace(/study=[^&]+&/, ""));
+    await expect(plain.getByTestId("si-row").first()).toBeVisible();
+    await expect(plain.getByTestId("si-sort")).toHaveValue("studies");
+    await expect(plain.locator('option[value="match"]')).toHaveCount(0);
+    await expect(plain.getByTestId("rk-line")).toHaveCount(0);
     await expect(plain.getByTestId("fz-steps")).toHaveCount(0);
     for (const x of ["si-row"]) {
       await expect(plain.getByTestId(x)).not.toHaveCount(0);

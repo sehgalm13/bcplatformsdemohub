@@ -5,6 +5,7 @@ import { feasibilityTerms, logStudy, studyTypeDefs, toStudyItem } from "./feasib
 import { nextStep, readyIssues, stepOf, studySteps, type StudyStep, type StudyType } from "./feasibility-model";
 import { runPublicSearch } from "./feasibility-public";
 import type { PublicSnapshot } from "./feasibility-public-model";
+import { questionOf } from "./ranking-model";
 import { narrowedBy, queryIn, sameSearch } from "./study-search-model";
 import { sharedWork } from "./progress";
 import { shared } from "./shared";
@@ -29,6 +30,8 @@ export interface StudyHere {
   last: { ranAt: Date; params: PublicSnapshot["params"] } | null;
   /** The study period as the criteria word it, for the form's hint. */
   period: string;
+  /** The criteria, treatments and outcomes read from the protocol, in words: what the hospitals are ranked by ("" before there are any). */
+  question: string;
   /** Keys of what is kept. */
   kept: Set<string>;
   steps: StudyStep[];
@@ -65,7 +68,8 @@ export async function enterStudy(id: string | string[] | undefined): Promise<Stu
   if (!s) return null;
   const last = await db.feasibilityPublicRun.findFirst({ where: { studyId: id }, orderBy: { ranAt: "desc" }, select: { ranAt: true, params: true } });
   const items = s.items.map(toStudyItem);
-  const pending = ((s.reading as { proposals?: { status: string }[] } | null)?.proposals ?? []).filter((p) => p.status === "pending").length;
+  const waiting = ((s.reading as { proposals?: { status: string; kind: string; wording: string }[] } | null)?.proposals ?? []).filter((p) => p.status === "pending");
+  const pending = waiting.length;
   const issues = readyIssues({ studyTypes: s.studyTypes as StudyType[], items, types: studyTypeDefs(), biomarkerWords: feasibilityTerms().biomarker_words, pendingProposals: pending, uncovered: 0, questions: s.questions });
   const facts = {
     id,
@@ -93,6 +97,7 @@ export async function enterStudy(id: string | string[] | undefined): Promise<Stu
     search: s.search,
     last: last ? { ranAt: last.ranAt, params: last.params as unknown as PublicSnapshot["params"] } : null,
     period: items.find((i) => i.kind === "period")?.wording ?? "",
+    question: questionOf(s, [...items, ...waiting]),
     kept: new Set(s.candidates.map((c) => c.key)),
     steps: studySteps(facts),
     next: stepOf(next.tab),

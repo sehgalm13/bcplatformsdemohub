@@ -1,6 +1,8 @@
 import { presenterOrNull } from "@/lib/session";
 import { runSiteStudies, siteTopicGroups } from "@/lib/site-intel";
 import { runPublications } from "@/lib/publications";
+import { rankHospitals, whyOf, type Why } from "@/lib/ranking";
+import { enterStudy } from "@/lib/study-place";
 import { chosenNames, papersBySite, paperItem, withTrialSites } from "@/lib/publications-model";
 import { parseSiteQuery, siteStudyList, siteTopicsByGroup, SiteQueryError, topicMatcher, type StudyListItem } from "@/lib/site-intel-model";
 
@@ -14,6 +16,9 @@ export interface Dossier {
   variants: string[];
   alias: boolean;
   ror: { id: string; name: string; parent: string } | null;
+  /** For a feasibility study: why the hospital stands where it does. */
+  why: Why | null;
+  customer: string;
 }
 /** The papers part, asked apart: the publication databases can still be read when the trials are there. */
 export interface DossierPapers {
@@ -53,6 +58,8 @@ export async function GET(req: Request) {
       const latest = p.papers.filter((x) => ids.has(x.id)).sort((a, b) => b.year.localeCompare(a.year)).slice(0, LATEST).map((x) => paperItem(x));
       return answer({ papers: { ...mine, latest }, partial: !p.complete });
     }
+    const study = await enterStudy(sp.study?.[0]);
+    const ranking = study?.question ? await rankHospitals(q, result.sites, study).catch(() => null) : null;
     const groups = siteTopicGroups();
     const all = groups.flatMap((g) => g.topics);
     const label = new Map(all.map((t) => [t.id, t.label]));
@@ -62,6 +69,8 @@ export async function GET(req: Request) {
       sponsors: site.sponsors.slice(0, 5),
       variants: site.variants,
       alias: !!site.alias,
+      why: ranking && whyOf(ranking, site),
+      customer: study?.customer ?? "",
       ror: site.ror ? { id: site.ror.id, name: site.ror.name, parent: site.ror.parent ?? "" } : null,
     });
   } catch (e) {

@@ -520,6 +520,16 @@ export const SiteTopicsFileSchema = z
   });
 export type SiteTopicsFile = z.infer<typeof SiteTopicsFileSchema>;
 
+/** Names one company registers its trials under (content/sites/sponsors.yaml). */
+export const SiteSponsorsFileSchema = z
+  .object({ companies: z.array(z.object({ name: z.string().min(2), names: z.array(z.string().min(2)).min(1) }).strict()).min(1) })
+  .strict()
+  .superRefine((f, ctx) => {
+    const all = f.companies.flatMap((c) => c.names.map((n) => n.toLowerCase()));
+    for (const n of new Set(all)) if (all.filter((x) => x === n).length > 1) ctx.addIssue({ code: "custom", message: `"${n}" is claimed by two companies` });
+  });
+export type SiteSponsorsFile = z.infer<typeof SiteSponsorsFileSchema>;
+
 /** Site Intelligence alias list (content/sites/aliases.yaml): registry spellings of one institution. */
 export const SiteAliasSchema = z
   .object({

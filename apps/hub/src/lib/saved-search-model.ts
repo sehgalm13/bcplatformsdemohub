@@ -80,11 +80,13 @@ export const paramsOf = (query: string): Params => {
 };
 
 /** What only decides how a page is shown, never what a search finds. */
-const PAGE_ONLY = ["study", "refresh", "map", "page", "ptype", "shortlistError", "saved", "org", "which", "site", "_rsc"];
+const PAGE_ONLY = ["study", "refresh", "map", "page", "ptype", "shortlistError", "saved", "org", "which", "site", "person", "who", "ecountry", "eror", "esort", "_rsc"];
 /** The address of a search without what only concerns the page. `view=studies` names a source in the real-world data mode and only a view elsewhere. */
 export function cleanQuery(search: string): string {
   const p = new URLSearchParams(search.replace(/^\?/, ""));
   for (const k of PAGE_ONLY) p.delete(k);
+  // The order by closeness belongs to a feasibility study.
+  if (p.get("sort") === "match") p.delete("sort");
   if (p.get("mode") !== "rwd" || p.get("cat") === "all") p.delete("view");
   for (const [k, v] of [...p]) if (!v.trim()) p.delete(k, v);
   return p.toString();

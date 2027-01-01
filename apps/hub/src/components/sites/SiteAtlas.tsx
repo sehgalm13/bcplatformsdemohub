@@ -3,6 +3,7 @@
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Dossier, DossierPapers } from "@/app/(presenter)/sites/dossier/route";
 import { addToShortlist } from "@/app/(presenter)/sites/shortlists/actions";
+import { RankWhy } from "./RankWhy";
 import { PartnerBadges } from "@/components/partners/PartnerBadges";
 import { KeepOne } from "@/components/sites/KeepForm";
 import { SiteMap, type Preset } from "@/components/sites/SiteMap";
@@ -293,6 +294,7 @@ function Details({
   const d = info && !("error" in info) ? info : null;
   const more = (
     <>
+      {d?.why && <RankWhy why={d.why} customer={d.customer} />}
       <dl className="si-facts-list" data-testid="sx-more">
         {facts && (
           <>
@@ -373,6 +375,7 @@ function Details({
         <PartnerBadges marks={marks} block short />
       </header>
 
+      {d?.why && <RankWhy why={d.why} customer={d.customer} first={1} />}
       <div className="sx-pair">
         <div>
           <strong>{count(x.studies, "all")}</strong>
@@ -436,6 +439,11 @@ function Details({
         </dd>
       </dl>
 
+      {mine && d?.ror && (
+        <p className="small" data-testid="sx-kols">
+          <a href={`/sites?${query}&view=experts&eror=${d.ror.id.split("/").pop()}`}>KOLs at this hospital</a>
+        </p>
+      )}
       {info && "error" in info && <p className="small issue-warning">{info.error}</p>}
       {!info && <p className="small muted">Loading the latest studies…</p>}
       {info && !("error" in info) && <Latest title="Latest studies" list={info.latest} />}

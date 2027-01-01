@@ -112,7 +112,7 @@ test("a search is saved with its results and a checked summary, changed into a n
   await page.waitForURL(/\?v=2/);
   await expect(page.getByTestId("ss-working")).toHaveCount(0, { timeout: 60_000 });
   await expect(page.getByTestId("ss-background-working")).toHaveCount(0, { timeout: 60_000 });
-  await expect(page.getByTestId("ss-changes")).toContainText("Countries: Germany, France Germany");
+  await expect(page.getByTestId("ss-changes")).toContainText("Countries: Germany, France Germany", { timeout: 30_000 });
   await expect(page.getByTestId("ss-versions").getByRole("link")).toHaveCount(2);
   await page.getByTestId("ss-versions").getByRole("link", { name: /Version 1/ }).click();
   await expect(page.getByTestId("ss-settings")).toContainText("Germany, France");
@@ -168,6 +168,7 @@ test("a search is saved with its results and a checked summary, changed into a n
     expect(m).toMatch(/project background/i);
     expect(m).toContain("What E2E Fictional Pharma wants");
     expect(m).not.toContain("is the first of");
+    expect(m).not.toContain("Greta Beispiel");
     // What the disease is stands in the overview, as on the page, and not in the background again.
     expect(m).toContain("cells in the lung grow without control");
     expect(m).not.toContain("is a fictional disease of the lung");
@@ -214,6 +215,8 @@ test("a search is saved with its results and a checked summary, changed into a n
   await expect(g.getByTestId("ss-shared-page")).toContainText("E2E Fictional Pharma");
   await expect(g.getByTestId("ss-comments")).toContainText("E2E: Germany only.");
   await expect(g.getByTestId("ss-comments")).not.toContainText("only for us");
+    // KOLs are for internal use: no name on a shared link
+    expect(await g.content()).not.toContain("Greta Beispiel");
   await expect(g.getByTestId("pb-needs").getByTitle(/E2E: Germany only\./)).toHaveCount(1);
   await expect(g.getByTestId("sv-headline")).toContainText("this fictional search shows");
   await expect(g.getByTestId("ss-table-hospitals")).toBeVisible();

@@ -61,10 +61,10 @@ export interface DatabaseRead {
 }
 export class PublicationsError extends Error {}
 
-interface Work {
+export interface Work {
   ids?: { pmid?: string; pmcid?: string; doi?: string };
   locations?: { landing_page_url?: string | null }[];
-  authorships?: { institutions?: { id: string; country_code?: string | null; type?: string | null }[]; affiliations?: { raw_affiliation_string?: string; institution_ids?: string[] }[] }[];
+  authorships?: { author?: { id?: string | null; display_name?: string | null; orcid?: string | null }; author_position?: string; institutions?: { id: string; country_code?: string | null; type?: string | null }[]; affiliations?: { raw_affiliation_string?: string; institution_ids?: string[] }[] }[];
 }
 interface OaOrg {
   id: string;
@@ -77,7 +77,9 @@ interface OaOrg {
   type?: string | null;
   associated_institutions?: { display_name: string; relationship: string; ror?: string | null }[] | null;
 }
-interface Fixture {
+export interface Fixture {
+  /** PubMed numbers of guidelines per search. */
+  guidelines?: Record<string, string[]>;
   mesh?: MeshRecord[];
   /** PubMed's XML per search (the condition, folded to lower case), and its counts. */
   searches?: Record<string, { total: number; xml: string; indexedTotal?: number; indexedXml?: string; pmcXml?: string; epmc?: EpmcRecord[] }>;
@@ -88,7 +90,7 @@ interface Fixture {
   failPmc?: string[];
   failEpmc?: string[];
 }
-async function fixture(): Promise<Fixture | null> {
+export async function fixture(): Promise<Fixture | null> {
   if (!process.env.CTGOV_FIXTURE) return null;
   return (JSON.parse(await readFile(process.env.CTGOV_FIXTURE, "utf8")) as { publications?: Fixture }).publications ?? {};
 }
@@ -96,7 +98,7 @@ async function fixture(): Promise<Fixture | null> {
 // ---------- PubMed ----------
 
 const numbers = (l: string[] | undefined) => (l ?? []).filter((x) => /^\d+$/.test(x));
-async function search(term: string, max: number): Promise<{ total: number; ids: string[] }> {
+export async function search(term: string, max: number): Promise<{ total: number; ids: string[] }> {
   const j = await inTurn(() => getJson<{ esearchresult?: { count?: string; idlist?: string[] } }>("pubmed", `${EUTILS}/esearch.fcgi?${ncbiQuery("pubmed")}&retmode=json&sort=relevance&retmax=${max}&term=${encodeURIComponent(term)}`));
   return { total: Number(j.esearchresult?.count ?? 0) || 0, ids: numbers(j.esearchresult?.idlist) };
 }
@@ -192,7 +194,7 @@ const orFailed = (ask: Promise<More>): Promise<More> => ask.catch((e: unknown) =
 // ---------- OpenAlex ----------
 
 const orgCache = shared("publications.orgCache", () => new Map<string, { at: number; org: Org }>());
-const short = (id: string) => id.replace("https://openalex.org/", "");
+export const short = (id: string) => id.replace("https://openalex.org/", "");
 const toOrg = (o: OaOrg): Org => ({
   id: short(o.id),
   ror: o.ror ?? "",
@@ -209,7 +211,7 @@ const toOrg = (o: OaOrg): Org => ({
   })(),
 });
 
-async function inBatches<T, R>(list: T[], size: number, at: number, ask: (batch: T[]) => Promise<R[]>): Promise<R[]> {
+export async function inBatches<T, R>(list: T[], size: number, at: number, ask: (batch: T[]) => Promise<R[]>): Promise<R[]> {
   const batches: T[][] = [];
   for (let i = 0; i < list.length; i += size) batches.push(list.slice(i, i + size));
   const out: R[][] = [];
@@ -266,28 +268,29 @@ async function moreWorks(more: MorePaper[], codes: Set<string>, fx: Fixture | nu
   return { parts: got.map((x) => x.part), published: new Set(got.flatMap((x) => x.published)) };
 }
 
-/** The authors' organisations per batch: OpenAlex's answers (about 20 KB a paper) are cut to them at once. */
-async function organisations(pmids: string[], read: Promise<Paper[]>, others: Promise<MorePaper[]>, countries: string[], complete: boolean, fx: Fixture | null): Promise<{ rows: OrgRow[]; withoutOrg: number; published: Set<string> }> {
-  const codes = new Set(countries.map(countryCode));
-  let asked = 0;
-  const parts = fx
-    ? [toPaperOrgs((fx.works ?? []).filter((w) => pmids.some((p) => w.ids?.pmid?.endsWith(`/${p}`))), codes)]
-    : await inBatches(pmids, WORKS_BATCH, 3, async (b) => (say("orgs", `asking about the authors of ${nf((asked += b.length))} of ${nf(pmids.length)} papers`, asked, pmids.length * 1.5), [toPaperOrgs((await openalexGet<{ results: Work[] }>(`/works?per_page=${WORKS_BATCH}&select=ids,authorships&filter=pmid:${b.join("|")}`, { patient: true })).results, codes)]));
-  const more = await others;
-  const { parts: moreParts, published } = await moreWorks(more, codes, fx);
-  parts.push(...moreParts);
-  // Only papers that were read count, so every number opens as many papers as it says.
-  const inHand = new Set([...(await read), ...more.filter((p) => !published.has(p.id))].map((p) => p.id));
-  // OpenAlex can hold a paper twice; `orgRows` counts it once per organisation.
-  const papers = parts.flatMap((x) => x.papers).filter((p) => inHand.has(p.id));
-  const withOrg = new Set(parts.flatMap((x) => [...x.withOrg]));
-  const ids = new Set(parts.flatMap((x) => [...x.ids]));
+/** Whether an author's address names an organisation, by the rules that decide what counts as confirmed. */
+export function namesOrg(known: Map<string, Org>): (address: string, org: Org) => boolean {
+  // A hospital's name can be written another way round ("The Second Hospital of Lanzhou University"): one part of the
+  // address then has to name it by the rules that check ROR's proposals for trial sites.
+  const towns = new Map<string, ReturnType<typeof townsOf>>();
+  const townsIn = (cc: string) => {
+    if (!towns.has(cc)) towns.set(cc, townsOf(known.values(), cc));
+    return towns.get(cc)!;
+  };
+  return (address, org) =>
+    (addressNames(address, org) && !namesakeElsewhere(address, org, townsIn(org.cc))) ||
+    (org.kind === "hospital" &&
+      inCityOf(address, org.city) &&
+      addressParts(address).some((name) => !isUnitOnly(name) && confirmRorMatch({ name, city: org.city, country: countryName(org.cc) }, { id: org.ror, name: org.name, city: org.city, score: 1, names: [org.name, ...org.names] })));
+}
+/** The organisations of these OpenAlex numbers, from memory where they were read in the last week. */
+export async function orgsByNumber(ids: Iterable<string>, fx: Fixture | null): Promise<Map<string, Org>> {
   const known = new Map<string, Org>();
   const ask: string[] = [];
   for (const id of ids) {
-    const hit = orgCache.get(short(id));
-    if (hit && Date.now() - hit.at < 14 * KEEP_MS) known.set(short(id), hit.org);
-    else ask.push(short(id));
+    const hit = orgCache.get(id);
+    if (hit && Date.now() - hit.at < 14 * KEEP_MS) known.set(id, hit.org);
+    else ask.push(id);
   }
   const got = fx
     ? (fx.orgs ?? [])
@@ -304,18 +307,27 @@ async function organisations(pmids: string[], read: Promise<Paper[]>, others: Pr
     if (!fx) orgCache.set(org.id, { at: Date.now(), org });
   }
   if (orgCache.size > 4000) for (const k of [...orgCache.keys()].slice(0, 1000)) orgCache.delete(k);
-  // A hospital's name can be written another way round ("The Second Hospital of Lanzhou University"): one part of the
-  // address then has to name it by the rules that check ROR's proposals for trial sites.
-  const towns = new Map<string, ReturnType<typeof townsOf>>();
-  const townsIn = (cc: string) => {
-    if (!towns.has(cc)) towns.set(cc, townsOf(known.values(), cc));
-    return towns.get(cc)!;
-  };
-  const named = (address: string, org: Org) =>
-    (addressNames(address, org) && !namesakeElsewhere(address, org, townsIn(org.cc))) ||
-    (org.kind === "hospital" &&
-      inCityOf(address, org.city) &&
-      addressParts(address).some((name) => !isUnitOnly(name) && confirmRorMatch({ name, city: org.city, country: countryName(org.cc) }, { id: org.ror, name: org.name, city: org.city, score: 1, names: [org.name, ...org.names] })));
+  return known;
+}
+
+/** The authors' organisations per batch: OpenAlex's answers (about 20 KB a paper) are cut to them at once. */
+async function organisations(pmids: string[], read: Promise<Paper[]>, others: Promise<MorePaper[]>, countries: string[], complete: boolean, fx: Fixture | null): Promise<{ rows: OrgRow[]; withoutOrg: number; published: Set<string> }> {
+  const codes = new Set(countries.map(countryCode));
+  let asked = 0;
+  const parts = fx
+    ? [toPaperOrgs((fx.works ?? []).filter((w) => pmids.some((p) => w.ids?.pmid?.endsWith(`/${p}`))), codes)]
+    : await inBatches(pmids, WORKS_BATCH, 3, async (b) => (say("orgs", `asking about the authors of ${nf((asked += b.length))} of ${nf(pmids.length)} papers`, asked, pmids.length * 1.5), [toPaperOrgs((await openalexGet<{ results: Work[] }>(`/works?per_page=${WORKS_BATCH}&select=ids,authorships&filter=pmid:${b.join("|")}`, { patient: true })).results, codes)]));
+  const more = await others;
+  const { parts: moreParts, published } = await moreWorks(more, codes, fx);
+  parts.push(...moreParts);
+  // Only papers that were read count, so every number opens as many papers as it says.
+  const inHand = new Set([...(await read), ...more.filter((p) => !published.has(p.id))].map((p) => p.id));
+  // OpenAlex can hold a paper twice; `orgRows` counts it once per organisation.
+  const papers = parts.flatMap((x) => x.papers).filter((p) => inHand.has(p.id));
+  const withOrg = new Set(parts.flatMap((x) => [...x.withOrg]));
+  const ids = new Set(parts.flatMap((x) => [...x.ids]));
+  const known = await orgsByNumber([...ids].map(short), fx);
+  const named = namesOrg(known);
   // Every address is checked here in short turns, so the server keeps answering; the rows then only look the answers up.
   const yes = new Set<string>();
   say("orgs", `checking that each author's address names one of ${nf(known.size)} organisations`, 5, 6);

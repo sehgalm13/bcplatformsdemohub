@@ -1125,6 +1125,9 @@ export function sitesCsv(
     /** The papers an institution co-wrote (null: none found); left out when they could not be read. */
     papersOf?: (s: Site) => { n: number; trials: number; observational: number; unclear: number } | null;
     papersNote?: string;
+    /** For a feasibility study: each hospital's place, its closest studies with the shared words, and the customer's own studies there. */
+    placeOf?: (s: Site) => [number | string, string, number | string];
+    placeNote?: string;
   },
 ): string {
   const lines: (string | number)[][] = [
@@ -1136,12 +1139,15 @@ export function sitesCsv(
     ],
     ...(meta.partnersNote ? [[`# ${meta.partnersNote}`]] : []),
     ...(meta.papersNote ? [[`# ${meta.papersNote}`]] : []),
-    ["Institution", "Other spellings", "City", "Country", ...(meta.partnersOf ? ["BC partner lists (internal)"] : []), "ROR ID", "ROR name", "Type (Wikidata)", "Beds (Wikidata)", "Beds year", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersOf ? ["Papers co-written", "of them interventional", "of them observational", "of them design not stated"] : []), ...(meta.papersLabel ? [meta.papersLabel] : []), ...(meta.topicsOf ? ["Topics (from study titles)"] : []), "Top sponsors", "NCT numbers", "EU CT numbers", "ISRCTN numbers", "DRKS numbers"],
+    ...(meta.placeNote ? [[`# ${meta.placeNote}`]] : []),
+    [...(meta.placeOf ? ["Rank for this study"] : []), "Institution", "Other spellings", "City", "Country", ...(meta.placeOf ? ["Closest studies (words in both)", "Studies for this customer"] : []), ...(meta.partnersOf ? ["BC partner lists (internal)"] : []), "ROR ID", "ROR name", "Type (Wikidata)", "Beds (Wikidata)", "Beds year", "Registries", "Studies", "Observational", "Interventional", "Recruiting now", "Latest start", ...(meta.papersOf ? ["Papers co-written", "of them interventional", "of them observational", "of them design not stated"] : []), ...(meta.papersLabel ? [meta.papersLabel] : []), ...(meta.topicsOf ? ["Topics (from study titles)"] : []), "Top sponsors", "NCT numbers", "EU CT numbers", "ISRCTN numbers", "DRKS numbers"],
     ...sites.map((s) => [
+      ...(meta.placeOf ? [meta.placeOf(s)[0]] : []),
       s.name,
       s.variants.join("; "),
       s.city,
       s.country,
+      ...(meta.placeOf ? meta.placeOf(s).slice(1) : []),
       ...(meta.partnersOf ? [meta.partnersOf(s)] : []),
       s.ror?.id ?? "",
       s.ror?.name ?? "",

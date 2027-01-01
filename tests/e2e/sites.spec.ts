@@ -1490,7 +1490,7 @@ test("map and table are one page, map on top; ticks stay through filters, a row 
   await signIn(page);
   await page.goto(SEARCH);
   const tabs = page.getByTestId("si-views");
-  await expect(tabs.getByRole("link")).toHaveText(["Hospitals", "Studies", "Publications", "Sponsors"]);
+  await expect(tabs.getByRole("link")).toHaveText(["Hospitals", "Studies", "Publications", "KOLs", "Sponsors"]);
   // The map on top, the table under it, and no hospital listed twice.
   await expect(page.locator(".pm-loading")).toHaveCount(0);
   const top = async (id: string) => (await page.getByTestId(id).boundingBox())!.y;
@@ -1549,6 +1549,53 @@ test("the table ordered by papers co-written; its CSV has the same numbers", asy
   const csv = await (await page.request.get(`${SEARCH.replace("/sites", "/sites/export")}&sort=cowrote`)).text();
   expect(csv).toContain("Papers co-written,of them interventional,of them observational,of them design not stated");
   expect(csv).toMatch(/\nUniversitaetsklinikum Beispielstadt,.*,2024-09[^,]*,3,0,3,0,12,/);
+});
+
+test("KOLs: who writes the papers, leads studies and co-writes guidelines, each number opening its sources", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites?condition=lung+cancer&countries=Germany");
+  await page.getByRole("link", { name: "KOLs", exact: true }).click();
+  await expect(page).toHaveURL(/view=experts/);
+  const rows = page.getByTestId("kol-row");
+  // Two papers at least, at a workplace the person's own address names (every person here is fictional)
+  await expect(rows).toHaveCount(2);
+  const first = rows.first();
+  await expect(first).toContainText("Greta Beispiel");
+  await expect(first).toContainText("University Hospital Beispielstadt");
+  await expect(first).toContainText("also a trial site");
+  await expect(first.getByRole("link", { name: "ORCID" })).toHaveAttribute("href", "https://orcid.org/0000-0000-0000-9001");
+  await first.getByTestId("kol-lead").click();
+  const list = page.locator(".fz-studypop:popover-open");
+  await expect(list.locator('a[href*="pubmed.ncbi.nlm.nih.gov/9700000"]')).toHaveCount(2);
+  await list.getByRole("button", { name: "Close" }).click();
+  await first.getByTestId("kol-leads").click();
+  await expect(list.getByRole("link", { name: "NCT90000001" })).toHaveAttribute("href", "https://clinicaltrials.gov/study/NCT90000001");
+  await list.getByRole("button", { name: "Close" }).click();
+  await expect(first.getByTestId("kol-guidelines")).toHaveText("1");
+  await expect(page.getByTestId("kol")).not.toContainText(/Einmal|Neverwritten/);
+  await page.getByTestId("kol-about-i").click();
+  await expect(page.getByTestId("kol-about")).toContainText("No email addresses or telephone numbers");
+  await page.keyboard.press("Escape");
+  // Found by hospital
+  await page.getByTestId("kol-who").fill("beispielheim");
+  await page.getByTestId("kol-filter").getByRole("button", { name: "Apply" }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Otto Muster");
+  const file = await (await page.request.get((await page.getByTestId("si-csv").getAttribute("href"))!)).text();
+  expect(file).toContain("internal use only");
+  expect(file).toContain("\nOtto Muster,");
+  expect(file).not.toContain("Greta");
+  // Beside the map, for the hospital shown there
+  await page.goto("/sites?condition=lung+cancer&countries=Germany");
+  expect(await page.content()).not.toContain("Greta Beispiel");
+  await page.getByTestId("sx-kols").getByRole("link").click();
+  await expect(page).toHaveURL(/view=experts&eror=0/);
+  await expect(page.getByTestId("kol-at")).toContainText(/People who work at|Nobody with two papers/);
+  await page.getByTestId("kol-at").getByRole("link", { name: "Show everybody" }).click();
+  await expect(rows).toHaveCount(2);
+  // A condition whose authors cannot be read says so
+  await page.goto("/sites?condition=melanoma&countries=Germany&view=experts");
+  await expect(page.getByTestId("kol-failed").or(page.getByTestId("kol-none")).or(rows.first())).toBeVisible();
 });
 
 test("Publications: papers that name the condition, the hospitals behind them, kept apart from trial sites", async ({ page }) => {

@@ -1,4 +1,5 @@
 import { answer, runOf, type Track } from "@/lib/progress";
+import { expertsTrack } from "@/lib/experts";
 import { publicationsTrack } from "@/lib/publications";
 import { chosenNames } from "@/lib/publications-model";
 import { presenterOrNull } from "@/lib/session";
@@ -16,19 +17,20 @@ const NEW_RUN_MS = 2_000;
 
 /**
  * How far a running search is (its address, as the page has it), told as it happens: one line of JSON per change until it is
- * done. `part=papers` for the papers read behind it. One open answer instead of a question twice a second, because on the live
+ * done. `part=papers` for the papers read behind it, `part=kols` for the KOLs. One open answer instead of a question twice a second, because on the live
  * server each question had to wait its turn behind the search it asked about, up to two seconds.
  */
 export async function GET(req: Request) {
   if (!(await presenterOrNull())) return Response.json({ error: "Sign in required" }, { status: 401 });
   const params = new URL(req.url).searchParams;
   let find: () => Track | undefined = () => runOf(params);
-  if (params.get("part") === "papers") {
+  const part = params.get("part");
+  if (part === "papers" || part === "kols") {
     const sp: Record<string, string[]> = {};
     for (const [k, v] of params) (sp[k] ??= []).push(v);
     try {
       const q = parseSiteQuery(sp);
-      find = () => (q ? publicationsTrack(q, chosenNames(sp.names)) : undefined);
+      find = () => (q ? (part === "kols" ? expertsTrack : publicationsTrack)(q, chosenNames(sp.names)) : undefined);
     } catch {
       return Response.json({ error: "Unknown search" }, { status: 400 });
     }
