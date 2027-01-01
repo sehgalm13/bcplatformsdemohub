@@ -31,7 +31,7 @@ export default async function SavedSearchesPage({ searchParams }: { searchParams
       <section className="card">
         {list.length === 0 ? (
           <p data-testid="ss-empty">
-            Nothing saved yet. Run a search in <Link href="/sites">Studies and sites</Link> or <Link href="/sites?mode=rwd&cat=all">Real-world data sources</Link>, then choose &quot;Save search&quot; beside it.
+            Nothing saved yet. <Link href="/sites">Begin a search</Link>, go through its pages, and save it from the results.
           </p>
         ) : (
           <div className="table-scroll">
@@ -57,7 +57,7 @@ export default async function SavedSearchesPage({ searchParams }: { searchParams
                         {s.parent?.versions[0] && <span className="si-place" data-testid="ss-from">Run again from the one of {s.parent.versions[0].createdAt.toISOString().slice(0, 10)}</span>}
                       </th>
                       <td>{s.customer}</td>
-                      <td>{v && whereOf(kindOf(paramsOf(v.query)))}</td>
+                      <td>{v && (v.steps ? "Every page" : whereOf(kindOf(paramsOf(v.query))))}</td>
                       <td className="si-nowrap">
                         {v?.createdAt.toISOString().slice(0, 10)}
                         {v && v.number > 1 && <span className="muted"> ({v.number} versions)</span>}

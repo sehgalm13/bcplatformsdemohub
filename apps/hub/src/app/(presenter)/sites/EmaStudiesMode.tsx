@@ -1,5 +1,4 @@
 import { siteHref } from "@/lib/site-href";
-import { CountryMenu } from "@/components/sites/CountryMenu";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
 import { NamesLooked } from "@/components/sites/NamesLooked";
@@ -39,7 +38,7 @@ type Fetch = Awaited<ReturnType<typeof searchEmaStudies>>;
  * the catalogue (formerly the EU PAS Register), who conducted them and on which data sources. From the
  * last uploaded study export only.
  */
-export async function EmaStudiesMode({ sp, conditions }: { sp: Params; conditions: string[] }) {
+export async function EmaStudiesMode({ sp }: { sp: Params }) {
   let q: StudyQuery | null = null;
   let error: string | null = null;
   try {
@@ -50,9 +49,7 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
   }
   const searched = !!q && sp.go === "1";
   const f = await trackedTab(sp, searched, SOURCE, allNamesOf(q?.condition ?? ""), () => searchEmaStudies(q ?? parseStudyQuery({})));
-  const chosen = new Set(q?.countries ?? []);
   // Every value the copy holds (and any chosen one it does not), ticked when searched.
-  const countryChoices = choicesWith(f.countries, chosen);
 
   return (
     <>
@@ -61,19 +58,10 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="view" value="studies" />
         <input type="hidden" name="go" value="1" />
-        <Carried sp={sp} own={["go", "condition", "countries"]} />
+        <Carried sp={sp} own={["go"]} />
         {q?.inst && <input type="hidden" name="inst" value={q.inst} />}
         {q?.ds && <input type="hidden" name="ds" value={q.ds} />}
         <div className="si-row">
-          <label>
-            Condition <span className="muted small">(optional)</span>
-            <input name="condition" maxLength={120} defaultValue={q?.condition ?? ""} list="study-conditions" placeholder="e.g. lung cancer" />
-            <datalist id="study-conditions">
-              {conditions.map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
-          </label>
           <label>
             Status
             <select name="sstatus" defaultValue={q?.status ?? "any"}>
@@ -94,9 +82,6 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
             Started in or after <span className="muted small">(optional)</span>
             <input name="since" type="number" min={1990} max={2100} step={1} defaultValue={q?.since ?? ""} placeholder="e.g. 2020" />
           </label>
-        </div>
-        <div className="si-row sx-menus">
-          <CountryMenu testid="study-countries" legend="Study countries" chosen={chosen} choices={countryChoices} />
         </div>
         <fieldset className="si-types">
           <legend>Also</legend>

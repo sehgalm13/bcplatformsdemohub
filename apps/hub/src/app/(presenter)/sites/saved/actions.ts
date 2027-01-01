@@ -9,7 +9,9 @@ import { logoPng } from "@/lib/account-email";
 import { emlDraft, LOGO_CID, LOGO_FILE } from "@/lib/leave-behind-email";
 import { searchEmail, type SearchEmail } from "@/lib/saved-search-email";
 import { MAP_CID, MAP_FILE, TITLE_CID, TITLE_FILE } from "@/lib/saved-search-email-html";
-import { cleanQuery, kindOf, versionStatus } from "@/lib/saved-search-model";
+import { askAgain, foundOf } from "@/lib/search-run";
+import { asOne, resultsQuery, STEPS, stepsOf } from "@/lib/search-steps";
+import { versionStatus } from "@/lib/saved-search-model";
 import { addMember, backgroundDue, buildVersion, diseaseOf, keptOverview, newSearch, paramsOf, searchFor, titleOf, touch, versionContent } from "@/lib/saved-search";
 import { moveStudy } from "@/lib/study-basis";
 import { presenterOrNull, requireAdmin, requirePresenter } from "@/lib/session";
@@ -23,26 +25,38 @@ export interface SaveState {
 }
 
 /**
- * Saves the open search for a customer. One that was run again from a saved search (`parentId`) becomes its child; when that was
- * done for a feasibility study (`study`), the study then rests on the new one.
+ * Saves a search from its Results page: every page with its settings and what it found, as it stands there. One that runs a saved
+ * search again becomes its child (unless `alone`); when that was done for a feasibility study, the study then rests on the new one.
  */
 export async function saveSearch(_: SaveState, formData: FormData): Promise<SaveState> {
   const me = await requirePresenter();
-  const query = cleanQuery(text(formData, "query", 6000));
-  const p = paramsOf(query);
-  if (kindOf(p) === "sites" && !p.condition?.[0]) return { error: "Run a search first, then save it." };
+  const run = await db.searchRun.findFirst({ where: { id: text(formData, "run", 40), username: me } });
+  if (!run) return { error: "This search is no longer there. Search again, then save it." };
+  const found = await foundOf(run.id);
+  if (found.length < STEPS.length || found.some((f) => f.state === "working")) return { error: "The results are still being put together. Try again in a moment." };
+  const snapshot = asOne(found);
+  if (!snapshot) return { error: "Studies and sites could not be read, so there is nothing to save yet. Try again on the page." };
   const comment = text(formData, "comment", COMMENT_MAX);
-  const from = text(formData, "parentId", 40);
+  const from = formData.get("alone") === "1" ? null : run.fromId;
   const parent = from ? await searchFor(me, from) : null;
   if (from && !parent) return { error: "The search it was run again from no longer exists, or it was not shared with you. Save it as a separate search." };
   const customer = parent?.customer ?? text(formData, "customer", 160);
   if (!customer) return { error: "Say which customer the search is for." };
-  const made = await newSearch({ query, by: me, customer, comment, parentId: parent?.id });
+  const steps = found.map((f) => ({ step: f.step, query: f.query }));
+  const made = await newSearch({ query: steps[0].query, steps, snapshot, by: me, customer, comment, parentId: parent?.id });
+  await db.searchRun.update({ where: { id: run.id }, data: { savedId: made.id, fromId: null, studyId: null } });
   after(() => buildVersion(made.versionId));
   revalidatePath("/sites/saved");
-  const study = parent ? text(formData, "study", 40) : "";
-  if (study) await toStudy(study, { id: made.id, title: titleOf(p), customer }, query, me);
+  if (parent && run.studyId) await toStudy(run.studyId, { id: made.id, title: titleOf(paramsOf(steps[0].query)), customer }, steps[0].query, me);
   redirect(`/sites/saved/${made.id}?v=1`);
+}
+/** Reads the pages that failed once more. */
+export async function retryFound(formData: FormData) {
+  const me = await requirePresenter();
+  const run = await db.searchRun.findFirst({ where: { id: text(formData, "run", 40), username: me }, select: { id: true, condition: true, countries: true } });
+  if (!run) redirect("/sites");
+  await askAgain(run.id);
+  redirect(`/sites?${resultsQuery(run)}`);
 }
 /** The study it was run again for rests on the new search from now on; back to the study's ranking. */
 async function toStudy(study: string, saved: { id: string; title: string; customer: string }, query: string, me: string): Promise<never> {
@@ -51,17 +65,19 @@ async function toStudy(study: string, saved: { id: string; title: string; custom
   redirect(`/feasibility/${study}?tab=ranking&${moved ? `msg=${encodeURIComponent("The new search is saved, and the study rests on it now.")}` : `error=${encodeURIComponent("The new search is saved, but the study could not move to it: somebody was already sent the questions, or the search names no disease.")}`}`);
 }
 
-/** Runs a saved search again with the same settings, as a new search: the child of the old one. */
+/** Runs every page of a saved search again with the same settings, as a new search: the child of the old one. */
 export async function runAgain(formData: FormData) {
   const me = await requirePresenter();
   const s = await searchFor(me, text(formData, "searchId", 40));
   const v = s?.versions.find((x) => x.number === Number(formData.get("version"))) ?? s?.versions.at(-1);
   if (!s || !v) redirect("/sites/saved");
-  const made = await newSearch({ query: v.query, by: me, customer: s.customer, parentId: s.id });
+  const steps = stepsOf(v) ?? undefined;
+  const query = steps?.[0].query ?? v.query;
+  const made = await newSearch({ query, steps, by: me, customer: s.customer, parentId: s.id });
   after(() => buildVersion(made.versionId));
   revalidatePath("/sites/saved");
   const study = text(formData, "study", 40);
-  if (study) await toStudy(study, { id: made.id, title: s.title, customer: s.customer }, v.query, me);
+  if (study) await toStudy(study, { id: made.id, title: s.title, customer: s.customer }, query, me);
   redirect(`/sites/saved/${made.id}?v=1`);
 }
 

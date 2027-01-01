@@ -15,7 +15,9 @@ import { aiConfigured, MODEL } from "./protocol-ai";
 import { isSound } from "./treatments-model";
 import { OverviewQueryError } from "./rwd-overview-model";
 import { checkSearchSummary, cleanQuery, forClaude, paramsOf, titleOf, versionStatus, type RawSearchSummary, type SearchSnapshot, type StoredSearchSummary, SUMMARY_HEADINGS } from "./saved-search-model";
+import { foundBy } from "./search-run";
 import { SnapshotError, takeSnapshot } from "./search-snapshot";
+import { asOne, type SearchStep } from "./search-steps";
 import { SiteQueryError } from "./site-intel-model";
 import { hashToken, isWellFormedToken } from "./tokens";
 
@@ -31,10 +33,10 @@ const Answer = z.object({
 /** Summaries a day at most, whoever saves: a limit on what a day can cost. */
 const SUMMARIES_A_DAY = 200;
 
-export async function startVersion(searchId: string, query: string, by: string): Promise<{ id: string; number: number }> {
+export async function startVersion(searchId: string, query: string, by: string, pages?: { steps: SearchStep[]; snapshot?: SearchSnapshot }): Promise<{ id: string; number: number }> {
   const last = await db.savedSearchVersion.findFirst({ where: { searchId }, orderBy: { number: "desc" }, select: { number: true } });
   const number = (last?.number ?? 0) + 1;
-  const v = await db.savedSearchVersion.create({ data: { searchId, number, query: cleanQuery(query), createdBy: by } });
+  const v = await db.savedSearchVersion.create({ data: { searchId, number, query: cleanQuery(query), createdBy: by, ...(pages ? { steps: pages.steps as object[] } : {}), ...(pages?.snapshot ? { snapshot: JSON.parse(JSON.stringify(pages.snapshot)), status: "summary" } : {}) } });
   return { id: v.id, number };
 }
 
@@ -42,9 +44,9 @@ export async function startVersion(searchId: string, query: string, by: string):
  * Saves a search: a new one for a customer, or the child of the one it was run again from, which brings the comments (what the
  * customer wants to know) and the people it is shared with. The parent stays as it is.
  */
-export async function newSearch(x: { query: string; by: string; customer: string; comment?: string; parentId?: string }): Promise<{ id: string; versionId: string }> {
+export async function newSearch(x: { /** Its pages in order; a search of one page (from before January 2027) has its query only. */ steps?: SearchStep[]; /** What they found, when it is at hand. */ snapshot?: SearchSnapshot; query: string; by: string; customer: string; comment?: string; parentId?: string }): Promise<{ id: string; versionId: string }> {
   const { id } = await db.savedSearch.create({ data: { title: titleOf(paramsOf(x.query)), customer: x.customer, parentId: x.parentId ?? null, createdBy: x.by, updatedBy: x.by } });
-  const v = await startVersion(id, x.query, x.by);
+  const v = await startVersion(id, x.query, x.by, x.steps && { steps: x.steps, snapshot: x.snapshot });
   if (x.parentId) {
     const from = await db.savedSearch.findUniqueOrThrow({ where: { id: x.parentId }, select: { comments: { orderBy: { createdAt: "asc" } }, members: { select: { username: true } } } });
     await db.savedSearchComment.createMany({ data: from.comments.map((c) => ({ searchId: id, version: 1, author: c.author, body: c.body, createdAt: c.createdAt })) });
@@ -97,7 +99,12 @@ export async function buildVersion(id: string): Promise<void> {
   let snapshot = v.snapshot as unknown as SearchSnapshot | null;
   if (!snapshot) {
     try {
-      snapshot = await takeSnapshot(v.query);
+      const pages = v.steps as unknown as SearchStep[] | null;
+      if (pages?.length) {
+        const found = await foundBy(pages);
+        snapshot = asOne(found);
+        if (!snapshot) throw new SnapshotError(found[0].error);
+      } else snapshot = await takeSnapshot(v.query);
       await keep({ snapshot: JSON.parse(JSON.stringify(snapshot)), status: "summary" });
     } catch (e) {
       const said = e instanceof SnapshotError || e instanceof SiteQueryError || e instanceof OverviewQueryError;
@@ -145,7 +152,7 @@ export async function buildVersion(id: string): Promise<void> {
       const about = await overview;
       // Read again: a comment written meanwhile counts too.
       const comments = (await commentsFor(v.searchId, v.number)).map((c) => ({ at: c.createdAt.toISOString(), body: c.body }));
-      const written = await writeBackground({ customer: v.search.customer, comments, overview: about, snapshot: results, beside });
+      const written = await writeBackground({ customer: v.search.customer, comments, overview: about, snapshot: results, beside, searched: !!v.steps });
       await keep({ background: JSON.parse(JSON.stringify([...backgroundsOf(v), written].slice(-KEPT_BACKGROUNDS))) });
       return "";
     } catch (e) {
@@ -211,7 +218,7 @@ export async function searchFor(username: string, id: string) {
   return db.savedSearch.findFirst({
     where: { id, ...orLinked(username) },
     include: {
-      versions: { orderBy: { number: "asc" }, select: { id: true, number: true, query: true, status: true, startedAt: true, error: true, createdBy: true, createdAt: true } },
+      versions: { orderBy: { number: "asc" }, select: { id: true, number: true, query: true, steps: true, status: true, startedAt: true, error: true, createdBy: true, createdAt: true } },
       comments: { orderBy: { createdAt: "asc" } },
       members: { orderBy: { addedAt: "asc" } },
       links: { orderBy: { createdAt: "desc" }, include: { _count: { select: { views: { where: { outcome: "ok" } } } }, views: { where: { outcome: "ok" }, orderBy: { viewedAt: "desc" }, take: 1 } } },
@@ -222,7 +229,7 @@ export async function searchesOf(username: string) {
   const rows = await db.savedSearch.findMany({
     where: mine(username),
     orderBy: { updatedAt: "desc" },
-    include: { versions: { orderBy: { number: "desc" }, take: 1, select: { number: true, query: true, status: true, startedAt: true, createdAt: true } }, parent: { select: { versions: { orderBy: { number: "desc" }, take: 1, select: { createdAt: true } } } }, members: { select: { username: true, seenAt: true, addedAt: true } }, _count: { select: { comments: true } } },
+    include: { versions: { orderBy: { number: "desc" }, take: 1, select: { number: true, query: true, steps: true, status: true, startedAt: true, createdAt: true } }, parent: { select: { versions: { orderBy: { number: "desc" }, take: 1, select: { createdAt: true } } } }, members: { select: { username: true, seenAt: true, addedAt: true } }, _count: { select: { comments: true } } },
   });
   return rows.map((r) => {
     const me = r.members.find((m) => m.username === username);

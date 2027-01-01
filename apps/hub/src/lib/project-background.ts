@@ -7,7 +7,7 @@ import { z } from "zod";
 import type { DiseaseOverviewAnswer } from "./disease-overview";
 import { afterBackgroundReading, backgroundGiven, backgroundStatements, besideQueries, checkBackground, NEED_STATUS, RESEARCH_HEADINGS, type Background, type CommentGiven, type RawBackground } from "./project-background-model";
 import { aiConfigured, MODEL } from "./protocol-ai";
-import type { SearchSnapshot } from "./saved-search-model";
+import { shortened, type SearchSnapshot } from "./saved-search-model";
 import { takeSnapshot } from "./search-snapshot";
 
 /**
@@ -37,16 +37,13 @@ async function ask<T extends z.ZodType>(schema: T, system: string, content: stri
   return { answer: msg.parsed_output as z.infer<T>, model: msg.model };
 }
 
-/** Kept of each list of a search run beside: enough for its dashboard. */
-const BESIDE_ROWS = 300;
 /** The searches run beside the saved one, one after the other; one that fails is said, never fatal. */
 export async function besideSearches(query: string): Promise<{ snapshots: SearchSnapshot[]; not: string[] }> {
   const { queries, not } = besideQueries(query);
   const snapshots: SearchSnapshot[] = [];
   for (const q of queries)
     try {
-      const s = await takeSnapshot(q);
-      snapshots.push({ ...s, tables: s.tables.map((t) => ({ ...t, rows: t.rows.slice(0, BESIDE_ROWS), ...(t.geo ? { geo: t.geo.slice(0, BESIDE_ROWS) } : {}), ...(t.linked ? { linked: t.linked.map((l) => ({ ...l, rows: l.rows.slice(0, BESIDE_ROWS).map((x) => x.filter((i) => i < BESIDE_ROWS)) })) } : {}) })) });
+      snapshots.push(shortened(await takeSnapshot(q)));
     } catch (e) {
       console.warn(`[saved] search beside: ${e instanceof Error ? e.message.slice(0, 200) : e}`);
       not.push(q.startsWith("mode=rwd") ? "The real-world data sources could not be searched for this section." : "Trial registries and study papers could not be searched for this section.");
@@ -54,10 +51,10 @@ export async function besideSearches(query: string): Promise<{ snapshots: Search
   return { snapshots, not };
 }
 
-export async function writeBackground(o: { customer: string; comments: CommentGiven[]; overview: DiseaseOverviewAnswer | null; snapshot: SearchSnapshot; beside: { snapshots: SearchSnapshot[]; not: string[] } }): Promise<Background> {
+export async function writeBackground(o: { customer: string; comments: CommentGiven[]; overview: DiseaseOverviewAnswer | null; snapshot: SearchSnapshot; beside: { snapshots: SearchSnapshot[]; not: string[] }; /** Every page was searched by the person: nothing was run for this section. */ searched?: boolean }): Promise<Background> {
   if (!aiConfigured() && !process.env.PROTOCOL_AI_FIXTURE) throw new Error("no key for Claude");
   const prompts = loadBackgroundPrompts();
-  const results = [{ snapshot: o.snapshot, saved: true }, ...o.beside.snapshots.map((snapshot) => ({ snapshot, saved: false }))];
+  const results = [{ snapshot: o.snapshot, saved: true }, ...o.beside.snapshots.map((snapshot) => ({ snapshot, saved: !!o.searched }))];
   const given = backgroundGiven({ customer: o.customer, comments: o.comments, overview: o.overview, results, notSearched: o.beside.not });
   const { answer, model, fixes } = process.env.PROTOCOL_AI_FIXTURE ? fixture(o) : { ...(await ask(Written, prompts.write.text, `<data>\n${given}\n</data>`, "high", "background")), fixes: null };
   const checked = checkBackground(answer, given, (t) => console.log(`[saved] background, left out: "${t.slice(0, 200)}"`));

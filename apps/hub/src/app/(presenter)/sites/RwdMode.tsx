@@ -1,6 +1,5 @@
 import { siteHref } from "@/lib/site-href";
 import { InfoTip } from "@/components/sites/Info";
-import { CountryMenu } from "@/components/sites/CountryMenu";
 import { TickMenu } from "@/components/sites/TickMenu";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
@@ -54,12 +53,12 @@ function withParams(base: Params, change: Params): string {
  * is a data source (a database, registry or biobank and its data holder), not an institution's studies.
  */
 
-export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditions: string[]; isAdmin: boolean }) {
+export async function RwdMode({ sp, isAdmin }: { sp: Params; isAdmin: boolean }) {
   usingCopies();
   if (sp.cat === "all")
     return (
       <>
-        <OverviewMode sp={sp} conditions={conditions} />
+        <OverviewMode sp={sp} />
       </>
     );
   if (sp.cat === "claims")
@@ -71,7 +70,7 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
   if (sp.cat === "hri")
     return (
       <>
-        <HriMode sp={sp} conditions={conditions} />
+        <HriMode sp={sp} />
       </>
     );
   if (sp.cat === "ern")
@@ -83,19 +82,19 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
   if (sp.cat === "erdri")
     return (
       <>
-        <ErdriMode sp={sp} conditions={conditions} />
+        <ErdriMode sp={sp} />
       </>
     );
   if (sp.cat === "bbmri")
     return (
       <>
-        <BbmriMode sp={sp} conditions={conditions} />
+        <BbmriMode sp={sp} />
       </>
     );
   if (sp.cat === "hdhfr")
     return (
       <>
-        <HdhMode sp={sp} conditions={conditions} />
+        <HdhMode sp={sp} />
       </>
     );
   if (sp.cat === "ehden")
@@ -107,13 +106,13 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
   if (sp.cat === "hdruk")
     return (
       <>
-        <HdrukMode sp={sp} conditions={conditions} />
+        <HdrukMode sp={sp} />
       </>
     );
   if (sp.view === "studies")
     return (
       <>
-        <EmaStudiesMode sp={sp} conditions={conditions} />
+        <EmaStudiesMode sp={sp} />
       </>
     );
   let q: RwdQuery | null = null;
@@ -126,7 +125,6 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
   }
   const searched = !!q && sp.go === "1";
   const f = await trackedTab(sp, searched, SOURCE, allNamesOf(q?.condition ?? ""), () => searchRwd(q ?? parseRwdQuery({})));
-  const chosen = new Set(q?.countries ?? []);
   const types = new Set(q?.types ?? []);
   // Every value the copy holds (and any chosen one it does not), ticked when searched.
   const typeChoices = choicesWith(f.types.map((t) => ({ v: t.type, n: t.n })), types);
@@ -137,19 +135,10 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
       <form className="si-form" method="get" action="/sites" data-testid="rwd-form" data-follow="" data-steps={stepsAhead(tabSteps(SOURCE))}>
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="go" value="1" />
-        <Carried sp={sp} own={["go", "condition", "countries"]} />
+        <Carried sp={sp} own={["go"]} />
         {q?.holder && <input type="hidden" name="holder" value={q.holder} />}
         {q?.source && <input type="hidden" name="source" value={q.source} />}
         <div className="si-row">
-          <label>
-            Condition <span className="muted small">(optional)</span>
-            <input name="condition" maxLength={120} defaultValue={q?.condition ?? ""} list="rwd-conditions" placeholder="e.g. lung cancer" />
-            <datalist id="rwd-conditions">
-              {conditions.map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
-          </label>
           <label>
             <span>
               Without a disease focus <InfoTip title="Sources without a disease focus" text="Electronic health records, claims and primary care databases: they may hold any condition, which is not checked here." />
@@ -173,7 +162,6 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
           </label>
         </div>
         <div className="si-row sx-menus">
-          <CountryMenu testid="rwd-countries" legend="Countries covered" chosen={chosen} />
           <TickMenu testid="rwd-types" legend="Data source type" need="data source type" noun="types" ticked={tickedOf(types, typeChoices.map((t) => t.v))} total={typeChoices.length}>
 <div className="chips">
             {typeChoices.map((t) => (

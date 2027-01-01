@@ -1,7 +1,6 @@
 import { siteHref } from "@/lib/site-href";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
-import { CountryField } from "@/components/sites/CountryField";
 import { DataAtlas, RecordCount, SourceCount } from "@/components/sites/DataAtlas";
 import { DiseaseOverview } from "@/components/sites/DiseaseOverview";
 import { Info, InfoTip } from "@/components/sites/Info";
@@ -11,6 +10,7 @@ import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { RegionButtons, ShowOnMap } from "@/components/sites/SiteAtlas";
 import { FormMenu, SoftForm } from "@/components/sites/SoftForm";
 import { REAL_DATA } from "@/components/sites/SourceNote";
+import { Carried } from "./SiShell";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { TickAll } from "@/components/sites/TickAll";
 import { TickMenu } from "@/components/sites/TickMenu";
@@ -70,7 +70,7 @@ function withParams(base: Params, change: Params): string {
  * 2026): the institutions on a map with the chosen one beside it, one filter, and the table under it; what each source found
  * is the second view (`view=sources`).
  */
-export async function OverviewMode({ sp, conditions }: { sp: Params; conditions: string[] }) {
+export async function OverviewMode({ sp }: { sp: Params }) {
   let q: OverviewQuery | null = null;
   let error: string | null = null;
   try {
@@ -90,16 +90,7 @@ export async function OverviewMode({ sp, conditions }: { sp: Params; conditions:
           <input type="hidden" name="mode" value="rwd" />
           <input type="hidden" name="cat" value="all" />
           <input type="hidden" name="go" value="1" />
-          <label className="sx-disease">
-            Condition <span className="muted small">(optional)</span>
-            <input name="condition" maxLength={120} defaultValue={q?.condition ?? ""} list="ov-conditions" placeholder="e.g. lung cancer" data-testid="ov-condition" />
-            <datalist id="ov-conditions">
-              {conditions.map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
-          </label>
-          <CountryField chosen={chosen} testid="ov-countries" />
+          <Carried sp={sp} own={["go", "weak", "holders"]} />
           <div className="sx-form-row rw-two">
             <label>
               Matches counted

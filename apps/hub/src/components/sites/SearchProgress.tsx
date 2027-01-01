@@ -28,7 +28,8 @@ export function SearchProgress() {
       e.preventDefault();
       const p = new URLSearchParams();
       for (const [k, v] of new FormData(form, e.submitter)) if (typeof v === "string" && v.trim()) p.append(k, v.trim());
-      setSent((old) => ({ query: p.toString(), steps: form.dataset.steps, n: (old?.n ?? 0) + 1 }));
+      // "data-quiet": the next page has no steps to tell; its button says that it searches.
+      setSent((old) => form.dataset.quiet !== undefined ? null : ({ query: p.toString(), steps: form.dataset.steps, n: (old?.n ?? 0) + 1 }));
       start(() => router.push(`${new URL(form.action, location.href).pathname}?${p}`));
     };
     document.addEventListener("submit", onSubmit);

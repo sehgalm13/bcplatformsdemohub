@@ -1,27 +1,48 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
-import { SaveSearch } from "./SaveSearch";
+import { openRun } from "@/lib/search-run";
+import { siteHref } from "@/lib/site-href";
 
 /**
- * A search form that folds into one line once a search has run ("Lung cancer · 6 countries · Edit
- * search"), so the results start near the top of the page; "Save search" stands in the same line, on every source's page. Before a search, or with an error, it stays
- * open. Native <details>: no script, keyboard and screen-reader friendly.
+ * A search form that folds into one line once a search has run ("Lung cancer · 6 countries · Edit search"), so the results start
+ * near the top of the page. Before a search, or with an error, it stays open. Native <details>: no script, keyboard and
+ * screen-reader friendly. On the pages after the first the disease and countries are those of the search, so the form only holds
+ * the page's own filters, and the way to other ones leads to the first page.
  */
-export function SearchBox({ open, summary, children, testid }: { open: boolean; summary: ReactNode; children: ReactNode; testid?: string }) {
+export function SearchBox({ open, summary, children, testid, first }: { open: boolean; summary: ReactNode; children?: ReactNode; testid?: string; /** The page where the disease and countries are entered. */ first?: boolean }) {
+  const run = openRun();
+  const what = <span className="si-searchbox-what">{typeof summary === "string" ? <Line text={summary} /> : summary}</span>;
+  const change = !first && run?.done.sites && (
+    <Link href={siteHref(`/sites?${withEdit(run.done.sites)}`)} prefetch={false} className="sp-change" data-testid="sp-change">
+      Change disease or countries
+    </Link>
+  );
+  if (!children)
+    return (
+      <div className="card si-searchbox sp-line" data-testid={testid ?? "si-searchbox"}>
+        {what}
+        {change}
+      </div>
+    );
   return (
     <details className="card si-searchbox" open={open} data-shut={open ? undefined : ""} data-testid={testid ?? "si-searchbox"}>
       <summary>
-        <span className="si-searchbox-what">{typeof summary === "string" ? <Line text={summary} /> : summary}</span>
+        {what}
         <span className="si-searchbox-edit">
-          <span className="when-closed">Edit search</span>
-          <span className="when-open">Hide search</span>
+          <span className="when-closed">{first ? "Edit search" : "Filters"}</span>
+          <span className="when-open">{first ? "Hide search" : "Hide filters"}</span>
         </span>
-        {/* A study keeps its search by itself. */}
-        {!open && <SaveSearch />}
+        {change}
       </summary>
       {children}
     </details>
   );
 }
+const withEdit = (query: string) => {
+  const p = new URLSearchParams(query);
+  p.set("edit", "1");
+  return p.toString();
+};
 
 /** The disease in bold, the rest quieter. */
 function Line({ text }: { text: string }) {

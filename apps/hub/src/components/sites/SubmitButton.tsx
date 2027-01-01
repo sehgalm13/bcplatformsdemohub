@@ -15,7 +15,7 @@ const boxesOf = (g: Element) => [...g.querySelectorAll<HTMLInputElement>('input[
  * means all of it to the server, so the address stays short (not a group marked `data-explicit`, whose
  * absence means its default).
  */
-export function SubmitButton({ label, busyLabel = "Searching…", hint }: { label: string; busyLabel?: string; hint?: string }) {
+export function SubmitButton({ label, busyLabel = "Searching…", hint, testid = "si-submit" }: { label: string; busyLabel?: string; hint?: string; testid?: string }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -65,7 +65,7 @@ export function SubmitButton({ label, busyLabel = "Searching…", hint }: { labe
   }, []);
   return (
     <>
-      <button type="submit" ref={ref} aria-busy={busy} data-testid="si-submit">
+      <button type="submit" ref={ref} aria-busy={busy} data-testid={testid}>
         {busy ? busyLabel : label}
       </button>
       {busy && hint && (

@@ -1,4 +1,3 @@
-import { CountryMenu } from "@/components/sites/CountryMenu";
 import { InfoTip } from "@/components/sites/Info";
 import { NoResults, SourceNote } from "@/components/sites/SourceNote";
 import { EHDEN_SOURCE_LINE, searchEhden } from "@/lib/ehden";
@@ -36,9 +35,7 @@ export async function EhdenMode({ sp }: { sp: Params }) {
     else throw e;
   }
   const f = await searchEhden(q);
-  const chosen = new Set(q.countries);
   // Every value the copy holds (and any chosen one it does not), ticked when searched.
-  const countryChoices = choicesWith(f.countries, chosen);
   const matched = f.rows.filter((r) => r.ror).length;
 
   return (
@@ -47,13 +44,12 @@ export async function EhdenMode({ sp }: { sp: Params }) {
       <form className="si-form" method="get" action="/sites" data-testid="ehden-form">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="ehden" />
-        <Carried sp={sp} own={["countries"]} />
+        <Carried sp={sp} />
         <div className="si-row sx-menus">
           <label>
             Name or region <span className="muted small">(optional)</span>
             <input name="q" maxLength={120} defaultValue={q.text} placeholder="e.g. university hospital" />
           </label>
-          <CountryMenu testid="ehden-countries" chosen={chosen} choices={countryChoices} />
         </div>
         <div className="si-actions">
           <SubmitButton label="Show partners" />

@@ -1,6 +1,5 @@
 import { siteHref } from "@/lib/site-href";
 import { InfoTip } from "@/components/sites/Info";
-import { CountryMenu } from "@/components/sites/CountryMenu";
 import { TickMenu } from "@/components/sites/TickMenu";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
@@ -43,7 +42,7 @@ type Fetch = Awaited<ReturnType<typeof searchHdr>>;
  * data custodian (publisher), with the Gateway's own filters. Read from the Gateway's public API once a
  * week; the page names the date of the copy.
  */
-export async function HdrukMode({ sp, conditions }: { sp: Params; conditions: string[] }) {
+export async function HdrukMode({ sp }: { sp: Params }) {
   let q: HdrQuery | null = null;
   let error: string | null = null;
   try {
@@ -54,11 +53,9 @@ export async function HdrukMode({ sp, conditions }: { sp: Params; conditions: st
   }
   const searched = !!q && sp.go === "1";
   const f = await trackedTab(sp, searched, SOURCE, allNamesOf(q?.condition ?? ""), () => searchHdr(q ?? parseHdrQuery({})));
-  const chosen = new Set(q?.countries ?? []);
   const types = new Set(q?.types ?? []);
   const access = new Set(q?.access ?? []);
   // Every value the copy holds (and any chosen one it does not), ticked when searched.
-  const countryChoices = choicesWith(f.choices.countries, chosen);
   const typeChoices = choicesWith(f.choices.types, types);
   const accessChoices = choicesWith(f.choices.access, access);
 
@@ -69,18 +66,9 @@ export async function HdrukMode({ sp, conditions }: { sp: Params; conditions: st
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="hdruk" />
         <input type="hidden" name="go" value="1" />
-        <Carried sp={sp} own={["go", "condition", "countries"]} />
+        <Carried sp={sp} own={["go"]} />
         {q?.holder && <input type="hidden" name="holder" value={q.holder} />}
         <div className="si-row">
-          <label>
-            Condition <span className="muted small">(optional)</span>
-            <input name="condition" maxLength={120} defaultValue={q?.condition ?? ""} list="hdr-conditions" placeholder="e.g. lung cancer" />
-            <datalist id="hdr-conditions">
-              {conditions.map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
-          </label>
           <label>
             <span>
               Description-only matches <InfoTip title="Description-only matches" text="Datasets that mention the condition only in their description, not in their title or keywords." />
@@ -103,7 +91,6 @@ export async function HdrukMode({ sp, conditions }: { sp: Params; conditions: st
           </label>
         </div>
         <div className="si-row sx-menus">
-          <CountryMenu testid="hdr-countries" legend="Countries covered" chosen={chosen} choices={countryChoices} />
           <TickMenu testid="hdr-types" legend="Dataset type" need="dataset type" noun="types" ticked={tickedOf(types, typeChoices.map((t) => t.v))} total={typeChoices.length}>
 <div className="chips">
             {typeChoices.map((t) => (

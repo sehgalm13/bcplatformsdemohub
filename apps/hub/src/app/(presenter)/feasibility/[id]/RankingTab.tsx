@@ -88,7 +88,7 @@ export function Basis({ study, basis, condition, countries, other, ranking }: { 
         <div className="rs-differs issue-warning" data-testid="rs-differs">
           <span>The search differs from the protocol: {differs}.</span>{" "}
           {from ? (
-            <ChangeSearch from={from} query={other!.search} className="secondary" testid="rs-search-protocol">
+            <ChangeSearch from={from} query={other!.search} edit={false} className="secondary" testid="rs-search-protocol">
               Run it with what the protocol names
             </ChangeSearch>
           ) : null}

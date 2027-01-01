@@ -1,5 +1,4 @@
 import { siteHref } from "@/lib/site-href";
-import { CountryMenu } from "@/components/sites/CountryMenu";
 import { TickMenu } from "@/components/sites/TickMenu";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
@@ -41,7 +40,7 @@ function withParams(base: Params, change: Params): string {
  * Site Intelligence, real-world data mode, ERDRI.dor: rare disease registries in Europe with their
  * rare diseases (Orphacodes), holder, cases, recruitment, ERN membership and biobanks.
  */
-export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: string[] }) {
+export async function ErdriMode({ sp }: { sp: Params }) {
   let q: ErdriQuery | null = null;
   let error: string | null = null;
   try {
@@ -52,10 +51,8 @@ export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: st
   }
   const searched = !!q && sp.go === "1";
   const f = await trackedTab(sp, searched, SOURCE, allNamesOf(q?.condition ?? ""), () => searchErdri(q ?? parseErdriQuery({})));
-  const chosen = new Set(q?.countries ?? []);
   const types = new Set(q?.types ?? []);
   // Every value the copy holds (and any chosen one it does not), ticked when searched.
-  const countryChoices = choicesWith(f.countries, chosen);
   const typeChoices = choicesWith(f.types, types);
 
   return (
@@ -65,18 +62,9 @@ export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: st
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="erdri" />
         <input type="hidden" name="go" value="1" />
-        <Carried sp={sp} own={["go", "condition", "countries"]} />
+        <Carried sp={sp} own={["go"]} />
         {q?.holder && <input type="hidden" name="holder" value={q.holder} />}
         <div className="si-row">
-          <label>
-            Rare disease or Orphacode <span className="muted small">(optional)</span>
-            <input name="condition" maxLength={120} defaultValue={q?.condition ?? ""} list="erdri-conditions" placeholder="e.g. cystic fibrosis, ORPHA:586" />
-            <datalist id="erdri-conditions">
-              {conditions.map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
-          </label>
           <label>
             Broad registries <span className="muted small">(more than {BROAD_DISEASES} diseases)</span>
             <select name="broad" defaultValue={q?.broad === false ? "0" : "1"} data-testid="erdri-broad">
@@ -97,7 +85,6 @@ export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: st
           </label>
         </div>
         <div className="si-row sx-menus">
-          <CountryMenu testid="erdri-countries" chosen={chosen} choices={countryChoices} />
           <TickMenu testid="erdri-types" legend="Registry types" need="registry type" noun="types" ticked={tickedOf(types, typeChoices.map((t) => t.v))} total={typeChoices.length}>
 <div className="chips">
           {typeChoices.map((t) => (

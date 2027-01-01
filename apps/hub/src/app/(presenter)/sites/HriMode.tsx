@@ -45,7 +45,7 @@ type Fetch = Awaited<ReturnType<typeof searchHri>>;
  * Netherlands: one row per dataset and its data holder (an organisation; people named as publishers are
  * never shown). The condition is also searched with the Dutch spellings shown on the page.
  */
-export async function HriMode({ sp, conditions }: { sp: Params; conditions: string[] }) {
+export async function HriMode({ sp }: { sp: Params }) {
   let q: HriQuery | null = null;
   let error: string | null = null;
   try {
@@ -67,18 +67,9 @@ export async function HriMode({ sp, conditions }: { sp: Params; conditions: stri
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="hri" />
         <input type="hidden" name="go" value="1" />
-        <Carried sp={sp} own={["go", "condition"]} />
+        <Carried sp={sp} own={["go"]} />
         {q?.holder && <input type="hidden" name="holder" value={q.holder} />}
         <div className="si-row">
-          <label>
-            Condition <span className="muted small">(optional; also searched in Dutch)</span>
-            <input name="condition" maxLength={120} defaultValue={q?.condition ?? ""} list="hri-conditions" placeholder="e.g. lung cancer" />
-            <datalist id="hri-conditions">
-              {conditions.map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
-          </label>
           <label>
             <span>
               Description-only matches <InfoTip title="Description-only matches" text="Datasets that mention the condition only in their description, not in their title or keywords." />
