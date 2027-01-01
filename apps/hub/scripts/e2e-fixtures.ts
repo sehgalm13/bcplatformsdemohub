@@ -97,7 +97,7 @@ const study = (title: string, more: object) =>
       condition: "lung cancer",
       countries: ["Germany", "France"],
       createdBy: "e2e-presenter",
-      items: { create: [{ order: 1, kind: "inclusion", wording: "Lung cancer with an EGFR mutation", domain: "condition", quote: "Adults with lung cancer and an EGFR mutation.", confirmedBy: "e2e-presenter" }] },
+      items: { create: [{ order: 1, kind: "inclusion", wording: "Lung cancer with an EGFR mutation", domain: "condition", quote: "Adults with lung cancer and an EGFR mutation.", confirmedBy: "e2e-presenter" }, { order: 2, kind: "index", wording: "First diagnosis of lung cancer", domain: "condition", quote: "", confirmedBy: "e2e-presenter" }] },
       ...more,
     },
   });

@@ -36,6 +36,6 @@ export function countLimits(cd: CountData): string[] {
   ];
   if (cd.given.length > 1) out.push("A patient known to two of these places is counted at both.");
   for (const r of cd.given.filter((x) => x.missing.length)) out.push(`${r.h.name} did not give: ${r.missing.map((m) => m.label).join("; ")}.`);
-  for (const r of cd.rows.filter((x) => x.stale.size)) out.push(`${r.h.name}: ${r.stale.size} count(s) answer an earlier version of the criteria and are left out.`);
+  for (const r of cd.rows.filter((x) => x.stale.size && x.h.status !== "excluded")) out.push(`${r.h.name}: ${r.stale.size} count${r.stale.size === 1 ? " answers" : "s answer"} an earlier version of the criteria and ${r.stale.size === 1 ? "is" : "are"} left out.`);
   return out;
 }

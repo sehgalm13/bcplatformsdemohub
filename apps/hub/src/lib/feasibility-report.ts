@@ -60,7 +60,7 @@ export async function reportInput(studyId: string) {
   const s = l.study;
   const [head, cands, cd] = await Promise.all([
     currentRun(s),
-    db.feasibilityCandidate.findMany({ where: { studyId }, orderBy: [{ addedAt: "asc" }, { id: "asc" }], include: { hospital: { select: { id: true } } } }),
+    db.feasibilityCandidate.findMany({ where: { studyId }, orderBy: [{ addedAt: "asc" }, { id: "asc" }], include: { hospital: { select: { id: true, status: true } } } }),
     loadCounts(studyId),
   ]);
   const run = head && (await db.feasibilityPublicRun.findUnique({ where: { id: head.id }, select: { snapshot: true } }));
@@ -74,7 +74,8 @@ export async function reportInput(studyId: string) {
     countries: s.countries,
     biomarkerWords: feasibilityTerms().biomarker_words,
     snapshot: (run?.snapshot ?? null) as unknown as PublicSnapshot | null,
-    candidates: cands.map((c) => ({ title: c.name, data: c.data as unknown as CandidateData, fit: (c.fit ?? {}) as Record<string, string>, notes: c.notes, asked: !!c.hospital })),
+    // One left out stands nowhere in the report
+    candidates: cands.filter((c) => c.hospital?.status !== "excluded").map((c) => ({ title: c.name, data: c.data as unknown as CandidateData, fit: (c.fit ?? {}) as Record<string, string>, notes: c.notes, asked: !!c.hospital })),
     assessment: (s.publicAssessment ?? null) as unknown as Assessment | null,
     aiRead: l.items.some((i) => i.origin === "ai"),
     pdfExtracted: s.protocolSource.startsWith("pdf:") && !!layoutOf(s.protocolPages),

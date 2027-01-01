@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { feasibilityGuidance, feasibilityTerms, loadStudy, studyTypeDefs } from "@/lib/feasibility";
 import { OLD_TABS, type StudyType, type Tab } from "@/lib/feasibility-model";
 import { coverageMatrix, type CandidateData, type PublicSnapshot } from "@/lib/feasibility-public-model";
+import { HOSPITAL_STATUS, YES_NO } from "@/lib/hospital-questions-model";
 import { hospitalPart, reportInput } from "@/lib/feasibility-report";
 import { buildPublicReport, sameReport, type PublicFeasibility } from "@/lib/feasibility-report-model";
 import { stagesFor } from "@/lib/feasibility-settle-model";
@@ -229,14 +230,17 @@ async function assessment(l: Loaded, late: boolean) {
         </a>
       </section>
     );
+  const hospitals = l.answered ? hospitalPart(cd, new Map()) : null;
+  // Whom to start with: those who answered and did not say no; before that, everything kept
+  const start = hospitals ? hospitals.rows.filter((r) => r.status === HOSPITAL_STATUS.answered && r.interest !== YES_NO.no).map((r) => ({ name: r.name, country: r.place })) : cands;
   return (
     <AssessmentTab
       studyId={s.id}
       studyTypes={s.studyTypes as StudyType[]}
       snap={snap}
       notCheckable={coverageMatrix(l.items, [], s.countries, feasibilityTerms().biomarker_words).notCheckable}
-      suggested={cands.slice(0, 15).map((c) => `${c.name}${c.country ? ` (${c.country})` : ""}`).join("; ")}
-      hospitals={l.answered ? hospitalPart(cd, new Map()) : null}
+      suggested={start.slice(0, 15).map((c) => `${c.name}${c.country ? ` (${c.country})` : ""}`).join("; ")}
+      hospitals={hospitals}
       cd={cd}
       saved={(l.answered ? s.partnerAssessment : s.publicAssessment) as unknown as SavedAssessment | null}
       before={l.answered ? (s.publicAssessment as unknown as SavedAssessment | null) : null}

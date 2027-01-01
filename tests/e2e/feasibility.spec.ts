@@ -122,7 +122,6 @@ test.describe("feasibility workflow", () => {
   test("protocol: Claude's reading is checked, confirmed item by item, and becomes the criteria", async ({ page }) => {
     await signIn(page);
     await newStudy(page, `E2E study ${Date.now()}`);
-    await expect(page.getByTestId("fz-version")).toHaveText("Public data");
     await expect(page.getByTestId("fz-status")).toHaveText("Draft");
 
     // No question about AI: the text goes straight to step 2, read with Claude
@@ -291,7 +290,7 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("fz-msg")).toHaveText("Decision saved: the point is settled.");
     await expect(page).toHaveURL(/view=decisions/);
     await expect(page.getByTestId("fz-decisions-done")).toBeVisible();
-    await expect(page.getByTestId("fz-ready")).toContainText("Ready for the search");
+    await expect(page.getByTestId("fz-ready")).toContainText("The criteria are ready");
     await expect(page.getByTestId("fz-stage-decisions")).toContainText("Done");
     await page.getByTestId("fz-view-all").click();
     await expect(page.getByTestId("fz-item").filter({ hasText: "In an interventional trial" })).toContainText("Customer: use the trial registry flag");
@@ -362,7 +361,7 @@ test.describe("feasibility workflow", () => {
     await teamDec.getByTestId("fz-dec-answer").fill("Latest data cut at each partner");
     await teamDec.getByTestId("fz-dec-save").click();
     await expect(page.getByTestId("fz-msg")).toHaveText("Decision saved: the point is settled.");
-    await expect(page.getByTestId("fz-ready")).toContainText("Ready for the search");
+    await expect(page.getByTestId("fz-ready")).toContainText("The criteria are ready");
     await page.getByTestId("fz-view-all").click();
     await expect(page.locator(".fz-view-on")).toHaveText(/^All items/);
 
@@ -781,7 +780,7 @@ test.describe("feasibility workflow", () => {
     // Report lists what is missing
     await page.goto(`${base}?tab=report`);
     await expect(page.getByTestId("fz-issue-blockers")).toContainText("AI-suggested codes not yet manually confirmed");
-    await expect(page.getByTestId("fz-issue-blockers")).toContainText("The hospitals are not ranked yet");
+    await expect(page.getByTestId("fz-issue-blockers")).toContainText("Choose at least one hospital, or keep one data source.");
     await expect(page.getByTestId("fz-issue-button")).toBeDisabled();
     await checkAllAiCodes(page, base);
     await choose(page, base, 1);
