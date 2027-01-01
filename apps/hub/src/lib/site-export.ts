@@ -25,8 +25,6 @@ import { claimsSourceLines, searchClaims } from "./claims";
 import { claimsCsv, ClaimsQueryError, parseClaimsQuery } from "./claims-model";
 import { expertSources, runExperts } from "./experts";
 import { expertsCsv, filterExperts, parseExpertFilter } from "./experts-model";
-import { RANK_NOTE, rankHospitals, whyOf } from "./ranking";
-import { enterStudy } from "./study-place";
 import { runOverview } from "./rwd-overview";
 import { epiSourceLines, runEpiSearch } from "./epi";
 import { EPI_SOURCE_NAME, epiCsv, EpiQueryError, parseEpiQuery } from "./epi-model";
@@ -57,7 +55,6 @@ export async function siteExport(sp: Record<string, string[]>): Promise<Response
     const label = new Map(topics.map((t) => [t.id, t.label]));
     if (!f.ctgov && !f.ctis && !f.isrctn && !f.drks) return new Response(f.notes.map((n) => n.message).join(" ") || "No registry could be searched", { status: 502 });
     const sort = (sp.sort?.[0] && sp.sort[0] in SORTS ? sp.sort[0] : "studies") as SiteSort;
-    const study = await enterStudy(sp.study?.[0]);
     const counts = [
       f.ctgov && (f.ctgov.capped ? `ClinicalTrials.gov: first ${f.ctgov.studies.length} of ${f.ctgov.total} studies` : `ClinicalTrials.gov: ${f.ctgov.total} studies`),
       f.ctis && (f.ctis.capped ? `CTIS: latest ${f.ctis.read} of ${f.ctis.matched} trials` : `CTIS: ${f.ctis.studies.length} trials`),
@@ -133,9 +130,6 @@ export async function siteExport(sp: Record<string, string[]>): Promise<Response
           const whole = typeof p !== "string" && p.complete;
           const ordered = sortSites(r.sites, sort);
           if (sort === "cowrote" && by && whole) ordered.sort((a, b) => (by.get(b.key)?.n ?? 0) - (by.get(a.key)?.n ?? 0));
-          // For a feasibility study: the order to ask them in, as on the page.
-          const ranking = study?.question ? await rankHospitals(q, ordered, study).catch(() => null) : null;
-          if (ranking && (!sp.sort?.[0] || sp.sort[0] === "match")) ordered.sort((a, b) => ranking.by.get(a.key)!.at - ranking.by.get(b.key)!.at);
           const regions = siteRegions(r.sites);
           const region = askedRegion(sp.region?.[0], tf.country, regions);
           const rows = filterSites(
@@ -163,15 +157,6 @@ export async function siteExport(sp: Record<string, string[]>): Promise<Response
               ? `Papers co-written: papers with an author whose own address names the institution; they do not show that patients were recruited there.${whole ? "" : " Not every paper found was read, so these numbers are too low and not a ranking."}`
               : `The papers co-written by the institutions could not be read: ${typeof p === "string" ? p : p.orgsFailed}`,
             ...(papers.error ? {} : { papersLabel: `Real-world papers ${recentFrom}-${toYear} (OpenAlex)` }),
-            ...(ranking
-              ? {
-                  placeOf: (s: Site): [number, string, number] => {
-                    const w = whyOf(ranking, s)!;
-                    return [w.place, w.studies.map((x) => `${x.links[0]?.label ?? x.key}${x.words?.length ? ` (${x.words.join(", ")})` : ""}`).join("; "), w.own];
-                  },
-                  placeNote: RANK_NOTE,
-                }
-              : {}),
             topicsOf: (s) => siteTopicsByGroup(s, siteTopicGroups(), matchAll).map((t) => `${label.get(t.id)} (${t.n})`).join("; "),
             retrieved: f.retrievedAt,
           });

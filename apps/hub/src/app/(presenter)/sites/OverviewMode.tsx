@@ -1,9 +1,4 @@
-import { siteHref, studyHere } from "@/lib/study-place";
-import { institutionKey } from "@/lib/study-search-model";
-import { RECORD_KEYS } from "@/lib/study-records-model";
-import { KeepForm, KeptMark } from "@/components/sites/KeepForm";
-import { RecordsView } from "./RecordsView";
-import { StudyField } from "@/components/sites/StudyField";
+import { siteHref } from "@/lib/site-href";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { CountryField } from "@/components/sites/CountryField";
@@ -55,7 +50,7 @@ const PAGE = 150;
 /** Institutions on the map (in table order). */
 const MAP_TOP = 1000;
 /** The filter, order and view of the results, not the search itself. */
-const TABLE_KEYS = [...RECORD_KEYS.filter((k) => k !== "find" && k !== "country" && k !== "partners"), "view", "region", "find", "country", "src", "partners", "sort", "page", "shortlistError"];
+const TABLE_KEYS = ["view", "region", "find", "country", "src", "partners", "sort", "page", "shortlistError"];
 const nf = (n: number) => n.toLocaleString("en-GB");
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
@@ -92,7 +87,6 @@ export async function OverviewMode({ sp, conditions }: { sp: Params; conditions:
     <>
       <SearchBox key={withParams(sp, Object.fromEntries(TABLE_KEYS.map((k) => [k, undefined])))} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [], [q?.weak ? "weaker matches counted" : "", q?.holdersOnly ? "data holders only" : ""])}>
         <form className="si-form sx-form" method="get" action="/sites" data-testid="ov-form" data-follow="" data-steps={stepsAhead(OVERVIEW_STEPS)}>
-          <StudyField />
           <input type="hidden" name="mode" value="rwd" />
           <input type="hidden" name="cat" value="all" />
           <input type="hidden" name="go" value="1" />
@@ -185,7 +179,6 @@ async function Results({ q, sp }: { q: OverviewQuery; sp: Params }) {
   const c = chosenInstitutions(o.institutions, sp, q, partnerIdx ? (i) => marks.get(i.key)!.length > 0 : undefined);
   const s = overviewSummary(q, o.cards, o.institutions, { withCards: true });
   const sources = sp.view === "sources";
-  const study = studyHere();
   const exportQ = withParams(sp, { go: undefined, view: undefined, page: undefined, shortlistError: undefined });
   return (
     <>
@@ -206,12 +199,10 @@ async function Results({ q, sp }: { q: OverviewQuery; sp: Params }) {
           </Link>
         </p>
         <p className="rw-tools">
-          {!(studyHere() && sp.view === "records") && (
-            <a href={`/sites/export?${exportQ}`} data-testid="ov-csv">
-              Download CSV ({nf(c.rows.length)} {c.rows.length === 1 ? "institution" : "institutions"}
-              {c.filtered ? " shown" : ""})
-            </a>
-          )}
+          <a href={`/sites/export?${exportQ}`} data-testid="ov-csv">
+            Download CSV ({nf(c.rows.length)} {c.rows.length === 1 ? "institution" : "institutions"}
+            {c.filtered ? " shown" : ""})
+          </a>
         </p>
         <div className="chart-head">
           <Info title="About these results" testid="ov-about">
@@ -255,9 +246,7 @@ async function Results({ q, sp }: { q: OverviewQuery; sp: Params }) {
           ))}
         </ul>
       </section>
-      {study && sp.view === "records" ? (
-        <RecordsView o={o} sp={sp} study={study} partners={partnerIdx} search={search} href={href} />
-      ) : sources ? (
+      {sources ? (
         <Sources o={o} q={q} />
       ) : (
         <Institutions o={o} q={q} sp={sp} c={c} marks={marks} partners={partnerIdx ? listed + hinted : null} search={search} href={href} />
@@ -302,8 +291,6 @@ async function Institutions({ o, q, sp, c, marks, partners, search, href }: { o:
   }
   const m = dataItems(inMap, MAP_TOP, q.weak, (i) => marks.get(i.key)!, regions);
   const onMap = new Set(m.items.filter((x) => x.placed).map((x) => x.key));
-  const study = studyHere();
-  const isKept = (i: OverviewInstitution) => !!study?.kept.has(institutionKey(i.key));
   const topHeld = Math.max(1, ...all.map((i) => dataHeld(i, q.weak)));
   const topStudies = Math.max(1, ...all.map((i) => studiesConducted(i, q.weak)));
   const query = withParams(sp, { page: undefined, shortlistError: undefined });
@@ -322,7 +309,6 @@ async function Institutions({ o, q, sp, c, marks, partners, search, href }: { o:
           ...(Object.keys(REGIONS) as Region[]).map((id) => ({ id, label: REGIONS[id], n: all.filter((i) => regions.get(i.key) === id).length })),
         ]}
       />
-      <StudyField />
       {[...new URLSearchParams(search)].map(([k, v]) => (
         <input key={`${k}:${v}`} type="hidden" name={k} value={v} />
       ))}
@@ -386,7 +372,6 @@ async function Institutions({ o, q, sp, c, marks, partners, search, href }: { o:
       page={query}
       shortlists={shortlists}
       onShortlists={Object.fromEntries(lists)}
-      keeping={study ? { study: study.id, readonly: study.sample, kept: inMap.filter(isKept).map((i) => i.key) } : undefined}
       region={region}
       stamp={`${query}|${pg.page}`}
       filters={refine}
@@ -405,7 +390,7 @@ async function Institutions({ o, q, sp, c, marks, partners, search, href }: { o:
             </h2>
             <InfoTip
               title="Data on the left, studies on the right"
-              text={`Tick institutions to ${study ? "keep them as candidates of this study" : "add them to a shortlist"}. Left: records of data it holds in public catalogues (data sources, datasets, sample collections, registries). Right: studies in the HMA-EMA catalogue it conducted, which does not show that it holds the data; the two are never added together. ${q.weak ? "Weaker matches are counted." : "Only records that name or list the condition are counted; weaker matches are shown beside them."} One row per ROR organisation; a holder not matched to ROR stays one row per source. A number of records says nothing about how much data is behind them.`}
+              text={`Tick institutions to add them to a shortlist. Left: records of data it holds in public catalogues (data sources, datasets, sample collections, registries). Right: studies in the HMA-EMA catalogue it conducted, which does not show that it holds the data; the two are never added together. ${q.weak ? "Weaker matches are counted." : "Only records that name or list the condition are counted; weaker matches are shown beside them."} One row per ROR organisation; a holder not matched to ROR stays one row per source. A number of records says nothing about how much data is behind them.`}
             />
             <label className="bt-sort">
               Sort by
@@ -419,13 +404,13 @@ async function Institutions({ o, q, sp, c, marks, partners, search, href }: { o:
             </label>
           </div>
           {rows.length ? (
-            <Rows study={study && !study.sample ? study.id : null} search={search} page={query} scope={search} rows={`${query}|${pg.page}`} shortlists={shortlists} error={typeof sp.shortlistError === "string" ? sp.shortlistError : undefined}>
+            <Rows search={search} page={query} scope={search} rows={`${query}|${pg.page}`} shortlists={shortlists} error={typeof sp.shortlistError === "string" ? sp.shortlistError : undefined}>
               <div className="table-scroll bt-scroll">
                 <table className="bt" data-testid="ov-table">
                   <thead>
                     <tr>
                       <th scope="col">
-                        {!study?.sample && <TickAll name="inst" label="Tick every institution on this page" />}
+                        <TickAll name="inst" label="Tick every institution on this page" />
                       </th>
                       <th scope="col" className="bt-left">
                         <span className="bt-papers-h">Data it holds</span>
@@ -445,7 +430,7 @@ async function Institutions({ o, q, sp, c, marks, partners, search, href }: { o:
                   </thead>
                   <tbody>
                     {rows.slice(pg.from, pg.to).map((i, n) => (
-                      <Row key={i.key} kept={isKept(i)} tick={!study?.sample} i={i} n={pg.from + n + 1} q={q} query={search} lists={lists.get(i.key)} marks={marks.get(i.key)} onMap={onMap.has(i.key)} topHeld={topHeld} topStudies={topStudies} />
+                      <Row key={i.key} i={i} n={pg.from + n + 1} q={q} query={search} lists={lists.get(i.key)} marks={marks.get(i.key)} onMap={onMap.has(i.key)} topHeld={topHeld} topStudies={topStudies} />
                     ))}
                   </tbody>
                 </table>
@@ -481,16 +466,8 @@ async function Institutions({ o, q, sp, c, marks, partners, search, href }: { o:
   );
 }
 
-/** The form around the institutions' table: its ticked rows go on a shortlist, or become candidates of the study the search works for. */
-function Rows({ study, search, page, scope, rows, shortlists, error, children }: { study: string | null; search: string; page: string; scope: string; rows: string; shortlists: { id: string; name: string }[]; error?: string; children: ReactNode }) {
-  if (studyHere())
-    return study ? (
-      <KeepForm study={study} search={search} name="inst" scope={`${study}|${scope}`} rows={rows} testId="ov-shortlist-form">
-        {children}
-      </KeepForm>
-    ) : (
-      <>{children}</>
-    );
+/** The form around the institutions' table: its ticked rows go on a shortlist. */
+function Rows({ search, page, scope, rows, shortlists, error, children }: { search: string; page: string; scope: string; rows: string; shortlists: { id: string; name: string }[]; error?: string; children: ReactNode }) {
   return (
     <form action={addRwdToShortlist} data-testid="ov-shortlist-form">
       <input type="hidden" name="page" value={page} />
@@ -607,7 +584,7 @@ function Card({ c, q }: { c: SourceCard; q: OverviewQuery }) {
   );
 }
 
-function Row({ kept, tick, i, n, q, query, lists, marks, onMap, topHeld, topStudies }: { /** Kept for the study. */ kept: boolean; tick: boolean; i: OverviewInstitution; n: number; q: OverviewQuery; query: string; lists?: { id: string; name: string }[]; marks?: PartnerMark[]; onMap: boolean; topHeld: number; topStudies: number }) {
+function Row({ i, n, q, query, lists, marks, onMap, topHeld, topStudies }: { i: OverviewInstitution; n: number; q: OverviewQuery; query: string; lists?: { id: string; name: string }[]; marks?: PartnerMark[]; onMap: boolean; topHeld: number; topStudies: number }) {
   const from = heldIn(i, q.weak);
   const held = dataHeld(i, q.weak);
   const conducted = studiesConducted(i, q.weak);
@@ -617,7 +594,7 @@ function Row({ kept, tick, i, n, q, query, lists, marks, onMap, topHeld, topStud
   return (
     <tr data-key={i.key} data-testid="ov-row">
       <td className="bt-tick">
-        {kept ? <KeptMark /> : tick && <input type="checkbox" name="inst" value={i.key} aria-label={`Pick ${i.name}`} />}
+        {<input type="checkbox" name="inst" value={i.key} aria-label={`Pick ${i.name}`} />}
         <span className="muted">{n}</span>
       </td>
       <td className="bt-side bt-left">

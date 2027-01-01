@@ -86,6 +86,7 @@ export function cleanQuery(search: string): string {
   const p = new URLSearchParams(search.replace(/^\?/, ""));
   for (const k of PAGE_ONLY) p.delete(k);
   // The order by closeness belongs to a feasibility study.
+  // An order only studies had, in addresses from before January 2027.
   if (p.get("sort") === "match") p.delete("sort");
   if (p.get("mode") !== "rwd" || p.get("cat") === "all") p.delete("view");
   for (const [k, v] of [...p]) if (!v.trim()) p.delete(k, v);

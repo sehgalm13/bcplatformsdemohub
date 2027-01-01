@@ -1,8 +1,6 @@
-import { enterStudy, keepSearch, siteHref, studyHere } from "@/lib/study-place";
+import { siteHref } from "@/lib/site-href";
 import { firstSearch, institutionKey, queryIn, sameSearch, searchOf } from "@/lib/study-search-model";
 import { siteKey } from "@/lib/feasibility-public";
-import { KeepForm, KeptMark } from "@/components/sites/KeepForm";
-import { StudyField } from "@/components/sites/StudyField";
 import { plan, step, stepsAhead, tracked } from "@/lib/progress";
 import Link from "next/link";
 import { Fragment, Suspense, ViewTransition, type ReactNode } from "react";
@@ -11,8 +9,6 @@ import { CTIS_CAP } from "@/lib/ctis";
 import { ISRCTN_CAP } from "@/lib/isrctn";
 import { PARTNERS_STEP, runSiteSearch, SEARCH_STEPS, siteTopicGroups, sourceLines, type RegistriesFetch } from "@/lib/site-intel";
 import { PAPERS_TOP } from "@/lib/openalex";
-import { RANK_STEP, rankHospitals, sharedWords, whyOf, type Ranking } from "@/lib/ranking";
-import { RankWhy } from "@/components/sites/RankWhy";
 import type { RorInfo } from "@/lib/ror";
 import type { PapersInfo } from "@/lib/openalex";
 import { RegionButtons, ShowOnMap, SiteAtlas } from "@/components/sites/SiteAtlas";
@@ -102,8 +98,6 @@ const PAGE = SHOWN;
 const TABLE_KEYS = ["view", "region", "partners", "find", "country", "recruiting", "design", "sort", ...EXPERT_KEYS];
 
 type Params = Record<string, string | string[] | undefined>;
-/** The orders of the hospitals; "match" only for a feasibility study. */
-type Order = SiteSort | "match";
 
 function withParams(base: Params, change: Params): string {
   const p = new URLSearchParams();
@@ -128,11 +122,11 @@ const INTRO_EPI = <p>How common a disease is: official prevalence and incidence 
 const INTRO_STUDIES = <p>What published studies say about how common a disease is, from PubMed and PubMed Central. Real publications, no patient data. Internal only.</p>;
 
 export default async function SiteIntelligencePage({ searchParams }: { searchParams: Promise<Params> }) {
-  const username = await requirePresenter();
+  await requirePresenter();
   const given = await searchParams;
-  // For a feasibility study the same pages carry its steps, start from its protocol and keep what is ticked as its candidates.
-  const study = await enterStudy(given.study);
-  const sp: Params = study || !given.study ? given : { ...given, study: undefined };
+  // Addresses from when a study searched here: its hospitals are ranked on its own page now.
+  if (typeof given.study === "string" && /^[a-z0-9]{10,40}$/.test(given.study)) redirect(`/feasibility/${given.study}?tab=ranking`);
+  const sp = given;
   const conditions = getContent().synthetic.indications.map((i) => i.name);
   if (sp.mode === "epi")
     return (
@@ -154,11 +148,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
         </SiShell>
       </ViewTransition>
     );
-  // What the form of a study starts from: its own search, else the protocol's disease and countries.
-  const from = study && !sp.condition ? queryIn(firstSearch(study, study.last?.params ?? null)) : null;
-  // For a study whose protocol was read, the hospitals come in the order to ask them.
-  const usual = study?.question ? "match" : "studies";
-  const sort: Order = typeof sp.sort === "string" && (sp.sort in SORTS || sp.sort === usual) ? (sp.sort as Order) : usual;
+  const sort: SiteSort = typeof sp.sort === "string" && sp.sort in SORTS ? (sp.sort as SiteSort) : "studies";
   const recentFrom = new Date().getUTCFullYear() - 4;
 
   let q: SiteQuery | null = null;
@@ -170,7 +160,6 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   let topic: { def: TopicDef; before: number } | null = null;
   let names: string[] = [];
   let partnerIdx: PartnerIndex | null = null;
-  let ranking: Ranking | string | null = null;
   const topicGroups = siteTopicGroups();
   try {
     q = parseSiteQuery(sp);
@@ -180,10 +169,8 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
       ({ fetched, result, ror, papers, topic, names } = await tracked(sp, async () => {
         const search = runSiteSearch(query, { refresh: sp.refresh === "1" });
         // After the search, not beside it: together they are more than the server's memory for a large one.
-        plan(study?.question ? [RANK_STEP, PARTNERS_STEP] : [PARTNERS_STEP]);
+        plan([PARTNERS_STEP]);
         const found = await search;
-        if (study?.question)
-          ranking = await step("rank", "comparing them", () => rankHospitals(query, found.result.sites, study).catch((e: unknown) => (e instanceof Error ? e.message : String(e))), (x) => (typeof x === "string" ? { state: "failed", note: x } : `${nf(x.compared)} studies compared`));
         partnerIdx = await step("partners", "comparing with our partner lists", () => loadPartnerIndex(), (p) => (p ? "ready" : "no partner lists uploaded"));
         return found;
       }));
@@ -192,15 +179,6 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
     if (e instanceof SiteQueryError) error = e.message;
     else throw e;
   }
-  if (study && !study.sample && q && fetched) {
-    // The first search of a study is its own; it is kept as a dated run each time it was read anew.
-    const [mine, readAt] = [searchOf(q), fetched.retrievedAt];
-    if (!study.search) {
-      await db.feasibilityStudy.update({ where: { id: study.id }, data: { search: mine, condition: q.condition, countries: q.countries } });
-      study.search = mine;
-    }
-    if (sameSearch(study.search, mine)) keepSearch(study.id, study.search, username, { readAt, after: runPublications(q, chosenNames(sp.names)) });
-  }
   const shortlists = q ? await db.siteShortlist.findMany({ orderBy: { updatedAt: "desc" }, select: { id: true, name: true }, take: 50 }) : [];
   const onShortlists = new Map<string, { id: string; name: string }[]>();
   if (result) {
@@ -208,9 +186,9 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
     const entries = await db.siteShortlistEntry.findMany({ where: { siteKey: { in: keys } }, select: { siteKey: true, shortlist: { select: { id: true, name: true } } } });
     for (const e of entries) onShortlists.set(e.siteKey, [...(onShortlists.get(e.siteKey) ?? []), e.shortlist]);
   }
-  const chosen = new Set(q?.countries ?? from?.countries ?? (Array.isArray(sp.countries) ? sp.countries : sp.countries ? [sp.countries] : ["Germany"]));
-  const types = new Set((q ?? from)?.types ?? []);
-  const cond = (q ?? from)?.condition ?? (typeof sp.condition === "string" ? sp.condition : "");
+  const chosen = new Set(q?.countries ?? (Array.isArray(sp.countries) ? sp.countries : sp.countries ? [sp.countries] : ["Germany"]));
+  const types = new Set(q?.types ?? []);
+  const cond = q?.condition ?? (typeof sp.condition === "string" ? sp.condition : "");
 
   // Beside the button of an empty search: what it searches, how to use it, and what to know before using the result.
   const start = (
@@ -229,8 +207,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
     </Info>
   );
   const form = (
-      <form className="si-form sx-form" method="get" action="/sites" data-testid="si-form" data-follow="" data-steps={stepsAhead(study?.question ? [...SEARCH_STEPS.filter((x) => x !== PARTNERS_STEP), RANK_STEP, PARTNERS_STEP] : SEARCH_STEPS)} key={withParams(sp, {})}>
-        <StudyField />
+      <form className="si-form sx-form" method="get" action="/sites" data-testid="si-form" data-follow="" data-steps={stepsAhead(SEARCH_STEPS)} key={withParams(sp, {})}>
         <div className="sx-form-first">
           <label className="sx-disease">
             Condition
@@ -243,7 +220,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           </label>
           <label>
             Other terms <span className="muted small">(optional)</span>
-            <input name="terms" maxLength={120} defaultValue={(q ?? from)?.terms ?? ""} placeholder="e.g. EGFR, real-world, registry" />
+            <input name="terms" maxLength={120} defaultValue={q?.terms ?? ""} placeholder="e.g. EGFR, real-world, registry" />
           </label>
         </div>
         <CountryField chosen={chosen} testid="si-countries" />
@@ -261,7 +238,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           </fieldset>
           <label>
             Study status
-            <select name="status" defaultValue={(q ?? from)?.status ?? "any"}>
+            <select name="status" defaultValue={q?.status ?? "any"}>
               {Object.entries(STATUS_SETS).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v.label}
@@ -270,23 +247,15 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
             </select>
           </label>
           <label>
-            <span>
-              Started in or after
-              {study && (
-                <InfoTip
-                  title="When the registered studies started"
-                  text={`Usually left empty: older trials show a hospital's experience too. This is not the period the patients' data come from${study.period ? ` ("${study.period}" in the criteria)` : ""}; that is checked for each data source on the study's Candidates page.`}
-                />
-              )}
-            </span>
-            <input name="since" type="number" min={1990} max={2100} defaultValue={(q ?? from)?.since ?? ""} placeholder="any year" />
+            Started in or after
+            <input name="since" type="number" min={1990} max={2100} defaultValue={q?.since ?? ""} placeholder="any year" />
           </label>
           <label className="si-topic-pick">
             <span>
               Topic <span className="muted small">(optional)</span>
               <InfoTip text="Keeps only studies with the topic in their title. Topics and their keywords are in content/sites/topics.yaml." />
             </span>
-            <select name="topic" defaultValue={(q ?? from)?.topic ?? (typeof sp.topic === "string" ? sp.topic : "")} data-testid="si-topic">
+            <select name="topic" defaultValue={q?.topic ?? (typeof sp.topic === "string" ? sp.topic : "")} data-testid="si-topic">
               <option value="">Any topic</option>
               {topicGroups.map((g) => (
                 <optgroup key={g.label} label={g.label}>
@@ -315,7 +284,6 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
       <SiShell sp={sp} mode="registries" start>
         <section className="sx-panel sx-start">
           <h1>Which hospitals have studied this disease?</h1>
-          {from && !study?.search && !study?.last && <p className="small muted" data-testid="fk-filled">{study?.startSearch ? "Filled in from the saved search this study was planned from." : "Filled in from the protocol: check the disease and the countries."}</p>}
           {error && (
             <p className="issue-error" role="alert" data-testid="si-error">
               {error}
@@ -342,21 +310,12 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
       topic={topic}
       topicGroups={topicGroups}
       partnerIdx={partnerIdx}
-      ranking={ranking}
     />
   );
 }
 
-/** The form around the hospitals' table: its ticked rows go on a shortlist, or become candidates of the study the search works for. */
-function Rows({ study, search, scope, rows, shortlists, error, children }: { study: string | null; search: string; scope: string; rows: string; shortlists: { id: string; name: string }[]; error?: string; children: ReactNode }) {
-  if (studyHere())
-    return study ? (
-      <KeepForm study={study} search={search} name="site" scope={`${study}|${scope}`} rows={rows} testId="si-shortlist-form">
-        {children}
-      </KeepForm>
-    ) : (
-      <>{children}</>
-    );
+/** The form around the hospitals' table: its ticked rows go on a shortlist. */
+function Rows({ search, scope, rows, shortlists, error, children }: { search: string; scope: string; rows: string; shortlists: { id: string; name: string }[]; error?: string; children: ReactNode }) {
   return (
     <form action={addToShortlist} data-testid="si-shortlist-form">
       <input type="hidden" name="search" value={search} />
@@ -402,7 +361,6 @@ async function Results({
   topic,
   topicGroups,
   partnerIdx,
-  ranking,
 }: {
   q: SiteQuery;
   sp: Params;
@@ -420,12 +378,7 @@ async function Results({
   topic: { def: TopicDef; before: number } | null;
   topicGroups: { label: string; topics: TopicDef[] }[];
   partnerIdx: PartnerIndex | null;
-  /** The order to ask the hospitals in, for a feasibility study; why there is none when it failed. */
-  ranking: Ranking | string | null;
 }) {
-  const study = studyHere();
-  const ranks = ranking && typeof ranking !== "string" ? ranking : null;
-  const usual = study?.question ? "match" : "studies";
   // The publication databases run with every search; the page does not wait for them (they stream in when read).
   const papersRead: Promise<Publications | string> = runPublications(q, chosenNames(sp.names)).catch((e: unknown) => {
     if (!(e instanceof PublicationsError)) console.error("site publications", e);
@@ -434,8 +387,7 @@ async function Results({
   const sitePapers = papersRead.then((p) => siteCounts(p, r.sites));
   // Ordered by its papers the list has to wait for them; a partial read gives no ranking.
   const cowrote = sort === "cowrote" ? await sitePapers : null;
-  const byStudies = sortSites(r.sites, sort === "match" ? "studies" : sort);
-  if (sort === "match" && ranks) byStudies.sort((a, b) => ranks.by.get(a.key)!.at - ranks.by.get(b.key)!.at);
+  const byStudies = sortSites(r.sites, sort);
   const sorted = cowrote?.by && !cowrote.partial ? byStudies.sort((a, b) => (cowrote.by!.get(b.key)?.n ?? 0) - (cowrote.by!.get(a.key)?.n ?? 0)) : byStudies;
   // BC Platforms' partner lists (Data partners page): internal marks, matched by name and country (and town for members).
   const marks = new Map(sorted.map((s) => [s.key, siteMarks(partnerIdx, s)]));
@@ -576,7 +528,7 @@ async function Results({
   );
   // One filter for the map and the table, above both.
   const refine = (
-        <SoftForm action="/sites" className="sx-panel si-refine sx-filters" testId="si-refine" id="si-filters" usual={{ sort: usual }} key={query /* re-drawn on every change, so a link's filter shows in the fields */}>
+        <SoftForm action="/sites" className="sx-panel si-refine sx-filters" testId="si-refine" id="si-filters" usual={{ sort: "studies" }} key={query /* re-drawn on every change, so a link's filter shows in the fields */}>
           <RegionButtons
             given={region}
             regions={[
@@ -858,8 +810,6 @@ async function Results({
     </>
   );
 
-  // What is ticked becomes the study's candidates.
-  const isKept = (s: Site) => !!study?.kept.has(institutionKey(siteKey(s)));
   // What identifies the search itself, whatever its table's filter, order, page or view: ticks and the map belong to it.
   const inMap = view === "map" ? sites.slice(0, MAP_TOP) : [];
   const onMap = new Set(inMap.map((s) => s.key));
@@ -876,13 +826,12 @@ async function Results({
           </h2>
           <InfoTip
             title="Trials on the left, papers on the right"
-            text={`Tick institutions to ${study ? "keep them as candidates of this study" : "add them to a shortlist"}. Left: a registry lists the hospital as a trial site. Right: someone there co-wrote a paper. A paper does not show that patients were recruited there, so the two are never added up. Each side has its own scale. Interventional: the researchers assigned a treatment and tested it (a clinical trial). Observational: they followed patients or read their records. Real-world papers are a separate count from OpenAlex, of the last five years only; do not add them to the bar.`}
+            text={`Tick institutions to add them to a shortlist. Left: a registry lists the hospital as a trial site. Right: someone there co-wrote a paper. A paper does not show that patients were recruited there, so the two are never added up. Each side has its own scale. Interventional: the researchers assigned a treatment and tested it (a clinical trial). Observational: they followed patients or read their records. Real-world papers are a separate count from OpenAlex, of the last five years only; do not add them to the bar.`}
           />
           {/* Part of the filter form above, so another order never drops a filter that was filled in but not yet applied. */}
           <label className="bt-sort">
             Sort by
             <FormMenu name="sort" form="si-filters" defaultValue={sort} data-testid="si-sort">
-              {study?.question && <option value="match">Closest to the protocol</option>}
               {Object.entries(SORTS).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
@@ -890,30 +839,7 @@ async function Results({
               ))}
             </FormMenu>
           </label>
-          {ranks && (
-            <Info title="How the hospitals are ranked" testid="rk-about">
-              <p>
-                Each of the {nf(ranks.compared)} studies on ClinicalTrials.gov is compared with this study&apos;s criteria, treatments and outcomes by the words both use; rare words such as a medicine count most. A hospital&apos;s rank comes from the sum over its studies: closer
-                studies count more, a study loses a tenth of its weight every year, and studies for {study!.customer} count twice.
-              </p>
-              <p>
-                <strong>How good is it?</strong> Tested on 628 cases: real observational studies were hidden and the hospitals ranked with what was public before. Of the first 15 places, 29% went to hospitals that took part; counting studies gave 26%, chance 3%.
-              </p>
-              <p>It shows relevant experience. It does not show how many patients a hospital has or whether it wants to take part: that is what to ask them.</p>
-              <p>Studies only in CTIS, ISRCTN or DRKS cannot be compared and count as average. No AI is used, and the protocol&apos;s words stay in the hub.</p>
-            </Info>
-          )}
         </div>
-        {typeof ranking === "string" && (
-          <p className="small issue-warning" data-testid="rk-failed">
-            The hospitals could not be compared with the protocol ({ranking.replace(/\.?$/, "")}), so they are in order of their studies. Reload the page to try again.
-          </p>
-        )}
-        {study && !study.question && !study.sample && (
-          <p className="small" data-testid="rk-none">
-            These hospitals are in order of their studies. <Link href={`/feasibility/${study.id}?tab=protocol`}>Read the protocol</Link> to rank them by how close their studies are to it.
-          </p>
-        )}
         {sort === "cowrote" && cowrote && (cowrote.partial || !cowrote.by) && (
           <p className="small issue-warning" data-testid="si-cowrote-note">
             {cowrote.by ? "Not every paper found was read, so the institutions are not ranked by papers." : "The papers could not be read, so the institutions are not ranked by papers."} They are in order of their studies.
@@ -926,7 +852,6 @@ async function Results({
           none
         ) : (
           <Rows
-            study={study && !study.sample ? study.id : null}
             search={withParams(sp, { page: undefined, shortlistError: undefined })}
             scope={searchOnly}
             rows={`${query}|${pg.page}`}
@@ -938,7 +863,7 @@ async function Results({
               <thead>
                 <tr>
                   <th scope="col">
-                    {!study?.sample && <TickAll name="site" label="Tick every institution on this page" />}
+                    <TickAll name="site" label="Tick every institution on this page" />
                   </th>
                   <th scope="col" className="bt-left">
                     <span className="bt-key bt-key-all">Studies</span> <span className="bt-key bt-key-rec">recruiting now</span>
@@ -956,7 +881,6 @@ async function Results({
                 {sites.slice(pg.from, pg.to).map((s, i) => {
                   const tops = siteTopicsByGroup(s, topicGroups, matchAll);
                   const all = s.studies.length;
-                  const why = ranks && whyOf(ranks, s);
                   const count = (w: StudyWhich, n: number) => (
                     <StudyCount
                       n={n}
@@ -968,15 +892,8 @@ async function Results({
                   return (
                   <tr key={s.key} data-key={s.key} data-testid="si-row">
                     <td className="bt-tick">
-                      {isKept(s) ? <KeptMark /> : !study?.sample && <input type="checkbox" name="site" value={shortlistKey(s)} aria-label={`Pick ${s.name}`} />}
-                      {why && sort === "match" ? (
-                        <span className="muted" title={why.tied ? `Rank ${nf(why.place)}, shared with ${nf(why.tied)} whose studies are equally close` : undefined}>
-                          {nf(why.place)}
-                          {why.tied > 0 && "="}
-                        </span>
-                      ) : (
-                        <span className="muted">{pg.from + i + 1}</span>
-                      )}
+                      <input type="checkbox" name="site" value={shortlistKey(s)} aria-label={`Pick ${s.name}`} />
+                      <span className="muted">{pg.from + i + 1}</span>
                     </td>
                     <td className="bt-side bt-left">
                       <div className="bt-main">
@@ -1085,7 +1002,6 @@ async function Results({
                             </Fragment>
                           ))}
                         </dl>
-                        {why && <RankWhy why={why} customer={study!.customer} />}
                         {onMap.has(s.key) && <ShowOnMap id={s.key} />}
                       </Info>
                       <span className="si-place">
@@ -1093,16 +1009,6 @@ async function Results({
                         {s.country}
                       </span>
                       <PartnerBadges marks={marks.get(s.key)} block short />
-                      {why && (sharedWords(why) || why.own > 0) && (
-                        <span className="rk-line" data-testid="rk-line" title="Words its closest study shares with the protocol">
-                          {sharedWords(why) && `In both: ${sharedWords(why)}`}
-                          {why.own > 0 && (
-                            <b>
-                              {nf(why.own)} for {study!.customer}
-                            </b>
-                          )}
-                        </span>
-                      )}
                     </th>
                     <td className="bt-side bt-right">
                       <Suspense fallback={<div className="bt-main small muted">reading the papers…</div>}>
@@ -1189,7 +1095,6 @@ async function Results({
           years={[papers.from, papers.to]}
           shortlists={shortlists}
           onShortlists={Object.fromEntries(onShortlists)}
-          keeping={study ? { study: study.id, readonly: study.sample, kept: inMap.filter(isKept).map(shortlistKey) } : undefined}
           region={region}
           stamp={`${query}|${pg.page}`}
           filters={refine}
@@ -1205,7 +1110,7 @@ async function Results({
       )}
       {view === "experts" && (
         <Suspense key={query} fallback={<ExpertsLoading query={query} />}>
-          <ExpertsView q={q} sp={sp} sites={r.sites} partnerIdx={partnerIdx} query={query} ranks={ranks} />
+          <ExpertsView q={q} sp={sp} sites={r.sites} partnerIdx={partnerIdx} query={query} />
         </Suspense>
       )}
       {view === "sponsors" && <SponsorTable rows={sponsorList} query={query} />}

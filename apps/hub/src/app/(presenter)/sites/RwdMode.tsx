@@ -1,5 +1,4 @@
-import { siteHref } from "@/lib/study-place";
-import { StudyField } from "@/components/sites/StudyField";
+import { siteHref } from "@/lib/site-href";
 import { InfoTip } from "@/components/sites/Info";
 import { CountryMenu } from "@/components/sites/CountryMenu";
 import { TickMenu } from "@/components/sites/TickMenu";
@@ -136,7 +135,6 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
     <>
       <SearchBox key={JSON.stringify(sp)} open={!searched || !!error} summary={searchSummary(q?.condition ?? "", q?.countries ?? [])}>
       <form className="si-form" method="get" action="/sites" data-testid="rwd-form" data-follow="" data-steps={stepsAhead(tabSteps(SOURCE))}>
-        <StudyField />
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="go" value="1" />
         <Carried sp={sp} own={["go", "condition", "countries"]} />

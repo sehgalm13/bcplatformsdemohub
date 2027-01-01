@@ -46,6 +46,10 @@ public:
     - { key: i1, name: Example University Hospital (fictional), city: Example City, country: Finland, studies: 6, observational: 3, recruiting: 2, recent: 4, papers: 9 }
     - { key: i2, name: Example Cancer Centre (fictional), city: Example Town, country: Germany, studies: 4, observational: 1, recruiting: 1, recent: 2, papers: 5 }
     - { key: i3, name: Example District Hospital (fictional), city: Example Harbour, country: Netherlands, studies: 2, observational: 1, recruiting: 0, recent: 1, papers: 1 }
+  studies:
+    - { key: t1, title: "EGFR-mutated lung cancer in routine care, a registry study (fictional)", type: "observational, registry", start: "2022-03", words: [EGFR, malignancy, follow-up, ECOG], at: [i1, i2] }
+    - { key: t2, title: "First-line EGFR inhibitors in stage IV lung cancer (fictional)", type: "interventional, Phase 3", start: "2021-06", words: [EGFR, first-line, stage], at: [i1] }
+    - { key: t3, title: "Supportive care in advanced lung cancer (fictional)", type: interventional, start: "2019-09", words: [ECOG], at: [i2, i3] }
   candidates: [s1, s2, s3, i1, i2, i3]
   hospitals:
     about: >-
@@ -64,6 +68,10 @@ public:
       - key: i1
         rank: 1
         status: answered
+        dataAsOf: "2026-11-30"
+        governance: [{ step: Data permit review, duration: "6 to 8 weeks" }]
+        fit: { condition: yes, countries: yes, variables: yes, size: partly, dataModel: yes, currency: yes, provenance: yes }
+        counts: { "attr:cond": 1840, "attr:age": 1810, "attr:egfr": 420, "attr:fu": 365, "attr:other": 330, cohort: 330, "arm:Third-generation EGFR TKI": 190, "arm:Earlier-generation EGFR TKI": 140, "ev:os:Third-generation EGFR TKI": 88, "ev:os:Earlier-generation EGFR TKI": 97, "sex:female": 205, "sex:male": 125, "cmp:ecog": 71, "bm:egfr:tested": 1290, "bm:egfr:positive": 420 }
         answers:
           patients: { value: "240" }
           eligible: { value: "25 to 30", text: Two clinics together. }
@@ -87,27 +95,17 @@ public:
           team: { value: partly, text: From autumn. }
           approvals: { text: Ethics committee. They will confirm how long it takes. }
           interest: { value: "yes" }
-      - { key: i3, rank: 3, status: declined }
+      - { key: i3, rank: 3, status: declined, reason: Too few patients with this mutation. }
   fit:
     s1: { condition: yes, countries: yes, variables: yes, size: yes, dataModel: yes, currency: yes, provenance: yes }
     s2: { condition: yes, countries: yes, variables: partly, size: yes, dataModel: unknown, currency: unknown, provenance: yes }
   assessment:
     verdict: partners
-    rationale: "Two registries and one cohort name the condition in the three countries, one of them mapped to OMOP and declaring genetic data. Public metadata cannot check the EGFR result or the first-line treatment arms, so eligible numbers need the partners."
+    rationale: "Two registries and one cohort name the condition in the three countries, one of them mapped to OMOP and declaring genetic data. Public metadata cannot check the EGFR result or the first-line treatment arms, so the hospitals have to be asked."
     approach: Example Lung Cancer Registry (Finland); Example Regional Oncology Database (Germany)
-    nextSteps: [{ action: Send the query pack to the two data partners, owner: BC Platforms feasibility lead, date: Week 1 }]
+    nextSteps: [{ action: Send the questions and queries to the hospitals and data partners, owner: BC Platforms feasibility lead, date: Week 1 }]
 
 partners:
-  - name: Example University Hospital (fictional, sample)
-    country: Finland
-    setting: University hospital
-    dataModel: OMOP CDM 5.4
-    dataPeriod: 2010 to now
-    status: received
-    dataAsOf: "2026-11-30"
-    governance: [{ step: Data permit review, duration: "6 to 8 weeks" }]
-    fit: { condition: yes, countries: yes, variables: yes, size: partly, dataModel: yes, currency: yes, provenance: yes }
-    counts: { "attr:cond": 1840, "attr:age": 1810, "attr:egfr": 420, "attr:fu": 365, "attr:other": 330, cohort: 330, "arm:Third-generation EGFR TKI": 190, "arm:Earlier-generation EGFR TKI": 140, "ev:os:Third-generation EGFR TKI": 88, "ev:os:Earlier-generation EGFR TKI": 97, "sex:female": 205, "sex:male": 125, "cmp:ecog": 71, "bm:egfr:tested": 1290, "bm:egfr:positive": 420 }
   - name: Example Regional Registry (fictional, sample)
     country: Germany
     setting: Regional cancer registry
@@ -125,7 +123,7 @@ partners:
     reason: No route to approve a commercial question this quarter.
 assessment:
   verdict: conditions
-  rationale: "Two partners hold 570 patients who meet every criterion, with 339 deaths across the arms: enough to detect a hazard ratio of about 0.74 with 80% power. ECOG is often missing at the regional registry, so the comparison needs a plan for missing covariates."
-  approach: Start with the two partners that answered; ask the declined node again next quarter.
-  limits: ECOG completeness differs between partners (71% and 38%).
+  rationale: "Two places hold 570 patients who meet every criterion, with 339 deaths across the arms: enough to detect a hazard ratio of about 0.74 with 80% power. ECOG is often missing at the regional registry, so the comparison needs a plan for missing covariates."
+  approach: Start with the two places that ran the queries; ask the declined node again next quarter.
+  limits: ECOG completeness differs between the two (71% and 38%).
   nextSteps: [{ action: Scope the full study and the missing-data plan, owner: BC Platforms feasibility lead, date: Week 3 }]

@@ -1,4 +1,4 @@
-import { siteHref } from "@/lib/study-place";
+import { siteHref } from "@/lib/site-href";
 import { ProgressSlot } from "@/components/sites/ProgressSlot";
 import Link from "next/link";
 import { Suspense } from "react";

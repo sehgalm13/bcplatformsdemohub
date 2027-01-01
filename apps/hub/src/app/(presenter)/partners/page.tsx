@@ -71,7 +71,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                   p.studies.map((s, i) => (
                     <span key={s.id}>
                       {i > 0 && ", "}
-                      <Link href={`/feasibility/${s.id}?tab=partners`}>{s.title}</Link>
+                      <Link href={`/feasibility/${s.id}?tab=answers`}>{s.title}</Link>
                     </span>
                   ))
                 ) : (
@@ -231,7 +231,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                               {g.partner.studies.map((s, i) => (
                                 <span key={s.id}>
                                   {i > 0 && ", "}
-                                  <Link href={`/feasibility/${s.id}?tab=partners`}>{s.title}</Link>
+                                  <Link href={`/feasibility/${s.id}?tab=answers`}>{s.title}</Link>
                                 </span>
                               ))}
                             </span>

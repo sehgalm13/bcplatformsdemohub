@@ -1,5 +1,4 @@
-import { siteHref } from "@/lib/study-place";
-import { StudyField } from "@/components/sites/StudyField";
+import { siteHref } from "@/lib/site-href";
 import { CountryMenu } from "@/components/sites/CountryMenu";
 import { Info, InfoTip } from "@/components/sites/Info";
 import { REAL_DATA, SourceNote } from "@/components/sites/SourceNote";
@@ -46,7 +45,6 @@ export async function EpiMode({ sp }: { sp: Params }) {
     <>
       <SearchBox open={!q || !!error} summary={searchSummary(typed, q && q.countries.length < ALL_COUNTRIES.length ? q.countries : [], [sources.size < EPI_SOURCES.length ? [...sources].map((s) => EPI_SOURCE_NAME[s as EpiSource]).join(", ") : ""])}>
         <form className="si-form" method="get" action="/sites" data-testid="epi-form" key={withParams(sp, {})}>
-          <StudyField />
           <input type="hidden" name="mode" value="epi" />
           <div className="si-row sx-menus">
             <label>
