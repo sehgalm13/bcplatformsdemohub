@@ -221,11 +221,18 @@ export function RankingTab({ study, ranking, changed, asked, kept, sp, partners,
             </button>
           </form>
         )}
-        {ranking.notes.map((n) => (
-          <p key={n} className="issue-warning small">
-            {n}
-          </p>
-        ))}
+        {/* A registry that failed or was read in part: ranked again once it answers */}
+        {ranking.notes.length > 0 && (
+          <form action={rankAgain} className="issue-warning rs-changed" data-testid="rs-notes">
+            {id}
+            <span>{ranking.notes.map((n) => n.replace("search again", "rank again")).join(" ")}</span>
+            {!study.sample && !changed && (
+              <button type="submit" className="linklike">
+                Rank again
+              </button>
+            )}
+          </form>
+        )}
         <SoftForm action={`/feasibility/${study.id}`} className="rs-filter" testId="rs-filter" key={JSON.stringify(f)}>
           <input type="hidden" name="tab" value="ranking" />
           <label>
