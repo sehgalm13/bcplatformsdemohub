@@ -39,7 +39,7 @@ const isBio = (it: StudyItem, words: string[]) =>
 
 export const AGE_BANDS = ["18-44", "45-64", "65-74", "75+"];
 
-/** The counts a query pack asks each partner for, in the order they should be filled. */
+/** The counts the queries ask for, in the order they should be filled. */
 export function packMetrics(items: StudyItem[], studyTypes: StudyType[], biomarkerWords: string[]): Metric[] {
   const m: Metric[] = [];
   const crit = items.filter((i) => i.kind === "inclusion" || i.kind === "exclusion");

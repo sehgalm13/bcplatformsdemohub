@@ -18,7 +18,7 @@ import type { CellState } from "./feasibility-model";
 
 export const VERDICT_TEXT: Record<string, string> = {
   enough: "Public data answers this question",
-  partners: "Feasible to pursue: partner counts needed",
+  partners: "Feasible to pursue: numbers from hospitals needed",
   "not-feasible": "Not feasible with the sources found",
 };
 export const PARTNER_VERDICT: Record<string, string> = { feasible: "Feasible", conditions: "Feasible with conditions", "not-feasible": "Not feasible" };

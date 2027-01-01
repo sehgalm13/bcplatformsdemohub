@@ -164,7 +164,7 @@ export interface StudyTypeDef {
 
 /**
  * The "ready" check for the criteria, in plain words: blockers stop the criteria being used (the public
- * search and, in Version 2, the query pack); checks are shown and do not block.
+ * ranking and the queries); checks are shown and do not block.
  */
 export function readyIssues(input: {
   studyTypes: StudyType[];
@@ -193,7 +193,7 @@ export function readyIssues(input: {
     if (it.kind === "outcome" && it.values.months === undefined && it.values.years === undefined && it.values.days === undefined && !it.window.trim())
       out.push({ level: "check", itemId: it.id, text: `Outcome "${it.wording}" has no follow-up time.` });
     if (["condition", "drug", "measurement", "procedure"].includes(it.domain) && !it.codes.length && it.kind !== "covariate")
-      out.push({ level: "check", itemId: it.id, text: `"${it.wording}" has no codes yet (partners need them in Version 2).` });
+      out.push({ level: "check", itemId: it.id, text: `"${it.wording}" has no codes yet (the queries need them).` });
     if (it.codes.some((c) => c.origin === "ai")) out.push({ level: "check", itemId: it.id, text: `"${it.wording}" has AI-suggested codes: check them.` });
   }
   if (input.uncovered) out.push({ level: "check", text: `${input.uncovered} sentence${input.uncovered === 1 ? "" : "s"} of the protocol ${input.uncovered === 1 ? "is" : "are"} not covered by any item (Protocol step).` });

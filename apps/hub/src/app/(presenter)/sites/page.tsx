@@ -1,6 +1,5 @@
+import { redirect } from "next/navigation";
 import { siteHref } from "@/lib/site-href";
-import { firstSearch, institutionKey, queryIn, sameSearch, searchOf } from "@/lib/study-search-model";
-import { siteKey } from "@/lib/feasibility-public";
 import { plan, step, stepsAhead, tracked } from "@/lib/progress";
 import Link from "next/link";
 import { Fragment, Suspense, ViewTransition, type ReactNode } from "react";
@@ -366,7 +365,7 @@ async function Results({
   sp: Params;
   /** The search form, filled with this search. */
   form: ReactNode;
-  sort: Order;
+  sort: SiteSort;
   fetched: RegistriesFetch;
   r: SiteResult;
   ror: RorInfo;

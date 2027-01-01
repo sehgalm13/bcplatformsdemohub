@@ -2,7 +2,7 @@
  * The search a feasibility study rests on (pure, unit-tested): the settings of a saved Site Intelligence search, whether the
  * protocol asks for something else, and how a hospital or a data source is kept with the study.
  */
-import { candidateFromInstitution, candidateFromRecord, type CandidateData, type PublicSnapshot, type SnapInstitution, type SnapRecord } from "./feasibility-public-model";
+import { candidateFromInstitution, candidateFromRecord, type CandidateData, type SnapInstitution, type SnapRecord } from "./feasibility-public-model";
 import { ALL_COUNTRIES, parseSiteQuery, STATUS_SETS, type SiteQuery } from "./site-intel-model";
 
 export type Params = Record<string, string | string[] | undefined>;

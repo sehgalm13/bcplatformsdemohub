@@ -214,7 +214,7 @@ export function needFixes(need: Need, ctx: { items: StudyItem[]; condition: stri
       out.push({ type: "add", label: "Another outcome", why: "Write the outcome the protocol states.", kind: "outcome", domain: "condition", wording: "", codes: "", codesHint: "ICD-10: — (please fill the codes of the outcome, if it is a diagnosis)", find: condFind, fill: ["wording", "codes", "months"] });
       break;
     case "period":
-      out.push({ type: "add", label: "Study period", why: "Data sources must hold data for these years; the public search starts from the first year.", kind: "period", domain: "other", wording: "Study period", codes: "", fill: ["from", "to"] });
+      out.push({ type: "add", label: "Study period", why: "Data must cover these years, in the data sources and in the hospitals that run the queries.", kind: "period", domain: "other", wording: "Study period", codes: "", fill: ["from", "to"] });
       break;
     case "two_arms": {
       const atc = codeHelpFor("drug", ctx.help);

@@ -360,16 +360,16 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, aiOn, 
         ? `Not ready yet: ${plural(asked.unsent, asked.unsent === asked.open ? "question" : "new question")} to send to the customer`
         : asked.open
           ? `Waiting for the customer: ${plural(asked.open, "answer")} (asked on ${asked.sentOn})`
-          : "✓ Ready for the search";
+          : "✓ The criteria are ready";
   const readySub = !l.items.length
     ? ""
     : `${nClear} of ${l.items.length} items clear. ${
         ourBlockers > 0 || asked.unsent
           ? "Work through the stages in order; each asks for one kind of thing."
           : asked.open
-            ? "The search can go ahead; the report waits for the answers."
+            ? "You can choose the hospitals meanwhile; the queries and the report wait for the answers."
             : stillOpen
-              ? "What the stages still hold is checked before the report."
+              ? stageOpen(counts, "codes") > 0 ? "Hospitals run these codes, so check them before the queries go out." : "The details still open can wait."
               : "Nothing left to settle."
       }`;
 
@@ -379,6 +379,11 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, aiOn, 
         <p className="fz-ready-line" data-testid="fz-ready-line">
           <strong>{readyHead}</strong>{" "}
           <span className="small muted">{readySub}</span>
+          {l.items.length > 0 && ourBlockers <= 0 && !asked.unsent && (
+            <Link className={`btn fz-to-ranking ${stageOpen(counts, "codes") > 0 ? "secondary" : ""}`} href={`/feasibility/${s.id}?tab=ranking`} data-testid="fz-to-ranking">
+              See the ranked hospitals
+            </Link>
+          )}
         </p>
         {l.items.length > 0 && (
           <nav className="fz-stages no-print" aria-label="Settling the criteria" data-testid="fz-stages">
@@ -533,7 +538,7 @@ export function CriteriaTab({ l, biomarkerWords, readonly, prefill, edit, aiOn, 
                               {readonly ? "Protocol text" : "Edit"}
                             </summary>
                             {it.quote && <blockquote className="fz-quote small">“{it.quote}”</blockquote>}
-                            <p className="small muted" title="What public catalogue metadata can check (Version 1)">
+                            <p className="small muted" title="What public catalogue metadata can check">
                               {facet ? `Public data can check: ${FACET_LABEL[facet].toLowerCase()}.` : "Public catalogue data cannot check this item."}
                             </p>
                             {!readonly && (

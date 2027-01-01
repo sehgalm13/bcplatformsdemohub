@@ -197,6 +197,9 @@ export function RankingTab({ study, ranking, changed, asked, kept, sp, partners,
             <p>What is marked as our partner is internal and never in the customer&apos;s report. Whether a hospital is our partner or not changes nothing: everybody is asked the same.</p>
             <NetworkList meta={partners.meta} members={partners.members} />
           </Info>
+          <a className="sx-link" href={`/feasibility/${study.id}/ranking-csv`} download data-testid="rs-csv">
+            Download CSV
+          </a>
           {!study.sample && (
             <form action={chooseFirst} className="rs-first">
               {id}

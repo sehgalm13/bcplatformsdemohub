@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { fixLink } from "@/lib/feasibility-public-model";
-import { INSTITUTION, type PublicFeasibility } from "@/lib/feasibility-report-model";
+import { INSTITUTION, type HospitalPart, type PublicFeasibility } from "@/lib/feasibility-report-model";
 
 const STATE = { declared: "Declared", "declared-no": "Declared as not", "not-stated": "Not stated", "not-checkable": "Not checkable" } as const;
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -85,7 +85,7 @@ export function FeasibilityReportView({ r }: { r: PublicFeasibility }) {
           </div>
           <div>
             <dt>Data used</dt>
-            <dd>{r.kind === "public" ? "Public data only: no eligible-patient counts" : "Public data and data partners' counts"}</dd>
+            <dd>{r.kind === "public" ? "Public data only: no eligible-patient counts" : r.hospitals ? `Public data and the answers of ${r.hospitals.answered} ${r.hospitals.answered === 1 ? "hospital or data partner" : "hospitals and data partners"}` : "Public data and data partners' counts"}</dd>
           </div>
           {p && (
             <div>
@@ -138,15 +138,17 @@ export function FeasibilityReportView({ r }: { r: PublicFeasibility }) {
         </div>
       </Section>
 
+      {r.hospitals && <Asked h={r.hospitals} />}
+
       {v2 && (
         <>
           <Section
-            title="Counts from our data partners"
+            title={r.hospitals ? "Counts from their own records" : "Counts from our data partners"}
             testId="fz-report-partners"
             intro={
               <>
-                Aggregate counts each partner ran on its own data with the criteria above (query pack v{v2.packVersion}). Counts of 1 to 9 show as &lt;10 and are left out of the pooled totals, which then read &quot;at least&quot;.
-                {hiddenRows > 0 && ` ${hiddenRows} count${hiddenRows === 1 ? "" : "s"} no partner gave ${hiddenRows === 1 ? "is" : "are"} left out.`}
+                {r.hospitals ? "Aggregate counts each of them ran on its own records with the criteria above" : "Aggregate counts each partner ran on its own data with the criteria above"} (queries v{v2.packVersion}). Counts of 1 to 9 show as &lt;10 and are left out of the pooled totals, which then read &quot;at least&quot;.
+                {hiddenRows > 0 && ` ${hiddenRows} count${hiddenRows === 1 ? "" : "s"} nobody gave ${hiddenRows === 1 ? "is" : "are"} left out.`}
               </>
             }
           >
@@ -197,7 +199,7 @@ export function FeasibilityReportView({ r }: { r: PublicFeasibility }) {
               </div>
             </Section>
           )}
-          <Section title="The data partners">
+          <Section title={r.hospitals ? "Who ran the queries" : "The data partners"}>
             {anyFit && <FitLegend />}
             <div className="fzr-cards">
               {v2.partners.map((x, i) => (
@@ -210,7 +212,7 @@ export function FeasibilityReportView({ r }: { r: PublicFeasibility }) {
                   {x.status !== "received" && x.reason && <p>{x.reason}</p>}
                   {x.governance.length > 0 && (
                     <div className="fzr-steps">
-                      <p className="fzr-steps-label">Access steps, as the partner states them</p>
+                      <p className="fzr-steps-label">Approval steps, as stated to us</p>
                       <ul>
                         {x.governance.map((g, j) => (
                           <li key={j}>
@@ -226,7 +228,7 @@ export function FeasibilityReportView({ r }: { r: PublicFeasibility }) {
               ))}
             </div>
           </Section>
-          <Section title="What the partner counts cannot tell" className="fzr-limits">
+          <Section title={r.hospitals ? "What these counts cannot tell" : "What the partner counts cannot tell"} className="fzr-limits">
             <ul>
               {v2.limits.map((l, i) => (
                 <li key={i}>{l}</li>
@@ -336,7 +338,7 @@ export function FeasibilityReportView({ r }: { r: PublicFeasibility }) {
             <Institutions title="Institutions that hold or study real-world data on the condition" evidence="What the catalogues list" rows={holders} />
             {r.approach && (
               <p className="fzr-callout">
-                <strong>To approach:</strong> {r.approach}
+                <strong>{r.hospitals ? "Conditions and whom to start with:" : "To approach:"}</strong> {r.approach}
               </p>
             )}
           </Section>
@@ -397,6 +399,55 @@ export function FeasibilityReportView({ r }: { r: PublicFeasibility }) {
         </p>
       </Section>
     </div>
+  );
+}
+
+/** Everybody asked, with what they answered: their own estimates, as given. */
+function Asked({ h }: { h: HospitalPart }) {
+  const tiles: [string, string][] = [
+    [`${h.answered} of ${h.asked}`, "answered"],
+    [String(h.interested), "would take part"],
+    ...(h.eligible ? ([[h.eligible, `eligible patients a year, as ${h.eligibleFrom} ${h.eligibleFrom === 1 ? "hospital estimates" : "hospitals estimate"}`]] as [string, string][]) : []),
+  ];
+  const counted = h.rows.some((r) => r.counted);
+  return (
+    <Section title="What the hospitals answered" testId="fz-report-hospitals" intro="Everybody was asked the same. Numbers of eligible patients are each hospital's own estimate, not a count from its records; one patient can be known to two hospitals.">
+      <dl className="fzr-facts">
+        {tiles.map(([n, label]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd className="fzr-big">{n}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="table-scroll">
+        <table className="fzr-table">
+          <thead>
+            <tr>
+              <th scope="col">Asked</th>
+              <th scope="col">Experience</th>
+              <th scope="col">Would take part</th>
+              <th scope="col" className="fzr-num">Eligible a year (estimate)</th>
+              {counted && <th scope="col" className="fzr-num">Meeting every criterion (count)</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {h.rows.map((r, i) => (
+              <tr key={i}>
+                <th scope="row">
+                  {r.name}
+                  {r.place && <span className="fzr-sub">{r.place}</span>}
+                </th>
+                <td className="fzr-muted">{r.experience || "–"}</td>
+                <td>{r.status === "Answered" ? r.interest || "Not said" : <span className="fzr-muted">{r.status}{r.reason ? `: ${r.reason}` : ""}</span>}</td>
+                <td className="fzr-num">{r.eligible || <span className="fzr-muted">–</span>}</td>
+                {counted && <td className="fzr-num">{r.counted || <span className="fzr-muted">–</span>}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Section>
   );
 }
 

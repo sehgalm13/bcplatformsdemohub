@@ -4,11 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { logStudy } from "@/lib/feasibility";
-import { candidateFromInstitution, type PublicSnapshot } from "@/lib/feasibility-public-model";
+import type { PublicSnapshot } from "@/lib/feasibility-public-model";
 import { requirePresenter } from "@/lib/session";
 import { currentRun, rankingOf, rankWords, storeKept } from "@/lib/study-keep";
 import type { StudyRanking } from "@/lib/study-ranking-model";
-import { institutionKey, keepRecord } from "@/lib/study-search-model";
+import { institutionKey, keepRecord, keepSite } from "@/lib/study-search-model";
 
 /** The Ranking step of a study: whom to ask (hospitals of its ranking, data partners, others), and which data sources to keep. */
 
@@ -25,8 +25,8 @@ async function add(s: NonNullable<Awaited<ReturnType<typeof study>>>, pick: (r: 
   const rows = ranking ? pick(ranking) : [];
   if (!ranking || !rows.length) return 0;
   const keep = rows.map((h) => {
-    const data = candidateFromInstitution(h, ranking.sourceLines);
-    return { key: institutionKey(h.key), name: h.name, source: "Trial registries", country: h.country, data: { ...data, rank: rankWords(h, ranking) } };
+    const k = keepSite(h, ranking.sourceLines);
+    return { ...k, data: { ...k.data, rank: rankWords(h, ranking) } };
   });
   await storeKept(s.id, keep, by);
   const cands = await db.feasibilityCandidate.findMany({ where: { studyId: s.id, key: { in: keep.map((k) => k.key) } }, select: { id: true } });

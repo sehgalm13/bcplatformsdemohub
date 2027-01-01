@@ -8,7 +8,7 @@ import { saveCounts } from "../hospital-actions";
 
 /** What each group of counts is for, in plain words. */
 const GROUP_HELP: Record<string, string> = {
-  Attrition: "Patients left after each criterion, in the attrition order of the query pack. Each number should be the same as or smaller than the one before.",
+  Attrition: "Patients left after each criterion, in the order of the queries. Each number should be the same as or smaller than the one before.",
   Cohort: "Patients who meet every criterion: the final cohort.",
   Arms: "The final cohort split into the arms the study compares.",
   "Index year": "The final cohort by the calendar year of the index date.",

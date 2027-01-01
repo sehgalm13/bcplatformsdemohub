@@ -139,8 +139,6 @@ export function ModeTabs({ mode, about }: { mode?: Mode | null; about?: ReactNod
   );
 }
 
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
-const many = (v: string | string[] | undefined) => (Array.isArray(v) ? v : (v ?? "").split(",")).filter(Boolean);
 
 /** The views of a real-world data search: the same tabs as in "Studies and sites", in the same place. */
 function RwdTabs({ sp, cat }: { sp: Params; cat: Cat }) {
