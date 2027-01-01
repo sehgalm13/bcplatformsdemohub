@@ -7,7 +7,7 @@ import { customerNames, rankSites, WordIndex, type Closeness, type Ranked } from
 import { ctgovText, TEXT_FIELDS } from "./ranking-text";
 import { breather, readOnce, shared } from "./shared";
 import { allNames } from "./site-intel";
-import { ctgovParams, shownTitle, sortSites, studyLinks, type Site, type SiteQuery, type StudyLink } from "./site-intel-model";
+import { ctgovParams, sortSites, type Site, type SiteQuery } from "./site-intel-model";
 
 /**
  * The hospitals of a feasibility study's search in the order to ask them (`ranking-model.ts`): each study registered on
@@ -84,33 +84,3 @@ export async function rankHospitals(q: SiteQuery, sites: Site[], study: { questi
   // Always from the same order, so that hospitals sharing a rank stand alike on the page, in its card and in the file.
   return { by: rankSites(sortSites(sites, "studies"), close, customer, new Date().getUTCFullYear()), compared: studies, customer };
 }
-
-/** Why a hospital stands where it does, for the page, the card beside the map and the CSV. */
-export interface Why {
-  place: number;
-  /** How many others share the place: their studies are equally close. */
-  tied: number;
-  of: number;
-  /** How many of its studies were the customer's. */
-  own: number;
-  studies: { key: string; title: string; links: StudyLink[]; start: string; words: string[] | null; own: boolean }[];
-}
-export function whyOf(r: Ranking, s: Site): Why | null {
-  const x = r.by.get(s.key);
-  if (!x) return null;
-  return {
-    place: x.place,
-    tied: x.tied,
-    of: r.by.size,
-    own: x.own,
-    studies: x.reasons.flatMap((y) => {
-      const st = s.studies.find((z) => z.key === y.key);
-      return st ? [{ key: y.key, title: shownTitle(st), links: studyLinks(st), start: st.start, words: y.words ?? null, own: y.own }] : [];
-    }),
-  };
-}
-/** "alloantibodies, nipocalimab": the words of its closest study, or "" when none could be compared. */
-export const sharedWords = (w: Why): string => (w.studies.find((s) => s.words?.length)?.words ?? []).slice(0, 4).join(", ");
-/** Under the list as a file. */
-export const RANK_NOTE =
-  "Rank for this study: each study registered on ClinicalTrials.gov is compared with the protocol's criteria, treatments and outcomes by the words both use; a hospital's rank comes from the sum over its studies, less with every year since they started and twice for the customer's own. It shows relevant experience, not patient numbers or willingness to take part.";

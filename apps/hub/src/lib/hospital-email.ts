@@ -17,15 +17,19 @@ export interface HospitalEmailInput {
   hospital: string;
   condition: string;
   text: HospitalText;
+  /** The queries in the attached file: how many counts it asks for. */
+  counts?: number;
 }
 
-export function hospitalEmail({ hospital, condition, text: t }: HospitalEmailInput): QuestionsEmail {
+export function hospitalEmail({ hospital, condition, text: t, counts = 0 }: HospitalEmailInput): QuestionsEmail {
   const subject = `A planned study on ${condition}: a few questions to your hospital`;
   const n = t.questions.length;
   const opening = [
     `Dear colleagues${hospital ? ` at ${hospital}` : ""},`,
     `BC Platforms is checking whether a study on ${condition} is feasible and which hospitals could take part. Could you answer the ${n === 1 ? "question" : `${n} short questions`} below${t.due ? ` by ${day(t.due)}` : ""}? Estimates from experience are enough. Please do not send any details of patients.`,
     "You can reply to this email and write each answer under its question.",
+    ...(counts ? [`If you can search your hospital's records, please also fill in the attached Excel file: it lists ${counts === 1 ? "one count" : `${counts} counts`} with the exact criteria and codes. Counts only, never data of single patients, and <10 for any count from 1 to 9. If that takes longer, send the answers first.`] : []),
+    "We share your hospital's answers with the company that plans the study.",
   ];
   const closing = "Please treat this message as confidential. Thank you very much for your help.";
   const hint = (q: HospitalText["questions"][number]) => (KIND_HINT[q.answer] ? ` (${KIND_HINT[q.answer]})` : "");

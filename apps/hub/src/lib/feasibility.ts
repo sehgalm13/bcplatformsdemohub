@@ -3,8 +3,11 @@ import { loadFeasibilityGuidance, loadFeasibilityTerms, type FeasibilityTermsFil
 import type { GlossEntry } from "@/components/primary-use/Gloss";
 import { db } from "./db";
 import {
+  hasAnswered,
   nextStep,
   readyIssues,
+  studySteps,
+  type StudyProgress,
   asAskedOf,
   type StudyQuestion,
   type Issue,
@@ -17,6 +20,8 @@ import type { CheckedSuggestion, Guidance } from "./feasibility-guidance-model";
 import { codeOrigin, findQuote, foldWithMap, reflowPdfText, uncoveredSentences, type CheckedItem } from "./protocol-check";
 import type { GroupRun } from "./protocol-reading";
 import { layoutOf, pickedRanges } from "./protocol-layout";
+import { freezeItems, packMetrics, sameQueries } from "./feasibility-partner-model";
+import { approvedAsIs, type QuestionSet } from "./hospital-questions-model";
 import { asQuestionsSent, customerQuestions, questionsState } from "./feasibility-settle-model";
 
 /** Server side of the feasibility workflow: loading a study with what the pages need, and the audit log. */
@@ -131,8 +136,9 @@ export async function loadStudy(id: string) {
     include: {
       items: { orderBy: { order: "asc" } },
       questions: { orderBy: { order: "asc" } },
-      _count: { select: { runs: true, candidates: true, reports: true, packs: true } },
-      partners: { select: { status: true } },
+      _count: { select: { runs: true, candidates: true, reports: true } },
+      packs: { orderBy: { version: "desc" }, select: { version: true, items: true, metrics: true } },
+      hospitals: { select: { status: true } },
       reports: { select: { kind: true, version: true, id: true }, orderBy: { version: "desc" } },
       account: { select: { id: true, name: true, pages: { select: { feasibilityReportId: true } } } },
     },
@@ -164,26 +170,27 @@ export async function loadStudy(id: string) {
     questions,
   });
   const blockers = issues.filter((i) => i.level === "blocker" && !i.text.startsWith("Choose the study type") && !i.text.includes("from the protocol reading") && !i.text.startsWith("No criteria yet")).length;
-  const next: NextStep = nextStep({
+  const set = (s.hospitalQuestions ?? null) as unknown as QuestionSet | null;
+  const now = { items: freezeItems(items), metrics: packMetrics(items, s.studyTypes as StudyType[], t.biomarker_words) };
+  const pack = s.packs.find((p) => sameQueries(p, now))?.version ?? null;
+  const answered = s.hospitals.some(hasAnswered);
+  const progress: StudyProgress = {
     hasProtocol: !!s.protocolText.trim() || items.length > 0,
     studyTypes: s.studyTypes.length,
     pendingProposals: pending.length,
     items: items.length,
     blockers,
-    publicRuns: s._count.runs || (s.search ? 1 : 0),
-    candidates: s._count.candidates,
-    publicAssessed: !!s.publicAssessment,
-    reportsIssued: s._count.reports,
-    withPartners: s.withPartners,
-    partners: s.partners.map((p) => ({ status: p.status, countsComplete: p.status === "received" })),
-    packs: s._count.packs,
-    partnerAssessed: !!s.partnerAssessment,
-    partnerReportIssued: s.reports.some((r) => r.kind === "partners"),
+    hasSearch: !!s.search || s._count.runs > 0,
+    asked: s.hospitals,
+    text: !set ? "none" : approvedAsIs(set, pack) ? "approved" : "draft",
+    assessed: answered ? !!s.partnerAssessment : !!s.publicAssessment,
+    issued: s.reports.some((r) => !answered || r.kind === "partners"),
     customer: questionsState(customerQuestions(items, {}, () => "", questions), asQuestionsSent(s.questionsSent)),
     latestReport: s.reports[0] ? { version: s.reports[0].version, published: s.account.pages.some((p) => p.feasibilityReportId === s.reports[0].id) } : null,
-  });
+  };
+  const next: NextStep = nextStep(progress);
   const suggestions: Record<string, StoredSuggestion> = {};
   for (const i of s.items) if (i.suggestion) suggestions[i.id] = i.suggestion as unknown as StoredSuggestion;
-  return { study: s, items, questions, reading, pending, uncovered, issues, next, suggestions, layout };
+  return { study: s, items, questions, reading, pending, uncovered, issues, blockers, answered, next, steps: studySteps(s.id, progress), suggestions, layout };
 }
 export type LoadedStudy = NonNullable<Awaited<ReturnType<typeof loadStudy>>>;

@@ -205,7 +205,7 @@ const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64").replace(/.{
  * An unsent draft (.eml): Outlook opens it as a new message with the formatted body, ready for the
  * recipients and Send. Both versions are included (multipart/alternative).
  */
-export function emlDraft(email: LeaveBehindEmail, pictures: { cid: string; file: string; png: Uint8Array }[] = []): string {
+export function emlDraft(email: LeaveBehindEmail, pictures: { cid: string; file: string; png: Uint8Array }[] = [], files: { name: string; type: string; data: Uint8Array }[] = []): string {
   const boundary = "bc-leave-behind-alternative";
   const related = "bc-leave-behind-related";
   // With pictures: the HTML part and they travel together (multipart/related), each as an inline
@@ -231,10 +231,8 @@ export function emlDraft(email: LeaveBehindEmail, pictures: { cid: string; file:
         `--${related}--`,
       ]
     : ["Content-Type: text/html; charset=utf-8", "Content-Transfer-Encoding: base64", "", b64(email.html)];
-  return [
-    `Subject: =?UTF-8?B?${Buffer.from(email.subject, "utf8").toString("base64")}?=`,
-    "X-Unsent: 1",
-    "MIME-Version: 1.0",
+  const mixed = "bc-leave-behind-mixed";
+  const body = [
     `Content-Type: multipart/alternative; boundary="${boundary}"`,
     "",
     `--${boundary}`,
@@ -245,6 +243,17 @@ export function emlDraft(email: LeaveBehindEmail, pictures: { cid: string; file:
     `--${boundary}`,
     ...htmlPart,
     `--${boundary}--`,
-    "",
-  ].join("\r\n");
+  ];
+  // With files attached, the message and they stand side by side.
+  const whole = files.length
+    ? [
+        `Content-Type: multipart/mixed; boundary="${mixed}"`,
+        "",
+        `--${mixed}`,
+        ...body,
+        ...files.flatMap((f) => [`--${mixed}`, `Content-Type: ${f.type}; name="${f.name}"`, "Content-Transfer-Encoding: base64", `Content-Disposition: attachment; filename="${f.name}"`, "", Buffer.from(f.data).toString("base64").replace(/.{76}/g, "$&\r\n")]),
+        `--${mixed}--`,
+      ]
+    : body;
+  return [`Subject: =?UTF-8?B?${Buffer.from(email.subject, "utf8").toString("base64")}?=`, "X-Unsent: 1", "MIME-Version: 1.0", ...whole, ""].join("\r\n");
 }
