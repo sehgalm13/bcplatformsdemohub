@@ -3,7 +3,7 @@ import { barsOf, dashFor, mentions, NOTHING, onPartnerList, placesOf, ranking, t
 import { forIt } from "./disease-overview-model";
 import { escapeHtml as esc, longDate, LOGO_CID } from "./leave-behind-email";
 import { STATUS_WORDS, type NeedStatus } from "./project-background-model";
-import { cellText, nf, PARTNER_COLUMN, shownCell, type Cell, type Pair, type SearchSnapshot, type SnapTable } from "./saved-search-model";
+import { nothingSaid, cellText, nf, PARTNER_COLUMN, shownCell, type Cell, type Pair, type SearchSnapshot, type SnapTable } from "./saved-search-model";
 import type { SearchEmailInput } from "./saved-search-email";
 import { practiceNames, pipelineNames } from "./treatments-model";
 
@@ -365,7 +365,7 @@ export function emailHtml(i: SearchEmailInput, l: Level, w: EmailWords): string 
     : "";
 
   const beside = (x: SearchSnapshot) =>
-    `<tr><td style="padding:14px 4px 12px;">${h(2, esc(`Also searched: ${x.where}`), "0 0 2px")}${p(esc(`For the same disease and countries, on ${longDate(x.at.slice(0, 10))}.`), SMALL, "0")}</td></tr>${card(figures(x.figures, false))}${
+    `<tr><td style="padding:14px 4px 12px;">${h(2, esc(x.where), "0")}${x.gaps.length ? p(`<b>Numbers may be too low:</b> ${esc(x.gaps.join(" "))}`, f(12, C.roadmap), "4px 0 0") : ""}</td></tr>${x.figures.length || !x.tables.length ? card(x.figures.length ? figures(x.figures, false) : p(esc(nothingSaid(x)), f(14), "0")) : ""}${
       l.beside && x.tables.length
         ? card(`${x.tables.map((t, k) => `${h(3, esc(t.title), k ? "22px 0 0" : "0")}${p(esc(`${shown(t, l.beside)}.`), SMALL, "0 0 2px")}${table(t, l.beside, dashFor(t))}`).join("")}${p(a(live, "See these lists in the live version"), f(13, C.brand, 700), "14px 0 0")}`)
         : ""

@@ -4,7 +4,7 @@ import { SiShell } from "../../SiShell";
 import { AutoRefresh } from "@/components/feasibility/AutoRefresh";
 import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
 import { SavedSearchView } from "@/components/sites/SavedSearchView";
-import { ForgetChange, RunAgain } from "@/components/sites/SaveSearch";
+import { RunAgain } from "@/components/sites/SaveSearch";
 import { PlanStudy } from "@/components/sites/PlanStudy";
 import { ShareSearch } from "@/components/sites/ShareSearch";
 import { db } from "@/lib/db";
@@ -106,7 +106,6 @@ export default async function SavedSearchPage({ params, searchParams }: { params
 
   return (
     <SiShell mode="saved">
-      <ForgetChange />
       {running && <AutoRefresh seconds={4} />}
       <SavedSearchView
         crumb={<Link href="/sites/saved">Saved searches</Link>}

@@ -5,14 +5,16 @@ import { memberLabel, type ErnBadgeInfo } from "@/lib/ern-model";
  * "ERN member: EURACAN, PaedCAN (full member); coordinates EURACAN" on a row whose ROR organisation is a member hospital of a
  * European Reference Network. Links to the hospital in the ERN tab. Memberships of one type are grouped.
  */
-export function ErnBadge({ info, compact }: { info?: ErnBadgeInfo; compact?: boolean }) {
+/** `of`: the address of the search the row belongs to, so that the hospital opens within it. */
+export function ErnBadge({ info, compact, of }: { info?: ErnBadgeInfo; compact?: boolean; of: string }) {
   if (!info?.members.length) return null;
   const byType = new Map<string, string[]>();
   for (const m of info.members) byType.set(m.type, [...(byType.get(m.type) ?? []), m.network]);
   const parts = [...byType.entries()].map(([t, nets]) => `${nets.slice(0, 4).join(", ")}${nets.length > 4 ? ` and ${nets.length - 4} more` : ""} (${memberLabel(t).toLowerCase()})`);
   const coord = info.members.filter((m) => m.coordinator).map((m) => m.network);
   if (coord.length) parts.push(`coordinates ${coord.join(", ")}`);
-  const query = `mode=rwd&cat=ern&hospital=${encodeURIComponent(info.hospitalId)}`;
+  const scope = new URLSearchParams([...new URLSearchParams(of)].filter(([k]) => k === "condition" || k === "countries"));
+  const query = `mode=rwd&cat=ern&${scope}&whole=countries&hospital=${encodeURIComponent(info.hospitalId)}`;
   if (compact) {
     const nets = info.members.map((m) => m.network);
     const full = `ERN member: ${parts.join("; ")}`;

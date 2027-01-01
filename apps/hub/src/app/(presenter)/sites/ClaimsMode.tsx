@@ -1,4 +1,4 @@
-import { CountryMenu } from "@/components/sites/CountryMenu";
+import { listed } from "@/lib/search-steps";
 import { InfoTip } from "@/components/sites/Info";
 import { SourceNote } from "@/components/sites/SourceNote";
 import { claimsSourceLines, searchClaims } from "@/lib/claims";
@@ -44,7 +44,7 @@ export async function ClaimsMode({ sp }: { sp: Params }) {
   let q: ClaimsQuery = { countries: [], src: "all" };
   let error: string | null = null;
   try {
-    q = parseClaimsQuery(sp);
+    q = parseClaimsQuery(listed(sp));
   } catch (e) {
     if (e instanceof ClaimsQueryError) error = e.message;
     else throw e;
@@ -52,7 +52,6 @@ export async function ClaimsMode({ sp }: { sp: Params }) {
   const f = await searchClaims(q);
   const chosen = new Set(q.countries);
   // Every value the copy holds (and any chosen one it does not), ticked when searched.
-  const countryChoices = choicesWith(f.countries, chosen);
   const condition = typeof sp.condition === "string" ? sp.condition.trim() : "";
 
   return (
@@ -61,7 +60,7 @@ export async function ClaimsMode({ sp }: { sp: Params }) {
         <form className="si-form" method="get" action="/sites" data-testid="claims-form">
           <input type="hidden" name="mode" value="rwd" />
           <input type="hidden" name="cat" value="claims" />
-          <Carried sp={sp} own={["countries"]} />
+          <Carried sp={sp} />
           <div className="si-row sx-menus">
             <label>
               From
@@ -71,7 +70,6 @@ export async function ClaimsMode({ sp }: { sp: Params }) {
                 <option value="ema">The EMA catalogue only</option>
               </select>
             </label>
-          <CountryMenu testid="claims-countries" chosen={chosen} choices={countryChoices} />
           </div>
           <div className="si-actions">
             <SubmitButton label="Show databases" />

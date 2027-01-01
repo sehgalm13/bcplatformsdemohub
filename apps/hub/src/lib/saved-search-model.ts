@@ -42,10 +42,16 @@ export interface SearchSnapshot {
   /** How to read the results. */
   notes: string[];
   sources: string[];
-  /** The other kind of search, run beside this one for the project background, and what could not be run. */
+  /** What the other pages of the search found, and what could not be read (until January 2027: the other kind of search, run beside it for the project background). */
   beside?: { snapshots: SearchSnapshot[]; not: string[] };
 }
 export const ROWS_KEPT = 600;
+/** Rows kept of each list of the pages after the first: enough for their dashboards. */
+const ROWS_BESIDE = 300;
+export const shortened = (s: SearchSnapshot, n = ROWS_BESIDE): SearchSnapshot => ({
+  ...s,
+  tables: s.tables.map((t) => ({ ...t, rows: t.rows.slice(0, n), ...(t.geo ? { geo: t.geo.slice(0, n) } : {}), ...(t.linked ? { linked: t.linked.map((l) => ({ ...l, rows: l.rows.slice(0, n).map((x) => x.filter((i) => i < n)) })) } : {}) })),
+});
 export const cellText = (c: string | number | Cell): string => (typeof c === "object" ? c.t : String(c));
 /**
  * What a table cell shows of what was kept (the user's review, 29 December 2026): a partner is a tick, not its name again, and an
@@ -80,7 +86,7 @@ export const paramsOf = (query: string): Params => {
 };
 
 /** What only decides how a page is shown, never what a search finds. */
-const PAGE_ONLY = ["study", "refresh", "map", "page", "ptype", "shortlistError", "saved", "org", "which", "site", "person", "who", "ecountry", "eror", "esort", "_rsc"];
+const PAGE_ONLY = ["study", "edit", "again", "for", "refresh", "map", "page", "ptype", "shortlistError", "saved", "org", "which", "site", "person", "who", "ecountry", "eror", "esort", "_rsc"];
 /** The address of a search without what only concerns the page. `view=studies` names a source in the real-world data mode and only a view elsewhere. */
 export function cleanQuery(search: string): string {
   const p = new URLSearchParams(search.replace(/^\?/, ""));
@@ -96,7 +102,7 @@ export function cleanQuery(search: string): string {
 // ---------- the settings, in words ----------
 
 export const SOURCE_NAMES: Record<string, string> = {
-  all: "All real-world data sources",
+  all: "Real-world data sources",
   ema: "HMA-EMA catalogue: data sources",
   emaStudies: "HMA-EMA catalogue: studies",
   hdruk: "HDR UK Innovation Gateway",
@@ -451,3 +457,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Whole days since, by the calendar (UTC). */
 export const daysSince = (at: Date, now = new Date()): number => Math.max(0, Math.floor(now.getTime() / DAY_MS) - Math.floor(at.getTime() / DAY_MS));
 export const agoWords = (days: number): string => (days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`);
+
+/** What is said where a page found nothing. */
+export const nothingSaid = (s: Pick<SearchSnapshot, "where">) =>
+  s.where === "Disease epidemiology" ? "No official statistic of how common this disease is was found for these countries." : "Nothing was found on this page for this disease and these countries.";

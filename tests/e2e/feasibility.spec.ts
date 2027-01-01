@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { makeXlsx } from "../../apps/hub/test/xlsx-write";
 import { readXlsx } from "../../apps/hub/src/lib/xlsx-lite";
-import { adminUpload, signIn } from "./helpers";
+import { adminUpload, openResults, signIn } from "./helpers";
 
 // The fictional protocol and the canned AI reading (PROTOCOL_AI_FIXTURE): no request leaves the server.
 const FX = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures/protocol-ai.json"), "utf8")) as { protocol: string };
@@ -17,8 +17,8 @@ async function newStudy(page: Page, title: string, customer = "E2E Fictional Pha
     if (await page.getByTestId("ss-none").count()) savedSearch = "";
   }
   if (!savedSearch) {
-    await page.goto("/sites?condition=lung+cancer&countries=Finland&countries=France&countries=Germany");
-    await page.getByTestId("ss-save").click();
+    await openResults(page, "/sites?condition=lung+cancer&countries=Finland&countries=France&countries=Germany");
+    await page.getByTestId("ss-save").first().click();
     await page.getByTestId("ss-customer").fill("E2E Fictional Pharma");
     await page.getByTestId("ss-submit").click();
     await page.waitForURL(/\/sites\/saved\/[a-z0-9]+/);
@@ -1192,11 +1192,11 @@ test.describe("feasibility workflow", () => {
     const menu = page.getByRole("navigation", { name: "Main" });
     await expect(menu.getByRole("link", { name: "Feasibility" })).toHaveCount(0);
     await menu.getByRole("link", { name: "Site Intelligence" }).click();
-    await expect(page.getByTestId("si-saved").getByRole("link")).toHaveText(["Saved searches", "Feasibility studies", "Shortlists"]);
-    await page.getByTestId("si-saved").getByRole("link", { name: "Feasibility studies" }).click();
+    await expect(page.getByTestId("si-modes").getByRole("link")).toHaveText(["Search", "Saved searches", "Feasibility studies", "Shortlists"]);
+    await page.getByTestId("si-modes").getByRole("link", { name: "Feasibility studies" }).click();
     await expect(page).toHaveURL(/\/feasibility$/);
     await expect(page.getByTestId("fz-studies")).toBeVisible();
-    await expect(page.getByTestId("si-saved").locator("[aria-current=page]")).toHaveText("Feasibility studies");
+    await expect(page.getByTestId("si-modes").locator("[aria-current=page]")).toHaveText("Feasibility studies");
     await expect(menu.locator("[aria-current=page]")).toHaveText("Site Intelligence");
     // A study and its search belong there too; its way back leads to the list.
     await page.getByTestId("fz-sample-strip").click();

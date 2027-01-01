@@ -1,3 +1,4 @@
+import { listed } from "@/lib/search-steps";
 import { siteHref } from "@/lib/site-href";
 import { InfoTip } from "@/components/sites/Info";
 import { TickMenu } from "@/components/sites/TickMenu";
@@ -45,11 +46,11 @@ type Fetch = Awaited<ReturnType<typeof searchHri>>;
  * Netherlands: one row per dataset and its data holder (an organisation; people named as publishers are
  * never shown). The condition is also searched with the Dutch spellings shown on the page.
  */
-export async function HriMode({ sp, conditions }: { sp: Params; conditions: string[] }) {
+export async function HriMode({ sp }: { sp: Params }) {
   let q: HriQuery | null = null;
   let error: string | null = null;
   try {
-    q = parseHriQuery(sp);
+    q = parseHriQuery(listed(sp));
   } catch (e) {
     if (e instanceof HriQueryError) error = e.message;
     else throw e;
@@ -67,18 +68,9 @@ export async function HriMode({ sp, conditions }: { sp: Params; conditions: stri
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="hri" />
         <input type="hidden" name="go" value="1" />
-        <Carried sp={sp} own={["go", "condition"]} />
+        <Carried sp={sp} own={["go"]} />
         {q?.holder && <input type="hidden" name="holder" value={q.holder} />}
         <div className="si-row">
-          <label>
-            Condition <span className="muted small">(optional; also searched in Dutch)</span>
-            <input name="condition" maxLength={120} defaultValue={q?.condition ?? ""} list="hri-conditions" placeholder="e.g. lung cancer" />
-            <datalist id="hri-conditions">
-              {conditions.map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
-          </label>
           <label>
             <span>
               Description-only matches <InfoTip title="Description-only matches" text="Datasets that mention the condition only in their description, not in their title or keywords." />
@@ -107,19 +99,14 @@ export async function HriMode({ sp, conditions }: { sp: Params; conditions: stri
         </div>
         <div className="si-actions">
           <SubmitButton label="Find datasets" hint={"The first search of a source can take a few seconds."} />
-{!searched && (
-<Info title="How to use it" testid="si-howto">
+<Info title="About this source" testid="si-howto">
 <p>Searches the hub&apos;s copy of the Health-RI national health data catalogue.</p>
-{f.readAt && <DataNote f={f} bare />}
           <ol>
-            <li>Enter the condition in English (or leave it empty). Common conditions are also searched with their Dutch spellings, which the results list.</li>
+            <li>Common conditions are also searched with their Dutch spellings, which the results list.</li>
             <li>Datasets that name the condition in their title or keywords come first; those that mention it only in their description follow.</li>
             <li>Open a dataset in the Health-RI catalogue for its description, access conditions and how to request it.</li>
           </ol>
-<h3>Read before using the list</h3>
-<HriLimits />
 </Info>
-)}
         </div>
       </form>
       </SearchBox>
@@ -187,7 +174,7 @@ function HriResults({ q, sp, f, ehden, ern }: { q: HriQuery; sp: Params; f: Fetc
         </div>
         {q.holder && (
           <p className="small" data-testid="hri-holder-note">
-            Showing one data holder&apos;s datasets. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined })}`)}>All data holders</Link>
+            Showing one data holder&apos;s datasets. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined, whole: undefined })}`)}>All data holders</Link>
           </p>
         )}
         <dl className="si-kpis">
@@ -271,7 +258,7 @@ function Row({ r, sp, ehden, ern }: { r: HriRow; sp: Params; ehden?: string[]; e
             holder && ["Data holder", holder],
             r.holderRor && r.holder && ["ROR", <RorLink key="ror" ror={r.holderRor} />, "hri-ror"],
             ehden?.length && ["EHDEN", <EhdenBadge key="e" names={ehden} />],
-            ern?.members.length && ["ERN", <ErnBadge key="n" info={ern} />],
+            ern?.members.length && ["ERN", <ErnBadge key="n" info={ern} of={withParams(sp, {})} />],
             r.modified && ["Last updated", r.modified.slice(0, 7)],
           ]}
         />
@@ -286,7 +273,7 @@ function Row({ r, sp, ehden, ern }: { r: HriRow; sp: Params; ehden?: string[]; e
       </td>
       <td>
         {holder && r.holderId && !sp.holder ? (
-          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "hri", go: "1", condition: sp.condition, holder: r.holderId }, {})}`)} title="All datasets of this holder">
+          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "hri", go: "1", condition: sp.condition, countries: sp.countries, whole: "countries", holder: r.holderId }, {})}`)} title="All datasets of this holder">
             {holder}
           </Link>
         ) : holder ? (

@@ -1,4 +1,3 @@
-import { CountryMenu } from "@/components/sites/CountryMenu";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { InfoTip } from "@/components/sites/Info";
 import { SourceNote } from "@/components/sites/SourceNote";
@@ -39,31 +38,10 @@ export async function StudiesMode({ sp }: { sp: Params }) {
   const p = q ? await runStudiesSearch(q) : null;
   const typed = q?.condition ?? (typeof sp.condition === "string" ? sp.condition : "");
   const chosen = new Set(q ? (q.countries.length === ALL_COUNTRIES.length ? [] : q.countries) : Array.isArray(sp.countries) ? sp.countries : sp.countries ? [sp.countries] : ["Germany"]);
-  const file = epiFile();
-  const suggestions = [...new Set([...file.title_names.map((g) => g[0]), ...file.conditions.map((c) => c.name)])].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
 
   return (
     <>
-      <SearchBox open={!q || !!error} summary={searchSummary(typed, q && q.countries.length < ALL_COUNTRIES.length ? q.countries : [], [])}>
-        <form className="si-form" method="get" action="/sites" data-testid="pm-form" key={withParams(sp, {})}>
-          <input type="hidden" name="mode" value="studies" />
-          <div className="si-row sx-menus">
-            <label>
-              Condition <InfoTip text="Any condition: PubMed is searched for it in study titles, over the last ten years. Common conditions are also searched by their other names (e.g. NSCLC). An ORPHAcode (e.g. ORPHA:586) is searched by Orphanet's name for the disease." />
-              <input name="condition" required minLength={2} maxLength={120} defaultValue={typed} list="pm-conditions" placeholder="e.g. lung cancer, NSCLC, asthma" data-testid="pm-condition" />
-              <datalist id="pm-conditions">
-                {suggestions.map((c) => (
-                  <option key={c} value={c} />
-                ))}
-              </datalist>
-            </label>
-          <CountryMenu testid="pm-countries" legend={<>Countries <InfoTip title="Countries" text="Studies of Europe or worldwide are included." /></>} chosen={chosen} />
-          </div>
-          <div className="si-actions">
-            <SubmitButton label="Find studies" hint="Searching PubMed and reading the studies; a first search takes about 10 seconds." />
-          </div>
-        </form>
-      </SearchBox>
+      <SearchBox open={false} summary={searchSummary(typed, q && q.countries.length < ALL_COUNTRIES.length ? q.countries : [], [])} />
 
       {error && (
         <p className="card issue-error" role="alert" data-testid="si-error">

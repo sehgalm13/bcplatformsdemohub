@@ -1,12 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { runAgain, saveSearch, type SaveState } from "@/app/(presenter)/sites/saved/actions";
 
-/** The saved search being run again, remembered in this tab from "Change the settings" until what comes of it is saved. */
-const KEY = "bc-saved-search";
 export interface Again {
   id: string;
   title: string;
@@ -16,29 +14,20 @@ export interface Again {
   /** The feasibility study that then rests on the new search. */
   study?: { id: string; title: string };
 }
-const read = (): Again | null => {
-  try {
-    return JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Again | null;
-  } catch {
-    return null;
-  }
-};
 
-/** Opens a saved search as a live one, with its settings, to be changed and run again. */
-export function ChangeSearch({ from, query, className = "secondary", testid = "ss-change", children }: { from: Again; query: string; className?: string; testid?: string; children: ReactNode }) {
-  const router = useRouter();
+/**
+ * Opens a saved search as a live one, to go through its pages again: with its form first (`edit`), to change the settings, or
+ * searching at once with those of the address. The search then knows which one it runs again.
+ */
+export function ChangeSearch({ from, query, edit = true, className = "secondary", testid = "ss-change", children }: { from: Again; query: string; edit?: boolean; className?: string; testid?: string; children: ReactNode }) {
+  const p = new URLSearchParams(query);
+  p.set("again", from.id);
+  if (from.study) p.set("for", from.study.id);
+  if (edit) p.set("edit", "1");
   return (
-    <button
-      type="button"
-      className={className}
-      data-testid={testid}
-      onClick={() => {
-        sessionStorage.setItem(KEY, JSON.stringify(from));
-        router.push(`/sites?${query}`);
-      }}
-    >
+    <Link href={`/sites?${p}`} prefetch={false} className={className} data-testid={testid}>
       {children}
-    </button>
+    </Link>
   );
 }
 
@@ -86,27 +75,18 @@ export function RunAgain({ from, query, version, label = "Run again", className 
     </>
   );
 }
-/** A saved search's own page is open: nothing is being changed any more. */
-export function ForgetChange() {
-  useEffect(() => sessionStorage.removeItem(KEY), []);
-  return null;
-}
-
 /**
- * "Save search" beside the search on every results page: the customer's name and comments, then the search is saved as it is in
- * the address, its results are kept and Claude writes the summary. When a saved search was opened to be changed, the new one
- * becomes its child (or a search of its own, if asked).
+ * "Save search" on the Results page: the customer's name and comments, then every page is saved as it was searched, and Claude
+ * writes the project background. One that runs a saved search again becomes its child (or a search of its own, if asked).
  */
-export function SaveSearch() {
+export function SaveSearch({ run, again: into }: { run: string; again: Again | null }) {
   const box = useRef<HTMLDialogElement>(null);
   const [made, setMade] = useState(false);
-  const [into, setInto] = useState<Again | null>(null);
   const [asNew, setAsNew] = useState(false);
   // Kept by the page, not the form: an answer that was refused would empty them.
   const [customer, setCustomer] = useState("");
   const [comment, setComment] = useState("");
   const [state, action, pending] = useActionState<SaveState, FormData>(saveSearch, {});
-  useEffect(() => setInto(read()), []);
   useEffect(() => {
     if (made) box.current?.showModal();
   }, [made]);
@@ -115,23 +95,16 @@ export function SaveSearch() {
     <>
       <button
         type="button"
-        className="linklike ss-save no-print"
+        className="ss-save no-print"
         aria-haspopup="dialog"
         data-testid="ss-save"
-        onClick={(e) => {
-          // It stands in the search's own line, whose click opens the form.
-          e.preventDefault();
-          e.stopPropagation();
-          setInto(read());
-          if (box.current) box.current.showModal();
-          else setMade(true);
-        }}
+        onClick={() => (box.current ? box.current.showModal() : setMade(true))}
       >
         Save search
       </button>
       {made &&
         createPortal(
-          <dialog ref={box} className="si-dialog ss-dialog" aria-labelledby="ss-save-h" data-testid="ss-save-box" onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget && !pending) e.currentTarget.close(); }}>
+          <dialog ref={box} className="si-dialog ss-dialog" aria-labelledby="ss-save-h" data-testid="ss-save-box" onClick={(e) => e.target === e.currentTarget && !pending && e.currentTarget.close()}>
             <div className="si-dialog-head">
               <strong id="ss-save-h" role="heading" aria-level={2}>
                 Save this search
@@ -142,15 +115,12 @@ export function SaveSearch() {
             </div>
             <form
               className="si-dialog-body ss-form"
-              action={(f) => {
-                f.set("query", window.location.search);
-                action(f);
-              }}
+              action={action}
             >
+              <input type="hidden" name="run" value={run} />
+              {asNew && <input type="hidden" name="alone" value="1" />}
               {next ? (
                 <>
-                  <input type="hidden" name="parentId" value={next.id} />
-                  {next.study && <input type="hidden" name="study" value={next.study.id} />}
                   <p>
                     A new search for <strong>{next.customer}</strong>, linked to <strong>{next.title}</strong> of {next.on}, which stays as it is. Its comments come along.
                     {next.study && (

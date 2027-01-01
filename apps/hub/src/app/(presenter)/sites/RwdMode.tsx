@@ -1,6 +1,6 @@
+import { listed } from "@/lib/search-steps";
 import { siteHref } from "@/lib/site-href";
 import { InfoTip } from "@/components/sites/Info";
-import { CountryMenu } from "@/components/sites/CountryMenu";
 import { TickMenu } from "@/components/sites/TickMenu";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
@@ -54,12 +54,12 @@ function withParams(base: Params, change: Params): string {
  * is a data source (a database, registry or biobank and its data holder), not an institution's studies.
  */
 
-export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditions: string[]; isAdmin: boolean }) {
+export async function RwdMode({ sp, isAdmin }: { sp: Params; isAdmin: boolean }) {
   usingCopies();
   if (sp.cat === "all")
     return (
       <>
-        <OverviewMode sp={sp} conditions={conditions} />
+        <OverviewMode sp={sp} />
       </>
     );
   if (sp.cat === "claims")
@@ -71,7 +71,7 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
   if (sp.cat === "hri")
     return (
       <>
-        <HriMode sp={sp} conditions={conditions} />
+        <HriMode sp={sp} />
       </>
     );
   if (sp.cat === "ern")
@@ -83,19 +83,19 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
   if (sp.cat === "erdri")
     return (
       <>
-        <ErdriMode sp={sp} conditions={conditions} />
+        <ErdriMode sp={sp} />
       </>
     );
   if (sp.cat === "bbmri")
     return (
       <>
-        <BbmriMode sp={sp} conditions={conditions} />
+        <BbmriMode sp={sp} />
       </>
     );
   if (sp.cat === "hdhfr")
     return (
       <>
-        <HdhMode sp={sp} conditions={conditions} />
+        <HdhMode sp={sp} />
       </>
     );
   if (sp.cat === "ehden")
@@ -107,26 +107,25 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
   if (sp.cat === "hdruk")
     return (
       <>
-        <HdrukMode sp={sp} conditions={conditions} />
+        <HdrukMode sp={sp} />
       </>
     );
   if (sp.view === "studies")
     return (
       <>
-        <EmaStudiesMode sp={sp} conditions={conditions} />
+        <EmaStudiesMode sp={sp} />
       </>
     );
   let q: RwdQuery | null = null;
   let error: string | null = null;
   try {
-    q = parseRwdQuery(sp);
+    q = parseRwdQuery(listed(sp));
   } catch (e) {
     if (e instanceof RwdQueryError) error = e.message;
     else throw e;
   }
   const searched = !!q && sp.go === "1";
   const f = await trackedTab(sp, searched, SOURCE, allNamesOf(q?.condition ?? ""), () => searchRwd(q ?? parseRwdQuery({})));
-  const chosen = new Set(q?.countries ?? []);
   const types = new Set(q?.types ?? []);
   // Every value the copy holds (and any chosen one it does not), ticked when searched.
   const typeChoices = choicesWith(f.types.map((t) => ({ v: t.type, n: t.n })), types);
@@ -137,19 +136,10 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
       <form className="si-form" method="get" action="/sites" data-testid="rwd-form" data-follow="" data-steps={stepsAhead(tabSteps(SOURCE))}>
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="go" value="1" />
-        <Carried sp={sp} own={["go", "condition", "countries"]} />
+        <Carried sp={sp} own={["go"]} />
         {q?.holder && <input type="hidden" name="holder" value={q.holder} />}
         {q?.source && <input type="hidden" name="source" value={q.source} />}
         <div className="si-row">
-          <label>
-            Condition <span className="muted small">(optional)</span>
-            <input name="condition" maxLength={120} defaultValue={q?.condition ?? ""} list="rwd-conditions" placeholder="e.g. lung cancer" />
-            <datalist id="rwd-conditions">
-              {conditions.map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
-          </label>
           <label>
             <span>
               Without a disease focus <InfoTip title="Sources without a disease focus" text="Electronic health records, claims and primary care databases: they may hold any condition, which is not checked here." />
@@ -173,7 +163,6 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
           </label>
         </div>
         <div className="si-row sx-menus">
-          <CountryMenu testid="rwd-countries" legend="Countries covered" chosen={chosen} />
           <TickMenu testid="rwd-types" legend="Data source type" need="data source type" noun="types" ticked={tickedOf(types, typeChoices.map((t) => t.v))} total={typeChoices.length}>
 <div className="chips">
             {typeChoices.map((t) => (
@@ -202,19 +191,13 @@ export async function RwdMode({ sp, conditions, isAdmin }: { sp: Params; conditi
           </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find data sources" hint={"The first search of a source can take a few seconds."} />
-{!searched && (
-<Info title="How to use it" testid="si-howto">
+<Info title="About this source" testid="si-howto">
 <p>Searches the last uploaded export of the HMA-EMA catalogue.</p>
-{f.importedAt && <DataNote f={f} bare isAdmin={isAdmin} />}
           <ol>
-            <li>Enter the condition (or leave it empty) and tick the countries the data should cover.</li>
             <li>Narrow by data model (OMOP), data captured, source type or population size.</li>
             <li>Open a source in the EMA catalogue for its full description, access conditions and contacts.</li>
           </ol>
-<h3>Read before using the list</h3>
-<RwdLimits />
 </Info>
-)}
         </div>
       </form>
       </SearchBox>
@@ -277,12 +260,12 @@ function RwdResults({ q, sp, f, ehden, usage }: { q: RwdQuery; sp: Params; f: Aw
         </div>
         {q.source && (
           <p className="small" data-testid="rwd-source-note">
-            Showing one data source. <Link href={siteHref(`/sites?${withParams({ mode: "rwd", go: "1" }, {})}`)}>All data sources</Link>
+            Showing one data source. <Link href={siteHref(`/sites?${withParams({ mode: "rwd", go: "1", condition: sp.condition, countries: sp.countries }, {})}`)}>All data sources</Link>
           </p>
         )}
         {q.holder && (
           <p className="small" data-testid="rwd-holder-note">
-            Showing one data holder&apos;s sources. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined })}`)}>All data holders</Link>
+            Showing one data holder&apos;s sources. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined, whole: undefined })}`)}>All data holders</Link>
           </p>
         )}
         <dl className="si-kpis">
@@ -335,7 +318,7 @@ function RwdResults({ q, sp, f, ehden, usage }: { q: RwdQuery; sp: Params; f: Aw
               </thead>
               <tbody>
                 {f.rows.slice(0, SHOWN).map((r) => (
-                  <Row key={r.id} r={r} ehden={r.holderRor ? ehden.get(r.holderRor.id) : undefined} studies={usage.get(nameKey(r.name))} condition={q.condition} />
+                  <Row key={r.id} r={r} ehden={r.holderRor ? ehden.get(r.holderRor.id) : undefined} studies={usage.get(nameKey(r.name))} sp={sp} />
                 ))}
               </tbody>
             </table>
@@ -349,7 +332,7 @@ function RwdResults({ q, sp, f, ehden, usage }: { q: RwdQuery; sp: Params; f: Aw
 
 const yn = (v: boolean | null) => (v === null ? "not given" : v ? "yes" : "no");
 
-function Row({ r, ehden, studies, condition }: { r: RwdRow; ehden?: string[]; studies?: number; condition: string }) {
+function Row({ r, ehden, studies, sp }: { r: RwdRow; ehden?: string[]; studies?: number; sp: Params }) {
   return (
     <tr data-testid="rwd-row">
       <td>
@@ -370,7 +353,7 @@ function Row({ r, ehden, studies, condition }: { r: RwdRow; ehden?: string[]; st
             r.firstCollection && ["Data since", r.firstCollection.slice(0, 4)],
             studies && [
               "Used in",
-              <Link key="s" href={siteHref(`/sites?${withParams({ mode: "rwd", view: "studies", go: "1", condition, ds: nameKey(r.name) }, {})}`)}>
+              <Link key="s" href={siteHref(`/sites?${withParams({ mode: "rwd", view: "studies", go: "1", condition: sp.condition, countries: sp.countries, whole: sp.whole ?? "countries", ds: nameKey(r.name) }, {})}`)}>
                 {studies} {studies === 1 ? "study" : "studies"} in the catalogue
               </Link>,
               "rwd-study-use",

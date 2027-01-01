@@ -1,5 +1,5 @@
+import { listed } from "@/lib/search-steps";
 import { siteHref } from "@/lib/site-href";
-import { CountryMenu } from "@/components/sites/CountryMenu";
 import { TickMenu } from "@/components/sites/TickMenu";
 import Link from "next/link";
 import { InfoTip } from "@/components/sites/Info";
@@ -33,16 +33,14 @@ export async function ErnMode({ sp }: { sp: Params }) {
   let q: ErnQuery = { text: "", countries: [], networks: [], fullOnly: false, hospital: "" };
   let error: string | null = null;
   try {
-    q = parseErnQuery(sp);
+    q = parseErnQuery(listed(sp));
   } catch (e) {
     if (e instanceof ErnQueryError) error = e.message;
     else throw e;
   }
   const f = await searchErn(q);
-  const chosen = new Set(q.countries);
   const nets = new Set(q.networks);
   // Every value the copy holds (and any chosen one it does not), ticked when searched.
-  const countryChoices = choicesWith(f.countries, chosen);
   const area = new Map(f.networks.map((n) => [n.code, n.area]));
   const memberships = f.rows.reduce((s, r) => s + r.shown.length, 0);
   const one = q.hospital ? f.rows[0] : undefined;
@@ -53,13 +51,12 @@ export async function ErnMode({ sp }: { sp: Params }) {
       <form className="si-form" method="get" action="/sites" data-testid="ern-form">
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="ern" />
-        <Carried sp={sp} own={["countries"]} />
+        <Carried sp={sp} />
         <div className="si-row sx-menus">
           <label>
             Hospital name or city <span className="muted small">(optional)</span>
             <input name="q" maxLength={120} defaultValue={q.text} placeholder="e.g. Charité" />
           </label>
-          <CountryMenu testid="ern-countries" chosen={chosen} choices={countryChoices} />
           <TickMenu testid="ern-networks" legend="Networks" need="network" noun="networks" ticked={tickedOf(nets, f.networks.map((n) => n.code))} total={f.networks.length}>
 <div className="chips">
             {f.networks.map((n) => (
@@ -123,7 +120,7 @@ export async function ErnMode({ sp }: { sp: Params }) {
             </div>
             {q.hospital && (
               <p className="small" data-testid="ern-hospital-note">
-                Showing one hospital. <Link href={siteHref("/sites?mode=rwd&cat=ern")}>Show all hospitals</Link>
+                Showing one hospital. <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "ern", condition: sp.condition, countries: sp.countries, whole: "countries" }, {})}`)}>Show all hospitals</Link>
               </p>
             )}
             <dl className="si-kpis">

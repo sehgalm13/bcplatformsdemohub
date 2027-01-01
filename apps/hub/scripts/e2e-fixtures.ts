@@ -18,6 +18,7 @@ const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.
 
 await db.registrySnapshot.deleteMany({ where: { source: { startsWith: "synthea" } } });
 await db.siteShortlist.deleteMany({ where: { name: { startsWith: "E2E " } } });
+await db.searchRun.deleteMany({ where: { username: { startsWith: "e2e-" } } });
 await db.savedSearch.deleteMany({ where: { customer: { startsWith: "E2E " } } });
 await db.account.deleteMany({ where: { name: { startsWith: "E2E " } } });
 await db.dataPartner.deleteMany({ where: { name: { startsWith: "E2E " } } });
@@ -31,6 +32,11 @@ await db.presenter.create({
 });
 await db.presenter.create({
   data: { username: "e2e-admin", passwordHash: await hashPassword(adminPassword), isAdmin: true, mustChangePassword: false, createdBy: "e2e" },
+});
+
+// Saved searches have a user of their own: a search under way is known by its person, disease and countries.
+await db.presenter.create({
+  data: { username: "e2e-searcher", passwordHash: await hashPassword(presenterPassword), mustChangePassword: false, createdBy: "e2e" },
 });
 
 const account = await db.account.create({
@@ -75,13 +81,24 @@ const oldSearch = await db.savedSearch.create({
   data: {
     title: "Lung cancer",
     customer: "E2E Fictional Pharma",
-    createdBy: "e2e-presenter",
+    createdBy: "e2e-searcher",
     createdAt: old,
     updatedAt: old,
-    updatedBy: "e2e-presenter",
-    members: { create: { username: "e2e-presenter", seenAt: old } },
-    comments: { create: { version: 1, author: "e2e-presenter", body: "E2E: asked 45 days ago.", createdAt: old } },
-    versions: { create: { number: 1, query: SEARCH, status: "done", startedAt: old, createdAt: old, createdBy: "e2e-presenter", snapshot: { v: 1, where: "Studies and sites", title: "Lung cancer", at: old.toISOString(), settings: [{ label: "Countries", value: "Germany, France" }], figures: [{ label: "Institutions", value: "3" }], gaps: [], tables: [], notes: [], sources: [] } } },
+    updatedBy: "e2e-searcher",
+    members: { create: { username: "e2e-searcher", seenAt: old } },
+    comments: { create: { version: 1, author: "e2e-searcher", body: "E2E: asked 45 days ago.", createdAt: old } },
+    versions: { create: { number: 1, query: SEARCH, status: "done", startedAt: old, createdAt: old, createdBy: "e2e-searcher", snapshot: { v: 1, where: "Studies and sites", title: "Lung cancer", at: old.toISOString(), settings: [{ label: "Countries", value: "Germany, France" }], figures: [{ label: "Institutions", value: "3" }], gaps: [], tables: [], notes: [], sources: [] } } },
+  },
+});
+// One source alone, saved before searches went through every page; its results were not finished.
+const oldSource = await db.savedSearch.create({
+  data: {
+    title: "Lung cancer",
+    customer: "E2E Biobank Customer",
+    createdBy: "e2e-searcher",
+    updatedBy: "e2e-searcher",
+    members: { create: { username: "e2e-searcher", seenAt: new Date() } },
+    versions: { create: { number: 1, query: "mode=rwd&cat=bbmri&go=1&condition=lung+cancer", status: "failed", error: "E2E: interrupted.", createdBy: "e2e-searcher" } },
   },
 });
 // Studies from before they started with a saved search: one that searched in Site Intelligence and kept a hospital, one that never searched.
@@ -96,7 +113,7 @@ const study = (title: string, more: object) =>
       protocolSource: "paste",
       condition: "lung cancer",
       countries: ["Germany", "France"],
-      createdBy: "e2e-presenter",
+      createdBy: "e2e-searcher",
       items: { create: [{ order: 1, kind: "inclusion", wording: "Lung cancer with an EGFR mutation", domain: "condition", quote: "Adults with lung cancer and an EGFR mutation.", confirmedBy: "e2e-presenter" }, { order: 2, kind: "index", wording: "First diagnosis of lung cancer", domain: "condition", quote: "", confirmedBy: "e2e-presenter" }] },
       ...more,
     },
@@ -107,6 +124,7 @@ const unsearched = await study("E2E study never searched", {});
 
 const tokens = {
   oldSearch: oldSearch.id,
+  oldSource: oldSource.id,
   oldStudy: oldStudy.id,
   unsearched: unsearched.id,
   accountId: account.id,

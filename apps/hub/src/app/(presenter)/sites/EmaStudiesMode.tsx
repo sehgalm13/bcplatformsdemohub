@@ -1,5 +1,5 @@
+import { listed } from "@/lib/search-steps";
 import { siteHref } from "@/lib/site-href";
-import { CountryMenu } from "@/components/sites/CountryMenu";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
 import { NamesLooked } from "@/components/sites/NamesLooked";
@@ -39,20 +39,18 @@ type Fetch = Awaited<ReturnType<typeof searchEmaStudies>>;
  * the catalogue (formerly the EU PAS Register), who conducted them and on which data sources. From the
  * last uploaded study export only.
  */
-export async function EmaStudiesMode({ sp, conditions }: { sp: Params; conditions: string[] }) {
+export async function EmaStudiesMode({ sp }: { sp: Params }) {
   let q: StudyQuery | null = null;
   let error: string | null = null;
   try {
-    q = parseStudyQuery(sp);
+    q = parseStudyQuery(listed(sp));
   } catch (e) {
     if (e instanceof StudyQueryError) error = e.message;
     else throw e;
   }
   const searched = !!q && sp.go === "1";
   const f = await trackedTab(sp, searched, SOURCE, allNamesOf(q?.condition ?? ""), () => searchEmaStudies(q ?? parseStudyQuery({})));
-  const chosen = new Set(q?.countries ?? []);
   // Every value the copy holds (and any chosen one it does not), ticked when searched.
-  const countryChoices = choicesWith(f.countries, chosen);
 
   return (
     <>
@@ -61,19 +59,10 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="view" value="studies" />
         <input type="hidden" name="go" value="1" />
-        <Carried sp={sp} own={["go", "condition", "countries"]} />
+        <Carried sp={sp} own={["go"]} />
         {q?.inst && <input type="hidden" name="inst" value={q.inst} />}
         {q?.ds && <input type="hidden" name="ds" value={q.ds} />}
         <div className="si-row">
-          <label>
-            Condition <span className="muted small">(optional)</span>
-            <input name="condition" maxLength={120} defaultValue={q?.condition ?? ""} list="study-conditions" placeholder="e.g. lung cancer" />
-            <datalist id="study-conditions">
-              {conditions.map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
-          </label>
           <label>
             Status
             <select name="sstatus" defaultValue={q?.status ?? "any"}>
@@ -94,9 +83,6 @@ export async function EmaStudiesMode({ sp, conditions }: { sp: Params; condition
             Started in or after <span className="muted small">(optional)</span>
             <input name="since" type="number" min={1990} max={2100} step={1} defaultValue={q?.since ?? ""} placeholder="e.g. 2020" />
           </label>
-        </div>
-        <div className="si-row sx-menus">
-          <CountryMenu testid="study-countries" legend="Study countries" chosen={chosen} choices={countryChoices} />
         </div>
         <fieldset className="si-types">
           <legend>Also</legend>
@@ -150,7 +136,7 @@ function StudyNote({ f, children, bare }: { f: Pick<Fetch, "importedAt" | "read"
 }
 
 /** A data source's name, linked to its row in the Data sources view when the uploaded data-source export has it. */
-function SourceLink({ name, sources, testid }: { name: string; sources: Map<string, string>; testid?: string }) {
+function SourceLink({ name, sources, testid, sp }: { name: string; sources: Map<string, string>; testid?: string; sp: Params }) {
   const id = sources.get(nameKey(name));
   if (!id)
     return (
@@ -159,7 +145,7 @@ function SourceLink({ name, sources, testid }: { name: string; sources: Map<stri
       </span>
     );
   return (
-    <Link href={siteHref(`/sites?${withParams({ mode: "rwd", go: "1", source: id }, {})}`)} title="Open this data source" data-testid={testid}>
+    <Link href={siteHref(`/sites?${withParams({ mode: "rwd", go: "1", condition: sp.condition, countries: sp.countries, whole: "all", source: id }, {})}`)} title="Open this data source" data-testid={testid}>
       {name}
     </Link>
   );
@@ -170,7 +156,7 @@ function StudyResults({ q, sp, f, sources }: { q: StudyQuery; sp: Params; f: Fet
   const named = f.rows.filter((r) => r.match === "named").length;
   const instName = q.inst ? f.rows.flatMap((r) => [...r.institutions, ...r.otherInstitutions]).find((n) => nameKey(n) === q.inst) : undefined;
   const dsName = q.ds ? f.rows.flatMap((r) => r.dataSources).find((n) => nameKey(n) === q.ds) : undefined;
-  const filterLink = (change: Params) => siteHref(`/sites?${withParams({ mode: "rwd", view: "studies", go: "1", condition: sp.condition, countries: sp.countries }, change)}`);
+  const filterLink = (change: Params) => siteHref(`/sites?${withParams({ mode: "rwd", view: "studies", go: "1", condition: sp.condition, countries: sp.countries, whole: sp.whole }, change)}`);
   return (
     <>
       <section className="sx-sum" data-testid="study-summary" aria-labelledby="study-sum-h">
@@ -236,7 +222,7 @@ function StudyResults({ q, sp, f, sources }: { q: StudyQuery; sp: Params; f: Fet
             <ol className="small">
               {lead.dataSources.slice(0, 8).map((d) => (
                 <li key={d.key}>
-                  <SourceLink name={d.name} sources={sources} />{" "}
+                  <SourceLink sp={sp} name={d.name} sources={sources} />{" "}
                   <Link href={filterLink({ ds: d.key })} className="muted" title="The studies that used it">
                     ({d.n} {d.n === 1 ? "study" : "studies"})
                   </Link>
@@ -271,7 +257,7 @@ function StudyResults({ q, sp, f, sources }: { q: StudyQuery; sp: Params; f: Fet
               </thead>
               <tbody>
                 {f.rows.slice(0, SHOWN).map((r) => (
-                  <Row key={r.id} r={r} link={filterLink} sources={sources} />
+                  <Row key={r.id} r={r} sp={sp} link={filterLink} sources={sources} />
                 ))}
               </tbody>
             </table>
@@ -285,7 +271,7 @@ function StudyResults({ q, sp, f, sources }: { q: StudyQuery; sp: Params; f: Fet
 
 const more = (list: string[], n: number) => list.slice(0, n).join("; ") + (list.length > n ? ` and ${list.length - n} more` : "");
 
-function Row({ r, link, sources }: { r: StudyRow; link: (c: Params) => string; sources: Map<string, string> }) {
+function Row({ r, sp, link, sources }: { r: StudyRow; sp: Params; link: (c: Params) => string; sources: Map<string, string> }) {
   return (
     <tr data-testid="study-row">
       <td>
@@ -335,7 +321,7 @@ function Row({ r, link, sources }: { r: StudyRow; link: (c: Params) => string; s
           r.dataSources.slice(0, 3).map((d, n) => (
             <span key={d}>
               {n > 0 ? "; " : ""}
-              <SourceLink name={d} sources={sources} testid="study-ds-link" />
+              <SourceLink sp={sp} name={d} sources={sources} testid="study-ds-link" />
             </span>
           ))
         ) : r.otherDataSources.length ? (

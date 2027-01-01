@@ -204,7 +204,7 @@ test("the email looks like the page: charts from the lists, names that lead on, 
   const s = snapshot({ tables: [snapshot().tables[0], studies] });
   const input = { to: "", customer: "Example & Co", summary: null, overview: null, background, comments: [], link: { url: "https://h/s/a", expiresAt: "2027-01-01" } };
   const e = searchEmail({ ...input, snapshot: { ...s, beside: { snapshots: [{ ...snapshot(), where: "All real-world data sources" }] } } as SearchSnapshot, pictures: { logo: true, map: { placed: 9, unit: "studies" } } });
-  for (const x of ["Studies by start year", "The latest 12 years", ">Phase<", "Where they are", "9 of 1,234 institutions", "Partly answered", "What stays open:", "To settle with Example &amp; Co", "Also searched: All real-world data sources"]) assert.ok(e.html.includes(x), x);
+  for (const x of ["Studies by start year", "The latest 12 years", ">Phase<", "Where they are", "9 of 1,234 institutions", "Partly answered", "What stays open:", "To settle with Example &amp; Co", "All real-world data sources"]) assert.ok(e.html.includes(x), x);
   assert.match(e.html, /<a href="https:\/\/ror\.org\/000example"[^>]*>Example Clinic 1<\/a> has 12 studies/);
   assert.match(e.html, /<a href="https:\/\/clinicaltrials\.gov\/study\/NCT00000003"[^>]*>NCT00000003<\/a>/);
   assert.deepEqual([...e.html.matchAll(/src="([^"]*)"/g)].map((x) => x[1]), ["cid:bc-platforms-logo", "cid:bc-search-map"], "nothing is loaded from a server");

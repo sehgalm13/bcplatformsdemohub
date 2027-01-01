@@ -1,8 +1,8 @@
 import { siteHref } from "@/lib/site-href";
-import { CountryMenu } from "@/components/sites/CountryMenu";
 import { Info, InfoTip } from "@/components/sites/Info";
 import { REAL_DATA, SourceNote } from "@/components/sites/SourceNote";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
+import { Carried } from "./SiShell";
 import { SubmitButton } from "@/components/sites/SubmitButton";
 import { epiConditions, epiSourceLines, runEpiSearch, type EpiResult, type EpiSourceResult, type OrphaResult } from "@/lib/epi";
 import { EPI_SOURCE_HINT, EPI_SOURCE_NAME, EPI_SOURCES, emptyCountries, EpiQueryError, epiTable, formatValue, parseEpiQuery, type EpiQuery, type EpiSource } from "@/lib/epi-model";
@@ -27,7 +27,6 @@ function withParams(base: Params, change: Params): string {
  * them. One card per source; figures are never added up or compared across sources.
  */
 export async function EpiMode({ sp }: { sp: Params }) {
-  const conditions = epiConditions();
   let q: EpiQuery | null = null;
   let error: string | null = null;
   try {
@@ -38,7 +37,6 @@ export async function EpiMode({ sp }: { sp: Params }) {
   }
   const r = q ? await runEpiSearch(q) : null;
   const typed = q?.condition ?? (typeof sp.condition === "string" ? sp.condition : "");
-  const chosen = new Set(q ? (q.countries.length === ALL_COUNTRIES.length ? [] : q.countries) : Array.isArray(sp.countries) ? sp.countries : sp.countries ? [sp.countries] : ["Germany"]);
   const sources = new Set<string>(q?.sources ?? EPI_SOURCES);
 
   return (
@@ -46,18 +44,7 @@ export async function EpiMode({ sp }: { sp: Params }) {
       <SearchBox open={!q || !!error} summary={searchSummary(typed, q && q.countries.length < ALL_COUNTRIES.length ? q.countries : [], [sources.size < EPI_SOURCES.length ? [...sources].map((s) => EPI_SOURCE_NAME[s as EpiSource]).join(", ") : ""])}>
         <form className="si-form" method="get" action="/sites" data-testid="epi-form" key={withParams(sp, {})}>
           <input type="hidden" name="mode" value="epi" />
-          <div className="si-row sx-menus">
-            <label>
-              Condition <InfoTip text="Common conditions come from the mapping list (each source's own code, so nothing is guessed). Any other name is looked up in Orphanet as a rare disease, by its exact name or ORPHAcode (e.g. ORPHA:586)." />
-              <input name="condition" required minLength={2} maxLength={120} defaultValue={typed} list="epi-conditions" placeholder="e.g. type 2 diabetes, asthma, cystic fibrosis" data-testid="epi-condition" />
-              <datalist id="epi-conditions">
-                {conditions.map((c) => (
-                  <option key={c.id} value={c.name} />
-                ))}
-              </datalist>
-            </label>
-          <CountryMenu testid="epi-countries" legend={<>Countries <InfoTip title="Countries" text="EU, WHO Europe and world totals are added where a source gives them." /></>} chosen={chosen} />
-          </div>
+          <Carried sp={sp} own={["go", "weak", "holders"]} />
           <fieldset className="si-registries" data-testid="epi-sources" data-need="source">
             <legend>Sources</legend>
             {EPI_SOURCES.map((s) => (
@@ -137,7 +124,7 @@ function Results({ r, sp }: { r: EpiResult; sp: Params }) {
         {!c && !r.orpha.disease && (
           <p className="small" data-testid="epi-unmapped">
             <strong>No national statistic for &quot;{r.q.condition}&quot; here</strong>
-            {r.orpha.status === "none" && <>, and it is not an Orphanet disease name</>}. For studies of it, search under Published studies in the menu.
+            {r.orpha.status === "none" && <>, and it is not an Orphanet disease name</>}. Studies of it are on the next page, Published studies.
             {r.orpha.closest && (
               <>
                 {" "}

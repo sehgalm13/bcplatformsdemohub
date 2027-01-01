@@ -1,6 +1,6 @@
+import { listed } from "@/lib/search-steps";
 import { siteHref } from "@/lib/site-href";
 import { InfoTip } from "@/components/sites/Info";
-import { CountryMenu } from "@/components/sites/CountryMenu";
 import { TickMenu } from "@/components/sites/TickMenu";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { NamesLooked } from "@/components/sites/NamesLooked";
@@ -44,24 +44,22 @@ type Fetch = Awaited<ReturnType<typeof searchBbmri>>;
  * European biobank, with its diagnoses (ICD-10 codes), samples, donors, materials and whether the biobank
  * is open to collaboration with commercial partners.
  */
-export async function BbmriMode({ sp, conditions }: { sp: Params; conditions: string[] }) {
+export async function BbmriMode({ sp }: { sp: Params }) {
   let q: BbmriQuery | null = null;
   let error: string | null = null;
   try {
-    q = parseBbmriQuery(sp);
+    q = parseBbmriQuery(listed(sp));
   } catch (e) {
     if (e instanceof BbmriQueryError) error = e.message;
     else throw e;
   }
   const searched = !!q && sp.go === "1";
   const f = await trackedTab(sp, searched, SOURCE, allNamesOf(q?.condition ?? ""), () => searchBbmri(q ?? parseBbmriQuery({})));
-  const chosen = new Set(q?.countries ?? []);
   const mats = new Set(q?.materials ?? []);
   const cats = new Set(q?.dataCategories ?? []);
   // Every value the copy holds (and any chosen one it does not), ticked when searched.
   const matChoices = choicesWith(f.choices.materials, mats);
   const catChoices = choicesWith(f.choices.dataCategories, cats);
-  const countryChoices = choicesWith(f.choices.countries, chosen);
 
   return (
     <>
@@ -70,18 +68,9 @@ export async function BbmriMode({ sp, conditions }: { sp: Params; conditions: st
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="bbmri" />
         <input type="hidden" name="go" value="1" />
-        <Carried sp={sp} own={["go", "condition", "countries"]} />
+        <Carried sp={sp} own={["go"]} />
         {q?.biobank && <input type="hidden" name="biobank" value={q.biobank} />}
         <div className="si-row">
-          <label>
-            Condition <span className="muted small">(optional)</span>
-            <input name="condition" maxLength={120} defaultValue={q?.condition ?? ""} list="bbmri-conditions" placeholder="e.g. lung cancer" />
-            <datalist id="bbmri-conditions">
-              {conditions.map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
-          </label>
           <label>
             <span>
               Weaker matches <InfoTip title="Weaker matches" text="Broad collections, and collections that mention the condition only in their description." />
@@ -101,7 +90,6 @@ export async function BbmriMode({ sp, conditions }: { sp: Params; conditions: st
           </label>
         </div>
         <div className="si-row sx-menus">
-          <CountryMenu testid="bbmri-countries" chosen={chosen} choices={countryChoices} />
           <TickMenu testid="bbmri-materials" legend="Materials" need="material" noun="materials" ticked={tickedOf(mats, matChoices.map((t) => t.v))} total={matChoices.length}>
 <div className="chips">
             {matChoices.map((t) => (
@@ -131,19 +119,14 @@ export async function BbmriMode({ sp, conditions }: { sp: Params; conditions: st
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find collections" hint={"The first search of a source can take a few seconds."} />
-{!searched && (
-<Info title="How to use it" testid="si-howto">
+<Info title="About this source" testid="si-howto">
 <p>Searches the hub&apos;s copy of the BBMRI-ERIC Directory.</p>
-{f.readAt && <DataNote f={f} bare />}
           <ol>
-            <li>Enter the condition (or leave it empty); narrow by country, materials, data available, size or openness to commercial collaboration.</li>
+            <li>Narrow by materials, data available, size or openness to commercial collaboration.</li>
             <li>Collections are matched by their name, their ICD-10 diagnoses (codes for common conditions) and keywords; broad collections are shown apart.</li>
             <li>Open a collection in the Directory for its full description, access conditions and contacts.</li>
           </ol>
-<h3>Read before using the list</h3>
-<BbmriLimits />
 </Info>
-)}
         </div>
       </form>
       </SearchBox>
@@ -209,7 +192,7 @@ function BbmriResults({ q, sp, f, ehden }: { q: BbmriQuery; sp: Params; f: Fetch
         </div>
         {q.biobank && (
           <p className="small" data-testid="bbmri-biobank-note">
-            Showing one biobank&apos;s collections. <Link href={siteHref(`/sites?${withParams(sp, { biobank: undefined })}`)}>All biobanks</Link>
+            Showing one biobank&apos;s collections. <Link href={siteHref(`/sites?${withParams(sp, { biobank: undefined, whole: undefined })}`)}>All biobanks</Link>
           </p>
         )}
         <dl className="si-kpis">
@@ -311,7 +294,7 @@ function Row({ r, sp, ehden }: { r: BbmriRow; sp: Params; ehden?: string[] }) {
       </td>
       <td>
         {!sp.biobank ? (
-          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "bbmri", go: "1", condition: sp.condition, biobank: r.biobankId }, {})}`)} title="All collections of this biobank">
+          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "bbmri", go: "1", condition: sp.condition, countries: sp.countries, whole: "countries", biobank: r.biobankId }, {})}`)} title="All collections of this biobank">
             {r.biobank}
           </Link>
         ) : (

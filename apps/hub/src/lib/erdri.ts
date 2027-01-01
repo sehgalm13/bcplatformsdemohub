@@ -171,11 +171,12 @@ async function current(read: boolean): Promise<{ s: ErdriState | null; fixture: 
   return { s: mem.state, fixture: false };
 }
 
-/** The Orphanet name of an Orphacode in the copy at hand ("ORPHA:586"): only ERDRI is searched by code, so the other sources take the name. */
-export function orphaName(condition: string): string {
+/** The Orphanet name of an Orphacode in the hub's copy ("ORPHA:586"): only ERDRI is searched by code, so every page takes the name. */
+export async function orphaName(condition: string): Promise<string> {
   const code = /^orpha(?:code)?[:\s]*(\d{2,7})$/i.exec(condition.trim())?.[1];
   if (!code) return "";
-  for (const r of mem.state?.registries ?? []) for (const o of r.orpha) if (o.code === code) return o.name;
+  const { s } = await current(false);
+  for (const r of s?.registries ?? []) for (const o of r.orpha) if (o.code === code) return o.name;
   return "";
 }
 

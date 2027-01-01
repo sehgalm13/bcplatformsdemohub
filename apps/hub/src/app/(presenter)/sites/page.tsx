@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { siteHref } from "@/lib/site-href";
 import { plan, step, stepsAhead, tracked } from "@/lib/progress";
 import Link from "next/link";
@@ -15,7 +16,12 @@ import { askedRegion, atlasItems, REGIONS, siteRegions, strongestMark, type Regi
 import { db } from "@/lib/db";
 import { addToShortlist } from "./shortlists/actions";
 import { RwdMode } from "./RwdMode";
-import { ModeTabs, rwdCat, SiShell, rwdSearched } from "./SiShell";
+import { rwdCat, SiShell } from "./SiShell";
+import { ResultsPage } from "./ResultsPage";
+import { beginRun, goOn, takeFound, unfinished } from "@/lib/search-run";
+import { resultsQuery, scopeOf, stepLabel, STEPS, stepOf, type StepId } from "@/lib/search-steps";
+import { diseaseOfCode, epiConditions } from "@/lib/epi";
+import { epiFile } from "@/lib/epi-fetch";
 import { loadPartnerIndex } from "@/lib/partner-network";
 import { onLists, siteMarks, type PartnerIndex } from "@/lib/partner-match-model";
 import { PartnerBadges } from "@/components/partners/PartnerBadges";
@@ -97,11 +103,13 @@ const PAGE = SHOWN;
 const TABLE_KEYS = ["view", "region", "partners", "find", "country", "recruiting", "design", "sort", ...EXPERT_KEYS];
 
 type Params = Record<string, string | string[] | undefined>;
+/** What only the first opening of a search needs, and the registries links named before every search ran all of them. */
+const SEARCH_ONCE = ["registries", "edit", "again", "for"];
 
 function withParams(base: Params, change: Params): string {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries({ ...base, ...change })) {
-    if (v === undefined || k === "refresh" || k === "registries") continue; // "registries": links from before every search ran all of them
+    if (v === undefined || k === "refresh" || SEARCH_ONCE.includes(k)) continue;
     for (const x of Array.isArray(v) ? v : [v]) if (x !== "") p.append(k, x);
   }
   return p.toString();
@@ -114,39 +122,31 @@ const INTRO = (
   </p>
 );
 
-/** The disease epidemiology mode's title bar: statistics, not sites. */
-const INTRO_EPI = <p>How common a disease is: official prevalence and incidence statistics for the chosen countries. Real public data, no patient data. Internal only.</p>;
+/** The disease epidemiology page: statistics, not sites. */
+const INTRO_EPI = <p>How common a disease is: official prevalence and incidence statistics for the chosen countries, with EU, WHO Europe and world totals where a source gives them. Common conditions come from the mapping list (each source's own code, so nothing is guessed); any other name is looked up in Orphanet as a rare disease, by its exact name. Real public data, no patient data. Internal only.</p>;
 
-/** The published studies mode's title bar. */
-const INTRO_STUDIES = <p>What published studies say about how common a disease is, from PubMed and PubMed Central. Real publications, no patient data. Internal only.</p>;
+/** The published studies page. */
+const INTRO_STUDIES = <p>What published studies say about how common a disease is, from PubMed and PubMed Central, over the last ten years, studies of Europe or worldwide included. Common conditions are also searched by their other names (e.g. NSCLC). Real publications, no patient data. Internal only.</p>;
 
 export default async function SiteIntelligencePage({ searchParams }: { searchParams: Promise<Params> }) {
-  await requirePresenter();
-  const given = await searchParams;
+  const me = await requirePresenter();
+  const sp = await searchParams;
   // Addresses from when a study searched here: its hospitals are ranked on its own page now.
-  if (typeof given.study === "string" && /^[a-z0-9]{10,40}$/.test(given.study)) redirect(`/feasibility/${given.study}?tab=ranking`);
-  const sp = given;
-  const conditions = getContent().synthetic.indications.map((i) => i.name);
-  if (sp.mode === "epi")
-    return (
-      <SiShell sp={sp} mode="epi" name="Disease epidemiology" intro={INTRO_EPI} testid="si-band">
-        <EpiMode sp={sp} />
-      </SiShell>
-    );
-  if (sp.mode === "studies")
-    return (
-      <SiShell sp={sp} mode="studies" name="Published studies" intro={INTRO_STUDIES} testid="si-band">
-        <StudiesMode sp={sp} />
-      </SiShell>
-    );
-  if (sp.mode === "rwd")
-    return (
-      <ViewTransition key={`${rwdCat(sp)}|${sp.view ?? ""}`} {...PAGE_MOVE}>
-        <SiShell sp={sp} mode="rwd" cat={rwdCat(sp)} name="Real-world data sources" intro={INTRO} testid="si-band" start={!rwdSearched(sp)}>
-          <RwdMode sp={sp} conditions={conditions} isAdmin={!!(await currentPresenter())?.isAdmin} />
-        </SiShell>
-      </ViewTransition>
-    );
+  if (typeof sp.study === "string" && /^[a-z0-9]{10,40}$/.test(sp.study)) redirect(`/feasibility/${sp.study}?tab=ranking`);
+  if (sp.mode === "results") return <ResultsPage me={me} sp={sp} />;
+  const at = stepOf(sp);
+  if (at !== "sites") {
+    // A page opens once those before it were searched for the same disease and countries; what they found is then kept for the results.
+    const run = await goOn(me, sp, at, at !== "rwd" || rwdCat(sp) === "all");
+    after(() => takeFound(run, STEPS.slice(0, STEPS.findIndex((x) => x.id === at)).map((x) => x.id)));
+    // Every source has been searched by then: no page waits for a button.
+    return laterPage(at, at === "rwd" ? { ...sp, go: "1" } : sp);
+  }
+  // An Orphacode goes through the pages as the name of its disease: most sources know no codes.
+  const scope = scopeOf(sp);
+  const named = scope && (await diseaseOfCode(scope.condition));
+  if (named) redirect(`/sites?${withParams(sp, { condition: named })}`);
+  const conditions = suggestions();
   const sort: SiteSort = typeof sp.sort === "string" && sp.sort in SORTS ? (sp.sort as SiteSort) : "studies";
   const recentFrom = new Date().getUTCFullYear() - 4;
 
@@ -162,7 +162,8 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   const topicGroups = siteTopicGroups();
   try {
     q = parseSiteQuery(sp);
-    if (q) {
+    // "Change disease or countries": the form as it was filled in, nothing searched yet.
+    if (q && sp.edit !== "1") {
       const query = q;
       // The waiting screen follows the search step by step (`/sites/progress`).
       ({ fetched, result, ror, papers, topic, names } = await tracked(sp, async () => {
@@ -173,6 +174,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
         partnerIdx = await step("partners", "comparing with our partner lists", () => loadPartnerIndex(), (p) => (p ? "ready" : "no partner lists uploaded"));
         return found;
       }));
+      await beginRun(me, sp);
     }
   } catch (e) {
     if (e instanceof SiteQueryError) error = e.message;
@@ -269,6 +271,9 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           </label>
         </div>
         <div className="si-actions">
+          {["again", "for"].filter((k) => typeof sp[k] === "string" && sp[k]).map((k) => (
+            <input key={k} type="hidden" name={k} value={sp[k] as string} />
+          ))}
           {TABLE_KEYS.filter((k) => k !== "find" && k !== "country" && k !== "region" && typeof sp[k] === "string" && sp[k]).map((k) => (
             <input key={k} type="hidden" name={k} value={sp[k] as string} />
           ))}
@@ -280,9 +285,9 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
 
   if (!(q && fetched && result && ror && papers))
     return (
-      <SiShell sp={sp} mode="registries" start>
+      <SiShell sp={sp} mode="sites" start>
         <section className="sx-panel sx-start">
-          <h1>Which hospitals have studied this disease?</h1>
+          <h1>Which disease, and in which countries?</h1>
           {error && (
             <p className="issue-error" role="alert" data-testid="si-error">
               {error}
@@ -290,6 +295,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           )}
           {form}
         </section>
+        {!q && <Unfinished list={await unfinished(me)} />}
       </SiShell>
     );
   return (
@@ -310,6 +316,58 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
       topicGroups={topicGroups}
       partnerIdx={partnerIdx}
     />
+  );
+}
+
+/** The pages after the first. */
+async function laterPage(at: StepId, sp: Params) {
+  if (at === "epi")
+    return (
+      <SiShell sp={sp} mode="epi" name="Disease epidemiology" intro={INTRO_EPI} testid="si-band">
+        <EpiMode sp={sp} />
+      </SiShell>
+    );
+  if (at === "studies")
+    return (
+      <SiShell sp={sp} mode="studies" name="Published studies" intro={INTRO_STUDIES} testid="si-band">
+        <StudiesMode sp={sp} />
+      </SiShell>
+    );
+  return (
+    <ViewTransition key={`${rwdCat(sp)}|${sp.view ?? ""}`} {...PAGE_MOVE}>
+      <SiShell sp={sp} mode="rwd" cat={rwdCat(sp)} name="Real-world data sources" intro={INTRO} testid="si-band">
+        <RwdMode sp={sp} isAdmin={!!(await currentPresenter())?.isAdmin} />
+      </SiShell>
+    </ViewTransition>
+  );
+}
+
+/** Diseases offered while typing: those of the synthetic extract, and every one the later pages know by name. */
+function suggestions(): string[] {
+  const seen = new Map<string, string>();
+  for (const c of [...getContent().synthetic.indications.map((i) => i.name), ...epiConditions().map((c) => c.name), ...epiFile().title_names.map((g) => g[0])]) if (!seen.has(c.toLowerCase())) seen.set(c.toLowerCase(), c);
+  return [...seen.values()].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+}
+
+/** Searches begun and not finished, under the empty form: each goes on where it stopped. */
+function Unfinished({ list }: { list: Awaited<ReturnType<typeof unfinished>> }) {
+  if (!list.length) return null;
+  return (
+    <section className="sp-unfinished" aria-labelledby="sp-unfinished-h" data-testid="sp-unfinished">
+      <h2 id="sp-unfinished-h">Go on with a search</h2>
+      <ul>
+        {list.map((x) => (
+          <li key={`${x.scope.condition}|${x.scope.countries.join()}`}>
+            <Link href={siteHref(`/sites?${x.query || resultsQuery(x.scope)}`)} prefetch={false}>
+              {x.scope.condition.charAt(0).toUpperCase() + x.scope.condition.slice(1)}
+            </Link>{" "}
+            <span className="muted">
+              {searchSummary("", x.scope.countries).replace("Any condition · ", "")}, next: {x.next === "results" ? "Results" : stepLabel(x.next)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -430,6 +488,7 @@ async function Results({
   const search = (
     <SearchBox
       key={searchOnly}
+      first
       open={false}
       summary={
         <>
@@ -1060,7 +1119,7 @@ async function Results({
   const m = atlasItems(inMap, MAP_TOP, (s) => strongestMark(marks.get(s.key) ?? []), regions);
   return (
     <ViewTransition key={view} {...PAGE_MOVE}>
-    <SiShell sp={sp} mode="registries">
+    <SiShell sp={sp} mode="sites">
       {/* The same head over every view, so it and the tabs stay where they are. */}
       <ViewTransition name="sx-card" share="sx-card" default="none">
       <section className="sx-panel sx-head" data-testid="si-summary" aria-label="The search and its results">

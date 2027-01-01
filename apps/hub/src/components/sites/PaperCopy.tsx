@@ -6,7 +6,7 @@ import { barsOf, before, dashFor, mentions, NOTHING, onPartnerList, placesOf, ra
 import type { DiseaseOverviewAnswer } from "@/lib/disease-overview";
 import { paperColumns, underName } from "@/lib/paper-model";
 import { STATUS_WORDS, type Background } from "@/lib/project-background-model";
-import { cellText, PARTNER_COLUMN, shownCell, type SearchSnapshot, type SearchSummary, type SnapTable } from "@/lib/saved-search-model";
+import { nothingSaid, cellText, PARTNER_COLUMN, shownCell, type SearchSnapshot, type SearchSummary, type SnapTable } from "@/lib/saved-search-model";
 import { PaperDisease } from "./DiseasePanel";
 
 export interface Paper {
@@ -150,7 +150,7 @@ function Copy({ p, maps, root }: { p: Paper; maps: Maps; root: React.RefObject<H
       {p.background ? <Project b={p.background} p={p} /> : p.summary && <Summary s={p.summary} />}
       <Results s={first} at={0} maps={maps} title="Results" afresh={!!(p.overview || p.background || p.summary)} />
       {beside.map((s, i) => (
-        <Results key={s.where} s={s} at={i + 1} maps={maps} afresh title={`Also searched: ${s.where.charAt(0).toLowerCase()}${s.where.slice(1)}`} tiles />
+        <Results key={s.where} s={s} at={i + 1} maps={maps} afresh={s.tables.length > 0} title={s.where} tiles />
       ))}
       <footer className="pp-about">
         <h2>About this document</h2>
@@ -283,7 +283,7 @@ function Results({ s, at, maps, title, tiles, afresh }: { s: SearchSnapshot; at:
         </p>
       )}
       {tiles && <Tiles s={s} />}
-      {s.tables.length === 0 && <p>This search found nothing.</p>}
+      {s.tables.length === 0 && <p>{nothingSaid(s)}</p>}
       {s.tables.map((t) => (
         <List key={t.id} t={t} id={`paper-${at}-${t.id}`} map={maps[key(at, t)]} />
       ))}

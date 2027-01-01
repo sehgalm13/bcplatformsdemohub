@@ -1,3 +1,4 @@
+import { listed } from "@/lib/search-steps";
 import { siteHref } from "@/lib/site-href";
 import { InfoTip } from "@/components/sites/Info";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
@@ -39,11 +40,11 @@ type Fetch = Awaited<ReturnType<typeof searchHdh>>;
  * Data Hub): one row per dataset and its data holder. French and English titles; the condition is also
  * searched with the French spellings shown on the page.
  */
-export async function HdhMode({ sp, conditions }: { sp: Params; conditions: string[] }) {
+export async function HdhMode({ sp }: { sp: Params }) {
   let q: HdhQuery | null = null;
   let error: string | null = null;
   try {
-    q = parseHdhQuery(sp);
+    q = parseHdhQuery(listed(sp));
   } catch (e) {
     if (e instanceof HdhQueryError) error = e.message;
     else throw e;
@@ -58,18 +59,9 @@ export async function HdhMode({ sp, conditions }: { sp: Params; conditions: stri
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="hdhfr" />
         <input type="hidden" name="go" value="1" />
-        <Carried sp={sp} own={["go", "condition"]} />
+        <Carried sp={sp} own={["go"]} />
         {q?.holder && <input type="hidden" name="holder" value={q.holder} />}
         <div className="si-row">
-          <label>
-            Condition <span className="muted small">(optional; also searched in French)</span>
-            <input name="condition" maxLength={120} defaultValue={q?.condition ?? ""} list="hdh-conditions" placeholder="e.g. lung cancer" />
-            <datalist id="hdh-conditions">
-              {conditions.map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
-          </label>
           <label>
             <span>
               Description-only matches <InfoTip title="Description-only matches" text="Datasets that mention the condition only in their description, not in their title or keywords." />
@@ -92,19 +84,14 @@ export async function HdhMode({ sp, conditions }: { sp: Params; conditions: stri
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find datasets" hint={"The first search of a source can take a few seconds."} />
-{!searched && (
-<Info title="How to use it" testid="si-howto">
+<Info title="About this source" testid="si-howto">
 <p>Searches the hub&apos;s copy of the Health Data Hub&apos;s national metadata catalogue.</p>
-{f.readAt && <DataNote f={f} bare />}
           <ol>
-            <li>Enter the condition in English (or leave it empty). Common conditions are also searched with their French spellings, which the results list.</li>
+            <li>Common conditions are also searched with their French spellings, which the results list.</li>
             <li>Datasets that name the condition in their title, acronym or keywords come first; those that mention it only in their description follow.</li>
             <li>Open a dataset in the catalogue for its variables, access conditions and contacts.</li>
           </ol>
-<h3>Read before using the list</h3>
-<HdhLimits />
 </Info>
-)}
         </div>
       </form>
       </SearchBox>
@@ -172,7 +159,7 @@ function HdhResults({ q, sp, f, ehden }: { q: HdhQuery; sp: Params; f: Fetch; eh
         </div>
         {q.holder && (
           <p className="small" data-testid="hdh-holder-note">
-            Showing one data holder&apos;s datasets. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined })}`)}>All data holders</Link>
+            Showing one data holder&apos;s datasets. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined, whole: undefined })}`)}>All data holders</Link>
           </p>
         )}
         <dl className="si-kpis">
@@ -272,7 +259,7 @@ function Row({ r, sp, ehden }: { r: HdhRow; sp: Params; ehden?: string[] }) {
       </td>
       <td>
         {!sp.holder && r.holder !== "Not given" ? (
-          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "hdhfr", go: "1", condition: sp.condition, holder: r.holderId }, {})}`)} title="All datasets of this holder">
+          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "hdhfr", go: "1", condition: sp.condition, countries: sp.countries, whole: "countries", holder: r.holderId }, {})}`)} title="All datasets of this holder">
             {r.holder}
           </Link>
         ) : (

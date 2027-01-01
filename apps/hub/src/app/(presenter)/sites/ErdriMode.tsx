@@ -1,5 +1,5 @@
+import { listed } from "@/lib/search-steps";
 import { siteHref } from "@/lib/site-href";
-import { CountryMenu } from "@/components/sites/CountryMenu";
 import { TickMenu } from "@/components/sites/TickMenu";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
@@ -41,21 +41,19 @@ function withParams(base: Params, change: Params): string {
  * Site Intelligence, real-world data mode, ERDRI.dor: rare disease registries in Europe with their
  * rare diseases (Orphacodes), holder, cases, recruitment, ERN membership and biobanks.
  */
-export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: string[] }) {
+export async function ErdriMode({ sp }: { sp: Params }) {
   let q: ErdriQuery | null = null;
   let error: string | null = null;
   try {
-    q = parseErdriQuery(sp);
+    q = parseErdriQuery(listed(sp));
   } catch (e) {
     if (e instanceof ErdriQueryError) error = e.message;
     else throw e;
   }
   const searched = !!q && sp.go === "1";
   const f = await trackedTab(sp, searched, SOURCE, allNamesOf(q?.condition ?? ""), () => searchErdri(q ?? parseErdriQuery({})));
-  const chosen = new Set(q?.countries ?? []);
   const types = new Set(q?.types ?? []);
   // Every value the copy holds (and any chosen one it does not), ticked when searched.
-  const countryChoices = choicesWith(f.countries, chosen);
   const typeChoices = choicesWith(f.types, types);
 
   return (
@@ -65,18 +63,9 @@ export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: st
         <input type="hidden" name="mode" value="rwd" />
         <input type="hidden" name="cat" value="erdri" />
         <input type="hidden" name="go" value="1" />
-        <Carried sp={sp} own={["go", "condition", "countries"]} />
+        <Carried sp={sp} own={["go"]} />
         {q?.holder && <input type="hidden" name="holder" value={q.holder} />}
         <div className="si-row">
-          <label>
-            Rare disease or Orphacode <span className="muted small">(optional)</span>
-            <input name="condition" maxLength={120} defaultValue={q?.condition ?? ""} list="erdri-conditions" placeholder="e.g. cystic fibrosis, ORPHA:586" />
-            <datalist id="erdri-conditions">
-              {conditions.map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
-          </label>
           <label>
             Broad registries <span className="muted small">(more than {BROAD_DISEASES} diseases)</span>
             <select name="broad" defaultValue={q?.broad === false ? "0" : "1"} data-testid="erdri-broad">
@@ -97,7 +86,6 @@ export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: st
           </label>
         </div>
         <div className="si-row sx-menus">
-          <CountryMenu testid="erdri-countries" chosen={chosen} choices={countryChoices} />
           <TickMenu testid="erdri-types" legend="Registry types" need="registry type" noun="types" ticked={tickedOf(types, typeChoices.map((t) => t.v))} total={typeChoices.length}>
 <div className="chips">
           {typeChoices.map((t) => (
@@ -120,22 +108,17 @@ export async function ErdriMode({ sp, conditions }: { sp: Params; conditions: st
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find registries" hint={"The first search of a source can take a few seconds."} />
-{!searched && (
-<Info title="How to use it" testid="si-howto">
+<Info title="About this source" testid="si-howto">
 <p>Searches the hub&apos;s copy of ERDRI.dor. Rare diseases are matched by their Orphanet names (or Orphacode).</p>
-{f.readAt && <DataNote f={f} bare />}
           <ol>
-            <li>Enter a rare disease (its Orphanet name, or an Orphacode such as ORPHA:586) or leave it empty; narrow by country, registry type, cases, ERN or biobank.</li>
+            <li>Narrow by registry type, cases, ERN or biobank.</li>
             <li>
               Registries listing the disease among their Orphanet diseases come first, then those naming it in their name or medical area; national and other broad
               registries (more than {BROAD_DISEASES} diseases) follow.
             </li>
             <li>Open a registry in ERDRI for its full record and how to contact it.</li>
           </ol>
-<h3>Read before using the list</h3>
-<ErdriLimits />
 </Info>
-)}
         </div>
       </form>
       </SearchBox>
@@ -191,7 +174,7 @@ function ErdriResults({ q, sp, f, ern }: { q: ErdriQuery; sp: Params; f: Fetch; 
         </div>
         {q.holder && (
           <p className="small" data-testid="erdri-holder-note">
-            Showing one data holder&apos;s registries. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined })}`)}>Show all holders</Link>
+            Showing one data holder&apos;s registries. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined, whole: undefined })}`)}>Show all holders</Link>
           </p>
         )}
         <dl className="si-kpis">
@@ -283,7 +266,7 @@ function Row({ r, sp, ern }: { r: ErdriRow; sp: Params; ern?: ErnBadgeInfo }) {
             r.scope && ["Recruitment", r.scope],
             (r.institution || r.facility) && ["Data holder", [r.institution, r.facility, r.department, r.city].filter(Boolean).join(", ")],
             r.holderRor && ["ROR", <RorLink key="ror" ror={r.holderRor} />, "erdri-ror"],
-            ern?.members.length && ["ERN", <ErnBadge key="n" info={ern} />],
+            ern?.members.length && ["ERN", <ErnBadge key="n" info={ern} of={withParams(sp, {})} />],
             r.cancers && ["Cancers", "Covers cancers"],
           ]}
         />
@@ -300,7 +283,7 @@ function Row({ r, sp, ern }: { r: ErdriRow; sp: Params; ern?: ErnBadgeInfo }) {
       </td>
       <td className="small">
         {r.holderId ? (
-          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "erdri", go: "1", condition: sp.condition, holder: r.holderId }, {})}`)} title="All registries of this holder">
+          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "erdri", go: "1", condition: sp.condition, countries: sp.countries, whole: "countries", holder: r.holderId }, {})}`)} title="All registries of this holder">
             {r.institution || r.facility}
           </Link>
         ) : (

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { TipRow, useTooltip } from "@/components/charts/common";
 import { barsOf, before, chosenRows, dashFor, detailOf, inShort, isChosen, listCsv, NOTHING, onPartnerList, ranking, sortedRows, toggled, within, type Bar, type Chosen, type Dash, type Facet, type Metric } from "@/lib/dashboard-model";
-import { cellText, columnHint, PARTNER_COLUMN, shownCell, type SearchSnapshot, type SnapTable } from "@/lib/saved-search-model";
+import { nothingSaid, cellText, columnHint, PARTNER_COLUMN, shownCell, type SearchSnapshot, type SnapTable } from "@/lib/saved-search-model";
 import { pointRegion, type MapDot, type MapLook } from "@/lib/site-map-model";
 import { InfoTip } from "./Info";
 import { Name } from "./Mention";
@@ -22,7 +22,7 @@ const SERIES = ["var(--bc-chart-series-1)", "var(--bc-chart-series-3)", "var(--b
  * charts; a click on a bar, a year, a dot or a chip narrows the others and the table under them. Everything was kept when the
  * search was saved: nothing is asked for.
  */
-export function Dashboard({ searches }: { searches: SearchSnapshot[] }) {
+export function Dashboard({ searches, whole }: { searches: SearchSnapshot[]; /** The first search's figures and gaps too: on a saved search they stand in its head. */ whole?: boolean }) {
   /** `n` counts what was asked for, so the same figure asked for again starts afresh, with nothing narrowed. */
   const [at, setAt] = useState<OpenList & { n: number }>({ search: 0, table: searches[0]?.tables[0]?.id ?? "", n: 0 });
   const box = useRef<HTMLDivElement>(null);
@@ -39,6 +39,8 @@ export function Dashboard({ searches }: { searches: SearchSnapshot[] }) {
   }, []);
   const s = searches[at.search] ?? searches[0];
   const t = s?.tables.find((x) => x.id === at.table) ?? s?.tables[0];
+  // The disease and countries are the same on every page; what else was set belongs to this one.
+  const own = (whole || s !== searches[0] ? (s?.settings ?? []) : []).filter((x) => !["Condition", "Searched", "Countries"].includes(x.label) && !/^Any\b|^Observational, Interventional$/.test(x.value));
   if (!s) return null;
   return (
     <div className="db" ref={box}>
@@ -51,7 +53,18 @@ export function Dashboard({ searches }: { searches: SearchSnapshot[] }) {
           ))}
         </div>
       )}
-      {s !== searches[0] && <Figures figures={s.figures} tables={s.tables} search={at.search} />}
+      {(whole || s !== searches[0]) && s.figures.length > 1 && <Figures figures={s.figures} tables={s.tables} search={at.search} />}
+      {own.length > 0 && <p className="small muted db-own">{own.map((x) => `${x.label}: ${x.value}`).join(" · ")}</p>}
+      {(whole || s !== searches[0]) && s.gaps.length > 0 && (
+        <div className="issue-warning ss-gaps">
+          Not read in full, so numbers may be too low:
+          <ul>
+            {s.gaps.map((g) => (
+              <li key={g}>{g}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {s.tables.length > 1 && (
         <div className="db-tabs" role="tablist" aria-label="Results" onKeyDown={arrows}>
           {s.tables.map((x) => (
@@ -61,7 +74,7 @@ export function Dashboard({ searches }: { searches: SearchSnapshot[] }) {
           ))}
         </div>
       )}
-      {t ? <List key={`${at.search}:${t.id}:${at.n}`} s={s} t={t} flag={at.flag} open={at.row} go={(table, row) => go({ search: at.search, table, row })} /> : <p className="muted">This search found nothing.</p>}
+      {t ? <List key={`${at.search}:${t.id}:${at.n}`} s={s} t={t} flag={at.flag} open={at.row} go={(table, row) => go({ search: at.search, table, row })} /> : <p className="card db-none">{nothingSaid(s)}</p>}
     </div>
   );
 }

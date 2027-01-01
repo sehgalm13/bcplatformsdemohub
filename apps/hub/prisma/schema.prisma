@@ -336,6 +336,45 @@ model SavedSearch {
   @@index([parentId])
 }
 
+/// A search on its way through the pages of Site Intelligence, one per person, disease and countries: each page opens once the
+/// one before it was searched. What each page found is kept for the Results page, and saved from there. Let go after two weeks.
+model SearchRun {
+  id        String          @id @default(cuid())
+  username  String
+  /// The disease and countries, evened out (`runKey`)
+  key       String
+  condition String
+  countries String[]
+  /// The saved search it runs again, and the feasibility study that then rests on it
+  fromId    String?
+  studyId   String?
+  /// The saved search made of it; cleared when a page is searched differently
+  savedId   String?
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @default(now())
+  steps     SearchRunStep[]
+
+  @@unique([username, key])
+  @@index([updatedAt])
+}
+
+model SearchRunStep {
+  id       String    @id @default(cuid())
+  runId    String
+  run      SearchRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  /// sites | rwd | epi | studies
+  step     String
+  /// The page's address as last searched
+  query    String
+  /// The address `snapshot` (or `error`) belongs to; "" while none was taken
+  took     String    @default("")
+  takenAt  DateTime?
+  snapshot Json?
+  error    String    @default("")
+
+  @@unique([runId, step])
+}
+
 /// One state of a saved search. Never changed once complete: other settings make a new version.
 model SavedSearchVersion {
   id        String      @id @default(cuid())
@@ -348,6 +387,8 @@ model SavedSearchVersion {
   status    String      @default("results")
   startedAt DateTime    @default(now())
   error     String      @default("")
+  /// SearchStep[] (search-steps.ts): the address of each page searched, in order; null for a search of one page, from before January 2027
+  steps     Json?
   /// SearchSnapshot (saved-search-model.ts): settings, figures, tables, sources
   snapshot  Json?
   /// StoredSearchSummary: Claude's summary after the hub's checks
