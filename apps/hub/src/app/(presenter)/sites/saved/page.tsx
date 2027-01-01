@@ -41,7 +41,7 @@ export default async function SavedSearchesPage({ searchParams }: { searchParams
                   <th scope="col">Search</th>
                   <th scope="col">Customer</th>
                   <th scope="col">Searched</th>
-                  <th scope="col">Versions</th>
+                  <th scope="col">Run on</th>
                   <th scope="col">Comments</th>
                   <th scope="col">Saved by</th>
                   <th scope="col">Last change</th>
@@ -54,10 +54,14 @@ export default async function SavedSearchesPage({ searchParams }: { searchParams
                     <tr key={s.id} data-testid="ss-row">
                       <th scope="row">
                         <Link href={`/sites/saved/${s.id}`}>{s.title}</Link> {s.fresh && <span className="status status-in_progress">New</span>}
+                        {s.parent?.versions[0] && <span className="si-place" data-testid="ss-from">Run again from the one of {s.parent.versions[0].createdAt.toISOString().slice(0, 10)}</span>}
                       </th>
                       <td>{s.customer}</td>
                       <td>{v && whereOf(kindOf(paramsOf(v.query)))}</td>
-                      <td>{v?.number ?? 0}</td>
+                      <td className="si-nowrap">
+                        {v?.createdAt.toISOString().slice(0, 10)}
+                        {v && v.number > 1 && <span className="muted"> ({v.number} versions)</span>}
+                      </td>
                       <td>{s._count.comments}</td>
                       <td>{s.createdBy === me ? "You" : s.createdBy}</td>
                       <td className="si-nowrap">

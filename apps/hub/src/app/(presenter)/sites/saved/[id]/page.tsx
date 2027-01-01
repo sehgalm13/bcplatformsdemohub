@@ -4,14 +4,15 @@ import { SiShell } from "../../SiShell";
 import { AutoRefresh } from "@/components/feasibility/AutoRefresh";
 import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
 import { SavedSearchView } from "@/components/sites/SavedSearchView";
-import { ChangeSearch, ForgetChange } from "@/components/sites/SaveSearch";
+import { ForgetChange, RunAgain } from "@/components/sites/SaveSearch";
 import { PlanStudy } from "@/components/sites/PlanStudy";
 import { ShareSearch } from "@/components/sites/ShareSearch";
 import { db } from "@/lib/db";
 import { longDate } from "@/lib/leave-behind-email";
-import { changesBetween, versionStatus, type SearchSnapshot } from "@/lib/saved-search-model";
-import { addMember, backgroundDue, diseaseOf, paramsOf, searchFor, versionContent } from "@/lib/saved-search";
+import { agoWords, changesBetween, daysSince, OLD_DAYS, versionStatus, type SearchSnapshot } from "@/lib/saved-search-model";
+import { addMember, backgroundDue, diseaseOf, familyOf, searchFor, versionContent } from "@/lib/saved-search";
 import { requirePresenter, requireSignedIn } from "@/lib/session";
+import { plannedFrom } from "@/lib/study-search-model";
 import { addComment, deleteSearch, renameCustomer, switchOffLink, tryAgain } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -19,10 +20,10 @@ export const metadata: Metadata = { title: "Saved search · BC Platforms Demo Hu
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
-export default async function SavedSearchPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ v?: string }> }) {
+export default async function SavedSearchPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ v?: string; plan?: string }> }) {
   const me = await requirePresenter();
   const { isAdmin } = await requireSignedIn();
-  const [{ id }, { v: asked }] = await Promise.all([params, searchParams]);
+  const [{ id }, { v: asked, plan }] = await Promise.all([params, searchParams]);
   const s = await searchFor(me, id);
   if (!s || !s.versions.length)
     return (
@@ -33,7 +34,10 @@ export default async function SavedSearchPage({ params, searchParams }: { params
       </SiShell>
     );
   const v = s.versions.find((x) => x.number === Number(asked)) ?? s.versions[s.versions.length - 1];
-  const before = s.versions.filter((x) => x.number < v.number).pop();
+  const family = await familyOf(me, s);
+  // Compared with the version before it, or with the search it was run again from.
+  const earlier = s.versions.filter((x) => x.number < v.number).pop();
+  const before = earlier ? { id: earlier.id, words: `version ${earlier.number}` } : family.parent && v.number === s.versions[0].number ? { id: family.parent.versionId, words: `the search of ${longDate(day(family.parent.on))}` } : null;
   const [full, prev, hubUsers, studies] = await Promise.all([
     db.savedSearchVersion.findUniqueOrThrow({ where: { id: v.id }, select: { snapshot: true, summary: true, overview: true, background: true } }),
     before ? db.savedSearchVersion.findUnique({ where: { id: before.id }, select: { snapshot: true } }) : null,
@@ -94,6 +98,9 @@ export default async function SavedSearchPage({ params, searchParams }: { params
         {retry(background ? "Update it with the new comments" : "Write the project background")}
       </>
     );
+  const on = longDate(day(v.createdAt));
+  const days = daysSince(v.createdAt);
+  const from = { id: s.id, title: s.title, customer: s.customer, on };
   const names = [...new Set([s.createdBy, ...s.members.map((m) => m.username)])];
   const active = s.links.filter((l) => !l.revokedAt && l.expiresAt > new Date());
 
@@ -107,16 +114,33 @@ export default async function SavedSearchPage({ params, searchParams }: { params
         saved={`Saved by ${v.createdBy === me ? "you" : v.createdBy} on ${longDate(day(v.createdAt))}`}
         actions={
           <>
-            <ChangeSearch into={{ id: s.id, title: s.title, customer: s.customer }} query={v.query}>
-              Change the search
-            </ChangeSearch>
-            <PlanStudy searchId={s.id} version={v.number} title={paramsOf(v.query).condition?.[0] ? s.title : ""} customer={s.customer.slice(0, 120)} lead={me} studies={studies.map((x) => ({ id: x.id, title: x.title, customer: x.account.name }))} />
+            <RunAgain from={from} query={v.query} version={v.number} />
+            {plannedFrom(v.query) && <PlanStudy from={from} query={v.query} version={v.number} days={days} title={s.title} lead={me} studies={studies.map((x) => ({ id: x.id, title: x.title, customer: x.account.name }))} open={plan === "1"} />}
             {snapshot && <ShareSearch searchId={s.id} version={v.number} colleagues={hubUsers.map((u) => u.username)} table={snapshot.tables.find((t) => t.geo)} head={{ title: snapshot.title, under: `For ${s.customer}  |  Searched on ${longDate(snapshot.at.slice(0, 10))}` }} />}
           </>
         }
         under={
-          (s.versions.length > 1 || changes) && (
+          (s.versions.length > 1 || changes || family.parent || family.children.length > 0 || days > OLD_DAYS) && (
             <div className="sv-under">
+              {days > OLD_DAYS && family.children.length === 0 && (
+                <p className="sv-old" data-testid="ss-old">
+                  Run {agoWords(days)}. Registries change every day: run it again before a study rests on it.
+                </p>
+              )}
+              {(family.parent || family.children.length > 0) && (
+                <p className="sv-family" data-testid="ss-family">
+                  {family.parent && (
+                    <span>
+                      Run again from <Link href={`/sites/saved/${family.parent.id}`}>{family.parent.title}</Link> of {longDate(day(family.parent.on))}.
+                    </span>
+                  )}
+                  {family.children.map((c) => (
+                    <span key={c.id}>
+                      Run again on {longDate(day(c.on))}: <Link href={`/sites/saved/${c.id}`}>{c.title}</Link>.
+                    </span>
+                  ))}
+                </p>
+              )}
               {s.versions.length > 1 && (
           <nav className="ss-tabs" aria-label="Versions" data-testid="ss-versions">
             {s.versions.map((x) => (
@@ -130,8 +154,8 @@ export default async function SavedSearchPage({ params, searchParams }: { params
           </nav>
               )}
       {changes && before && (
-        <section className="card ss-changes" aria-label={`Changed since version ${before.number}`} data-testid="ss-changes">
-          <strong>Changed since version {before.number}</strong>
+        <section className="card ss-changes" aria-label={`Changed since ${before.words}`} data-testid="ss-changes">
+          <strong>Changed since {before.words}</strong>
           {changes.settings.length + changes.figures.length === 0 ? (
             <span>Nothing: the same settings and the same numbers.</span>
           ) : (
