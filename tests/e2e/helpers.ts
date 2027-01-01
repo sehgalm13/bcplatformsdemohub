@@ -3,6 +3,10 @@ import path from "node:path";
 import { expect, type Page } from "@playwright/test";
 
 export interface Fixtures {
+  /** A saved search of 45 days ago, and studies from before studies started with a saved search. */
+  oldSearch: string;
+  oldStudy: string;
+  unsearched: string;
   accountId: string;
   valid: string;
   expired: string;

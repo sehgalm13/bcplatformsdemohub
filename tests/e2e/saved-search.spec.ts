@@ -23,7 +23,7 @@ async function save(page: Page, customer: string, comment: string) {
   await expect(page.getByTestId("ss-background-working")).toHaveCount(0, { timeout: 60_000 });
 }
 
-test("a search is saved with its results and a checked summary, changed into a new version, and shared by link and email", async ({ page, browser, context }) => {
+test("a search is saved with its results and a checked summary, run again as a search of its own, and shared by link and email", async ({ page, browser, context }) => {
   test.setTimeout(150_000);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await signIn(page);
@@ -99,25 +99,32 @@ test("a search is saved with its results and a checked summary, changed into a n
   await expect(page.getByTestId("dx-plain")).toContainText("cells in the lung grow without control");
   await expect(page.getByTestId("dx-med-count")).toContainText("1 in the EU (EMA), 2 in the US (FDA)");
 
-  // Changed and run again: a further version; the first stays.
+  // Changed and run again: a search of its own, linked to the first, which stays.
+  const first = page.url().split("?")[0];
+  await page.getByTestId("ss-rerun").click();
+  await expect(page.getByTestId("ss-rerun-box")).toContainText("this one stays as it is");
   await page.getByTestId("ss-change").click();
   await page.waitForURL(/\/sites\?condition=lung/);
   await page.goto("/sites?condition=lung+cancer&countries=Germany&status=any");
-  await expect(page.getByTestId("ss-save")).toHaveText("Save as new version");
   await page.getByTestId("ss-save").click();
-  await expect(page.getByTestId("ss-save-box")).toContainText("Added to Lung cancer for E2E Fictional Pharma");
+  await expect(page.getByTestId("ss-save-box")).toContainText("A new search for E2E Fictional Pharma, linked to Lung cancer of");
   await page.getByTestId("ss-comment").fill("E2E: Germany only.");
   await page.getByTestId("ss-submit").click();
-  await page.waitForURL(/v=2/, { timeout: 60_000 });
-  await page.waitForURL(/\?v=2/);
+  await page.waitForURL((u) => /\/sites\/saved\//.test(u.href) && !u.href.startsWith(first), { timeout: 60_000 });
+  const second = page.url();
   await expect(page.getByTestId("ss-working")).toHaveCount(0, { timeout: 60_000 });
   await expect(page.getByTestId("ss-background-working")).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.getByTestId("ss-changes")).toContainText("Changed since the search of");
   await expect(page.getByTestId("ss-changes")).toContainText("Countries: Germany, France Germany", { timeout: 30_000 });
-  await expect(page.getByTestId("ss-versions").getByRole("link")).toHaveCount(2);
-  await page.getByTestId("ss-versions").getByRole("link", { name: /Version 1/ }).click();
+  // What the customer wants came along
+  await expect(page.getByTestId("ss-comments")).toContainText("Which E2E hospitals have done this?");
+  await page.getByTestId("ss-family").getByRole("link").click();
+  await page.waitForURL(new RegExp(first.split("/").pop()!));
   await expect(page.getByTestId("ss-settings")).toContainText("Germany, France");
-  await page.getByTestId("ss-versions").getByRole("link", { name: /Version 2/ }).click();
-  await page.waitForURL(/\?v=2/);
+  await expect(page.getByTestId("ss-family")).toContainText("Run again on");
+  await page.goto("/sites/saved");
+  await expect(page.getByTestId("ss-from").first()).toContainText("Run again from the one of");
+  await page.goto(second);
 
   // Save as PDF: a document made for A4 with every list in full, nothing sticking out of a cell or the page.
   await page.evaluate(() => (window.print = () => void document.body.setAttribute("data-printed", "1")));
@@ -227,7 +234,7 @@ test("a search is saved with its results and a checked summary, changed into a n
   await expect(g.getByTestId("dx-treatment")).toContainText("examplinib or testumab");
   await expect(g.getByTestId("dx-table").getByRole("row")).toHaveCount(3);
   expect(asked, "a page behind a link asks the hub for nothing").toEqual([]);
-  await expect(g.locator("form, [data-testid=ss-change], [data-testid=ss-share]")).toHaveCount(0);
+  await expect(g.locator("form, [data-testid=ss-rerun], [data-testid=ss-share]")).toHaveCount(0);
   await g.goto(page.url());
   await expect(g).toHaveURL(/\/login/);
 
@@ -235,8 +242,8 @@ test("a search is saved with its results and a checked summary, changed into a n
   await g.goto(url);
   await g.getByTestId("ss-signin").click();
   await signInHere(g, "e2e-admin");
-  await g.waitForURL(/\/sites\/saved\/[a-z0-9]+\?v=2/);
-  await expect(g.getByTestId("ss-change")).toBeVisible();
+  await g.waitForURL(/\/sites\/saved\/[a-z0-9]+\?v=1/);
+  await expect(g.getByTestId("ss-rerun")).toBeVisible();
   await guest.close();
 
   // Switched off, it opens nothing.
@@ -287,10 +294,23 @@ test("a real-world data search is saved too, and only its people see it", async 
   await other.close();
 });
 
-test("a feasibility study links to a saved search: colleagues can open it, and only the hub shows the study", async ({ page, browser }) => {
-  test.setTimeout(120_000);
+/** The protocol (fictional) names Germany, France and Finland. */
+async function readProtocol(page: Page, study: string) {
+  const fx = JSON.parse(readFileSync(new URL("./fixtures/protocol-ai.json", import.meta.url), "utf8")) as { protocol: string };
+  await page.goto(`${study}?tab=protocol`);
+  await page.getByTestId("fz-protocol-text").fill(fx.protocol);
+  await page.getByTestId("fz-save-protocol").click();
+  await expect(page.getByTestId("fz-msg")).toContainText("Saved.");
+  await page.getByTestId("fz-read").click();
+  await expect(page.getByTestId("fz-msg")).toContainText("items proposed");
+  await page.getByTestId("fz-accept-all").click();
+  await expect(page.getByTestId("fz-msg")).toContainText("Study type set");
+}
+
+test("a study rests on a saved search: fixed, moved only to a new one while nobody was asked, nothing of it on the private link", async ({ page, browser }) => {
+  test.setTimeout(150_000);
   await signIn(page);
-  await page.goto(SEARCH);
+  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&since=2016");
   await save(page, "E2E Fictional Pharma", "Before the protocol");
   const saved = page.url().split("?")[0];
   const colleague = await (await browser.newContext()).newPage();
@@ -300,47 +320,14 @@ test("a feasibility study links to a saved search: colleagues can open it, and o
   await colleague.goto(saved);
   await expect(colleague.getByTestId("ss-none")).toBeVisible();
 
+  // Planned from the list of studies: one chooses the search, its page says how old it is
   await page.goto("/feasibility");
-  if (!(await page.getByTestId("fz-create").isVisible())) await page.getByTestId("fz-start-link").click();
-  const title = `E2E linked study ${Date.now()}`;
-  await page.getByLabel("Customer").fill("E2E Fictional Pharma");
-  await page.getByLabel("Study title").fill(title);
-  await page.getByLabel("Lead").fill("E2E lead");
+  if (!(await page.getByTestId("fz-from").isVisible())) await page.getByTestId("fz-start-link").click();
+  await page.getByTestId("fz-from").selectOption(saved.split("/").pop()!);
   await page.getByTestId("fz-create").click();
-  await expect(page).toHaveURL(/tab=protocol/);
-  await page.goto(`${page.url().split("?")[0]}?tab=overview`);
-  const study = page.url();
-  await page.getByTestId("fs-saved-open").click();
-  await page.getByLabel("Saved search", { exact: true }).selectOption(saved.split("/").pop()!);
-  await page.getByRole("button", { name: "Link it" }).click();
-  await expect(page.getByTestId("fs-saved-link")).toHaveAttribute("href", `/sites/saved/${saved.split("/").pop()}`);
-
-  // The study can be opened by everyone in the hub, and so can the search it links to
-  await colleague.goto(study);
-  await colleague.getByTestId("fs-saved-link").click();
-  await expect(colleague.getByTestId("ss-settings")).toBeVisible();
-  await colleague.getByTestId("ps-open").click();
-  await expect(colleague.getByTestId("ps-list")).toContainText(title);
-  await page.goto(saved);
-  await expect(page.getByTestId("ps-open")).toHaveText("Feasibility study");
-  await page.getByTestId("ps-open").click();
-  await expect(page.getByTestId("ps-submit")).toBeHidden();
-  await page.getByTestId("ps-another").click();
-  await expect(page.getByTestId("ps-submit")).toBeVisible();
-  // Taken off again
-  await page.goto(study);
-  await page.getByRole("button", { name: "Take the link off" }).click();
-  await expect(page.getByTestId("fs-saved-link")).toHaveCount(0);
-  await colleague.context().close();
-});
-
-test("a study is planned from a saved search: the same settings, the protocol's own countries offered, nothing of it on the private link", async ({ page, browser }) => {
-  test.setTimeout(120_000);
-  await signIn(page);
-  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&since=2016");
-  await save(page, "E2E Fictional Pharma", "Before the protocol");
-  const saved = page.url().split("?")[0];
-  await page.getByTestId("ps-open").click();
+  await expect(page).toHaveURL(`${saved}?plan=1`);
+  await expect(page.getByTestId("ps-date")).toContainText("(today)");
+  await expect(page.getByTestId("ps-rerun")).toHaveCount(0);
   await expect(page.getByTestId("ps-customer")).toHaveValue("E2E Fictional Pharma");
   await expect(page.getByTestId("ps-title")).toHaveValue("Lung cancer");
   const title = `E2E planned study ${Date.now()}`;
@@ -350,40 +337,51 @@ test("a study is planned from a saved search: the same settings, the protocol's 
   await expect(page).toHaveURL(/\/feasibility\/[^/?]+\?tab=protocol/);
   await expect(page.getByTestId("fz-msg")).toContainText("The study is planned.");
   const study = page.url().split("?")[0];
-  // The customer's account whatever its case, and not searched yet.
+  // The customer's account whatever its case
   await expect(page.getByTestId("fz-study-band")).toContainText("E2E Fictional Pharma");
-  await expect(page.getByTestId("fz-step-search")).toHaveAttribute("data-done", "0");
+  await page.goto(`${study}?tab=ranking`);
+  await expect(page.getByTestId("rs-no-criteria")).toBeVisible();
 
-  // The protocol (fictional) names other countries than the saved search.
-  const fx = JSON.parse(readFileSync(new URL("./fixtures/protocol-ai.json", import.meta.url), "utf8")) as { protocol: string };
-  await page.getByTestId("fz-protocol-text").fill(fx.protocol);
-  await page.getByTestId("fz-save-protocol").click();
-  await expect(page.getByTestId("fz-msg")).toContainText("Saved.");
-  await page.getByTestId("fz-read").click();
-  await expect(page.getByTestId("fz-msg")).toContainText("items proposed");
-  await page.getByTestId("fz-step-search").click();
-  await expect(page.locator("[name=condition]")).toHaveValue("lung cancer");
-  await expect(page.locator("[name=since]")).toHaveValue("2016");
-  await expect(page.getByTestId("fk-filled")).toContainText("Filled in from the saved search");
-  await expect(page.getByTestId("fk-differs")).toContainText("The saved search differs from the protocol: it leaves out");
-  // The same results as the saved search, now ranked by the protocol.
-  await page.getByRole("button", { name: "Find sites" }).click();
-  await expect(page.getByTestId("fk-own")).toContainText("The study's own search");
-  await expect(page.getByTestId("si-sort")).toHaveValue("match");
+  // The protocol names another country too: the search is run again with it, as a new one, and the study moves to it
+  await readProtocol(page, study);
+  await page.goto(`${study}?tab=ranking`);
+  await expect(page.getByTestId("rs-ranking")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("rs-differs")).toContainText("The search differs from the protocol: it leaves out Finland.");
+  await page.getByTestId("rs-row").first().getByRole("checkbox").check();
+  await expect(page.getByTestId("pk-bar")).toContainText("1 chosen");
+  await page.getByTestId("rs-search-protocol").click();
+  await page.waitForURL(/\/sites\?condition=lung/);
   await expect(page).toHaveURL(/since=2016/);
-  await expect(page.getByTestId("fk-differs")).toContainText("This search differs from the protocol");
-  await page.getByTestId("fk-differs").getByRole("link").click();
-  await expect(page.getByTestId("fk-differs")).toHaveCount(0);
-  await expect(page.getByTestId("fk-other")).toContainText("Not the study's own search.");
+  await expect(page).toHaveURL(/countries=Finland/);
+  await page.getByTestId("ss-save").click();
+  await expect(page.getByTestId("ss-save-box")).toContainText(`The study ${title} then rests on the new one.`);
+  await page.getByTestId("ss-submit").click();
+  await page.waitForURL(/\/feasibility\/.*tab=ranking/);
+  await expect(page.getByTestId("fz-msg")).toContainText("the study rests on it now");
+  await expect(page.getByTestId("rs-ranking")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("rs-differs")).toHaveCount(0);
+  await expect(page.getByTestId("rs-basis")).toContainText("Finland");
+  await expect(page.locator(".pk-box:checked")).toHaveCount(1);
+  const child = (await page.getByTestId("rs-basis").getByRole("link").first().getAttribute("href"))!;
+  expect(saved).not.toContain(child);
+  await page.goto(child);
+  await expect(page.getByTestId("ss-family")).toContainText("Run again from Lung cancer of");
+  await expect(page.getByTestId("ss-comments")).toContainText("Before the protocol");
 
-  // The hub leads from one to the other; the private link says nothing of the study.
-  await page.goto(`${study}?tab=overview`);
-  await expect(page.getByTestId("fs-saved-link")).toHaveAttribute("href", `/sites/saved/${saved.split("/").pop()}`);
-  await page.goto(saved);
-  await page.getByTestId("ps-open").click();
-  await page.getByTestId("ps-list").getByRole("link", { name: title }).click();
-  await expect(page).toHaveURL(new RegExp(study.split("/").pop()!));
-  await page.goto(saved);
+  // The hub leads from one to the other, for everybody; the search left behind is its author's own again
+  await colleague.goto(`${study}?tab=overview`);
+  await colleague.getByTestId("fs-saved-link").click();
+  await expect(colleague.getByTestId("ps-open")).toHaveText("Feasibility study");
+  await colleague.getByTestId("ps-open").click();
+  await colleague.getByTestId("ps-list").getByRole("link", { name: title }).click();
+  await expect(colleague).toHaveURL(new RegExp(study.split("/").pop()!));
+  await colleague.goto(saved);
+  await expect(colleague.getByTestId("ss-none")).toBeVisible();
+  await colleague.context().close();
+
+  // The private link and the email say nothing of the study
+  await page.goto(child);
+  await expect(page.getByTestId("ss-share")).toBeVisible({ timeout: 60_000 });
   await page.getByTestId("ss-share").click();
   const sent = page.waitForRequest((r) => r.method() === "POST" && r.url().includes("/sites/saved/"));
   await page.getByTestId("ss-share-send").click();
@@ -400,6 +398,53 @@ test("a study is planned from a saved search: the same settings, the protocol's 
   await guest.goto(link);
   await expect(guest.getByTestId("ss-settings")).toBeVisible();
   const seen = await guest.content();
-  for (const word of [title, "feasibility", "Feasibility", study.split("/").pop()!]) expect(seen).not.toContain(word);
+  for (const word of [title, "feasibility", "Feasibility", "Run again", study.split("/").pop()!]) expect(seen).not.toContain(word);
   await guest.context().close();
+});
+
+test("a search of 45 days ago: better run again before a study rests on it, and each run is a search of its own", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  const old = `/sites/saved/${fixtures().oldSearch}`;
+  await page.goto(old);
+  await expect(page.getByTestId("ss-old")).toContainText("Run 45 days ago.");
+  await page.getByTestId("ps-open").click();
+  await expect(page.getByTestId("ps-date")).toContainText("(45 days ago). It is more than 30 days old: better run it again first");
+  await expect(page.getByTestId("ps-submit")).toHaveText("Plan with this search anyway");
+  await page.getByTestId("ps-rerun").click();
+  await page.getByTestId("ss-rerun-same").click();
+  await page.waitForURL((u) => /\/sites\/saved\/[a-z0-9]+/.test(u.pathname) && u.pathname !== old);
+  await expect(page.getByTestId("ss-family")).toContainText("Run again from Lung cancer of");
+  await expect(page.getByTestId("ss-old")).toHaveCount(0);
+  await expect(page.getByTestId("ss-comments")).toContainText("E2E: asked 45 days ago.");
+  await expect(page.getByTestId("ss-settings")).toContainText("Germany, France", { timeout: 60_000 });
+  await expect(page.getByTestId("ss-changes")).toContainText("Changed since the search of");
+  await page.getByTestId("ps-open").click();
+  await expect(page.getByTestId("ps-date")).toContainText("(today)");
+  await page.keyboard.press("Escape");
+  await page.goto(old);
+  await expect(page.getByTestId("ss-family")).toContainText("Run again on");
+  await expect(page.getByTestId("ss-old"), "the newer one says what to use").toHaveCount(0);
+});
+
+test("studies from before they started with a saved search go on with what they have", async ({ page }) => {
+  await signIn(page);
+  const f = fixtures();
+  // One that searched: its hospitals are ranked with its own settings, what was kept stays
+  await page.goto(`/feasibility/${f.oldStudy}?tab=public`);
+  await expect(page.getByTestId("rs-ranking")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("rs-basis")).toContainText("From the search lung cancer: Germany, France.");
+  await expect(page.getByTestId("rs-kept")).toContainText("E2E Hospital kept before (fictional) Lyon, France");
+  await page.getByTestId("rs-kept").getByRole("button", { name: "Ask it too" }).click();
+  await expect(page.getByTestId("rs-others-list")).toContainText("E2E Hospital kept before (fictional)");
+  await page.goto(`/feasibility/${f.oldStudy}?tab=overview`);
+  await expect(page.getByTestId("fs-saved")).toContainText("before studies started from a saved search");
+  // One that never searched: it takes a saved search first
+  await page.goto(`/feasibility/${f.unsearched}?tab=overview`);
+  await page.getByTestId("fz-next-button").click();
+  await expect(page.getByTestId("rs-no-search")).toBeVisible();
+  await page.getByLabel("Saved search").selectOption(f.oldSearch);
+  await page.getByTestId("rs-choose").click();
+  await expect(page.getByTestId("rs-ranking")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("rs-rerun")).toBeVisible();
 });

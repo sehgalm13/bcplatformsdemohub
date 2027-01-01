@@ -68,7 +68,47 @@ const make = async (expiresAt: Date, revokedAt: Date | null = null) => {
   return t.raw;
 };
 
+// A saved search of 45 days ago: registries have changed since, so it is better run again before a study rests on it.
+const old = new Date(Date.now() - 45 * day);
+const SEARCH = "condition=lung+cancer&countries=Germany&countries=France";
+const oldSearch = await db.savedSearch.create({
+  data: {
+    title: "Lung cancer",
+    customer: "E2E Fictional Pharma",
+    createdBy: "e2e-presenter",
+    createdAt: old,
+    updatedAt: old,
+    updatedBy: "e2e-presenter",
+    members: { create: { username: "e2e-presenter", seenAt: old } },
+    comments: { create: { version: 1, author: "e2e-presenter", body: "E2E: asked 45 days ago.", createdAt: old } },
+    versions: { create: { number: 1, query: SEARCH, status: "done", startedAt: old, createdAt: old, createdBy: "e2e-presenter", snapshot: { v: 1, where: "Studies and sites", title: "Lung cancer", at: old.toISOString(), settings: [{ label: "Countries", value: "Germany, France" }], figures: [{ label: "Institutions", value: "3" }], gaps: [], tables: [], notes: [], sources: [] } } },
+  },
+});
+// Studies from before they started with a saved search: one that searched in Site Intelligence and kept a hospital, one that never searched.
+const study = (title: string, more: object) =>
+  db.feasibilityStudy.create({
+    data: {
+      accountId: account.id,
+      title,
+      lead: "E2E lead",
+      studyTypes: ["descriptive"],
+      protocolText: "Adults with lung cancer and an EGFR mutation.",
+      protocolSource: "paste",
+      condition: "lung cancer",
+      countries: ["Germany", "France"],
+      createdBy: "e2e-presenter",
+      items: { create: [{ order: 1, kind: "inclusion", wording: "Lung cancer with an EGFR mutation", domain: "condition", quote: "Adults with lung cancer and an EGFR mutation.", confirmedBy: "e2e-presenter" }] },
+      ...more,
+    },
+  });
+const keptHospital = { kind: "institution", title: "E2E Hospital kept before (fictional)", holder: "Lyon, France", url: "", size: "", sourceLabel: "CT.gov", matchLabel: "Trial experience", meta: null, evidence: ["2 studies in the condition (1 observational)"], sourceLine: "" };
+const oldStudy = await study("E2E study from before", { search: SEARCH, candidates: { create: { key: "inst:e2e-kept", name: keptHospital.title, source: "Trial registries", country: "France", data: keptHospital, addedBy: "e2e-presenter" } } });
+const unsearched = await study("E2E study never searched", {});
+
 const tokens = {
+  oldSearch: oldSearch.id,
+  oldStudy: oldStudy.id,
+  unsearched: unsearched.id,
   accountId: account.id,
   valid: await make(new Date(Date.now() + day)),
   expired: await make(new Date(Date.now() - day)),
