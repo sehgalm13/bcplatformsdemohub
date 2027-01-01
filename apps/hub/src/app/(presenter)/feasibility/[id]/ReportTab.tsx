@@ -7,7 +7,7 @@ import { issueReport, publishReport, unpublishReport } from "../actions";
 const STEP_NAME: Record<IssueBlocker["tab"], string> = {
   criteria: "Criteria",
   ranking: "Ranking",
-  assessment: "Assessment",
+  assessment: "Your verdict",
 };
 
 export function ReportTab({

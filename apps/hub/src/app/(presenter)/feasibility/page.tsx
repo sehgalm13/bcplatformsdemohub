@@ -104,7 +104,7 @@ export default async function FeasibilityPage({ searchParams }: { searchParams: 
                       </td>
                       <td>{next.status}</td>
                       <td>{next.text}</td>
-                      <td className="si-nowrap">{s.hospitals.length ? `${s.hospitals.filter((h) => h.status === "answered").length} of ${s.hospitals.length} answered` : "–"}</td>
+                      <td className="si-nowrap">{!s.hospitals.length ? "–" : s.hospitals.every((h) => h.status === "not_sent") ? `${s.hospitals.length} chosen` : `${s.hospitals.filter((h) => h.status === "answered").length} of ${s.hospitals.length} answered`}</td>
                       <td>{s.lead}</td>
                       <td className="si-nowrap">{s.updatedAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</td>
                     </tr>

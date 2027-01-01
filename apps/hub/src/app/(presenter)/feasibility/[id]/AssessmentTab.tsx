@@ -103,7 +103,7 @@ export function AssessmentTab({
       )}
       <div className="fs-verdict">
       <section className="card" data-testid="fz-assess-form">
-        <h2>Your assessment</h2>
+        <h2>Your verdict</h2>
         {saved?.at && (
           <p className="small muted">
             Saved by {saved.by} on {saved.at.slice(0, 16).replace("T", " ")}
@@ -138,7 +138,7 @@ export function AssessmentTab({
           {!readonly && (
             <div>
               <button type="submit" data-testid="fz-save-assessment">
-                Save the assessment
+                Save the verdict
               </button>
             </div>
           )}

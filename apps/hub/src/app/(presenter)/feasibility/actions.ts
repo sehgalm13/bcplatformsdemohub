@@ -551,7 +551,7 @@ export async function saveAssessment(f: FormData) {
   await db.feasibilityStudy.update({ where: { id }, data: { [answered ? "partnerAssessment" : "publicAssessment"]: { ...a, by, at: new Date().toISOString() } } });
   await logStudy(id, by, answered ? "verdict on the answers saved" : "verdict on public data saved", verdict);
   revalidatePath(`/feasibility/${id}`);
-  redirect(back(id, "assessment", msg("Assessment saved.")));
+  redirect(back(id, "assessment", msg("Verdict saved.")));
 }
 
 // ---------- reports ----------

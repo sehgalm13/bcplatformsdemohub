@@ -171,24 +171,25 @@ function Queries({ v, readonly }: { v: HospitalsView; readonly: boolean }) {
   const off = !!set?.noQueries;
   const ready = !q.problems.length;
   return (
-    <details className="card fs-fold" id="queries" data-testid="hq-queries" open={!readonly && !off && !ready}>
-      <summary>
+    <section className="card" id="queries" data-testid="hq-queries">
         <h2>
           <span className="fz-stepno">2</span> {off ? "Queries: not sent" : `Queries: ${s(q.metrics.length, "count")}`}{" "}
           <InfoTip title="Queries" text="The same study as exact counts: each criterion with its codes, in the order to apply them, and what to count. Whoever can search its records fills in the Excel file attached to the email. Nothing but counts comes back." />
         </h2>
-      </summary>
       {!off && !ready && (
         <ul className="issue-warning hq-problems" data-testid="hq-query-problems">
           {q.problems.map((p) => (
             <li key={p.text}>
               {p.text}{" "}
-              <Link href={p.item ? `/feasibility/${study.id}?tab=criteria&view=all&edit=${p.item}#item-${p.item}` : `/feasibility/${study.id}?tab=criteria&view=${p.view}`}>{p.view === "codes" ? "Check the codes" : p.item ? "Open it" : "Settle them"}</Link>
+              <Link href={p.item ? `/feasibility/${study.id}?tab=criteria&view=all&edit=${p.item}#item-${p.item}` : `/feasibility/${study.id}?tab=criteria&view=${p.view}`}>{p.view === "codes" ? "Check the codes" : p.item ? "Open it" : "Open Criteria"}</Link>
             </li>
           ))}
         </ul>
       )}
-      <div className="hq-query" data-off={off ? "" : undefined}>
+      {!off && (
+      <details className="hq-more-q">
+        <summary data-testid="hq-query-open">See the criteria with their codes, and every count</summary>
+      <div className="hq-query">
         <div>
           <h3>Criteria, in the order to apply them</h3>
           <ol className="hq-list" data-testid="hq-query-criteria">
@@ -214,6 +215,8 @@ function Queries({ v, readonly }: { v: HospitalsView; readonly: boolean }) {
           </ul>
         </div>
       </div>
+      </details>
+      )}
       <div className="fz-inline hq-actions">
         {q.pack !== null && (
           <>
@@ -235,7 +238,7 @@ function Queries({ v, readonly }: { v: HospitalsView; readonly: boolean }) {
           </form>
         )}
       </div>
-    </details>
+    </section>
   );
 }
 

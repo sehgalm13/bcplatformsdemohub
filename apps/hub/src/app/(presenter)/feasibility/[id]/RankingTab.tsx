@@ -47,7 +47,7 @@ export function Basis({ study, basis, condition, countries, other, ranking }: { 
   const differs = other && [other.disease ? `the protocol is about ${study.protocol}` : "", other.missing.length ? `it leaves out ${listed(other.missing)}` : "", other.extra.length ? `the protocol does not name ${listed(other.extra)}` : ""].filter(Boolean).join("; ");
   return (
     <>
-      <p className="rs-basis" data-testid="rs-basis">
+      <div className="rs-basis" data-testid="rs-basis">
         <span>
           From the search{" "}
           {saved ? (
@@ -83,7 +83,7 @@ export function Basis({ study, basis, condition, countries, other, ranking }: { 
           )}
         </Info>
         {basis.open && saved && from && !other && <RunAgain from={from} query={basis.search} version={saved.version} label="Run it again" className="linklike" testid="rs-rerun" />}
-      </p>
+      </div>
       {basis.open && differs && (
         <div className="rs-differs issue-warning" data-testid="rs-differs">
           <span>The search differs from the protocol: {differs}.</span>{" "}

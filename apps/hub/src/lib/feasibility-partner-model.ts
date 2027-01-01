@@ -225,7 +225,7 @@ export function pooledTable(metrics: Metric[], partners: Map<string, CountValue>
     const cells = partners.map((p) => p.get(m.key));
     if (m.kind !== "count") return { metric: m, perPartner: cells.map((c) => (c?.value === null || !c ? "–" : m.kind === "percent" ? `${c.value}%` : c.value.toLocaleString("en-GB"))), pooled: m.kind === "number" ? pool(cells).text : "not pooled", total: pool(cells).total, small: 0 };
     const p = pool(cells);
-    const gaps = p.missing && p.missing < cells.length ? ` (${p.missing} did not give it)` : "";
+    const gaps = p.missing && p.missing < cells.length ? ` (${p.missing} place${p.missing === 1 ? "" : "s"} did not give it)` : "";
     return { metric: m, perPartner: cells.map((c) => showCount(c)), pooled: p.missing === cells.length ? "–" : `${p.text}${gaps}`, total: p.total, small: p.small };
   });
 }

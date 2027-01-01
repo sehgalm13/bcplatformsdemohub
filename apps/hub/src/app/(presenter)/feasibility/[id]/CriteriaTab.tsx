@@ -302,8 +302,8 @@ const STAGE_LABEL: Record<Stage, { title: string; need: string; intro: string }>
   },
   codes: {
     title: "Codes",
-    need: "Check before the report is issued",
-    intro: "Claude suggested these codes and nobody has checked them yet. A person confirms each one before the report goes to the customer.",
+    need: "Check before the queries go out",
+    intro: "Claude suggested these codes and nobody has checked them yet. A person confirms each one before hospitals run them and the report goes out.",
   },
   details: {
     title: "Details",

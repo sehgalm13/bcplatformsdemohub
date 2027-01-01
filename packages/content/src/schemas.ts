@@ -654,7 +654,7 @@ export type EpiCondition = z.infer<typeof EpiConditionSchema>;
  * by a person).
  */
 export const FEASIBILITY_NEEDS = ["condition", "index", "two_arms", "outcome", "period", "biomarker"] as const;
-export const FEASIBILITY_GLOSSARY_GROUPS = ["Protocol and criteria", "Public data", "Data partners and counts", "Statistics"] as const;
+export const FEASIBILITY_GLOSSARY_GROUPS = ["Protocol and criteria", "Public data", "Questions, queries and counts", "Statistics"] as const;
 export const FeasibilityTermsFileSchema = z
   .object({
     study_types: z

@@ -478,7 +478,7 @@ export function percentProblem(label: string, v: CountValue | undefined): string
 }
 
 /**
- * Pooled across partners: exact counts of 10 or more are added; a partner reporting "<10" adds
+ * Pooled across all who gave one: exact counts of 10 or more are added; a place reporting "<10" adds
  * nothing and is counted, and the total then reads "at least".
  */
 export function pool(counts: (CountValue | undefined)[]): { total: number; small: number; missing: number; text: string } {
@@ -491,7 +491,7 @@ export function pool(counts: (CountValue | undefined)[]): { total: number; small
     else total += c.value!;
   }
   const n = total.toLocaleString("en-GB");
-  const text = small ? `at least ${n} (${small} partner${small === 1 ? "" : "s"} reported <10)` : n;
+  const text = small ? `at least ${n} (${small} place${small === 1 ? "" : "s"} reported <10)` : n;
   return { total, small, missing, text };
 }
 
