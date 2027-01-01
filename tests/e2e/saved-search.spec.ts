@@ -147,7 +147,7 @@ test("a search is saved with its results and a checked summary, run again as a s
   const paper = page.getByTestId("paper");
   await expect(paper).toBeVisible();
   await expect(page.getByTestId("ss-results")).toBeHidden();
-  for (const x of ["For E2E Fictional Pharma", "Disease overview", "Clinical summary", "Approved for it", "In development", "Project background", "Institutions", "Registered studies", "Study papers", "Lead sponsors", "Also searched", "E2E: Germany only.", "written by Claude (AI)", "Confidential. This document"]) await expect(paper).toContainText(x);
+  for (const x of ["For E2E Fictional Pharma", "Disease overview", "Clinical summary", "Approved for it", "In development", "Project background", "Institutions", "Registered studies", "Study papers", "Lead sponsors", "Disease epidemiology", "Published studies", "E2E: Germany only.", "written by Claude (AI)", "Confidential. This document"]) await expect(paper).toContainText(x);
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: 688, height: 1000 }); // A4 without its margins
   const out = await paper.evaluate((root) => {

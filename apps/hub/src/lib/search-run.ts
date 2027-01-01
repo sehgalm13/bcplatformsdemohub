@@ -35,6 +35,8 @@ export const openRun = () => holder().run;
 const WEEKS_KEPT_MS = 14 * 24 * 60 * 60 * 1000;
 /** What a page found is taken again when it is opened later than this: its own answers are as old by then. */
 const FRESH_MS = 12 * 60 * 60 * 1000;
+/** With something missing, already when it is opened again after this: the page shows more by then. */
+const GAPS_MS = 60 * 1000;
 const STEP = { step: true, query: true, took: true, takenAt: true } as const;
 const one = (v: string | string[] | undefined) => (typeof v === "string" && /^[a-z0-9]{10,40}$/.test(v) ? v : null);
 
@@ -55,10 +57,15 @@ async function load(username: string, scope: Scope): Promise<(Run & { steps: { s
   };
 }
 
+/** Something could not be read when the page's results were taken (a source down, or read for the first time). */
+const hasGaps = async (runId: string, step: StepId) =>
+  (await db.$queryRaw<{ n: number | null }[]>`SELECT jsonb_array_length("snapshot"->'gaps') AS n FROM "SearchRunStep" WHERE "runId" = ${runId} AND "step" = ${step}`).some((r) => !!r.n);
+
 /** Notes that a page was searched, with its settings: another setting takes the place of the one before. */
 async function visited(run: NonNullable<Awaited<ReturnType<typeof load>>>, step: StepId, query: string, again: boolean) {
   const old = run.steps.find((s) => s.step === step);
-  const stale = again || (!!old?.takenAt && Date.now() - old.takenAt.getTime() > FRESH_MS);
+  const age = old?.takenAt ? Date.now() - old.takenAt.getTime() : 0;
+  const stale = again || age > FRESH_MS || (age > GAPS_MS && (await hasGaps(run.id, step)));
   if (old?.query === query && !stale) return;
   await db.searchRunStep.upsert({ where: { runId_step: { runId: run.id, step } }, create: { runId: run.id, step, query }, update: { query, took: "", error: "" } });
   await db.searchRun.update({ where: { id: run.id }, data: { updatedAt: new Date(), ...(old && old.query !== query ? { savedId: null } : {}) } });

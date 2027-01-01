@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { TipRow, useTooltip } from "@/components/charts/common";
 import { barsOf, before, chosenRows, dashFor, detailOf, inShort, isChosen, listCsv, NOTHING, onPartnerList, ranking, sortedRows, toggled, within, type Bar, type Chosen, type Dash, type Facet, type Metric } from "@/lib/dashboard-model";
-import { cellText, columnHint, PARTNER_COLUMN, shownCell, type SearchSnapshot, type SnapTable } from "@/lib/saved-search-model";
+import { nothingSaid, cellText, columnHint, PARTNER_COLUMN, shownCell, type SearchSnapshot, type SnapTable } from "@/lib/saved-search-model";
 import { pointRegion, type MapDot, type MapLook } from "@/lib/site-map-model";
 import { InfoTip } from "./Info";
 import { Name } from "./Mention";
@@ -74,7 +74,7 @@ export function Dashboard({ searches, whole }: { searches: SearchSnapshot[]; /**
           ))}
         </div>
       )}
-      {t ? <List key={`${at.search}:${t.id}:${at.n}`} s={s} t={t} flag={at.flag} open={at.row} go={(table, row) => go({ search: at.search, table, row })} /> : <p className="card db-none">{s.where === "Disease epidemiology" ? "No official statistic of how common this disease is was found for these countries." : "Nothing was found on this page for this disease and these countries."}</p>}
+      {t ? <List key={`${at.search}:${t.id}:${at.n}`} s={s} t={t} flag={at.flag} open={at.row} go={(table, row) => go({ search: at.search, table, row })} /> : <p className="card db-none">{nothingSaid(s)}</p>}
     </div>
   );
 }

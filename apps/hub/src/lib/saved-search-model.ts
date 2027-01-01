@@ -457,3 +457,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Whole days since, by the calendar (UTC). */
 export const daysSince = (at: Date, now = new Date()): number => Math.max(0, Math.floor(now.getTime() / DAY_MS) - Math.floor(at.getTime() / DAY_MS));
 export const agoWords = (days: number): string => (days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`);
+
+/** What is said where a page found nothing. */
+export const nothingSaid = (s: Pick<SearchSnapshot, "where">) =>
+  s.where === "Disease epidemiology" ? "No official statistic of how common this disease is was found for these countries." : "Nothing was found on this page for this disease and these countries.";
