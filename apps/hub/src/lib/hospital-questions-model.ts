@@ -39,7 +39,7 @@ export interface QuestionSet {
   /** The approved texts, newest last; a hospital is sent the newest. */
   versions: HospitalVersion[];
   /** Claude's part: when, by whom, and what the checks left out. */
-  ai?: { at: string; by: string; model: string; promptVersion: string; dropped: string[] };
+  ai?: { at: string; by: string; model: string; promptVersion: string; dropped: string[]; /** The study's design was not known when it was written. */ noDesign?: boolean };
 }
 export interface Answer {
   /** A number or range as given ("25 to 30"), or yes, partly, no; "" when only words were given. */
@@ -351,8 +351,10 @@ export interface HospitalRank {
   tied: number;
   of: number;
   on: string;
+  /** Where it stood in the list: hospitals sharing a place keep the order of the search. */
+  at?: number;
 }
-export const byRank = (a: AskedHospital, b: AskedHospital) => (a.rank?.place ?? Infinity) - (b.rank?.place ?? Infinity) || 0;
+export const byRank = (a: AskedHospital, b: AskedHospital) => (a.rank?.place ?? Infinity) - (b.rank?.place ?? Infinity) || (a.rank?.at ?? 0) - (b.rank?.at ?? 0) || 0;
 
 /** The questions a hospital was asked: its version's, else the newest. */
 export const askedOf = (set: QuestionSet, h: Pick<AskedHospital, "version">): HospitalQuestion[] => (set.versions.find((v) => v.n === h.version) ?? set.versions.at(-1) ?? set.draft).questions;

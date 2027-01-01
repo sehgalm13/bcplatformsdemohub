@@ -45,7 +45,7 @@ export async function ranksOf(id: string, q: SiteQuery, sites: Site[]): Promise<
   const r = by ? await rankHospitals(q, sites, by).catch(() => null) : null;
   return (s) => {
     const x = r?.by.get(s.key);
-    return r && x ? { place: x.place, tied: x.tied, of: r.by.size, on: today() } : null;
+    return r && x ? { place: x.place, tied: x.tied, of: r.by.size, on: today(), at: x.at } : null;
   };
 }
 
@@ -61,7 +61,7 @@ export async function firstRanked(id: string, q: SiteQuery, n: number): Promise<
   const first = order.slice(0, n);
   const last = first.at(-1);
   return {
-    keep: first.map((s) => withRank(keepSite(toInstitution(s, found), lines), { place: rank(s).place, tied: rank(s).tied, of: r.by.size, on: today() })),
+    keep: first.map((s) => withRank(keepSite(toInstitution(s, found), lines), { place: rank(s).place, tied: rank(s).tied, of: r.by.size, on: today(), at: rank(s).at })),
     sharing: last ? order.slice(n).filter((s) => rank(s).place === rank(last).place).length : 0,
   };
 }

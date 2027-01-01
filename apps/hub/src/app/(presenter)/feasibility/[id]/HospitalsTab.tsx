@@ -30,7 +30,7 @@ function Questions({ v, aiOn, readonly, edit }: { v: HospitalsView; aiOn: boolea
   const write = (label: string, className?: string) => (
     <form action={writeQuestions}>
       {id}
-      <BusyButton label={label} busyLabel="Claude is writing…" hint="This takes about half a minute." testid="hq-write" className={className} />
+      <BusyButton label={label} busyLabel="Claude is writing…" hint="This can take a minute." testid="hq-write" className={className} />
     </form>
   );
   if (!set)
@@ -76,9 +76,9 @@ function Questions({ v, aiOn, readonly, edit }: { v: HospitalsView; aiOn: boolea
         <Told t={t} />
         <ol className="hq-list" data-testid="hq-list">
           {t.questions.map((q) => (
-            <li key={q.id} data-testid="hq-question" data-origin={q.origin}>
+            <li key={q.id} data-testid="hq-question" data-origin={q.origin} title={q.items.length > 1 ? `From: ${q.items.join("; ")}` : undefined}>
               {q.text}
-              <small>{[KIND_WORDS[q.answer], q.items.length ? `from: ${q.items.join("; ")}` : ""].filter(Boolean).join(" · ")}</small>
+              <small>{[KIND_WORDS[q.answer], q.items.length ? `from: ${q.items[0]}${q.items.length > 1 ? ` and ${q.items.length - 1} more` : ""}` : ""].filter(Boolean).join(" · ")}</small>
             </li>
           ))}
         </ol>
@@ -89,6 +89,11 @@ function Questions({ v, aiOn, readonly, edit }: { v: HospitalsView; aiOn: boolea
             <li key={p}>{p}</li>
           ))}
         </ul>
+      )}
+      {v.changed && set.ai?.noDesign && !readonly && (
+        <p className="issue-warning hq-card-note" data-testid="hq-no-design">
+          Claude did not know the study&apos;s design. Check that the text says whether patients are followed from now on or existing records are used.
+        </p>
       )}
       {v.medicines.length > 0 && (
         <p className="issue-warning hq-card-note" data-testid="hq-medicines">
@@ -220,13 +225,14 @@ function Hospitals({ v, readonly }: { v: HospitalsView; readonly: boolean }) {
             <p className="muted">
               <Link href={`/sites?study=${study.id}`}>Search for the study</Link> first: its hospitals are ranked there.
             </p>
-          ) : null}
-          <form action={takeFirst} hidden={!study.search || !study.items.length}>
+          ) : study.items.length > 0 ? (
+          <form action={takeFirst}>
             {id}
             {(["10", "15"] as const).map((n) => (
               <BusyButton key={n} name="n" value={n} label={`Add the first ${n} of the ranking`} busyLabel="Ranking…" hint="The first time today this can take a minute." className={rows.length || n === "15" ? "secondary" : undefined} testid={`hq-first-${n}`} />
             ))}
           </form>
+          ) : null}
           {others.length > 0 && (
             <details className="hq-pick">
               <summary>Choose from {s(others.length, "kept hospital")}</summary>

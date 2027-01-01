@@ -1109,6 +1109,9 @@ test.describe("feasibility workflow", () => {
     test.setTimeout(60_000);
     await signIn(page);
     const base = await studyWithCriteria(page, `E2E hospital questions ${Date.now()}`);
+    await page.goto(`${base}?tab=hospitals`);
+    await expect(page.getByTestId("hq-hospitals")).toContainText("Search for the study first");
+    await expect(page.getByTestId("hq-first-10")).toHaveCount(0);
     await searchForStudy(page, base);
     await page.goto(`${base}?tab=candidates`);
     await page.getByRole("link", { name: "Hospital questions" }).click();

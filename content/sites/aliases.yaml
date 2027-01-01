@@ -1025,6 +1025,31 @@ institutions:
     spellings:
       - University Hospital of North Norway*
       - Universitetssykehuset Nord-Norge*
+  # The health trust that runs the hospital; registries name one, the other or both.
+  - name: Haukeland University Hospital
+    country: Norway
+    city: Bergen
+    ror: "03np4e098"
+    spellings:
+      - Haukeland University Hospital*
+      - Haukeland universitetssykehus*
+      - Haukeland universitetssjukehus*
+      - Helse Bergen
+      - Helse Bergen HF
+      - Helse Bergen Haukeland*
+      - Helse Bergen HF Haukeland*
+  - name: Stavanger University Hospital
+    country: Norway
+    city: Stavanger
+    ror: "04zn72g03"
+    spellings:
+      - Stavanger University Hospital*
+      - Stavanger universitetssykehus*
+      - Stavanger universitetssjukehus*
+      - Helse Stavanger
+      - Helse Stavanger HF
+      - Helse Stavanger Stavanger*
+      - Helse Stavanger HF Stavanger*
   # ---------------- Belgium ----------------
   - name: Universitair Ziekenhuis Leuven
     country: Belgium

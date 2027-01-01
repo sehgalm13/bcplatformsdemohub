@@ -8,7 +8,7 @@ import { loadHospitalQuestions } from "@demo-hub/content";
 import { hospitalsCsv } from "../src/lib/hospital-csv";
 import { hospitalEmail } from "../src/lib/hospital-email";
 import {
-  addAmounts, amountWords, answerFigures, answersFrom, asAnswer, checkWritten, editedText, medicinesNamed, names, parseAmount, parseYesNo, plainText, readReply, rewritten, sameText, studyCodes, textProblems, withStandard,
+  addAmounts, amountWords, answerFigures, answersFrom, asAnswer, byRank, checkWritten, editedText, medicinesNamed, names, parseAmount, parseYesNo, plainText, readReply, rewritten, sameText, studyCodes, textProblems, withStandard,
   type AskedHospital, type HospitalText, type QuestionSet,
 } from "../src/lib/hospital-questions-model";
 import { zipStore } from "../src/lib/zip-store";
@@ -133,6 +133,8 @@ test("figures and the file: estimates together, nobody without one counted, rewo
   const f = answerFigures(rows, () => "2027-01-10", "2027-01-11");
   assert.deepEqual([f.asked, f.answered, f.declined, f.overdue, f.interested], [4, 2, 1, 1, 1]);
   assert.deepEqual(f.eligible, { low: 37, high: 42, hospitals: 2 });
+  const ranked = [3, 1, 2].map((at) => row({ id: `r${at}`, rank: { place: at === 1 ? 1 : 2, tied: 1, of: 3, on: "", at } })).sort(byRank);
+  assert.deepEqual(ranked.map((r) => r.id), ["r1", "r2", "r3"]);
   const csv = hospitalsCsv("Study", set, rows, "2027-01-11");
   assert.match(csv, /^# Internal/);
   assert.match(csv, /Yes\. =SUM\(1\) \[asked in other words\]/);

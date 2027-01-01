@@ -93,12 +93,26 @@ export async function loadHospitals(studyId: string): Promise<HospitalsView | nu
 /** The set's start without Claude. */
 export const plainSet = (s: HospitalStudy): QuestionSet => ({ draft: plainText(standard(), s.items, s.condition, s.countries), versions: [] });
 
+/**
+ * The points of the study at a glance: they say what kind of study it is, which no criterion does. It is written in the background
+ * after the reading, so one still on its way is waited for.
+ */
+async function overviewOf(s: HospitalStudy) {
+  let sum = summaryOf(s.summary);
+  for (const end = Date.now() + 90_000; sum?.status === "running" && Date.now() < end; ) {
+    await new Promise((r) => setTimeout(r, 2000));
+    sum = summaryOf((await db.feasibilityStudy.findUnique({ where: { id: s.id }, select: { summary: true } }))?.summary);
+  }
+  return sum?.overview ?? [];
+}
+
 /** Claude writes the study's part; checked before it is stored. Neither the customer, the title nor the protocol's text is sent. */
 export async function writtenSet(s: HospitalStudy, by: string): Promise<QuestionSet> {
   const old = setOf(s.hospitalQuestions);
   const std = withStandard(standard(), s.condition, []);
   const hidden = (t: string) => s.secret.names.some((n) => names(t, n));
-  const study = (summaryOf(s.summary)?.overview ?? []).filter((p) => p.topic !== "question" && !hidden(p.text)).map((p) => `${p.topic}: ${p.text}`);
+  const overview = await overviewOf(s);
+  const study = overview.filter((p) => p.topic !== "question" && !hidden(p.text)).map((p) => `${p.topic}: ${p.text}`);
   const { output, usage, promptVersion } = await writeHospitalQuestions({
     disease: s.condition,
     countries: s.countries,
@@ -107,5 +121,9 @@ export async function writtenSet(s: HospitalStudy, by: string): Promise<Question
     standard_questions: std.map((q) => q.text),
   });
   const checked = checkWritten(output, s.items, [s.condition, ...study].join(" "), s.secret, std, newId);
-  return { draft: rewritten(old?.draft ?? plainSet(s).draft, std, checked), versions: old?.versions ?? [], ai: { at: new Date().toISOString(), by, model: usage.model, promptVersion, dropped: checked.dropped } };
+  return {
+    draft: rewritten(old?.draft ?? plainSet(s).draft, std, checked),
+    versions: old?.versions ?? [],
+    ai: { at: new Date().toISOString(), by, model: usage.model, promptVersion, dropped: checked.dropped, ...(overview.some((p) => p.topic === "design") ? {} : { noDesign: true }) },
+  };
 }
