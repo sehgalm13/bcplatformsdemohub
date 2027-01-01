@@ -921,6 +921,9 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("rs-changed")).toContainText("The criteria were changed after this ranking");
     await expect(page.getByTestId("rs-row").first().getByRole("checkbox")).toBeDisabled();
     await expect(page.getByTestId("rs-rerun"), "asked already: the search stays").toHaveCount(0);
+    await page.getByTestId("rs-changed").getByRole("button", { name: "Rank again" }).click();
+    await expect(page.getByTestId("rs-changed")).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByTestId("rs-row").first().getByRole("checkbox")).toBeChecked();
     await page.goto(`${base}?tab=questions`);
     await expect(page.getByTestId("hq-state")).toHaveText("Changed since version 1: not approved");
     await page.getByTestId("hq-approve").click();
