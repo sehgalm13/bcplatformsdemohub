@@ -325,7 +325,7 @@ model SavedSearch {
   comments  SavedSearchComment[]
   members   SavedSearchMember[]
   links     SavedSearchLink[]
-  /// Feasibility studies that link to it (never shown on the search or behind its private link)
+  /// Feasibility studies that link to it (shown on its page in the hub; never behind its private link, in its email or in what is kept of it)
   studies   FeasibilityStudy[]
 
   @@index([createdBy])
@@ -494,8 +494,10 @@ model FeasibilityStudy {
   countries    String[]
   /// The study's own search in Site Intelligence (its address, without the page's filters): what the assessment and the report rest on
   search       String   @default("")
-  /// A saved Site Intelligence search from before the protocol, linked for whoever wants to look; nothing is taken from it
+  /// The saved Site Intelligence search from before the protocol, linked for whoever wants to look
   savedSearchId String?
+  /// The settings of the saved search it was planned from ("Plan feasibility study"): its own search starts with them
+  startSearch  String   @default("")
   savedSearch  SavedSearch? @relation(fields: [savedSearchId], references: [id], onDelete: SetNull)
   /// Version 2: data partners added
   withPartners Boolean  @default(false)

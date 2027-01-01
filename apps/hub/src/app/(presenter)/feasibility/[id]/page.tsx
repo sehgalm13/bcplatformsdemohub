@@ -187,7 +187,7 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
       {tab === "criteria" && <CriteriaTab l={l} biomarkerWords={terms.biomarker_words} readonly={readonly} prefill={q.new?.slice(0, 500)} edit={q.edit} aiOn={aiConfigured()} view={q.view} point={q.point} />}
       {missing && <Keeping state={missing} studyId={s.id} search={s.search} />}
       {tab === "public" && !(missing && !currentRun) && (
-        <SearchTab study={{ id: s.id, sample: s.sample, search: s.search, condition: s.condition, countries: s.countries }} runs={runs} current={currentRun} before={beforeRun} kept={new Set(candidates.map((c) => c.key))} partners={partnerLists!} />
+        <SearchTab study={{ id: s.id, sample: s.sample, search: s.search, startSearch: s.startSearch, condition: s.condition, countries: s.countries }} runs={runs} current={currentRun} before={beforeRun} kept={new Set(candidates.map((c) => c.key))} partners={partnerLists!} />
       )}
       {tab === "candidates" && <CandidatesTab studyId={s.id} items={l.items} countries={s.countries} biomarkerWords={terms.biomarker_words} candidates={candidates} readonly={readonly} partnerIndex={partnerLists?.index ?? null} />}
       {hospitals && <HospitalsTab v={hospitals} aiOn={aiConfigured()} readonly={readonly} edit={q.edit === "text"} />}

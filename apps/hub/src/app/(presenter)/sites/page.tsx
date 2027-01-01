@@ -315,7 +315,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
       <SiShell sp={sp} mode="registries" start>
         <section className="sx-panel sx-start">
           <h1>Which hospitals have studied this disease?</h1>
-          {from && !study?.search && !study?.last && <p className="small muted" data-testid="fk-filled">Filled in from the protocol: check the disease and the countries.</p>}
+          {from && !study?.search && !study?.last && <p className="small muted" data-testid="fk-filled">{study?.startSearch ? "Filled in from the saved search this study was planned from." : "Filled in from the protocol: check the disease and the countries."}</p>}
           {error && (
             <p className="issue-error" role="alert" data-testid="si-error">
               {error}

@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import type { SnapInstitution, SnapRecord } from "../src/lib/feasibility-public-model";
 import { recordCounts, recordRows, parseRecordFilter, periodWords, statedWords } from "../src/lib/study-records-model";
-import { firstSearch, institutionKey, joined, keepHolder, keepRecord, keepSite, keptWords, narrowedBy, queryIn, sameScope, sameSearch, searchIn } from "../src/lib/study-search-model";
+import { firstSearch, institutionKey, joined, keepHolder, keepRecord, keepSite, keptWords, narrowedBy, otherScope, plannedFrom, queryIn, sameScope, sameSearch, searchIn } from "../src/lib/study-search-model";
 
 test("the study's search: what decides what is found, and nothing else", () => {
   const s = searchIn({ study: "abc", condition: " Lung cancer ", countries: ["Finland", "Germany"], status: "any", view: "studies", page: "2", find: "x", partners: "1" });
@@ -24,6 +24,23 @@ test("a study starts from the protocol's disease and countries, never from its f
   assert.equal(firstSearch({ search: "condition=copd", condition: "asthma", countries: ["Italy"] }, null), "condition=copd", "its own search goes before");
   assert.equal(firstSearch({ search: "", condition: "asthma", countries: ["Italy"] }, { condition: "severe asthma", countries: ["Spain"], since: 2016, sinceFrom: "" }), "condition=severe+asthma&countries=Spain");
   assert.equal(firstSearch({ search: "", condition: "", countries: [] }, null), "");
+  const planned = { search: "", startSearch: "condition=copd&since=2015", condition: "asthma", countries: ["Italy"] };
+  assert.equal(firstSearch(planned, null), "condition=copd&since=2015", "the saved search it was planned from, settings and all");
+  assert.equal(firstSearch({ ...planned, search: "condition=gout" }, null), "condition=gout");
+});
+
+test("a study planned from a saved search: its settings, and what the protocol names instead", () => {
+  assert.equal(plannedFrom("condition=Asthma&countries=Italy&since=2015&view=publications&find=x"), "condition=Asthma&countries=Italy&since=2015");
+  assert.equal(plannedFrom("mode=rwd&cat=all&condition=Asthma&countries=Italy&status=planned&types=x&go=1"), "condition=Asthma&countries=Italy", "of another kind only the disease and countries");
+  assert.equal(plannedFrom("mode=rwd&cat=ern&countries=Italy"), "");
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const from = (condition: string, countries: string[], search = "condition=Asthma&countries=Germany&countries=Italy&since=2015") => otherScope(search, { condition, countries }, same);
+  assert.equal(from("asthma", ["Italy", "Germany"]), null);
+  assert.equal(from("", []), null, "a protocol that names neither says nothing against the search");
+  assert.equal(from("asthma", ["Italy"], ""), null);
+  assert.deepEqual(from("asthma", ["Italy", "Spain"]), { disease: false, missing: ["Spain"], extra: ["Germany"], search: "condition=Asthma&countries=Italy&countries=Spain&since=2015" });
+  assert.deepEqual(from("copd", []), { disease: true, missing: [], extra: [], search: "condition=copd&countries=Germany&countries=Italy&since=2015" });
+  assert.equal(from("asthma", ["Italy"], "condition=Asthma"), null, "every country covers the protocol's");
 });
 
 test("what narrows a search is said in words", () => {

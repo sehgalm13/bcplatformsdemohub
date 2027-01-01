@@ -287,7 +287,7 @@ test("a real-world data search is saved too, and only its people see it", async 
   await other.close();
 });
 
-test("a feasibility study links to a saved search: colleagues can open it, and nothing of the study shows on it", async ({ page, browser }) => {
+test("a feasibility study links to a saved search: colleagues can open it, and only the hub shows the study", async ({ page, browser }) => {
   test.setTimeout(120_000);
   await signIn(page);
   await page.goto(SEARCH);
@@ -319,15 +319,87 @@ test("a feasibility study links to a saved search: colleagues can open it, and n
   await colleague.goto(study);
   await colleague.getByTestId("fs-saved-link").click();
   await expect(colleague.getByTestId("ss-settings")).toBeVisible();
-  await colleague.reload(); // the browser still holds the study's page it came from
-  await expect(colleague.getByTestId("ss-settings")).toBeVisible();
-  expect(await colleague.content()).not.toContain(title);
+  await colleague.getByTestId("ps-open").click();
+  await expect(colleague.getByTestId("ps-list")).toContainText(title);
   await page.goto(saved);
-  await expect(page.getByTestId("ss-settings")).toBeVisible();
-  expect(await page.content()).not.toContain(title);
+  await expect(page.getByTestId("ps-open")).toHaveText("Feasibility study");
+  await page.getByTestId("ps-open").click();
+  await expect(page.getByTestId("ps-submit")).toBeHidden();
+  await page.getByTestId("ps-another").click();
+  await expect(page.getByTestId("ps-submit")).toBeVisible();
   // Taken off again
   await page.goto(study);
   await page.getByRole("button", { name: "Take the link off" }).click();
   await expect(page.getByTestId("fs-saved-link")).toHaveCount(0);
   await colleague.context().close();
+});
+
+test("a study is planned from a saved search: the same settings, the protocol's own countries offered, nothing of it on the private link", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&since=2016");
+  await save(page, "E2E Fictional Pharma", "Before the protocol");
+  const saved = page.url().split("?")[0];
+  await page.getByTestId("ps-open").click();
+  await expect(page.getByTestId("ps-customer")).toHaveValue("E2E Fictional Pharma");
+  await expect(page.getByTestId("ps-title")).toHaveValue("Lung cancer");
+  const title = `E2E planned study ${Date.now()}`;
+  await page.getByTestId("ps-title").fill(title);
+  await page.getByTestId("ps-customer").fill("e2e fictional pharma");
+  await page.getByTestId("ps-submit").click();
+  await expect(page).toHaveURL(/\/feasibility\/[^/?]+\?tab=protocol/);
+  await expect(page.getByTestId("fz-msg")).toContainText("The study is planned.");
+  const study = page.url().split("?")[0];
+  // The customer's account whatever its case, and not searched yet.
+  await expect(page.getByTestId("fz-study-band")).toContainText("E2E Fictional Pharma");
+  await expect(page.getByTestId("fz-step-search")).toHaveAttribute("data-done", "0");
+
+  // The protocol (fictional) names other countries than the saved search.
+  const fx = JSON.parse(readFileSync(new URL("./fixtures/protocol-ai.json", import.meta.url), "utf8")) as { protocol: string };
+  await page.getByTestId("fz-protocol-text").fill(fx.protocol);
+  await page.getByTestId("fz-save-protocol").click();
+  await expect(page.getByTestId("fz-msg")).toContainText("Saved.");
+  await page.getByTestId("fz-read").click();
+  await expect(page.getByTestId("fz-msg")).toContainText("items proposed");
+  await page.getByTestId("fz-step-search").click();
+  await expect(page.locator("[name=condition]")).toHaveValue("lung cancer");
+  await expect(page.locator("[name=since]")).toHaveValue("2016");
+  await expect(page.getByTestId("fk-filled")).toContainText("Filled in from the saved search");
+  await expect(page.getByTestId("fk-differs")).toContainText("The saved search differs from the protocol: it leaves out");
+  // The same results as the saved search, now ranked by the protocol.
+  await page.getByRole("button", { name: "Find sites" }).click();
+  await expect(page.getByTestId("fk-own")).toContainText("The study's own search");
+  await expect(page.getByTestId("si-sort")).toHaveValue("match");
+  await expect(page).toHaveURL(/since=2016/);
+  await expect(page.getByTestId("fk-differs")).toContainText("This search differs from the protocol");
+  await page.getByTestId("fk-differs").getByRole("link").click();
+  await expect(page.getByTestId("fk-differs")).toHaveCount(0);
+  await expect(page.getByTestId("fk-other")).toContainText("Not the study's own search.");
+
+  // The hub leads from one to the other; the private link says nothing of the study.
+  await page.goto(`${study}?tab=overview`);
+  await expect(page.getByTestId("fs-saved-link")).toHaveAttribute("href", `/sites/saved/${saved.split("/").pop()}`);
+  await page.goto(saved);
+  await page.getByTestId("ps-open").click();
+  await page.getByTestId("ps-list").getByRole("link", { name: title }).click();
+  await expect(page).toHaveURL(new RegExp(study.split("/").pop()!));
+  await page.goto(saved);
+  await page.getByTestId("ss-share").click();
+  const sent = page.waitForRequest((r) => r.method() === "POST" && r.url().includes("/sites/saved/"));
+  await page.getByTestId("ss-share-send").click();
+  await sent;
+  const link = (await page.getByTestId("ss-link").textContent())!.trim();
+  await page.getByTestId("ss-share-box").getByLabel("Close").click();
+  await page.getByTestId("ss-share").click();
+  const [ready] = await Promise.all([page.waitForEvent("download"), page.getByTestId("ss-share-outlook").click()]);
+  const eml = readFileSync((await ready.path())!, "utf8");
+  const mail = [...eml.matchAll(/Content-Transfer-Encoding: base64\r?\n(?:[^\r\n]+\r?\n)*\r?\n([\s\S]+?)\r?\n--/g)].map((m) => Buffer.from(m[1], "base64").toString("utf8")).join("\n");
+  expect(mail).toContain("E2E Fictional Pharma");
+  expect(mail).not.toContain(title);
+  const guest = await (await browser.newContext()).newPage();
+  await guest.goto(link);
+  await expect(guest.getByTestId("ss-settings")).toBeVisible();
+  const seen = await guest.content();
+  for (const word of [title, "feasibility", "Feasibility", study.split("/").pop()!]) expect(seen).not.toContain(word);
+  await guest.context().close();
 });

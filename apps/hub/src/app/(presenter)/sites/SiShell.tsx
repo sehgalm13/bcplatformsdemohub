@@ -1,6 +1,8 @@
 import { StudyTop } from "@/components/feasibility/StudyTop";
 import { siteHref, studyHere, type StudyHere } from "@/lib/study-place";
-import { firstSearch, sameScope, sameSearch, searchIn } from "@/lib/study-search-model";
+import { naming } from "@/lib/disease-names";
+import { allNamesOf } from "@/lib/epi-fetch";
+import { firstSearch, otherScope, sameScope, sameSearch, searchIn } from "@/lib/study-search-model";
 import { makeStudySearch } from "../feasibility/search-actions";
 import Link from "next/link";
 import { Info } from "@/components/sites/Info";
@@ -158,6 +160,8 @@ function StudySearch({ study, sp, mode, about }: { study: StudyHere; sp: Params;
   const condition = one(sp.condition);
   const here = mode === "registries" ? searchIn(sp) : "";
   const isOwn = mode === "registries" ? !here || sameSearch(study.search, here) : !study.search || !condition || sameScope(study.search, condition, many(sp.countries));
+  // Planned from a saved search: the protocol may ask for something else than was searched before it.
+  const other = study.startSearch && mode === "registries" ? otherScope(here || own, study.protocol, sameDisease) : null;
   const day = study.last?.ranAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   return (
     <>
@@ -193,9 +197,22 @@ function StudySearch({ study, sp, mode, about }: { study: StudyHere; sp: Params;
           </div>
         )}
       </div>
+      {other && (
+        <p className="fs-differs" data-testid="fk-differs">
+          <span>
+            {here ? "This search" : "The saved search"} differs from the protocol: {differs(other, study.protocol.condition)}.
+          </span>{" "}
+          <Link href={siteHref(other.search)}>Search what the protocol names</Link>
+        </p>
+      )}
     </>
   );
 }
+/** By any of its names, and also when one is a form of the other ("severe asthma"): only another disease is worth a word. */
+const sameDisease = (a: string, b: string) => [[a, b], [b, a]].some(([x, y]) => naming([x, ...allNamesOf(x)], y) === "named");
+const listed = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l.at(-1)}`);
+const differs = (o: NonNullable<ReturnType<typeof otherScope>>, condition: string) =>
+  [o.disease ? `the protocol is about ${condition}` : "", o.missing.length ? `it leaves out ${listed(o.missing)}` : "", o.extra.length ? `the protocol does not name ${listed(o.extra)}` : ""].filter(Boolean).join("; ");
 
 /** The views of a real-world data search: the same tabs as in "Studies and sites", in the same place. */
 function RwdTabs({ sp, cat }: { sp: Params; cat: Cat }) {

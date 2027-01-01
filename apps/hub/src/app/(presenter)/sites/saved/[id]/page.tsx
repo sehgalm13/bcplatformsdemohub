@@ -5,11 +5,12 @@ import { AutoRefresh } from "@/components/feasibility/AutoRefresh";
 import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
 import { SavedSearchView } from "@/components/sites/SavedSearchView";
 import { ChangeSearch, ForgetChange } from "@/components/sites/SaveSearch";
+import { PlanStudy } from "@/components/sites/PlanStudy";
 import { ShareSearch } from "@/components/sites/ShareSearch";
 import { db } from "@/lib/db";
 import { longDate } from "@/lib/leave-behind-email";
 import { changesBetween, versionStatus, type SearchSnapshot } from "@/lib/saved-search-model";
-import { addMember, backgroundDue, diseaseOf, searchFor, versionContent } from "@/lib/saved-search";
+import { addMember, backgroundDue, diseaseOf, paramsOf, searchFor, versionContent } from "@/lib/saved-search";
 import { requirePresenter, requireSignedIn } from "@/lib/session";
 import { addComment, deleteSearch, renameCustomer, switchOffLink, tryAgain } from "../actions";
 
@@ -33,10 +34,11 @@ export default async function SavedSearchPage({ params, searchParams }: { params
     );
   const v = s.versions.find((x) => x.number === Number(asked)) ?? s.versions[s.versions.length - 1];
   const before = s.versions.filter((x) => x.number < v.number).pop();
-  const [full, prev, hubUsers] = await Promise.all([
+  const [full, prev, hubUsers, studies] = await Promise.all([
     db.savedSearchVersion.findUniqueOrThrow({ where: { id: v.id }, select: { snapshot: true, summary: true, overview: true, background: true } }),
     before ? db.savedSearchVersion.findUnique({ where: { id: before.id }, select: { snapshot: true } }) : null,
     db.presenter.findMany({ where: { disabledAt: null, username: { not: me } }, orderBy: { username: "asc" }, select: { username: true } }),
+    db.feasibilityStudy.findMany({ where: { savedSearchId: s.id, sample: false }, orderBy: { createdAt: "desc" }, select: { id: true, title: true, account: { select: { name: true } } } }),
     addMember(s.id, me, true),
   ]);
   const { snapshot, summary, overview, background } = versionContent(full);
@@ -108,6 +110,7 @@ export default async function SavedSearchPage({ params, searchParams }: { params
             <ChangeSearch into={{ id: s.id, title: s.title, customer: s.customer }} query={v.query}>
               Change the search
             </ChangeSearch>
+            <PlanStudy searchId={s.id} version={v.number} title={paramsOf(v.query).condition?.[0] ? s.title : ""} customer={s.customer.slice(0, 120)} lead={me} studies={studies.map((x) => ({ id: x.id, title: x.title, customer: x.account.name }))} />
             {snapshot && <ShareSearch searchId={s.id} version={v.number} colleagues={hubUsers.map((u) => u.username)} table={snapshot.tables.find((t) => t.geo)} head={{ title: snapshot.title, under: `For ${s.customer}  |  Searched on ${longDate(snapshot.at.slice(0, 10))}` }} />}
           </>
         }

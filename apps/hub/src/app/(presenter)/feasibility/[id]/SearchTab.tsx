@@ -84,7 +84,7 @@ export function SearchTab({
   kept,
   partners,
 }: {
-  study: { id: string; sample: boolean; search: string; condition: string; countries: string[] };
+  study: { id: string; sample: boolean; search: string; startSearch: string; condition: string; countries: string[] };
   /** Every kept run, the latest first. */
   runs: RunHead[];
   current: (RunHead & { snapshot: PublicSnapshot }) | null;

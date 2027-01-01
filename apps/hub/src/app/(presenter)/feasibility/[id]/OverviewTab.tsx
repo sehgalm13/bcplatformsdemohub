@@ -116,7 +116,7 @@ export function OverviewTab({
                   Earlier search{" "}
                   <InfoTip
                     title="A search from before the protocol"
-                    text="A link to a saved Site Intelligence search, for whoever wants to see what it suggested then. Nothing is taken from it: the study starts from its protocol. Everyone using the hub can open a search that is linked here. The saved search itself, and the private link a customer may have, never show that this study exists."
+                    text="The saved Site Intelligence search this study was planned from, or that was linked here. A study planned from one starts its own search with the same settings; of a linked one nothing is taken. Everyone using the hub can open it. The private link a customer may have, and the email, never show that this study exists."
                   />
                 </dt>
                 <dd data-testid="fs-saved">

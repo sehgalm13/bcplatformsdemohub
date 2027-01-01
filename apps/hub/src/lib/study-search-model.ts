@@ -59,12 +59,40 @@ export function narrowedBy(q: SiteQuery, topicLabel: (id: string) => string | un
   ].filter(Boolean);
 }
 
-/** The search a study starts from: its own, else the one of its last run, else the protocol's disease and countries. No start year: a hospital's older trials are experience too. */
-export function firstSearch(s: { search: string; condition: string; countries: string[] }, last: PublicSnapshot["params"] | null): string {
+/** The search a study starts from: its own, else the one of its last run, else the saved search it was planned from, else the protocol's disease and countries. No start year: a hospital's older trials are experience too. */
+export function firstSearch(s: { search: string; startSearch?: string; condition: string; countries: string[] }, last: PublicSnapshot["params"] | null): string {
   if (s.search) return s.search;
+  if (!last && s.startSearch) return s.startSearch;
   const condition = (last?.condition ?? s.condition).trim();
   if (condition.length < 3) return "";
   return searchOf({ condition, terms: "", countries: last?.countries ?? s.countries, types: [], status: "any", since: null, topic: null });
+}
+
+/** The settings of a saved search a study planned from it starts with: a search of the registries whole, of any other kind its disease and countries. */
+export function plannedFrom(query: string): string {
+  const p = paramsIn(query);
+  return searchIn(p.mode?.[0] ? { condition: p.condition, countries: p.countries } : p);
+}
+
+export interface ProtocolScope {
+  condition: string;
+  countries: string[];
+}
+/**
+ * What the protocol names and a search planned before it does not, or the other way round: then the same results would be ranked
+ * for another question. Null when they agree, or the protocol names neither. `sameDisease` knows every name of a disease.
+ */
+export function otherScope(search: string, protocol: ProtocolScope, sameDisease: (a: string, b: string) => boolean): { disease: boolean; missing: string[]; extra: string[]; search: string } | null {
+  const q = queryIn(search);
+  if (!q) return null;
+  const condition = protocol.condition.trim();
+  const disease = condition.length >= 3 && !sameDisease(condition, q.condition);
+  const named = protocol.countries.filter((c) => ALL_COUNTRIES.includes(c));
+  // No country ticked is every country: it covers what the protocol names.
+  const missing = q.countries.length ? named.filter((c) => !q.countries.includes(c)) : [];
+  const extra = named.length ? q.countries.filter((c) => !named.includes(c)) : [];
+  if (!disease && !missing.length && !extra.length) return null;
+  return { disease, missing, extra, search: searchOf({ ...q, condition: disease ? condition : q.condition, countries: named.length ? named : q.countries }) };
 }
 
 // ---------- keeping ----------

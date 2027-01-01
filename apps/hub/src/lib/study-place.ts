@@ -6,7 +6,7 @@ import { nextStep, readyIssues, stepOf, studySteps, type StudyStep, type StudyTy
 import { runPublicSearch } from "./feasibility-public";
 import type { PublicSnapshot } from "./feasibility-public-model";
 import { questionOf } from "./ranking-model";
-import { narrowedBy, queryIn, sameSearch } from "./study-search-model";
+import { narrowedBy, queryIn, sameSearch, type ProtocolScope } from "./study-search-model";
 import { sharedWork } from "./progress";
 import { shared } from "./shared";
 import { siteTopicList } from "./site-intel";
@@ -26,6 +26,10 @@ export interface StudyHere {
   countries: string[];
   /** The study's own search ("" until the first). */
   search: string;
+  /** The settings of the saved search it was planned from, or "". */
+  startSearch: string;
+  /** The disease and countries Claude read in the protocol. */
+  protocol: ProtocolScope;
   /** Its last run: when, and with which search. */
   last: { ranAt: Date; params: PublicSnapshot["params"] } | null;
   /** The study period as the criteria word it, for the form's hint. */
@@ -49,13 +53,18 @@ export function siteHref(query: string): string {
   return `/sites?study=${s.id}${q ? `&${q}` : ""}`;
 }
 
+const protocolScope = (reading: unknown): ProtocolScope => {
+  const r = reading as Partial<ProtocolScope> | null;
+  return { condition: r?.condition ?? "", countries: r?.countries ?? [] };
+};
+
 /** Reads the study a page is for (`?study=`) and makes it known to the request. An unknown one leaves the plain search. */
 export async function enterStudy(id: string | string[] | undefined): Promise<StudyHere | null> {
   if (typeof id !== "string" || !/^[a-z0-9]{10,40}$/.test(id)) return null;
   const s = await db.feasibilityStudy.findUnique({
     where: { id },
     select: {
-      id: true, title: true, sample: true, withPartners: true, condition: true, countries: true, search: true, protocolSource: true, studyTypes: true, reading: true,
+      id: true, title: true, sample: true, withPartners: true, condition: true, countries: true, search: true, startSearch: true, protocolSource: true, studyTypes: true, reading: true,
       account: { select: { name: true } },
       items: { orderBy: { order: "asc" } },
       questions: { select: { id: true, question: true, answer: true } },
@@ -95,6 +104,8 @@ export async function enterStudy(id: string | string[] | undefined): Promise<Stu
     condition: s.condition,
     countries: s.countries,
     search: s.search,
+    startSearch: s.startSearch,
+    protocol: protocolScope(s.reading),
     last: last ? { ranAt: last.ranAt, params: last.params as unknown as PublicSnapshot["params"] } : null,
     period: items.find((i) => i.kind === "period")?.wording ?? "",
     question: questionOf(s, [...items, ...waiting]),
