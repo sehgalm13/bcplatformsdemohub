@@ -74,7 +74,7 @@ export async function ResultsPage({ me, sp }: { me: string; sp: Record<string, s
         ready.length > 0 && (
           <>
             <DiseaseOverview condition={run.scope.condition} />
-            <section className="sv-results sp-results" aria-labelledby="sp-results-h" data-testid="sp-results">
+            <section className="sv-results sp-results" aria-labelledby="sp-results-h" data-testid="sp-found">
               <div className="sv-head">
                 <h2 id="sp-results-h">Results</h2>
                 <span className="muted">of every page, as searched on {longDate(ready[0].at.slice(0, 10))}</span>

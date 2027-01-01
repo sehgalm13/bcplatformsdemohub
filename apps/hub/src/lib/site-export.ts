@@ -1,4 +1,5 @@
 import "server-only";
+import { listed } from "./search-steps";
 import { storedReads, type PaperReads } from "./paper-reading";
 import { publishedStudiesCsv } from "./pmc-model";
 import { runStudiesSearch, studiesSourceLine } from "./pubmed";
@@ -185,7 +186,7 @@ function alsoNamed(condition: string): string {
 /** The real-world data sources of an RWD-mode search as CSV (HMA-EMA catalogue metadata). */
 async function rwdExport(sp: Record<string, string[]>): Promise<Response> {
   try {
-    const q = parseRwdQuery(sp);
+    const q = parseRwdQuery(listed(sp));
     const f = await searchRwd(q);
     const query = [
       q.condition ? `condition "${q.condition}"${alsoNamed(q.condition)}` : "any condition",
@@ -220,7 +221,7 @@ async function rwdExport(sp: Record<string, string[]>): Promise<Response> {
 /** The HDR UK Gateway datasets of an RWD-mode search as CSV. */
 async function hdrExport(sp: Record<string, string[]>): Promise<Response> {
   try {
-    const q = parseHdrQuery(sp);
+    const q = parseHdrQuery(listed(sp));
     const f = await searchHdr(q);
     if (!f.readAt) return new Response(f.loading ?? "The HDR UK Gateway has not been read yet", { status: 503 });
     const query = [
@@ -300,7 +301,7 @@ async function publishedStudiesExport(sp: Record<string, string[]>): Promise<Res
 
 async function claimsExport(sp: Record<string, string[]>): Promise<Response> {
   try {
-    const q = parseClaimsQuery(sp);
+    const q = parseClaimsQuery(listed(sp));
     const f = await searchClaims(q);
     const query = [
       `countries ${q.countries.length ? q.countries.join("; ") : "all"}`,
@@ -323,7 +324,7 @@ async function claimsExport(sp: Record<string, string[]>): Promise<Response> {
 /** EHDEN's data partners as CSV (names, countries, regions, websites, ROR). */
 async function ehdenExport(sp: Record<string, string[]>): Promise<Response> {
   try {
-    const q = parseEhdenQuery(sp);
+    const q = parseEhdenQuery(listed(sp));
     const f = await searchEhden(q);
     if (!f.readAt) return new Response(f.error ?? "EHDEN's list has not been read yet", { status: 503 });
     const query = [q.text ? `name or region "${q.text}"` : "all partners", `countries ${q.countries.length ? q.countries.join("; ") : "all"}`, `from the copy read on ${f.readAt.slice(0, 10)} (${f.read} partners)`].join(", ");
@@ -343,7 +344,7 @@ async function ehdenExport(sp: Record<string, string[]>): Promise<Response> {
 /** The French national catalogue's datasets of an RWD-mode search as CSV. */
 async function hdhExport(sp: Record<string, string[]>): Promise<Response> {
   try {
-    const q = parseHdhQuery(sp);
+    const q = parseHdhQuery(listed(sp));
     const f = await searchHdh(q);
     if (!f.readAt) return new Response(f.loading ?? "The French national catalogue has not been read yet", { status: 503 });
     const fr = q.condition ? frenchTerms(allNamesOf(q.condition)).map((t) => t.join(" ")) : [];
@@ -374,7 +375,7 @@ async function hdhExport(sp: Record<string, string[]>): Promise<Response> {
 /** The BBMRI-ERIC Directory's collections of an RWD-mode search as CSV. */
 async function bbmriExport(sp: Record<string, string[]>): Promise<Response> {
   try {
-    const q = parseBbmriQuery(sp);
+    const q = parseBbmriQuery(listed(sp));
     const f = await searchBbmri(q);
     if (!f.readAt) return new Response(f.loading ?? "The BBMRI-ERIC Directory has not been read yet", { status: 503 });
     const icd = q.condition ? collectionIcd(allNamesOf(q.condition)) : [];
@@ -409,7 +410,7 @@ async function bbmriExport(sp: Record<string, string[]>): Promise<Response> {
 /** The HMA-EMA catalogue's studies of an RWD-mode search as CSV (from the last uploaded study export). */
 async function studiesExport(sp: Record<string, string[]>): Promise<Response> {
   try {
-    const q = parseStudyQuery(sp);
+    const q = parseStudyQuery(listed(sp));
     const f = await searchEmaStudies(q);
     if (!f.importedAt) return new Response("No study export of the HMA-EMA catalogue has been uploaded yet", { status: 503 });
     const query = [
@@ -443,7 +444,7 @@ async function studiesExport(sp: Record<string, string[]>): Promise<Response> {
 /** The ERN member hospitals as CSV (hospital, networks and membership, ROR). */
 async function ernExport(sp: Record<string, string[]>): Promise<Response> {
   try {
-    const q = parseErnQuery(sp);
+    const q = parseErnQuery(listed(sp));
     const f = await searchErn(q);
     if (!f.readAt) return new Response(f.error ?? "The ERN member list has not been read yet", { status: 503 });
     const query = [
@@ -471,7 +472,7 @@ async function ernExport(sp: Record<string, string[]>): Promise<Response> {
 /** ERDRI's rare disease registries as CSV (registry, holder, cases, ERN, Orphacodes, ROR). */
 async function erdriExport(sp: Record<string, string[]>): Promise<Response> {
   try {
-    const q = parseErdriQuery(sp);
+    const q = parseErdriQuery(listed(sp));
     const f = await searchErdri(q);
     if (!f.readAt) return new Response(f.loading ?? "ERDRI has not been read yet", { status: 503 });
     const query = [
@@ -504,7 +505,7 @@ async function erdriExport(sp: Record<string, string[]>): Promise<Response> {
 /** The Health-RI catalogue's datasets as CSV (people named as publishers are never included). */
 async function hriExport(sp: Record<string, string[]>): Promise<Response> {
   try {
-    const q = parseHriQuery(sp);
+    const q = parseHriQuery(listed(sp));
     const f = await searchHri(q);
     if (!f.readAt) return new Response(f.error ?? "The Health-RI catalogue has not been read yet", { status: 503 });
     const nl = q.condition ? dutchTerms(allNamesOf(q.condition)) : [];

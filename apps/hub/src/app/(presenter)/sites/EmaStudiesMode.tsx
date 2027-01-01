@@ -1,3 +1,4 @@
+import { listed } from "@/lib/search-steps";
 import { siteHref } from "@/lib/site-href";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
 import { allNamesOf } from "@/lib/epi-fetch";
@@ -42,7 +43,7 @@ export async function EmaStudiesMode({ sp }: { sp: Params }) {
   let q: StudyQuery | null = null;
   let error: string | null = null;
   try {
-    q = parseStudyQuery(sp);
+    q = parseStudyQuery(listed(sp));
   } catch (e) {
     if (e instanceof StudyQueryError) error = e.message;
     else throw e;
@@ -135,7 +136,7 @@ function StudyNote({ f, children, bare }: { f: Pick<Fetch, "importedAt" | "read"
 }
 
 /** A data source's name, linked to its row in the Data sources view when the uploaded data-source export has it. */
-function SourceLink({ name, sources, testid }: { name: string; sources: Map<string, string>; testid?: string }) {
+function SourceLink({ name, sources, testid, sp }: { name: string; sources: Map<string, string>; testid?: string; sp: Params }) {
   const id = sources.get(nameKey(name));
   if (!id)
     return (
@@ -144,7 +145,7 @@ function SourceLink({ name, sources, testid }: { name: string; sources: Map<stri
       </span>
     );
   return (
-    <Link href={siteHref(`/sites?${withParams({ mode: "rwd", go: "1", source: id }, {})}`)} title="Open this data source" data-testid={testid}>
+    <Link href={siteHref(`/sites?${withParams({ mode: "rwd", go: "1", condition: sp.condition, countries: sp.countries, whole: "all", source: id }, {})}`)} title="Open this data source" data-testid={testid}>
       {name}
     </Link>
   );
@@ -155,7 +156,7 @@ function StudyResults({ q, sp, f, sources }: { q: StudyQuery; sp: Params; f: Fet
   const named = f.rows.filter((r) => r.match === "named").length;
   const instName = q.inst ? f.rows.flatMap((r) => [...r.institutions, ...r.otherInstitutions]).find((n) => nameKey(n) === q.inst) : undefined;
   const dsName = q.ds ? f.rows.flatMap((r) => r.dataSources).find((n) => nameKey(n) === q.ds) : undefined;
-  const filterLink = (change: Params) => siteHref(`/sites?${withParams({ mode: "rwd", view: "studies", go: "1", condition: sp.condition, countries: sp.countries }, change)}`);
+  const filterLink = (change: Params) => siteHref(`/sites?${withParams({ mode: "rwd", view: "studies", go: "1", condition: sp.condition, countries: sp.countries, whole: sp.whole }, change)}`);
   return (
     <>
       <section className="sx-sum" data-testid="study-summary" aria-labelledby="study-sum-h">
@@ -221,7 +222,7 @@ function StudyResults({ q, sp, f, sources }: { q: StudyQuery; sp: Params; f: Fet
             <ol className="small">
               {lead.dataSources.slice(0, 8).map((d) => (
                 <li key={d.key}>
-                  <SourceLink name={d.name} sources={sources} />{" "}
+                  <SourceLink sp={sp} name={d.name} sources={sources} />{" "}
                   <Link href={filterLink({ ds: d.key })} className="muted" title="The studies that used it">
                     ({d.n} {d.n === 1 ? "study" : "studies"})
                   </Link>
@@ -256,7 +257,7 @@ function StudyResults({ q, sp, f, sources }: { q: StudyQuery; sp: Params; f: Fet
               </thead>
               <tbody>
                 {f.rows.slice(0, SHOWN).map((r) => (
-                  <Row key={r.id} r={r} link={filterLink} sources={sources} />
+                  <Row key={r.id} r={r} sp={sp} link={filterLink} sources={sources} />
                 ))}
               </tbody>
             </table>
@@ -270,7 +271,7 @@ function StudyResults({ q, sp, f, sources }: { q: StudyQuery; sp: Params; f: Fet
 
 const more = (list: string[], n: number) => list.slice(0, n).join("; ") + (list.length > n ? ` and ${list.length - n} more` : "");
 
-function Row({ r, link, sources }: { r: StudyRow; link: (c: Params) => string; sources: Map<string, string> }) {
+function Row({ r, sp, link, sources }: { r: StudyRow; sp: Params; link: (c: Params) => string; sources: Map<string, string> }) {
   return (
     <tr data-testid="study-row">
       <td>
@@ -320,7 +321,7 @@ function Row({ r, link, sources }: { r: StudyRow; link: (c: Params) => string; s
           r.dataSources.slice(0, 3).map((d, n) => (
             <span key={d}>
               {n > 0 ? "; " : ""}
-              <SourceLink name={d} sources={sources} testid="study-ds-link" />
+              <SourceLink sp={sp} name={d} sources={sources} testid="study-ds-link" />
             </span>
           ))
         ) : r.otherDataSources.length ? (

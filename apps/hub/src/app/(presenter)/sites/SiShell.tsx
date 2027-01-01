@@ -85,7 +85,7 @@ function sourceHref(sp: Params, change: Params): string {
  * sources count. `own` are the fields the form has.
  */
 export function Carried({ sp, own = [] }: { sp: Params; own?: string[] }) {
-  return ["go", "condition", "countries", "weak", "holders"]
+  return ["go", "condition", "countries", "whole", "weak", "holders"]
     .filter((k) => !own.includes(k))
     .flatMap((k) => (Array.isArray(sp[k]) ? sp[k] : [sp[k]]).filter((v): v is string => !!v).map((v) => <input key={`${k}:${v}`} type="hidden" name={k} value={v} />));
 }

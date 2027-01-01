@@ -88,7 +88,7 @@ function Details({ x, query, extra, shortlists, on, page, onClose }: { x: DataIt
         <PartnerBadges marks={extra?.marks} block short />
         {(extra?.ern || extra?.ehden?.length) && (
           <p className="si-rwd">
-            <ErnBadge info={extra.ern} compact />
+            <ErnBadge info={extra.ern} of={query} compact />
             <EhdenBadge names={extra.ehden} compact />
           </p>
         )}

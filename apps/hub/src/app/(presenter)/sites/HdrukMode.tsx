@@ -1,3 +1,4 @@
+import { listed } from "@/lib/search-steps";
 import { siteHref } from "@/lib/site-href";
 import { InfoTip } from "@/components/sites/Info";
 import { TickMenu } from "@/components/sites/TickMenu";
@@ -46,7 +47,7 @@ export async function HdrukMode({ sp }: { sp: Params }) {
   let q: HdrQuery | null = null;
   let error: string | null = null;
   try {
-    q = parseHdrQuery(sp);
+    q = parseHdrQuery(listed(sp));
   } catch (e) {
     if (e instanceof HdrQueryError) error = e.message;
     else throw e;
@@ -191,7 +192,7 @@ function HdrResults({ q, sp, f, ehden }: { q: HdrQuery; sp: Params; f: Fetch; eh
         </div>
         {q.holder && (
           <p className="small" data-testid="hdr-holder-note">
-            Showing one data custodian&apos;s datasets. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined })}`)}>All data custodians</Link>
+            Showing one data custodian&apos;s datasets. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined, whole: undefined })}`)}>All data custodians</Link>
           </p>
         )}
         <dl className="si-kpis">
@@ -297,7 +298,7 @@ function Row({ r, sp, ehden }: { r: HdrRow; sp: Params; ehden?: string[] }) {
       </td>
       <td>
         {r.holderId && !sp.holder ? (
-          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "hdruk", go: "1", condition: sp.condition, holder: r.holderId }, {})}`)} title="All datasets of this custodian">
+          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "hdruk", go: "1", condition: sp.condition, countries: sp.countries, whole: "countries", holder: r.holderId }, {})}`)} title="All datasets of this custodian">
             {r.publisher}
           </Link>
         ) : (

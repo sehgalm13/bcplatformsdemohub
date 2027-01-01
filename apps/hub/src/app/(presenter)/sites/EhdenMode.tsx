@@ -1,3 +1,4 @@
+import { listed } from "@/lib/search-steps";
 import { InfoTip } from "@/components/sites/Info";
 import { NoResults, SourceNote } from "@/components/sites/SourceNote";
 import { EHDEN_SOURCE_LINE, searchEhden } from "@/lib/ehden";
@@ -29,7 +30,7 @@ export async function EhdenMode({ sp }: { sp: Params }) {
   let q: EhdenQuery = { text: "", countries: [] };
   let error: string | null = null;
   try {
-    q = parseEhdenQuery(sp);
+    q = parseEhdenQuery(listed(sp));
   } catch (e) {
     if (e instanceof EhdenQueryError) error = e.message;
     else throw e;

@@ -1,3 +1,4 @@
+import { listed } from "@/lib/search-steps";
 import { siteHref } from "@/lib/site-href";
 import { InfoTip } from "@/components/sites/Info";
 import { TickMenu } from "@/components/sites/TickMenu";
@@ -118,7 +119,7 @@ export async function RwdMode({ sp, isAdmin }: { sp: Params; isAdmin: boolean })
   let q: RwdQuery | null = null;
   let error: string | null = null;
   try {
-    q = parseRwdQuery(sp);
+    q = parseRwdQuery(listed(sp));
   } catch (e) {
     if (e instanceof RwdQueryError) error = e.message;
     else throw e;
@@ -259,12 +260,12 @@ function RwdResults({ q, sp, f, ehden, usage }: { q: RwdQuery; sp: Params; f: Aw
         </div>
         {q.source && (
           <p className="small" data-testid="rwd-source-note">
-            Showing one data source. <Link href={siteHref(`/sites?${withParams({ mode: "rwd", go: "1" }, {})}`)}>All data sources</Link>
+            Showing one data source. <Link href={siteHref(`/sites?${withParams({ mode: "rwd", go: "1", condition: sp.condition, countries: sp.countries }, {})}`)}>All data sources</Link>
           </p>
         )}
         {q.holder && (
           <p className="small" data-testid="rwd-holder-note">
-            Showing one data holder&apos;s sources. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined })}`)}>All data holders</Link>
+            Showing one data holder&apos;s sources. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined, whole: undefined })}`)}>All data holders</Link>
           </p>
         )}
         <dl className="si-kpis">
@@ -317,7 +318,7 @@ function RwdResults({ q, sp, f, ehden, usage }: { q: RwdQuery; sp: Params; f: Aw
               </thead>
               <tbody>
                 {f.rows.slice(0, SHOWN).map((r) => (
-                  <Row key={r.id} r={r} ehden={r.holderRor ? ehden.get(r.holderRor.id) : undefined} studies={usage.get(nameKey(r.name))} condition={q.condition} />
+                  <Row key={r.id} r={r} ehden={r.holderRor ? ehden.get(r.holderRor.id) : undefined} studies={usage.get(nameKey(r.name))} sp={sp} />
                 ))}
               </tbody>
             </table>
@@ -331,7 +332,7 @@ function RwdResults({ q, sp, f, ehden, usage }: { q: RwdQuery; sp: Params; f: Aw
 
 const yn = (v: boolean | null) => (v === null ? "not given" : v ? "yes" : "no");
 
-function Row({ r, ehden, studies, condition }: { r: RwdRow; ehden?: string[]; studies?: number; condition: string }) {
+function Row({ r, ehden, studies, sp }: { r: RwdRow; ehden?: string[]; studies?: number; sp: Params }) {
   return (
     <tr data-testid="rwd-row">
       <td>
@@ -352,7 +353,7 @@ function Row({ r, ehden, studies, condition }: { r: RwdRow; ehden?: string[]; st
             r.firstCollection && ["Data since", r.firstCollection.slice(0, 4)],
             studies && [
               "Used in",
-              <Link key="s" href={siteHref(`/sites?${withParams({ mode: "rwd", view: "studies", go: "1", condition, ds: nameKey(r.name) }, {})}`)}>
+              <Link key="s" href={siteHref(`/sites?${withParams({ mode: "rwd", view: "studies", go: "1", condition: sp.condition, countries: sp.countries, whole: sp.whole ?? "countries", ds: nameKey(r.name) }, {})}`)}>
                 {studies} {studies === 1 ? "study" : "studies"} in the catalogue
               </Link>,
               "rwd-study-use",

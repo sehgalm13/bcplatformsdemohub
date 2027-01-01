@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { fixtures, signIn } from "./helpers";
+import { fixtures, openResults, signIn } from "./helpers";
 
 // The dev server runs offline: fictional registry records (CTGOV_FIXTURE) and a fictional answer of Claude (PROTOCOL_AI_FIXTURE).
 const SEARCH = "/sites?condition=lung+cancer&countries=Germany&countries=France&status=any";
@@ -13,7 +13,7 @@ async function signInHere(page: Page, username: "e2e-admin") {
 }
 
 async function save(page: Page, customer: string, comment: string) {
-  await page.getByTestId("ss-save").click();
+  await page.getByTestId("ss-save").first().click();
   await page.getByTestId("ss-customer").fill(customer);
   await page.getByTestId("ss-comment").fill(comment);
   await page.getByTestId("ss-submit").click();
@@ -26,14 +26,15 @@ async function save(page: Page, customer: string, comment: string) {
 test("a search is saved with its results and a checked summary, run again as a search of its own, and shared by link and email", async ({ page, browser, context }) => {
   test.setTimeout(150_000);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await signIn(page);
-  await page.goto(SEARCH);
+  await signIn(page, "searcher");
+  await openResults(page, SEARCH);
   await save(page, "E2E Fictional Pharma", "Which E2E hospitals have done this?");
 
   // What was searched, in words; the results as the page showed them.
   await expect(page.getByTestId("ss-for")).toContainText("E2E Fictional Pharma");
   await expect(page.getByTestId("ss-settings")).toContainText("Germany, France");
   await expect(page.getByTestId("ss-settings")).toContainText("Any status");
+  await expect(page.getByTestId("ss-settings")).toContainText("Studies and sites, Real-world data sources, Disease epidemiology, Published studies");
   await expect(page.getByTestId("ss-figures")).toContainText("Institutions");
   await expect(page.getByTestId("ss-table-hospitals").locator("tbody tr")).toHaveCount(4);
   // Papers that could not be counted are a dash, explained behind the column's "i".
@@ -88,9 +89,10 @@ test("a search is saved with its results and a checked summary, run again as a s
   await expect(page.getByTestId("pb-needs")).toContainText("do not show how many patients");
   await expect(page.getByTestId("pb-clarify")).toContainText("Which patients does E2E Fictional Pharma mean?");
   for (const t of ["987654", "Invented Hospital", "invented wish", "Doubtful"]) await expect(bg).not.toContainText(t);
-  // It rests on the other searches too: real-world data sources beside the trials.
+  // It rests on every page, all of them searched by the person: nothing was run beside.
   await page.getByTestId("pb-about-i").click();
-  await expect(page.getByTestId("pb-about")).toContainText("All real-world data sources");
+  for (const t of ["Real-world data sources", "Disease epidemiology", "Published studies"]) await expect(page.getByTestId("pb-about")).toContainText(t);
+  await expect(page.getByTestId("pb-about")).not.toContainText("run for this section");
   await page.keyboard.press("Escape");
   expect((await bg.boundingBox())!.y).toBeLessThan((await page.getByTestId("ss-results").boundingBox())!.y);
   await page.getByTestId("db-search-1").click();
@@ -104,9 +106,20 @@ test("a search is saved with its results and a checked summary, run again as a s
   await page.getByTestId("ss-rerun").click();
   await expect(page.getByTestId("ss-rerun-box")).toContainText("this one stays as it is");
   await page.getByTestId("ss-change").click();
-  await page.waitForURL(/\/sites\?condition=lung/);
-  await page.goto("/sites?condition=lung+cancer&countries=Germany&status=any");
-  await page.getByTestId("ss-save").click();
+  await page.waitForURL(/\/sites\?condition=lung.*again=[a-z0-9]+.*edit=1/);
+  // The form is open with its settings, and nothing searched yet.
+  await expect(page.locator('input[name="condition"]')).toHaveValue("lung cancer");
+  await page.getByTestId("si-countries").getByLabel("France", { exact: true }).uncheck();
+  await page.getByTestId("si-submit").click();
+  await page.getByTestId("sp-next").click();
+  await page.locator("[data-mode=rwd]").waitFor();
+  await page.getByTestId("sp-next").click();
+  await page.locator("[data-mode=epi]").waitFor();
+  await page.getByTestId("sp-next").click();
+  await page.locator("[data-mode=studies]").waitFor();
+  await page.getByTestId("sp-next").click();
+  await expect(page.getByTestId("sp-found")).toBeVisible({ timeout: 60_000 });
+  await page.getByTestId("ss-save").first().click();
   await expect(page.getByTestId("ss-save-box")).toContainText("A new search for E2E Fictional Pharma, linked to Lung cancer of");
   await page.getByTestId("ss-comment").fill("E2E: Germany only.");
   await page.getByTestId("ss-submit").click();
@@ -267,23 +280,61 @@ test("a search is saved with its results and a checked summary, run again as a s
   await page.waitForURL(/deleted=1/);
 });
 
-test("a real-world data search is saved too, and only its people see it", async ({ page, browser }) => {
-  await signIn(page);
-  await page.goto("/sites?mode=rwd&cat=all&go=1&condition=lung+cancer");
-  await save(page, "E2E Data Customer", "");
-  await expect(page.getByTestId("ss-settings")).toContainText("All real-world data sources");
-  await expect(page.getByTestId("ss-table-institutions")).toBeVisible();
-  await expect(page.getByTestId("sv-headline")).toContainText("fictional search");
-  const at = page.url();
+test("a search goes through every page in order: none is skipped, and Results shows what each one found", async ({ page }) => {
+  test.setTimeout(90_000);
+  await signIn(page, "searcher");
+  // The way shown from the start; only the first page is open.
+  await page.goto("/sites");
+  await expect(page.getByTestId("sp-steps").locator("a")).toHaveCount(0);
+  await expect(page.getByTestId("sp-rwd")).toHaveAttribute("title", "First search Studies and sites");
+  const scope = "condition=melanoma&countries=Italy&countries=Germany";
+  // An address of a later page leads to the first one missing, for the same disease and countries.
+  await page.goto(`/sites?mode=results&${scope}`);
+  await expect(page).toHaveURL(/\/sites\?condition=melanoma&countries=\w+&countries=\w+$/);
+  await expect(page.getByTestId("si-summary")).toBeVisible();
+  await expect(page.getByTestId("ss-save")).toHaveCount(0);
+  await page.goto(`/sites?mode=studies&${scope}`);
+  await expect(page).toHaveURL(/mode=rwd&cat=all&go=1/);
+  const institutions = (await page.getByTestId("ov-total").innerText()).trim();
+  await page.goto("/sites?mode=epi");
+  await expect(page).toHaveURL(/\/sites$/);
+  // One begun and not finished can be gone on with.
+  await page.getByTestId("sp-unfinished").getByRole("link", { name: "Melanoma" }).click();
+  await expect(page).toHaveURL(/mode=epi&condition=melanoma/);
+  await expect(page.getByTestId("sp-sites")).toHaveAttribute("data-done", "1");
+  await expect(page.getByTestId("sp-results")).toHaveAttribute("aria-disabled", "true");
+  // Back to the first page with another setting: the pages searched since stay searched.
+  await page.goto(`/sites?${scope}&since=2015`);
+  await page.getByTestId("sp-epi").click();
+  await page.locator("[data-mode=epi]").waitFor();
+  await page.getByTestId("sp-next").click();
+  await page.locator("[data-mode=studies]").waitFor();
+  await page.getByTestId("sp-next-end").click();
+  await expect(page.getByTestId("ss-save").first()).toBeVisible({ timeout: 60_000 });
+  // Each page's own numbers, and the setting changed last.
+  await expect(page.locator(".db-own")).toContainText("Started: 2015 or later");
+  await expect(page.getByRole("tablist", { name: "Searches" }).getByRole("tab")).toHaveText(["Studies and sites", "Real-world data sources", "Disease epidemiology", "Published studies"]);
+  await page.getByTestId("db-search-1").click();
+  if (institutions !== "0") await expect(page.locator(".sv-figures li").first()).toContainText(institutions);
+  // Saved from here only; then it says so, until a page is searched differently.
+  await save(page, "E2E Path Customer", "");
   await page.goto("/sites/saved");
-  await expect(page.getByTestId("ss-row").filter({ hasText: "E2E Data Customer" })).toHaveCount(1);
+  await expect(page.getByTestId("ss-row").filter({ hasText: "E2E Path Customer" })).toContainText("Every page");
+  await page.goto(`/sites?mode=results&${scope}`);
+  await expect(page.getByTestId("sp-saved")).toContainText("Open the saved search");
+  await page.request.get(`/sites?${scope}`);
+  await page.reload();
+  await expect(page.getByTestId("ss-save").first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("sp-saved")).toHaveCount(0);
+});
 
-  // One source's own list.
-  await page.goto("/sites?mode=rwd&cat=bbmri&go=1&condition=lung+cancer");
-  await save(page, "E2E Biobank Customer", "");
-  await expect(page.getByTestId("ss-settings")).toContainText("BBMRI-ERIC Directory (biobanks)");
+test("one source saved on its own before stays as it was, and only its people see it", async ({ page, browser }) => {
+  await signIn(page, "searcher");
+  const at = `/sites/saved/${fixtures().oldSource}`;
+  await page.goto(at);
+  await page.getByTestId("ss-again").first().click();
+  await expect(page.getByTestId("ss-settings")).toContainText("BBMRI-ERIC Directory (biobanks)", { timeout: 60_000 });
   await expect(page.getByTestId("ss-table-collections").locator("tbody tr").first()).toBeVisible();
-
   const other = await browser.newContext();
   const o = await other.newPage();
   await o.goto("/login");
@@ -309,8 +360,8 @@ async function readProtocol(page: Page, study: string) {
 
 test("a study rests on a saved search: fixed, moved only to a new one while nobody was asked, nothing of it on the private link", async ({ page, browser }) => {
   test.setTimeout(150_000);
-  await signIn(page);
-  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&since=2016");
+  await signIn(page, "searcher");
+  await openResults(page, "/sites?condition=lung+cancer&countries=Germany&countries=France&since=2016");
   await save(page, "E2E Fictional Pharma", "Before the protocol");
   const saved = page.url().split("?")[0];
   const colleague = await (await browser.newContext()).newPage();
@@ -353,7 +404,9 @@ test("a study rests on a saved search: fixed, moved only to a new one while nobo
   await page.waitForURL(/\/sites\?condition=lung/);
   await expect(page).toHaveURL(/since=2016/);
   await expect(page).toHaveURL(/countries=Finland/);
-  await page.getByTestId("ss-save").click();
+  await expect(page.getByTestId("si-summary")).toBeVisible();
+  await openResults(page, page.url().replace(/^https?:\/\/[^/]+/, ""));
+  await page.getByTestId("ss-save").first().click();
   await expect(page.getByTestId("ss-save-box")).toContainText(`The study ${title} then rests on the new one.`);
   await page.getByTestId("ss-submit").click();
   await page.waitForURL(/\/feasibility\/.*tab=ranking/);
@@ -404,7 +457,7 @@ test("a study rests on a saved search: fixed, moved only to a new one while nobo
 
 test("a search of 45 days ago: better run again before a study rests on it, and each run is a search of its own", async ({ page }) => {
   test.setTimeout(120_000);
-  await signIn(page);
+  await signIn(page, "searcher");
   const old = `/sites/saved/${fixtures().oldSearch}`;
   await page.goto(old);
   await expect(page.getByTestId("ss-old")).toContainText("Run 45 days ago.");
@@ -419,6 +472,8 @@ test("a search of 45 days ago: better run again before a study rests on it, and 
   await expect(page.getByTestId("ss-comments")).toContainText("E2E: asked 45 days ago.");
   await expect(page.getByTestId("ss-settings")).toContainText("Germany, France", { timeout: 60_000 });
   await expect(page.getByTestId("ss-changes")).toContainText("Changed since the search of");
+  // Run again it is a whole search: every page.
+  await expect(page.getByTestId("db-search-3")).toHaveText("Published studies");
   await page.getByTestId("ps-open").click();
   await expect(page.getByTestId("ps-date")).toContainText("(today)");
   await page.keyboard.press("Escape");
@@ -428,7 +483,7 @@ test("a search of 45 days ago: better run again before a study rests on it, and 
 });
 
 test("studies from before they started with a saved search go on with what they have", async ({ page }) => {
-  await signIn(page);
+  await signIn(page, "searcher");
   const f = fixtures();
   // One that searched: its hospitals are ranked with its own settings, what was kept stays
   await page.goto(`/feasibility/${f.oldStudy}?tab=public`);

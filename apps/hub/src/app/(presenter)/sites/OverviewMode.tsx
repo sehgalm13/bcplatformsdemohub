@@ -685,7 +685,7 @@ function Row({ i, n, q, query, lists, marks, onMap, topHeld, topStudies }: { i: 
         <PartnerBadges marks={marks} block short />
         {(i.ern || i.ehden?.length) && (
           <span className="si-place si-rwd">
-            <ErnBadge info={i.ern} compact />
+            <ErnBadge info={i.ern} of={query} compact />
             <EhdenBadge names={i.ehden} compact />
           </span>
         )}

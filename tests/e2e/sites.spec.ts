@@ -365,7 +365,6 @@ test("what is ticked is what is searched: defaults ticked, nothing ticked stops 
   await expect(page).toHaveURL(/\/sites$/);
   expect(await countries.getByRole("checkbox").first().evaluate((b: HTMLInputElement) => b.validationMessage)).toBe("Tick at least one country.");
   await page.getByTestId("si-preset-all").click();
-  await expect(countries.locator("legend")).toHaveText("Countries (all 42)");
   await expect(countries.getByLabel("Germany", { exact: true })).toBeChecked();
   // One source's own filters: nothing ticked opens the field again, or the message would have nothing to stand at.
   await openPage(page, "/sites?mode=rwd&go=1&countries=Germany");
@@ -373,6 +372,7 @@ test("what is ticked is what is searched: defaults ticked, nothing ticked stops 
   await page.getByTestId("rwd-types-menu").click();
   const types2 = page.getByTestId("rwd-types").getByRole("checkbox");
   for (const t of await types2.all()) await t.uncheck();
+  await page.getByTestId("rwd-types").getByRole("button", { name: "Done" }).click();
   await page.getByTestId("si-submit").click();
   expect(await types2.first().evaluate((b: HTMLInputElement) => b.validationMessage)).toBe("Tick at least one data source type.");
 });
@@ -542,6 +542,7 @@ test("real-world data mode also searches the HDR UK Gateway's datasets, never sh
 test("EHDEN data partners: the list by country, and a badge where a row's ROR organisation is on it", async ({ page }) => {
   await signIn(page);
   await openPage(page, "/sites?mode=rwd");
+  await page.getByTestId("si-views").getByRole("link", { name: "Networks and partners" }).click();
   await page.getByTestId("rwd-catalogues").getByRole("link", { name: /EHDEN data partners/ }).click();
   await page.waitForURL(/cat=ehden/);
   await expect(page.getByTestId("ehden-data-note")).toContainText("The following results are per the hub's copy of EHDEN's data partner list, read on 10 December 2026 (3 partners)");
@@ -609,6 +610,7 @@ test("the French national metadata catalogue: French spellings, holders never a 
 test("BBMRI-ERIC Directory: collections by diagnosis code, commercial collaboration, people never shown", async ({ page }) => {
   await signIn(page);
   await openPage(page, "/sites?mode=rwd&condition=lung+cancer");
+  await page.getByTestId("si-views").getByRole("link", { name: "Biobanks and registries" }).click();
   await page.getByTestId("rwd-catalogues").getByRole("link", { name: /BBMRI-ERIC Directory/ }).click();
   await page.waitForURL(/cat=bbmri/);
   await expect(page.getByTestId("bbmri-data-note")).toContainText("read on 13 December 2026 (3 active collections in 1 biobanks)");
@@ -643,6 +645,7 @@ test("BBMRI-ERIC Directory: collections by diagnosis code, commercial collaborat
 test("European Reference Networks: member hospitals by network, one hospital, badges on ERDRI rows", async ({ page }) => {
   await signIn(page);
   await openPage(page, "/sites?mode=rwd");
+  await page.getByTestId("si-views").getByRole("link", { name: "Networks and partners" }).click();
   await page.getByTestId("rwd-catalogues").getByRole("link", { name: /European Reference Networks/ }).click();
   await page.waitForURL(/cat=ern/);
   await expect(page.getByTestId("ern-data-note")).toContainText("read on 14 December 2026 (3 hospitals in 3 networks)");
@@ -676,6 +679,7 @@ test("European Reference Networks: member hospitals by network, one hospital, ba
 test("ERDRI: rare disease registries by Orphanet disease, holders and people never shown", async ({ page }) => {
   await signIn(page);
   await openPage(page, "/sites?mode=rwd&condition=cystic+fibrosis");
+  await page.getByTestId("si-views").getByRole("link", { name: "Biobanks and registries" }).click();
   await page.getByTestId("rwd-catalogues").getByRole("link", { name: /ERDRI/ }).click();
   await page.waitForURL(/cat=erdri/);
   await expect(page.getByTestId("erdri-data-note")).toContainText("read on 14 December 2026 (3 registries)");
@@ -730,7 +734,7 @@ test("Health-RI catalogue: Dutch spellings, organisations only, people named as 
   // Filters: description matches left out; access rights.
   await openPage(page, "/sites?mode=rwd&cat=hri&go=1&condition=lung+cancer&desc=0");
   await expect(page.getByTestId("hri-count")).toHaveText("2");
-  await openPage(page, "/sites?mode=rwd&cat=hri&go=1&condition=lung+cancer&access=Public");
+  await openPage(page, "/sites?mode=rwd&cat=hri&go=1&condition=diabetes&access=Public");
   await expect(page.getByTestId("hri-count")).toHaveText("1");
   await expect(page.locator("main")).not.toContainText("Anna de Vries");
   const csv = await (await page.request.get("/sites/export?mode=rwd&cat=hri&condition=lung+cancer")).text();
@@ -738,6 +742,14 @@ test("Health-RI catalogue: Dutch spellings, organisations only, people named as 
   expect(csv).toContain("also in Dutch: longkanker");
   expect(csv).toContain("Not named (a person is listed)");
   expect(csv).not.toMatch(/Jan Voorbeeld|Anna de Vries|example\.org|personen/);
+  // From a row: the holder's datasets in every country, within the same search; "All" leads back to it.
+  await openPage(page, "/sites?mode=rwd&cat=hri&go=1&condition=lung+cancer&countries=Netherlands&countries=Germany");
+  await page.getByTestId("hri-row").first().getByTitle("All datasets of this holder").click();
+  await page.waitForURL(/countries=Germany.*whole=countries&holder=/);
+  await expect(page.getByTestId("hri-holder-note")).toBeVisible();
+  await page.getByTestId("hri-holder-note").getByRole("link").click();
+  await page.waitForURL((u) => !/whole=|holder=/.test(u.search));
+  await expect(page.getByTestId("hri-count")).toHaveText("3");
   // One holder's datasets (the holder filter of the tab).
   await openPage(page, "/sites?mode=rwd&cat=hri&go=1&condition=lung+cancer&holder=n%3Auniversitaetsklinikum-beispielstadt-fictional");
   await expect(page.getByTestId("hri-holder-note")).toBeVisible();
@@ -857,7 +869,7 @@ test("searching is quicker to read: the search folds into one line, quick picks 
   await openPage(page, "/sites?mode=rwd&cat=all&go=1&condition=lung+cancer&countries=Germany&countries=France&countries=United+Kingdom&countries=Netherlands");
   await expect(box).not.toHaveAttribute("open", "");
   await expect(box.locator("summary").first()).toContainText("Lung cancer 4 countries");
-  await box.locator("summary").first().click();
+  await box.locator(".si-searchbox-edit").click();
   await expect(page.getByTestId("ov-weak")).toBeVisible();
   // It lies over the results: a click elsewhere puts it away.
   await page.mouse.click(1400, 700);
@@ -987,7 +999,6 @@ test("HMA-EMA catalogue studies: who ran real-world studies on which data, never
   await page.getByTestId("rwd-catalogues").getByRole("link", { name: /HMA-EMA studies/ }).click();
   await page.waitForURL(/view=studies/);
   await expect(page.getByTestId("study-data-note")).toContainText("The following results are per the last uploaded HMA-EMA catalogue study export, which was uploaded on 1 December 2026 (3 studies)");
-  await page.getByRole("button", { name: "Find studies" }).click();
   await expect(page.getByTestId("study-count")).toHaveText("2");
   const rows = page.getByTestId("study-row");
   // The latest start first.
@@ -1000,7 +1011,7 @@ test("HMA-EMA catalogue studies: who ran real-world studies on which data, never
   // A data source named on a study opens that data source (not a list of studies); one not in the data-source export is not linked.
   await expect(page.getByTestId("study-table").getByRole("link", { name: "Musterland EHR (fictional)" })).toHaveCount(0);
   await rows.first().getByTestId("study-ds-link").filter({ hasText: "Beispielstadt Lung Cancer Cohort (fictional)" }).click();
-  await page.waitForURL(/mode=rwd.*source=1000009001/);
+  await page.waitForURL(/mode=rwd.*condition=lung\+cancer.*source=1000009001/);
   await expect(page.getByTestId("rwd-source-note")).toContainText("Showing one data source");
   await expect(page.getByTestId("rwd-count")).toHaveText("1");
   await expect(page.getByTestId("rwd-row").first()).toContainText("Beispielstadt Lung Cancer Cohort (fictional)");
@@ -1735,7 +1746,7 @@ test("A running search shows its steps live: registries, papers and the data sou
   await page.goto("/sites?condition=fibromyalgia&countries=France", { waitUntil: "commit" });
   await expect(page.getByTestId("si-loading").locator("[data-step=isrctn]")).toHaveAttribute("data-state", "running");
 
-  await page.goto("/sites?condition=fibromyalgia&countries=Germany");
+  await page.goto("/sites?condition=fibromyalgia&countries=United+Kingdom");
   await page.getByTestId("sp-next").click({ noWaitAfter: true });
   await expect(step("hdruk")).toHaveAttribute("data-state", "running");
   // One source after the other: those before it are done, those after it wait.

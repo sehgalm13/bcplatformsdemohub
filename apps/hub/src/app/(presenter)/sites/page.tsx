@@ -18,10 +18,9 @@ import { addToShortlist } from "./shortlists/actions";
 import { RwdMode } from "./RwdMode";
 import { rwdCat, SiShell } from "./SiShell";
 import { ResultsPage } from "./ResultsPage";
-import { orphaName } from "@/lib/erdri";
 import { beginRun, goOn, takeFound, unfinished } from "@/lib/search-run";
 import { resultsQuery, scopeOf, stepLabel, STEPS, stepOf, type StepId } from "@/lib/search-steps";
-import { epiConditions } from "@/lib/epi";
+import { diseaseOfCode, epiConditions } from "@/lib/epi";
 import { epiFile } from "@/lib/epi-fetch";
 import { loadPartnerIndex } from "@/lib/partner-network";
 import { onLists, siteMarks, type PartnerIndex } from "@/lib/partner-match-model";
@@ -145,7 +144,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   }
   // An Orphacode goes through the pages as the name of its disease: most sources know no codes.
   const scope = scopeOf(sp);
-  const named = scope && orphaName(scope.condition);
+  const named = scope && (await diseaseOfCode(scope.condition));
   if (named) redirect(`/sites?${withParams(sp, { condition: named })}`);
   const conditions = suggestions();
   const sort: SiteSort = typeof sp.sort === "string" && sp.sort in SORTS ? (sp.sort as SiteSort) : "studies";

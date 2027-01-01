@@ -1,3 +1,4 @@
+import { listed } from "@/lib/search-steps";
 import { siteHref } from "@/lib/site-href";
 import { InfoTip } from "@/components/sites/Info";
 import { TickMenu } from "@/components/sites/TickMenu";
@@ -49,7 +50,7 @@ export async function HriMode({ sp }: { sp: Params }) {
   let q: HriQuery | null = null;
   let error: string | null = null;
   try {
-    q = parseHriQuery(sp);
+    q = parseHriQuery(listed(sp));
   } catch (e) {
     if (e instanceof HriQueryError) error = e.message;
     else throw e;
@@ -173,7 +174,7 @@ function HriResults({ q, sp, f, ehden, ern }: { q: HriQuery; sp: Params; f: Fetc
         </div>
         {q.holder && (
           <p className="small" data-testid="hri-holder-note">
-            Showing one data holder&apos;s datasets. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined })}`)}>All data holders</Link>
+            Showing one data holder&apos;s datasets. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined, whole: undefined })}`)}>All data holders</Link>
           </p>
         )}
         <dl className="si-kpis">
@@ -257,7 +258,7 @@ function Row({ r, sp, ehden, ern }: { r: HriRow; sp: Params; ehden?: string[]; e
             holder && ["Data holder", holder],
             r.holderRor && r.holder && ["ROR", <RorLink key="ror" ror={r.holderRor} />, "hri-ror"],
             ehden?.length && ["EHDEN", <EhdenBadge key="e" names={ehden} />],
-            ern?.members.length && ["ERN", <ErnBadge key="n" info={ern} />],
+            ern?.members.length && ["ERN", <ErnBadge key="n" info={ern} of={withParams(sp, {})} />],
             r.modified && ["Last updated", r.modified.slice(0, 7)],
           ]}
         />
@@ -272,7 +273,7 @@ function Row({ r, sp, ehden, ern }: { r: HriRow; sp: Params; ehden?: string[]; e
       </td>
       <td>
         {holder && r.holderId && !sp.holder ? (
-          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "hri", go: "1", condition: sp.condition, holder: r.holderId }, {})}`)} title="All datasets of this holder">
+          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "hri", go: "1", condition: sp.condition, countries: sp.countries, whole: "countries", holder: r.holderId }, {})}`)} title="All datasets of this holder">
             {holder}
           </Link>
         ) : holder ? (

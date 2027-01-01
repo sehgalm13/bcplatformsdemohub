@@ -1,3 +1,4 @@
+import { listed } from "@/lib/search-steps";
 import { siteHref } from "@/lib/site-href";
 import { TickMenu } from "@/components/sites/TickMenu";
 import Link from "next/link";
@@ -32,7 +33,7 @@ export async function ErnMode({ sp }: { sp: Params }) {
   let q: ErnQuery = { text: "", countries: [], networks: [], fullOnly: false, hospital: "" };
   let error: string | null = null;
   try {
-    q = parseErnQuery(sp);
+    q = parseErnQuery(listed(sp));
   } catch (e) {
     if (e instanceof ErnQueryError) error = e.message;
     else throw e;
@@ -119,7 +120,7 @@ export async function ErnMode({ sp }: { sp: Params }) {
             </div>
             {q.hospital && (
               <p className="small" data-testid="ern-hospital-note">
-                Showing one hospital. <Link href={siteHref("/sites?mode=rwd&cat=ern")}>Show all hospitals</Link>
+                Showing one hospital. <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "ern", condition: sp.condition, countries: sp.countries, whole: "countries" }, {})}`)}>Show all hospitals</Link>
               </p>
             )}
             <dl className="si-kpis">

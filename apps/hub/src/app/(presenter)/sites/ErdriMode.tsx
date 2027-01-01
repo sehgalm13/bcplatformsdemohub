@@ -1,3 +1,4 @@
+import { listed } from "@/lib/search-steps";
 import { siteHref } from "@/lib/site-href";
 import { TickMenu } from "@/components/sites/TickMenu";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
@@ -44,7 +45,7 @@ export async function ErdriMode({ sp }: { sp: Params }) {
   let q: ErdriQuery | null = null;
   let error: string | null = null;
   try {
-    q = parseErdriQuery(sp);
+    q = parseErdriQuery(listed(sp));
   } catch (e) {
     if (e instanceof ErdriQueryError) error = e.message;
     else throw e;
@@ -173,7 +174,7 @@ function ErdriResults({ q, sp, f, ern }: { q: ErdriQuery; sp: Params; f: Fetch; 
         </div>
         {q.holder && (
           <p className="small" data-testid="erdri-holder-note">
-            Showing one data holder&apos;s registries. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined })}`)}>Show all holders</Link>
+            Showing one data holder&apos;s registries. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined, whole: undefined })}`)}>Show all holders</Link>
           </p>
         )}
         <dl className="si-kpis">
@@ -265,7 +266,7 @@ function Row({ r, sp, ern }: { r: ErdriRow; sp: Params; ern?: ErnBadgeInfo }) {
             r.scope && ["Recruitment", r.scope],
             (r.institution || r.facility) && ["Data holder", [r.institution, r.facility, r.department, r.city].filter(Boolean).join(", ")],
             r.holderRor && ["ROR", <RorLink key="ror" ror={r.holderRor} />, "erdri-ror"],
-            ern?.members.length && ["ERN", <ErnBadge key="n" info={ern} />],
+            ern?.members.length && ["ERN", <ErnBadge key="n" info={ern} of={withParams(sp, {})} />],
             r.cancers && ["Cancers", "Covers cancers"],
           ]}
         />
@@ -282,7 +283,7 @@ function Row({ r, sp, ern }: { r: ErdriRow; sp: Params; ern?: ErnBadgeInfo }) {
       </td>
       <td className="small">
         {r.holderId ? (
-          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "erdri", go: "1", condition: sp.condition, holder: r.holderId }, {})}`)} title="All registries of this holder">
+          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "erdri", go: "1", condition: sp.condition, countries: sp.countries, whole: "countries", holder: r.holderId }, {})}`)} title="All registries of this holder">
             {r.institution || r.facility}
           </Link>
         ) : (

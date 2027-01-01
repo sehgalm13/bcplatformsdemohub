@@ -1,3 +1,4 @@
+import { listed } from "@/lib/search-steps";
 import { siteHref } from "@/lib/site-href";
 import { InfoTip } from "@/components/sites/Info";
 import { TickMenu } from "@/components/sites/TickMenu";
@@ -47,7 +48,7 @@ export async function BbmriMode({ sp }: { sp: Params }) {
   let q: BbmriQuery | null = null;
   let error: string | null = null;
   try {
-    q = parseBbmriQuery(sp);
+    q = parseBbmriQuery(listed(sp));
   } catch (e) {
     if (e instanceof BbmriQueryError) error = e.message;
     else throw e;
@@ -191,7 +192,7 @@ function BbmriResults({ q, sp, f, ehden }: { q: BbmriQuery; sp: Params; f: Fetch
         </div>
         {q.biobank && (
           <p className="small" data-testid="bbmri-biobank-note">
-            Showing one biobank&apos;s collections. <Link href={siteHref(`/sites?${withParams(sp, { biobank: undefined })}`)}>All biobanks</Link>
+            Showing one biobank&apos;s collections. <Link href={siteHref(`/sites?${withParams(sp, { biobank: undefined, whole: undefined })}`)}>All biobanks</Link>
           </p>
         )}
         <dl className="si-kpis">
@@ -293,7 +294,7 @@ function Row({ r, sp, ehden }: { r: BbmriRow; sp: Params; ehden?: string[] }) {
       </td>
       <td>
         {!sp.biobank ? (
-          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "bbmri", go: "1", condition: sp.condition, biobank: r.biobankId }, {})}`)} title="All collections of this biobank">
+          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "bbmri", go: "1", condition: sp.condition, countries: sp.countries, whole: "countries", biobank: r.biobankId }, {})}`)} title="All collections of this biobank">
             {r.biobank}
           </Link>
         ) : (

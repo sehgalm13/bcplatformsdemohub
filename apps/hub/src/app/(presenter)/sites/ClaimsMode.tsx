@@ -1,3 +1,4 @@
+import { listed } from "@/lib/search-steps";
 import { InfoTip } from "@/components/sites/Info";
 import { SourceNote } from "@/components/sites/SourceNote";
 import { claimsSourceLines, searchClaims } from "@/lib/claims";
@@ -43,7 +44,7 @@ export async function ClaimsMode({ sp }: { sp: Params }) {
   let q: ClaimsQuery = { countries: [], src: "all" };
   let error: string | null = null;
   try {
-    q = parseClaimsQuery(sp);
+    q = parseClaimsQuery(listed(sp));
   } catch (e) {
     if (e instanceof ClaimsQueryError) error = e.message;
     else throw e;

@@ -1,3 +1,4 @@
+import { listed } from "@/lib/search-steps";
 import { siteHref } from "@/lib/site-href";
 import { InfoTip } from "@/components/sites/Info";
 import { stepsAhead, tabSteps, trackedTab } from "@/lib/progress";
@@ -43,7 +44,7 @@ export async function HdhMode({ sp }: { sp: Params }) {
   let q: HdhQuery | null = null;
   let error: string | null = null;
   try {
-    q = parseHdhQuery(sp);
+    q = parseHdhQuery(listed(sp));
   } catch (e) {
     if (e instanceof HdhQueryError) error = e.message;
     else throw e;
@@ -158,7 +159,7 @@ function HdhResults({ q, sp, f, ehden }: { q: HdhQuery; sp: Params; f: Fetch; eh
         </div>
         {q.holder && (
           <p className="small" data-testid="hdh-holder-note">
-            Showing one data holder&apos;s datasets. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined })}`)}>All data holders</Link>
+            Showing one data holder&apos;s datasets. <Link href={siteHref(`/sites?${withParams(sp, { holder: undefined, whole: undefined })}`)}>All data holders</Link>
           </p>
         )}
         <dl className="si-kpis">
@@ -258,7 +259,7 @@ function Row({ r, sp, ehden }: { r: HdhRow; sp: Params; ehden?: string[] }) {
       </td>
       <td>
         {!sp.holder && r.holder !== "Not given" ? (
-          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "hdhfr", go: "1", condition: sp.condition, holder: r.holderId }, {})}`)} title="All datasets of this holder">
+          <Link href={siteHref(`/sites?${withParams({ mode: "rwd", cat: "hdhfr", go: "1", condition: sp.condition, countries: sp.countries, whole: "countries", holder: r.holderId }, {})}`)} title="All datasets of this holder">
             {r.holder}
           </Link>
         ) : (

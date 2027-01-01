@@ -1,3 +1,4 @@
+import { orphaName } from "./erdri";
 import "server-only";
 import type { EpiCondition } from "@demo-hub/content";
 import { epiFile, epiFixture, getJson, NotFound, type EpiFixture } from "./epi-fetch";
@@ -126,6 +127,12 @@ export interface OrphaResult {
   /** The date Orphanet gives its record. */
   version?: string;
   read: string;
+}
+
+/** The disease an Orphacode stands for ("ORPHA:586"), from ERDRI's copy or else Orphanet; "" for anything else. */
+export async function diseaseOfCode(condition: string): Promise<string> {
+  if (!/^orpha/i.test(condition.trim()) || orphaCodeOf(condition) === null) return "";
+  return (await orphaName(condition)) || ((await orpha(condition, null, [], await epiFixture(condition))).disease?.term ?? "");
 }
 
 export async function orpha(typed: string, c: EpiCondition | null, countries: string[], fx: EpiFixture | null): Promise<OrphaResult> {

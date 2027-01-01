@@ -37,6 +37,15 @@ export function scopeOf(sp: Params): Scope | null {
   if (given.size && !countries.length) return null;
   return { condition, countries: countries.length === ALL_COUNTRIES.length ? [] : countries };
 }
+/**
+ * A list of one holder, hospital or data source is not narrowed by the search it was opened from: `whole` leaves its countries
+ * aside ("countries"), or its disease too ("all"), while the address still says which search it belongs to.
+ */
+export function listed<T extends Params>(sp: T): T {
+  const whole = Array.isArray(sp.whole) ? sp.whole[0] : sp.whole;
+  if (whole !== "countries" && whole !== "all") return sp;
+  return { ...sp, countries: undefined, ...(whole === "all" ? { condition: undefined } : {}) };
+}
 export const runKey = (s: Scope) => `${s.condition.toLowerCase()}|${s.countries.join(",")}`;
 
 const ADDRESS: Record<StepId, Record<string, string>> = { sites: {}, rwd: { mode: "rwd", cat: "all", go: "1" }, epi: { mode: "epi" }, studies: { mode: "studies" } };

@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import type { SearchSnapshot } from "../src/lib/saved-search-model";
-import { asOne, firstMissing, nextStep, resultsQuery, runKey, scopeOf, stepOf, stepQuery, stepsOf, type StepId } from "../src/lib/search-steps";
+import { listed, asOne, firstMissing, nextStep, resultsQuery, runKey, scopeOf, stepOf, stepQuery, stepsOf, type StepId } from "../src/lib/search-steps";
 import { ALL_COUNTRIES } from "../src/lib/site-intel-model";
 
 test("the disease and countries of an address, however they are written", () => {
@@ -60,4 +60,11 @@ test("what the pages found becomes one result, and a page that failed is said", 
   assert.deepEqual(one.beside!.not, ["Disease epidemiology could not be read."]);
   assert.equal(one.settings[0].value, "Studies and sites, Real-world data sources, Published studies");
   assert.equal(asOne([{ step: "sites", snapshot: null }]), null);
+});
+
+test("a list of one holder goes beyond the search it was opened from, whose address it keeps", () => {
+  const sp = { condition: "asthma", countries: ["France"], holder: "x" };
+  assert.equal(listed(sp), sp);
+  assert.deepEqual(listed({ ...sp, whole: "countries" }), { ...sp, whole: "countries", countries: undefined });
+  assert.deepEqual(listed({ ...sp, whole: ["all"] }), { ...sp, whole: ["all"], countries: undefined, condition: undefined });
 });
