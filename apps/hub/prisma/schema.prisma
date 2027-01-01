@@ -487,6 +487,8 @@ model FeasibilityStudy {
   questionsSent Json?
   /// Protocol sentences no item covers that a person marked as needing no item (the sentences as shown)
   uncoveredChecked String[] @default([])
+  /// The questions to hospitals (`hospital-questions-model.ts`): { draft, versions (approved texts, frozen), ai }
+  hospitalQuestions Json?
   /// For the public search
   condition    String   @default("")
   countries    String[]
@@ -514,6 +516,7 @@ model FeasibilityStudy {
   candidates   FeasibilityCandidate[]
   packs        FeasibilityPack[]
   partners     FeasibilityStudyPartner[]
+  hospitals    FeasibilityHospital[]
   reports      FeasibilityReport[]
   logs         FeasibilityLog[]
 }
@@ -601,7 +604,32 @@ model FeasibilityCandidate {
   addedBy  String
   addedAt  DateTime @default(now())
 
+  hospital FeasibilityHospital?
+
   @@unique([studyId, key])
+}
+
+/// A hospital asked in a study (always one of its candidates): what it was sent and what it answered, in its own words and
+/// estimates. Never details of patients, and no contact person.
+model FeasibilityHospital {
+  id          String   @id @default(cuid())
+  studyId     String
+  study       FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  candidateId String   @unique
+  candidate   FeasibilityCandidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  /// not_sent | sent | answered | declined
+  status      String   @default("not_sent")
+  /// The approved text it was sent
+  version     Int?
+  sentAt      DateTime?
+  /// { <question id>: { value, text } }
+  answers     Json     @default("{}")
+  notes       String   @default("")
+  addedBy     String
+  addedAt     DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([studyId])
 }
 
 /// Version 2: a frozen version of the criteria sent to partners, with the counts requested.

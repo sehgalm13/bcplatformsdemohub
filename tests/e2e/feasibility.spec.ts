@@ -1105,6 +1105,108 @@ test.describe("feasibility workflow", () => {
     await expect(page.getByTestId("au-result-partners-members")).toContainText('"Network" and "Member" at least');
   });
 
+  test("hospital questions: Claude's checked, approved before sending, a draft per hospital, replies read and compared", async ({ page }) => {
+    test.setTimeout(60_000);
+    await signIn(page);
+    const base = await studyWithCriteria(page, `E2E hospital questions ${Date.now()}`);
+    await searchForStudy(page, base);
+    await page.goto(`${base}?tab=candidates`);
+    await page.getByRole("link", { name: "Hospital questions" }).click();
+    await expect(page.getByTestId("hq-start")).toBeVisible();
+
+    // Written from the criteria: an invented number, the customer's name and a question asked anyway are left out.
+    await page.getByTestId("hq-write").click();
+    await expect(page.getByTestId("fz-msg")).toContainText("8 questions ready to check. 4 lines of Claude's did not pass the checks");
+    const list = page.getByTestId("hq-question");
+    await expect(list).toHaveCount(8);
+    await expect(list.nth(0)).toContainText("About how many patients with lung cancer does your hospital see in a year?");
+    await expect(list.nth(2)).toContainText("Is an EGFR test routine");
+    await expect(list.nth(2)).toContainText("from: EGFR mutation detected");
+    const told = page.getByTestId("hq-told");
+    await expect(told).toContainText("from existing hospital records");
+    for (const wrong of ["E2E Fictional Pharma", "9 months", "at least 77"]) await expect(page.getByTestId("hq-card").locator(".hq-text")).not.toContainText(wrong);
+    await expect(page.getByTestId("hq-state")).toHaveText("Draft: not approved");
+
+    // No email before the approval.
+    await page.getByTestId("hq-first-10").click();
+    await expect(page.getByTestId("fz-msg")).toContainText(/hospitals? added\./, { timeout: 30_000 });
+    const rows = page.getByTestId("hq-row");
+    const n = await rows.count();
+    expect(n).toBeGreaterThan(1);
+    await expect(page.getByTestId("hq-hospitals")).toContainText("Approve the questions to get the emails.");
+    expect((await page.request.get(`${base}/hospital-drafts`)).status()).toBe(404);
+
+    // A text that names the customer cannot be approved.
+    await page.getByTestId("hq-edit").click();
+    await page.getByTestId("hq-about").fill("A study of advanced lung cancer for E2E Fictional Pharma, from existing records.");
+    await page.getByTestId("hq-save").click();
+    await expect(page.getByTestId("hq-problems")).toContainText('names "E2E Fictional Pharma"');
+    await expect(page.getByTestId("hq-approve")).toBeDisabled();
+    await page.getByTestId("hq-edit").click();
+    await page.getByTestId("hq-about").fill("A study of advanced lung cancer from existing hospital records.");
+    await page.getByTestId("hq-add-question").click();
+    await page.getByLabel("Question 9", { exact: true }).fill("Can your records be searched by test result?");
+    await page.getByLabel("Heading for question 9").fill("Searchable");
+    await page.getByLabel("Move question 9 up").click();
+    await page.getByTestId("hq-save").click();
+    await expect(list).toHaveCount(9);
+    await expect(list.nth(7)).toContainText("searched by test result");
+    page.on("dialog", (d) => d.accept());
+    await page.getByTestId("hq-approve").click();
+    await expect(page.getByTestId("hq-state")).toContainText("Version 1, approved");
+
+    // One draft per hospital, naming that hospital only and nothing of the customer.
+    const name = (await rows.first().locator(".fc-name a, .fc-name").first().innerText()).split("\n")[0];
+    await rows.first().getByRole("button").first().click();
+    const eml = await (await page.request.get((await page.getByTestId("hq-draft").first().getAttribute("href"))!)).text();
+    const body = Buffer.from(eml.split(/Content-Transfer-Encoding: base64\r?\n\r?\n/)[1].split(/\r?\n--/)[0], "base64").toString();
+    expect(eml).toContain("X-Unsent: 1");
+    expect(body).toContain(`Dear colleagues at ${name}`);
+    expect(body).toContain("9. Would your hospital be interested in taking part?");
+    for (const secret of ["E2E", "Fictional Pharma", "ICD-10", "C34"]) expect(body).not.toContain(secret);
+    const zip = await page.request.get(`${base}/hospital-drafts`);
+    expect(zip.headers()["content-type"]).toBe("application/zip");
+    await page.getByTestId("hq-sent-all").click();
+    await expect(page.getByTestId("fz-msg")).toContainText(`${n} hospitals marked as sent.`);
+    await expect(page.getByTestId("hq-figures")).toHaveText(`${n} asked · 0 answered`);
+
+    // A reply is taken apart in the browser; the signature is not taken along.
+    // The row opened before is still open
+    const form = page.getByTestId("hq-answers").first();
+    await form.locator("summary").click();
+    const answers = ["about 240", "25 to 30", "Yes, since 2017", "12", "no", "yes", "Ethics committee, 8 weeks", "Yes", "Yes"];
+    const asked = body.match(/Your answer:/g)!.length;
+    expect(asked).toBe(9);
+    await form.getByTestId("hq-reply").fill(`Dear all,\n\n${answers.map((a, i) => `${i + 1}. ${a}`).join("\n")}\n\nKind regards\nErika Unterschrift\nerika@example.org`);
+    await form.getByTestId("hq-fill").click();
+    await expect(form.getByTestId("hq-filled")).toContainText("9 of 9 answers filled in");
+    await expect(form.getByLabel("Eligible a year: number")).toHaveValue("25 to 30");
+    await expect(form.getByLabel("EGFR test: comment")).toHaveValue("since 2017");
+    // A number that is none is said, and nothing typed is lost.
+    await form.getByLabel("Patients a year: number").fill("many");
+    await form.getByTestId("hq-save-answers").click();
+    await expect(form.getByTestId("hq-answers-error")).toContainText('"many" is no number');
+    await expect(form.getByLabel("Eligible a year: number")).toHaveValue("25 to 30");
+    await form.getByLabel("Patients a year: number").fill("240");
+    await form.getByTestId("hq-save-answers").click();
+    await expect(form.getByTestId("hq-saved")).toBeVisible();
+    await expect(page.getByTestId("hq-figures")).toHaveText(`${n} asked · 1 answered · 1 interested · 25 to 30 eligible patients a year (estimates of 1 hospital)`);
+    await expect(rows.first().getByTestId("hq-status")).toHaveText("Answered");
+    const csv = await (await page.request.get(`${base}/hospitals-csv`)).text();
+    expect(csv).toContain("25 to 30");
+    expect(csv + (await page.content())).not.toContain("Unterschrift");
+
+    // Changed afterwards: the approved text stays what was sent until the new one is approved.
+    await page.goto(`${base}?tab=hospitals&edit=text`);
+    await page.getByLabel("Remove question 5").click();
+    await page.getByTestId("hq-save").click();
+    await expect(page.getByTestId("hq-state")).toHaveText("Changed since version 1: not approved");
+    await expect(rows.first()).toContainText("25 to 30");
+    // Nothing of it reaches the customer's report.
+    await page.goto(`${base}/report?draft=1`);
+    expect(await page.content()).not.toContain("25 to 30");
+  });
+
   test("the sample study: fictional, finished, view-only", async ({ page }) => {
     await signIn(page);
     await page.goto("/feasibility");
@@ -1119,6 +1221,10 @@ test.describe("feasibility workflow", () => {
     await page.goto(`${base}?tab=protocol`);
     await expect(page.getByTestId("fz-protocol-text")).toBeDisabled();
     await expect(page.getByTestId("fz-ai")).toHaveCount(0);
+    await page.goto(`${base}?tab=hospitals`);
+    await expect(page.getByTestId("hq-row")).toHaveCount(3);
+    await expect(page.getByTestId("hq-figures")).toContainText("37 to 42 eligible patients a year (estimates of 2 hospitals)");
+    await expect(page.getByTestId("hq-first-10")).toHaveCount(0);
     await page.goto(`${base}?tab=partner-assessment`);
     await expect(page.getByTestId("fz-precision")).toContainText("Comparative");
     await expect(page.getByTestId("fz-save-partner-assessment")).toHaveCount(0);

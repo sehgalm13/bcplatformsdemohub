@@ -776,6 +776,20 @@ export const FeasibilityGuidanceFileSchema = z
   });
 export type FeasibilityGuidanceFile = z.infer<typeof FeasibilityGuidanceFileSchema>;
 
+/** The questions every hospital is asked (content/feasibility/hospital-questions.yaml). */
+const HospitalStandard = z
+  .object({ id: z.string().regex(/^[a-z]+$/), short: z.string().min(3).max(24), text: z.string().min(15).max(300).regex(/\?$/, "a question"), answer: z.enum(["number", "yesno", "text"]) })
+  .strict();
+export const HospitalQuestionsFileSchema = z
+  .object({ before: z.array(HospitalStandard).min(1), after: z.array(HospitalStandard).min(1) })
+  .strict()
+  .superRefine((f, ctx) => {
+    const ids = [...f.before, ...f.after].map((q) => q.id);
+    if (new Set(ids).size !== ids.length) ctx.addIssue({ code: "custom", message: "Hospital questions: each id once" });
+    for (const id of ["eligible", "interest"]) if (!ids.includes(id)) ctx.addIssue({ code: "custom", message: `Hospital questions: "${id}" is needed (the page's figures are worked out from it)` });
+  });
+export type HospitalQuestionsFile = z.infer<typeof HospitalQuestionsFileSchema>;
+
 /** The fictional sample feasibility study (content/feasibility/sample-study.yaml). */
 const SampleCode = z.object({ system: z.enum(["ICD-10", "ICD-10-CM", "ATC", "LOINC", "SNOMED CT", "OMOP"]), code: z.string() }).strict();
 const SampleAssessment = z
@@ -851,6 +865,24 @@ export const FeasibilitySampleFileSchema = z
             .strict(),
         ),
         candidates: z.array(z.string()),
+        /** The hospitals asked, with their fictional answers by question id. */
+        hospitals: z
+          .object({
+            about: z.string().min(40),
+            criteria: z.array(z.string()).min(1),
+            questions: z.array(z.object({ id: z.string().regex(/^q[a-z0-9]+$/), short: z.string().max(24), text: z.string(), answer: z.enum(["number", "yesno", "text"]), items: z.array(z.string()) }).strict()),
+            asked: z.array(
+              z
+                .object({
+                  key: z.string(),
+                  rank: z.number().int().positive(),
+                  status: z.enum(["sent", "answered", "declined"]),
+                  answers: z.record(z.string(), z.object({ value: z.string().default(""), text: z.string().default("") }).strict()).default({}),
+                })
+                .strict(),
+            ),
+          })
+          .strict(),
         fit: z.record(z.string(), z.record(z.string(), z.enum(["yes", "partly", "no", "unknown"]))),
         assessment: SampleAssessment,
       })

@@ -45,7 +45,49 @@ public:
   institutions:
     - { key: i1, name: Example University Hospital (fictional), city: Example City, country: Finland, studies: 6, observational: 3, recruiting: 2, recent: 4, papers: 9 }
     - { key: i2, name: Example Cancer Centre (fictional), city: Example Town, country: Germany, studies: 4, observational: 1, recruiting: 1, recent: 2, papers: 5 }
-  candidates: [s1, s2, s3, i1]
+    - { key: i3, name: Example District Hospital (fictional), city: Example Harbour, country: Netherlands, studies: 2, observational: 1, recruiting: 0, recent: 1, papers: 1 }
+  candidates: [s1, s2, s3, i1, i2, i3]
+  hospitals:
+    about: >-
+      The study compares two groups of patients with advanced lung cancer by the first treatment they received. It uses existing
+      hospital records; no patient is contacted and no treatment changes.
+    criteria:
+      - Adults with advanced non-small cell lung cancer, stage IIIB or IV
+      - An EGFR mutation found in tumour tissue or blood
+      - "At least 6 months in your hospital's care, unless the patient died earlier"
+      - "Not: another cancer in the 5 years before"
+    questions:
+      - { id: qegfr, short: EGFR test, text: "Is an EGFR test routine for every patient with advanced non-small cell lung cancer at your hospital?", answer: yesno, items: [EGFR mutation detected] }
+      - { id: qrecords, short: Results searchable, text: "Can EGFR results be searched in your electronic records, or do they stand only in reports?", answer: text, items: [EGFR mutation detected] }
+      - { id: qdeath, short: Deaths recorded, text: "Do your records show when a patient died, also when it was not at your hospital?", answer: yesno, items: [Overall survival] }
+    asked:
+      - key: i1
+        rank: 1
+        status: answered
+        answers:
+          patients: { value: "240" }
+          eligible: { value: "25 to 30", text: Two clinics together. }
+          qegfr: { value: "yes", text: Since 2017 for every new patient. }
+          qrecords: { text: "Searchable since 2019, before that in reports." }
+          qdeath: { value: "yes", text: Linked to the national register. }
+          competing: { value: partly, text: One trial that ends this summer. }
+          team: { value: "yes" }
+          approvals: { text: "Ethics committee and data permit, usually 8 to 10 weeks." }
+          interest: { value: "yes" }
+      - key: i2
+        rank: 2
+        status: answered
+        answers:
+          patients: { value: "150" }
+          eligible: { value: "12" }
+          qegfr: { value: partly, text: Not for squamous tumours. }
+          qrecords: { text: Only in the pathology reports. }
+          qdeath: { value: "no", text: Only deaths at the hospital. }
+          competing: { value: "no" }
+          team: { value: partly, text: From autumn. }
+          approvals: { text: Ethics committee. They will confirm how long it takes. }
+          interest: { value: "yes" }
+      - { key: i3, rank: 3, status: declined }
   fit:
     s1: { condition: yes, countries: yes, variables: yes, size: yes, dataModel: yes, currency: yes, provenance: yes }
     s2: { condition: yes, countries: yes, variables: partly, size: yes, dataModel: unknown, currency: unknown, provenance: yes }

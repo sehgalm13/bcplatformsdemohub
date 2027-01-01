@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "before": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          },
+          "short": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 24
+          },
+          "text": {
+            "type": "string",
+            "minLength": 15,
+            "maxLength": 300,
+            "pattern": "\\?$"
+          },
+          "answer": {
+            "type": "string",
+            "enum": [
+              "number",
+              "yesno",
+              "text"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "short",
+          "text",
+          "answer"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "after": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          },
+          "short": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 24
+          },
+          "text": {
+            "type": "string",
+            "minLength": 15,
+            "maxLength": 300,
+            "pattern": "\\?$"
+          },
+          "answer": {
+            "type": "string",
+            "enum": [
+              "number",
+              "yesno",
+              "text"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "short",
+          "text",
+          "answer"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "before",
+    "after"
+  ],
+  "additionalProperties": false
+}

@@ -3,6 +3,7 @@
  * one public search, what changed between two runs, the landscape by country and the limits. Declared
  * sizes are shown per source and never added up (sources overlap); nothing here is "eligible patients".
  */
+import type { HospitalRank } from "./hospital-questions-model";
 import { FACET_LABEL, coverageCell, itemFacet, type Cell, type Facet, type StudyItem } from "./feasibility-model";
 import type { PublicMeta } from "./rwd-overview-model";
 
@@ -288,6 +289,8 @@ export interface CandidateData {
   /** Institutions: trial and RWD experience in words. */
   evidence: string[];
   sourceLine: string;
+  /** An institution's rank for the study on the day it was kept (never in the customer report). */
+  rank?: HospitalRank;
 }
 
 /** The words that identify each source's line among the search's source lines. */

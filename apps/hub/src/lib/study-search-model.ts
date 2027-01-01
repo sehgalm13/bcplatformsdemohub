@@ -106,6 +106,7 @@ export function joined(old: CandidateData, more: CandidateData): CandidateData {
     sourceLabel: add(old.sourceLabel.split(", ").filter(Boolean), more.sourceLabel.split(", ").filter(Boolean)).join(", "),
     matchLabel: add(old.matchLabel.split("; ").filter(Boolean), more.matchLabel.split("; ").filter(Boolean)).join("; "),
     sourceLine: line(old.sourceLine, more.sourceLine),
+    ...(more.rank ? { rank: more.rank } : {}),
   };
 }
 

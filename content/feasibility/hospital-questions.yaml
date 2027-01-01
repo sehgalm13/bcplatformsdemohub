@@ -1,0 +1,30 @@
+# The questions every hospital is asked, whatever the study (a study's "Hospital questions"). Claude adds up to five more from the
+# confirmed criteria; they stand between "before" and "after". {condition} is filled in with the study's disease.
+# answer: number (a count or a range), yesno (yes, partly or no, with a comment) or text.
+# short: the column heading when the answers are compared. Keep the ids: recorded answers are stored under them.
+before:
+  - id: patients
+    short: Patients a year
+    text: About how many patients with {condition} does your hospital see in a year?
+    answer: number
+  - id: eligible
+    short: Eligible a year
+    text: About how many of them would meet the main criteria above in a year?
+    answer: number
+after:
+  - id: competing
+    short: Competing studies
+    text: Do you have studies running, or planned for the next year, that would need the same patients?
+    answer: yesno
+  - id: team
+    short: Study team
+    text: Does your department have a study team (an investigator and a study nurse or coordinator) with time for this study?
+    answer: yesno
+  - id: approvals
+    short: Approvals
+    text: Which approvals does a study like this need at your hospital, and how long do they usually take?
+    answer: text
+  - id: interest
+    short: Interested
+    text: Would your hospital be interested in taking part?
+    answer: yesno

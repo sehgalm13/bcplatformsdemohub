@@ -22,6 +22,8 @@ export interface Candidate {
   data: CandidateData;
   fit: Record<string, string>;
   notes: string;
+  /** A hospital that answered the study's questions. */
+  answered?: boolean;
 }
 
 /** The candidates of a study, one row each: what their catalogue entries declare about the criteria, and how fit they look. A row opens its ratings. */
@@ -270,7 +272,7 @@ function Ratings({ studyId, c, hints, readonly }: { studyId: string; c: Candidat
             <button type="submit" data-testid="fz-rate">
               {rated || !meta ? "Save ratings" : "Save these ratings"}
             </button>
-            <ConfirmButton className="linklike fc-remove" formAction={removeCandidate} confirm={`Remove "${c.name}" from the candidates? Its ratings and notes are removed with it.`}>
+            <ConfirmButton className="linklike fc-remove" formAction={removeCandidate} confirm={`Remove "${c.name}" from the candidates? Its ratings and notes${c.answered ? " and its answers to the questions" : ""} are removed with it.`}>
               Remove from the candidates
             </ConfirmButton>
           </div>

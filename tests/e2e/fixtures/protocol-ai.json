@@ -714,6 +714,49 @@
     },
     "note": "The protocol does not name the data sources."
   },
+  "hospitalQuestions": {
+    "about": "The study compares two groups of patients with advanced lung cancer by their first treatment, from existing hospital records. It is paid for by E2E Fictional Pharma.",
+    "criteria": [
+      "Adults aged 18 or older with non-small cell lung cancer, stage IIIB or IV",
+      "An EGFR mutation found in tumour tissue or blood",
+      "At least 9 months of follow-up",
+      "Not: another cancer in the 5 years before"
+    ],
+    "questions": [
+      {
+        "text": "Is an EGFR test routine for every patient with advanced lung cancer at your hospital?",
+        "short": "EGFR test",
+        "answer": "yesno",
+        "items": [
+          3
+        ]
+      },
+      {
+        "text": "About how many patients a year start a third-generation EGFR inhibitor at your hospital?",
+        "short": "Starting treatment",
+        "answer": "number",
+        "items": [
+          7
+        ]
+      },
+      {
+        "text": "Do at least 77 of them stay in your care?",
+        "short": "Invented",
+        "answer": "yesno",
+        "items": [
+          4
+        ]
+      },
+      {
+        "text": "Would your hospital be interested in taking part?",
+        "short": "Again",
+        "answer": "yesno",
+        "items": [
+          1
+        ]
+      }
+    ]
+  },
   "participants": [
     {
       "id": "97000004",

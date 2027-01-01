@@ -13,6 +13,8 @@ import { requirePresenter } from "@/lib/session";
 import { coverageMatrix, type CandidateData, type PublicSnapshot } from "@/lib/feasibility-public-model";
 import { AssessmentTab, type PublicAssessment } from "./AssessmentTab";
 import { CandidatesTab } from "./CandidatesTab";
+import { HospitalsTab } from "./HospitalsTab";
+import { loadHospitals } from "@/lib/hospitals";
 import { CriteriaTab } from "./CriteriaTab";
 import { runMissing } from "@/lib/study-place";
 import { Keeping, SearchTab, type RunHead } from "./SearchTab";
@@ -51,7 +53,7 @@ const likeRun = (a: PublicSnapshot["params"], b: PublicSnapshot["params"]) =>
   a.search && b.search ? sameSearch(a.search, b.search) : !a.search && !b.search && a.condition.toLowerCase() === b.condition.toLowerCase() && a.countries.join() === b.countries.join() && a.since === b.since;
 
 /** Every tab a study page can show. */
-const TABS: Tab[] = ["overview", "terms", "protocol", "criteria", "public", "candidates", "assessment", "partners", "counts", "partner-assessment", "report"];
+const TABS: Tab[] = ["overview", "terms", "protocol", "criteria", "public", "candidates", "hospitals", "assessment", "partners", "counts", "partner-assessment", "report"];
 
 export default async function StudyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; msg?: string; error?: string; new?: string; run?: string; p?: string; edit?: string; focus?: string; view?: string; point?: string }> }) {
   const me = await requirePresenter();
@@ -111,7 +113,8 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
   const beforeRun = await whole(earlier && likeRun(earlier.params, shown!.params) ? earlier : undefined);
   const candidates =
     tab === "public" || tab === "candidates" || tab === "assessment" || tab === "partners"
-      ? (await db.feasibilityCandidate.findMany({ where: { studyId: id }, orderBy: [{ addedAt: "asc" }, { id: "asc" }] })).map((c) => ({
+      ? (await db.feasibilityCandidate.findMany({ where: { studyId: id }, orderBy: [{ addedAt: "asc" }, { id: "asc" }], include: { hospital: { select: { answers: true } } } })).map((c) => ({
+          answered: !!c.hospital && Object.keys(c.hospital.answers as object).length > 0,
           id: c.id,
           key: c.key,
           name: c.name,
@@ -132,7 +135,14 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
   const notCheckable = coverageMatrix(l.items, [], s.countries, terms.biomarker_words).notCheckable;
 
   const at = (x: Tab) => `/feasibility/${s.id}?tab=${x}`;
+  const hospitals = tab === "hospitals" ? await loadHospitals(id) : null;
   const views =
+    tab === "candidates" || tab === "hospitals"
+      ? [
+          { id: "candidates", label: "Candidates", href: at("candidates") },
+          { id: "hospitals", label: "Hospital questions", href: at("hospitals") },
+        ]
+      :
     s.withPartners && (tab === "partners" || tab === "counts")
       ? [
           { id: "partners", label: "Requests", href: at("partners") },
@@ -180,6 +190,7 @@ export default async function StudyPage({ params, searchParams }: { params: Prom
         <SearchTab study={{ id: s.id, sample: s.sample, search: s.search, condition: s.condition, countries: s.countries }} runs={runs} current={currentRun} before={beforeRun} kept={new Set(candidates.map((c) => c.key))} partners={partnerLists!} />
       )}
       {tab === "candidates" && <CandidatesTab studyId={s.id} items={l.items} countries={s.countries} biomarkerWords={terms.biomarker_words} candidates={candidates} readonly={readonly} partnerIndex={partnerLists?.index ?? null} />}
+      {hospitals && <HospitalsTab v={hospitals} aiOn={aiConfigured()} readonly={readonly} edit={q.edit === "text"} />}
       {tab === "partners" && !s.withPartners && (
         <section className="sx-panel fs-start" data-testid="fz-upgrade">
           <h2>Add data partners</h2>

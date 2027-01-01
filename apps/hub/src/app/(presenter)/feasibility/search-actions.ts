@@ -5,14 +5,15 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { logStudy } from "@/lib/feasibility";
 import { toInstitution, toRecord } from "@/lib/feasibility-public";
-import { lineFor, type CandidateData } from "@/lib/feasibility-public-model";
+import { lineFor } from "@/lib/feasibility-public-model";
+import { ranksOf, storeKept, withRank } from "@/lib/study-keep";
 import { runOverview } from "@/lib/rwd-overview";
 import { OverviewQueryError, parseOverviewQuery, sourceDef } from "@/lib/rwd-overview-model";
 import { runSiteSearch, sourceLines } from "@/lib/site-intel";
 import { parseSiteQuery, shortlistKey, SiteQueryError } from "@/lib/site-intel-model";
 import { searchesOf } from "@/lib/saved-search";
 import { requirePresenter } from "@/lib/session";
-import { joined, keepHolder, keepRecord, keepSite, keptWords, paramsIn, queryIn, searchIn, type Keep } from "@/lib/study-search-model";
+import { keepHolder, keepRecord, keepSite, keptWords, paramsIn, queryIn, searchIn, type Keep } from "@/lib/study-search-model";
 
 /** Changing a study from Site Intelligence working for it (`/sites?study=…`): its own search, and what is kept from any search. */
 
@@ -45,7 +46,8 @@ export async function keepForStudy(_: KeepState, form: FormData): Promise<KeepSt
       if (!q) return { at, error: "The search names no condition." };
       const found = await runSiteSearch(q);
       const lines = sourceLines(found.fetched);
-      for (const s of found.result.sites) if (sites.has(shortlistKey(s))) keep.push(keepSite(toInstitution(s, found), lines));
+      const rank = await ranksOf(id, q, found.result.sites);
+      for (const s of found.result.sites) if (sites.has(shortlistKey(s))) keep.push(withRank(keepSite(toInstitution(s, found), lines), rank(s)));
     }
     if (holders.size || records.size) {
       const q = parseOverviewQuery(params);
@@ -68,21 +70,10 @@ export async function keepForStudy(_: KeepState, form: FormData): Promise<KeepSt
   }
   if (!keep.length) return { at, error: "These rows are no longer in the search: run it again." };
 
-  const run = await db.feasibilityPublicRun.findFirst({ where: { studyId: id }, orderBy: { ranAt: "desc" }, select: { id: true } });
-  const there = new Map((await db.feasibilityCandidate.findMany({ where: { studyId: id, key: { in: keep.map((k) => k.key) } }, select: { id: true, key: true, data: true } })).map((c) => [c.key, c]));
-  const writes = keep.map((k) => () => {
-    const old = there.get(k.key);
-    // An institution known from the other search gains its evidence; its ratings and notes stay.
-    if (old) return db.feasibilityCandidate.update({ where: { id: old.id }, data: { data: joined(old.data as unknown as CandidateData, k.data) as object } });
-    return db.feasibilityCandidate.create({ data: { studyId: id, runId: run?.id ?? null, key: k.key, name: k.name.slice(0, 300), source: k.source, country: k.country, data: k.data as object, addedBy: by } });
-  });
-  for (let i = 0; i < writes.length; i += 10) await Promise.all(writes.slice(i, i + 10).map((w) => w()));
-  const added = keep.length - there.size;
-  if (added) await logStudy(id, by, "candidates kept", keep.filter((k) => !there.has(k.key)).map((k) => k.name).join("; "));
-  const total = await db.feasibilityCandidate.count({ where: { studyId: id } });
+  const { added, known, total } = await storeKept(id, keep, by);
   revalidatePath("/sites");
   revalidatePath(`/feasibility/${id}`);
-  return { at, done: keptWords(added, there.size, total) };
+  return { at, done: keptWords(added, known, total) };
 }
 
 /** Makes a search the study's own: what the assessment and the report rest on. The page then keeps its results as a dated run. */

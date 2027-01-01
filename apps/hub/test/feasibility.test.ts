@@ -620,7 +620,7 @@ test("counts by country and changes use every institution, and an older run that
 test("six steps: every page belongs to one, the search opens Site Intelligence until something was searched", async () => {
   const { STEP_TABS, stepOf, studySteps } = await import("../src/lib/feasibility-model");
   const tabs = Object.values(STEP_TABS).flat();
-  assert.deepEqual([tabs.length, new Set(tabs).size], [11, 11], "each page in one step");
+  assert.deepEqual([tabs.length, new Set(tabs).size], [12, 12], "each page in one step");
   for (const t of tabs) assert.ok(STEP_TABS[stepOf(t)].includes(t), t);
   const facts = { id: "s1", hasProtocol: true, pending: 0, studyTypes: 1, items: 3, blockers: 0, runs: 0, sample: false, candidates: 0, withPartners: false, partners: [], issued: false };
   const href = (f: Partial<typeof facts>, id: string) => studySteps({ ...facts, ...f }).find((s) => s.id === id)!.href;

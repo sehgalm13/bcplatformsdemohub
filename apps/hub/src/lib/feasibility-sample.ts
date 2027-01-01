@@ -1,5 +1,5 @@
 import "server-only";
-import { loadFeasibilitySample } from "@demo-hub/content";
+import { loadFeasibilitySample, loadHospitalQuestions } from "@demo-hub/content";
 import { db } from "./db";
 import { loadStudy } from "./feasibility";
 import type { StudyType } from "./feasibility-model";
@@ -7,6 +7,7 @@ import { freezeItems, packMetrics } from "./feasibility-partner-model";
 import { feasibilityTerms } from "./feasibility";
 import type { PublicSnapshot } from "./feasibility-public-model";
 import { draftReports } from "./feasibility-report";
+import { withStandard, type QuestionSet } from "./hospital-questions-model";
 
 /**
  * The fictional sample study (content/feasibility/sample-study.yaml), created on first use in every
@@ -14,8 +15,10 @@ import { draftReports } from "./feasibility-report";
  */
 let building: Promise<void> | null = null;
 export async function ensureSampleStudy(): Promise<void> {
-  if (await db.feasibilityStudy.findFirst({ where: { sample: true }, select: { id: true } })) return;
-  building ??= build().finally(() => {
+  const there = await db.feasibilityStudy.findFirst({ where: { sample: true }, select: { id: true, hospitalQuestions: true } });
+  if (there?.hospitalQuestions) return;
+  // One from before the questions to hospitals existed is made anew: everything in it comes from the file.
+  building ??= (there ? db.feasibilityStudy.deleteMany({ where: { id: there.id, sample: true } }).then(build) : build()).finally(() => {
     building = null;
   });
   return building;
@@ -103,6 +106,17 @@ async function build() {
     await db.feasibilityCandidate.create({
       data: { studyId: study.id, runId: run.id, key: rec ? rec.key : `inst:${inst!.key}`, name: data.title, source: rec ? rec.sourceLabel : "Trial registries", country: rec ? rec.meta.countries.join(", ") : inst!.country, data: data as object, fit: y.public.fit[key] ?? {}, addedBy: BY },
     });
+  }
+  const h = y.public.hospitals;
+  const own = h.questions.map((q) => ({ ...q, origin: "ai" as const }));
+  const text = { about: h.about.trim(), criteria: h.criteria, questions: withStandard(loadHospitalQuestions(), "advanced non-small cell lung cancer", own), due: "" };
+  const set: QuestionSet = { draft: text, versions: [{ ...text, n: 1, at, by: BY }] };
+  await db.feasibilityStudy.update({ where: { id: study.id }, data: { hospitalQuestions: set as object } });
+  for (const a of h.asked) {
+    const c = await db.feasibilityCandidate.findUnique({ where: { studyId_key: { studyId: study.id, key: `inst:${a.key}` } } });
+    if (!c) continue;
+    await db.feasibilityCandidate.update({ where: { id: c.id }, data: { data: { ...(c.data as object), rank: { place: a.rank, tied: 0, of: y.public.institutions.length, on: at.slice(0, 10) } } } });
+    await db.feasibilityHospital.create({ data: { studyId: study.id, candidateId: c.id, status: a.status, version: 1, sentAt: new Date(at), answers: a.answers, addedBy: BY } });
   }
   await db.feasibilityStudy.update({ where: { id: study.id }, data: { publicAssessment: { ...y.public.assessment, by: BY, at } } });
   const v1 = await draftReports(study.id, 1, at);

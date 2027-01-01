@@ -299,7 +299,7 @@ export interface StudyProgress {
   latestReport?: { version: number; published: boolean } | null;
 }
 
-export type Tab = "overview" | "terms" | "protocol" | "criteria" | "public" | "candidates" | "assessment" | "partners" | "counts" | "partner-assessment" | "report";
+export type Tab = "overview" | "terms" | "protocol" | "criteria" | "public" | "candidates" | "hospitals" | "assessment" | "partners" | "counts" | "partner-assessment" | "report";
 
 // ---------- the steps of a study ----------
 
@@ -310,7 +310,7 @@ export const STEP_TABS: Record<StepId, Tab[]> = {
   protocol: ["protocol"],
   criteria: ["criteria"],
   search: ["public"],
-  candidates: ["candidates"],
+  candidates: ["candidates", "hospitals"],
   partners: ["partners", "counts"],
   report: ["assessment", "partner-assessment", "report"],
 };

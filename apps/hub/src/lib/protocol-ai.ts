@@ -2,11 +2,12 @@ import "server-only";
 import { readFileSync } from "node:fs";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { loadExplainPrompt, loadReadingPrompts, loadSuggestPrompt, loadSummaryPrompt, type ReadingGroupId } from "@demo-hub/content";
+import { loadExplainPrompt, loadHospitalPrompt, loadReadingPrompts, loadSuggestPrompt, loadSummaryPrompt, type ReadingGroupId } from "@demo-hub/content";
 import { z } from "zod";
 import { CODE_SYSTEMS, ITEM_DOMAINS, ITEM_KINDS, type ItemValues, type ProposedItem, reflowPdfText } from "./protocol-check";
 import { STUDY_TYPES, type StudyType } from "./feasibility-model";
 import { READING_GROUPS } from "./protocol-reading";
+import { ANSWER_KINDS, type RawHospitalText } from "./hospital-questions-model";
 import { DESIGN_SHAPES, DRUG_ROLES, GROUP_ROLES, OVERVIEW_TOPICS, UNITS, WINDOW_KINDS, type RawSummary } from "./study-summary-model";
 
 /**
@@ -46,6 +47,8 @@ interface Fixture {
   explain?: Record<string, string>;
   /** The study at a glance (sixth request) */
   summary?: RawSummary;
+  /** The questions to hospitals */
+  hospitalQuestions?: RawHospitalText;
   /** Makes the summary fail in the fixture */
   failSummary?: boolean;
 }
@@ -355,6 +358,50 @@ export async function explainCodes(items: ExplainItem[]): Promise<{ meanings: { 
     if (msg.stop_reason === "refusal") throw new ProtocolAiError("The AI service declined to explain these codes. Look them up in the code system's browser.");
     if (msg.stop_reason === "max_tokens" || !msg.parsed_output) throw new ProtocolAiError("The AI service's answer could not be read. Try again.");
     return { meanings: msg.parsed_output.codes, usage: { model: msg.model, inputTokens: msg.usage.input_tokens, outputTokens: msg.usage.output_tokens }, promptVersion: prompt.version };
+  } catch (e) {
+    throw explain(e);
+  }
+}
+
+// ---------- the questions to hospitals ----------
+
+const HospitalSchema = z.object({
+  about: z.string(),
+  criteria: z.array(z.string()),
+  questions: z.array(z.object({ text: z.string(), short: z.string(), answer: z.enum(ANSWER_KINDS), items: z.array(z.number()) })),
+});
+export interface HospitalInput {
+  disease: string;
+  countries: string[];
+  /** What the study is, in the points of its summary ("design: ..."). */
+  study: string[];
+  criteria: { kind: string; wording: string; window: string }[];
+  standard_questions: string[];
+}
+
+/** Claude writes what a hospital is told and asked about a study, from its confirmed criteria. Never the customer, the protocol's name or its text. Checked by the caller (`checkWritten`). */
+export async function writeHospitalQuestions(input: HospitalInput): Promise<{ output: RawHospitalText; usage: Usage; promptVersion: string }> {
+  const prompt = loadHospitalPrompt();
+  const fx = fixture();
+  if (fx) {
+    if (!fx.hospitalQuestions) throw new ProtocolAiError("The AI service could not write the questions (fixture).");
+    return { output: fx.hospitalQuestions, usage: { model: "fixture", inputTokens: 0, outputTokens: 0 }, promptVersion: prompt.version };
+  }
+  const body = JSON.stringify({ ...input, criteria: input.criteria.map((c, i) => ({ number: i + 1, ...c })) }, null, 1);
+  try {
+    const stream = api().beta.messages.stream({
+      model: MODEL,
+      max_tokens: 16000,
+      betas: [FALLBACK_BETA],
+      fallbacks: "default",
+      system: prompt.text,
+      output_config: { effort: "high", format: betaZodOutputFormat(HospitalSchema) },
+      messages: [{ role: "user", content: `The study follows as JSON between the markers.\n<input>\n${body}\n</input>` }],
+    });
+    const msg = await stream.finalMessage();
+    if (msg.stop_reason === "refusal") throw new ProtocolAiError("The AI service declined to write the questions. Start with the standard questions and add your own.");
+    if (msg.stop_reason === "max_tokens" || !msg.parsed_output) throw new ProtocolAiError("The AI service's answer could not be read. Try again.");
+    return { output: msg.parsed_output, usage: { model: msg.model, inputTokens: msg.usage.input_tokens, outputTokens: msg.usage.output_tokens }, promptVersion: prompt.version };
   } catch (e) {
     throw explain(e);
   }

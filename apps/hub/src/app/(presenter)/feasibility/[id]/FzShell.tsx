@@ -11,6 +11,7 @@ const HEAD: Record<Tab, string> = {
   criteria: "Criteria",
   public: "Search",
   candidates: "Candidates",
+  hospitals: "Candidates",
   partners: "Partners",
   counts: "Partners",
   assessment: "Report",

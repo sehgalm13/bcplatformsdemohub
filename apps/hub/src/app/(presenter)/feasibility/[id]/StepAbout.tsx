@@ -101,6 +101,17 @@ export function StepAbout({ tab, studyId, steps, version, withPartners }: { tab:
         <P>{"What is marked as our partner is internal and never in the customer report."}</P>
       </>
     ),
+    hospitals: (
+      <>
+        <P>{"Ask the best-placed hospitals what no public source shows: how many eligible patients they see, and whether the study fits their practice."}</P>
+        <h3>The questions</h3>
+        <P>{"Six questions are asked in every study. Claude adds up to five from the confirmed criteria; the hub leaves out any line with a number that is not in the criteria, or that names the customer or the study. Edit everything as you like."}</P>
+        <h3>Approval</h3>
+        <P>{"Hospitals read this before a confidentiality agreement, so agree the text with the customer. Approving keeps it as a numbered version; only an approved version can be sent, and each hospital's answers stay with the version it got."}</P>
+        <h3>The answers</h3>
+        <P>{"Paste a reply and the answers are filled in from it for you to check, or type them. They are the hospitals' own estimates, internal, and not in the customer's report."}</P>
+      </>
+    ),
     partners: (
       <>
         <P>{"Choose the data partners, freeze the criteria in a query pack and send it to each partner. Partners run it on their own data and return aggregate counts; track each request and its governance steps here."}</P>

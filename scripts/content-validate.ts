@@ -37,6 +37,8 @@ import {
   loadSearchSummaryPrompt,
   loadSummaryPrompt,
   loadFeasibilitySample,
+  loadHospitalQuestions,
+  loadHospitalPrompt,
   loadReadingPrompts,
   loadPatterns,
   loadPersonas,
@@ -173,6 +175,8 @@ attempt("content/feasibility/reading-prompt.md and reading/*.md", () => loadRead
 attempt("content/feasibility/sample-study.yaml", () => loadFeasibilitySample(root));
 // Suggestions for settling blockers (references, code look-up help, playbook; no codes).
 attempt("content/feasibility/guidance.yaml", () => loadFeasibilityGuidance(root));
+attempt("content/feasibility/hospital-questions.yaml", () => loadHospitalQuestions(root));
+attempt("content/feasibility/hospital-questions-prompt.md", () => loadHospitalPrompt(root));
 attempt("content/feasibility/suggest-prompt.md", () => loadSuggestPrompt(root));
 attempt("content/feasibility/explain-prompt.md", () => loadExplainPrompt(root));
 attempt("content/sites/disease-*-prompt.md", () => loadDiseasePrompts(root));

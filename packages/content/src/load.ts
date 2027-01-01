@@ -18,6 +18,8 @@ import {
   FeasibilityGuidanceFileSchema,
   type FeasibilityGuidanceFile,
   FeasibilitySampleFileSchema,
+  HospitalQuestionsFileSchema,
+  type HospitalQuestionsFile,
   type FeasibilitySampleFile,
   type SiteClaimsFile,
   type SiteEpiFile,
@@ -142,6 +144,14 @@ export function loadFeasibilityTerms(root = findRepoRoot()): FeasibilityTermsFil
 /** Suggestions for settling feasibility blockers (researched playbook, references, code look-up). */
 export function loadFeasibilityGuidance(root = findRepoRoot()): FeasibilityGuidanceFile {
   return FeasibilityGuidanceFileSchema.parse(readYaml(contentPath(root, "feasibility", "guidance.yaml")));
+}
+
+/** The questions every hospital is asked, and Claude's instructions for those of one study. */
+export function loadHospitalQuestions(root = findRepoRoot()): HospitalQuestionsFile {
+  return HospitalQuestionsFileSchema.parse(readYaml(contentPath(root, "feasibility", "hospital-questions.yaml")));
+}
+export function loadHospitalPrompt(root = findRepoRoot()): { version: string; text: string } {
+  return versionedPrompt(root, "hospital-questions-prompt.md");
 }
 
 /** The fictional sample feasibility study. */

@@ -16,12 +16,12 @@ async function copyEmail(html: string, text: string): Promise<boolean> {
 }
 
 /**
- * The customer questions as an email, sent like the leave-behind: "Send by email" copies the formatted
+ * Questions (to the customer, or to a hospital) as an email, sent like the leave-behind: "Send by email" copies the formatted
  * email and opens the presenter's own mail app with the subject (mailto carries plain text only, so the
  * formatting travels through the clipboard); "Download as Outlook draft" gives an .eml that Outlook opens
  * with the formatting in place. Nothing is sent by the hub.
  */
-export function QuestionsActions({ subject, html, text, eml }: { subject: string; html: string; text: string; eml: string }) {
+export function QuestionsActions({ subject, html, text, eml, file = "questions-on-the-protocol.eml" }: { subject: string; html: string; text: string; eml: string; file?: string }) {
   const [said, setSaid] = useState<"" | "formatted" | "plain" | "copied" | "failed">("");
   const send = async () => {
     let got: typeof said = "failed";
@@ -54,7 +54,7 @@ export function QuestionsActions({ subject, html, text, eml }: { subject: string
   const download = () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([eml], { type: "message/rfc822" }));
-    a.download = "questions-on-the-protocol.eml";
+    a.download = file;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
