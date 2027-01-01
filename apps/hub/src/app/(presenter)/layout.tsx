@@ -33,10 +33,9 @@ export default async function PresenterLayout({ children }: { children: React.Re
                 { href: "/storylines", label: "Storylines" },
                 { href: "/slides", label: "Slides" },
                 { href: "/accounts", label: "Accounts" },
-                { href: "/feasibility", label: "Feasibility" },
                 { href: "/partners", label: "Data partners" },
-                { href: "/sites", label: "Site Intelligence" },
-                ...(me.isAdmin ? [{ href: "/admin/uploads", label: "Admin", section: "/admin" }] : []),
+                { href: "/sites", label: "Site Intelligence", sections: ["/sites", "/feasibility"] },
+                ...(me.isAdmin ? [{ href: "/admin/uploads", label: "Admin", sections: ["/admin"] }] : []),
               ],
             },
             {

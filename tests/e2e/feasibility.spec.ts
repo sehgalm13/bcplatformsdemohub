@@ -1210,6 +1210,25 @@ test.describe("feasibility workflow", () => {
     expect(await page.content()).not.toContain("25 to 30");
   });
 
+  test("feasibility studies stand in Site Intelligence, beside the saved searches", async ({ page }) => {
+    await signIn(page);
+    const menu = page.getByRole("navigation", { name: "Main" });
+    await expect(menu.getByRole("link", { name: "Feasibility" })).toHaveCount(0);
+    await menu.getByRole("link", { name: "Site Intelligence" }).click();
+    await expect(page.getByTestId("si-saved").getByRole("link")).toHaveText(["Saved searches", "Feasibility studies", "Shortlists"]);
+    await page.getByTestId("si-saved").getByRole("link", { name: "Feasibility studies" }).click();
+    await expect(page).toHaveURL(/\/feasibility$/);
+    await expect(page.getByTestId("fz-studies")).toBeVisible();
+    await expect(page.getByTestId("si-saved").locator("[aria-current=page]")).toHaveText("Feasibility studies");
+    await expect(menu.locator("[aria-current=page]")).toHaveText("Site Intelligence");
+    // A study and its search belong there too; its way back leads to the list.
+    await page.getByTestId("fz-sample-strip").click();
+    await expect(page.getByTestId("fz-study")).toBeVisible();
+    await expect(menu.locator("[aria-current=page]")).toHaveText("Site Intelligence");
+    await page.getByTestId("fz-study-band").getByRole("link", { name: "Feasibility studies" }).click();
+    await expect(page.getByTestId("feasibility-list")).toBeVisible();
+  });
+
   test("the sample study: fictional, finished, view-only", async ({ page }) => {
     await signIn(page);
     await page.goto("/feasibility");

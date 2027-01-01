@@ -4559,6 +4559,9 @@ i.us-w { width: 14px; height: 12px; padding: 0; }
 
 /* The list of studies */
 .fs-sample-link { margin-left: auto; }
+.fs-list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; margin-bottom: 14px; }
+.fs-list-head .fs-new { margin-bottom: 0; }
+.fs-list-head .fs-new[open] { flex-basis: 100%; margin-bottom: 8px; }
 .fs-new { margin-bottom: 14px; }
 .fs-new:not([open]) { background: none; box-shadow: none; }
 .fs-new[open] { padding: 18px 22px; }
@@ -4779,3 +4782,6 @@ a.fs-tile:hover { background: var(--bc-color-brand-50); }
 .ps-list a { font-weight: 600; }
 .si-atlas .fs-differs { max-width: none; margin: 0; padding: 8px var(--hub-gutter); background: color-mix(in srgb, var(--bc-color-roadmap) 10%, var(--bc-color-paper)); font-size: var(--t-s); }
 .fs-differs span { max-width: none; }
+
+/* Seven places in Site Intelligence's bar: closer together, without icons, so that they stay on one line in a narrow window. */
+@media (max-width: 1240px) { .sx-modes:not(.fs-searches), .sx-modes:not(.fs-searches) nav { gap: 0 16px; } .sx-modes:not(.fs-searches) a svg { display: none; } .sx-modes:not(.fs-searches) > .si-i { margin-left: -6px; } }

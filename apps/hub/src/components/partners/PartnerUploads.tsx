@@ -53,7 +53,7 @@ export function PartnerUploads({ meta, members, isAdmin, now }: { meta: Record<P
       <details className="small muted dp-uploads-more">
         <summary>How the files are read</summary>
         <ul>
-          <li>The Feasibility module offers and marks only partners from these files.{" "}An admin uploads them on Admin uploads.</li>
+          <li>Feasibility studies offer and mark only partners from these files.{" "}An admin uploads them on Admin uploads.</li>
           <li>Unify files: names matched, new added, known updated; a name no longer in the file leaves its list.</li>
           <li>Members file: the team&apos;s list from each network&apos;s public pages ({Object.values(MEMBER_LABEL).join(", ")}); each upload replaces it.</li>
           <li>Columns about people, and cells with an email or phone number, are never read. The files are not kept.</li>

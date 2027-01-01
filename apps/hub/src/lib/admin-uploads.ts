@@ -57,7 +57,7 @@ function partnerList(list: "direct" | "network"): UploadKind {
     id: list === "direct" ? "partners-direct" : "partners-network",
     group: "Data partners",
     title: list === "direct" ? "Direct data partners" : "Data networks",
-    used: { text: "Data partners page; Feasibility (partner picker, partner marks); Site Intelligence partner marks", href: "/partners" },
+    used: { text: "Data partners page; feasibility studies (partner picker, partner marks); Site Intelligence partner marks", href: "/partners" },
     steps: [`Open the Unify data partner app (BC Platforms sign-in) and export the ${list === "direct" ? "direct data partners" : "data networks"} list as CSV or Excel.`, "Upload that file here."],
     links: [{ label: "Unify data partner app", url: PARTNER_NETWORK_URL }],
     reads:
@@ -87,7 +87,7 @@ export function uploadKinds(): UploadKind[] {
       id: "partners-members",
       group: "Data partners",
       title: "Network members",
-      used: { text: "Data partners page; partner marks in Feasibility and Site Intelligence", href: "/partners" },
+      used: { text: "Data partners page; partner marks in Site Intelligence and its feasibility studies", href: "/partners" },
       steps: ["Build the file from each network's own public pages (columns Network, Member, Town, Country, Kind, Source page, Read on).", "Upload it here."],
       links: [],
       reads: "The columns above, found by name. Emails and phone numbers are left out, and a row whose member cell holds one is dropped. Each upload replaces the previous copy.",

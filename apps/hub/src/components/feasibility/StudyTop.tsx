@@ -34,8 +34,8 @@ export function StudyTop({
     <ViewTransition name="fs-top" share="sx-modes" default="none">
       <header className="fs-top" data-testid="fz-study-band" data-sample={sample ? "1" : "0"}>
         <div className="fs-head">
-          <Link href="/feasibility" className="fs-back" title="All studies">
-            <span aria-hidden="true">‹</span> Studies
+          <Link href="/feasibility" className="fs-back" title="All feasibility studies, in Site Intelligence">
+            <span aria-hidden="true">‹</span> Feasibility studies
           </Link>
           <strong className="fs-title" title={title}>
             {title}

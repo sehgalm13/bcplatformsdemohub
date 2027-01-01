@@ -1,6 +1,7 @@
+import type { Metadata } from "next";
 import { Flash } from "@/components/feasibility/Flash";
 import Link from "next/link";
-import { Info } from "@/components/sites/Info";
+import { SiShell } from "../sites/SiShell";
 import { db } from "@/lib/db";
 import { loadStudy } from "@/lib/feasibility";
 import { ensureSampleStudy } from "@/lib/feasibility-sample";
@@ -8,8 +9,9 @@ import { requirePresenter } from "@/lib/session";
 import { createStudy } from "./actions";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Feasibility studies · BC Platforms Demo Hub" };
 
-/** Feasibility studies: the list (stage reached, next step) and a three-field start form. */
+/** The feasibility studies, in Site Intelligence beside the saved searches: the list (stage reached, next step) and a three-field start form. */
 export default async function FeasibilityPage({ searchParams }: { searchParams: Promise<{ error?: string; msg?: string }> }) {
   await requirePresenter();
   const { error, msg } = await searchParams;
@@ -22,22 +24,23 @@ export default async function FeasibilityPage({ searchParams }: { searchParams: 
   const sample = loaded.find((l) => l.study.sample);
   const real = loaded.filter((l) => !l.study.sample);
   return (
-    <div className="si-app si-atlas fs-app" data-testid="feasibility-list">
-      <div className="sx-doc">
-        <div className="fs-page-head" data-testid="fz-band">
-          <h1>Feasibility studies</h1>
-          <Info title="About feasibility studies" testid="fz-list-about">
-            <p>From a customer&apos;s protocol to a feasibility report. A study can use public registries and catalogues only, or add counts from our data partners.</p>
-            <p>Customer protocols are confidential: studies are internal and visible to signed-in BC Platforms presenters only.</p>
-          </Info>
-          {sample && (
-            <Link href={`/feasibility/${sample.study.id}`} className="fs-sample-link" data-testid="fz-sample-strip">
-              See a finished sample
-            </Link>
-          )}
-        </div>
+    <SiShell
+      mode="feasibility"
+      name="Feasibility studies"
+      testid="fz-list-about"
+      intro={
+        <>
+          <p>
+            From a customer&apos;s protocol to a feasibility report. A study starts here, or from a <Link href="/sites/saved">saved search</Link> with &quot;Plan feasibility study&quot;. It can use public registries and catalogues only, or add counts from our data partners.
+          </p>
+          <p>Customer protocols are confidential: studies are internal and visible to signed-in BC Platforms presenters only.</p>
+        </>
+      }
+    >
+      <div className="fs-app" data-testid="feasibility-list">
         {error && <p className="issue-error" data-testid="fz-error">{error}</p>}
         {msg && <Flash kind="ok">{msg}</Flash>}
+        <div className="fs-list-head" data-testid="fz-band">
         <details className="sx-panel fs-new" id="new" open={!real.length || !!error} data-testid="fz-new">
           <summary className="btn" data-testid="fz-start-link">
             Start a study
@@ -65,6 +68,12 @@ export default async function FeasibilityPage({ searchParams }: { searchParams: 
             </button>
           </form>
         </details>
+          {sample && (
+            <Link href={`/feasibility/${sample.study.id}`} className="fs-sample-link" data-testid="fz-sample-strip">
+              See a finished sample
+            </Link>
+          )}
+        </div>
         <section className="card" data-testid="fz-studies" aria-label="Studies">
           {real.length ? (
             <div className="table-scroll">
@@ -98,11 +107,11 @@ export default async function FeasibilityPage({ searchParams }: { searchParams: 
             </div>
           ) : (
             <p className="muted" data-testid="fz-none">
-              No studies yet. Start one with a customer&apos;s protocol.
+              No studies yet. Start one with a customer&apos;s protocol, or plan one from a saved search.
             </p>
           )}
         </section>
       </div>
-    </div>
+    </SiShell>
   );
 }

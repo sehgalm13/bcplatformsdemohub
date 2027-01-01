@@ -98,13 +98,14 @@ export function Carried({ sp, own }: { sp: Params; own: string[] }) {
 }
 const toSource = (sp: Params, t: SourceTab) => sourceHref(sp, { ...(t.cat === "ema" ? {} : { cat: t.cat }), ...(t.studies ? { view: "studies" } : {}) });
 
-type Mode = "registries" | "rwd" | "epi" | "studies" | "saved";
+type Mode = "registries" | "rwd" | "epi" | "studies" | "saved" | "feasibility";
 
 /**
  * The four modes, fully isolated (the user's decision, December 2026): each opens its own empty search; nothing is carried
- * over. Saved searches and shortlists stand beside them.
+ * over. What is kept stands beside them, in the order of the work: saved searches, the feasibility studies planned from them (the
+ * user's decision, January 2027: they were a module of their own), and shortlists.
  */
-/** `mode`: the page's own ("saved" for saved searches); null for the shortlists, left out while it is not known yet (the waiting screen). `about`: the page's "i". */
+/** `mode`: the page's own ("saved" for saved searches, "feasibility" for the list of studies); null for the shortlists, left out while it is not known yet (the waiting screen). `about`: the page's "i". */
 export function ModeTabs({ mode, about }: { mode?: Mode | null; about?: ReactNode }) {
   const tabs: { mode: Mode; href: string; icon: IconName; label: string }[] = [
     { mode: "registries", href: "/sites", icon: "sites", label: "Studies and sites" },
@@ -128,6 +129,10 @@ export function ModeTabs({ mode, about }: { mode?: Mode | null; about?: ReactNod
         <Link href="/sites/saved" aria-current={mode === "saved" ? "page" : undefined}>
           <Icon name="checklist" size={16} />
           Saved searches
+        </Link>
+        <Link href="/feasibility" aria-current={mode === "feasibility" ? "page" : undefined}>
+          <Icon name="hospital" size={16} />
+          Feasibility studies
         </Link>
         <Link href="/sites/shortlists" aria-current={mode === null ? "page" : undefined}>
           <Icon name="accounts" size={16} />
@@ -303,7 +308,7 @@ export function SiShell({
   children,
 }: {
   sp?: Params;
-  /** The mode the page belongs to; null on shortlist pages, "saved" on saved searches. */
+  /** The mode the page belongs to; null on shortlist pages, "saved" on saved searches, "feasibility" on the list of studies. */
   mode: Mode | null;
   cat?: Cat;
   /** What the page is, for screen readers only. */
