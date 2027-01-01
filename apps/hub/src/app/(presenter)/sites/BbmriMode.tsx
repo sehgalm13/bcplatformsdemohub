@@ -118,19 +118,14 @@ export async function BbmriMode({ sp }: { sp: Params }) {
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find collections" hint={"The first search of a source can take a few seconds."} />
-{!searched && (
-<Info title="How to use it" testid="si-howto">
+<Info title="About this source" testid="si-howto">
 <p>Searches the hub&apos;s copy of the BBMRI-ERIC Directory.</p>
-{f.readAt && <DataNote f={f} bare />}
           <ol>
-            <li>Enter the condition (or leave it empty); narrow by country, materials, data available, size or openness to commercial collaboration.</li>
+            <li>Narrow by materials, data available, size or openness to commercial collaboration.</li>
             <li>Collections are matched by their name, their ICD-10 diagnoses (codes for common conditions) and keywords; broad collections are shown apart.</li>
             <li>Open a collection in the Directory for its full description, access conditions and contacts.</li>
           </ol>
-<h3>Read before using the list</h3>
-<BbmriLimits />
 </Info>
-)}
         </div>
       </form>
       </SearchBox>

@@ -40,3 +40,16 @@ export async function adminUpload(page: Page, kind: string, file: { name: string
   await page.getByTestId(`au-submit-${kind}`).click();
   await page.waitForURL(new RegExp(`/admin/uploads\\?kind=${kind}`));
 }
+
+/**
+ * Opens a page of a search as a person reaches it: the pages before it are searched first, for the same disease and countries
+ * (lung cancer where the address names none).
+ */
+export async function openPage(page: Page, url: string) {
+  const u = new URL(url, "http://x");
+  if (!u.searchParams.get("condition")) u.searchParams.set("condition", "lung cancer");
+  const scope = new URLSearchParams([...u.searchParams].filter(([k]) => k === "condition" || k === "countries"));
+  const at = ["sites", "rwd", "epi", "studies", "results"].indexOf(u.searchParams.get("mode") ?? "sites");
+  for (const before of ["", "mode=rwd&cat=all&go=1&", "mode=epi&", "mode=studies&"].slice(0, at)) await page.request.get(`/sites?${before}${scope}`);
+  await page.goto(`/sites?${u.searchParams}`);
+}

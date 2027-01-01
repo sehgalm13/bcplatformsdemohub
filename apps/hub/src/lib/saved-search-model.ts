@@ -102,7 +102,7 @@ export function cleanQuery(search: string): string {
 // ---------- the settings, in words ----------
 
 export const SOURCE_NAMES: Record<string, string> = {
-  all: "All real-world data sources",
+  all: "Real-world data sources",
   ema: "HMA-EMA catalogue: data sources",
   emaStudies: "HMA-EMA catalogue: studies",
   hdruk: "HDR UK Innovation Gateway",

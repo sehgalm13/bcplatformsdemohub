@@ -140,7 +140,8 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
     // A page opens once those before it were searched for the same disease and countries; what they found is then kept for the results.
     const run = await goOn(me, sp, at, at !== "rwd" || rwdCat(sp) === "all");
     after(() => takeFound(run, STEPS.slice(0, STEPS.findIndex((x) => x.id === at)).map((x) => x.id)));
-    return laterPage(at, sp);
+    // Every source has been searched by then: no page waits for a button.
+    return laterPage(at, at === "rwd" ? { ...sp, go: "1" } : sp);
   }
   // An Orphacode goes through the pages as the name of its disease: most sources know no codes.
   const scope = scopeOf(sp);
@@ -287,7 +288,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
     return (
       <SiShell sp={sp} mode="sites" start>
         <section className="sx-panel sx-start">
-          <h1>Which hospitals have studied this disease?</h1>
+          <h1>Which disease, and in which countries?</h1>
           {error && (
             <p className="issue-error" role="alert" data-testid="si-error">
               {error}

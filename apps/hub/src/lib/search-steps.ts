@@ -31,7 +31,10 @@ export function scopeOf(sp: Params): Scope | null {
   const condition = (first ?? "").trim().replace(/\s+/g, " ").slice(0, 120);
   if (!condition) return null;
   const given = new Set((Array.isArray(sp.countries) ? sp.countries : (sp.countries ?? "").split(",")).map((c) => c.trim()));
+  given.delete("");
   const countries = ALL_COUNTRIES.filter((c) => given.has(c));
+  // Countries nobody knows are not "all countries".
+  if (given.size && !countries.length) return null;
   return { condition, countries: countries.length === ALL_COUNTRIES.length ? [] : countries };
 }
 export const runKey = (s: Scope) => `${s.condition.toLowerCase()}|${s.countries.join(",")}`;
@@ -80,5 +83,7 @@ export function stepsOf(version: { query: string; steps?: unknown }): SearchStep
 export function asOne(taken: { step: StepId; snapshot: SearchSnapshot | null }[]): SearchSnapshot | null {
   const [first, ...rest] = taken;
   if (!first?.snapshot) return null;
-  return { ...first.snapshot, beside: { snapshots: rest.flatMap((t) => (t.snapshot ? [t.snapshot] : [])), not: rest.filter((t) => !t.snapshot).map((t) => `${stepLabel(t.step)} could not be read.`) } };
+  // The head of a saved search says what was searched: every page that could be read.
+  const searched = taken.filter((t) => t.snapshot).map((t) => stepLabel(t.step)).join(", ");
+  return { ...first.snapshot, settings: first.snapshot.settings.map((s) => (s.label === "Searched" ? { ...s, value: searched } : s)), beside: { snapshots: rest.flatMap((t) => (t.snapshot ? [t.snapshot] : [])), not: rest.filter((t) => !t.snapshot).map((t) => `${stepLabel(t.step)} could not be read.`) } };
 }

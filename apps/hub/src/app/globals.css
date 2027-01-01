@@ -4828,8 +4828,10 @@ i.us-w { width: 14px; height: 12px; padding: 0; }
 .sp-failed p { margin: 0 0 8px; }
 .sp-working { max-width: 760px; }
 .sp-results { margin-top: 18px; }
+.db-none { padding: 18px 22px; }
+.sp-wait { min-height: 41px; }
 .db-own { margin: 0 0 10px; }
-.sp-unfinished { width: min(920px, 100%); margin: 14px auto 0; padding: 14px 20px; border-radius: 14px; background: color-mix(in srgb, var(--bc-color-paper) 88%, transparent); }
+.sp-unfinished { max-width: 860px; margin: 14px auto 0; padding: 14px 20px; border-radius: 14px; background: color-mix(in srgb, var(--bc-color-paper) 88%, transparent); }
 .sp-unfinished h2 { margin: 0 0 6px; font-size: var(--t-m); }
 .sp-unfinished ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--t-s); }
 .sp-unfinished a { font-weight: 600; }

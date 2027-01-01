@@ -124,7 +124,7 @@ function Results({ r, sp }: { r: EpiResult; sp: Params }) {
         {!c && !r.orpha.disease && (
           <p className="small" data-testid="epi-unmapped">
             <strong>No national statistic for &quot;{r.q.condition}&quot; here</strong>
-            {r.orpha.status === "none" && <>, and it is not an Orphanet disease name</>}. For studies of it, search under Published studies in the menu.
+            {r.orpha.status === "none" && <>, and it is not an Orphanet disease name</>}. Studies of it are on the next page, Published studies.
             {r.orpha.closest && (
               <>
                 {" "}

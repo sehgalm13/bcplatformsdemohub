@@ -53,7 +53,7 @@ export function Dashboard({ searches, whole }: { searches: SearchSnapshot[]; /**
           ))}
         </div>
       )}
-      {(whole || s !== searches[0]) && <Figures figures={s.figures} tables={s.tables} search={at.search} />}
+      {(whole || s !== searches[0]) && s.figures.length > 1 && <Figures figures={s.figures} tables={s.tables} search={at.search} />}
       {own.length > 0 && <p className="small muted db-own">{own.map((x) => `${x.label}: ${x.value}`).join(" · ")}</p>}
       {(whole || s !== searches[0]) && s.gaps.length > 0 && (
         <div className="issue-warning ss-gaps">
@@ -74,7 +74,7 @@ export function Dashboard({ searches, whole }: { searches: SearchSnapshot[]; /**
           ))}
         </div>
       )}
-      {t ? <List key={`${at.search}:${t.id}:${at.n}`} s={s} t={t} flag={at.flag} open={at.row} go={(table, row) => go({ search: at.search, table, row })} /> : <p className="muted">This search found nothing.</p>}
+      {t ? <List key={`${at.search}:${t.id}:${at.n}`} s={s} t={t} flag={at.flag} open={at.row} go={(table, row) => go({ search: at.search, table, row })} /> : <p className="card db-none">{s.where === "Disease epidemiology" ? "No official statistic of how common this disease is was found for these countries." : "Nothing was found on this page for this disease and these countries."}</p>}
     </div>
   );
 }

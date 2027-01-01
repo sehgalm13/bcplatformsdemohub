@@ -34,7 +34,7 @@ export async function takeSnapshot(query: string): Promise<SearchSnapshot> {
   const failed = [...body.matchAll(/(?:^|, )((?:Eurostat|WHO|Orphadata|PubMed|PubMed Central)[^,()\n]* could not be read \([^)]*\))/gm)].map((m) => m[1]);
   return {
     ...base(query),
-    figures: tables.length ? [...tables.map((t) => ({ label: t.title, value: nf(t.total) })), ...matches] : [{ label: "Results", value: "0" }],
+    figures: tables.length ? [...tables.map((t) => ({ label: t.title, value: nf(t.total) })), ...matches] : [],
     gaps: [...new Set(failed)],
     tables,
     notes:

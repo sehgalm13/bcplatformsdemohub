@@ -98,19 +98,14 @@ export async function HriMode({ sp }: { sp: Params }) {
         </div>
         <div className="si-actions">
           <SubmitButton label="Find datasets" hint={"The first search of a source can take a few seconds."} />
-{!searched && (
-<Info title="How to use it" testid="si-howto">
+<Info title="About this source" testid="si-howto">
 <p>Searches the hub&apos;s copy of the Health-RI national health data catalogue.</p>
-{f.readAt && <DataNote f={f} bare />}
           <ol>
-            <li>Enter the condition in English (or leave it empty). Common conditions are also searched with their Dutch spellings, which the results list.</li>
+            <li>Common conditions are also searched with their Dutch spellings, which the results list.</li>
             <li>Datasets that name the condition in their title or keywords come first; those that mention it only in their description follow.</li>
             <li>Open a dataset in the Health-RI catalogue for its description, access conditions and how to request it.</li>
           </ol>
-<h3>Read before using the list</h3>
-<HriLimits />
 </Info>
-)}
         </div>
       </form>
       </SearchBox>

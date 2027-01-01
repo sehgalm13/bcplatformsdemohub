@@ -114,20 +114,15 @@ export async function HdrukMode({ sp }: { sp: Params }) {
         </div>
         <div className="si-actions">
           <SubmitButton label="Find datasets" hint={"The first search of a source can take a few seconds."} />
-{!searched && (
-<Info title="How to use it" testid="si-howto">
+<Info title="About this source" testid="si-howto">
 <p>Searches the hub&apos;s copy of the HDR UK Innovation Gateway.</p>
-{f.readAt && <DataNote f={f} bare />}
           <ol>
-            <li>Enter the condition (or leave it empty) and narrow by data standard (OMOP), dataset type, access or population.</li>
+            <li>Narrow by data standard (OMOP), dataset type, access or population.</li>
             <li>Datasets that name the condition in their title, keywords or disease area come first; those that mention it only in their description follow.</li>
             <li>Datasets that name only a region, not a country, are kept whatever countries are ticked.</li>
             <li>Open a dataset on the Gateway for its full description, access conditions and contacts.</li>
           </ol>
-<h3>Read before using the list</h3>
-<HdrLimits />
 </Info>
-)}
         </div>
       </form>
       </SearchBox>

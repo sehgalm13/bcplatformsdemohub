@@ -107,22 +107,17 @@ export async function ErdriMode({ sp }: { sp: Params }) {
         </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find registries" hint={"The first search of a source can take a few seconds."} />
-{!searched && (
-<Info title="How to use it" testid="si-howto">
+<Info title="About this source" testid="si-howto">
 <p>Searches the hub&apos;s copy of ERDRI.dor. Rare diseases are matched by their Orphanet names (or Orphacode).</p>
-{f.readAt && <DataNote f={f} bare />}
           <ol>
-            <li>Enter a rare disease (its Orphanet name, or an Orphacode such as ORPHA:586) or leave it empty; narrow by country, registry type, cases, ERN or biobank.</li>
+            <li>Narrow by registry type, cases, ERN or biobank.</li>
             <li>
               Registries listing the disease among their Orphanet diseases come first, then those naming it in their name or medical area; national and other broad
               registries (more than {BROAD_DISEASES} diseases) follow.
             </li>
             <li>Open a registry in ERDRI for its full record and how to contact it.</li>
           </ol>
-<h3>Read before using the list</h3>
-<ErdriLimits />
 </Info>
-)}
         </div>
       </form>
       </SearchBox>

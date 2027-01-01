@@ -190,19 +190,13 @@ export async function RwdMode({ sp, isAdmin }: { sp: Params; isAdmin: boolean })
           </fieldset>
         <div className="si-actions">
           <SubmitButton label="Find data sources" hint={"The first search of a source can take a few seconds."} />
-{!searched && (
-<Info title="How to use it" testid="si-howto">
+<Info title="About this source" testid="si-howto">
 <p>Searches the last uploaded export of the HMA-EMA catalogue.</p>
-{f.importedAt && <DataNote f={f} bare isAdmin={isAdmin} />}
           <ol>
-            <li>Enter the condition (or leave it empty) and tick the countries the data should cover.</li>
             <li>Narrow by data model (OMOP), data captured, source type or population size.</li>
             <li>Open a source in the EMA catalogue for its full description, access conditions and contacts.</li>
           </ol>
-<h3>Read before using the list</h3>
-<RwdLimits />
 </Info>
-)}
         </div>
       </form>
       </SearchBox>

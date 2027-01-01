@@ -113,7 +113,7 @@ export async function OverviewMode({ sp }: { sp: Params }) {
               <input key={k} type="hidden" name={k} value={sp[k] as string} />
             ))}
             <SubmitButton label="Search all sources" hint={"The first search of a source can take a few seconds."} />
-            {!searched && <Intro />}
+            <Intro />
           </div>
         </form>
       </SearchBox>
@@ -133,7 +133,7 @@ function Intro() {
   return (
     <Info title="What this does" testid="ov-intro">
       <ol>
-        <li>Enter a condition (or none) and the countries of the study. Every source below is searched with its own matching rules, so each count equals what its tab shows.</li>
+        <li>Every source below is searched with its own matching rules, so each count equals what its tab shows.</li>
         <li>
           Each source&apos;s card separates records that name the condition from weaker matches (general sources, description-only, broad collections), and
           opens its tab with the same search.
@@ -152,8 +152,6 @@ function Intro() {
           </li>
         ))}
       </ul>
-      <h3>Read before using the list</h3>
-      <Limits />
     </Info>
   );
 }
