@@ -5,7 +5,7 @@ import { db } from "./db";
 import { OverviewQueryError } from "./rwd-overview-model";
 import { cleanQuery, shortened, type SearchSnapshot } from "./saved-search-model";
 import { SnapshotError, takeSnapshot } from "./search-snapshot";
-import { firstMissing, runKey, scopeOf, STEPS, stepQuery, stepsOf, type Scope, type SearchStep, type StepId } from "./search-steps";
+import { firstMissing, resultsQuery, runKey, scopeOf, STEPS, stepQuery, stepsOf, type Scope, type SearchStep, type StepId } from "./search-steps";
 import { shared } from "./shared";
 import { SiteQueryError } from "./site-intel-model";
 
@@ -32,6 +32,7 @@ export interface Run {
 const holder = cache((): { run: Run | null } => ({ run: null }));
 export const openRun = () => holder().run;
 
+const LAST = 10;
 const WEEKS_KEPT_MS = 14 * 24 * 60 * 60 * 1000;
 /** What a page found is taken again when it is opened later than this: its own answers are as old by then. */
 const FRESH_MS = 12 * 60 * 60 * 1000;
@@ -82,11 +83,11 @@ export async function beginRun(username: string, sp: Params): Promise<Run | null
   // Only one this person may open brings its settings and comments along.
   const from = again && (await db.savedSearch.findFirst({ where: { id: again, OR: [{ createdBy: username }, { members: { some: { username } } }, { studies: { some: {} } }] }, select: { id: true } }));
   const set = from ? { fromId: from.id, studyId: one(sp.for) } : {};
-  await db.searchRun.upsert({ where: { username_key: { username, key } }, create: { username, key, condition: scope.condition, countries: scope.countries, ...set }, update: from ? set : {} });
+  await db.searchRun.upsert({ where: { username_key: { username, key } }, create: { username, key, condition: scope.condition, countries: scope.countries, ...set }, update: { updatedAt: new Date(), ...set } });
   const run = (await load(username, scope))!;
   await visited(run, "sites", cleanQuery(addressOf(sp)), sp.refresh === "1");
   holder().run = run;
-  void db.searchRun.deleteMany({ where: { updatedAt: { lt: new Date(Date.now() - WEEKS_KEPT_MS) } } }).catch(() => {});
+  void tidy().catch((e: unknown) => console.error("[search] old searches", e));
   return run;
 }
 const addressOf = (sp: Params) => {
@@ -170,12 +171,20 @@ export async function foundOf(runId: string): Promise<Found[]> {
 /** Asks a page that failed once more. */
 export const askAgain = (runId: string) => db.searchRunStep.updateMany({ where: { runId, error: { not: "" } }, data: { took: "", error: "" } });
 
-/** Searches this person has begun and not saved, the latest first. */
-export async function unfinished(username: string): Promise<{ scope: Scope; next: StepId | "results"; query: string }[]> {
-  const rows = await db.searchRun.findMany({ where: { username, savedId: null }, orderBy: { updatedAt: "desc" }, take: 5, include: { steps: { select: { step: true, query: true } } } });
-  return rows.flatMap((r) => {
+/** A person's latest searches, each opening where it was left: its results once every page was searched, else the last page searched. */
+export async function lastSearches(username: string): Promise<{ id: string; scope: Scope; at: StepId | "results"; saved: boolean; query: string; when: Date }[]> {
+  const rows = await db.searchRun.findMany({ where: { username, steps: { some: { step: STEPS[0].id } } }, orderBy: { updatedAt: "desc" }, take: LAST, include: { steps: { select: { step: true, query: true } } } });
+  const there = new Set((await db.savedSearch.findMany({ where: { id: { in: rows.flatMap((r) => r.savedId ?? []) } }, select: { id: true } })).map((s) => s.id));
+  return rows.map((r) => {
     const scope = { condition: r.condition, countries: r.countries };
-    const next = firstMissing(r.steps.map((s) => s.step as StepId), "results") ?? "results";
-    return next === "sites" ? [] : [{ scope, next, query: next === "results" ? "" : stepQuery(next, scope) }];
+    const missing = firstMissing(r.steps.map((s) => s.step as StepId), "results");
+    const last = STEPS[STEPS.findIndex((s) => s.id === missing) - 1];
+    return { id: r.id, scope, at: missing ? last.id : "results", saved: !!r.savedId && there.has(r.savedId), query: missing ? r.steps.find((s) => s.step === last.id)!.query : resultsQuery(scope), when: r.updatedAt };
   });
+}
+/** What the pages found is let go after two weeks (it is found again when such a search is opened); each person's last searches stay listed. */
+async function tidy() {
+  const before = new Date(Date.now() - WEEKS_KEPT_MS);
+  await db.$executeRaw`DELETE FROM "SearchRun" WHERE "updatedAt" < ${before} AND "id" NOT IN (SELECT "id" FROM (SELECT "id", row_number() OVER (PARTITION BY "username" ORDER BY "updatedAt" DESC) AS n FROM "SearchRun") r WHERE n <= ${LAST})`;
+  await db.$executeRaw`UPDATE "SearchRunStep" s SET "snapshot" = NULL, "took" = '', "takenAt" = NULL, "error" = '' FROM "SearchRun" r WHERE s."runId" = r."id" AND r."updatedAt" < ${before} AND s."took" <> ''`;
 }

@@ -294,8 +294,12 @@ test("a search goes through every page in order: none is skipped, and Results sh
   const institutions = (await page.getByTestId("ov-total").innerText()).trim();
   await page.goto("/sites?mode=epi");
   await expect(page).toHaveURL(/\/sites$/);
-  // One begun and not finished can be gone on with.
-  await page.getByTestId("sp-unfinished").getByRole("link", { name: "Melanoma" }).click();
+  // The last searches stand under the form, the latest first; each opens where it was left.
+  const last = page.getByTestId("sp-last").getByTestId("sp-last-row").first();
+  await expect(last).toContainText("Melanoma");
+  await expect(last).toContainText("All pages searched");
+  await expect(last).toContainText("today");
+  await last.getByRole("link").click();
   await expect(page).toHaveURL(/mode=results&condition=melanoma/);
   await expect(page.getByTestId("sp-sites")).toHaveAttribute("data-done", "1");
   // Back to the first page with another setting: the pages searched since stay searched.
@@ -315,8 +319,11 @@ test("a search goes through every page in order: none is skipped, and Results sh
   await expect(page.getByTestId("ss-row").filter({ hasText: "E2E Path Customer" })).toContainText("Every page");
   await page.goto(`/sites?mode=results&${scope}`);
   await expect(page.getByTestId("sp-saved")).toContainText("Open the saved search");
+  await page.goto("/sites");
+  await expect(page.getByTestId("sp-last-row").filter({ hasText: "Melanoma" })).toContainText("Saved");
+  expect(await page.getByTestId("sp-last-row").count()).toBeLessThanOrEqual(10);
   await page.request.get(`/sites?${scope}`);
-  await page.reload();
+  await page.goto(`/sites?mode=results&${scope}`);
   await expect(page.getByTestId("ss-save").first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("sp-saved")).toHaveCount(0);
 });

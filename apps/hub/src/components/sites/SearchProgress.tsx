@@ -3,10 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { progressShare, stepsDone, type ProgressAnswer, type Stage } from "@/lib/progress-model";
+import { inOrder, overInOrder, progressShare, stepsDone, type ProgressAnswer, type Stage } from "@/lib/progress-model";
 
 /** After a broken line, or a search that has not begun. */
 const AGAIN_MS = 500;
+/** Steps that were over before their turn are ticked one after the other, this far apart. */
+const TICK_MS = 220;
 const MARK: Record<Stage["state"], string> = { waiting: "", running: "", done: "✓", skipped: "–", failed: "!" };
 const SAID: Record<Stage["state"], string> = { waiting: "waiting", running: "running", done: "done", skipped: "skipped", failed: "did not work" };
 
@@ -101,6 +103,19 @@ function Steps({ part, query, title, ahead }: { part: string; query: string; tit
     const t = window.setInterval(() => setSince(Math.floor((Date.now() - began) / 1000)), 250);
     return () => window.clearInterval(t);
   }, []);
+  // A page opened while its search is under way starts where the search is; from then on step by step.
+  const over = p ? overInOrder(p.stages) : 0;
+  const [ticked, setTicked] = useState<number | null>(ahead === undefined ? null : 0);
+  const known = !!p;
+  useEffect(() => {
+    if (!known) return;
+    if (ticked === null) return setTicked(over);
+    if (ticked === over) return;
+    // Another search, or a step that turned out to hold more: back to where it is.
+    if (ticked > over) return setTicked(over);
+    const t = window.setTimeout(() => setTicked(ticked + 1), TICK_MS);
+    return () => window.clearTimeout(t);
+  }, [known, over, ticked]);
   const share = useRef({ run: 0, most: 0 });
   const address = `/sites/progress?${new URLSearchParams([...new URLSearchParams(query), ["part", part]])}`;
   useEffect(() => {
@@ -135,12 +150,14 @@ function Steps({ part, query, title, ahead }: { part: string; query: string; tit
     };
   }, [address]);
   if (!p) return null;
+  const stages = inOrder(p.stages, ticked ?? over);
+  const all = stepsDone(stages) === stages.length;
   // The bar never goes back: a step can turn out to hold more than it first said.
   if (share.current.run !== p.run) share.current = { run: p.run, most: 0 };
-  share.current.most = Math.max(share.current.most, p.finished ? 1 : Math.min(0.99, progressShare(p.stages)));
+  share.current.most = Math.max(share.current.most, p.finished && all ? 1 : Math.min(0.99, progressShare(stages)));
   const percent = Math.round(share.current.most * 100);
   const condition = new URLSearchParams(query).get("condition")?.trim();
-  const done = stepsDone(p.stages);
+  const done = stepsDone(stages);
   return (
     <div data-testid="search-progress">
       <div className="sx-progress-head">
@@ -149,14 +166,14 @@ function Steps({ part, query, title, ahead }: { part: string; query: string; tit
           {condition ? ` for ${condition}` : ""}
         </strong>
         <span className="small muted" data-testid="search-progress-count">
-          {done} of {p.stages.length} steps · {ahead === undefined ? p.seconds : since} s
+          {done} of {stages.length} steps · {ahead === undefined ? p.seconds : since} s
         </span>
       </div>
       <div className="sx-progress-bar" role="progressbar" aria-label={title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
         <span style={{ width: `${percent}%` }} />
       </div>
       <ol className="sx-steps">
-        {p.stages.map((s) => (
+        {stages.map((s) => (
           <li key={s.id} data-state={s.state} data-step={s.id}>
             <span className="sx-step-mark" aria-hidden="true">
               {MARK[s.state]}
@@ -169,7 +186,7 @@ function Steps({ part, query, title, ahead }: { part: string; query: string; tit
           </li>
         ))}
       </ol>
-      {p.finished && <p className="small muted">Everything is read. Drawing the page…</p>}
+      {p.finished && all && <p className="small muted">Everything is read. Drawing the page…</p>}
     </div>
   );
 }

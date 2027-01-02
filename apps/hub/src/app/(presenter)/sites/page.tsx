@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { siteHref } from "@/lib/site-href";
+import { agoWords } from "@/lib/saved-search-model";
 import { plan, step, stepsAhead, tracked } from "@/lib/progress";
 import Link from "next/link";
 import { Fragment, Suspense, ViewTransition, type ReactNode } from "react";
@@ -18,7 +19,7 @@ import { addToShortlist } from "./shortlists/actions";
 import { RwdMode } from "./RwdMode";
 import { rwdCat, SiShell } from "./SiShell";
 import { ResultsPage } from "./ResultsPage";
-import { beginRun, goOn, takeFound, unfinished } from "@/lib/search-run";
+import { beginRun, goOn, takeFound, lastSearches } from "@/lib/search-run";
 import { isFormerPage, resultsQuery, scopeOf, stepLabel, STEPS, stepOf } from "@/lib/search-steps";
 import { diseaseOfCode, epiConditions } from "@/lib/epi";
 import { epiFile } from "@/lib/epi-fetch";
@@ -275,7 +276,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           {TABLE_KEYS.filter((k) => k !== "find" && k !== "country" && k !== "region" && typeof sp[k] === "string" && sp[k]).map((k) => (
             <input key={k} type="hidden" name={k} value={sp[k] as string} />
           ))}
-          <SubmitButton label="Find sites" hint={"Searching; large searches can take up to a minute."} />
+          <SubmitButton label="Search" hint={"Searching; large searches can take up to a minute."} />
           {result ? null : start}
         </div>
       </form>
@@ -293,7 +294,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
           )}
           {form}
         </section>
-        {!q && <Unfinished list={await unfinished(me)} />}
+        {!q && <LastSearches list={await lastSearches(me)} />}
       </SiShell>
     );
   return (
@@ -335,27 +336,31 @@ function suggestions(): string[] {
   return [...seen.values()].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
 }
 
-/** Searches begun and not finished, under the empty form: each goes on where it stopped. */
-function Unfinished({ list }: { list: Awaited<ReturnType<typeof unfinished>> }) {
+/** A person's last searches, under the empty form: each opens where it was left. */
+function LastSearches({ list }: { list: Awaited<ReturnType<typeof lastSearches>> }) {
   if (!list.length) return null;
   return (
-    <section className="sp-unfinished" aria-labelledby="sp-unfinished-h" data-testid="sp-unfinished">
-      <h2 id="sp-unfinished-h">Go on with a search</h2>
-      <ul>
+    <section className="sp-last" aria-labelledby="sp-last-h" data-testid="sp-last">
+      <h2 id="sp-last-h">Last 10 searches</h2>
+      <ol>
         {list.map((x) => (
-          <li key={`${x.scope.condition}|${x.scope.countries.join()}`}>
-            <Link href={siteHref(`/sites?${x.query || resultsQuery(x.scope)}`)} prefetch={false}>
+          <li key={x.id} data-testid="sp-last-row">
+            <Link href={siteHref(`/sites?${x.query}`)} prefetch={false}>
               {x.scope.condition.charAt(0).toUpperCase() + x.scope.condition.slice(1)}
-            </Link>{" "}
-            <span className="muted">
-              {searchSummary("", x.scope.countries).replace("Any condition · ", "")}, next: {x.next === "results" ? "Results" : stepLabel(x.next)}
-            </span>
+            </Link>
+            <span title={x.scope.countries.join(", ")}>{searchSummary("", x.scope.countries).replace("Any condition · ", "").replace(/^all/, "All")}</span>
+            <span>{x.saved ? "Saved" : x.at === "results" ? "All pages searched" : `${stepLabel(x.at)} searched`}</span>
+            <time dateTime={x.when.toISOString()}>{lastDay(x.when)}</time>
           </li>
         ))}
-      </ul>
+      </ol>
     </section>
   );
 }
+const lastDay = (d: Date) => {
+  const days = Math.floor(Date.now() / 86_400_000) - Math.floor(d.getTime() / 86_400_000);
+  return days < 2 ? agoWords(days) : d.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+};
 
 /** The form around the hospitals' table: its ticked rows go on a shortlist. */
 function Rows({ search, scope, rows, shortlists, error, children }: { search: string; scope: string; rows: string; shortlists: { id: string; name: string }[]; error?: string; children: ReactNode }) {

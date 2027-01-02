@@ -19,7 +19,7 @@ test("Site Intelligence groups named institutions, keeps placeholders apart and 
 
   await page.getByLabel("Condition").fill("lung cancer");
   await page.getByTestId("si-countries").getByLabel("France").check();
-  await page.getByRole("button", { name: "Find sites" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.waitForURL(/condition=lung\+cancer/);
   // One page: the map, and under it the table of the same institutions.
   await expect(page.getByTestId("si-atlas")).toBeVisible();
@@ -1659,7 +1659,9 @@ test("A running search shows its steps live: registries, papers and the data sou
   await expect(step("ctgov")).toHaveAttribute("data-state", "done");
   await expect(step("ctgov")).toContainText(/\d+ studies/);
   await expect(step("ror")).toHaveAttribute("data-state", "waiting");
-  await expect(page.getByTestId("search-progress-count")).toHaveText(/^[3-5] of 11 steps · \d+ s$/);
+  await expect(page.getByTestId("search-progress-count")).toHaveText(/^3 of 11 steps · \d+ s$/);
+  // One after the other: the German register has answered already, its turn comes after ISRCTN's.
+  await expect(step("drks")).toHaveAttribute("data-state", "waiting");
   const bar = Number(await steps.getByRole("progressbar").getAttribute("aria-valuenow"));
   expect(bar).toBeGreaterThan(20);
   expect(bar).toBeLessThan(80);

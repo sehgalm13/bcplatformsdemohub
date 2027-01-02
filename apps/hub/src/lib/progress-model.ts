@@ -35,6 +35,20 @@ export function searchKey(from: Params | URLSearchParams): string {
 }
 
 const over = (s: Stage) => s.state === "done" || s.state === "skipped" || s.state === "failed";
+/** How many steps are over without a gap, from the first on. */
+export const overInOrder = (stages: Stage[]) => {
+  const at = stages.findIndex((s) => !over(s));
+  return at < 0 ? stages.length : at;
+};
+/**
+ * The steps one after the other, as the list shows them (the user's request, 2 January 2027): the work itself runs side by side,
+ * which is quicker, so a later step can be over while an earlier one still runs. It is ticked when its turn comes. `ticked`: how
+ * many are ticked already; the next one runs, the others wait.
+ */
+export function inOrder(stages: Stage[], ticked: number): Stage[] {
+  const n = Math.min(ticked, overInOrder(stages));
+  return stages.map((s, i) => (i < n ? s : i > n ? { ...s, state: "waiting", note: "", done: undefined, total: undefined } : over(s) ? { ...s, state: "running" } : s.state === "waiting" ? { ...s, state: "running" } : s));
+}
 /** Steps that are over, of all. */
 export const stepsDone = (stages: Stage[]) => stages.filter(over).length;
 /** The share of the work done, 0 to 1: finished steps, and what a counting step has done of its own. */

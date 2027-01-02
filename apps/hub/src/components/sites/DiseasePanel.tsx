@@ -58,6 +58,12 @@ export function DiseasePanel({ condition, countries = [], first }: { condition: 
   return (
     <section className="sx-panel dx" data-testid="dx" data-open={open} data-ready={[a.text, a.medicines, a.care].every((p) => p?.state !== "working")} aria-label="Disease overview">
       <div className="dx-head">
+        <span className="dx-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M5 3v5a5 5 0 0 0 10 0V3M3.5 3H6.5M13.5 3h3M10 13v2.5a5.5 5.5 0 0 0 11 0V14" />
+            <circle cx="20" cy="11.5" r="2" />
+          </svg>
+        </span>
         <h2>Disease overview</h2>
         <About a={a} />
         {some && (
@@ -66,7 +72,7 @@ export function DiseasePanel({ condition, countries = [], first }: { condition: 
           </button>
         )}
       </div>
-      <div id={body}>
+      <div id={body} className="dx-body">
         {text ? (
           <Text t={text} common={a.figures} />
         ) : (
