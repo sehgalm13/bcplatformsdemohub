@@ -1,4 +1,5 @@
 import "server-only";
+import { learnNames } from "./learned-names";
 import { incompleteReads, runSiteSearch } from "./site-intel";
 import { entriesBySearch, parseSiteQuery, shortlistChanges, SiteQueryError, type EntryChange, type Site, type SiteSnapshot } from "./site-intel-model";
 
@@ -7,6 +8,7 @@ export async function registrySites(search: string): Promise<{ sites: Site[]; in
   const p = new URLSearchParams(search);
   const q = parseSiteQuery(Object.fromEntries([...new Set(p.keys())].map((k) => [k, p.getAll(k)])));
   if (!q) throw new SiteQueryError("The search behind this shortlist has no condition.");
+  await learnNames(q.condition);
   const r = await runSiteSearch(q);
   return { sites: r.result.sites, incomplete: incompleteReads(r.fetched) };
 }

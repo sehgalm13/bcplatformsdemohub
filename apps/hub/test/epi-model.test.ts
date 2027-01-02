@@ -163,16 +163,3 @@ test("Orphanet: classes as ranges per 100 000; the mean is kept only inside its 
   // 40 per 100 000 is outside "1-9 / 100 000", so the mean is not shown.
   assert.equal(rows[1].per100k, null);
 });
-
-test("values are written plainly; the CSV states the source lines and is formula-safe", () => {
-  assert.equal(formatValue({ value: 45052, unit: "" }), "45,052");
-  assert.equal(formatValue({ value: 6.64, unit: "%", low: 4.1, high: 9.6 }), "6.6% [4.1–9.6]");
-  const csv = epiCsv(
-    { query: "condition \"x\"", condition: "Example", covers: "All of it", sourceLines: ["Eurostat, test"] },
-    [{ source: "eurostat", series: "s", label: "=Deaths", area: "Germany", total: false, year: "2023", value: 1, unit: "", sex: "T" }],
-    [],
-  );
-  assert.match(csv, /Source: Eurostat, test/);
-  assert.match(csv, /'=Deaths/);
-  assert.match(csv, /never on slides/);
-});

@@ -123,7 +123,7 @@ export interface OverviewText {
   dropped: number;
 }
 
-const digits = (s: string): string[] =>
+export const digits = (s: string): string[] =>
   (s.replace(/(\d)[\u00a0\u202f ](?=\d{3}(?!\d))/g, "$1").match(/\d+(?:[.,·]\d+)*/g) ?? []).map((n) => n.replace(/,(?=\d{3}(?!\d))/g, "").replace(/[,·]/g, "."));
 /** Names with a digit: PD-L1, HPA-1a, CD8. */
 const CODED = /(?<![\p{L}\d])(?=[\p{L}\d-]*\p{L})(?=[\p{L}\d-]*\d)\p{L}[\p{L}\d]*(?:-[\p{L}\d]+)*/gu;

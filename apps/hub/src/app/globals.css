@@ -2041,12 +2041,6 @@ html[data-su-notes="on"] .su-notes { display: block; }
 .si-about[open] > summary { margin-bottom: var(--bc-space-2); }
 /* Explanations folded to one line (How to use it, Limits, About these results, map notes). */
 .si-links { display: flex; flex-wrap: wrap; gap: var(--bc-space-1) var(--bc-space-4); }
-.epi-studies-h { margin: var(--bc-space-3) 0 var(--bc-space-2); font-size: 1rem; }
-.epi-more { margin-top: var(--bc-space-3); }
-.epi-studies td { vertical-align: top; }
-.epi-studies td:nth-child(1) { width: 14%; min-width: 110px; }
-.epi-studies td:nth-child(3) { width: 34%; min-width: 220px; }
-.epi-studies td p { margin: 0 0 4px; max-width: 110ch; }
 .si-fold > summary { cursor: pointer; font-weight: 600; color: var(--bc-color-brand); list-style: none; display: flex; align-items: center; gap: 8px; }
 .si-fold > summary::-webkit-details-marker { display: none; }
 .si-fold > summary::before { content: ""; width: 0.45em; height: 0.45em; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s; flex: none; }
@@ -3124,7 +3118,7 @@ details.fz-add-point:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 :where(.si-atlas) :is(th, small) { font-size: var(--t-xs); }
 :where(.si-atlas) sup { font-size: var(--t-sup); }
 :where(.si-atlas) :is(.small, .tag, .status, .si-source, .si-place, .si-kpi-sub, .si-trialsite, .cl-about, .pm-hint) { font-size: var(--t-xs); }
-:where(.si-atlas) :is(.chip, .si-dialog, .si-searchbox-edit, .epi-studies-h) { font-size: var(--t-s); }
+:where(.si-atlas) :is(.chip, .si-dialog, .si-searchbox-edit) { font-size: var(--t-s); }
 .si-form:where(.si-atlas *) legend, .si-refine:where(.si-atlas *) label, .si-views:where(.si-atlas *) a, .pm-presets:where(.si-atlas *) button { font-size: var(--t-s); }
 .si-app:where(.si-atlas) table { font-size: var(--t-s); }
 .si-app:where(.si-atlas) thead th { font-size: var(--t-xs); }
@@ -3494,7 +3488,6 @@ dl.sx-facts { display: grid; grid-template-columns: 1fr auto; gap: 5px 16px; mar
 .sx-sum:has(> .si-kpis, > .ov-headline) > .chart-head { flex-basis: 100%; }
 .sx-sum > p:has(> [data-testid="ov-csv"]) { order: 1; flex: 0 1 auto; margin-left: auto; }
 .sx-sum > ul { order: 2; }
-.sx-sum > p:has(> [data-testid="epi-csv"]) { flex: 0 1 auto; }
 /* Tables: a line under the head and between the rows, no box in the box */
 .si-atlas .card .table-scroll { border: 0; border-radius: 0; }
 .si-atlas :is(.card, .sv-card, .db-card) table:not(.bt) thead th { background: none; border-bottom: 1px solid color-mix(in srgb, var(--bc-color-brand) 40%, var(--bc-color-paper)); border-radius: 0; color: var(--bc-color-muted); font-weight: 600; }

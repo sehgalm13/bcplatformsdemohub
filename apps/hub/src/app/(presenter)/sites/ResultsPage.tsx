@@ -73,7 +73,7 @@ export async function ResultsPage({ me, sp }: { me: string; sp: Record<string, s
       ) : (
         ready.length > 0 && (
           <>
-            <DiseaseOverview condition={run.scope.condition} />
+            <DiseaseOverview condition={run.scope.condition} countries={run.scope.countries} />
             <section className="sv-results sp-results" aria-labelledby="sp-results-h" data-testid="sp-found">
               <div className="sv-head">
                 <h2 id="sp-results-h">Results</h2>

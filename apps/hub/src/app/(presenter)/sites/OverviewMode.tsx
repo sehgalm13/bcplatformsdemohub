@@ -123,7 +123,7 @@ export async function OverviewMode({ sp }: { sp: Params }) {
           {error}
         </p>
       )}
-      {q && searched && !error && <DiseaseOverview condition={q.condition} />}
+      {q && searched && !error && <DiseaseOverview condition={q.condition} countries={q.countries} />}
       {q && searched && !error && <Results q={q} sp={sp} />}
     </>
   );

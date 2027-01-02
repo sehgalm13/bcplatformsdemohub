@@ -1,14 +1,14 @@
 import "server-only";
 import { CtgovError, searchStudies, type CtFetch } from "./ctgov";
 import { CtisError, searchCtis, type CtisFetch } from "./ctis";
-import { epiFile } from "./epi-fetch";
+import { allNamesOf, learnNames } from "./learned-names";
 import { DrksError, DrksLoading, searchDrks, type DrksFetch } from "./drks";
 import { IsrctnError, searchIsrctn, type IsrctnFetch } from "./isrctn";
 import { withPapers, type PapersInfo } from "./openalex";
 import { withRor, type RorInfo } from "./ror";
 import { withWikidata, type WikidataInfo } from "./wikidata";
 import { loadSiteAliases, loadSiteTopics } from "@demo-hub/content";
-import { aggregateSites, aliasIndex, type AliasLookup, SiteQueryError, topicMatcher, type TopicDef, COUNTRY_GROUPS, mergeStudies, namesOf, REGISTRIES, type RegStudy, type Registry, type SiteQuery, type SiteResult, withNames } from "./site-intel-model";
+import { aggregateSites, aliasIndex, type AliasLookup, SiteQueryError, topicMatcher, type TopicDef, COUNTRY_GROUPS, mergeStudies, ctgovSyntax, namesOf, REGISTRIES, type RegStudy, type Registry, type SiteQuery, type SiteResult } from "./site-intel-model";
 import { joinWork, NAMES_STEP, namesFound, nf, over, plan, say, sharedWork, step, testPause, type Planned, type Track } from "./progress";
 import { readOnce, shared, trimCache, releaseCopies } from "./shared";
 
@@ -17,7 +17,6 @@ const EEA = new Set(COUNTRY_GROUPS[0].countries);
 
 /** The steps of a search as its waiting screen lists them: what a stored result already has, and what each page adds. */
 const REGISTRY_STEPS: Planned[] = [
-  NAMES_STEP,
   { id: "ctgov", label: "ClinicalTrials.gov", weight: 3 },
   { id: "ctis", label: "EU trials (CTIS)", weight: 3 },
   { id: "isrctn", label: "ISRCTN" },
@@ -31,10 +30,15 @@ const COUNT_STEPS: Planned[] = [
   { id: "facts", label: "Looking up hospital types and beds (Wikidata)" },
 ];
 export const PARTNERS_STEP: Planned = { id: "partners", label: "Marking our partners and preparing the page" };
-export const SEARCH_STEPS = [...REGISTRY_STEPS, ...COUNT_STEPS, PARTNERS_STEP];
+export const SEARCH_STEPS = [NAMES_STEP, ...REGISTRY_STEPS, ...COUNT_STEPS, PARTNERS_STEP];
 
-/** The search with all names of its disease (the team's list in content/sites/epidemiology.yaml, and common short forms). */
-export const allNames = (q: SiteQuery) => withNames(q, epiFile().title_names);
+/** The search with all names of its disease: the team's list (content/sites/epidemiology.yaml), common short forms, and those Claude gathered. */
+export const allNames = (q: SiteQuery): SiteQuery => ({ ...q, names: ctgovSyntax(q.condition) ? [q.condition] : allNamesOf(q.condition) });
+/** The first step of a search: every name of its disease, asked of Claude when nobody has searched it yet. */
+export async function findNames(condition: string) {
+  plan([NAMES_STEP]);
+  await step("names", "asking Claude for every name of the disease", () => learnNames(condition), () => namesFound(ctgovSyntax(condition) ? [condition] : allNamesOf(condition)));
+}
 
 export interface RegistriesFetch {
   studies: RegStudy[];
@@ -226,7 +230,6 @@ async function group(q: SiteQuery, opts: { refresh?: boolean }): Promise<Grouped
   const def = q.topic ? siteTopicList().find((t) => t.id === q.topic) : undefined;
   if (q.topic && !def) throw new SiteQueryError("Unknown topic.");
   plan(REGISTRY_STEPS);
-  over("names", namesFound(namesOf(q)));
   const all = await searchRegistries(q, opts);
   // A topic keeps the studies whose title is about it; the registries' own results stay cached as they are.
   const match = def ? topicMatcher([def]) : null;

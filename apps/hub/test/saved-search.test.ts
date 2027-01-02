@@ -71,12 +71,6 @@ test("a source's own list becomes a table with its source line, whatever commas 
   assert.deepEqual(named.matches, [{ label: "Names it", value: "2" }, { label: "Broad", value: "1" }]);
 });
 
-test("statistics and rare disease estimates are two tables", () => {
-  const { tables } = tablesFromCsv("epi", "Real public statistics\nSource: Example\n\nSource,Statistic,Area,Total (not a country),Year,Value,Unit,Lower bound,Upper bound,Sex,Flags\nWHO,Share,Spain,No,2020,5.2,%,,,Both,\n\nOrphanet,Type,Area,Class\nOrphanet,Point prevalence,Europe,1-9 / 100 000\n");
-  assert.deepEqual(tables.map((t) => [t.id, t.total]), [["statistics", 1], ["orphanet", 1]]);
-  assert.deepEqual(tables[1].rows, [["Point prevalence", "Europe", "1-9 / 100 000"]]);
-});
-
 test("two versions say what changed, settings and figures", () => {
   const c = changesBetween(snapshot(), snapshot({ settings: [{ label: "Condition", value: "vitiligo" }, { label: "Countries", value: "Germany, Spain" }, { label: "Other terms", value: "biopsy" }], figures: [{ label: "Institutions", value: "1,300" }, { label: "Registered studies", value: "57" }] }));
   assert.deepEqual(c.settings, [{ label: "Countries", from: "Germany", to: "Germany, Spain" }, { label: "Other terms", from: "not set", to: "biopsy" }]);

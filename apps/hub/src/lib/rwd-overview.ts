@@ -1,5 +1,5 @@
 import "server-only";
-import { allNamesOf } from "./epi-fetch";
+import { allNamesOf, learnNames } from "./learned-names";
 import { NAMES_STEP, namesFound, nf, over, plan, say, testPause, type Planned } from "./progress";
 import type { StageState } from "./progress-model";
 import { BBMRI_SOURCE_LINE, searchBbmri } from "./bbmri";
@@ -170,6 +170,7 @@ const RECENT_MS = 5 * 60 * 1000;
 const RECENT_RECORDS = 5000;
 
 export async function runOverview(q: OverviewQuery): Promise<Overview> {
+  await learnNames(q.condition);
   usingCopies();
   const key = JSON.stringify([q.condition.toLowerCase(), [...q.countries].sort(), q.weak, q.holdersOnly]);
   const known = recent.get(key);

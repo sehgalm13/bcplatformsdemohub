@@ -132,7 +132,7 @@ export async function buildVersion(id: string): Promise<void> {
     const kept = keptOverview(v);
     if (kept || !disease) return kept;
     try {
-      const overview = await finishedOverview(disease, OVERVIEW_WAIT_MS);
+      const overview = await finishedOverview(disease, paramsOf(v.query).countries ?? [], OVERVIEW_WAIT_MS);
       if (overview) await keep({ overview: JSON.parse(JSON.stringify(overview)) });
       return overview;
     } catch (e) {

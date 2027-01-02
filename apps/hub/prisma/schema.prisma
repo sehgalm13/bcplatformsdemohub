@@ -11,38 +11,38 @@ datasource db {
 }
 
 model Account {
-  id        String        @id @default(cuid())
-  name      String        @unique
-  createdBy String
-  createdAt DateTime      @default(now())
-  pages     AccountPage[]
-  notes     MeetingNote[]
-  engagements ReadinessEngagement[]
-  roadmaps    IntegrationRoadmap[]
-  shortlists  SiteShortlist[]
+  id                 String                @id @default(cuid())
+  name               String                @unique
+  createdBy          String
+  createdAt          DateTime              @default(now())
+  pages              AccountPage[]
+  notes              MeetingNote[]
+  engagements        ReadinessEngagement[]
+  roadmaps           IntegrationRoadmap[]
+  shortlists         SiteShortlist[]
   feasibilityStudies FeasibilityStudy[]
 }
 
 /// The leave-behind. Only headline, summary and nextSteps are shown to the prospect.
 model AccountPage {
-  id          String        @id @default(cuid())
-  accountId   String
-  account     Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  storylineId String
-  headline    String
-  summary     String
+  id                  String               @id @default(cuid())
+  accountId           String
+  account             Account              @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  storylineId         String
+  headline            String
+  summary             String
   /// [{ action, owner, date }]
-  nextSteps   Json
-  createdBy   String
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-  tokens      AccessToken[]
+  nextSteps           Json
+  createdBy           String
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  tokens              AccessToken[]
   /// Optional: an EHDS readiness engagement whose published results appear on this page (allowlisted fields only).
-  engagementId String?
-  engagement   ReadinessEngagement? @relation(fields: [engagementId], references: [id], onDelete: SetNull)
+  engagementId        String?
+  engagement          ReadinessEngagement? @relation(fields: [engagementId], references: [id], onDelete: SetNull)
   /// Optional: an issued feasibility report shown on this page (its customer version, allowlisted fields only).
   feasibilityReportId String?
-  feasibilityReport   FeasibilityReport? @relation(fields: [feasibilityReportId], references: [id], onDelete: SetNull)
+  feasibilityReport   FeasibilityReport?   @relation(fields: [feasibilityReportId], references: [id], onDelete: SetNull)
 }
 
 /// Internal only. Never rendered on the prospect page.
@@ -98,23 +98,23 @@ model Presenter {
 /// An EHDS Readiness Assessment engagement (5 weeks). Real engagements hold real client answers:
 /// internal to signed-in BC staff, except what is explicitly published to the client.
 model ReadinessEngagement {
-  id               String   @id @default(cuid())
+  id               String                  @id @default(cuid())
   accountId        String
-  account          Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  account          Account                 @relation(fields: [accountId], references: [id], onDelete: Cascade)
   title            String
   /// "sample" for the fictional demo engagement (content/ehds/demo-engagement.yaml); null for real ones.
-  demoKey          String?  @unique
+  demoKey          String?                 @unique
   /// planned | week1 | week2 | week3 | week4 | week5 | closed
-  status           String   @default("planned")
+  status           String                  @default("planned")
   startDate        DateTime
   leadExpert       String
   /// { domainId: target level }
-  targets          Json     @default("{}")
+  targets          Json                    @default("{}")
   /// { questionId: "now" | "next" | "later" }
-  horizonOverrides Json     @default("{}")
+  horizonOverrides Json                    @default("{}")
   createdBy        String
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
   answers          ReadinessAnswer[]
   notes            ReadinessDomainNote[]
   activities       ReadinessActivity[]
@@ -210,23 +210,23 @@ model PreAssessmentResponse {
 /// EHDS Primary use (roadmap offering): a client's primary-use integration roadmap.
 /// The sample (demoKey "sample") comes from content/ehds/primary-use.yaml and is view-only.
 model IntegrationRoadmap {
-  id            String   @id @default(cuid())
-  accountId     String
-  account       Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  demoKey       String?  @unique
-  lead          String
+  id              String              @id @default(cuid())
+  accountId       String
+  account         Account             @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  demoKey         String?             @unique
+  lead            String
   /// Priority categories that do not apply to this client, e.g. ["e-dispensations"].
-  notApplicable Json     @default("[]")
+  notApplicable   Json                @default("[]")
   /// { packageKey: "todo" | "in-progress" | "done" }
-  progress      Json     @default("{}")
+  progress        Json                @default("{}")
   /// { capabilityId: "no" | "partly" | "yes" }; missing = not assessed
-  capabilities    Json   @default("{}")
+  capabilities    Json                @default("{}")
   /// Internal: { capabilityId: note }, never in the report.
-  capabilityNotes Json   @default("{}")
-  createdBy     String
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  systems       IntegrationSystem[]
+  capabilityNotes Json                @default("{}")
+  createdBy       String
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  systems         IntegrationSystem[]
 }
 
 model IntegrationSystem {
@@ -254,26 +254,26 @@ model IntegrationSystem {
 /// Site Intelligence shortlist: candidate sites the team picked for a study or account. Internal
 /// records (status, notes) built from public registry data; never shown on account pages.
 model SiteShortlist {
-  id        String               @id @default(cuid())
-  name      String
+  id               String               @id @default(cuid())
+  name             String
   /// What it is for (study, question); free text
-  purpose   String               @default("")
-  accountId String?
-  account   Account?             @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  purpose          String               @default("")
+  accountId        String?
+  account          Account?             @relation(fields: [accountId], references: [id], onDelete: SetNull)
   /// The Site Intelligence search (query string) it was built from, re-run to see what changed
-  search    String               @default("")
+  search           String               @default("")
   /// The real-world data overview search (query string) its real-world data entries came from
-  rwdSearch String               @default("")
-  createdBy String
-  createdAt DateTime             @default(now())
-  updatedAt DateTime             @updatedAt
+  rwdSearch        String               @default("")
+  createdBy        String
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
   /// When someone last accepted the changes (entries' snapshots updated)
-  checkedAt DateTime?
+  checkedAt        DateTime?
   /// Sites with changes found at the last check (null: never checked)
   changeCount      Int?
   /// When the last check ran (from the shortlist page or "Check all")
   changesCheckedAt DateTime?
-  entries   SiteShortlistEntry[]
+  entries          SiteShortlistEntry[]
 }
 
 model SiteShortlistEntry {
@@ -306,7 +306,6 @@ model SiteShortlistEntry {
 
   @@unique([shortlistId, siteKey])
 }
-
 
 /// A Site Intelligence search saved for a customer: its settings and results as they were, Claude's summary and the team's
 /// comments. Seen by its author, those it was shared with (members) and, view-only, whoever holds one of its links.
@@ -377,28 +376,28 @@ model SearchRunStep {
 
 /// One state of a saved search. Never changed once complete: other settings make a new version.
 model SavedSearchVersion {
-  id        String      @id @default(cuid())
-  searchId  String
-  search    SavedSearch @relation(fields: [searchId], references: [id], onDelete: Cascade)
-  number    Int
+  id         String      @id @default(cuid())
+  searchId   String
+  search     SavedSearch @relation(fields: [searchId], references: [id], onDelete: Cascade)
+  number     Int
   /// The search's address (query string), to open it again
-  query     String
+  query      String
   /// results | summary | done | failed: what the background work is at
-  status    String      @default("results")
-  startedAt DateTime    @default(now())
-  error     String      @default("")
+  status     String      @default("results")
+  startedAt  DateTime    @default(now())
+  error      String      @default("")
   /// SearchStep[] (search-steps.ts): the address of each page searched, in order; null for a search of one page, from before January 2027
-  steps     Json?
+  steps      Json?
   /// SearchSnapshot (saved-search-model.ts): settings, figures, tables, sources
-  snapshot  Json?
+  snapshot   Json?
   /// StoredSearchSummary: Claude's summary after the hub's checks
-  summary   Json?
+  summary    Json?
   /// DiseaseOverviewAnswer (disease-overview.ts) as it was that day; null for a search that names no disease, or not added yet
-  overview  Json?
+  overview   Json?
   /// Background[] (project-background-model.ts), the newest last: written again when comments are added; a link shows the one of its day
   background Json?
-  createdBy String
-  createdAt DateTime    @default(now())
+  createdBy  String
+  createdAt  DateTime    @default(now())
 
   @@unique([searchId, number])
 }
@@ -464,22 +463,42 @@ model RegistrySnapshot {
 /// and the medicines on EMA's and FDA's lists. One row per disease, whichever of its names was typed; shared by everyone.
 model DiseaseOverview {
   /// The disease's first name, folded
-  key         String    @id
+  key            String    @id
   /// OverviewText, null until written
-  text        Json?
-  textAt      DateTime?
-  textVersion String    @default("")
-  model       String    @default("")
+  text           Json?
+  textAt         DateTime?
+  textVersion    String    @default("")
+  model          String    @default("")
   /// MedicineList, null until read
-  medicines   Json?
-  medicinesAt DateTime?
-  medVersion  String    @default("")
+  medicines      Json?
+  medicinesAt    DateTime?
+  medVersion     String    @default("")
   /// Care (treatments in practice and in development), null until looked for
-  care        Json?
-  careAt      DateTime?
-  careVersion String    @default("")
+  care           Json?
+  careAt         DateTime?
+  careVersion    String    @default("")
+  /// StoredFigures: how common it is, per country looked for
+  figures        Json?
+  figuresAt      DateTime?
+  figuresVersion String    @default("")
 
   @@index([textAt])
+}
+
+/// Site Intelligence: the names of a disease Claude gathered when it was first searched, by what was typed.
+model DiseaseNames {
+  /// What was typed, evened out
+  key     String   @id
+  /// The usual full name; "" when what was typed names no single disease
+  name    String
+  /// Other full names of exactly the same disease
+  names   String[]
+  /// Short forms: understood when typed, never looked for
+  short   String[]
+  version String
+  at      DateTime
+
+  @@index([at])
 }
 
 /// Site Intelligence: how many participants a paper studied, as Claude read it from the public title and
@@ -500,155 +519,154 @@ model PaperReading {
   @@index([readAt])
 }
 
-
 // ---------------------------------------------------------------------------------------------------
 // Feasibility workflow (/feasibility): real customer protocols and, in Version 2, real aggregate counts
 // entered by BC staff. Never patient-level records. Internal; the customer report renders an allowlist.
 // ---------------------------------------------------------------------------------------------------
 
 model FeasibilityStudy {
-  id           String   @id @default(cuid())
-  accountId    String
-  account      Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  title        String
+  id                String                 @id @default(cuid())
+  accountId         String
+  account           Account                @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  title             String
   /// The protocol's reference and version as the customer gives it
-  protocolRef  String   @default("")
-  lead         String   @default("")
+  protocolRef       String                 @default("")
+  lead              String                 @default("")
   /// descriptive | comparative | burden | biomarker
-  studyTypes   String[]
+  studyTypes        String[]
   /// The protocol text the items quote (pasted, or the sections cited from an uploaded PDF)
-  protocolText String   @default("")
+  protocolText      String                 @default("")
   /// "paste" or "pdf:<file name>". For a PDF, `protocolPages` holds the layout from the extraction service
   /// ({v: 2, pages, sections, picks}; older studies: the sections Claude cited, with their pages)
-  protocolSource String @default("")
-  protocolPages  Json?
+  protocolSource    String                 @default("")
+  protocolPages     Json?
   /// The PDF extraction job: {status: running|done|failed, file, startedAt, finishedAt, pages, sections, tables, error}
-  protocolExtract Json?
+  protocolExtract   Json?
   /// The last AI reading: model, prompt version, tokens, who and when, proposals awaiting a decision, drops
-  reading      Json?
+  reading           Json?
   /// The study at a glance (sixth AI request, after the reading): {status: running|done|failed, startedAt,
   /// at, by, model, promptVersion, tokens, seconds, error, overview, drugs, gaps, design, note, dropped, itemsKey}
-  summary      Json?
+  summary           Json?
   /// The questions email to the customer, recorded by "I sent it": {at, by, keys} (keys: the questions it held)
-  questionsSent Json?
+  questionsSent     Json?
   /// Protocol sentences no item covers that a person marked as needing no item (the sentences as shown)
-  uncoveredChecked String[] @default([])
+  uncoveredChecked  String[]               @default([])
   /// The questions to hospitals (`hospital-questions-model.ts`): { draft, versions (approved texts, frozen), ai }
   hospitalQuestions Json?
   /// For the public search
-  condition    String   @default("")
-  countries    String[]
+  condition         String                 @default("")
+  countries         String[]
   /// The settings of the saved search the study rests on (its address): fixed from the start. Another search means another saved one
-  search       String   @default("")
+  search            String                 @default("")
   /// That saved search, and its version
-  savedSearchId String?
-  savedVersion  Int?
-  savedSearch  SavedSearch? @relation(fields: [savedSearchId], references: [id], onDelete: SetNull)
+  savedSearchId     String?
+  savedVersion      Int?
+  savedSearch       SavedSearch?           @relation(fields: [savedSearchId], references: [id], onDelete: SetNull)
   /// The consultant's assessment: on public data alone, and once somebody answered: { verdict, rationale, limits, nextSteps[] }
   publicAssessment  Json?
   partnerAssessment Json?
   /// Internal notes (never in the customer report)
-  notes        String   @default("")
+  notes             String                 @default("")
   /// The fictional sample study for training and demos (view-only)
-  sample       Boolean  @default(false)
-  createdBy    String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  items        FeasibilityItem[]
+  sample            Boolean                @default(false)
+  createdBy         String
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+  items             FeasibilityItem[]
   /// Points to settle about the study as a whole (not about one item), added by hand
-  questions    FeasibilityQuestion[]
-  runs         FeasibilityPublicRun[]
-  candidates   FeasibilityCandidate[]
-  packs        FeasibilityPack[]
-  hospitals    FeasibilityHospital[]
-  reports      FeasibilityReport[]
-  logs         FeasibilityLog[]
+  questions         FeasibilityQuestion[]
+  runs              FeasibilityPublicRun[]
+  candidates        FeasibilityCandidate[]
+  packs             FeasibilityPack[]
+  hospitals         FeasibilityHospital[]
+  reports           FeasibilityReport[]
+  logs              FeasibilityLog[]
 }
 
 /// A criterion or study element (inclusion, exclusion, index, arm, outcome, covariate, period).
 model FeasibilityItem {
-  id        String   @id @default(cuid())
-  studyId   String
-  study     FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
-  order     Int
-  kind      String
+  id          String           @id @default(cuid())
+  studyId     String
+  study       FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  order       Int
+  kind        String
   /// The arm this item belongs to (comparative studies), "" for all
-  arm       String   @default("")
-  wording   String
-  domain    String   @default("other")
+  arm         String           @default("")
+  wording     String
+  domain      String           @default("other")
   /// [{ system, code, origin: team | ai | user }]
-  codes     Json     @default("[]")
+  codes       Json             @default("[]")
   /// Numbers stated in the quote: { minAge, maxAge, days, months, years, from, to }
-  values    Json     @default("{}")
-  window    String   @default("")
-  notes     String   @default("")
+  values      Json             @default("{}")
+  window      String           @default("")
+  notes       String           @default("")
   /// The protocol's words this item states ("" for items added by hand)
-  quote     String   @default("")
+  quote       String           @default("")
   /// ai | manual
-  origin    String   @default("manual")
+  origin      String           @default("manual")
   /// A decision the protocol leaves open (from the AI reading), until the consultant clears it
-  decision  String   @default("")
+  decision    String           @default("")
   /// Who settles the open decision: "customer" (in the questions for the customer and their email) or "team" (blocks, never in the email)
-  decisionFor String @default("customer")
+  decisionFor String           @default("customer")
   /// Claude's last suggestions for settling this item's open point (AI-suggested, check): options, codes,
   /// a question for the customer, reference ids from content/feasibility/guidance.yaml, model and tokens
-  suggestion Json?
+  suggestion  Json?
   confirmedBy String
-  confirmedAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  confirmedAt DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
 }
 
 /// A point to settle about the study as a whole, added by hand. Open until answered; it blocks the
 /// criteria like an item's open decision. "customer" points go into the questions for the customer.
 model FeasibilityQuestion {
-  id        String   @id @default(cuid())
+  id        String           @id @default(cuid())
   studyId   String
   study     FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
   order     Int
   question  String
   /// "customer" or "team"
-  askedOf   String   @default("customer")
+  askedOf   String           @default("customer")
   /// The answer; "" while open
-  answer    String   @default("")
-  settledBy String   @default("")
+  answer    String           @default("")
+  settledBy String           @default("")
   settledAt DateTime?
   createdBy String
-  createdAt DateTime @default(now())
+  createdAt DateTime         @default(now())
 }
 
 /// One run of the public search (Version 1): the search and a compact, dated copy of what was found.
 model FeasibilityPublicRun {
-  id       String   @id @default(cuid())
-  studyId  String
-  study    FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
-  params   Json
-  snapshot Json
+  id         String                 @id @default(cuid())
+  studyId    String
+  study      FeasibilityStudy       @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  params     Json
+  snapshot   Json
   /// StudyRanking (`study-ranking-model.ts`): every hospital found, in the order to ask them, with the reasons
-  ranking  Json?
-  ranBy    String
-  ranAt    DateTime @default(now())
+  ranking    Json?
+  ranBy      String
+  ranAt      DateTime               @default(now())
   candidates FeasibilityCandidate[]
 }
 
 /// A data source or institution kept from the public search, with its evidence and the consultant's ratings.
 model FeasibilityCandidate {
-  id       String   @id @default(cuid())
-  studyId  String
-  study    FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
-  runId    String?
-  run      FeasibilityPublicRun? @relation(fields: [runId], references: [id], onDelete: SetNull)
+  id      String                @id @default(cuid())
+  studyId String
+  study   FeasibilityStudy      @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  runId   String?
+  run     FeasibilityPublicRun? @relation(fields: [runId], references: [id], onDelete: SetNull)
   /// "<source>:<record id>" for a data source, "inst:<key>" for an institution
-  key      String
-  name     String
-  source   String
-  country  String   @default("")
+  key     String
+  name    String
+  source  String
+  country String                @default("")
   /// The record as found (metadata used by the coverage matrix, source line)
-  data     Json
+  data    Json
   /// Fit-for-purpose ratings: { <item>: yes | partly | no | unknown }
-  fit      Json     @default("{}")
-  notes    String   @default("")
-  addedBy  String
-  addedAt  DateTime @default(now())
+  fit     Json                  @default("{}")
+  notes   String                @default("")
+  addedBy String
+  addedAt DateTime              @default(now())
 
   hospital FeasibilityHospital?
 
@@ -658,34 +676,34 @@ model FeasibilityCandidate {
 /// Somebody a study asks: a hospital (of its ranking, or added by hand) or one of BC Platforms' data partners. Everybody gets
 /// the same package, the questions and the queries; answers and counts are kept here. Never their email address.
 model FeasibilityHospital {
-  id          String   @id @default(cuid())
+  id          String                @id @default(cuid())
   studyId     String
-  study       FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  study       FeasibilityStudy      @relation(fields: [studyId], references: [id], onDelete: Cascade)
   /// The hospital as kept from the ranking, or the data partner: one of the two
-  candidateId String?  @unique
+  candidateId String?               @unique
   candidate   FeasibilityCandidate? @relation(fields: [candidateId], references: [id], onDelete: Cascade)
   partnerId   String?
-  partner     DataPartner? @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  partner     DataPartner?          @relation(fields: [partnerId], references: [id], onDelete: Restrict)
   /// not_sent | sent | answered | declined | excluded
-  status      String   @default("not_sent")
+  status      String                @default("not_sent")
   /// The approved text it was sent, and the query pack that went with it
   version     Int?
   packVersion Int?
   sentAt      DateTime?
   /// { <question id>: { value, text } }
-  answers     Json     @default("{}")
+  answers     Json                  @default("{}")
   counts      FeasibilityCount[]
   /// Why it declined or is left out
-  reason      String   @default("")
+  reason      String                @default("")
   /// [{ step, duration }] as it states them
-  governance  Json     @default("[]")
-  fit         Json     @default("{}")
-  countSource String   @default("")
-  dataAsOf    String   @default("")
-  notes       String   @default("")
+  governance  Json                  @default("[]")
+  fit         Json                  @default("{}")
+  countSource String                @default("")
+  dataAsOf    String                @default("")
+  notes       String                @default("")
   addedBy     String
-  addedAt     DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  addedAt     DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
 
   @@unique([studyId, partnerId])
   @@index([studyId])
@@ -693,78 +711,78 @@ model FeasibilityHospital {
 
 /// Version 2: a frozen version of the criteria sent to partners, with the counts requested.
 model FeasibilityPack {
-  id        String   @id @default(cuid())
+  id        String           @id @default(cuid())
   studyId   String
   study     FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
   version   Int
   items     Json
   metrics   Json
   createdBy String
-  createdAt DateTime @default(now())
+  createdAt DateTime         @default(now())
 
   @@unique([studyId, version])
 }
 
 /// The data partners BC Platforms works with (shared across studies).
 model DataPartner {
-  id          String   @id @default(cuid())
-  name        String   @unique
+  id          String                @id @default(cuid())
+  name        String                @unique
   country     String
-  setting     String   @default("")
-  dataModel   String   @default("")
-  dataPeriod  String   @default("")
-  refresh     String   @default("")
-  accessRoute String   @default("")
-  notes       String   @default("")
+  setting     String                @default("")
+  dataModel   String                @default("")
+  dataPeriod  String                @default("")
+  refresh     String                @default("")
+  accessRoute String                @default("")
+  notes       String                @default("")
   /// The BC Platforms list it is in, from the latest upload of that list (exports of the Unify data partner app):
   /// "direct" (direct data partners) | "network" (data networks) | "" (added by hand, or no longer in its list).
-  list        String   @default("")
+  list        String                @default("")
   createdBy   String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
   asked       FeasibilityHospital[]
 }
 
 /// One aggregate count from one partner. `small`: the partner reported 1 to 9 ("<10"); `value` is then null.
 model FeasibilityCount {
-  id          String   @id @default(cuid())
+  id          String              @id @default(cuid())
   hospitalId  String
   hospital    FeasibilityHospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
   metric      String
   value       Float?
-  small       Boolean  @default(false)
+  small       Boolean             @default(false)
   packVersion Int
   enteredBy   String
-  enteredAt   DateTime @default(now())
+  enteredAt   DateTime            @default(now())
 
   @@unique([hospitalId, metric])
 }
 
 /// An issued report: frozen customer and internal versions, numbered per study.
 model FeasibilityReport {
-  id        String   @id @default(cuid())
-  studyId   String
-  study     FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
-  version   Int
+  id       String           @id @default(cuid())
+  studyId  String
+  study    FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  version  Int
   /// "public" (Version 1) or "partners" (Version 2)
-  kind      String
-  customer  Json
-  internal  Json
-  issuedBy  String
-  issuedAt  DateTime @default(now())
-  pages     AccountPage[]
+  kind     String
+  customer Json
+  internal Json
+  issuedBy String
+  issuedAt DateTime         @default(now())
+  pages    AccountPage[]
 
   @@unique([studyId, version])
 }
 
 model FeasibilityLog {
-  id      String   @id @default(cuid())
+  id      String           @id @default(cuid())
   studyId String
   study   FeasibilityStudy @relation(fields: [studyId], references: [id], onDelete: Cascade)
-  at      DateTime @default(now())
+  at      DateTime         @default(now())
   by      String
   action  String
-  detail  String   @default("")
+  detail  String           @default("")
 
   @@index([studyId, at])
 }

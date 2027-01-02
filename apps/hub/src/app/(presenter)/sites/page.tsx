@@ -7,7 +7,7 @@ import { Fragment, Suspense, ViewTransition, type ReactNode } from "react";
 import { STUDY_CAP } from "@/lib/ctgov";
 import { CTIS_CAP } from "@/lib/ctis";
 import { ISRCTN_CAP } from "@/lib/isrctn";
-import { PARTNERS_STEP, runSiteSearch, SEARCH_STEPS, siteTopicGroups, sourceLines, type RegistriesFetch } from "@/lib/site-intel";
+import { findNames, PARTNERS_STEP, runSiteSearch, SEARCH_STEPS, siteTopicGroups, sourceLines, type RegistriesFetch } from "@/lib/site-intel";
 import { PAPERS_TOP } from "@/lib/openalex";
 import type { RorInfo } from "@/lib/ror";
 import type { PapersInfo } from "@/lib/openalex";
@@ -19,7 +19,7 @@ import { RwdMode } from "./RwdMode";
 import { rwdCat, SiShell } from "./SiShell";
 import { ResultsPage } from "./ResultsPage";
 import { beginRun, goOn, takeFound, unfinished } from "@/lib/search-run";
-import { resultsQuery, scopeOf, stepLabel, STEPS, stepOf, type StepId } from "@/lib/search-steps";
+import { isFormerPage, resultsQuery, scopeOf, stepLabel, STEPS, stepOf } from "@/lib/search-steps";
 import { diseaseOfCode, epiConditions } from "@/lib/epi";
 import { epiFile } from "@/lib/epi-fetch";
 import { loadPartnerIndex } from "@/lib/partner-network";
@@ -69,6 +69,7 @@ import { ViewTabs } from "@/components/sites/ViewTabs";
 import { CountryField } from "@/components/sites/CountryField";
 import { isTicked } from "@/lib/tick-model";
 import { SubmitButton } from "@/components/sites/SubmitButton";
+import { diseaseOverview } from "@/lib/disease-overview";
 import { DiseaseOverview } from "@/components/sites/DiseaseOverview";
 import { Info, InfoTip } from "@/components/sites/Info";
 import { TickAll } from "@/components/sites/TickAll";
@@ -76,8 +77,6 @@ import { KeptTicks } from "@/components/sites/KeptTicks";
 import { FormMenu, SoftForm } from "@/components/sites/SoftForm";
 import { StudyCount } from "@/components/sites/StudyCount";
 import { StudyLinks } from "@/components/sites/StudyLinks";
-import { EpiMode } from "./EpiMode";
-import { StudiesMode } from "./StudiesMode";
 import { EXPERT_KEYS, ExpertsLoading, ExpertsView } from "./ExpertsView";
 import { PublicationsLoading, PublicationsView } from "./PublicationsView";
 import { chosenNames, DATABASES, papersBySite, PUBLICATION_YEARS, withTrialSites, type SitePapers } from "@/lib/publications-model";
@@ -122,25 +121,24 @@ const INTRO = (
   </p>
 );
 
-/** The disease epidemiology page: statistics, not sites. */
-const INTRO_EPI = <p>How common a disease is: official prevalence and incidence statistics for the chosen countries, with EU, WHO Europe and world totals where a source gives them. Common conditions come from the mapping list (each source's own code, so nothing is guessed); any other name is looked up in Orphanet as a rare disease, by its exact name. Real public data, no patient data. Internal only.</p>;
-
-/** The published studies page. */
-const INTRO_STUDIES = <p>What published studies say about how common a disease is, from PubMed and PubMed Central, over the last ten years, studies of Europe or worldwide included. Common conditions are also searched by their other names (e.g. NSCLC). Real publications, no patient data. Internal only.</p>;
-
 export default async function SiteIntelligencePage({ searchParams }: { searchParams: Promise<Params> }) {
   const me = await requirePresenter();
   const sp = await searchParams;
   // Addresses from when a study searched here: its hospitals are ranked on its own page now.
   if (typeof sp.study === "string" && /^[a-z0-9]{10,40}$/.test(sp.study)) redirect(`/feasibility/${sp.study}?tab=ranking`);
   if (sp.mode === "results") return <ResultsPage me={me} sp={sp} />;
+  // Two pages of the path until January 2027: how common a disease is stands in its overview now.
+  if (isFormerPage(sp.mode)) {
+    const old = scopeOf(sp);
+    redirect(old ? `/sites?${resultsQuery(old)}` : "/sites");
+  }
   const at = stepOf(sp);
   if (at !== "sites") {
     // A page opens once those before it were searched for the same disease and countries; what they found is then kept for the results.
-    const run = await goOn(me, sp, at, at !== "rwd" || rwdCat(sp) === "all");
+    const run = await goOn(me, sp, at, rwdCat(sp) === "all");
     after(() => takeFound(run, STEPS.slice(0, STEPS.findIndex((x) => x.id === at)).map((x) => x.id)));
     // Every source has been searched by then: no page waits for a button.
-    return laterPage(at, at === "rwd" ? { ...sp, go: "1" } : sp);
+    return dataSources({ ...sp, go: "1" });
   }
   // An Orphacode goes through the pages as the name of its disease: most sources know no codes.
   const scope = scopeOf(sp);
@@ -167,6 +165,9 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
       const query = q;
       // The waiting screen follows the search step by step (`/sites/progress`).
       ({ fetched, result, ror, papers, topic, names } = await tracked(sp, async () => {
+        await findNames(query.condition);
+        // Read while the registries are searched, so that it is there with the results.
+        void diseaseOverview(query.condition, true, query.countries).catch((e: unknown) => console.error("[overview] ahead", e));
         const search = runSiteSearch(query, { refresh: sp.refresh === "1" });
         // After the search, not beside it: together they are more than the server's memory for a large one.
         plan([PARTNERS_STEP]);
@@ -320,19 +321,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
 }
 
 /** The pages after the first. */
-async function laterPage(at: StepId, sp: Params) {
-  if (at === "epi")
-    return (
-      <SiShell sp={sp} mode="epi" name="Disease epidemiology" intro={INTRO_EPI} testid="si-band">
-        <EpiMode sp={sp} />
-      </SiShell>
-    );
-  if (at === "studies")
-    return (
-      <SiShell sp={sp} mode="studies" name="Published studies" intro={INTRO_STUDIES} testid="si-band">
-        <StudiesMode sp={sp} />
-      </SiShell>
-    );
+async function dataSources(sp: Params) {
   return (
     <ViewTransition key={`${rwdCat(sp)}|${sp.view ?? ""}`} {...PAGE_MOVE}>
       <SiShell sp={sp} mode="rwd" cat={rwdCat(sp)} name="Real-world data sources" intro={INTRO} testid="si-band">
@@ -1124,7 +1113,7 @@ async function Results({
       <ViewTransition name="sx-card" share="sx-card" default="none">
       <section className="sx-panel sx-head" data-testid="si-summary" aria-label="The search and its results">
         {search}
-        <DiseaseOverview condition={q.condition} />
+        <DiseaseOverview condition={q.condition} countries={q.countries} />
         <p>
           <strong>
             <span data-testid="si-sites">{nf(r.sites.length)}</span> {r.sites.length === 1 ? "named institution" : "named institutions"}

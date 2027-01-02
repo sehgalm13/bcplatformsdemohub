@@ -1,12 +1,11 @@
 import "server-only";
 import { getDefaultAutoSelectFamilyAttemptTimeout, setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { readFile } from "node:fs/promises";
-import { loadSiteEpidemiology } from "@demo-hub/content";
-import { diseaseNames } from "./disease-names";
+import { allNamesOf } from "./learned-names";
 import { foldText, type EpiSource, type GhoRow, type JsonStat, type OrphaRecord } from "./epi-model";
 import { RETRY_SMALL_MS } from "./snapshot-io";
 import { ncbiRequest } from "./pubmed-model";
-import { readOnce, shared } from "./shared";
+import { shared } from "./shared";
 
 /**
  * Asking the public sources of the disease epidemiology and published studies modes: answers kept in memory for
@@ -22,9 +21,8 @@ const TIMEOUT_MS = 25_000;
 // seconds per address is still well inside the request's own timeout.
 if (getDefaultAutoSelectFamilyAttemptTimeout() < 2000) setDefaultAutoSelectFamilyAttemptTimeout(2000);
 
-export const epiFile = () => readOnce("epidemiology", () => loadSiteEpidemiology(undefined, process.env.SITE_EPI_FILE || undefined));
-/** All names of a disease, the same whichever was typed (`diseaseNames`); none for an empty search. */
-export const allNamesOf = (condition: string): string[] => (condition.trim() ? diseaseNames(condition, epiFile().title_names) : []);
+export { epiFile } from "./names-file";
+export { allNamesOf };
 /** A catalogue's search with all names of its disease. */
 export const withAllNames = <T extends { condition: string; names?: string[] }>(q: T): T => ({ ...q, names: allNamesOf(q.condition) });
 
