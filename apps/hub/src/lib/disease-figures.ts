@@ -1,7 +1,7 @@
 import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { asSentence, checkFigure, firstOfEach, fromOrphanet, fromStatistics, inWords, MEASURES, PERS, WIDE, type CommonFigure, type FigureSource, type RawFigure } from "./disease-figures-model";
+import { asSentence, checkFigure, firstOfEach, fromOrphanet, fromStatistics, inWords, MEASURES, near, PERS, WIDE, type CommonFigure, type FigureSource, type RawFigure } from "./disease-figures-model";
 import { runEpiSearch } from "./epi";
 import { epiFile, getJson } from "./epi-fetch";
 import { EPI_SOURCES, matchCondition } from "./epi-model";
@@ -25,7 +25,7 @@ const ARTICLES = 4;
 const WEB_SEARCHES = 5;
 const PAGES = 5;
 const PAGE_TOKENS = 7_000;
-const TURNS = 14;
+const TURNS = 16;
 /** Of an abstract, and of an article's results. */
 const LENGTH = 1800;
 const RESULTS = 9000;
@@ -33,7 +33,7 @@ const RESULTS = 9000;
 const Report = z.object({
   figures: z.array(z.object({ area: z.string(), measure: z.enum(MEASURES), value: z.string(), per: z.enum(PERS), people: z.string(), year: z.string(), who: z.string(), refs: z.array(z.object({ id: z.string(), quote: z.string() })) })),
 });
-const Judged = z.object({ entries: z.array(z.object({ n: z.number().int(), ok: z.boolean() })) });
+const Judged = z.object({ entries: z.array(z.object({ n: z.number().int(), ok: z.boolean(), why: z.string() })) });
 function toolSchema(): Anthropic.Beta.BetaTool.InputSchema {
   const { $schema: _, ...rest } = z.toJSONSchema(Report) as Record<string, unknown>;
   return rest as Anthropic.Beta.BetaTool.InputSchema;
@@ -55,7 +55,9 @@ async function papers(term: string): Promise<{ total: number; records: PubmedRec
   return { total: Number(found.esearchresult?.count ?? 0) || 0, records };
 }
 
-async function research(client: Anthropic, prompt: string, names: string[], areas: string[], known: string[], say: (doing: string) => void): Promise<{ figures: RawFigure[]; sources: Map<string, FigureSource> }> {
+type Judge = (figures: RawFigure[], sources: Map<string, FigureSource>) => Promise<{ good: CommonFigure[]; wrong: string[] }>;
+/** Claude's research: what it reports is checked at once, and what did not stand goes back to it once, with the reason. */
+async function research(client: Anthropic, prompt: string, names: string[], areas: string[], known: string[], judge: Judge, say: (doing: string) => void): Promise<CommonFigure[]> {
   const sources = new Map<string, FigureSource>();
   const articles = new Map<string, string>();
   const did = { papers: 0, articles: 0, web: 0, pages: 0 };
@@ -92,6 +94,7 @@ async function research(client: Anthropic, prompt: string, names: string[], area
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: `<disease>${JSON.stringify(names)}</disease>\n<areas>${JSON.stringify(areas)}</areas>\n<today>${new Date().toISOString().slice(0, 10)}</today>\n<official>${JSON.stringify(known)}</official>` }];
   const used = { in: 0, written: 0, cached: 0, out: 0 };
   let asked = false;
+  let first: CommonFigure[] | null = null;
   for (let turn = 0; turn < TURNS; turn++) {
     const stream = client.beta.messages.stream({
       model: MODEL,
@@ -130,7 +133,13 @@ async function research(client: Anthropic, prompt: string, names: string[], area
     const report = calls.find((b) => b.name === "report");
     if (report) {
       console.log(`[overview] ${names[0]}, how common: ${used.in} tokens in, ${used.written} new in the cache, ${used.cached} from it, ${used.out} out; ${did.papers} PubMed searches, ${did.articles} articles, ${did.web} web searches, ${did.pages} pages: ${[...sources.values()].filter((s) => s.page).map((s) => s.url).join(" ")}`);
-      return { figures: Report.parse(report.input).figures, sources };
+      const { good, wrong } = await judge(Report.parse(report.input).figures, sources);
+      const all = firstOfEach([...good, ...(first ?? [])]);
+      if (first || !wrong.length || turn > TURNS - 4) return all;
+      first = good;
+      messages.push({ role: "assistant", content: msg.content as Anthropic.Beta.BetaContentBlockParam[] });
+      messages.push({ role: "user", content: calls.map((c) => ({ type: "tool_result" as const, tool_use_id: c.id, content: c === report ? `${good.length} of the figures stand and are kept. These do not:\n${wrong.map((w) => `- ${w}`).join("\n")}\nCorrect what can be corrected, or look for another source where an area has no figure now. Then call \`report\` once more with these only, without those that are kept; with an empty list when nothing better exists.` : "Not run." })) });
+      continue;
     }
     messages.push({ role: "assistant", content: msg.content as Anthropic.Beta.BetaContentBlockParam[] });
     if (calls.length) {
@@ -145,6 +154,7 @@ async function research(client: Anthropic, prompt: string, names: string[], area
     asked = true;
     messages.push({ role: "user", content: "Call `report` now with what you have found." });
   }
+  if (first) return first;
   throw new Error("Claude gave no report of how common it is");
 }
 
@@ -157,22 +167,26 @@ export async function findFigures(o: { names: string[]; areas: string[]; client:
   if (!o.client) return { figures: stated, partly: true };
   say("Claude is looking up how common it is");
   const known = inWords({ figures: stated, none: [], left: 0 });
-  const { figures, sources } = await research(o.client, o.prompts.figures.text, names, areas, known, say);
-  const stands = figures.flatMap((f) => {
-    const r = checkFigure(f, sources, names, areas);
-    if (typeof r !== "string") return [r];
-    console.log(`[overview] ${names[0]}, figure left out: ${f.area} ${f.measure} ${f.value} ${f.per} (${r}) ${f.refs[0]?.id} "${(f.refs[0]?.quote ?? "").slice(0, 160)}"`);
-    return [];
-  });
-  let good: CommonFigure[] = [];
-  if (stands.length) {
+  const judge: Judge = async (raw, sources) => {
+    const wrong: string[] = [];
+    const stands = raw.flatMap((f) => {
+      const r = checkFigure(f, sources, names, areas);
+      if (typeof r !== "string") return [r];
+      const src = sources.get(f.refs[0]?.id ?? "");
+      const there = /passage/.test(r) && src ? near(src.text, f.value) : "";
+      wrong.push(`${f.area}, ${f.measure}, ${f.value} ${f.per}, ${f.refs[0]?.id ?? "no source"}: ${r}.${there ? ` The source says: "${there}"` : ""}`);
+      return [];
+    });
+    if (!stands.length) return { good: [], wrong };
     say("Checking every figure against its source");
     const list = stands.map((f, n) => ({ n, statement: asSentence(f, names[0]), passages: [{ source: `${sources.get(f.source.id!)!.title} (${[f.source.name, f.source.year].filter(Boolean).join(", ")})`, text: f.source.said }] }));
     const { answer } = await o.ask(Judged, o.prompts.figuresCheck.text, `<disease>${JSON.stringify(names)}</disease>\nThe entries follow as JSON between the markers.\n<entries>\n${JSON.stringify(list)}\n</entries>`, "medium", `${names[0]}, figures checked`);
-    const ok = new Set(answer.entries.filter((e) => e.ok).map((e) => e.n));
-    good = stands.filter((_, n) => ok.has(n));
-    for (const [n, e] of list.entries()) if (!ok.has(n)) console.log(`[overview] ${names[0]}, second reading leaves out: ${e.statement} "${e.passages[0].text.slice(0, 200)}"`);
-  }
+    const read = new Map(answer.entries.map((e) => [e.n, e]));
+    for (const [n, e] of list.entries()) if (!read.get(n)?.ok) wrong.push(`${e.statement} (${stands[n].source.id}) A second reader of your passages says no: ${read.get(n)?.why || "not answered"}`);
+    for (const w of wrong) console.log(`[overview] ${names[0]}, figure sent back: ${w}`);
+    return { good: stands.filter((_, n) => read.get(n)?.ok), wrong };
+  };
+  const good = await research(o.client, o.prompts.figures.text, names, areas, known, judge, say);
   // A figure evened out for age does not say how many people have it: what was counted in the country goes before it.
   const all = firstOfEach([...stated.filter((f) => !f.standardised), ...good, ...stated.filter((f) => f.standardised)]);
   console.log(`[overview] ${names[0]}, how common, for ${areas.join(", ")}: ${inWords({ figures: all, none: [], left: 0 }).join(" ") || "nothing found"}`);

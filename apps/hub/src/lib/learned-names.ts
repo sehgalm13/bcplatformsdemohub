@@ -65,6 +65,7 @@ export const allNamesOf = (condition: string): string[] => (condition.trim() ? d
 
 const NONE: Beside = { icd10: [], french: [], dutch: [] };
 let last: { names: string[]; beside: Beside } | null = null;
+gathered.has = (name) => isGathered(name);
 // Asked for every record of a copy, always with the same list of names.
 gathered.of = (names) => {
   if (last?.names === names) return last.beside;

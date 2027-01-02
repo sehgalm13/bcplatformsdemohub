@@ -204,6 +204,12 @@ function otherTypes(words: string[]): string[][] {
   return others.filter((o) => o !== words[at]).map((o) => words.map((w, i) => (i === at ? o : w)));
 }
 
+/** The words of a name side by side, in their order; the small ones between them ("malignant neoplasm of the lung") aside. */
+function stands(want: string[], have: string[]): boolean {
+  const l = have.filter((w) => !STOP.has(w));
+  return l.some((_, i) => want.every((w, k) => l[i + k] !== undefined && alike(w, l[i + k])));
+}
+
 export type Naming =
   /** The text names the disease. */
   | "named"
@@ -216,6 +222,8 @@ export type Naming =
 const prepared = new Map<string, Prepared>();
 interface Prepared {
   all: string[][];
+  /** Of the names Claude gathered: found only as they stand. */
+  tight: string[][];
   /** The same for a bare list of words, where a disease is not told apart from its neighbours (`wordsOf`'s `bag`). */
   loose: string[][];
   maybe: RegExp;
@@ -224,10 +232,13 @@ function prepare(names: string[]) {
   const key = names.join("\u0001");
   let p = prepared.get(key);
   if (!p) {
-    const all = [...new Set(names.flatMap(spellings))].map(wanted).filter((w) => w.length > 0);
-    const starts = all.map((w) => [...w].map((x) => x.replace(/^~|^type(?=[a-e]$)/, "")).filter((x) => !CANCER_WORDS.has(x)).sort((a, b) => b.length - a.length)[0] ?? "").flatMap((x) => (MYELOID.has(x) ? ["myel"] : [x, ...BRITISH_PARTS.map(([us, uk]) => x.replace(us, uk))].map((y) => y.slice(0, 5))));
+    const own = names.filter((n) => !gathered.has(n));
+    const words = (l: string[]) => [...new Set(l.flatMap(spellings))].map(wanted).filter((w) => w.length > 0);
+    const all = words(own.length ? own : names);
+    const tight = own.length ? words(names.filter((n) => gathered.has(n))) : [];
+    const starts = [...all, ...tight].map((w) => [...w].map((x) => x.replace(/^~|^type(?=[a-e]$)/, "")).filter((x) => !CANCER_WORDS.has(x)).sort((a, b) => b.length - a.length)[0] ?? "").flatMap((x) => (MYELOID.has(x) ? ["myel"] : [x, ...BRITISH_PARTS.map(([us, uk]) => x.replace(us, uk))].map((y) => y.slice(0, 5))));
     const loose = all.map((l) => l.flatMap((w) => (w === "ttp" ? ["thrombotic", "thrombocytopenic"] : w === "~hypertension" ? ["hypertension"] : [w])));
-    p = { all, loose, maybe: new RegExp(starts.some((x) => !x) ? "" : [...new Set(starts), ...ACRONYMS.filter(([, full]) => starts.some((x) => full.toLowerCase().includes(x))).map(([re]) => re.source)].join("|"), "i") };
+    p = { all, tight, loose, maybe: new RegExp(starts.some((x) => !x) ? "" : [...new Set(starts), ...ACRONYMS.filter(([, full]) => starts.some((x) => full.toLowerCase().includes(x))).map(([re]) => re.source)].join("|"), "i") };
     if (prepared.size > 200) prepared.clear();
     prepared.set(key, p);
   }
@@ -236,11 +247,11 @@ function prepare(names: string[]) {
 
 /** Whether a text names one of the names: all the words of the name close together, in any order, in any spelling. */
 export function naming(names: string[], text: string): Naming {
-  const { all, maybe } = prepare(names);
+  const { all, tight, maybe } = prepare(names);
   // Accented letters are evened out below, so such texts are always read.
   if (!maybe.test(text) && !/[\u00c0-\u024f]/.test(text)) return "unnamed";
   const have = wordsOf(text);
-  if (all.some((w) => near(w, have))) return "named";
+  if (all.some((w) => near(w, have)) || tight.some((w) => stands(w, have))) return "named";
   if (all.some((w) => otherTypes(w).some((o) => near(o, have)))) return "other";
   // The first letters are enough: "non-tuberculous" is not tuberculosis.
   const denied = (w: string) => have.some((h) => h.startsWith("~") && !w.startsWith("~") && w.slice(0, 8) === h.slice(1, 9));
@@ -257,10 +268,10 @@ export const queryNames = (q: { condition: string; names?: string[] }): string[]
  * other between them, because the commas and full stops that kept two diseases apart are gone.
  */
 export function namedInWords(names: string[], words: string): boolean {
-  const { all, maybe } = prepare(names);
+  const { all, tight, maybe } = prepare(names);
   if (!maybe.test(words) && !/[\u00c0-\u024f]/.test(words)) return false;
   const have = wordsOf(words);
-  return all.some((w) => near(w, have, 1));
+  return all.some((w) => near(w, have, 1)) || tight.some((w) => stands(w, have));
 }
 
 /** Every word of one of the names in any of its spellings (stop words aside) is somewhere in `text`, which may be a bare list of words: a weak match, the words may belong to different things. */
@@ -316,7 +327,8 @@ export interface Beside {
   dutch: string[];
 }
 const NOTHING: Beside = { icd10: [], french: [], dutch: [] };
-export const gathered: { of: (names: string[]) => Beside } = { of: () => NOTHING };
+/** `has`: a name only Claude gave. It counts in a text as it stands, word beside word: with words between, "pulmonary embolism in cancer" would be pulmonary cancer. */
+export const gathered: { of: (names: string[]) => Beside; has: (name: string) => boolean } = { of: () => NOTHING, has: () => false };
 /** French and Dutch names as words to look for, without the small ones between them. */
 const foreignWords = (names: string[]): string[][] =>
   names.map((n) => evenName(n.replace(/['’]/g, " ")).split(" ").filter((w) => w.length > 1 && !/^(?:de|du|des|la|le|les|et|en|au|aux|une?|van|het|een|der|met)$/.test(w))).filter((w) => w.length > 0);

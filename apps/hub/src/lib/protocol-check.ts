@@ -116,6 +116,8 @@ export interface ItemCheck {
 // ---------- quote matching ----------
 
 const FOLD: Record<string, string> = {
+  // The decimal point of British journals ("12·4").
+  "·": ".",
   "\u2018": "'", "\u2019": "'", "\u201A": "'", "\u201B": "'", "\u2032": "'",
   "\u201C": '"', "\u201D": '"', "\u201E": '"', "\u2033": '"',
   "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-", "\u2212": "-",

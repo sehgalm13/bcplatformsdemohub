@@ -37,6 +37,8 @@ export interface Page {
 /** Text of a page without the marks of its layout, for the comparison and for show. */
 export const bareText = (t: string) =>
   t
+    // "ä" as one character, however the page writes it.
+    .normalize("NFC")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
     .replace(/\[([^\]]*)\]\((?:[^()]|\([^)]*\))*\)/g, "$1")
     .replace(/\*\*|__|`/g, "")

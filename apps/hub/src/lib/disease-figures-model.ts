@@ -2,6 +2,7 @@ import { naming } from "./disease-names";
 import { digits, type Statement } from "./disease-overview-model";
 import { orphaClassRange, TOTALS, type EpiFigure, type OrphaRow } from "./epi-model";
 import { findQuote, foldWithMap } from "./protocol-check";
+import { bareText } from "./treatments-model";
 
 /**
  * Site Intelligence, how common a disease is in the searched countries, one line in the disease overview (pure, unit-tested; the
@@ -118,6 +119,15 @@ export interface FigureSource {
 const wholeNumber = (t: string) => (/^\d{1,3}(?:[.,\s\u00a0\u202f]\d{3})+$/.test(t.trim()) ? t.replace(/\D/g, "") : t);
 const evened = (t: string) => t.replace(/\d{1,3}(?:[.,\s\u00a0\u202f]\d{3})+(?![\d.,]*\d)/g, (m) => m.replace(/\D/g, ""));
 
+const MILLION = /^([\d.,]+)\s*(?:million|mio\.?|millionen|millions|millones|milioni|miljoen)$/i;
+/** What the source says around a number, for a figure whose words were not found there. */
+export function near(text: string, value: string): string {
+  const d = value.replace(/[^\d]/g, "");
+  if (d.length < 2) return "";
+  const at = new RegExp(`(?<!\\d)${[...d].join("[.,·\\s\\u00a0\\u202f]?")}(?!\\d)`).exec(text);
+  return at ? text.slice(Math.max(0, at.index - 140), at.index + 140).replace(/\s+/g, " ") : "";
+}
+
 /** Why a figure cannot stand, or the figure as it is shown. What a passage means is judged by the second reading, not here. */
 export function checkFigure(raw: RawFigure, sources: Map<string, FigureSource>, names: string[], areas: string[]): CommonFigure | string {
   if (!areas.includes(raw.area)) return "an area nobody asked for";
@@ -126,24 +136,27 @@ export function checkFigure(raw: RawFigure, sources: Map<string, FigureSource>, 
   if (raw.refs.some((r) => r.id !== src.id)) return "joins two sources";
   const folded = foldWithMap(src.text);
   const refs = raw.refs.flatMap((r) => {
-    const at = r.quote.length >= 12 && r.quote.length <= 600 ? findQuote(src.text, r.quote, folded) : null;
+    const at = r.quote.length >= 12 && r.quote.length <= 600 ? findQuote(src.text, src.page ? bareText(r.quote) : r.quote, folded) : null;
     return at ? [{ id: r.id, quote: src.text.slice(...at).trim() }] : [];
   });
   if (!refs.length) return "no passage of the source holds it";
   const words = said(refs);
+  const millions = raw.per === "people" ? MILLION.exec(raw.value.trim())?.[1] : undefined;
+  if (millions && !(new RegExp(`(?<![\\d.,])${millions.replace(/[.,]/, "[.,]")}[\\s\\u00a0]?m(?:illi|io|ilio|iljo)`, "i").test(words) && num(millions) < 1000)) return "the number is not in the passage";
   const count = raw.per === "people" || raw.per === "one_in";
   const value = count ? wholeNumber(raw.value) : raw.value;
   const have = new Set([...digits(words), ...digits(evened(words))]);
-  if (digits(value).length !== 1 || !have.has(digits(value)[0])) return "the number is not in the passage";
+  if (!millions && (digits(value).length !== 1 || !have.has(digits(value)[0]))) return "the number is not in the passage";
   // A page in another language has its own word for patients; its unit and sense are judged by the second reading.
   if (!(src.page && raw.per === "people") && !UNIT[raw.per].test(words)) return "the unit is not in the passage";
   // "1,234 je 100.000": a comma that may be a decimal one.
   if (!count && /^\d{1,3},\d{3}$/.test(value.trim()) && /\d\.000\b/.test(words)) return "a number that can be read in two ways";
-  const n = num(value);
+  const n = millions ? 1_000_000 : num(value);
   if (!(n > 0) || (raw.per === "percent" && n > 70) || (count && (n < 20 || !Number.isInteger(n)))) return "not a plausible level";
   const whole = `${src.title} ${src.text}`;
   const about = naming(names, `${src.title} ; ${words}`);
-  if (about === "other" || (!src.page && about !== "named" && naming(names, whole) !== "named")) return "another disease";
+  // A source may use a name nobody gathered: what it is about is judged by the second reading.
+  if (about === "other") return "another disease";
   const all = new Set([...digits(whole), src.year].filter(Boolean));
   const year = raw.year.trim().replace(/\s*(?:-|–|to)\s*/g, "–");
   if (year && (!/^\d{4}(?:–\d{4})?$/.test(year) || !year.split("–").every((y) => all.has(y)))) return "the year is not in the source";
@@ -151,7 +164,7 @@ export function checkFigure(raw: RawFigure, sources: Map<string, FigureSource>, 
   if (who.length > 80) return "says too much about whom it counts";
   const patients = wholeNumber(raw.people);
   const people = !count && digits(patients).length === 1 && have.has(digits(patients)[0]) && Number.isInteger(num(patients)) && num(patients) >= 20 ? `${thousands(num(patients))} people` : "";
-  return { area: raw.area, measure: raw.measure, value: shownValue(value, raw.per), ...(people ? { people } : {}), year, who, source: { name: src.name, url: src.url, said: words, id: src.id, year: src.year } };
+  return { area: raw.area, measure: raw.measure, value: millions ? `${millions.replace(",", ".")} million people` : shownValue(value, raw.per), ...(people ? { people } : {}), year, who, source: { name: src.name, url: src.url, said: words, id: src.id, year: src.year } };
 }
 /** A figure as a sentence, for the second reading. */
 export function asSentence(f: CommonFigure, name: string): string {

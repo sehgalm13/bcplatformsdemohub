@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { collectionIcd, conditionIcd, diseaseNames, gathered } from "../src/lib/disease-names";
+import { collectionIcd, conditionIcd, diseaseNames, gathered, namedInWords, naming } from "../src/lib/disease-names";
 import { frenchTerms } from "../src/lib/hdhfr-model";
 import { dutchTerms } from "../src/lib/hri-model";
 import { MAX_NAMES, searchable, standing, withLearned } from "../src/lib/learned-names-model";
@@ -57,5 +57,19 @@ test("codes and French and Dutch names are used where the team's lists have none
     assert.deepEqual(dutchTerms(["hidradenitis suppurativa"]), [["voorbeeldziekte"]]);
   } finally {
     gathered.of = before;
+  }
+});
+
+test("a gathered name counts only as it stands in a text, and never makes a study one of another disease", () => {
+  const before = gathered.has;
+  gathered.has = (n) => ["pulmonary cancer", "bronchopulmonary cancer", "chronic lymphoid leukemia", "malignant neoplasm of lung"].includes(n);
+  try {
+    const lung = ["lung cancer", "pulmonary cancer", "bronchopulmonary cancer", "malignant neoplasm of lung"];
+    for (const t of ["Screening for bronchopulmonary cancers", "Patients with Pulmonary Carcinoma", "Malignant neoplasms of the lung", "cancer of the lung"]) assert.equal(naming(lung, t), "named", t);
+    for (const t of ["Unsuspected pulmonary embolism in cancer patients", "Ablation of pulmonary metastases from colorectal cancer"]) assert.equal(naming(lung, t), "unnamed", t);
+    assert.equal(naming(["chronic lymphocytic leukemia", "chronic lymphoid leukemia"], "Lymphoid blast phase chronic myeloid leukemia"), "unnamed");
+    assert.ok(namedInWords(lung, "patients bronchopulmonary cancer stage") && !namedInWords(lung, "pulmonary embolism cancer"));
+  } finally {
+    gathered.has = before;
   }
 });

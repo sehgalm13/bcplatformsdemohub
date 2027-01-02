@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asSentence, aside, checkFigure, figureCountries, firstOfEach, forSearch, fromOrphanet, fromStatistics, inWords, shownValue, UNSTATED, withFound, type CommonFigure, type FigureSource, type RawFigure } from "../src/lib/disease-figures-model";
+import { asSentence, aside, checkFigure, figureCountries, firstOfEach, forSearch, near, fromOrphanet, fromStatistics, inWords, shownValue, UNSTATED, withFound, type CommonFigure, type FigureSource, type RawFigure } from "../src/lib/disease-figures-model";
 import type { EpiFigure, OrphaRow } from "../src/lib/epi-model";
 
 // Figures below are made up for the tests.
@@ -35,6 +35,16 @@ test("pages in other languages write numbers their own way", () => {
   assert.equal(r.value, "165.4 per 100,000");
   const two = new Map([["2", { ...page, id: "2", text: "Asthma in Deutschland: 1,234 je 100.000 Einwohner." }]]);
   assert.equal(checkFigure(raw({ value: "1,234", per: "per_100000", year: "", refs: [{ id: "2", quote: "1,234 je 100.000 Einwohner" }] }), two, ["asthma"], ["Germany"]), "a number that can be read in two ways");
+});
+
+test("millions, letters written in two parts, and what a source says near a number", () => {
+  const two = new Map([["2", { ...page, id: "2", text: "In 2022 an estimated 2.48 million new cases of asthma were diagnosed. 24.850 Frauen und 33.490 Ma\u0308nner".normalize("NFC") }]]);
+  const r = checkFigure(raw({ measure: "incidence", value: "2.48 million", per: "people", year: "2022", refs: [{ id: "2", quote: "an estimated 2.48 million new cases of asthma were diagnosed" }] }), two, ["asthma"], ["Germany"]) as CommonFigure;
+  assert.equal(r.value, "2.48 million people");
+  assert.equal(checkFigure(raw({ value: "48 million", per: "people", year: "", refs: [{ id: "2", quote: "an estimated 2.48 million new cases of asthma were diagnosed" }] }), two, ["asthma"], ["Germany"]), "the number is not in the passage");
+  assert.equal(typeof checkFigure(raw({ value: "24.850", per: "people", year: "", refs: [{ id: "2", quote: "24.850 Frauen und 33.490 Ma\u0308nner" }] }), two, ["asthma"], ["Germany"]), "object");
+  assert.match(near("Im Jahr 2023 erkrankten 24 850 Frauen neu", "24.850"), /erkrankten 24 850 Frauen/);
+  assert.equal(near("124.850 Frauen", "24.850"), "");
 });
 
 test("rates are shown per 100,000, exactly", () => {
