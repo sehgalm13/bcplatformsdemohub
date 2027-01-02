@@ -72,7 +72,7 @@ export function DiseasePanel({ condition, countries = [], first }: { condition: 
         ) : (
           <>
             <Waiting part={a.text} what="The overview" testid="dx-text-state" />
-            {a.figures?.state === "ready" && a.figures.data.figures.length > 0 && (
+            {a.figures?.state === "ready" && (a.figures.data.figures.length > 0 || a.figures.data.none.length > 0) && (
               <dl className="dx-alone">
                 <dt>{COMMON}</dt>
                 <dd>

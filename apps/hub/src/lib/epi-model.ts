@@ -2,7 +2,7 @@ import type { EpiCondition } from "@demo-hub/content";
 import { COUNTRY_GROUPS, sameCountry } from "./site-intel-model";
 
 /**
- * Site Intelligence, disease epidemiology mode (pure, unit-tested): what open public statistics publish
+ * Site Intelligence, official statistics on how common a disease is (pure, unit-tested): what open public statistics publish
  * about how many people have a condition in the chosen countries, plus the EU and world totals where a source gives them.
  * Each source keeps its own figures, definitions and years: nothing is added up, blended or compared
  * across sources. Which statistic belongs to a condition comes from the mapping file

@@ -247,7 +247,6 @@ async function hdrExport(sp: Record<string, string[]>): Promise<Response> {
 }
 
 /** Claims and administrative databases as CSV (EMA catalogue claims-type sources and the curated list, with its quoted statements). */
-/** Disease epidemiology as CSV: every year each source gives for the chosen countries and totals, with the source lines. */
 async function claimsExport(sp: Record<string, string[]>): Promise<Response> {
   try {
     const q = parseClaimsQuery(listed(sp));

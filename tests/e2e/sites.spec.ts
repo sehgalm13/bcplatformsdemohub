@@ -1082,12 +1082,15 @@ test("how common a disease is: in its overview, each figure with its source; for
   await expect(page.getByTestId("dx-about")).toContainText("official statistics first (Orphanet, WHO, Eurostat)");
   await page.keyboard.press("Escape");
   // Official statistics stand also where no overview is written.
-  await page.goto("/sites?condition=type+2+diabetes&countries=Germany&countries=France");
+  await page.goto("/sites?condition=diabetes&countries=Germany&countries=France");
   await expect(page.getByTestId("dx-common")).toContainText("Germany 6.1% (aged 18 and over, age-standardised, 2022)");
+  // They count all types together: none of them is shown for one type.
+  await page.goto("/sites?condition=type+1+diabetes&countries=Germany&countries=France");
+  await expect(page.getByTestId("dx-common")).toContainText("No reliable figure found for Germany and France.");
   // The former pages lead to the results, or to the page still missing; their lists are gone.
-  await page.goto("/sites?mode=epi&condition=type+2+diabetes&countries=Germany&countries=France");
+  await page.goto("/sites?mode=epi&condition=diabetes&countries=Germany&countries=France");
   await expect(page).toHaveURL(/mode=rwd&cat=all/);
-  await page.goto("/sites?mode=studies&condition=type+2+diabetes&countries=Germany&countries=France");
+  await page.goto("/sites?mode=studies&condition=diabetes&countries=Germany&countries=France");
   await expect(page).toHaveURL(/mode=results/);
   expect((await page.request.get("/sites/export?mode=epi&condition=asthma&countries=Germany")).status()).toBe(410);
   // Nothing ticked is refused in words; unknown values are refused by the server.

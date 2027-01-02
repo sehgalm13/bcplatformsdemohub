@@ -38,7 +38,8 @@ test("the mapping file loads, and every condition says what its statistics count
 test("conditions are matched by name or spelling, case and accents ignored; ORPHAcodes are read", () => {
   const cs = loadSiteEpidemiology().conditions;
   assert.equal(matchCondition("NSCLC", cs), null, "no source here gives its incidence or prevalence");
-  assert.equal(matchCondition("  Type 2  Diabetes ", cs)?.id, "diabetes");
+  assert.equal(matchCondition("  Diabetes  Mellitus ", cs)?.id, "diabetes");
+  assert.equal(matchCondition("type 1 diabetes", cs), null, "no source separates the types");
   assert.equal(matchCondition("Chronic Obstructive Pulmonary Disease", cs)?.id, "copd");
   assert.equal(matchCondition("lung", cs), null);
   assert.equal(orphaCodeOf("ORPHA:586"), 586);

@@ -21,7 +21,7 @@ import {
 } from "./epi-model";
 
 /**
- * Disease epidemiology: three open public APIs asked live (no key), for prevalence and incidence only (death
+ * Official statistics on how common a disease is, for its overview: three open public APIs asked live (no key), for prevalence and incidence only (death
  * figures and OECD were removed in December 2026: they do not help size a study population).
  *  - Eurostat (ec.europa.eu, dissemination API, JSON-stat): self-reported chronic conditions from the European
  *    Health Interview Survey.

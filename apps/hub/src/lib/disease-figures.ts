@@ -19,15 +19,15 @@ import type { Asker } from "./treatments";
  * what the passage means. In the background, once per disease and country. Only the disease's names, the countries and public texts
  * are sent.
  */
-const PAPER_SEARCHES = 8;
-const FOUND = 15;
+const PAPER_SEARCHES = 6;
+const FOUND = 12;
 const ARTICLES = 4;
-const WEB_SEARCHES = 6;
-const PAGES = 7;
+const WEB_SEARCHES = 5;
+const PAGES = 5;
 const PAGE_TOKENS = 7_000;
 const TURNS = 14;
 /** Of an abstract, and of an article's results. */
-const LENGTH = 2200;
+const LENGTH = 1800;
 const RESULTS = 9000;
 
 const Report = z.object({

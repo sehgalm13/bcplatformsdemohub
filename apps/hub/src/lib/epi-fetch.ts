@@ -8,7 +8,7 @@ import { ncbiRequest } from "./pubmed-model";
 import { shared } from "./shared";
 
 /**
- * Asking the public sources of the disease epidemiology and published studies modes: answers kept in memory for
+ * Asking the public sources of statistics and papers: answers kept in memory for
  * a day per address, a failed source left alone for a while, and the offline test data (CTGOV_FIXTURE's `epi` part).
  */
 
@@ -31,7 +31,7 @@ export const withAllNames = <T extends { condition: string; names?: string[] }>(
 const cache = shared("epi-fetch.cache", () => new Map<string, { at: number; data: unknown }>());
 /** Europe PMC answers its long questions slowly (up to 36 s for a hundred records, December 2026). */
 const TIMEOUT_EPMC_MS = 70_000;
-/** PubMed and PubMed Central (the published studies mode) share the cache and the failure rules; each fails apart, so the abstracts stay when the full articles cannot be read. */
+/** PubMed and PubMed Central share the cache and the failure rules; each fails apart, so the abstracts stay when the full articles cannot be read. */
 export type Asked = EpiSource | "pubmed" | "pmc" | "epmc" | "fda" | "ctgov";
 const failed = shared("epi-fetch.failed", () => new Map<Asked, { at: number; message: string; wait: number }>());
 /** After a server error a source is asked again sooner than after a timeout (which would slow every page). */

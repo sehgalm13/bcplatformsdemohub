@@ -5,14 +5,15 @@
 #   orpha          Orphanet ORPHAcodes (rare diseases; any other condition is looked up by its exact Orphanet name)
 # Death figures and OECD Health Statistics were removed in December 2026: they do not help size a study population.
 # A condition none of these gives prevalence or incidence for (e.g. the common cancers) has no entry.
-# title_names (at the end) serves the Published studies mode: PubMed is searched for any condition, by its name in titles.
+# title_names (at the end): the team's own names of a disease, which go with every search; Claude gathers further ones.
 # `covers` says what the statistics count: often broader than the condition.
 # To add a condition: find each source's code on its own site, copy it exactly, and say what it covers.
 conditions:
   - id: diabetes
-    name: Type 2 diabetes
-    spellings: [diabetes, diabetes mellitus, t2d, t2dm, type 2 diabetes mellitus, type 1 diabetes]
-    covers: "Diabetes of all types: self-reported diabetes (EHIS) and WHO's diabetes prevalence. No source separates type 1 and type 2."
+    # Not for type 1 or type 2: no source separates them, so these have no official figure here.
+    name: Diabetes
+    spellings: [diabetes mellitus]
+    covers: "Diabetes of all types: self-reported diabetes (EHIS) and WHO's diabetes prevalence."
     eurostat: { ehis: DIAB }
     who:
       - { code: NCD_DIABETES_PREVALENCE_AGESTD, name: "Prevalence of diabetes, age-standardized" }
