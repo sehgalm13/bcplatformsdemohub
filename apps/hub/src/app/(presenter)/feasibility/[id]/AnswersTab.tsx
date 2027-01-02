@@ -65,7 +65,9 @@ export function AnswersTab({ v, counts, of: given, readonly }: { v: HospitalsVie
           <table className="si-table fc-table hq-table" data-few={cols.length ? undefined : ""}>
             <thead>
               <tr>
-                <th aria-label="Open" />
+                <th scope="col">
+                    <span className="sr-only">Open</span>
+                  </th>
                 <th scope="col">Hospital</th>
                 <th scope="col">
                   Rank <InfoTip title="Rank" text="Its place in the ranking when it was asked: how close its registered studies are to the protocol." />

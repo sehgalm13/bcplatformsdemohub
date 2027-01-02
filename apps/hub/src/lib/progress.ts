@@ -22,6 +22,8 @@ const RUNS_MAX = 60;
 const AFTER_MS = 60_000;
 
 export const nf = (n: number) => n.toLocaleString("en-GB");
+/** "1 study", "4 studies". */
+export const some = (n: number, one: string, many: string) => `${nf(n)} ${n === 1 ? one : many}`;
 const isTrack = (x: Stage | Track): x is Track => "items" in x;
 const flat = (t: Track): Stage[] => t.items.flatMap((x) => (isTrack(x) ? flat(x) : [x]));
 

@@ -120,7 +120,7 @@ export function kindOf(p: Params): string {
   if (mode === "epi" || mode === "studies") return mode;
   if (mode !== "rwd") return "sites";
   const cat = p.cat?.[0] ?? "ema";
-  return cat === "ema" || !(cat in SOURCE_NAMES) ? (p.view?.[0] === "studies" ? "emaStudies" : "ema") : cat;
+  return cat === "ema" || !(Object.hasOwn(SOURCE_NAMES, cat)) ? (p.view?.[0] === "studies" ? "emaStudies" : "ema") : cat;
 }
 export const whereOf = (kind: string) => (kind === "sites" ? "Studies and sites" : kind === "epi" ? "Disease epidemiology" : kind === "studies" ? "Published studies" : SOURCE_NAMES[kind]);
 /** These have no condition: they are lists of places. */

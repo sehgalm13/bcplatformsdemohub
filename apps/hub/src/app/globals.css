@@ -20,7 +20,15 @@ h3 { font-size: var(--bc-type-h3); font-weight: 650; }
 
 a { color: var(--bc-color-accent); text-underline-offset: 2px; text-decoration-thickness: 1px; }
 a:hover { color: var(--bc-color-brand-700); }
-:focus-visible { outline: none; box-shadow: var(--bc-shadow-focus); border-radius: var(--bc-radius-sm); }
+:focus-visible { border-radius: var(--bc-radius-sm); }
+/* One mark for whatever the keyboard is on. An outline and not a shadow: many controls have a shadow of their own, which took its place, and high contrast modes draw none. */
+:is(a, button, input, select, textarea, summary, [tabindex], [role="button"]):focus-visible { outline: 2px solid var(--bc-color-brand) !important; outline-offset: 2px !important; }
+:is(header.top, .dx-head, .sv-hero, .band, .auth-scene) :is(a, button, input, select, summary, [tabindex]):focus-visible { outline-color: var(--bc-color-brand-highlight) !important; }
+main:focus-visible, dialog:focus-visible { outline: none !important; }
+.skip-link { position: absolute; z-index: 100; left: 12px; top: -60px; padding: 10px 16px; border-radius: var(--bc-radius-md); background: var(--bc-color-paper); color: var(--bc-color-brand); font-weight: 600; }
+.skip-link:focus { top: 12px; }
+.page-error { max-width: 720px; margin: 40px auto; }
+.page-error-ways { display: flex; align-items: center; gap: 20px; }
 ::selection { background: var(--bc-color-highlight-100); }
 
 header.top {
@@ -80,6 +88,14 @@ header.top nav a[aria-current="page"] {
   header.top nav { gap: 4px var(--bc-space-1); }
   header.top nav a { font-size: 0.82em; padding: 5px 4px; }
   header.top .nav-group + .nav-group { padding-left: var(--bc-space-1); }
+}
+/* Narrow windows and 400% zoom: the menu on lines of its own. */
+@media (max-width: 900px) {
+  header.top { flex-wrap: wrap; row-gap: 6px; }
+  header.top .brand { margin-right: auto; }
+  header.top nav { order: 3; flex: 1 1 100%; }
+  header.top .nav-group { flex-wrap: wrap; }
+  header.top .nav-group + .nav-group { padding-left: 0; border-left: 0; }
 }
 header.top .who { display: inline-flex; align-items: center; gap: var(--bc-space-2); color: var(--bc-color-brand-ink); opacity: 0.9; font-size: 0.88em; text-decoration: none; white-space: nowrap; }
 header.top .who:hover { opacity: 1; text-decoration: underline; }
@@ -412,7 +428,7 @@ a.btn.secondary:hover { background: var(--bc-color-brand-50); border-color: var(
 .status-declined { border-color: var(--bc-color-danger); color: var(--bc-color-danger); }
 
 /* Synthetic data catalog */
-.table-scroll { overflow-x: auto; }
+.table-scroll { overflow-x: auto; position: relative; }
 .catalog-matrix { border-collapse: collapse; width: 100%; font-size: 0.85em; font-variant-numeric: tabular-nums; }
 .catalog-matrix th, .catalog-matrix td { padding: 6px 4px; border-bottom: 1px solid var(--bc-chart-grid); text-align: right; white-space: nowrap; }
 .catalog-matrix th[scope="row"], .catalog-matrix thead th:first-child { text-align: left; white-space: normal; font-weight: 400; padding-right: 8px; }
@@ -2054,6 +2070,11 @@ details.card.si-fold { padding-top: var(--bc-space-3); padding-bottom: var(--bc-
 .si-i:hover, .si-i:focus-visible, .si-atlas button.si-i:hover { background: var(--bc-color-brand); color: var(--bc-color-paper); }
 /* Easier to hit than it looks. */
 .si-i::before { content: ""; position: absolute; inset: -6px; }
+/* A hint beside a line that folds, at its end. */
+.si-tipped { position: relative; }
+.si-tipped > details > summary { padding-right: 32px; }
+.si-tipped > .si-i { position: absolute; right: 0; top: 0; }
+.card.si-tipped > .si-i { right: 24px; top: 24px; }
 .si-dialog { width: min(720px, calc(100vw - 32px)); max-width: none; max-height: min(82vh, 860px); margin: auto; padding: 0; border: 0; border-radius: 16px; background: var(--bc-color-paper); color: var(--bc-color-ink); box-shadow: 0 24px 70px color-mix(in srgb, var(--bc-color-brand-900) 40%, transparent); font-size: 0.95rem; font-weight: 400; line-height: 1.55; letter-spacing: 0; text-align: left; text-transform: none; white-space: normal; cursor: auto; }
 .si-dialog::backdrop { background: color-mix(in srgb, var(--bc-color-brand-900) 45%, transparent); }
 .si-dialog[open] { animation: si-dialog-in 160ms ease-out; }
@@ -2124,7 +2145,7 @@ button.si-dialog-close:hover, .si-atlas button.si-dialog-close:hover { backgroun
 .si-views.si-wrap { flex-wrap: wrap; row-gap: var(--bc-space-2); }
 .si-folded-rows .si-extra { display: none; }
 .si-trialsite { display: inline-block; padding: 1px 10px; border-radius: var(--bc-radius-pill); background: var(--bc-color-brand); color: var(--bc-color-brand-ink); font-size: 0.82em; font-weight: 600; white-space: nowrap; }
-.si-place.si-flush { margin-left: 0; }
+.si-place.si-flush { margin-left: 0; margin-top: 6px; }
 .si-folded-rows + .si-fold, .si-fold + .si-fold { margin-top: var(--bc-space-3); }
 .si-trialno { display: block; white-space: nowrap; }
 .si-change { text-decoration: underline; margin-left: 6px; }
@@ -4850,3 +4871,32 @@ i.us-w { width: 14px; height: 12px; padding: 0; }
 .sp-last time { text-align: right; white-space: nowrap; }
 @media (max-width: 700px) { .sp-last li { grid-template-columns: minmax(0, 1fr) auto; } }
 @media print { .sp-bar, .sp-end, .sp-change { display: none; } }
+
+/* ---------- Everything that can be pressed is at least 24 px (WCAG 2.2, 2.5.8), however small it is drawn ---------- */
+.si-atlas .si-i, .si-atlas button.si-i { width: 24px; height: 24px; margin: -3.5px -3.5px -3.5px 2.5px; border: 0; background: none; }
+.si-atlas .si-i svg { box-sizing: content-box; padding: 3.5px; border: 1px solid color-mix(in srgb, var(--bc-color-brand) 42%, var(--bc-color-paper)); border-radius: 50%; background: var(--bc-color-paper); }
+.si-atlas .si-i:is(:hover, :focus-visible) { background: none; color: var(--bc-color-paper); }
+.si-atlas .si-i:is(:hover, :focus-visible) svg { background: var(--bc-color-brand); border-color: var(--bc-color-brand); }
+.si-atlas .si-i::before { content: none; }
+.si-atlas .dx-head .si-i svg { border-color: color-mix(in srgb, var(--bc-color-brand-ink) 55%, transparent); background: none; }
+.si-atlas .fz-countbtn { display: inline-flex; box-sizing: border-box; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; margin-block: -3px; }
+.sx-tools > a, .sx-link { display: inline-flex; align-items: center; min-height: 24px; }
+.si-searchline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.rw > .si-searchline { order: 0; grid-column: 1; }
+.si-atlas .si-searchline > .si-searchbox[data-shut] { position: static; margin: 0; }
+.rw > .si-searchline > .si-searchbox[data-shut][open] > form { top: 44px; width: min(860px, 100%); }
+.si-atlas :is(td, th, li) > a:is(.strong, .muted), .si-atlas a[title="Open it in PubMed Central"], .si-atlas .db-sort { display: inline-block; padding-block: 4px; margin-block: -4px; }
+.si-atlas .sx-details dd .fz-countbtn { justify-content: flex-end; padding-inline: 4px 0; }
+.si-atlas .kt-work .fz-countbtn { justify-content: flex-start; min-width: 0; padding-inline: 4px; }
+.si-atlas .kt-work > span { display: inline-flex; align-items: center; min-height: 24px; }
+/* Narrow windows, and wide ones enlarged to 400%: nothing wider than the window, and counts that wrap keep their room. */
+.si-atlas .sp-change { display: inline-block; padding-block: 4px; margin-block: -4px; }
+@media (max-width: 720px) {
+  .sp-bar > :not(.sp-steps) { margin-left: var(--hub-gutter); }
+  .sx-modes > .si-i { margin-block: 10px; }
+  .sx-modes a::after { pointer-events: none; }
+  .si-atlas :is(nav[data-testid="pub-types"], .rw-chips) { flex-wrap: wrap; }
+  .bt-sort { margin-left: 0; min-width: 0; max-width: 100%; }
+  .bt-sort select { min-width: 0; flex: 1 1 auto; }
+  .si-atlas .fz-countbtn { margin-block: 0; }
+}

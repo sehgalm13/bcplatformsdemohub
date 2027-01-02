@@ -1,4 +1,5 @@
 import "server-only";
+import { keepAnswers, knownAnswers } from "./search-store";
 import { readFile } from "node:fs/promises";
 import { nf, say } from "./progress";
 import { hospitalList } from "./hospital-index";
@@ -112,6 +113,7 @@ async function byId(id: string): Promise<RorMatch | null> {
   if (!res.ok) throw new Error(`ROR answered ${res.status}`);
   const match = rorOrganisation((await res.json()) as RorCandidate["organization"]);
   idCache.set(id, { at: Date.now(), match });
+  void keepAnswers("ror-id", [[id, match]]);
   return match;
 }
 const idCache = shared("ror.idCache", () => new Map<string, { at: number; match: RorMatch }>());
@@ -177,6 +179,7 @@ export async function withRor(r: SiteResult, recentFrom: number): Promise<{ resu
       if (o) matches.set(s.key, rorOrganisation(o));
     }
   } else {
+    for (const [id, x] of await knownAnswers<RorMatch>("ror-id", listed.map((s) => s.alias!.ror!).filter((id) => Date.now() - (idCache.get(id)?.at ?? 0) >= TTL_MS), TTL_MS)) if (x.v) idCache.set(id, { at: x.at, match: x.v });
     await Promise.all(
       listed.map(async (s) => {
         try {
@@ -188,13 +191,17 @@ export async function withRor(r: SiteResult, recentFrom: number): Promise<{ resu
         }
       }),
     );
+    const keyOf = (s: Site) => `${normaliseName(s.name)}|${normaliseName(s.city)}|${s.country}`;
+    const kind = `ror.${ROR_RULES}`;
+    for (const [k, x] of await knownAnswers<RorMatch>(kind, top.map(keyOf).filter((k) => Date.now() - (cache.get(k)?.at ?? 0) >= TTL_MS), TTL_MS)) cache.set(k, { at: x.at, match: x.v });
+    const fresh = new Map<string, RorMatch | null>();
     let i = 0;
     await Promise.all(
       Array.from({ length: CONCURRENCY }, async () => {
         while (i < top.length) {
           const s = top[i++];
           say("ror", `asking ROR about the others: ${nf(i)} of ${nf(top.length)}`, top.length + i, top.length * 2);
-          const key = `${normaliseName(s.name)}|${normaliseName(s.city)}|${s.country}`;
+          const key = keyOf(s);
           const hit = cache.get(key);
           if (hit && Date.now() - hit.at < TTL_MS) {
             if (hit.match) matches.set(s.key, hit.match);
@@ -207,6 +214,7 @@ export async function withRor(r: SiteResult, recentFrom: number): Promise<{ resu
           try {
             const m = accepted(s, await lookup(`${s.name}, ${s.city}, ${s.country}`));
             cache.set(key, { at: Date.now(), match: m });
+            fresh.set(key, m);
             if (m) matches.set(s.key, m);
           } catch {
             missing++;
@@ -215,6 +223,7 @@ export async function withRor(r: SiteResult, recentFrom: number): Promise<{ resu
         }
       }),
     );
+    void keepAnswers(kind, fresh);
     if (cache.size > 20_000) for (const k of [...cache.keys()].slice(0, 5_000)) cache.delete(k);
   }
   // Rows beyond the top ones, or that ROR did not match, by the names of organisations matched above (no requests).

@@ -28,7 +28,7 @@ export function parseRecordFilter(sp: Params): RecordFilter {
     find: one(sp.find).trim().slice(0, 80),
     country: one(sp.country),
     source: one(sp.rsrc),
-    kind: kind in RECORD_KINDS ? (kind as RecordKind) : "data",
+    kind: Object.hasOwn(RECORD_KINDS, kind) ? (kind as RecordKind) : "data",
     omop: one(sp.omop) === "1",
     genomic: one(sp.genomic) === "1",
     weaker: one(sp.weaker) === "1",

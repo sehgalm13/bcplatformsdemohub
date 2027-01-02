@@ -58,14 +58,17 @@ export function SearchProgress() {
   }, []);
   // The results are there (or it was the same search again): the button and the bar at the top of the window stop waiting.
   const waited = useRef(false);
+  const [said, setSaid] = useState("");
   useEffect(() => {
+    if (pending && sent) setSaid("Searching. This can take a minute.");
     if (waited.current && !pending) {
+      setSaid(sent ? "The search is done. Its results are on the page." : "");
       window.dispatchEvent(new Event("pageshow"));
       // After the same search again nothing on the page is new: its form folds as after any other.
       for (const d of document.querySelectorAll<HTMLDetailsElement>("details.si-searchbox[data-shut]")) d.open = false;
     }
     waited.current = pending;
-  }, [pending]);
+  }, [pending, sent]);
 
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -76,6 +79,9 @@ export function SearchProgress() {
   }, []);
   return (
     <>
+      <p className="sr-only" role="status" data-testid="search-said">
+        {said}
+      </p>
       {pending && sent && (
         <div className="sx-searching" data-testid="searching">
           <section className="card" role="status" aria-live="off">

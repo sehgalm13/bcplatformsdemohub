@@ -1,4 +1,6 @@
 import "server-only";
+import { createHash } from "node:crypto";
+import { keepAnswers, knownAnswers } from "./search-store";
 import { readFile } from "node:fs/promises";
 import { openalexFilter, type SiteResult } from "./site-intel-model";
 import { shared } from "./shared";
@@ -96,6 +98,7 @@ export async function openalexGet<T>(path: string, opts: { patient?: boolean } =
 /** OpenAlex institution ids for ROR ids (null when OpenAlex has none). */
 async function institutionIds(rors: string[]): Promise<Map<string, string | null>> {
   const out = new Map<string, string | null>();
+  for (const [r, x] of await knownAnswers<string>("openalex-id", rors.filter((r) => Date.now() - (idCache.get(r)?.at ?? 0) >= TTL_MS * 14), TTL_MS * 14)) idCache.set(r, { at: x.at, id: x.v });
   const todo: string[] = [];
   for (const r of rors) {
     const hit = idCache.get(r);
@@ -111,6 +114,7 @@ async function institutionIds(rors: string[]): Promise<Map<string, string | null
       idCache.set(r, { at: Date.now(), id });
       out.set(r, id);
     }
+    void keepAnswers("openalex-id", batch.map((r) => [r, found.get(r) ?? null]));
   }
   return out;
 }
@@ -134,6 +138,13 @@ async function countByInstitution(ids: string[], condition: string[], from: numb
   const cacheKey = JSON.stringify([condition, from, to, [...ids].sort()]);
   const hit = countCache.get(cacheKey);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.counts;
+  const keptKey = createHash("sha256").update(cacheKey).digest("hex");
+  const before = (await knownAnswers<[string, number | null][]>("openalex-counts", [keptKey], TTL_MS)).get(keptKey);
+  if (before?.v) {
+    const counts = new Map(before.v);
+    countCache.set(cacheKey, { at: before.at, counts });
+    return counts;
+  }
   if ((leftToday() ?? RESERVE_USD) < RESERVE_USD) throw new OpenAlexError(`not counted for now. What is left of OpenAlex's daily allowance is kept for the hospitals behind the papers; ${returns()}.`);
   const counts = new Map<string, number | null>();
   let asked = 0;
@@ -165,6 +176,8 @@ async function countByInstitution(ids: string[], condition: string[], from: numb
   for (let i = 0; i < ids.length; i += COUNT_BATCH) batches.push(ids.slice(i, i + COUNT_BATCH));
   await Promise.all(batches.map((b) => countBatch(b, false)));
   countCache.set(cacheKey, { at: Date.now(), counts });
+  // One left out for its number of requests is asked for again next time.
+  if (![...counts.values()].includes(null)) void keepAnswers("openalex-counts", [[keptKey, [...counts]]]);
   if (countCache.size > 200) countCache.delete(countCache.keys().next().value!);
   return counts;
 }

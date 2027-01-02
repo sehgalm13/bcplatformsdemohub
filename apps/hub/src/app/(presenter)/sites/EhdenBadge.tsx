@@ -8,8 +8,8 @@ export function EhdenBadge({ names, compact }: { names?: string[]; compact?: boo
   if (compact) {
     const full = `EHDEN data partner: ${names.join("; ")} (mapping to OMOP, per EHDEN)`;
     return (
-      <span className="si-rwd-chip si-rwd-badge" data-testid="si-ehden" aria-label={full} title={full} tabIndex={0}>
-        EHDEN partner
+      <span className="si-rwd-chip si-rwd-badge" data-testid="si-ehden" title={full}>
+        EHDEN partner<span className="sr-only">: {names.join("; ")}</span>
       </span>
     );
   }

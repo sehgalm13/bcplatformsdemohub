@@ -1,4 +1,7 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { sitesTitle } from "@/lib/page-titles";
+import { shortlistsOf } from "@/lib/shortlist-marks";
 import { after } from "next/server";
 import { siteHref } from "@/lib/site-href";
 import { agoWords } from "@/lib/saved-search-model";
@@ -81,6 +84,7 @@ import { chosenNames, DATABASES, papersBySite, PUBLICATION_YEARS, withTrialSites
 import { PublicationsError, runPublications, type Publications } from "@/lib/publications";
 
 export const dynamic = "force-dynamic";
+export const generateMetadata = async ({ searchParams }: { searchParams: Promise<Params> }): Promise<Metadata> => ({ title: sitesTitle(await searchParams) });
 /** Seconds the browser keeps a view it has shown, so going back to it is immediate. A new search, "Read again now" and every saved change load afresh. */
 export const unstable_dynamicStaleTime = 300;
 
@@ -143,7 +147,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
   const named = scope && (await diseaseOfCode(scope.condition));
   if (named) redirect(`/sites?${withParams(sp, { condition: named })}`);
   const conditions = suggestions();
-  const sort: SiteSort = typeof sp.sort === "string" && sp.sort in SORTS ? (sp.sort as SiteSort) : "studies";
+  const sort: SiteSort = typeof sp.sort === "string" && Object.hasOwn(SORTS, sp.sort) ? (sp.sort as SiteSort) : "studies";
   const recentFrom = new Date().getUTCFullYear() - 4;
 
   let q: SiteQuery | null = null;
@@ -180,12 +184,7 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
     else throw e;
   }
   const shortlists = q ? await db.siteShortlist.findMany({ orderBy: { updatedAt: "desc" }, select: { id: true, name: true }, take: 50 }) : [];
-  const onShortlists = new Map<string, { id: string; name: string }[]>();
-  if (result) {
-    const keys = result.sites.map(shortlistKey);
-    const entries = await db.siteShortlistEntry.findMany({ where: { siteKey: { in: keys } }, select: { siteKey: true, shortlist: { select: { id: true, name: true } } } });
-    for (const e of entries) onShortlists.set(e.siteKey, [...(onShortlists.get(e.siteKey) ?? []), e.shortlist]);
-  }
+  const onShortlists = result ? await shortlistsOf("registry", result.sites.map(shortlistKey)) : new Map<string, { id: string; name: string }[]>();
   const chosen = new Set(q?.countries ?? (Array.isArray(sp.countries) ? sp.countries : sp.countries ? [sp.countries] : ["Germany"]));
   const types = new Set(q?.types ?? []);
   const cond = q?.condition ?? (typeof sp.condition === "string" ? sp.condition : "");
@@ -466,10 +465,10 @@ async function Results({
     ...q.countries.filter((c) => !r.byCountry.some((x) => x.country === c)).map((country) => ({ country, sites: 0, studies: 0, unnamedRecords: 0 })),
   ];
   const registryCounts = [
-    fetched.ctgov && `${nf(fetched.ctgov.studies.length)} ClinicalTrials.gov`,
-    fetched.ctis && `${nf(fetched.ctis.studies.length)} CTIS`,
-    fetched.isrctn && `${nf(fetched.isrctn.studies.length)} ISRCTN`,
-    fetched.drks && `${nf(fetched.drks.studies.length)} DRKS`,
+    fetched.ctgov && `${nf(fetched.ctgov.found)} ClinicalTrials.gov`,
+    fetched.ctis && `${nf(fetched.ctis.found)} CTIS`,
+    fetched.isrctn && `${nf(fetched.isrctn.found)} ISRCTN`,
+    fetched.drks && `${nf(fetched.drks.found)} DRKS`,
   ].filter(Boolean);
   const href = (change: Params) => siteHref(`/sites?${withParams(sp, { page: undefined, ...change })}`);
   const where = placesOf(r, q);
@@ -698,7 +697,7 @@ async function Results({
           the countries of a study, not of each institute.
         </p>
       )}
-      {fetched.drks && fetched.drks.studies.some((s) => s.titleHidden) && (
+      {fetched.drks && fetched.drks.hiddenTitles && (
         <p className="small" data-testid="si-drks-titles">
           DRKS titles: entries registered or last updated before 2025 may be subject to copyright (BfArM&apos;s terms), so their titles are not shown; they count
           like any other study and open in DRKS from their number.
@@ -731,7 +730,7 @@ async function Results({
         <p className="small" data-testid="si-papers-note">
           <strong>Real-world papers</strong> ({papers.from}–{papers.to}): papers in OpenAlex with &quot;{q.condition}&quot; and one of {RWE_TERMS.join(", ")} in the
           title or abstract, with an author at the institution (OpenAlex links authors to ROR organisations, sub-units included). Counted for{" "}
-          {nf(papers.counted)} rows matched to ROR (the {PAPERS_TOP} with the most studies are asked about); &quot;–&quot; means not counted, not zero. Each count opens its papers. Publication experience, not patient numbers.
+          {nf(papers.counted)} {papers.counted === 1 ? "row" : "rows"} matched to ROR (the {PAPERS_TOP} with the most studies are asked about); &quot;–&quot; means not counted, not zero. Each count opens its papers. Publication experience, not patient numbers.
         </p>
       )}
       {partnerIdx && (
@@ -793,16 +792,12 @@ async function Results({
   const below = (
     <>
       {r.unnamed.length > 0 && (
-        <section className="card" aria-labelledby="si-unnamed-h">
+        <section className="card si-tipped" aria-labelledby="si-unnamed-h">
           <details data-testid="si-unnamed">
             <summary>
               <h2 id="si-unnamed-h" className="si-inline-h">
                 Sites without an institution name ({nf(r.unnamedRecords)} {r.unnamedRecords === 1 ? "record" : "records"})
               </h2>
-              <InfoTip
-                title="Sites without an institution name"
-                text='Some sponsors register sites as "Research Site", "Investigative Site" or a site number, or leave the name empty. They are grouped here by country, city and lead sponsor; the study pages or the sponsor may say which institution it is.'
-              />
             </summary>
             {r.unnamed.length > SHOWN && (
               <p className="small muted">
@@ -854,6 +849,10 @@ async function Results({
               </table>
             </div>
           </details>
+          <InfoTip
+            title="Sites without an institution name"
+            text='Some sponsors register sites as "Research Site", "Investigative Site" or a site number, or leave the name empty. They are grouped here by country, city and lead sponsor; the study pages or the sponsor may say which institution it is.'
+          />
         </section>
       )}
     </>

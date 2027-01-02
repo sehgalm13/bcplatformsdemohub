@@ -11,12 +11,17 @@ import { db } from "@/lib/db";
 import { longDate } from "@/lib/leave-behind-email";
 import { agoWords, changesBetween, daysSince, OLD_DAYS, versionStatus, type SearchSnapshot } from "@/lib/saved-search-model";
 import { addMember, backgroundDue, diseaseOf, familyOf, searchFor, versionContent } from "@/lib/saved-search";
-import { requirePresenter, requireSignedIn } from "@/lib/session";
+import { presenterOrNull, requirePresenter, requireSignedIn } from "@/lib/session";
 import { plannedFrom } from "@/lib/study-search-model";
 import { addComment, deleteSearch, renameCustomer, switchOffLink, tryAgain } from "../actions";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Saved search · BC Platforms Demo Hub" };
+/** The disease and the customer, for those who may open it. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const me = await presenterOrNull();
+  const s = me ? await searchFor(me, (await params).id) : null;
+  return { title: `${s ? `${s.title}, ${s.customer} · ` : ""}Saved search · BC Platforms Demo Hub` };
+}
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 

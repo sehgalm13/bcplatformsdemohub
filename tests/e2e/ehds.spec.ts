@@ -42,7 +42,9 @@ test("a BC expert runs a readiness engagement: create, track weeks, score a doma
   await expect(gaps).toContainText("Make sure an executive owner");
   await expect(gaps.locator("tbody tr")).toHaveCount(1);
   await gaps.getByLabel("Horizon").selectOption("later");
+  const set = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/ehds/engagements/"));
   await gaps.getByRole("button", { name: "Set" }).click();
+  await set;
   await page.goto(`${url}?tab=results`);
   await expect(page.getByTestId("gap-register").getByLabel("Horizon")).toHaveValue("later");
 });

@@ -152,7 +152,7 @@ export async function ClaimsMode({ sp }: { sp: Params }) {
       </section>
 
       <section className="card" aria-labelledby="claims-tab-h">
-        <h2 id="claims-tab-h" className="sr-only">Databases</h2>
+        <h2 id="claims-tab-h" className="sr-only">List of the databases</h2>
         {f.rows.length > SHOWN && <p className="small muted">First {SHOWN} of {nf(f.rows.length)} shown; the CSV has all.</p>}
         {f.rows.length ? (
           <div className="table-scroll">

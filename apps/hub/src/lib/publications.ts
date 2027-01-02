@@ -1,4 +1,5 @@
 import "server-only";
+import { keepAnswers, keepSearch, keptSearch, knownAnswers } from "./search-store";
 import { readFile } from "node:fs/promises";
 import { getJson } from "./epi-fetch";
 import { nameGroups, resolved } from "./learned-names";
@@ -9,7 +10,7 @@ import { openalexGet } from "./openalex";
 import { addressNames, addressParts, countryName, databaseOf, inCityOf, INDEXED_READ, isUnitOnly, kindOf, meshFor, namesakeElsewhere, nameOptions, orgRows, PAPERS_READ, parsePapers, publicationsTerm, townsOf, type Database, type MeshRecord, type NameOption, type Org, type OrgRow, type Paper, type PaperOrgs } from "./publications-model";
 import { pubmedSearchUrl, titleNames } from "./pubmed-model";
 import { countryCode, type SiteQuery } from "./site-intel-model";
-import { nf, over, plan, say, sharedWork, step, testPause, type Track } from "./progress";
+import { nf, over, plan, say, sharedWork, step, testPause, type Planned, type Track } from "./progress";
 import { shared, releaseCopies, roomForPapers, trimByPapers } from "./shared";
 import { pause } from "./snapshot-io";
 
@@ -288,7 +289,9 @@ export function namesOrg(known: Map<string, Org>): (address: string, org: Org) =
 export async function orgsByNumber(ids: Iterable<string>, fx: Fixture | null): Promise<Map<string, Org>> {
   const known = new Map<string, Org>();
   const ask: string[] = [];
-  for (const id of ids) {
+  const wanted = [...new Set(ids)];
+  if (!fx) for (const [id, x] of await knownAnswers<Org>("openalex-org", wanted.filter((id) => Date.now() - (orgCache.get(id)?.at ?? 0) >= 14 * KEEP_MS), 14 * KEEP_MS)) if (x.v) orgCache.set(id, { at: x.at, org: x.v });
+  for (const id of wanted) {
     const hit = orgCache.get(id);
     if (hit && Date.now() - hit.at < 14 * KEEP_MS) known.set(id, hit.org);
     else ask.push(id);
@@ -307,6 +310,7 @@ export async function orgsByNumber(ids: Iterable<string>, fx: Fixture | null): P
     known.set(org.id, org);
     if (!fx) orgCache.set(org.id, { at: Date.now(), org });
   }
+  if (!fx) void keepAnswers("openalex-org", got.map((o) => [short(o.id), known.get(short(o.id))]));
   if (orgCache.size > 4000) for (const k of [...orgCache.keys()].slice(0, 1000)) orgCache.delete(k);
   return known;
 }
@@ -369,7 +373,16 @@ export function runPublications(q: SiteQuery, ticked: string[] | null): Promise<
     return hit.value.catch((e: unknown) => {
       throw e instanceof PublicationsError ? e : new PublicationsError(e instanceof Error ? e.message : String(e));
     });
-  const { value, track } = sharedWork(() => read(q, ticked));
+  let before: number | null = null;
+  const { value, track } = sharedWork(async () => {
+    const was = await keptSearch("papers", key);
+    const p = was && unpackPapers(was.items);
+    if (!p) return read(q, ticked);
+    before = was.at;
+    plan(STEPS);
+    for (const s of STEPS) over(s.id, `read at ${p.readAt.slice(11, 16)} UTC, still current`);
+    return p;
+  });
   tracks.delete(key);
   tracks.set(key, track);
   while (tracks.size > KEEP_MAX) tracks.delete(tracks.keys().next().value!);
@@ -380,6 +393,8 @@ export function runPublications(q: SiteQuery, ticked: string[] | null): Promise<
     value.then(
       (v) => {
         weigh(value, v.papers.length);
+        if (before) kept.set(key, { at: before, value });
+        else if (!v.orgsFailed && !v.databases.some((d) => d.failed)) void keepSearch("papers", key, Date.now(), () => packPapers(v));
         if (v.orgsFailed) failed();
         else if (v.databases.some((d) => d.failed)) kept.set(key, { at: Date.now() - KEEP_MS + KEEP_PART_MS, value });
       },
@@ -390,17 +405,33 @@ export function runPublications(q: SiteQuery, ticked: string[] | null): Promise<
   return value;
 }
 
+const STEPS: Planned[] = [
+  { id: "mesh", label: "Finding the disease's names in PubMed's dictionary" },
+  { id: "pubmed", label: "PubMed", weight: 4 },
+  { id: "pmc", label: "PubMed Central" },
+  { id: "epmc", label: "Europe PMC" },
+  { id: "orgs", label: "Finding the authors' hospitals (OpenAlex)", weight: 4 },
+];
+/** The papers and their organisations in small parts, to be kept: never an author's name or address (they are not part of them). */
+function* packPapers({ papers, rows, ...head }: Publications): Generator<object> {
+  yield { head };
+  for (const paper of papers) yield { paper };
+  for (const row of rows) yield { row };
+}
+function unpackPapers(items: unknown[]): Publications | null {
+  const head = (items[0] as { head?: Omit<Publications, "papers" | "rows"> } | undefined)?.head;
+  if (!head) return null;
+  const papers: Paper[] = [];
+  const rows: OrgRow[] = [];
+  for (const x of items.slice(1) as ({ paper: Paper } | { row: OrgRow })[]) "paper" in x ? papers.push(x.paper) : rows.push(x.row);
+  return { ...head, papers, rows };
+}
+
 async function read(q: SiteQuery, ticked: string[] | null): Promise<Publications> {
   releaseCopies();
   const fx = await fixture();
   const group = titleNames(resolved(q.condition), nameGroups());
-  plan([
-    { id: "mesh", label: "Finding the disease's names in PubMed's dictionary" },
-    { id: "pubmed", label: "PubMed", weight: 4 },
-    { id: "pmc", label: "PubMed Central" },
-    { id: "epmc", label: "Europe PMC" },
-    { id: "orgs", label: "Finding the authors' hospitals (OpenAlex)", weight: 4 },
-  ]);
+  plan(STEPS);
   const mesh = await step("mesh", "asking the dictionary", () => dictionary([...new Set([q.condition, ...group])], fx), (m) => (m ? `filed under "${m.terms[0]}"` : "no entry of its own"));
   const options = nameOptions(q.condition, group, mesh);
   const names = ticked ?? options.filter((o) => o.byDefault).map((o) => o.name);

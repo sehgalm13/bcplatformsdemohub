@@ -16,7 +16,7 @@ import { loadPartnerIndex, membersMeta, networkMeta } from "@/lib/partner-networ
 import { aiConfigured } from "@/lib/protocol-ai";
 import { extractConfigured, warmExtractor } from "@/lib/protocol-extract";
 import { searchesOf } from "@/lib/saved-search";
-import { requirePresenter } from "@/lib/session";
+import { presenterOrNull, requirePresenter } from "@/lib/session";
 import { runSiteSearch } from "@/lib/site-intel";
 import { differsFromProtocol, studyBasis } from "@/lib/study-basis";
 import { loadCounts } from "@/lib/study-counts";
@@ -40,6 +40,13 @@ import { GlanceLine, StudyGlance } from "./StudyGlance";
 import { TermsTab } from "./TermsTab";
 
 export const dynamic = "force-dynamic";
+/** The study and the step open: for the tab, the history and screen readers. Nothing of it without signing in. */
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Query> }) {
+  const study = (await presenterOrNull()) ? await db.feasibilityStudy.findUnique({ where: { id: (await params).id }, select: { title: true } }) : null;
+  const asked = one((await searchParams).tab) ?? "";
+  const tab = OLD_TABS[asked]?.tab ?? TABS.find((t) => t === asked) ?? "overview";
+  return { title: [study?.title, tab.charAt(0).toUpperCase() + tab.slice(1), "Feasibility study", "BC Platforms Demo Hub"].filter(Boolean).join(" · ") };
+}
 
 /** The Report step: what blocks issuing, the issued versions, and whether the draft says anything new. */
 async function reportState(id: string) {

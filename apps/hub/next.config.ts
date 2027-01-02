@@ -18,12 +18,18 @@ const config: NextConfig = {
           // Nothing to other sites. Not "no-referrer": a form sent before the page's scripts are ready then says no origin, and Next refuses it.
           { key: "Referrer-Policy", value: "same-origin" },
           { key: "X-Content-Type-Options", value: "nosniff" },
+          // Only over https from the first visit on, and no camera, microphone or place for any page.
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
       {
         // Nothing may be framed, except live charts...
         source: "/((?!embed/).*)",
-        headers: [{ key: "X-Frame-Options", value: "DENY" }],
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" },
+        ],
       },
       {
         // ...which only the hub's own slide decks (same origin) may frame.

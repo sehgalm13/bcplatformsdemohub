@@ -449,7 +449,9 @@ test("sitesSearchHref keeps only countries Site Intelligence knows", () => {
 });
 
 // ---------- shortlists ----------
-import { findSite, shortlistChanges, shortlistCsv, shortlistKey, siteSnapshot } from "../src/lib/site-intel-model";
+import { findSite, shortlistChanges,
+  registryOfKey,
+  withoutContacts, shortlistCsv, shortlistKey, siteSnapshot } from "../src/lib/site-intel-model";
 
 test("a shortlist snapshot finds its institution again and reports what changed", () => {
   const before = aggregateSites(studies, ["Germany"], 2021);
@@ -483,8 +485,11 @@ test("a shortlist snapshot finds its institution again and reports what changed"
   assert.equal(gone.found, false);
 
   // A registry was not fully read: only what is new counts, nothing is reported as gone or lower.
-  assert.deepEqual(shortlistChanges([snap], [], false), []);
-  const [part] = shortlistChanges([{ ...snap, recruiting: 9 }], now, false);
+  assert.deepEqual(shortlistChanges([snap], [], ["ctgov"]), []);
+  // A registry none of its studies is known from alone says nothing about it: gone is gone.
+  assert.equal(shortlistChanges([snap], [], ["isrctn"])[0].found, false);
+  assert.deepEqual(["NCT01234567", "ISRCTN12345678", "DRKS00012345", "2023-509434-19-00"].map(registryOfKey), ["ctgov", "isrctn", "drks", "ctis"]);
+  const [part] = shortlistChanges([{ ...snap, recruiting: 9 }], now, ["ctgov"]);
   assert.deepEqual([part.added.map((x) => x.key), part.removed, part.recruiting], [["NCT00000004"], [], [9, 9]]);
 });
 
@@ -1022,4 +1027,22 @@ test("participants per study: ClinicalTrials.gov's number first, a part of the s
   assert.equal(merged.length, 1);
   assert.deepEqual(merged[0].participants!.map((p) => p.n), [312, 60]);
   assert.equal(studyPeople(merged[0])!.n, 312);
+});
+
+test("contact details in a registry's name field are cut off; a person or a pointer is no name (all fictional)", () => {
+  for (const [raw, clean] of [
+    ["Klinik Musterburg, Musterweg 2, 12345 Musterburg, Tel.: 0999/123 45 67, E-Mail: studie@example.org", "Klinik Musterburg, Musterweg 2, 12345 Musterburg"],
+    ['Residenz "Am Park" Parkweg 1 Tel: +49 99 999 999-0 Fax:+49 99 999 999-1', 'Residenz "Am Park" Parkweg 1'],
+    ["Example CRO GmbH; www.example.org", "Example CRO GmbH"],
+    ["Ana MUSTER , Professor 09 99 99 99 99 Ext. +33 ana.muster@example.org", ""],
+    ["Amuster@Example.Com", ""],
+    ["please see https://example.org/sites/", ""],
+    // Not contact details
+    ["Tel Aviv Sourasky Medical Center", "Tel Aviv Sourasky Medical Center"],
+    ["Example Cancer Center - 3 Mobile Circle", "Example Cancer Center - 3 Mobile Circle"],
+    ["Example Cancer Center @ Example Medical Center", "Example Cancer Center @ Example Medical Center"],
+    ["Rehaklinik Musterburg (seit 01.01.2019)", "Rehaklinik Musterburg (seit 01.01.2019)"],
+  ]) assert.equal(withoutContacts(raw), clean);
+  for (const code of ["Ps0009 205", "N01266 209", "USA04-0", "DE-05"]) assert.equal(isPlaceholder(code), true, code);
+  for (const name of ["M2M Med. Sp. z o.o.", "CHU-Nord", "GP 24 Clinic"]) assert.equal(isPlaceholder(name), false, name);
 });

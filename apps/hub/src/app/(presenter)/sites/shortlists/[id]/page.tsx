@@ -4,7 +4,7 @@ import { RowInfo } from "@/components/sites/SourceNote";
 import { notFound } from "next/navigation";
 import { SiShell } from "../../SiShell";
 import { db } from "@/lib/db";
-import { requirePresenter, requireSignedIn } from "@/lib/session";
+import { presenterOrNull, requirePresenter, requireSignedIn } from "@/lib/session";
 import { entriesBySearch, SHORTLIST_STATUS, studyRefLinks, SiteQueryError, type EntryChange, type ShortlistStatus } from "@/lib/site-intel-model";
 import { registryChangesFor } from "@/lib/shortlist-check";
 import { acceptChanges, deleteShortlist, removeEntry, updateEntry, updateShortlist } from "../actions";
@@ -20,6 +20,10 @@ import { ConfirmButton } from "@/components/feasibility/ConfirmButton";
 import { StudyLinks } from "@/components/sites/StudyLinks";
 
 export const dynamic = "force-dynamic";
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const list = (await presenterOrNull()) ? await db.siteShortlist.findUnique({ where: { id: (await params).id }, select: { name: true } }) : null;
+  return { title: `${list ? `${list.name} · ` : ""}Shortlist · BC Platforms Demo Hub` };
+}
 
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
 

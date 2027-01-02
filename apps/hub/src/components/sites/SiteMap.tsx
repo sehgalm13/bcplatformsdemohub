@@ -382,7 +382,7 @@ export function SiteMap<P extends MapDot>({
           viewBox={`0 0 ${W} ${H}`}
           className="pm-svg"
           role="img"
-          aria-label={look.aria}
+          aria-label={`${look.aria}. The table of the page lists the same.`}
           onPointerDown={onPointerDown}
           onDoubleClick={(e) => {
             const r = svgRef.current!.getBoundingClientRect();
@@ -432,7 +432,6 @@ export function SiteMap<P extends MapDot>({
                   tip.hide();
                   onSelect(p.key);
                 }}
-                onKeyDown={(e) => e.key === "Enter" && onSelect(p.key)}
                 {...tip.handlers(
                   <>
                     <div className="pm-tip-title">{p.name}</div>
@@ -445,6 +444,8 @@ export function SiteMap<P extends MapDot>({
                     <div className="pm-tip-hint">Click for details</div>
                   </>,
                 )}
+                // No stop for the keyboard: a thousand of them stood before the table, which has every institution and "Show on the map".
+                tabIndex={-1}
               >
                 <circle cx={cx} cy={cy} r={r} className={onOurLists(p) ? "sx-dot-on sx-dot-partner" : "sx-dot-on"} data-testid={onOurLists(p) ? "si-map-partner" : undefined} />
               </g>

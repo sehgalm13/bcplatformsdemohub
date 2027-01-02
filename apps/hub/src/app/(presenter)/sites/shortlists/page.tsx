@@ -8,6 +8,7 @@ import { checkAllShortlists, createShortlist } from "./actions";
 import { STATUS_CLASS } from "./status";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Shortlists · BC Platforms Demo Hub" };
 
 function ago(d: Date) {
   const h = Math.round((Date.now() - d.getTime()) / 3_600_000);

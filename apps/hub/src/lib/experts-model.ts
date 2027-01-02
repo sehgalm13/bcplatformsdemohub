@@ -307,7 +307,7 @@ export interface ExpertFilter {
 export function parseExpertFilter(sp: Record<string, string | string[] | undefined>): ExpertFilter {
   const one = (k: string) => (Array.isArray(sp[k]) ? (sp[k] as string[])[0] : (sp[k] as string | undefined)) ?? "";
   const sort = one("esort");
-  return { who: one("who").trim().slice(0, 80), country: one("ecountry"), ror: /^0[a-z0-9]{6,11}$/.test(one("eror")) ? one("eror") : "", sort: sort in EXPERT_SORTS ? (sort as ExpertSort) : "active" };
+  return { who: one("who").trim().slice(0, 80), country: one("ecountry"), ror: /^0[a-z0-9]{6,11}$/.test(one("eror")) ? one("eror") : "", sort: Object.hasOwn(EXPERT_SORTS, sort) ? (sort as ExpertSort) : "active" };
 }
 /** `country`: the hub's name for a country code. */
 export function filterExperts(rows: ExpertRow[], f: ExpertFilter, country: (cc: string) => string): ExpertRow[] {

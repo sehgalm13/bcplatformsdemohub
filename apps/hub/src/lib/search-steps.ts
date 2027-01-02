@@ -28,7 +28,8 @@ export interface Scope {
 /** The disease and countries of an address; null without a disease. Places that are no country ("European Union") are left behind. */
 export function scopeOf(sp: Params): Scope | null {
   const first = Array.isArray(sp.condition) ? sp.condition[0] : sp.condition;
-  const condition = (first ?? "").trim().replace(/\s+/g, " ").slice(0, 120);
+  // The database refuses invisible control characters.
+  const condition = (first ?? "").replace(/[\0-\x1f\x7f]/g, " ").trim().replace(/\s+/g, " ").slice(0, 120);
   if (!condition) return null;
   const given = new Set((Array.isArray(sp.countries) ? sp.countries : (sp.countries ?? "").split(",")).map((c) => c.trim()));
   given.delete("");

@@ -49,12 +49,12 @@ export async function siteExport(sp: Record<string, string[]>): Promise<Response
     const matchAll = topicMatcher(topics);
     const label = new Map(topics.map((t) => [t.id, t.label]));
     if (!f.ctgov && !f.ctis && !f.isrctn && !f.drks) return new Response(f.notes.map((n) => n.message).join(" ") || "No registry could be searched", { status: 502 });
-    const sort = (sp.sort?.[0] && sp.sort[0] in SORTS ? sp.sort[0] : "studies") as SiteSort;
+    const sort = (sp.sort?.[0] && Object.hasOwn(SORTS, sp.sort[0]) ? sp.sort[0] : "studies") as SiteSort;
     const counts = [
-      f.ctgov && (f.ctgov.capped ? `ClinicalTrials.gov: first ${f.ctgov.studies.length} of ${f.ctgov.total} studies` : `ClinicalTrials.gov: ${f.ctgov.total} studies`),
-      f.ctis && (f.ctis.capped ? `CTIS: latest ${f.ctis.read} of ${f.ctis.matched} trials` : `CTIS: ${f.ctis.studies.length} trials`),
-      f.isrctn && (f.isrctn.capped ? `ISRCTN: first ${f.isrctn.read} of ${f.isrctn.total} studies` : `ISRCTN: ${f.isrctn.studies.length} studies`),
-      f.drks && `DRKS: ${f.drks.studies.length} studies`,
+      f.ctgov && (f.ctgov.capped ? `ClinicalTrials.gov: first ${f.ctgov.found} of ${f.ctgov.total} studies` : `ClinicalTrials.gov: ${f.ctgov.total} studies`),
+      f.ctis && (f.ctis.capped ? `CTIS: latest ${f.ctis.read} of ${f.ctis.matched} trials` : `CTIS: ${f.ctis.found} trials`),
+      f.isrctn && (f.isrctn.capped ? `ISRCTN: first ${f.isrctn.read} of ${f.isrctn.total} studies` : `ISRCTN: ${f.isrctn.found} studies`),
+      f.drks && `DRKS: ${f.drks.found} studies`,
       ...f.notes.map((n) => `${REGISTRIES[n.registry].label}: ${n.message}`),
       ror.error ?? `ROR: ${ror.matched} of ${ror.rows} rows recognised${ror.list ? ` (${ror.fromList} in its list of ${ror.list.hospitals} healthcare organisations, read ${ror.list.readAt.slice(0, 10)})` : ` (only the ${ror.checked} rows with the most studies checked)`}, ${ror.combined} rows combined`,
       papers.error ? `OpenAlex: ${papers.error}` : `OpenAlex: real-world papers counted for ${papers.counted} rows matched to ROR`,

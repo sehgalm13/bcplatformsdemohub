@@ -20,6 +20,9 @@ export default async function PresenterLayout({ children }: { children: React.Re
       <Suspense fallback={null}>
         <NavProgress />
       </Suspense>
+      <a className="skip-link" href="#content">
+        Skip to the content
+      </a>
       <header className="top">
         <Link href="/" className="brand" aria-label="BC Platforms Demo Hub, home">
           <Logo />
@@ -63,7 +66,7 @@ export default async function PresenterLayout({ children }: { children: React.Re
           </button>
         </form>
       </header>
-      <main>{children}</main>
+      <main id="content" tabIndex={-1}>{children}</main>
     </>
   );
 }

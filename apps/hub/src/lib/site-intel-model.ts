@@ -115,7 +115,7 @@ export function parseSiteQuery(q: Record<string, string | string[] | undefined>)
   const typesRaw = many("types").map((t) => t.toUpperCase());
   for (const t of typesRaw) if (t !== "INTERVENTIONAL" && t !== "OBSERVATIONAL") throw new SiteQueryError(`Unknown study type: ${t}`);
   const status = (one("status") || "any") as StatusSet;
-  if (!(status in STATUS_SETS)) throw new SiteQueryError(`Unknown status: ${status}`);
+  if (!(Object.hasOwn(STATUS_SETS, status))) throw new SiteQueryError(`Unknown status: ${status}`);
   const sinceRaw = one("since");
   const since = sinceRaw ? Number(sinceRaw) : null;
   if (since !== null && (!Number.isInteger(since) || since < 1990 || since > 2100)) throw new SiteQueryError("Start year must be between 1990 and 2100.");
@@ -207,6 +207,22 @@ export interface CtStudy {
   };
 }
 
+/** Where contact details begin in a name: "Tel.: 0202/…", "E-Mail: …", an address of the web or of a mailbox, a telephone number (not a date). */
+const CONTACT = /(?<![\p{L}\p{N}])((telefon\p{L}*|tel|phone|fax|e-?mail|handy)(?=\s*[.:]{1,2}\s*[(+\d:]|\s*:|\s*[(+]?\d{2}|ische?\s)|telefonische\s|(https?:\/\/|www\.)|[\w.+-]+@[\w-]+\.\w|(?!\d\d?\.\d\d?\.\d{4})(\+\d|\(?0\d)[\d /().-]{7,}\d)/iu;
+const ORG_WORD = /clini|klini|hosp|hôp|ospedal|praxis|practice|universi|institut|cent(er|re)|zentrum|centro|gmbh|e\.\s?v\.|depart|abteilung|service|residenz|pflege|foundation|stiftung/i;
+/**
+ * An organisation's name without the contact details a few registry records carry in it (73 of 83,908 names read on 2 January
+ * 2027): the hub never keeps or shows telephone numbers, email or web addresses. What is then only a person, or only points to a
+ * website, is no name.
+ */
+export function withoutContacts(name: string): string {
+  const at = name.search(CONTACT);
+  if (at < 0) return name;
+  const rest = name.slice(0, at).replace(/[\s,;:/'"„“(–-]+$/u, (m) => (/["“]/.test(m) ? m.match(/["“]/)![0] : ""));
+  if (/\b(please see|siehe|unter|see)$/i.test(rest)) return "";
+  return /\b(professor|prof|dr|herr|frau|mrs?|ms)\b/i.test(rest) && !ORG_WORD.test(rest) ? "" : rest;
+}
+
 /** A site number at the end of a name: "( Site 1201)", "/ID# 268473", "- Site 12". */
 const ID_TAIL = /\s*(\(\s*site\s*[#:]?\s*[\w.-]*\d[\w.-]*\s*\)|\/\s*id\s*#?\s*\d+|[-,]\s*site\s*#?\s*\d+)\s*$/i;
 /** The facility name as registered, without a trailing site number (kept the same for grouping and display). */
@@ -238,6 +254,9 @@ const PLACEHOLDER_RES = [
   /^(tbc|tba|tbd|n\/?a|none|unknown|various|-+|\.+)$/i,
   /\bregist(er|ry) co-?ordinator\b/i,
   /^[A-Z]{2,6}\s*\d{1,6}$/,
+  // A study's code and a site's ("Ps0009 205", "N01266 209"), a country's ("USA04-0", "DE-05").
+  /^[A-Z]{1,3}\d{3,6}[\s-]+\d{2,6}$/i,
+  /^[A-Z]{2,3}\d{0,2}-\d{1,4}$/,
   /^[\d\s#.:-]+$/,
 ];
 export const isPlaceholder = (facility: string | undefined) => {
@@ -526,10 +545,10 @@ export function fromCtgov(s: CtStudy): RegStudy {
     phase: ctgovPhase(ps.designModule?.phases),
     status: ctgovStatus(ps.statusModule?.overallStatus),
     start: ps.statusModule?.startDateStruct?.date ?? "",
-    sponsor: ps.sponsorCollaboratorsModule?.leadSponsor?.name ?? "",
+    sponsor: withoutContacts(ps.sponsorCollaboratorsModule?.leadSponsor?.name ?? ""),
     sponsorClass: ps.sponsorCollaboratorsModule?.leadSponsor?.class ?? "",
     sites: (ps.contactsLocationsModule?.locations ?? []).map((l) => ({
-      name: l.facility,
+      name: l.facility && withoutContacts(l.facility),
       city: l.city,
       country: l.country,
       status: ctgovStatus(l.status),
@@ -671,7 +690,7 @@ export function fromCtis(row: CtisSearchRow, t: CtisTrial): RegStudy {
       const country = ts.organisationAddressInfo?.address?.countryName;
       const code = country ? countryStatus.get(country) : undefined;
       return {
-        name: ts.organisationAddressInfo?.organisation?.name,
+        name: ts.organisationAddressInfo?.organisation?.name && withoutContacts(ts.organisationAddressInfo.organisation.name),
         city: ts.organisationAddressInfo?.address?.city,
         country,
         status: code ? (CTIS_STATUS[code] ?? "") : "",
@@ -692,7 +711,7 @@ export function fromCtis(row: CtisSearchRow, t: CtisTrial): RegStudy {
     phase: row.trialPhase ?? "",
     status: row.ctStatus ? (CTIS_STATUS[row.ctStatus] ?? "") : "",
     start: ctisStart(row, t),
-    sponsor: sponsor?.organisation?.name ?? "",
+    sponsor: withoutContacts(sponsor?.organisation?.name ?? ""),
     sponsorClass: sponsor?.isCommercial || sponsor?.organisation?.type === "Pharmaceutical company" ? "INDUSTRY" : "OTHER",
     sites,
     participants: ctisPeople(row, p1?.rowSubjectCount),
@@ -1068,7 +1087,7 @@ export function parseSiteTableFilter(sp: Record<string, string | string[] | unde
     find: one("find").slice(0, 80),
     country: one("country").slice(0, 60),
     recruiting: one("recruiting") === "1",
-    design: design in STUDY_DESIGNS ? (design as StudyDesign) : "",
+    design: Object.hasOwn(STUDY_DESIGNS, design) ? (design as StudyDesign) : "",
   };
 }
 
@@ -1639,11 +1658,11 @@ export function fromIsrctn(t: IsrctnTrial, today: string): RegStudy {
     phase: t.phase && !/not applicable/i.test(t.phase) ? t.phase : "",
     status: st.text,
     start: t.recruitmentStart,
-    sponsor: t.sponsor,
+    sponsor: withoutContacts(t.sponsor),
     sponsorClass: t.sponsorCommercial ? "INDUSTRY" : "OTHER",
     participants: [...peopleOf("isrctn", t.final, "actual"), ...peopleOf("isrctn", t.target, "planned")].slice(0, 1),
     sites: t.centres.map((c) => ({
-      name: c.name,
+      name: withoutContacts(c.name),
       city: c.city,
       country: isrctnCountry(c.country),
       status: st.text,
@@ -1735,7 +1754,7 @@ export function compactDrks(r: DrksRaw): DrksRecord | null {
   const nct = ids.match(/\bNCT\d{8}\b/i)?.[0].toUpperCase();
   const type = r.studyCharacteristic?.type === "INTERVENTIONAL" ? "INTERVENTIONAL" : r.studyCharacteristic?.type === "NON_INTERVENTIONAL" ? "OBSERVATIONAL" : "";
   // Only the primary sponsor's organisation: never names, emails, phones or addresses of people.
-  const sponsor = (r.trialContacts ?? []).find((c) => c.idContactIdType?.type === "PRIMARY_SPONSOR")?.contact?.affiliation?.trim() ?? "";
+  const sponsor = withoutContacts((r.trialContacts ?? []).find((c) => c.idContactIdType?.type === "PRIMARY_SPONSOR")?.contact?.affiliation?.trim() ?? "");
   const conds = r.studiedHealthConditions ?? [];
   return {
     id,
@@ -1754,7 +1773,7 @@ export function compactDrks(r: DrksRaw): DrksRecord | null {
       .join("; "),
     countries: [...new Set((r.recruitment?.countries ?? []).map((c) => (c.idCountry?.code ?? "").toUpperCase()).filter(Boolean))],
     sites: (r.recruitment?.institutes ?? [])
-      .map((i) => ({ name: (i.name ?? "").trim(), city: (i.city ?? "").trim() }))
+      .map((i) => ({ name: withoutContacts((i.name ?? "").trim()), city: (i.city ?? "").trim() }))
       .filter((i) => i.name),
     planned: r.recruitment?.plannedParticipants ?? null,
     took: r.recruitment?.totalParticipants ?? null,
@@ -1857,12 +1876,13 @@ export function fromDrks(r: DrksRecord): RegStudy {
     phase: DRKS_PHASE[r.phase] ?? "",
     status: st.text,
     start: r.start,
-    sponsor: r.sponsor.replace(/\s+/g, " ").trim(), // some are written over several lines
+    sponsor: withoutContacts(r.sponsor.replace(/\s+/g, " ").trim()), // some are written over several lines
     sponsorClass: "",
     participants: [...peopleOf("drks", r.took, "actual"), ...peopleOf("drks", r.planned, "planned")].slice(0, 1),
     sites: r.sites
       .filter((i) => only ?? i.country)
-      .map((i) => ({ name: i.name?.replace(/\s+/g, " "), city: i.city, country: ISO_COUNTRY[only ?? i.country!] ?? only ?? i.country!, status: st.text, recruiting: st.recruiting, scope: "study" as const, registry: "drks" as const })),
+      .map((i) => ({ name: i.name && withoutContacts(i.name.replace(/\s+/g, " ")), city: i.city, country: ISO_COUNTRY[only ?? i.country!] ?? only ?? i.country!, status: st.text, recruiting: st.recruiting, scope: "study" as const, registry: "drks" as const }))
+      .filter((i) => i.name),
     covers: r.countries.map((c) => ISO_COUNTRY[c] ?? c),
   };
 }
@@ -1993,23 +2013,26 @@ export interface EntryChange {
   papers: [number | null, number | null];
 }
 
+/** The registry a study's key belongs to: with it unread, nothing can be said about that study. */
+export const registryOfKey = (key: string): Registry => (key.startsWith("NCT") ? "ctgov" : key.startsWith("ISRCTN") ? "isrctn" : key.startsWith("DRKS") ? "drks" : "ctis");
 /**
  * What changed for each shortlisted institution since its snapshot (only entries with a change). When a registry was not
  * fully read (`complete` false), only what is new counts: a study or site that is missing may simply not have been read.
  */
-export function shortlistChanges(entries: SiteSnapshot[], sites: Site[], complete = true): EntryChange[] {
+export function shortlistChanges(entries: SiteSnapshot[], sites: Site[], unread: Registry[] = []): EntryChange[] {
   const out: EntryChange[] = [];
+  const wasRead = (key: string) => !unread.includes(registryOfKey(key));
   for (const e of entries) {
     const s = findSite(e, sites);
     if (!s) {
-      if (complete) out.push({ siteKey: e.siteKey, name: e.name, found: false, added: [], removed: [], recruiting: [e.recruiting, 0], papers: [e.papers, null] });
+      if (e.studyKeys.every(wasRead)) out.push({ siteKey: e.siteKey, name: e.name, found: false, added: [], removed: [], recruiting: [e.recruiting, 0], papers: [e.papers, null] });
       continue;
     }
     const before = new Set(e.studyKeys);
     const now = new Set(s.studies.map((x) => x.key));
     const added = s.studies.filter((x) => !before.has(x.key)).map((x) => ({ key: x.key, title: shownTitle(x), start: x.start, links: studyLinks(x) }));
-    const removed = complete ? e.studyKeys.filter((k) => !now.has(k)) : [];
-    const recruiting = complete ? s.recruitingHere : Math.max(s.recruitingHere, e.recruiting);
+    const removed = e.studyKeys.filter((k) => !now.has(k) && wasRead(k));
+    const recruiting = e.studyKeys.every(wasRead) ? s.recruitingHere : Math.max(s.recruitingHere, e.recruiting);
     const papersNow = s.papers ?? null;
     const papersChanged = e.papers !== null && papersNow !== null && e.papers !== papersNow;
     if (added.length || removed.length || recruiting !== e.recruiting || papersChanged)
@@ -2344,7 +2367,7 @@ export const STUDY_WHICH: Record<StudyWhich, string> = {
   recruiting: "studies recruiting now",
   recent: "studies started recently",
 };
-export const parseStudyWhich = (v: unknown): StudyWhich => (typeof v === "string" && v in STUDY_WHICH ? (v as StudyWhich) : "all");
+export const parseStudyWhich = (v: unknown): StudyWhich => (typeof v === "string" && Object.hasOwn(STUDY_WHICH, v) ? (v as StudyWhich) : "all");
 
 /** One study behind a count, as the count's list shows it: its registry links, title (DRKS rules kept) and facts. */
 export interface StudyListItem {

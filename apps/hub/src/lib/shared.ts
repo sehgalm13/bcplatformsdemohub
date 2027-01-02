@@ -89,6 +89,8 @@ export const onLargeSearch = (name: string, forget: () => void) => void leftover
 export function forgetLargeSearches(): void {
   if (process.memoryUsage().heapUsed > TIGHT) for (const forget of leftovers().values()) forget();
 }
+/** What was read for a large search and is not needed once its institutions are put together and kept: each registry's own answer. */
+export const forgetReads = (names: string[]) => names.forEach((n) => leftovers().get(n)?.());
 /** From so many papers on, a search's papers and their people need the room of CTIS's records; one too large to be read in full also DRKS's. */
 export const MANY_PAPERS = 2500;
 export function roomForPapers(papers: number, all: boolean): void {

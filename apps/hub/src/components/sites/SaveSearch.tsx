@@ -1,5 +1,6 @@
 "use client";
 
+import { openDialog } from "./open-dialog";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -37,11 +38,11 @@ export function RunAgain({ from, query, version, label = "Run again", className 
   const [made, setMade] = useState(false);
   const [, start, pending] = useActionState<null, FormData>(async (_, f) => (await runAgain(f), null), null);
   useEffect(() => {
-    if (made) box.current?.showModal();
+    if (made) openDialog(box.current);
   }, [made]);
   return (
     <>
-      <button type="button" className={className} aria-haspopup="dialog" data-testid={testid} onClick={() => (box.current ? box.current.showModal() : setMade(true))}>
+      <button type="button" className={className} aria-haspopup="dialog" data-testid={testid} onClick={() => (box.current ? openDialog(box.current) : setMade(true))}>
         {label}
       </button>
       {made &&
@@ -88,7 +89,7 @@ export function SaveSearch({ run, again: into }: { run: string; again: Again | n
   const [comment, setComment] = useState("");
   const [state, action, pending] = useActionState<SaveState, FormData>(saveSearch, {});
   useEffect(() => {
-    if (made) box.current?.showModal();
+    if (made) openDialog(box.current);
   }, [made]);
   const next = into && !asNew ? into : null;
   return (
@@ -98,7 +99,7 @@ export function SaveSearch({ run, again: into }: { run: string; again: Again | n
         className="ss-save no-print"
         aria-haspopup="dialog"
         data-testid="ss-save"
-        onClick={() => (box.current ? box.current.showModal() : setMade(true))}
+        onClick={() => (box.current ? openDialog(box.current) : setMade(true))}
       >
         Save search
       </button>
@@ -134,12 +135,12 @@ export function SaveSearch({ run, again: into }: { run: string; again: Again | n
               ) : (
                 <label>
                   Customer
-                  <input name="customer" value={customer} onChange={(e) => setCustomer(e.target.value)} required maxLength={160} autoFocus placeholder="Who is this search for?" data-testid="ss-customer" />
+                  <input name="customer" value={customer} onChange={(e) => setCustomer(e.target.value)} required maxLength={160} placeholder="Who is this search for?" data-testid="ss-customer" />
                 </label>
               )}
               <label>
                 Comments
-                <textarea name="comment" value={comment} onChange={(e) => setComment(e.target.value)} rows={4} maxLength={4000} autoFocus={!!next} placeholder={next ? "What did you change, and why?" : "What the customer wants to know, or what a teammate should look at"} data-testid="ss-comment" />
+                <textarea name="comment" value={comment} onChange={(e) => setComment(e.target.value)} rows={4} maxLength={4000} placeholder={next ? "What did you change, and why?" : "What the customer wants to know, or what a teammate should look at"} data-testid="ss-comment" />
               </label>
               {state.error && (
                 <p className="issue-error" role="alert">

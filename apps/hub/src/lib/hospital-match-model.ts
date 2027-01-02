@@ -313,6 +313,8 @@ function countryIndex(ix: HospitalIndex, cc: string): CountryIndex {
 
 /** Lets go of the countries prepared first until at most `keep` hospitals stay prepared (the whole list takes about 25 MB). */
 export function trimIndex(ix: HospitalIndex, keep = 5_000): void {
+  // A large search's answers are not asked for again: its institutions are kept whole (6 MB for 17,000 rows).
+  if (ix.answers.size > keep) ix.answers.clear();
   const size = (cc: string) => ix.countries.get(cc)?.length ?? 0;
   let total = [...ix.built.keys()].reduce((n, cc) => n + size(cc), 0);
   for (const cc of [...ix.built.keys()]) {

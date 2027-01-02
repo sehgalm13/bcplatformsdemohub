@@ -1,5 +1,6 @@
 import { siteHref } from "@/lib/site-href";
 import Link from "next/link";
+import { shortlistsOf } from "@/lib/shortlist-marks";
 import { Fragment, type ReactNode } from "react";
 import { DataAtlas, RecordCount, SourceCount } from "@/components/sites/DataAtlas";
 import { DiseaseOverview } from "@/components/sites/DiseaseOverview";
@@ -274,10 +275,7 @@ async function Institutions({ o, q, sp, c, marks, partners, search, href }: { o:
   const inMap = rows.slice(0, MAP_TOP);
   const lists = new Map<string, { id: string; name: string }[]>();
   const keyOf = new Map(rows.map((i) => [rwdSiteKey(i.key), i.key]));
-  for (const e of await db.siteShortlistEntry.findMany({ where: { siteKey: { in: [...keyOf.keys()] } }, select: { siteKey: true, shortlist: { select: { id: true, name: true } } } })) {
-    const key = keyOf.get(e.siteKey)!;
-    lists.set(key, [...(lists.get(key) ?? []), e.shortlist]);
-  }
+  for (const [siteKey, on] of await shortlistsOf("rwd", keyOf.keys())) lists.set(keyOf.get(siteKey)!, on);
   const m = dataItems(inMap, MAP_TOP, q.weak, (i) => marks.get(i.key)!, regions);
   const onMap = new Set(m.items.filter((x) => x.placed).map((x) => x.key));
   const topHeld = Math.max(1, ...all.map((i) => dataHeld(i, q.weak)));

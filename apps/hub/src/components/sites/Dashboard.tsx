@@ -370,7 +370,6 @@ function Years({ bars, series, picked, onPick }: { bars: Bar[]; series?: string[
           key={b.label}
           type="button"
           className="db-year"
-          aria-label={`${b.label}: ${nf(b.n)}`}
           aria-pressed={picked.includes(b.label)}
           data-dim={(picked.length > 0 && !picked.includes(b.label)) || undefined}
           onClick={() => onPick(b.label)}
@@ -381,12 +380,13 @@ function Years({ bars, series, picked, onPick }: { bars: Bar[]; series?: string[
             </>,
           )}
         >
-          <span className="db-col">
+          <span className="sr-only">{`${b.label}: ${nf(b.n)}`}</span>
+          <span className="db-col" aria-hidden="true">
             {/* The tallest one says its number; the others when pointed at. */}
             {b.n === top && <b>{nf(b.n)}</b>}
             {(series ? (b.parts ?? []) : [b.n]).map((v, k) => v > 0 && <i key={k} style={{ height: `max(3px, ${(v / top) * 100}% - ${(20 * v) / top}px)`, ...(series ? { background: SERIES[k] } : {}) }} />).reverse()}
           </span>
-          <small>{(bars.length - 1 - i) % every === 0 ? b.label : ""}</small>
+          <small aria-hidden="true">{(bars.length - 1 - i) % every === 0 ? b.label : ""}</small>
         </button>
       ))}
       {tip.node}

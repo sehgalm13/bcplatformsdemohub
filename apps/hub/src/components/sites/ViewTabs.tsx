@@ -8,6 +8,8 @@ export type ViewTab = { id: string; label: string; href: string };
 
 /** The mouse rests this long on a tab before its view is asked for, so passing over the tabs asks for nothing. */
 const INTENT_MS = 90;
+/** The view opened last from its tab: the page that arrives has new tabs, and whoever works with the keyboard goes on from there. */
+let opened = "";
 
 /**
  * The views of one search (Hospitals, Studies, Publications, Sponsors). A click is answered at once: the highlight glides to
@@ -53,6 +55,12 @@ export function ViewTabs({ tabs, current }: { tabs: ViewTab[]; current: string }
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  useEffect(() => {
+    if (opened !== current) return;
+    opened = "";
+    if (!document.activeElement || document.activeElement === document.body) nav.current?.querySelector<HTMLElement>(`[data-view="${current}"]`)?.focus({ preventScroll: true });
+  }, [current]);
+
   const point = (id: string, wait: number) => {
     clearTimeout(timer.current);
     if (id !== current && !ahead.has(id)) timer.current = setTimeout(() => setAhead((s) => new Set(s).add(id)), wait);
@@ -76,6 +84,7 @@ export function ViewTabs({ tabs, current }: { tabs: ViewTab[]; current: string }
             e.preventDefault();
             clearTimeout(timer.current);
             if (t.id === current && !switching) return;
+            opened = t.id;
             start(() => {
               addTransitionType(at(t.id) > at(current) ? "sx-forward" : "sx-back");
               setShown(t.id);

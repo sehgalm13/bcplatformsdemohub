@@ -1,6 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { parseWikidata, rorShort, wikidataQuery, type SiteResult, type WikidataFacts } from "./site-intel-model";
+import { keepAnswers, knownAnswers } from "./search-store";
 import { shared } from "./shared";
 
 /**
@@ -62,6 +63,7 @@ export async function withWikidata(r: SiteResult): Promise<{ result: SiteResult;
       const parsed = parseWikidata(data.wikidata ?? []);
       for (const ror of rors) facts.set(ror, parsed.get(ror) ?? null);
     } else {
+      for (const [ror, x] of await knownAnswers<WikidataFacts>("wikidata", rors.filter((r) => Date.now() - (cache.get(r)?.at ?? 0) >= TTL_MS), TTL_MS)) cache.set(ror, { at: x.at, facts: x.v });
       const todo: string[] = [];
       for (const ror of rors) {
         const hit = cache.get(ror);
@@ -77,6 +79,7 @@ export async function withWikidata(r: SiteResult): Promise<{ result: SiteResult;
           cache.set(ror, { at: Date.now(), facts: f });
           facts.set(ror, f);
         }
+        void keepAnswers("wikidata", batch.map((ror) => [ror, found.get(ror) ?? null]));
       };
       // Two at a time; Wikidata allows five.
       for (let i = 0; i < batches.length; i += 2) await Promise.all(batches.slice(i, i + 2).map(read));

@@ -1,5 +1,6 @@
 "use client";
 
+import { openDialog } from "./open-dialog";
 import { useRef, useState, type FormEvent } from "react";
 import type { SnapTable } from "@/lib/saved-search-model";
 import { shareSearch, type Shared } from "@/app/(presenter)/sites/saved/actions";
@@ -106,7 +107,7 @@ export function ShareSearch({ searchId, version, colleagues, table, head }: { se
           setMade(null);
           setCopied("");
           setLinkCopied(false);
-          box.current?.showModal();
+          openDialog(box.current);
           // Drawn while the form is filled in.
           pictures.current ??= draw(head, table);
         }}

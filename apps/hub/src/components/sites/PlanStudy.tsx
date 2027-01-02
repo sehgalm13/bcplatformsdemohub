@@ -1,5 +1,6 @@
 "use client";
 
+import { openDialog } from "./open-dialog";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -21,12 +22,16 @@ export function PlanStudy({ from, query, version, days, title, lead, studies, op
   const customer = from.customer.slice(0, 120);
   const old = days > OLD_DAYS;
   const box = useRef<HTMLDialogElement>(null);
-  const [made, setMade] = useState(open);
+  // Not while the server draws the page: it has no window to open a box in.
+  const [made, setMade] = useState(false);
+  useEffect(() => {
+    if (open) setMade(true);
+  }, [open]);
   // Kept by the page, not the form: an answer that was refused would empty them.
   const [now, setNow] = useState({ customer, title, lead });
   const [state, action, pending] = useActionState<PlanState, FormData>(planStudy, {});
   useEffect(() => {
-    if (made) box.current?.showModal();
+    if (made) openDialog(box.current);
   }, [made]);
   const field = (name: keyof typeof now, label: string, max: number, min?: number) => (
     <label>
@@ -64,7 +69,7 @@ export function PlanStudy({ from, query, version, days, title, lead, studies, op
   );
   return (
     <>
-      <button type="button" className="secondary" aria-haspopup="dialog" data-testid="ps-open" onClick={() => (box.current ? box.current.showModal() : setMade(true))}>
+      <button type="button" className="secondary" aria-haspopup="dialog" data-testid="ps-open" onClick={() => (box.current ? openDialog(box.current) : setMade(true))}>
         {studies.length ? "Feasibility study" : "Plan feasibility study"}
       </button>
       {made &&

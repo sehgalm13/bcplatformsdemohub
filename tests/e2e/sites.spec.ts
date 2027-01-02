@@ -613,7 +613,7 @@ test("BBMRI-ERIC Directory: collections by diagnosis code, commercial collaborat
   await page.getByTestId("si-views").getByRole("link", { name: "Biobanks and registries" }).click();
   await page.getByTestId("rwd-catalogues").getByRole("link", { name: /BBMRI-ERIC Directory/ }).click();
   await page.waitForURL(/cat=bbmri/);
-  await expect(page.getByTestId("bbmri-data-note")).toContainText("read on 13 December 2026 (3 active collections in 1 biobanks)");
+  await expect(page.getByTestId("bbmri-data-note")).toContainText("read on 13 December 2026 (3 active collections in 1 biobank)");
   await expect(page.getByTestId("bbmri-icd")).toContainText("ICD-10 category C34");
   // The withdrawn collection is left out; the collection with the condition in its name comes first.
   await expect(page.getByTestId("bbmri-count")).toHaveText("2");
@@ -1796,4 +1796,45 @@ test("Site Intelligence: the disease overview opens both searches", async ({ pag
 
 test("Site Intelligence: the disease overview needs an account", async ({ request }) => {
   expect((await request.get("/sites/overview?condition=lung+cancer")).status()).toBe(401);
+});
+
+test("the whole way by keyboard: skip link, page titles, tabs, windows and narrow windows", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites");
+  await expect(page).toHaveTitle("New search · BC Platforms Demo Hub");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to the content" })).toBeFocused();
+  await page.goto("/sites?condition=lung+cancer&countries=Germany&go=1");
+  await expect(page).toHaveTitle("Lung cancer · Hospitals · BC Platforms Demo Hub");
+  // The map's dots are no stops; the table has the same institutions.
+  await expect(page.getByTestId("si-map-point").first()).toHaveAttribute("tabindex", "-1");
+  // A count opens its list; Escape closes it and gives the keyboard back.
+  const count = page.locator('[data-testid="si-row"] .fz-countbtn').first();
+  await count.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(count).toBeFocused();
+  // Another view: the keyboard stays on its tab.
+  await page.getByTestId("si-views").getByRole("link", { name: "Studies", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/view=studies/);
+  await expect(page).toHaveTitle("Lung cancer · Studies · BC Platforms Demo Hub");
+  await expect(page.getByTestId("si-views").getByRole("link", { name: "Studies", exact: true })).toBeFocused();
+  // Enlarged to 400% a window is 320 pixels wide: nothing sticks out.
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const at of ["/sites", "/sites?condition=lung+cancer&countries=Germany&go=1", "/sites?mode=rwd&cat=ema&condition=lung+cancer&countries=Germany&go=1", "/sites/saved", "/sites/shortlists"]) {
+    await page.goto(at);
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeAttached();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), at).toBeLessThanOrEqual(320);
+  }
+});
+
+test("odd addresses never break a page", async ({ page }) => {
+  await signIn(page);
+  for (const [name, value] of [["condition", "%00x"], ["view", "constructor"], ["sort", "__proto__"], ["ptype", "toString"], ["page", "1e99"]]) {
+    const r = await page.goto(`/sites?countries=Germany&go=1&${name === "condition" ? "" : "condition=lung+cancer&"}${name}=${value}`);
+    expect(r!.status(), name).toBe(200);
+    await expect(page.getByTestId("page-error")).toHaveCount(0);
+  }
 });

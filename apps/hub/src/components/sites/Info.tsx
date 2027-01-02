@@ -87,7 +87,7 @@ export function InfoTip({ text, title = "Good to know", testid }: { text: string
         tabIndex={0}
         className="si-i no-print"
         aria-haspopup="dialog"
-        aria-label="More information"
+        aria-label={title === "Good to know" ? "More information" : `More information: ${title}`}
         title="More information"
         data-testid={testid}
         onClick={show}

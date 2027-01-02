@@ -153,7 +153,7 @@ function DataNote({ f, children, bare }: { f: Fetch; bare?: boolean; children?: 
     <SourceNote bare={bare} testid="bbmri-data-note" stamp={`BBMRI-ERIC Directory copy read on ${day(f.readAt)}`}>
       <p>
         The following results are per the hub&apos;s copy of the BBMRI-ERIC Directory, read on <strong>{day(f.readAt)}</strong> ({nf(f.read)} active collections in{" "}
-        {nf(f.biobanks)} biobanks). The copy is read again once a week.
+        {nf(f.biobanks)} {f.biobanks === 1 ? "biobank" : "biobanks"}). The copy is read again once a week.
       </p>
       {children}
     </SourceNote>

@@ -213,6 +213,13 @@ export async function checkDrks(label: string, q: SiteQuery, merged: RegStudy[],
   const mine = new Map(hub.studies.map((s) => [s.drks!, s]));
   // Entries changed since the hub's copy can differ rightly.
   const copy = hub.retrievedAt.slice(0, 10);
+  /** A name as the hub should show it, told word by word: without telephone, email or web address; a pointer to a website is none. */
+  const bare = (name: string) => {
+    const words = name.trim().split(/\s+/);
+    const end = words.findIndex((w, i) => /@|www\.|https?:/.test(w) || /^(telefonische|(tel|fax|telefon)\.?:?\+?\d*)$/i.test(w) && /\d|hotline/i.test(words.slice(i, i + 3).join(" ")));
+    const kept = end < 0 ? words : words.slice(0, end);
+    return end >= 0 && /^(unter|see)$/i.test(kept.at(-1) ?? "") ? "" : kept.join(" ").replace(end < 0 ? /^$/ : /[\s,;]+$/, "");
+  };
   const same = (x: Drks) => x.changed < copy;
   r.expect(`${label}: DRKS's export and the hub's copy differ in size`, Math.abs(hub.records - all.size) > 100 ? [`${hub.records} and ${all.size}`] : []);
   const here = [...all.values()].filter((x) => !codes.size || x.ctry.some((c) => codes.has(c)));
@@ -235,8 +242,8 @@ export async function checkDrks(label: string, q: SiteQuery, merged: RegStudy[],
   bad("another start", (s, x) => s.start !== x.start);
   bad("its NCT number is not the registry's", (s, x) => (s.nctId ? !x.nct.includes(s.nctId) : x.nct.length > 0));
   bad("a title that must be hidden is shown, or the reverse", (s, x) => !!s.titleHidden === x.open);
-  bad("institutes differ (one country)", (s, x) => x.ctry.length === 1 && JSON.stringify(s.sites.map((i) => place(r.even, i.name, i.city)).sort()) !== JSON.stringify(x.inst.filter(([n]) => n.trim()).map(([n, c]) => place(r.even, n, c)).sort()));
-  bad("an institute it does not have, or in a country that is not its own", (s, x) => s.sites.some((i) => !x.ctry.includes(countryCode(i.country ?? "")) || !x.inst.some(([n, c]) => place(r.even, n, c) === place(r.even, i.name, i.city))));
+  bad("institutes differ (one country)", (s, x) => x.ctry.length === 1 && JSON.stringify(s.sites.map((i) => place(r.even, i.name, i.city)).sort()) !== JSON.stringify(x.inst.filter(([n]) => bare(n)).map(([n, c]) => place(r.even, bare(n), c)).sort()));
+  bad("an institute it does not have, or in a country that is not its own", (s, x) => s.sites.some((i) => !x.ctry.includes(countryCode(i.country ?? "")) || !x.inst.some(([n, c]) => place(r.even, bare(n), c) === place(r.even, i.name, i.city))));
   r.expect(`${label}: DRKS studies lost when the registries are joined`, hub.studies.filter((s) => !merged.some((m) => m.registries.includes("drks") && (m.drks === s.drks || (!!s.nctId && m.nctId === s.nctId)))), (s) => s.key);
   return `${mine.size} DRKS (${listed.filter(({ x }) => !says(text(x.en))).length} by ICD-10 code or wording)`;
 }

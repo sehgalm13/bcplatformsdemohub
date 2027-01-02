@@ -46,7 +46,7 @@ export async function GET(req: Request) {
       if (!row) return Response.json({ error: "This organisation is no longer in the result of the search. Open the view again." }, { status: 404 });
       const which = sp.which?.[0] ?? "confirmed";
       const want = new Set(which === "open" ? unconfirmed(row) : row.confirmed);
-      return answer(p.papers.filter((x) => want.has(x.id) && (which === "trials" ? isTrial(x) : which in PAPER_CHOICES ? isChoice(x, which as PaperChoice) : true)).map((x) => paperItem(x)));
+      return answer(p.papers.filter((x) => want.has(x.id) && (which === "trials" ? isTrial(x) : Object.hasOwn(PAPER_CHOICES, which) ? isChoice(x, which as PaperChoice) : true)).map((x) => paperItem(x)));
     }
     const asked = PAPER_KINDS.flatMap((kind) => (sp[kind]?.[0] ?? "").split(",").filter((x) => /^\d{1,9}$/.test(x)).map((pmid) => ({ pmid, kind }))).slice(0, 300);
     if (!asked.length) return Response.json({ error: "Name the papers" }, { status: 400 });

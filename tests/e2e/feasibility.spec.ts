@@ -597,7 +597,7 @@ test.describe("feasibility workflow", () => {
 
     // The comorbidities decision: the researched options; one adds the 17 Charlson conditions, codes to fill
     await add.getByLabel("Kind").selectOption("covariate");
-    await add.getByLabel("Domain").selectOption("other");
+    await add.getByRole("combobox", { name: "Domain" }).selectOption("other");
     await add.getByLabel("Wording").fill("Comorbidities and socio-demographic characteristics at enrolment");
     await add.getByLabel(/^Open decision/).fill("The comorbidities to collect are not listed; decide which to extract.");
     await add.getByTestId("fz-item-add").click();
@@ -625,7 +625,7 @@ test.describe("feasibility workflow", () => {
     // A missing condition criterion: the Decisions stage offers to fix the domain or add a prefilled item
     const cond = page.getByTestId("fz-group-inclusion").getByTestId("fz-item").first();
     await openItem(cond);
-    await cond.getByLabel("Domain").selectOption("other");
+    await cond.getByRole("combobox", { name: "Domain" }).selectOption("other");
     await cond.getByTestId("fz-item-save").click();
     await expect(page.getByTestId("fz-msg")).toHaveText("Item saved.");
     await page.getByTestId("fz-stage-decisions").click();

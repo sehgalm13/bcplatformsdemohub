@@ -252,7 +252,9 @@ function Kept({ studyId, items, countries, biomarkerWords, sources, readonly, pa
             <table className="si-table fc-table">
               <thead>
                 <tr>
-                  <th aria-label="Open" />
+                  <th scope="col">
+                    <span className="sr-only">Open</span>
+                  </th>
                   <th scope="col">Data source</th>
                   {mx.columns.map((c) => (
                     <th key={c.key} scope="col" title={c.label}>

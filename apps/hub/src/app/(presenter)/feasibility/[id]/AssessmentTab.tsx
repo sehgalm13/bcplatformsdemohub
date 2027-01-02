@@ -168,7 +168,11 @@ export function AssessmentTab({
                       {f.label}
                     </th>
                   ))}
-                  {!readonly && <th scope="col" aria-label="Save" />}
+                  {!readonly && (
+                    <th scope="col">
+                      <span className="sr-only">Save</span>
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>

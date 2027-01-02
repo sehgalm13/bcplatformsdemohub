@@ -116,8 +116,8 @@ export async function learnNames(condition: string): Promise<void> {
   const key = searchable.key(typed);
   if (!searchable.disease(typed) || state.rows.has(key) || Date.now() - (state.failed.get(key) ?? 0) < RETRY_MS) return;
   if (process.env.CTGOV_FIXTURE) {
-    const fx = process.env.PROTOCOL_AI_FIXTURE ? (JSON.parse(readFileSync(process.env.PROTOCOL_AI_FIXTURE, "utf8")) as { diseaseNames?: Record<string, Learned> }).diseaseNames?.[key] : undefined;
-    return keep(key, fx ?? null);
+    const fx = process.env.PROTOCOL_AI_FIXTURE ? (JSON.parse(readFileSync(process.env.PROTOCOL_AI_FIXTURE, "utf8")) as { diseaseNames?: Record<string, Learned> }).diseaseNames : undefined;
+    return keep(key, fx && Object.hasOwn(fx, key) ? fx[key] : null);
   }
   if (!aiConfigured()) return;
   let work = state.asking.get(key);

@@ -60,7 +60,7 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
   const all = withTrialSites(p.rows, sites);
   const marks = new Map(all.map((r) => [r.ror || r.name, siteMarks(partnerIdx, { name: r.name, city: r.city, country: countryName(r.cc) })]));
   // One study type chosen: only its papers count in the tables, and the ranking follows it.
-  const choice: PaperChoice | null = typeof sp.ptype === "string" && sp.ptype in PAPER_CHOICES ? (sp.ptype as PaperChoice) : null;
+  const choice: PaperChoice | null = typeof sp.ptype === "string" && Object.hasOwn(PAPER_CHOICES, sp.ptype) ? (sp.ptype as PaperChoice) : null;
   const paperOf = new Map(p.papers.map((x) => [x.id, x]));
   const count = (r: OrgShown, test: (x: Paper) => boolean) => r.confirmed.filter((x) => test(paperOf.get(x)!)).length;
   const chosen = (r: OrgShown) => (choice ? count(r, (x) => isChoice(x, choice)) : r.confirmed.length);
@@ -283,11 +283,9 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
             <p className="small muted">None in these papers.</p>
           )}
           {open.length > 0 && (
+            <div className="si-tipped">
             <details className="si-fold" data-testid="pub-open">
-              <summary>
-                {nf(open.length)} more per OpenAlex, not confirmed{" "}
-                <InfoTip title="Not confirmed" text="OpenAlex links these to an author, but the author's address does not name them in a spelling the hub knows. Some are right, some are not: check the paper." />
-              </summary>
+              <summary>{nf(open.length)} more per OpenAlex, not confirmed</summary>
               <ul className="small si-columns">
                 {open.map((r) => (
                   <li key={r.ror || r.name}>
@@ -296,6 +294,8 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
                 ))}
               </ul>
             </details>
+            <InfoTip title="Not confirmed" text="OpenAlex links these to an author, but the author's address does not name them in a spelling the hub knows. Some are right, some are not: check the paper." />
+            </div>
           )}
         </section>
       )}
@@ -310,11 +310,10 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
       )}
 
       {p.indexed.papers.length > 0 && (
-        <section className="card">
+        <section className="card si-tipped">
           <details className="si-fold" data-testid="pub-indexed">
             <summary>
-              {p.indexed.total > p.indexed.papers.length ? `${nf(p.indexed.papers.length)} of ${nf(p.indexed.total)}` : nf(p.indexed.total)} more papers PubMed files under &quot;{p.heading}&quot;, not counted above{" "}
-              <InfoTip title="Not counted above" text="Their title and abstract do not use the names searched, so they may be about something broader. Open them to decide." />
+              {p.indexed.total > p.indexed.papers.length ? `${nf(p.indexed.papers.length)} of ${nf(p.indexed.total)}` : nf(p.indexed.total)} more papers PubMed files under &quot;{p.heading}&quot;, not counted above
             </summary>
             <ul className="small">
               {p.indexed.papers.map((x) => (
@@ -327,6 +326,7 @@ export async function PublicationsView({ q, sp, studies, sites, partnerIdx, quer
               ))}
             </ul>
           </details>
+          <InfoTip title="Not counted above" text="Their title and abstract do not use the names searched, so they may be about something broader. Open them to decide." />
         </section>
       )}
     </>

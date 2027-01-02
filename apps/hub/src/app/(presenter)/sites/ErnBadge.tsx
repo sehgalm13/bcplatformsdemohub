@@ -19,7 +19,7 @@ export function ErnBadge({ info, compact, of }: { info?: ErnBadgeInfo; compact?:
     const nets = info.members.map((m) => m.network);
     const full = `ERN member: ${parts.join("; ")}`;
     return (
-      <SiteLink query={query} className="si-rwd-chip si-rwd-badge" data-testid="si-ern" aria-label={full} title={full}>
+      <SiteLink query={query} className="si-rwd-chip si-rwd-badge" data-testid="si-ern" title={full}>
         ERN: {nets.slice(0, 3).join(", ")}
         {nets.length > 3 ? ` +${nets.length - 3}` : ""}
       </SiteLink>

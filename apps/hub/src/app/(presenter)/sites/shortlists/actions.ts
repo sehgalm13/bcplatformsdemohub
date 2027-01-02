@@ -3,10 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
 import { requirePresenter, requireSignedIn } from "@/lib/session";
 import { entriesBySearch, findSite, SHORTLIST_STATUS, shortlistKey, siteSnapshot, SiteQueryError, type SiteSnapshot } from "@/lib/site-intel-model";
 import { rwdChangesFor, rwdResultFor } from "@/lib/rwd-shortlist";
-import { registryChangesFor, registrySites } from "@/lib/shortlist-check";
+import { leavesOpen, registryChangesFor, registrySites } from "@/lib/shortlist-check";
 import { OverviewQueryError } from "@/lib/rwd-overview-model";
 import { rwdSiteKey, rwdSnapshot } from "@/lib/rwd-shortlist-model";
 
@@ -34,74 +35,70 @@ function cleanSearch(search: string) {
   return p.toString();
 }
 
+/** Longer than any search's address: cut shorter, a search would silently be another one. */
+const ADDRESS_MAX = 8000;
+/** The list the form names: a name typed in the box makes a new one, whichever list the menu shows. Says what is missing, before anything is searched. */
+async function listFor(formData: FormData): Promise<{ id: string } | { name: string } | { error: string }> {
+  const name = text(formData.get("newName"), 120);
+  if (name) return { name };
+  const id = text(formData.get("shortlist"), 40);
+  if (!id || id === "new") return { error: "Give the new shortlist a name." };
+  return (await db.siteShortlist.findUnique({ where: { id }, select: { id: true } })) ?? { error: "That shortlist no longer exists." };
+}
+/** Adds entries to a list, made now if it is new: all of it or nothing, and those already on the list stay as they are. */
+async function addEntries(to: { id: string } | { name: string }, entries: Omit<Prisma.SiteShortlistEntryCreateManyInput, "shortlistId">[], search: { search?: string; rwdSearch?: string }, more: { purpose: string; createdBy: string }): Promise<{ id: string; added: number }> {
+  return db.$transaction(async (tx) => {
+    const { id } = "id" in to ? await tx.siteShortlist.update({ where: { id: to.id }, data: search, select: { id: true } }) : await tx.siteShortlist.create({ data: { name: to.name, ...search, ...more }, select: { id: true } });
+    const { count } = await tx.siteShortlistEntry.createMany({ data: entries.map((e) => ({ ...e, shortlistId: id })), skipDuplicates: true });
+    return { id, added: count };
+  });
+}
+
 /** Adds the ticked institutions of a search to an existing or new shortlist. */
 export async function addToShortlist(formData: FormData) {
   const username = await requirePresenter();
-  const page = text(formData.get("search"), 2000);
+  const page = text(formData.get("search"), ADDRESS_MAX);
   const search = cleanSearch(page);
-  const keys = formData.getAll("site").map((k) => String(k)).slice(0, TICKS_TOP);
-  if (!keys.length) redirect(`/sites?${page}&shortlistError=${encodeURIComponent("Tick at least one institution.")}#si-sites-h`);
-  // A name typed in the box creates a new shortlist, whichever list the menu shows.
-  let shortlistId = text(formData.get("newName"), 120) ? "new" : text(formData.get("shortlist"), 40);
-  if (!shortlistId || shortlistId === "new") {
-    const name = text(formData.get("newName"), 120);
-    if (!name) redirect(`/sites?${page}&shortlistError=${encodeURIComponent("Give the new shortlist a name.")}`);
-    const list = await db.siteShortlist.create({ data: { name, purpose: text(formData.get("purpose"), 300), search, createdBy: username } });
-    shortlistId = list.id;
-  } else if (!(await db.siteShortlist.findUnique({ where: { id: shortlistId } }))) {
-    redirect(`/sites?${page}&shortlistError=${encodeURIComponent("That shortlist no longer exists.")}`);
-  }
+  const back = (msg: string, at = ""): never => redirect(`/sites?${page}&shortlistError=${encodeURIComponent(msg)}${at}`);
+  const keys = new Set(formData.getAll("site").map(String).slice(0, TICKS_TOP));
+  if (!keys.size) back("Tick at least one institution.", "#si-sites-h");
+  const to = await listFor(formData);
+  if ("error" in to) return back(to.error);
   const { sites } = await registrySites(search).catch((e) => {
-    if (e instanceof SiteQueryError) redirect(`/sites?${page}&shortlistError=${encodeURIComponent(e.message)}`);
+    if (e instanceof SiteQueryError) back(e.message);
     throw e;
   });
-  const chosen = sites.filter((s) => keys.includes(shortlistKey(s)));
-  let added = 0;
-  for (const s of chosen) {
-    const snap = siteSnapshot(s);
-    const exists = await db.siteShortlistEntry.findUnique({ where: { shortlistId_siteKey: { shortlistId, siteKey: snap.siteKey } } });
-    if (exists) continue;
-    await db.siteShortlistEntry.create({ data: { ...snap, search, shortlistId, addedBy: username } });
-    added++;
-  }
-  await db.siteShortlist.update({ where: { id: shortlistId }, data: { search: search || undefined } });
+  const entries = sites.filter((s) => keys.has(shortlistKey(s))).map((s) => ({ ...siteSnapshot(s), search, addedBy: username }));
+  if (!entries.length) back("The ticked institutions are no longer in the result of the search. Tick them again.", "#si-sites-h");
+  const { id, added } = await addEntries(to, entries, { search }, { purpose: text(formData.get("purpose"), 300), createdBy: username });
   revalidatePath("/sites/shortlists");
-  redirect(`/sites/shortlists/${shortlistId}?added=${added}`);
+  redirect(`/sites/shortlists/${id}?added=${added}`);
 }
 
 /** Adds the ticked institutions of an "All sources" overview to an existing or new shortlist. */
 export async function addRwdToShortlist(formData: FormData) {
   const username = await requirePresenter();
-  const page = text(formData.get("page"), 2000);
+  const page = text(formData.get("page"), ADDRESS_MAX);
   const rwdSearch = cleanRwdSearch(page);
-  const back = (msg: string) => redirect(`/sites?${page}&shortlistError=${encodeURIComponent(msg)}#ov-institutions`);
-  const keys = formData.getAll("inst").map((k) => String(k)).slice(0, TICKS_TOP);
-  if (!keys.length) back("Tick at least one institution.");
-  let shortlistId = text(formData.get("newName"), 120) ? "new" : text(formData.get("shortlist"), 40);
-  if (!shortlistId || shortlistId === "new") {
-    const name = text(formData.get("newName"), 120);
-    if (!name) back("Give the new shortlist a name.");
-    const list = await db.siteShortlist.create({ data: { name, purpose: text(formData.get("purpose"), 300), rwdSearch, createdBy: username } });
-    shortlistId = list.id;
-  } else if (!(await db.siteShortlist.findUnique({ where: { id: shortlistId } }))) {
-    back("That shortlist no longer exists.");
-  }
+  const back = (msg: string): never => redirect(`/sites?${page}&shortlistError=${encodeURIComponent(msg)}#ov-institutions`);
+  const keys = new Set(formData.getAll("inst").map(String).slice(0, TICKS_TOP));
+  if (!keys.size) back("Tick at least one institution.");
+  const to = await listFor(formData);
+  if ("error" in to) return back(to.error);
   const { q, o, records } = await rwdResultFor(rwdSearch).catch((e) => {
     if (e instanceof OverviewQueryError) back(e.message);
     throw e;
   });
-  let added = 0;
-  for (const i of o.institutions.filter((x) => keys.includes(x.key))) {
-    const snap = rwdSnapshot(i, q, records);
-    const exists = await db.siteShortlistEntry.findUnique({ where: { shortlistId_siteKey: { shortlistId, siteKey: snap.siteKey } } });
-    if (exists) continue;
-    const { evidence, ...rest } = snap;
-    await db.siteShortlistEntry.create({ data: { ...rest, evidence: JSON.parse(JSON.stringify(evidence)), search: rwdSearch, shortlistId, addedBy: username } });
-    added++;
-  }
-  await db.siteShortlist.update({ where: { id: shortlistId }, data: { rwdSearch } });
+  const entries = o.institutions
+    .filter((x) => keys.has(x.key))
+    .map((i) => {
+      const { evidence, ...rest } = rwdSnapshot(i, q, records);
+      return { ...rest, evidence: JSON.parse(JSON.stringify(evidence)), search: rwdSearch, addedBy: username };
+    });
+  if (!entries.length) back("The ticked institutions are no longer in the result of the search. Tick them again.");
+  const { id, added } = await addEntries(to, entries, { rwdSearch }, { purpose: text(formData.get("purpose"), 300), createdBy: username });
   revalidatePath("/sites/shortlists");
-  redirect(`/sites/shortlists/${shortlistId}?added=${added}`);
+  redirect(`/sites/shortlists/${id}?added=${added}`);
 }
 
 export async function createShortlist(formData: FormData) {
@@ -118,10 +115,8 @@ export async function updateShortlist(formData: FormData) {
   const name = text(formData.get("name"), 120);
   const accountId = text(formData.get("accountId"), 40) || null;
   if (accountId && !(await db.account.findUnique({ where: { id: accountId } }))) redirect(`/sites/shortlists/${id}`);
-  await db.siteShortlist.update({
-    where: { id },
-    data: { ...(name ? { name } : {}), purpose: text(formData.get("purpose"), 300), accountId },
-  });
+  const { count } = await db.siteShortlist.updateMany({ where: { id }, data: { ...(name ? { name } : {}), purpose: text(formData.get("purpose"), 300), accountId } });
+  if (!count) redirect(`/sites/shortlists?error=${encodeURIComponent("That shortlist was deleted meanwhile.")}`);
   revalidatePath(`/sites/shortlists/${id}`);
   redirect(`/sites/shortlists/${id}?saved=1`);
 }
@@ -130,10 +125,10 @@ export async function updateEntry(formData: FormData) {
   await requirePresenter();
   const id = text(formData.get("id"), 40);
   const status = text(formData.get("status"), 20);
-  if (!(status in SHORTLIST_STATUS)) return;
+  if (!(Object.hasOwn(SHORTLIST_STATUS, status))) return;
   const entry = await db.siteShortlistEntry.findUnique({ where: { id } });
   if (!entry) return;
-  await db.siteShortlistEntry.update({ where: { id }, data: { status, notes: text(formData.get("notes"), 2000) } });
+  await db.siteShortlistEntry.updateMany({ where: { id }, data: { status, notes: text(formData.get("notes"), 2000) } });
   revalidatePath(`/sites/shortlists/${entry.shortlistId}`);
 }
 
@@ -142,7 +137,7 @@ export async function removeEntry(formData: FormData) {
   const id = text(formData.get("id"), 40);
   const entry = await db.siteShortlistEntry.findUnique({ where: { id } });
   if (!entry) return;
-  await db.siteShortlistEntry.delete({ where: { id } });
+  await db.siteShortlistEntry.deleteMany({ where: { id } });
   revalidatePath(`/sites/shortlists/${entry.shortlistId}`);
 }
 
@@ -157,18 +152,25 @@ export async function acceptChanges(formData: FormData) {
   if (!list) redirect("/sites/shortlists");
   // Each entry is compared with the search it was added from, as on the shortlist's page.
   // Every search is run first: figures from a source that could not be read in full are never recorded.
-  const rwdRuns = [];
-  for (const [search, group] of entriesBySearch(list.entries, list, "rwd")) rwdRuns.push({ group, ...(await rwdResultFor(search)) });
-  const siteRuns = [];
-  for (const [search, group] of entriesBySearch(list.entries, list, "registry")) siteRuns.push({ group, ...(await registrySites(search)) });
-  if ([...rwdRuns, ...siteRuns].some((r) => r.incomplete.length)) redirect(notRecorded(id));
+  const rwdRuns: ({ group: typeof list.entries } & Awaited<ReturnType<typeof rwdResultFor>>)[] = [];
+  const siteRuns: ({ group: typeof list.entries } & Awaited<ReturnType<typeof registrySites>>)[] = [];
+  try {
+    for (const [search, group] of entriesBySearch(list.entries, list, "rwd")) rwdRuns.push({ group, ...(await rwdResultFor(search)) });
+    for (const [search, group] of entriesBySearch(list.entries, list, "registry")) siteRuns.push({ group, ...(await registrySites(search)) });
+  } catch (e) {
+    console.error("[shortlist] figures not recorded", e);
+    redirect(notRecorded(id));
+  }
+  if (rwdRuns.some((r) => r.incomplete.length) || siteRuns.some((r) => leavesOpen(r.group, r).length)) redirect(notRecorded(id));
+  // All of them or none: a list half recorded would compare two days with each other.
+  const writes: Prisma.PrismaPromise<unknown>[] = [];
   for (const { group, q, o, records } of rwdRuns) {
     const byKey = new Map(o.institutions.map((i) => [rwdSiteKey(i.key), i]));
     for (const e of group) {
       const i = byKey.get(e.siteKey);
       if (!i) continue;
       const snap = rwdSnapshot(i, q, records);
-      await db.siteShortlistEntry.update({ where: { id: e.id }, data: { studyKeys: snap.studyKeys, studies: snap.studies, evidence: JSON.parse(JSON.stringify(snap.evidence)) } });
+      writes.push(db.siteShortlistEntry.updateMany({ where: { id: e.id }, data: { studyKeys: snap.studyKeys, studies: snap.studies, evidence: JSON.parse(JSON.stringify(snap.evidence)) } }));
     }
   }
   for (const { group, sites } of siteRuns) {
@@ -176,13 +178,15 @@ export async function acceptChanges(formData: FormData) {
       const s = findSite(e as SiteSnapshot, sites);
       if (!s) continue;
       const snap = siteSnapshot(s);
-      await db.siteShortlistEntry.update({
-        where: { id: e.id },
-        data: { studyKeys: snap.studyKeys, studies: snap.studies, recruiting: snap.recruiting, papers: snap.papers, rorId: snap.rorId ?? e.rorId },
-      });
+      writes.push(
+        db.siteShortlistEntry.updateMany({
+          where: { id: e.id },
+          data: { studyKeys: snap.studyKeys, studies: snap.studies, recruiting: snap.recruiting, papers: snap.papers, rorId: snap.rorId ?? e.rorId },
+        }),
+      );
     }
   }
-  await db.siteShortlist.update({ where: { id }, data: { checkedAt: new Date(), changeCount: 0, changesCheckedAt: new Date() } });
+  await db.$transaction([...writes, db.siteShortlist.updateMany({ where: { id }, data: { checkedAt: new Date(), changeCount: 0, changesCheckedAt: new Date() } })]);
   revalidatePath(`/sites/shortlists/${id}`);
   revalidatePath("/sites/shortlists");
   redirect(`/sites/shortlists/${id}?accepted=1`);
@@ -195,7 +199,7 @@ export async function deleteShortlist(formData: FormData) {
   const list = await db.siteShortlist.findUnique({ where: { id } });
   if (!list) redirect("/sites/shortlists");
   if (list.createdBy !== username && !me.isAdmin) redirect(`/sites/shortlists/${id}?error=${encodeURIComponent("Only its author or an admin can delete a shortlist.")}`);
-  await db.siteShortlist.delete({ where: { id } });
+  await db.siteShortlist.deleteMany({ where: { id } });
   revalidatePath("/sites/shortlists");
   redirect("/sites/shortlists?deleted=1");
 }

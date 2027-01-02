@@ -1,7 +1,7 @@
 import "server-only";
 import { Readable } from "node:stream";
 import { promisify } from "node:util";
-import { createGunzip, gunzip as gunzipCb, gzip as gzipCb } from "node:zlib";
+import { createGunzip, createGzip, gunzip as gunzipCb, gzip as gzipCb } from "node:zlib";
 import { JsonArraySplitter } from "./site-intel-model";
 
 /**
@@ -18,7 +18,6 @@ export const gzip = promisify(gzipCb);
 export const pause = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 const SLICE = 256 * 1024;
-const BATCH = 500;
 
 /** A gzipped JSON copy, parsed after unzipping off the main thread. For small copies (a few MB). */
 export async function readJsonGz<T>(data: Uint8Array): Promise<T> {
@@ -44,14 +43,24 @@ export async function readJsonArrayGz<T>(data: Uint8Array): Promise<T[]> {
   return out;
 }
 
-/** An array of objects as gzipped JSON, written in batches, pausing between them. */
-export async function writeJsonArrayGz(items: unknown[]): Promise<Buffer<ArrayBuffer>> {
-  const parts: string[] = [];
-  for (let i = 0; i < items.length; i += BATCH) {
-    parts.push(items.slice(i, i + BATCH).map((x) => JSON.stringify(x)).join(","));
-    await pause();
+/** Objects as a gzipped JSON array, packed piece by piece: as one text DRKS's copy would take 63 MB of the server's memory. */
+export async function writeJsonArrayGz(items: Iterable<unknown>): Promise<Buffer<ArrayBuffer>> {
+  async function* pieces() {
+    let part = "[";
+    let first = true;
+    for (const x of items) {
+      part += (first ? "" : ",") + JSON.stringify(x);
+      first = false;
+      if (part.length < SLICE) continue;
+      yield Buffer.from(part, "utf8");
+      part = "";
+      await pause();
+    }
+    yield Buffer.from(`${part}]`, "utf8");
   }
-  return (await gzip(Buffer.from(`[${parts.join(",")}]`, "utf8"))) as Buffer<ArrayBuffer>;
+  const out: Buffer[] = [];
+  for await (const piece of Readable.from(pieces(), { objectMode: false, highWaterMark: 1 }).pipe(createGzip()) as AsyncIterable<Buffer>) out.push(piece);
+  return Buffer.concat(out) as Buffer<ArrayBuffer>;
 }
 
 /** After a failed read of a source, wait this long before trying again (each try can be a large download). */

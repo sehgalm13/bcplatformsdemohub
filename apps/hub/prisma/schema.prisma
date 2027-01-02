@@ -411,6 +411,8 @@ model SavedSearchComment {
   author    String
   body      String
   createdAt DateTime    @default(now())
+
+  @@index([searchId])
 }
 
 /// A hub user the search is shared with.
@@ -423,6 +425,7 @@ model SavedSearchMember {
   seenAt   DateTime?
 
   @@id([searchId, username])
+  @@index([username])
 }
 
 /// A private link to one version. Without a hub account it only shows; only its hash is stored. No email address is kept.
@@ -439,6 +442,8 @@ model SavedSearchLink {
   expiresAt DateTime
   revokedAt DateTime?
   views     SavedSearchView[]
+
+  @@index([searchId])
 }
 
 model SavedSearchView {
@@ -448,6 +453,34 @@ model SavedSearchView {
   viewedAt DateTime        @default(now())
   /// ok | expired | revoked
   outcome  String
+
+  @@index([linkId])
+}
+
+/// A search's results for the twelve hours they count as current, so that they outlive a restart (search-store.ts). No names of people.
+model KeptSearch {
+  /// Hash of the search and of the hub's version: another version reads anew
+  key  String   @id
+  /// sites | papers
+  kind String
+  /// When it was read from its sources
+  at   DateTime
+  size Int
+  data Bytes
+
+  @@index([at])
+}
+
+/// What a source answered to one small question (ROR, Wikidata, OpenAlex), shared by all searches (search-store.ts)
+model SourceAnswer {
+  kind   String
+  key    String
+  at     DateTime
+  /// { v: answer }, null when the source has none
+  answer Json
+
+  @@id([kind, key])
+  @@index([at])
 }
 
 /// A compact copy of a public registry's bulk export for Site Intelligence (DRKS has no search API):
@@ -584,6 +617,8 @@ model FeasibilityStudy {
   hospitals         FeasibilityHospital[]
   reports           FeasibilityReport[]
   logs              FeasibilityLog[]
+
+  @@index([savedSearchId])
 }
 
 /// A criterion or study element (inclusion, exclusion, index, arm, outcome, covariate, period).

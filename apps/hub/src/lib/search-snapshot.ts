@@ -71,7 +71,7 @@ async function sitesSnapshot(query: string): Promise<SearchSnapshot> {
   const regions = siteRegions(r.sites);
   const region = askedRegion(sp.region?.[0], tf.country, regions);
   const only = sp.partners?.[0] === "1" && !!idx;
-  const sort = (sp.sort?.[0] && sp.sort[0] in SORTS ? sp.sort[0] : "studies") as SiteSort;
+  const sort = (sp.sort?.[0] && Object.hasOwn(SORTS, sp.sort[0]) ? sp.sort[0] : "studies") as SiteSort;
   const ordered = sortSites(r.sites, sort);
   if (sort === "cowrote" && by && pubs!.complete) ordered.sort((a, b) => (by.get(b.key)?.n ?? 0) - (by.get(a.key)?.n ?? 0));
   const sites = filterSites(ordered.filter((s) => (!only || marks.get(s.key)!.length > 0) && (region === "world" || regions.get(s.country) === region)), tf);
@@ -171,7 +171,7 @@ async function sitesSnapshot(query: string): Promise<SearchSnapshot> {
   }
   const gaps = [
     ...incompleteReads(f),
-    ...(f.ctgov?.capped ? [`ClinicalTrials.gov: the first ${nf(f.ctgov.studies.length)} of ${nf(f.ctgov.total)} studies were read.`] : []),
+    ...(f.ctgov?.capped ? [`ClinicalTrials.gov: the first ${nf(f.ctgov.found)} of ${nf(f.ctgov.total)} studies were read.`] : []),
     ...(f.ctis?.capped ? [`CTIS: the latest ${nf(f.ctis.read)} of ${nf(f.ctis.matched)} trials were read.`] : []),
     ...(f.isrctn?.capped ? [`ISRCTN: the first ${nf(f.isrctn.read)} of ${nf(f.isrctn.total)} studies were read.`] : []),
     ...(ror.error ? [ror.error] : []),

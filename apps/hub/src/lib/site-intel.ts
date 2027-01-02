@@ -9,8 +9,10 @@ import { withRor, type RorInfo } from "./ror";
 import { withWikidata, type WikidataInfo } from "./wikidata";
 import { loadSiteAliases, loadSiteTopics } from "@demo-hub/content";
 import { aggregateSites, aliasIndex, type AliasLookup, SiteQueryError, topicMatcher, type TopicDef, COUNTRY_GROUPS, mergeStudies, ctgovSyntax, namesOf, REGISTRIES, type RegStudy, type Registry, type SiteQuery, type SiteResult } from "./site-intel-model";
-import { joinWork, NAMES_STEP, namesFound, nf, over, plan, say, sharedWork, step, testPause, type Planned, type Track } from "./progress";
-import { forgetLargeSearches, onLargeSearch, readOnce, searching, shared, trimCache, releaseCopies } from "./shared";
+import { joinWork, NAMES_STEP, namesFound, nf, over, plan, say, sharedWork, some, step, testPause, type Planned, type Track } from "./progress";
+import { KEPT_MS, keepSearch, keptSearch } from "./search-store";
+import { packSites, unpackSites } from "./site-pack";
+import { forgetLargeSearches, forgetReads, onLargeSearch, readOnce, searching, shared, trimCache, releaseCopies } from "./shared";
 
 /** EU and EEA countries: the only ones CTIS covers. */
 const EEA = new Set(COUNTRY_GROUPS[0].countries);
@@ -40,12 +42,15 @@ export async function findNames(condition: string) {
   await step("names", "asking Claude for every name of the disease", () => learnNames(condition), () => namesFound(ctgovSyntax(condition) ? [condition] : allNamesOf(condition)));
 }
 
+/** What a registry's own reading said, without its studies: they stand in the joined list, each once. */
+type Read<T> = Omit<T, "studies"> & { found: number; /** Some titles may not be shown (DRKS). */ hiddenTitles?: true };
+const readOf = <T extends { studies: RegStudy[] }>({ studies, ...rest }: T): Read<T> => ({ ...rest, found: studies.length, ...(studies.some((s) => s.titleHidden) ? { hiddenTitles: true as const } : {}) });
 export interface RegistriesFetch {
   studies: RegStudy[];
-  ctgov?: CtFetch;
-  ctis?: CtisFetch;
-  isrctn?: IsrctnFetch;
-  drks?: DrksFetch;
+  ctgov?: Read<CtFetch>;
+  ctis?: Read<CtisFetch>;
+  isrctn?: Read<IsrctnFetch>;
+  drks?: Read<DrksFetch>;
   /** Why a registry was not searched, or why it failed. */
   notes: { registry: Registry; kind: "skipped" | "error" | "partial"; message: string }[];
   /** Studies found in more than one registry (matched by a registry number one of them records). */
@@ -69,8 +74,8 @@ export async function searchRegistries(q: SiteQuery, opts: { refresh?: boolean }
     useCtis
       ? step("ctis", "asking by every name", () => searchCtis(q, opts), (v) => `${nf(v.studies.length)} trials${v.failed ? `; ${nf(v.failed)} records could not be read yet` : ""}`)
       : (over("ctis", q.types.length === 1 ? "not searched: it has no observational studies" : "not searched: none of the countries is in the EU or EEA", "skipped"), Promise.resolve(undefined)),
-    step("isrctn", "asking the registry", () => testPause(q.condition).then(() => searchIsrctn(q, opts)), (v) => `${nf(v.studies.length)} studies`),
-    step("drks", "comparing every study of the hub's daily copy", () => searchDrks(q, opts), (v) => `${nf(v.studies.length)} studies, of ${nf(v.records)} compared`),
+    step("isrctn", "asking the registry", () => testPause(q.condition).then(() => searchIsrctn(q, opts)), (v) => `${some(v.studies.length, "study", "studies")}`),
+    step("drks", "comparing every study of the hub's daily copy", () => searchDrks(q, opts), (v) => `${some(v.studies.length, "study", "studies")}, of ${nf(v.records)} compared`),
   ]);
   say("join", "matching their study numbers");
   const fail = (registry: Registry, r: PromiseRejectedResult) => {
@@ -96,13 +101,13 @@ export async function searchRegistries(q: SiteQuery, opts: { refresh?: boolean }
     });
   }
   const merged = mergeStudies(g?.studies ?? [], c?.studies ?? [], i?.studies ?? [], d?.studies ?? []);
-  over("join", `${nf(merged.length)} studies, each counted once; ${nf(merged.filter((s) => s.registries.length > 1).length)} are in more than one registry`);
+  over("join", `${some(merged.length, "study", "studies")}, each counted once; ${nf(merged.filter((s) => s.registries.length > 1).length)} are in more than one registry`);
   return {
     studies: merged,
-    ctgov: g,
-    ctis: c,
-    isrctn: i,
-    drks: d,
+    ctgov: g && readOf(g),
+    ctis: c && readOf(c),
+    isrctn: i && readOf(i),
+    drks: d && readOf(d),
     notes,
     inSeveral: merged.filter((s) => s.registries.length > 1).length,
     retrievedAt: new Date().toISOString(),
@@ -113,6 +118,9 @@ export async function searchRegistries(q: SiteQuery, opts: { refresh?: boolean }
 export function incompleteReads(f: RegistriesFetch): string[] {
   return f.notes.filter((n) => n.kind !== "skipped").map((n) => (n.kind === "error" ? `${REGISTRIES[n.registry].label}: ${n.message}` : n.message));
 }
+
+/** The registries behind `incompleteReads`. */
+export const unreadRegistries = (f: RegistriesFetch): Registry[] => [...new Set(f.notes.filter((n) => n.kind !== "skipped").map((n) => n.registry))];
 
 /** The source lines for the page and the CSV: one per registry that answered. */
 export function sourceLines(f: RegistriesFetch): string[] {
@@ -163,8 +171,8 @@ export async function runSiteSearch(
   const { fetched, result: grouped, ror, recentFrom, topic } = await search;
   const names = namesOf(allNames(q));
   const [{ result: withP, papers }, { result: withW, wikidata }] = await Promise.all([
-    step("papers", `the last five years, ${nf(Math.min(200, grouped.sites.filter((s) => s.ror).length))} hospitals`, () => withPapers(grouped, names, recentFrom, toYear), ({ papers: p }) => (p.error ? { state: "failed", note: p.error } : `counted for ${nf(p.counted)} hospitals`)),
-    step("facts", "asking for the recognised hospitals", () => withWikidata(grouped), ({ wikidata: w }) => (w.error ? { state: "failed", note: w.error } : `found for ${nf(w.matched)} hospitals`)),
+    step("papers", `the last five years, ${some(Math.min(200, grouped.sites.filter((s) => s.ror).length), "hospital", "hospitals")}`, () => withPapers(grouped, names, recentFrom, toYear), ({ papers: p }) => (p.error ? { state: "failed", note: p.error } : `counted for ${some(p.counted, "hospital", "hospitals")}`)),
+    step("facts", "asking for the recognised hospitals", () => withWikidata(grouped), ({ wikidata: w }) => (w.error ? { state: "failed", note: w.error } : `found for ${some(w.matched, "hospital", "hospitals")}`)),
   ]);
   // Both add to the same rows: take paper counts from one and Wikidata facts from the other.
   const facts = new Map(withW.sites.map((s) => [s.key, s.wikidata]));
@@ -186,13 +194,14 @@ interface Grouped {
   ror: RorInfo;
   recentFrom: number;
   topic: { def: TopicDef; before: number } | null;
+  /** When its registries were read. */
+  at: number;
 }
-const GROUPED_MS = 12 * 60 * 60 * 1000;
-/** A result that lacks a registry, a part of one or the hospital list is made again sooner. */
+/** A result that lacks a registry, a part of one or the hospital list is looked at again sooner. */
 const GROUPED_PART_MS = 5 * 60 * 1000;
 /** How much the stored results may weigh together (site and study records); the newest always stays. */
 const GROUPED_WEIGHT = 40_000;
-const groups = shared("site-intel.grouped", () => new Map<string, { until: number; weight: number; value: Promise<Grouped>; track: Track }>());
+const groups = shared("site-intel.grouped", () => new Map<string, { /** Current for twelve hours from its reading. */ until: number; /** Something is missing: when to ask for it again. */ again: number; weight: number; value: Promise<Grouped>; track: Track }>());
 
 onLargeSearch("grouped", () => groups.forEach((g, k) => g.weight > GROUPED_WEIGHT / 2 && groups.delete(k)));
 
@@ -208,24 +217,60 @@ function groupedSearch(typed: SiteQuery, opts: { refresh?: boolean } = {}): Prom
   const hit = groups.get(key);
   if (hit && !opts.refresh && Date.now() < hit.until) {
     joinWork(hit.track);
-    return hit.value;
+    if (Date.now() < hit.again) return hit.value;
+    hit.again = Date.now() + GROUPED_PART_MS;
+    return hit.value.then(async (was) => ((await stillMissing(q, was)) ? was : makeGrouped(key, q, {})));
   }
+  return makeGrouped(key, q, opts);
+}
+
+function makeGrouped(key: string, q: SiteQuery, opts: { refresh?: boolean }): Promise<Grouped> {
   releaseCopies();
   forgetLargeSearches();
-  const { value, track } = sharedWork(() => searching(group(q, opts)));
+  let kept = false;
+  const { value, track } = sharedWork(async () => {
+    const before = opts.refresh ? null : await keptSearch("sites", key);
+    const was = before && unpackSites<Grouped>(before.items);
+    if (!was) return searching(group(q, opts));
+    kept = true;
+    plan(REGISTRY_STEPS);
+    for (const s of REGISTRY_STEPS) over(s.id, `read at ${new Date(was.at).toISOString().slice(11, 16)} UTC, still current`);
+    return was;
+  });
   if (process.env.CTGOV_FIXTURE) return value;
-  const mine = { until: Date.now() + GROUPED_MS, weight: 0, value, track };
+  const mine = { until: Date.now() + KEPT_MS, again: Infinity, weight: 0, value, track };
   groups.delete(key);
   groups.set(key, mine);
   value.then(
     (v) => {
       mine.weight = v.fetched.studies.length * 10 + v.result.sites.reduce((n, s) => n + 5 + s.studies.length, 0);
-      if (incompleteReads(v.fetched).length || !v.ror.list || v.ror.missing) mine.until = Date.now() + GROUPED_PART_MS;
+      mine.until = v.at + KEPT_MS;
+      if (incompleteReads(v.fetched).length || !v.ror.list || v.ror.missing) mine.again = kept ? 0 : Date.now() + GROUPED_PART_MS;
       trimCache(groups, (g) => g.weight, GROUPED_WEIGHT);
+      if (kept) return;
+      // The registries' own answers of a large search stand in the joined list: a second copy is room its papers need.
+      forgetReads(["ctgov", "ctis"]);
+      void keepSearch("sites", key, v.at, () => packSites(v));
     },
     () => groups.get(key) === mine && groups.delete(key),
   );
   return value;
+}
+
+/** Nobody waits longer than this for a registry that was down. */
+const ASK_AGAIN_MS = 3_000;
+/**
+ * Whether a result would be the same if it were made again: only registries that were down are missing, and they still are. They
+ * alone are asked. Grouping everything anew every five minutes while one registry is down (ISRCTN, for weeks in December 2026)
+ * took the server as long as the search itself.
+ */
+async function stillMissing(q: SiteQuery, was: Grouped): Promise<boolean> {
+  const missing = was.fetched.notes.filter((n) => n.kind !== "skipped");
+  if (!was.ror.list || was.ror.missing || missing.some((n) => n.kind !== "error")) return false;
+  const ask: Record<Registry, () => Promise<unknown>> = { ctgov: () => searchStudies(q), ctis: () => searchCtis(q), isrctn: () => searchIsrctn(q), drks: () => searchDrks(q) };
+  const late = new Promise<false>((r) => setTimeout(r, ASK_AGAIN_MS, false));
+  const answers = await Promise.all(missing.map((n) => Promise.race([ask[n.registry]().then(() => true, () => false), late])));
+  return !answers.some(Boolean);
 }
 
 async function group(q: SiteQuery, opts: { refresh?: boolean }): Promise<Grouped> {
@@ -239,9 +284,9 @@ async function group(q: SiteQuery, opts: { refresh?: boolean }): Promise<Grouped
   const fetched = match ? { ...all, studies: all.studies.filter((st) => match(st.title).length > 0) } : all;
   say("sites", "one row per hospital, whatever the spelling");
   const rows = aggregateSites(fetched.studies, q.countries, recentFrom, siteAliases());
-  over("sites", `${nf(rows.sites.length)} institutions`);
+  over("sites", `${some(rows.sites.length, "institution", "institutions")}`);
   const { result, ror } = await step("ror", "comparing with the list of the world's hospitals", () => withRor(rows, recentFrom), ({ ror: r }) => (r.error ? { state: "failed", note: r.error } : `${nf(r.matched)} recognised; ${nf(r.combined)} double rows joined`));
-  return { fetched, result, ror, recentFrom, topic: def ? { def, before: all.studies.length } : null };
+  return { fetched, result, ror, recentFrom, topic: def ? { def, before: all.studies.length } : null, at: Date.now() };
 }
 
 /** The alias list (content/sites/aliases.yaml). */

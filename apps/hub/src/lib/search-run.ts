@@ -160,7 +160,11 @@ export interface Found {
 }
 /** What every page found, in order; a page still being put together says so. */
 export async function foundOf(runId: string): Promise<Found[]> {
-  const rows = await db.searchRunStep.findMany({ where: { runId } });
+  const states = await db.searchRunStep.findMany({ where: { runId }, omit: { snapshot: true } });
+  // While a page is still being put together nothing is shown yet, and the page asks every three seconds: the results stay where they are.
+  const working = states.some((r) => r.took !== r.query);
+  const kept = new Map(working ? [] : (await db.searchRunStep.findMany({ where: { runId }, select: { step: true, snapshot: true } })).map((r) => [r.step, r.snapshot]));
+  const rows = states.map((r) => ({ ...r, snapshot: kept.get(r.step) ?? null }));
   return STEPS.flatMap(({ id }) => {
     const r = rows.find((x) => x.step === id);
     if (!r) return [];
@@ -183,7 +187,11 @@ export async function lastSearches(username: string): Promise<{ id: string; scop
   });
 }
 /** What the pages found is let go after two weeks (it is found again when such a search is opened); each person's last searches stay listed. */
+const tidied = shared("search-run.tidied", () => ({ at: 0 }));
 async function tidy() {
+  // Once an hour is enough; it ran with every view that was opened.
+  if (Date.now() - tidied.at < 60 * 60 * 1000) return;
+  tidied.at = Date.now();
   const before = new Date(Date.now() - WEEKS_KEPT_MS);
   await db.$executeRaw`DELETE FROM "SearchRun" WHERE "updatedAt" < ${before} AND "id" NOT IN (SELECT "id" FROM (SELECT "id", row_number() OVER (PARTITION BY "username" ORDER BY "updatedAt" DESC) AS n FROM "SearchRun") r WHERE n <= ${LAST})`;
   await db.$executeRaw`UPDATE "SearchRunStep" s SET "snapshot" = NULL, "took" = '', "takenAt" = NULL, "error" = '' FROM "SearchRun" r WHERE s."runId" = r."id" AND r."updatedAt" < ${before} AND s."took" <> ''`;

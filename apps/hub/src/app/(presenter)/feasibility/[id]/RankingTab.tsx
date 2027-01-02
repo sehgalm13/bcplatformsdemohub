@@ -269,7 +269,9 @@ export function RankingTab({ study, ranking, changed, asked, kept, sp, partners,
             <table className="si-table fc-table rs-table">
               <thead>
                 <tr>
-                  <th aria-label="Open" />
+                  <th scope="col">
+                    <span className="sr-only">Open</span>
+                  </th>
                   <th scope="col">Ask</th>
                   <th scope="col">Rank</th>
                   <th scope="col">Hospital</th>

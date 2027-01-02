@@ -24,7 +24,7 @@ export function SearchBox({ open, summary, children, testid, first }: { open: bo
         {change}
       </div>
     );
-  return (
+  const box = (
     <details className="card si-searchbox" open={open} data-shut={open ? undefined : ""} data-testid={testid ?? "si-searchbox"}>
       <summary>
         {what}
@@ -32,10 +32,18 @@ export function SearchBox({ open, summary, children, testid, first }: { open: bo
           <span className="when-closed">{first ? "Edit search" : "Filters"}</span>
           <span className="when-open">{first ? "Hide search" : "Hide filters"}</span>
         </span>
-        {change}
       </summary>
       {children}
     </details>
+  );
+  // Beside the line that folds, not in it: one control inside another is announced as neither.
+  return change && !open ? (
+    <div className="si-searchline">
+      {box}
+      {change}
+    </div>
+  ) : (
+    box
   );
 }
 const withEdit = (query: string) => {

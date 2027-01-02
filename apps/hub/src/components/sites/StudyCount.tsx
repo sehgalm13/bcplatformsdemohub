@@ -68,6 +68,8 @@ export function StudyCount({
         popoverTarget={`sc-${id}`}
         onClick={load}
         title={`Open the ${n === 1 ? noun : `${n} ${many}`}`}
+        aria-label={heading.includes(n.toLocaleString("en-GB")) ? heading : `${n.toLocaleString("en-GB")}, ${heading}`}
+        aria-haspopup="dialog"
         data-testid={testId}
       >
         {n.toLocaleString("en-GB")}
@@ -75,6 +77,8 @@ export function StudyCount({
       <div
         id={`sc-${id}`}
         popover="auto"
+        role="dialog"
+        aria-label={heading}
         className="fz-studypop si-studypop"
         data-testid="si-studypop"
       >
@@ -92,9 +96,9 @@ export function StudyCount({
               </button>
             </div>
             {!data ? (
-              <p className="small muted">Loading the {many}…</p>
+              <p className="small muted" role="status">Loading the {many}…</p>
             ) : "error" in data ? (
-              <p className="small issue-warning">{data.error}</p>
+              <p className="small issue-warning" role="alert">{data.error}</p>
             ) : (
               <ul>
                 {data.studies.map((st) => (
