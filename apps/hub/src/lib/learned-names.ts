@@ -33,13 +33,13 @@ const version = () => `${prompts().names.version}.${prompts().namesCheck.version
 
 const keep = (key: string, l: Learned | null) => {
   state.rows.set(key, l);
-  if (l) for (const n of [l.name, ...l.names, ...l.short]) if (!state.rows.get(searchable.key(n))) state.rows.set(searchable.key(n), l);
+  if (l) for (const n of [l.name, ...l.names]) if (!state.rows.get(searchable.key(n))) state.rows.set(searchable.key(n), l);
 };
 /** What was gathered before, read once when the server starts. */
 export const loadLearnedNames = (): Promise<void> =>
   (state.loaded ??= (async () => {
     if (process.env.CTGOV_FIXTURE) return;
-    for (const r of await db.diseaseNames.findMany({ where: { version: version() } })) keep(r.key, r.name ? { name: r.name, names: r.names, short: r.short, french: r.french, dutch: r.dutch, icd10: r.icd10 } : null);
+    for (const r of await db.diseaseNames.findMany({ where: { version: version() } })) keep(r.key, r.name ? { name: r.name, names: r.names, french: r.french, dutch: r.dutch, icd10: r.icd10 } : null);
   })().catch((e) => {
     state.loaded = null;
     console.warn(`[names] not loaded: ${e instanceof Error ? e.message.slice(0, 200) : e}`);
@@ -55,11 +55,8 @@ export function nameGroups(): string[][] {
 }
 /** Names only Claude gave: a registry's own synonyms are not asked for them (`ctgovOwnWords`). */
 export const isGathered = (name: string): boolean => (nameGroups(), made!.groups.gathered.has(searchable.key(name)));
-/** A short form as the disease it was gathered for ("HS"); anything else as it is. */
-export const resolved = (condition: string): string => {
-  nameGroups();
-  return made!.groups.shorts.get(searchable.key(condition)) ?? condition;
-};
+/** What was typed as the disease it was gathered for; anything else as it is. A short form is gathered when somebody types it: "COLD" is also COPD, "cold" is not. */
+export const resolved = (condition: string): string => state.rows.get(searchable.key(condition))?.name ?? condition;
 /** All names of a disease, the same whichever was typed; none for an empty search. */
 export const allNamesOf = (condition: string): string[] => (condition.trim() ? diseaseNames(resolved(condition), nameGroups()) : []);
 
@@ -75,7 +72,7 @@ gathered.of = (names) => {
   return beside;
 };
 
-const Names = z.object({ single: z.boolean(), name: z.string(), names: z.array(z.string()), short: z.array(z.string()), french: z.array(z.string()), dutch: z.array(z.string()), icd10: z.array(z.string()) });
+const Names = z.object({ single: z.boolean(), name: z.string(), names: z.array(z.string()), french: z.array(z.string()), dutch: z.array(z.string()), icd10: z.array(z.string()) });
 const Judged = z.object({ entries: z.array(z.object({ n: z.number().int(), same: z.boolean() })) });
 let client: Anthropic | null = null;
 async function ask<T extends z.ZodType>(schema: T, system: string, content: string, effort: "low" | "medium" = "low"): Promise<z.infer<T>> {
@@ -105,9 +102,9 @@ async function gather(typed: string, key: string) {
     const at1 = offered.names.length;
     const at2 = at1 + french.length;
     found = { ...offered, names: kept(offered.names, 0), french: kept(french, at1), dutch: kept(dutch, at2), icd10: kept(icd10, at2 + dutch.length) };
-    console.log(`[names] ${typed} (${((Date.now() - at) / 1000).toFixed(1)} s): ${[found.name, ...found.names].join(" | ")}; short ${found.short.join(", ") || "none"}; French ${found.french!.join(", ") || "none"}; Dutch ${found.dutch!.join(", ") || "none"}; ICD-10 ${found.icd10!.join(", ") || "none"}${same.size < entries.length ? `; left out: ${entries.filter((_, n) => !same.has(n)).join(" | ")}` : ""}`);
+    console.log(`[names] ${typed} (${((Date.now() - at) / 1000).toFixed(1)} s): ${[found.name, ...found.names].join(" | ")}; French ${found.french!.join(", ") || "none"}; Dutch ${found.dutch!.join(", ") || "none"}; ICD-10 ${found.icd10!.join(", ") || "none"}${same.size < entries.length ? `; left out: ${entries.filter((_, n) => !same.has(n)).join(" | ")}` : ""}`);
   } else console.log(`[names] ${typed}: no single disease`);
-  const data = { name: found?.name ?? "", names: found?.names ?? [], short: found?.short ?? [], french: found?.french ?? [], dutch: found?.dutch ?? [], icd10: found?.icd10 ?? [], version: version(), at: new Date() };
+  const data = { name: found?.name ?? "", names: found?.names ?? [], french: found?.french ?? [], dutch: found?.dutch ?? [], icd10: found?.icd10 ?? [], version: version(), at: new Date() };
   await db.diseaseNames.upsert({ where: { key }, create: { key, ...data }, update: data });
   keep(key, found);
 }

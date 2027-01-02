@@ -38,6 +38,10 @@ await db.presenter.create({
 await db.presenter.create({
   data: { username: "e2e-searcher", passwordHash: await hashPassword(presenterPassword), mustChangePassword: false, createdBy: "e2e" },
 });
+// The study's test searches the same disease and countries as another test at the same time: one person's searches are one.
+await db.presenter.create({
+  data: { username: "e2e-planner", passwordHash: await hashPassword(presenterPassword), mustChangePassword: false, createdBy: "e2e" },
+});
 
 const account = await db.account.create({
   data: {

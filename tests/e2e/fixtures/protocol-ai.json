@@ -1,6 +1,6 @@
 {
  "diseaseNames": {
-  "epcc": {"name": "melanoma", "names": ["example pigment cell cancer"], "short": ["EPCC"]}
+  "epcc": {"name": "melanoma", "names": ["example pigment cell cancer"]}
  },
  "diseaseOverview": {
   "lung cancer": {

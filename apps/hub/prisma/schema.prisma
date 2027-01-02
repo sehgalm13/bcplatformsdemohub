@@ -493,8 +493,6 @@ model DiseaseNames {
   name    String
   /// Other full names of exactly the same disease
   names   String[]
-  /// Short forms: understood when typed, never looked for
-  short   String[]
   /// In French and Dutch, for the two national catalogues
   french  String[]
   dutch   String[]

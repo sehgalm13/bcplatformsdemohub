@@ -353,7 +353,7 @@ async function readProtocol(page: Page, study: string) {
 
 test("a study rests on a saved search: fixed, moved only to a new one while nobody was asked, nothing of it on the private link", async ({ page, browser }) => {
   test.setTimeout(150_000);
-  await signIn(page, "searcher");
+  await signIn(page, "planner");
   await openResults(page, "/sites?condition=lung+cancer&countries=Germany&countries=France&since=2016");
   await save(page, "E2E Fictional Pharma", "Before the protocol");
   const saved = page.url().split("?")[0];

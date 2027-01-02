@@ -83,7 +83,7 @@ const UNIT: Record<Per, RegExp> = {
   percent: /%|\bper\s?cent\b|\b(?:per|\/)\s?100\b(?![\s,.]?0)/i,
   per_1000: /(?:per|\/)\s?(?:1[\s,.]?000|thousand)\b(?![\s,.]?000)/i,
   per_10000: /(?:per|\/)\s?10[\s,.]?000\b(?![\s,.]?000)/i,
-  per_100000: /100[\s,.]?000|\b10\s?\^?5\b|10⁵|10⁻⁵|10\s?[-–−]\s?5|100\s?k\b|hundred thousand/i,
+  per_100000: /100[\s,.]?000|1,00,000|\b10\s?\^?5\b|10⁵|10⁻⁵|10\s?[-–−]\s?5|100\s?k\b|hundred thousand/i,
   per_million: /million|1[\s,.]?000[\s,.]?000|10⁶/i,
   one_in: /\b(?:one|1)(?: [a-z]+)? (?:in|of|per|out of)\b|\b1\s?[:\/]\s?\d/i,
   people: /\b(?:cases|patients|people|persons|individuals|inhabitants|subjects|adults|children|women|men|newborns|births)\b/i,

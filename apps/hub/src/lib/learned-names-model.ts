@@ -6,8 +6,6 @@ export interface Learned {
   name: string;
   /** Other full names of exactly the same disease. */
   names: string[];
-  /** Usual short forms: understood when typed, never looked for in texts, where three letters mean many things. */
-  short: string[];
   /** The same disease in French and Dutch, for the two national catalogues, and its ICD-10 categories, for records that name it by code only. */
   french?: string[];
   dutch?: string[];
@@ -36,16 +34,14 @@ export function standing(said: Learned, typed: string, team: string[][]): Learne
     spellings(n).map(even).forEach((x) => seen.add(x));
     names.push(n);
   }
-  const short = [...new Set([...said.short, ...(typed === typed.toUpperCase() ? [typed] : [])].map(clean).filter((s) => /^[A-Z][A-Za-z0-9-]{1,9}$/.test(s) && /[A-Z].*[A-Z]/.test(s)))].slice(0, 4);
   const few = (l: string[] = []) => [...new Set(l.map(clean).filter((n) => n.length >= 3 && n.length <= 80 && !/[,;:()[\]{}"|]/.test(n)))].slice(0, 4);
   const icd10 = [...new Set((said.icd10 ?? []).map((c) => c.trim().toUpperCase()).filter((c) => /^[A-TV-Z]\d{2}(?:\.\d)?$/.test(c)))].slice(0, 5);
-  return { name: first, names: names.slice(0, MAX_NAMES), short, french: few(said.french), dutch: few(said.dutch), icd10 };
+  return { name: first, names: names.slice(0, MAX_NAMES), french: few(said.french), dutch: few(said.dutch), icd10 };
 }
 
 /** The team's groups with what was gathered for them, and a group of its own for every other disease. */
-export function withLearned(team: string[][], learned: Learned[]): { all: string[][]; gathered: Set<string>; /** The disease a short form or a wider word was gathered for, by what was typed. */ shorts: Map<string, string> } {
+export function withLearned(team: string[][], learned: Learned[]): { all: string[][]; gathered: Set<string> } {
   const gathered = new Set<string>();
-  const shorts = new Map<string, string>();
   const owner = new Map(team.flatMap((g, i) => g.flatMap((n) => spellings(n).map((s) => [even(s), i] as const))));
   const all = team.map((g) => [...g]);
   for (const l of learned) {
@@ -59,12 +55,10 @@ export function withLearned(team: string[][], learned: Learned[]): { all: string
       gathered.add(even(n));
       if (at !== undefined) spellings(n).forEach((s) => owner.set(even(s), at));
     }
-    // Typed, a short form finds its disease; it is never looked for itself.
-    for (const s of l.short) if (!owner.has(even(s)) && !shorts.has(even(s))) shorts.set(even(s), group[0]);
     if (at === undefined) {
       group.forEach((n) => spellings(n).forEach((s) => owner.set(even(s), all.length)));
       all.push(group);
     }
   }
-  return { all, gathered, shorts };
+  return { all, gathered };
 }
