@@ -78,10 +78,10 @@ gathered.of = (names) => {
 const Names = z.object({ single: z.boolean(), name: z.string(), names: z.array(z.string()), short: z.array(z.string()), french: z.array(z.string()), dutch: z.array(z.string()), icd10: z.array(z.string()) });
 const Judged = z.object({ entries: z.array(z.object({ n: z.number().int(), same: z.boolean() })) });
 let client: Anthropic | null = null;
-async function ask<T extends z.ZodType>(schema: T, system: string, content: string): Promise<z.infer<T>> {
+async function ask<T extends z.ZodType>(schema: T, system: string, content: string, effort: "low" | "medium" = "low"): Promise<z.infer<T>> {
   client ??= new Anthropic({ maxRetries: 2, timeout: 60_000 });
   const msg = await client.beta.messages
-    .stream({ model: MODEL, max_tokens: 6000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default", system, output_config: { effort: "low", format: betaZodOutputFormat(schema) }, messages: [{ role: "user", content }] })
+    .stream({ model: MODEL, max_tokens: 10_000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default", system, output_config: { effort, format: betaZodOutputFormat(schema) }, messages: [{ role: "user", content }] })
     .finalMessage();
   if (msg.stop_reason === "refusal" || msg.stop_reason === "max_tokens" || !msg.parsed_output) throw new Error(`Claude's answer could not be used (${msg.stop_reason})`);
   return msg.parsed_output as z.infer<T>;
@@ -92,7 +92,7 @@ async function gather(typed: string, key: string) {
   today.setUTCHours(0, 0, 0, 0);
   if ((await db.diseaseNames.count({ where: { at: { gte: today } } })) >= A_DAY) throw new Error("today's limit is reached");
   const at = Date.now();
-  const said = await ask(Names, prompts().names.text, `<typed>${JSON.stringify(typed)}</typed>`);
+  const said = await ask(Names, prompts().names.text, `<typed>${JSON.stringify(typed)}</typed>`, "medium");
   let found: Learned | null = null;
   if (said.single && said.name.trim()) {
     // What was typed is judged too: a wider name must not become the disease.

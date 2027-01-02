@@ -20,7 +20,7 @@ export const searchable = {
   disease: (t: string) => t.length >= 3 && t.length <= 120 && !/["()[\]{}|:]|\b(?:AND|OR|NOT)\b/.test(t) && /\p{L}{2}/u.test(t),
 };
 /** More would make every registry's question longer without finding more. */
-export const MAX_NAMES = 8;
+export const MAX_NAMES = 10;
 
 /** Claude's answer with only names that can be searched: one spelling each, none the hub has, no short forms, commas or opposites. What was typed is among them when it is not the usual name. */
 export function standing(said: Learned, typed: string, team: string[][]): Learned {

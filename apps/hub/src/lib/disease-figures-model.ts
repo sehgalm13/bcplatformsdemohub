@@ -12,7 +12,7 @@ import { bareText } from "./treatments-model";
  * averaged; only men and women, where a register counts them apart, are added up, and the line says so.
  */
 /** Raise it with every change to the checks or the research: every disease is then looked for again. */
-export const FIGURE_RULES = 1;
+export const FIGURE_RULES = 2;
 export const MEASURES = ["prevalence", "incidence", "birth"] as const;
 export type Measure = (typeof MEASURES)[number];
 export const PERS = ["percent", "per_1000", "per_10000", "per_100000", "per_million", "one_in", "people"] as const;

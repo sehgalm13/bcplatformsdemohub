@@ -20,6 +20,8 @@ import type { Asker } from "./treatments";
  * are sent.
  */
 const PAPER_SEARCHES = 6;
+/** And these when something did not stand or a country has nothing yet. */
+const MORE = 4;
 const FOUND = 12;
 const ARTICLES = 4;
 const WEB_SEARCHES = 5;
@@ -56,6 +58,15 @@ async function papers(term: string): Promise<{ total: number; records: PubmedRec
   return { total: Number(found.esearchresult?.count ?? 0) || 0, records };
 }
 
+const sentBack = (kept: number, wrong: string[], without: string[]) =>
+  [
+    `${kept} of the figures stand and are kept.`,
+    wrong.length ? `These do not:\n${wrong.map((w) => `- ${w}`).join("\n")}\nCorrect what can be corrected. Where a page does not show its number, a paper in PubMed often states the same one.` : "",
+    without.length ? `Still without any figure: ${without.join(", ")}. Look once more for each, with other words, in the country's own language, and on the website of its register or health institute.` : "",
+    `You have ${MORE} more PubMed searches. Then call \`report\` once more with the corrected and new figures only, without those that are kept; with an empty list when nothing good exists.`,
+  ]
+    .filter(Boolean)
+    .join("\n");
 type Judge = (figures: RawFigure[], sources: Map<string, FigureSource>) => Promise<{ good: CommonFigure[]; wrong: string[] }>;
 /** Claude's research: what it reports is checked at once, and what did not stand goes back to it once, with the reason. */
 async function research(client: Anthropic, prompt: string, names: string[], areas: string[], known: string[], judge: Judge, say: (doing: string) => void): Promise<CommonFigure[]> {
@@ -66,7 +77,7 @@ async function research(client: Anthropic, prompt: string, names: string[], area
   const run = async (name: string, input: unknown): Promise<string> => {
     try {
       if (name === "search_pubmed") {
-        if (did.papers++ >= PAPER_SEARCHES) return "No more PubMed searches. Call `report` with what you have.";
+        if (did.papers++ >= PAPER_SEARCHES + (first ? MORE : 0)) return "No more PubMed searches for now. Call `report` with what you have.";
         const { total, records } = await papers(String((input as { query?: unknown }).query ?? "").slice(0, 1500));
         const given = records.map((r) => {
           const text = r.abstract.map((p) => p.text).join(" ");
@@ -136,10 +147,11 @@ async function research(client: Anthropic, prompt: string, names: string[], area
       console.log(`[overview] ${names[0]}, how common: ${used.in} tokens in, ${used.written} new in the cache, ${used.cached} from it, ${used.out} out; ${did.papers} PubMed searches, ${did.articles} articles, ${did.web} web searches, ${did.pages} pages: ${[...sources.values()].filter((s) => s.page).map((s) => s.url).join(" ")}`);
       const { good, wrong } = await judge(Report.parse(report.input).figures, sources);
       const all = firstOfEach([...good, ...(first ?? [])]);
-      if (first || !wrong.length || turn > TURNS - 4) return all;
+      const without = areas.filter((a) => !WIDE.includes(a) && !all.some((f) => f.area === a) && !known.some((k) => k.includes(a)));
+      if (first || (!wrong.length && !without.length) || turn > TURNS - 4) return all;
       first = good;
       messages.push({ role: "assistant", content: msg.content as Anthropic.Beta.BetaContentBlockParam[] });
-      messages.push({ role: "user", content: calls.map((c) => ({ type: "tool_result" as const, tool_use_id: c.id, content: c === report ? `${good.length} of the figures stand and are kept. These do not:\n${wrong.map((w) => `- ${w}`).join("\n")}\nCorrect what can be corrected, or look for another source where an area has no figure now. Then call \`report\` once more with these only, without those that are kept; with an empty list when nothing better exists.` : "Not run." })) });
+      messages.push({ role: "user", content: calls.map((c) => ({ type: "tool_result" as const, tool_use_id: c.id, content: c === report ? sentBack(good.length, wrong, without) : "Not run." })) });
       continue;
     }
     messages.push({ role: "assistant", content: msg.content as Anthropic.Beta.BetaContentBlockParam[] });
