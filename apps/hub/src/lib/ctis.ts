@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { shortestNames, spellings } from "./disease-names";
 import { nf, say } from "./progress";
 import { compactCtis, ctisNamed, ctisNames, ctisRowMatches, fromCtis, namesOf, type CtisSearchRow, type CtisTrial, type RegStudy, type SiteQuery } from "./site-intel-model";
-import { KEEP_WEIGHT, shared, trimCache } from "./shared";
+import { droppable, KEEP_WEIGHT, onLargeSearch, shared, trimCache } from "./shared";
 import { db } from "./db";
 import { pause, readJsonArrayGz, writeJsonArrayGz } from "./snapshot-io";
 
@@ -57,6 +57,7 @@ export interface CtisFetch {
 export class CtisError extends Error {}
 
 const cache = shared("ctis.cache", () => new Map<string, { at: number; value: CtisFetch }>());
+onLargeSearch("ctis", () => cache.forEach((c, k) => c.value.studies.reduce((n, s) => n + 10 + s.sites.length, 0) > KEEP_WEIGHT / 3 && cache.delete(k)));
 
 interface KeptTrial {
   at: number;
@@ -69,14 +70,21 @@ function loadTrials(): Promise<void> {
   return (trials.loading ??= db.registrySnapshot
     .findUnique({ where: { source: SOURCE } })
     .then(async (row) => {
-      if (row) for (const x of await readJsonArrayGz<KeptTrial>(row.data)) trials.byId.set(x.t.ctNumber, x);
+      if (row) for (const x of await readJsonArrayGz<KeptTrial>(row.data)) if ((trials.byId.get(x.t.ctNumber)?.at ?? 0) < x.at) trials.byId.set(x.t.ctNumber, x);
     })
     .catch((e) => console.error("CTIS: stored trials could not be read:", e instanceof Error ? e.message : e)));
 }
+droppable("ctis", () => {
+  if (trials.saving) return;
+  trials.byId.clear();
+  trials.loading = null;
+});
 async function saveTrials() {
   if (trials.saving) return;
   trials.saving = true;
   try {
+    // Let go of meanwhile: what is stored is completed, never replaced by the few read since.
+    await loadTrials();
     for (const k of [...trials.byId.keys()].slice(0, Math.max(0, trials.byId.size - TRIALS_KEPT))) trials.byId.delete(k);
     const items = [...trials.byId.values()];
     const data = await writeJsonArrayGz(items);

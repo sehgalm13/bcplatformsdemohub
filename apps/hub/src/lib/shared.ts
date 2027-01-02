@@ -71,5 +71,57 @@ export function releaseCopies(heap = process.memoryUsage().heapUsed): boolean {
   return true;
 }
 
+/** Copies that only a search of the registries needs, each let go by its own module: DRKS's (24 MB) and CTIS's trial records (21 MB). */
+type Registry = "drks" | "ctis";
+const registries = () => shared("copies.registries", () => ({ searching: 0, drop: new Map<Registry, () => void>() }));
+export const droppable = (id: Registry, drop: () => void) => void registries().drop.set(id, drop);
+/** Marks a search of the registries as under way: nothing it needs is let go meanwhile. */
+export function searching<T>(work: Promise<T>): Promise<T> {
+  registries().searching++;
+  return work.finally(() => void registries().searching--);
+}
+/**
+ * What earlier large searches left behind, let go before another search is read: two of them together are more than the server
+ * has. Whoever goes back to one reads it again (its Results page is kept in the database).
+ */
+const leftovers = () => shared("large.leftovers", () => new Map<string, () => void>());
+export const onLargeSearch = (name: string, forget: () => void) => void leftovers().set(name, forget);
+export function forgetLargeSearches(): void {
+  if (process.memoryUsage().heapUsed > TIGHT) for (const forget of leftovers().values()) forget();
+}
+/** From so many papers on, a search's papers and their people need the room of CTIS's records; one too large to be read in full also DRKS's. */
+export const MANY_PAPERS = 2500;
+export function roomForPapers(papers: number, all: boolean): void {
+  releaseCopies();
+  const r = registries();
+  if (r.searching || papers <= MANY_PAPERS) return;
+  r.drop.get("ctis")?.();
+  if (!all) r.drop.get("drks")?.();
+}
+/** Waits while somebody searches the real-world data sources and memory is short, then lets their copies go; at most this long in all. */
+export function quietRoom(atMostMs: number, waiting: () => void): () => Promise<void> {
+  let waited = 0;
+  return async () => {
+    while (waited < atMostMs && process.memoryUsage().heapUsed > TIGHT && Date.now() - used().at < IDLE_MS) {
+      waiting();
+      waited += 1000;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    releaseCopies();
+  };
+}
+
+/** How many papers the remembered searches may have together (about 25 MB): two of the largest, or many usual ones. */
+const KEEP_PAPERS = 12_000;
+/** For a store of answers still on their way: each is weighed once it is there. */
+export function trimByPapers<V extends { value: Promise<unknown> }>(name: string, kept: Map<string, V>): (value: Promise<unknown>, papers: number) => void {
+  const papers = shared(`${name}.papers`, () => new WeakMap<Promise<unknown>, number>());
+  onLargeSearch(name, () => kept.forEach((v, k) => (papers.get(v.value) ?? 0) > MANY_PAPERS && kept.delete(k)));
+  return (value, n) => {
+    papers.set(value, n);
+    trimCache(kept, (v) => papers.get(v.value) ?? 0, KEEP_PAPERS);
+  };
+}
+
 /** How much one registry's stored searches may weigh: site records plus ten per study (about 25 MB). */
 export const KEEP_WEIGHT = 60_000;

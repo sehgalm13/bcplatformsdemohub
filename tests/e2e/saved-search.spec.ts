@@ -30,6 +30,10 @@ test("a search is saved with its results and a checked summary, run again as a s
   await openResults(page, SEARCH);
   await save(page, "E2E Fictional Pharma", "Which E2E hospitals have done this?");
 
+  // The Results page names KOLs; what is kept of a search never does.
+  await expect(page.getByTestId("ss-background")).toBeVisible();
+  expect(await page.content()).not.toContain("Greta Beispiel");
+
   // What was searched, in words; the results as the page showed them.
   await expect(page.getByTestId("ss-for")).toContainText("E2E Fictional Pharma");
   await expect(page.getByTestId("ss-settings")).toContainText("Germany, France");

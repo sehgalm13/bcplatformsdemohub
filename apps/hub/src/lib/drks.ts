@@ -11,7 +11,7 @@ import { db } from "./db";
 import { pause, readJsonArrayGz, RETRY_AFTER_FAILURE_MS, RETRY_SMALL_MS, writeJsonArrayGz } from "./snapshot-io";
 import { compactDrks, drksMatches, fromDrks, JsonArraySplitter, placeDrksSites, unplacedSites, type DrksRaw, type DrksRecord, type RegStudy, type SiteQuery } from "./site-intel-model";
 import { nf, say } from "./progress";
-import { shared, breather } from "./shared";
+import { droppable, shared, breather } from "./shared";
 
 /**
  * DRKS (German Clinical Trials Register, drks.de, run by BfArM) for Site Intelligence. DRKS has no
@@ -54,6 +54,10 @@ const mem = shared("drks", () => ({
   /** One load from the database at a time (two searches arriving together share it). */
   loading: null as Promise<{ at: Date; records: DrksRecord[] } | null> | null,
 }));
+
+droppable("drks", () => {
+  if (!mem.refreshing) mem.snapshot = null;
+});
 
 /** The stored copy (about 63 MB of JSON), parsed in slices so the server keeps answering meanwhile. */
 async function fromDatabase(): Promise<{ at: Date; records: DrksRecord[] } | null> {

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { after } from "next/server";
 import { AutoRefresh } from "@/components/feasibility/AutoRefresh";
 import { Dashboard } from "@/components/sites/Dashboard";
@@ -8,9 +9,14 @@ import { SaveSearch, type Again } from "@/components/sites/SaveSearch";
 import { SearchBox, searchSummary } from "@/components/sites/SearchBox";
 import { db } from "@/lib/db";
 import { longDate } from "@/lib/leave-behind-email";
+import { loadPartnerIndex } from "@/lib/partner-network";
 import { foundOf, goOn, takeFound, type Run } from "@/lib/search-run";
-import { stepLabel, STEPS } from "@/lib/search-steps";
+import { stepLabel, STEPS, stepQuery } from "@/lib/search-steps";
+import { paramsOf } from "@/lib/saved-search-model";
+import { runSiteSearch } from "@/lib/site-intel";
+import { parseSiteQuery } from "@/lib/site-intel-model";
 import { retryFound } from "./saved/actions";
+import { EXPERT_KEYS, ExpertsLoading, ExpertsView } from "./ExpertsView";
 import { SiShell } from "./SiShell";
 
 /**
@@ -74,6 +80,9 @@ export async function ResultsPage({ me, sp }: { me: string; sp: Record<string, s
         ready.length > 0 && (
           <>
             <DiseaseOverview condition={run.scope.condition} countries={run.scope.countries} />
+            <Suspense fallback={<ExpertsLoading query={kolQuery(run)} />}>
+              <Kols run={run} sp={sp} />
+            </Suspense>
             <section className="sv-results sp-results" aria-labelledby="sp-results-h" data-testid="sp-found">
               <div className="sv-head">
                 <h2 id="sp-results-h">Results</h2>
@@ -101,6 +110,22 @@ export async function ResultsPage({ me, sp }: { me: string; sp: Record<string, s
       )}
     </SiShell>
   );
+}
+
+const kolQuery = (run: Run) => `${run.done.sites ?? stepQuery("sites", run.scope)}&view=experts`;
+/**
+ * Everybody the KOLs view of the first page has. People's names are never kept with what the pages found (so a saved search,
+ * its link and its email have none): they come from memory, or are looked for again.
+ */
+async function Kols({ run, sp }: { run: Run; sp: Record<string, string | string[] | undefined> }) {
+  const mine = paramsOf(kolQuery(run));
+  for (const k of EXPERT_KEYS) delete mine[k];
+  const q = parseSiteQuery(mine);
+  if (!q) return null;
+  const filter = Object.fromEntries(EXPERT_KEYS.flatMap((k) => (typeof sp[k] === "string" && sp[k] ? [[k, sp[k] as string]] : [])));
+  const [found, index] = await Promise.all([runSiteSearch(q), loadPartnerIndex()]);
+  const query = new URLSearchParams([...Object.entries(mine).flatMap(([k, v]) => [v ?? []].flat().map((x) => [k, x])), ...Object.entries(filter)]).toString();
+  return <ExpertsView q={q} sp={{ names: mine.names, ...filter }} sites={found.result.sites} partnerIdx={index} query={query} at={{ path: "/sites", keep: { mode: "results", condition: run.scope.condition, countries: run.scope.countries } }} shown={10} />;
 }
 
 /** The saved search this one runs again, in the words of the save dialog. */

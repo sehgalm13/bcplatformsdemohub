@@ -1,6 +1,7 @@
 import "server-only";
+import { Readable } from "node:stream";
 import { promisify } from "node:util";
-import { gunzip as gunzipCb, gzip as gzipCb } from "node:zlib";
+import { createGunzip, gunzip as gunzipCb, gzip as gzipCb } from "node:zlib";
 import { JsonArraySplitter } from "./site-intel-model";
 
 /**
@@ -31,11 +32,13 @@ export async function writeJsonGz(value: unknown): Promise<Buffer<ArrayBuffer>> 
 
 /** A gzipped JSON array of objects, parsed one element at a time in slices, pausing between slices. */
 export async function readJsonArrayGz<T>(data: Uint8Array): Promise<T[]> {
-  const text = (await gunzip(Buffer.from(data))).toString("utf8");
+  const decoder = new TextDecoder("utf-8");
   const splitter = new JsonArraySplitter();
   const out: T[] = [];
-  for (let i = 0; i < text.length; i += SLICE) {
-    for (const item of splitter.push(text.slice(i, i + SLICE))) out.push(JSON.parse(item) as T);
+  // Unpacked piece by piece: DRKS's 63 MB at once were twice that as text, more than a busy server has left.
+  const unpacked = Readable.from([Buffer.from(data.buffer, data.byteOffset, data.byteLength)]).pipe(createGunzip({ chunkSize: SLICE }));
+  for await (const piece of unpacked as AsyncIterable<Buffer>) {
+    for (const item of splitter.push(decoder.decode(piece, { stream: true }))) out.push(JSON.parse(item) as T);
     await pause();
   }
   return out;

@@ -10,7 +10,7 @@ import { withWikidata, type WikidataInfo } from "./wikidata";
 import { loadSiteAliases, loadSiteTopics } from "@demo-hub/content";
 import { aggregateSites, aliasIndex, type AliasLookup, SiteQueryError, topicMatcher, type TopicDef, COUNTRY_GROUPS, mergeStudies, ctgovSyntax, namesOf, REGISTRIES, type RegStudy, type Registry, type SiteQuery, type SiteResult } from "./site-intel-model";
 import { joinWork, NAMES_STEP, namesFound, nf, over, plan, say, sharedWork, step, testPause, type Planned, type Track } from "./progress";
-import { readOnce, shared, trimCache, releaseCopies } from "./shared";
+import { forgetLargeSearches, onLargeSearch, readOnce, searching, shared, trimCache, releaseCopies } from "./shared";
 
 /** EU and EEA countries: the only ones CTIS covers. */
 const EEA = new Set(COUNTRY_GROUPS[0].countries);
@@ -194,6 +194,8 @@ const GROUPED_PART_MS = 5 * 60 * 1000;
 const GROUPED_WEIGHT = 40_000;
 const groups = shared("site-intel.grouped", () => new Map<string, { until: number; weight: number; value: Promise<Grouped>; track: Track }>());
 
+onLargeSearch("grouped", () => groups.forEach((g, k) => g.weight > GROUPED_WEIGHT / 2 && groups.delete(k)));
+
 /**
  * The studies of a search grouped into institutions, made once: the page, every count opened on it, the details beside the
  * map and the CSVs all read the same result. Until 25 December 2026 each made it again, several at once after a search, which
@@ -209,7 +211,8 @@ function groupedSearch(typed: SiteQuery, opts: { refresh?: boolean } = {}): Prom
     return hit.value;
   }
   releaseCopies();
-  const { value, track } = sharedWork(() => group(q, opts));
+  forgetLargeSearches();
+  const { value, track } = sharedWork(() => searching(group(q, opts)));
   if (process.env.CTGOV_FIXTURE) return value;
   const mine = { until: Date.now() + GROUPED_MS, weight: 0, value, track };
   groups.delete(key);

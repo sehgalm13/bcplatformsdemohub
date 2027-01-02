@@ -8,15 +8,16 @@ import { nf, plan, say, sharedWork, step, type Track } from "./progress";
 import { databaseOf } from "./publications-model";
 import { fixture, inBatches, namesOrg, orgsByNumber, runPublications, search, short, type Publications, type Work } from "./publications";
 import { pubmedSearchUrl, titleNames } from "./pubmed-model";
-import { breather, shared } from "./shared";
+import { breather, MANY_PAPERS, quietRoom, roomForPapers, shared, trimByPapers } from "./shared";
 import { allNames } from "./site-intel";
 import { countryCode, ctgovParams, type SiteQuery } from "./site-intel-model";
 
 /**
  * The key opinion leaders of a search: who wrote its papers (OpenAlex), which guidelines they co-wrote (PubMed, matched by
- * OpenAlex's number or ORCID iD) and which registered studies they lead (ClinicalTrials.gov, by name and place). Read only when
- * the view is opened, after the papers and apart from them: a search with the United States already takes nearly all of the
- * server's memory, and reading the authors along with the papers stopped it (1 January 2027). Kept in memory for twelve hours at
+ * OpenAlex's number or ORCID iD) and which registered studies they lead (ClinicalTrials.gov, by name and place). Read with every
+ * search since 2 January 2027 (they stand above the map and on the Results page), but always after the papers and one search at a
+ * time: a search with the United States already takes nearly all of the server's memory, and reading the authors along with the
+ * papers stopped it (1 January 2027). Kept in memory for twelve hours at
  * most; never written to the database, and never on a saved search, a shared link, a report or a slide.
  */
 export interface Experts {
@@ -32,6 +33,7 @@ const GUIDELINES_READ = 200;
 const KEEP_MS = 12 * 60 * 60 * 1000;
 const KEEP_MAX = 4;
 const kept = shared("experts.kept", () => new Map<string, { at: number; value: Promise<Found>; track: Track }>());
+const weigh = trimByPapers("experts", kept);
 const pmidOf = (w: Work) => /(\d+)$/.exec(w.ids?.pmid ?? "")?.[1];
 
 /** The authors of a work who work in the chosen countries, each with the addresses given. */
@@ -57,8 +59,11 @@ async function works<R>(ids: string[], take: (w: Work, paper: string) => R[], re
   const cut = (l: Work[]) => l.flatMap((w) => { const id = pmidOf(w); return id ? take(w, id) : []; });
   if (fx) return cut((fx.works ?? []).filter((w) => ids.includes(pmidOf(w) ?? "")));
   let n = 0;
-  // Smaller answers for a large search, which leaves the server little room.
-  return inBatches(ids, ids.length > 2500 ? 25 : 50, 2, async (b) => {
+  // A large search leaves the server little room: smaller answers, and a pause while somebody searches the data sources.
+  const large = ids.length > MANY_PAPERS;
+  const room = quietRoom(large ? 180_000 : 0, () => say("authors", "waiting while the real-world data sources are searched", n, ids.length));
+  return inBatches(ids, large ? 25 : 50, 2, async (b) => {
+    if (large) await room();
     const got = cut((await openalexGet<{ results: Work[] }>(`/works?per_page=50&select=ids,authorships&filter=pmid:${b.join("|")}`, { patient: true })).results);
     read?.((n += b.length));
     return got;
@@ -120,6 +125,14 @@ async function studyLeads(typed: SiteQuery): Promise<{ leads: Lead[]; studies: n
   return { leads, studies };
 }
 
+/** One search after the other reads its people. */
+const line = shared("experts.line", () => ({ last: Promise.resolve() as Promise<unknown> }));
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const mine = line.last.then(work);
+  line.last = mine.then(() => {}, () => {});
+  return mine;
+}
+
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** One source failing costs only its own column. */
 const orSaid = <T,>(work: Promise<T>): Promise<T | string> => work.catch(said);
@@ -133,6 +146,10 @@ async function read(q: SiteQuery, ticked: string[] | null): Promise<Found> {
   ]);
   const note = (v: unknown, ok: () => string) => (typeof v === "string" ? { state: "failed" as const, note: v } : ok());
   const p = await step("papers", "waiting for the publications", () => runPublications(q, ticked), (v) => `${nf(v.papers.length)} papers`);
+  return inTurn(() => peopleOf(q, p, note));
+}
+async function peopleOf(q: SiteQuery, p: Publications, note: (v: unknown, ok: () => string) => string | { state: "failed"; note: string }): Promise<Found> {
+  roomForPapers(p.papers.length, p.complete);
   // One after the other, for the server's memory.
   const people = await step("authors", "asking who wrote them", () => orSaid(authors(q, p)), (v) => note(v, () => `${nf(v.length)} people with two papers or more`));
   const g = await step("guidelines", "asking for guidelines and consensus papers", () => orSaid(guidelines(q)), (v) => note(v, () => `${nf((v as { read: number }).read)} read`));
@@ -167,6 +184,7 @@ export function runExperts(q: SiteQuery, ticked: string[] | null): Promise<Found
   while (kept.size > KEEP_MAX) kept.delete(kept.keys().next().value!);
   // What failed is asked for again after a minute, so that those waiting for the same answer all hear of it.
   const soon = () => void (mine.at = Date.now() - KEEP_MS + 60_000);
+  value.then(({ p }) => weigh(value, p.papers.length), () => {});
   value.then(({ x }) => (x.failed || x.guidelines.failed || x.leads.failed) && soon(), soon);
   return value;
 }

@@ -75,7 +75,7 @@ import { KeptTicks } from "@/components/sites/KeptTicks";
 import { FormMenu, SoftForm } from "@/components/sites/SoftForm";
 import { StudyCount } from "@/components/sites/StudyCount";
 import { StudyLinks } from "@/components/sites/StudyLinks";
-import { EXPERT_KEYS, ExpertsLoading, ExpertsView } from "./ExpertsView";
+import { EXPERT_KEYS, ExpertsLoading, ExpertsView, TopExperts, TopExpertsLoading } from "./ExpertsView";
 import { PublicationsLoading, PublicationsView } from "./PublicationsView";
 import { chosenNames, DATABASES, papersBySite, PUBLICATION_YEARS, withTrialSites, type SitePapers } from "@/lib/publications-model";
 import { PublicationsError, runPublications, type Publications } from "@/lib/publications";
@@ -1132,6 +1132,11 @@ async function Results({
       <ViewTransition name="sx-body" share={BODY_MOVE} default="none">
       <div className="sx-body">
 
+      {view === "map" && (
+        <Suspense key={`kt ${searchOnly}`} fallback={<TopExpertsLoading query={searchOnly} />}>
+          <TopExperts q={q} sp={sp} partnerIdx={partnerIdx} query={searchOnly} all={href({ view: "experts" })} />
+        </Suspense>
+      )}
       {view === "map" && (
         <SiteAtlas
           key={searchOnly}

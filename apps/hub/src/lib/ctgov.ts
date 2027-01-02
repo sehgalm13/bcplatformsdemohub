@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { nf, say } from "./progress";
 import { ctgovNames, ctgovOwnWords, ctgovParams, fromCtgov, namesOf, type CtStudy, type RegStudy, type SiteQuery } from "./site-intel-model";
 import { isGathered } from "./learned-names";
-import { KEEP_WEIGHT, shared, trimCache } from "./shared";
+import { KEEP_WEIGHT, onLargeSearch, shared, trimCache } from "./shared";
 
 /**
  * ClinicalTrials.gov API v2 client for Site Intelligence. Public registry, no key. Results are cached
@@ -39,6 +39,7 @@ export interface CtFetch {
 export class CtgovError extends Error {}
 
 const cache = shared("ctgov.cache", () => new Map<string, { at: number; value: CtFetch }>());
+onLargeSearch("ctgov", () => cache.forEach((c, k) => c.value.studies.reduce((n, s) => n + 10 + s.sites.length, 0) > KEEP_WEIGHT / 3 && cache.delete(k)));
 
 async function getJson(url: string): Promise<unknown> {
   let res: Response;

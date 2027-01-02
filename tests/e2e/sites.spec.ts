@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { adminUpload, openPage, signIn } from "./helpers";
+import { adminUpload, openPage, openResults, signIn } from "./helpers";
 import { fictionalEmaExport } from "../../apps/hub/test/xlsx-write";
 import { fictionalStudyCsv } from "../../apps/hub/test/study-csv-write";
 
@@ -1466,9 +1466,25 @@ test("KOLs: who writes the papers, leads studies and co-writes guidelines, each 
   expect(file).toContain("internal use only");
   expect(file).toContain("\nOtto Muster,");
   expect(file).not.toContain("Greta");
-  // Beside the map, for the hospital shown there
+  // The first of them stand above the map of the hospitals, each number opening its sources, and lead to everybody
   await page.goto("/sites?condition=lung+cancer&countries=Germany");
-  expect(await page.content()).not.toContain("Greta Beispiel");
+  const top = page.getByTestId("kt-person");
+  await expect(top).toHaveCount(2);
+  await expect(top.first()).toContainText("Greta Beispiel");
+  await expect(top.first()).toContainText("University Hospital Beispielstadt");
+  await expect(top.first()).toContainText(/1 guideline\s*1 study led/);
+  await expect(page.getByTestId("si-map")).toBeVisible();
+  await expect(page.getByTestId("kt")).toBeVisible();
+  expect((await page.getByTestId("kt").boundingBox())!.y).toBeLessThan((await page.getByTestId("si-map").boundingBox())!.y);
+  await top.first().getByTestId("kol-all").click();
+  await expect(list.locator('a[href*="pubmed.ncbi.nlm.nih.gov/9700000"]').first()).toBeVisible();
+  await list.getByRole("button", { name: "Close" }).click();
+  await page.getByTestId("kt-all").click();
+  await expect(page).toHaveURL(/view=experts/);
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByTestId("kt")).toHaveCount(0);
+  await page.goto("/sites?condition=lung+cancer&countries=Germany");
+  // Beside the map, for the hospital shown there
   await page.getByTestId("sx-kols").getByRole("link").click();
   await expect(page).toHaveURL(/view=experts&eror=0/);
   await expect(page.getByTestId("kol-at")).toContainText(/People who work at|Nobody with two papers/);
@@ -1477,6 +1493,28 @@ test("KOLs: who writes the papers, leads studies and co-writes guidelines, each 
   // A condition whose authors cannot be read says so
   await page.goto("/sites?condition=melanoma&countries=Germany&view=experts");
   await expect(page.getByTestId("kol-failed").or(page.getByTestId("kol-none")).or(rows.first())).toBeVisible();
+});
+
+test("KOLs on the Results page: everybody the first page found, filtered in place", async ({ page }) => {
+  await signIn(page);
+  await openResults(page, "/sites?condition=lung+cancer&countries=Germany&countries=Denmark");
+  const rows = page.getByTestId("kol-row");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("Greta Beispiel");
+  await expect(rows.first()).toContainText("also a trial site");
+  await expect(page.getByTestId("kol")).toBeVisible();
+  expect((await page.getByTestId("kol").boundingBox())!.y).toBeLessThan((await page.getByTestId("sp-found").boundingBox())!.y);
+  await rows.first().getByTestId("kol-all").click();
+  await expect(page.locator(".fz-studypop:popover-open").locator('a[href*="pubmed.ncbi.nlm.nih.gov/9700000"]').first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByTestId("kol-who").fill("beispielheim");
+  await page.getByTestId("kol-filter").getByRole("button", { name: "Apply" }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(page).toHaveURL(/mode=results.*who=beispielheim/);
+  await expect(page.getByTestId("sp-found")).toBeVisible();
+  const file = await (await page.request.get((await page.getByTestId("kol").getByTestId("si-csv").getAttribute("href"))!)).text();
+  expect(file).toContain("\nOtto Muster,");
+  expect(file).not.toContain("Greta");
 });
 
 test("Publications: papers that name the condition, the hospitals behind them, kept apart from trial sites", async ({ page }) => {

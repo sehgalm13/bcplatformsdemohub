@@ -38,11 +38,18 @@ export async function tracked<T>(params: Record<string, string | string[] | unde
     track.ended = Date.now();
   }
 }
+/**
+ * Runs work that belongs to no page outside the page that asked for it: a connection opened by it otherwise holds on to that
+ * page, all its rows included, for as long as it stays open (30 to 50 MB after a large search, 2 January 2027). Kept when the
+ * server starts (`instrumentation.ts`).
+ */
+const outside = shared("progress.outside", () => ({ run: null as (<T>(work: () => T) => T) | null }));
+export const keepOutside = () => void (outside.run ??= AsyncLocalStorage.snapshot());
 /** Work shared by several searches: its steps are kept with it (`joinWork` shows them to one that comes later). */
 export function sharedWork<T>(work: () => Promise<T>): { track: Track; value: Promise<T> } {
   const track: Track = { at: Date.now(), items: [] };
   joinWork(track);
-  const value = here.run(track, work);
+  const value = (outside.run ?? ((f) => f()))(() => here.run(track, work));
   const end = () => void (track.ended = Date.now());
   value.then(end, end);
   return { track, value };

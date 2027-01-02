@@ -10,7 +10,7 @@ import { addressNames, addressParts, countryName, databaseOf, inCityOf, INDEXED_
 import { pubmedSearchUrl, titleNames } from "./pubmed-model";
 import { countryCode, type SiteQuery } from "./site-intel-model";
 import { nf, over, plan, say, sharedWork, step, testPause, type Track } from "./progress";
-import { shared, releaseCopies } from "./shared";
+import { shared, releaseCopies, roomForPapers, trimByPapers } from "./shared";
 import { pause } from "./snapshot-io";
 
 /**
@@ -349,6 +349,7 @@ async function organisations(pmids: string[], read: Promise<Paper[]>, others: Pr
 // ---------- the whole ----------
 
 const kept = shared("publications.kept", () => new Map<string, { at: number; value: Promise<Publications> }>());
+const weigh = trimByPapers("publications", kept);
 /** The steps of each read, by the same key (also of the offline test data, which is not kept). */
 const tracks = shared("publications.tracks", () => new Map<string, Track>());
 const keyOf = (q: SiteQuery, ticked: string[] | null) => JSON.stringify([q.condition.toLowerCase(), q.terms, [...q.countries].sort(), ticked && [...ticked].sort()]);
@@ -378,6 +379,7 @@ export function runPublications(q: SiteQuery, ticked: string[] | null): Promise<
     // An answer without its organisations, or none at all, is asked for again after a minute.
     value.then(
       (v) => {
+        weigh(value, v.papers.length);
         if (v.orgsFailed) failed();
         else if (v.databases.some((d) => d.failed)) kept.set(key, { at: Date.now() - KEEP_MS + KEEP_PART_MS, value });
       },
@@ -459,6 +461,7 @@ async function read(q: SiteQuery, ticked: string[] | null): Promise<Publications
     try {
       const found = await search(term, PAPERS_READ);
       total = found.total;
+      roomForPapers(found.ids.length, total <= PAPERS_READ);
       const later = indexedTerm ? await search(indexedTerm, INDEXED_READ) : { total: 0, ids: [] };
       // One fetch for both, so the papers listed apart cost no request of their own.
       const all = papersById([...found.ids, ...later.ids], names).then((l) => new Map(l.map((p) => [p.id, p])));

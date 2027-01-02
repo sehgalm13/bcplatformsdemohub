@@ -231,6 +231,7 @@ async function search(q: OverviewQuery): Promise<Overview> {
         over(def.id, `covers ${inText(def.country!)} only`, "skipped");
         return [def.id, { status: "out-of-scope", note: `Covers ${inText(def.country!)} only, which is not among the chosen countries.` }];
       }
+      usingCopies();
       say(def.id, "comparing every record of the hub's copy");
       if (def.id === "hdruk") await testPause(q.condition);
       const r = await run(def.id, q).catch(fail);
