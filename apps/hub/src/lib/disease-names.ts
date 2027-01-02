@@ -308,6 +308,20 @@ const CONDITION_ICD: [RegExp, string[]][] = [
   // Motor neuron disease: ICD-10 has no narrower code for ALS.
   [/\bamyotrophic lateral sclerosis|^ALS$/i, ["G12.2"]],
 ];
+/** What Claude gathered of a disease beside its names (`learned-names.ts` sets the source): the server only. */
+export interface Beside {
+  /** ICD-10 categories that hold this disease and nothing else. */
+  icd10: string[];
+  french: string[];
+  dutch: string[];
+}
+const NOTHING: Beside = { icd10: [], french: [], dutch: [] };
+export const gathered: { of: (names: string[]) => Beside } = { of: () => NOTHING };
+/** French and Dutch names as words to look for, without the small ones between them. */
+const foreignWords = (names: string[]): string[][] =>
+  names.map((n) => evenName(n.replace(/['’]/g, " ")).split(" ").filter((w) => w.length > 1 && !/^(?:de|du|des|la|le|les|et|en|au|aux|une?|van|het|een|der|met)$/.test(w))).filter((w) => w.length > 0);
+/** The team's words with the gathered names that are not among them. */
+export const withForeign = (team: string[][], names: string[]): string[][] => [...team, ...foreignWords(names).filter((w) => !team.some((t) => t.every((x) => w.includes(x))))];
 /** More of them for the biobanks' collections, which often name their diseases by code only. */
 const COLLECTION_ICD: [RegExp, string[]][] = [
   [/\b(kidney|renal) (cancer|carcinoma)|\brenal cell carcinoma/i, ["C64"]],
@@ -331,7 +345,10 @@ const COLLECTION_ICD: [RegExp, string[]][] = [
   [/\bimmune thrombocytopenia/i, ["D69.3"]],
   [/^epilepsy$/i, ["G40"]],
 ];
-export const collectionIcd = (names: string[]): string[] => once("collection", names, () => [...new Set([...conditionIcd(names), ...COLLECTION_ICD.filter(([re]) => names.some((n) => re.test(n.trim()))).flatMap(([, codes]) => codes)])]);
+export function collectionIcd(names: string[]): string[] {
+  const own = once("collection", names, () => [...new Set([...teamIcd(names), ...COLLECTION_ICD.filter(([re]) => names.some((n) => re.test(n.trim()))).flatMap(([, codes]) => codes)])]);
+  return own.length ? own : gathered.of(names).icd10;
+}
 /** Whether a study's ICD-10 code is one of the categories or a part of it ("C81.1" for C81). A block such as "C81-C96" (all blood cancers) names none of them. */
 export const hasIcd = (codes: string[], categories: string[]) => codes.some((c) => categories.some((p) => c === p || (c.startsWith(p.includes(".") ? p : `${p}.`) && !c.includes("-"))));
 /** Asked for every record of a copy, so each search's answer is kept. */
@@ -346,7 +363,10 @@ function once(kind: string, names: string[], find: () => string[]): string[] {
   }
   return codes;
 }
+const teamIcd = (names: string[]) => once("condition", names, () => (names.some((n) => /\bsmall[- ]cell\b/i.test(n)) ? [] : CONDITION_ICD.filter(([re]) => names.some((n) => re.test(n.trim()))).flatMap(([, codes]) => codes)));
+/** The team's codes for the disease, else those gathered for it. */
 export function conditionIcd(condition: string | string[]): string[] {
   const names = [condition].flat();
-  return once("condition", names, () => (names.some((n) => /\bsmall[- ]cell\b/i.test(n)) ? [] : CONDITION_ICD.filter(([re]) => names.some((n) => re.test(n.trim()))).flatMap(([, codes]) => codes)));
+  const own = teamIcd(names);
+  return own.length ? own : gathered.of(names).icd10;
 }

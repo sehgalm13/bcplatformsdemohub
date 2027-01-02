@@ -12,7 +12,7 @@ import { orgOnly } from "./ema-studies-model";
 import { acceptRorForPartner } from "./ehden-model";
 import { sameKind } from "./ern-model";
 import { textWords } from "./hdruk-model";
-import { allWordsIn, naming, queryNames } from "./disease-names";
+import { allWordsIn, naming, queryNames, gathered, withForeign } from "./disease-names";
 import { csvCell, normaliseName, type RorCandidate, type RorMatch } from "./site-intel-model";
 
 export const HRI_CATALOGUE = "https://catalogus.healthdata.nl/";
@@ -164,7 +164,8 @@ const DUTCH: [RegExp, string[][]][] = [
   [/^cancer$/i, [["kanker"]]],
 ];
 export function dutchTerms(condition: string | string[]): string[][] {
-  return DUTCH.filter(([re]) => [condition].flat().some((n) => re.test(n.trim()))).flatMap(([, t]) => t);
+  const names = [condition].flat();
+  return withForeign(DUTCH.filter(([re]) => names.some((n) => re.test(n.trim()))).flatMap(([, t]) => t), gathered.of(names).dutch);
 }
 
 export interface HriQuery {

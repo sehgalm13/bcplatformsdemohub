@@ -9,7 +9,7 @@ import { inOneStep, nf, over, plan, sharedWork, step, tracked } from "./progress
 import { RANK_STEP, rankHospitals } from "./ranking";
 import { questionOf } from "./ranking-model";
 import { shared } from "./shared";
-import { runSiteSearch, siteTopicList } from "./site-intel";
+import { findNames, runSiteSearch, siteTopicList } from "./site-intel";
 import type { StudyRanking } from "./study-ranking-model";
 
 /**
@@ -84,6 +84,7 @@ export async function rankingOf(study: { id: string; sample: boolean; search: st
 async function rank(studyId: string, search: string, on: NonNullable<Awaited<ReturnType<typeof rankedBy>>>, by: string): Promise<void> {
   const q = queryIn(search);
   if (!q) throw new Error("The search names no disease.");
+  await findNames(q.condition);
   const reading = runSiteSearch(q);
   plan([RANK_STEP, DATA_STEP]);
   const found = await reading;

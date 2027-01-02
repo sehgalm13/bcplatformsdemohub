@@ -114,7 +114,7 @@ export const SOURCE_NAMES: Record<string, string> = {
   ern: "European Reference Networks (hospitals)",
   ehden: "EHDEN data partners (OMOP)",
 };
-/** Which search an address is: "sites", "epi", "studies", or a real-world data source's id. */
+/** Which search an address is: "sites", a page of the path until January 2027 ("epi", "studies": kept in searches saved then), or a real-world data source's id. */
 export function kindOf(p: Params): string {
   const mode = p.mode?.[0];
   if (mode === "epi" || mode === "studies") return mode;
@@ -242,11 +242,6 @@ const SPECS: Record<string, TableSpec[]> = {
   ern: [{ id: "hospitals", title: "Member hospitals", order: "those in more of the chosen networks first", keep: ["Hospital", "Country", "City", "Networks", "Membership"], link: "Website", email: ["Hospital", "Country", "Networks"] }],
   ehden: [{ id: "partners", title: "Data partners", order: "by country", keep: ["Data partner", "Country", "Region"], email: ["Data partner", "Country"] }],
   claims: [{ id: "databases", title: "Databases", order: "the chosen countries first", keep: ["Database", "Name in English", "Countries", "Holder", "Population size (EMA, declared)", "Access and use (quoted)"], link: "Website", email: ["Database", "Name in English", "Countries", "Holder"], num: ["Population size (EMA, declared)"] }],
-  epi: [
-    { id: "statistics", title: "Statistics", order: "by source and area", keep: ["Source", "Statistic", "Area", "Year", "Value", "Unit", "Sex", "Flags"], email: ["Statistic", "Area", "Year", "Value", "Unit"], num: ["Value"] },
-    { id: "orphanet", title: "Rare disease estimates (Orphanet)", order: "as Orphanet lists them", keep: ["Type", "Area", "Class", "Mean value per 100 000 (when inside its class)", "Qualification"], email: ["Type", "Area", "Class"] },
-  ],
-  studies: [{ id: "studies", title: "Published studies", order: "studies about the condition itself first", keep: ["Study", "About", "Countries named", "What the study says (quoted)", "Quoted from", "Journal", "Year"], link: "Link", email: ["Study", "What the study says (quoted)", "Year"] }],
 };
 
 const CSV_GUARD = /^'(?=[=+\-@\t\r])/;
@@ -260,14 +255,12 @@ export function tablesFromCsv(kind: string, csv: string): { tables: SnapTable[];
   const tables: SnapTable[] = [];
   let matches: Pair[] = [];
   let head = text.length;
-  for (const [i, s] of specs.entries()) {
-    // The epidemiology list holds two tables: Orphanet's starts with its own name.
-    const first = kind === "epi" && i === 1 ? "Orphanet,Type," : kind === "studies" ? "PubMed,About," : `${s.keep[0]},`;
+  for (const s of specs) {
+    const first = `${s.keep[0]},`;
     const at = text.startsWith(first) ? 0 : text.indexOf(`\n${first}`) + 1;
     if (at === 0 && !text.startsWith(first)) continue;
     head = Math.min(head, at);
-    const next = i + 1 < specs.length && kind === "epi" ? text.indexOf("\nOrphanet,Type,", at) : -1;
-    const [names, ...body] = parseDelimited(text.slice(at, next < 0 ? undefined : next));
+    const [names, ...body] = parseDelimited(text.slice(at));
     const col = (n: string) => names.indexOf(n);
     const kept = s.keep.filter((n) => col(n) >= 0);
     const clean = (r: string[], n: string) => (r[col(n)] ?? "").replace(CSV_GUARD, "").trim();

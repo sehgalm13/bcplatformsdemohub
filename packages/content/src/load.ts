@@ -193,13 +193,17 @@ export function loadBackgroundPrompts(root = findRepoRoot()): Record<"write" | "
   return { write: versionedPrompt(root, "project-background-prompt.md", "sites"), check: versionedPrompt(root, "project-background-check-prompt.md", "sites") };
 }
 /** Claude's instructions for the disease overview of Site Intelligence: writing it, checking it, sorting the medicines, looking for the other treatments and checking those (each versioned by its first line). */
-export function loadDiseasePrompts(root = findRepoRoot()): Record<"overview" | "check" | "medicines" | "treatments" | "treatmentsCheck", { version: string; text: string }> {
+export function loadDiseasePrompts(root = findRepoRoot()): Record<"overview" | "check" | "medicines" | "treatments" | "treatmentsCheck" | "figures" | "figuresCheck" | "names" | "namesCheck", { version: string; text: string }> {
   return {
     overview: versionedPrompt(root, "disease-overview-prompt.md", "sites"),
     check: versionedPrompt(root, "disease-check-prompt.md", "sites"),
     medicines: versionedPrompt(root, "disease-medicines-prompt.md", "sites"),
     treatments: versionedPrompt(root, "disease-treatments-prompt.md", "sites"),
     treatmentsCheck: versionedPrompt(root, "disease-treatments-check-prompt.md", "sites"),
+    figures: versionedPrompt(root, "disease-figures-prompt.md", "sites"),
+    figuresCheck: versionedPrompt(root, "disease-figures-check-prompt.md", "sites"),
+    names: versionedPrompt(root, "disease-names-prompt.md", "sites"),
+    namesCheck: versionedPrompt(root, "disease-names-check-prompt.md", "sites"),
   };
 }
 /** The instructions Claude says what AI-suggested codes stand for with (versioned by its first line). */

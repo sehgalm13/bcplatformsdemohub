@@ -1,9 +1,6 @@
 import "server-only";
-import { listed } from "./search-steps";
+import { isFormerPage, listed } from "./search-steps";
 import { storedReads, type PaperReads } from "./paper-reading";
-import { publishedStudiesCsv } from "./pmc-model";
-import { runStudiesSearch, studiesSourceLine } from "./pubmed";
-import { parseStudiesQuery } from "./pubmed-model";
 import { publicationSources, PublicationsError, runPublications } from "./publications";
 import { chosenNames, DATABASES, papersBySite, countryName, PAPERS_READ, publicationsCsv, trialsOfPapers, withRead, withTrialSites } from "./publications-model";
 import { MORE_READ } from "./more-papers-model";
@@ -27,8 +24,6 @@ import { claimsCsv, ClaimsQueryError, parseClaimsQuery } from "./claims-model";
 import { expertSources, runExperts } from "./experts";
 import { expertsCsv, filterExperts, parseExpertFilter } from "./experts-model";
 import { runOverview } from "./rwd-overview";
-import { epiSourceLines, runEpiSearch } from "./epi";
-import { EPI_SOURCE_NAME, epiCsv, EpiQueryError, parseEpiQuery } from "./epi-model";
 import { overviewCsv, OverviewQueryError, parseOverviewQuery, sourceDef } from "./rwd-overview-model";
 import { chosenInstitutions } from "./rwd-map-model";
 import { HRI_SOURCE_LINE, searchHri } from "./hri";
@@ -44,8 +39,7 @@ import { siteTopicsByGroup, filterSites, STUDY_DESIGNS, parseSiteTableFilter, sp
 
 /** A Site Intelligence search of any mode and source as CSV, with the sources and our changes stated. The caller checks who asks. */
 export async function siteExport(sp: Record<string, string[]>): Promise<Response> {
-  if (sp.mode?.[0] === "epi") return epiExport(sp);
-  if (sp.mode?.[0] === "studies") return publishedStudiesExport(sp);
+  if (isFormerPage(sp.mode?.[0])) return new Response("This list is no longer part of a search: how common a disease is stands in its overview.", { status: 410 });
   if (sp.mode?.[0] === "rwd") return sp.cat?.[0] === "all" ? overviewExport(sp) : sp.cat?.[0] === "claims" ? claimsExport(sp) : sp.cat?.[0] === "hri" ? hriExport(sp) : sp.cat?.[0] === "ern" ? ernExport(sp) : sp.cat?.[0] === "erdri" ? erdriExport(sp) : sp.cat?.[0] === "hdruk" ? hdrExport(sp) : sp.cat?.[0] === "ehden" ? ehdenExport(sp) : sp.cat?.[0] === "hdhfr" ? hdhExport(sp) : sp.cat?.[0] === "bbmri" ? bbmriExport(sp) : sp.view?.[0] === "studies" ? studiesExport(sp) : rwdExport(sp);
   try {
     const q = parseSiteQuery(sp);
@@ -253,52 +247,6 @@ async function hdrExport(sp: Record<string, string[]>): Promise<Response> {
 }
 
 /** Claims and administrative databases as CSV (EMA catalogue claims-type sources and the curated list, with its quoted statements). */
-/** Disease epidemiology as CSV: every year each source gives for the chosen countries and totals, with the source lines. */
-async function epiExport(sp: Record<string, string[]>): Promise<Response> {
-  try {
-    const q = parseEpiQuery(sp);
-    if (!q) return new Response("A condition is required", { status: 400 });
-    const r = await runEpiSearch(q);
-    const figs = [r.sources.eurostat, r.sources.who].flatMap((x) => x.figs);
-    const failed = [r.sources.eurostat, r.sources.who].filter((x) => x.status === "failed").map((x) => `${EPI_SOURCE_NAME[x.source]} could not be read (${x.message})`);
-    if (r.orpha.status === "failed") failed.push(`Orphadata could not be read (${r.orpha.message})`);
-    const query = [`condition "${q.condition}"`, `countries ${q.countries.join("; ")}`, `sources ${q.sources.map((s) => EPI_SOURCE_NAME[s]).join("; ")}`, ...failed].join(", ");
-    const condition = r.condition?.name ?? (r.orpha.disease ? `${r.orpha.disease.term} (ORPHA:${r.orpha.disease.code})` : q.condition);
-    const covers = r.condition?.covers ?? (r.orpha.disease ? "Orphanet's epidemiological data for this rare disease." : "No national statistic here covers this condition.");
-    return new Response("\ufeff" + epiCsv({ query, condition, covers, sourceLines: epiSourceLines(r) }, figs, r.orpha.rows), {
-      headers: {
-        "content-type": "text/csv; charset=utf-8",
-        "content-disposition": `attachment; filename="epidemiology.csv"`,
-        "cache-control": "private, no-store",
-      },
-    });
-  } catch (e) {
-    if (e instanceof EpiQueryError) return new Response(e.message, { status: 400 });
-    throw e;
-  }
-}
-
-/** Published studies as CSV: every study found, its quotes and links, with the source line. */
-async function publishedStudiesExport(sp: Record<string, string[]>): Promise<Response> {
-  try {
-    const q = parseStudiesQuery(sp);
-    if (!q) return new Response("A condition is required", { status: 400 });
-    const r = await runStudiesSearch(q);
-    const failed = [r.status === "failed" ? `PubMed could not be read (${r.message})` : "", r.articlesFailed ? `PubMed Central could not be read (${r.articlesFailed})` : ""];
-    const query = [`condition "${q.condition}"`, `countries ${q.countries.join("; ")}`, ...failed].filter(Boolean).join(", ");
-    return new Response("\ufeff" + publishedStudiesCsv({ query, sourceLine: studiesSourceLine(r) }, r), {
-      headers: {
-        "content-type": "text/csv; charset=utf-8",
-        "content-disposition": `attachment; filename="published-studies.csv"`,
-        "cache-control": "private, no-store",
-      },
-    });
-  } catch (e) {
-    if (e instanceof EpiQueryError) return new Response(e.message, { status: 400 });
-    throw e;
-  }
-}
-
 async function claimsExport(sp: Record<string, string[]>): Promise<Response> {
   try {
     const q = parseClaimsQuery(listed(sp));

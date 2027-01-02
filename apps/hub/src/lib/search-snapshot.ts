@@ -10,6 +10,7 @@ import { storedReads, type PaperReads } from "./paper-reading";
 import { chosenNames, countryName, isTrial, PAPER_KIND, PAPER_TYPES, paperPeople, papersBySite, PAPERS_READ, paperUrl, withRead, withTrialSites } from "./publications-model";
 import { publicationSources, runPublications } from "./publications";
 import { kindOf, nf, paramsOf, PARTNER_COLUMN, ROWS_KEPT, settingsOf, tablesFromCsv, titleOf, whereOf, type Pair, type SearchSnapshot, type SnapTable } from "./saved-search-model";
+import { learnNames } from "./learned-names";
 import { incompleteReads, runSiteSearch, siteTopicList, sourceLines } from "./site-intel";
 import { filterSites, parseSiteQuery, parseSiteTableFilter, peopleKind, SORTS, sortSites, sponsorRows, STATUS_SETS, studyRows, type SiteSort } from "./site-intel-model";
 import { siteExport } from "./site-export";
@@ -31,18 +32,12 @@ export async function takeSnapshot(query: string): Promise<SearchSnapshot> {
   const body = await res.text();
   if (!res.ok) throw new SnapshotError(body.slice(0, 300) || "This source could not be searched.");
   const { tables, sources, matches } = tablesFromCsv(kind, body);
-  const failed = [...body.matchAll(/(?:^|, )((?:Eurostat|WHO|Orphadata|PubMed|PubMed Central)[^,()\n]* could not be read \([^)]*\))/gm)].map((m) => m[1]);
   return {
     ...base(query),
     figures: tables.length ? [...tables.map((t) => ({ label: t.title, value: nf(t.total) })), ...matches] : [],
-    gaps: [...new Set(failed)],
+    gaps: [],
     tables,
-    notes:
-      kind === "epi"
-        ? ["Definitions, years, age standardisation and populations differ by source: do not add up or compare figures across sources."]
-        : kind === "studies"
-          ? ["Sentences are quoted word for word from the papers. Studies differ in population, years and definitions: open a study before using its figure."]
-          : ["Public descriptions, declared by the holders and not checked. They say nothing about access, costs or willingness to take part."],
+    notes: ["Public descriptions, declared by the holders and not checked. They say nothing about access, costs or willingness to take part."],
     sources,
   };
 }
@@ -63,7 +58,7 @@ async function sitesSnapshot(query: string): Promise<SearchSnapshot> {
   const sp = paramsOf(query);
   const q = parseSiteQuery(sp);
   if (!q) throw new SnapshotError("The search names no condition.");
-  const { fetched: f, result: r, ror, papers: rwp, recentFrom, toYear } = await runSiteSearch(q);
+  const { fetched: f, result: r, ror, papers: rwp, recentFrom, toYear } = (await learnNames(q.condition), await runSiteSearch(q));
   if (!f.ctgov && !f.ctis && !f.isrctn && !f.drks) throw new SnapshotError(`No registry could be searched. ${f.notes.map((n) => n.message).join(" ")}`.trim());
   const [read, idx] = await Promise.all([runPublications(q, chosenNames(sp.names)).catch((e: unknown) => (e instanceof Error ? e.message : String(e))), loadPartnerIndex()]);
   const pubs = typeof read === "string" ? null : read;

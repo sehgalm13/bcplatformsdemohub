@@ -1,15 +1,14 @@
 import "server-only";
 import { getDefaultAutoSelectFamilyAttemptTimeout, setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { readFile } from "node:fs/promises";
-import { loadSiteEpidemiology } from "@demo-hub/content";
-import { diseaseNames } from "./disease-names";
+import { allNamesOf } from "./learned-names";
 import { foldText, type EpiSource, type GhoRow, type JsonStat, type OrphaRecord } from "./epi-model";
 import { RETRY_SMALL_MS } from "./snapshot-io";
 import { ncbiRequest } from "./pubmed-model";
-import { readOnce, shared } from "./shared";
+import { shared } from "./shared";
 
 /**
- * Asking the public sources of the disease epidemiology and published studies modes: answers kept in memory for
+ * Asking the public sources of statistics and papers: answers kept in memory for
  * a day per address, a failed source left alone for a while, and the offline test data (CTGOV_FIXTURE's `epi` part).
  */
 
@@ -22,9 +21,8 @@ const TIMEOUT_MS = 25_000;
 // seconds per address is still well inside the request's own timeout.
 if (getDefaultAutoSelectFamilyAttemptTimeout() < 2000) setDefaultAutoSelectFamilyAttemptTimeout(2000);
 
-export const epiFile = () => readOnce("epidemiology", () => loadSiteEpidemiology(undefined, process.env.SITE_EPI_FILE || undefined));
-/** All names of a disease, the same whichever was typed (`diseaseNames`); none for an empty search. */
-export const allNamesOf = (condition: string): string[] => (condition.trim() ? diseaseNames(condition, epiFile().title_names) : []);
+export { epiFile } from "./names-file";
+export { allNamesOf };
 /** A catalogue's search with all names of its disease. */
 export const withAllNames = <T extends { condition: string; names?: string[] }>(q: T): T => ({ ...q, names: allNamesOf(q.condition) });
 
@@ -33,7 +31,7 @@ export const withAllNames = <T extends { condition: string; names?: string[] }>(
 const cache = shared("epi-fetch.cache", () => new Map<string, { at: number; data: unknown }>());
 /** Europe PMC answers its long questions slowly (up to 36 s for a hundred records, December 2026). */
 const TIMEOUT_EPMC_MS = 70_000;
-/** PubMed and PubMed Central (the published studies mode) share the cache and the failure rules; each fails apart, so the abstracts stay when the full articles cannot be read. */
+/** PubMed and PubMed Central share the cache and the failure rules; each fails apart, so the abstracts stay when the full articles cannot be read. */
 export type Asked = EpiSource | "pubmed" | "pmc" | "epmc" | "fda" | "ctgov";
 const failed = shared("epi-fetch.failed", () => new Map<Asked, { at: number; message: string; wait: number }>());
 /** After a server error a source is asked again sooner than after a timeout (which would slow every page). */
@@ -114,10 +112,6 @@ export interface EpiFixture {
   gho?: Record<string, GhoRow[]>;
   eurostat?: Record<string, JsonStat>;
   orpha?: { names?: Record<string, { ORPHAcode: number; "Preferred term": string }>; epi?: Record<string, OrphaRecord> };
-  /** PubMed's XML answer and count per search (the first name, folded). */
-  pubmed?: Record<string, { count: number; xml: string }>;
-  /** PubMed Central's XML answer per search, the same key. */
-  pmc?: Record<string, string>;
   /** Sources that fail, per condition (folded), so the tests can show a failure. */
   failFor?: Record<string, Asked[]>;
   fail?: Asked[];

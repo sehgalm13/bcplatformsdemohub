@@ -1,3 +1,4 @@
+import { inWords } from "./disease-figures-model";
 import { longDate } from "./leave-behind-email";
 import type { DiseaseOverviewAnswer } from "./disease-overview";
 import { practiceNames, pipelineNames } from "./treatments-model";
@@ -39,7 +40,7 @@ export const CONFIDENTIAL_PAPER =
 export const BY_CLAUDE = "Written by Claude (AI) from the results of this search.";
 
 /** The disease overview in short: the plain-language summary and the treatments by name; the link has all of it with its sources. */
-export function overviewInShort(o: DiseaseOverviewAnswer | null): { plain: string; treatments: string[] } | null {
+export function overviewInShort(o: DiseaseOverviewAnswer | null): { plain: string; common: string[]; treatments: string[] } | null {
   if (!o) return null;
   const plain = o.text.state === "ready" ? o.text.data.plain.map((s) => s.text).join(" ") : "";
   const m = o.medicines.state === "ready" ? o.medicines.data : null;
@@ -53,8 +54,9 @@ export function overviewInShort(o: DiseaseOverviewAnswer | null): { plain: strin
     practice.length ? `${m?.treats.length ? "Also used" : "Used"} in practice: ${practice.join("; ")}.` : "",
     developing.length ? `In development: ${developing.join(", ")}.` : "",
   ].filter(Boolean);
-  if (!plain && !treatments.length) return null;
-  return { plain, treatments };
+  const common = o.figures?.state === "ready" ? inWords(o.figures.data) : [];
+  if (!plain && !treatments.length && !common.length) return null;
+  return { plain, common, treatments };
 }
 
 /** Gmail hides what stands after about 102 KB, the confidentiality statement at the end first: a longer email gets shorter lists. Browsers and mail editors add a few thousand bytes of their own. */
@@ -81,7 +83,7 @@ function searchText(i: SearchEmailInput, level: Level): string {
   const out = [greeting(i.to), "", INTRO, "", `Open the search: ${i.link.url}`, `No account is needed. The link works until ${longDate(i.link.expiresAt)}.`, "", s.title.toUpperCase(), `For ${i.customer}. Searched on ${longDate(s.at.slice(0, 10))}.`, ""];
   if (i.comments.length) out.push("COMMENTS", ...i.comments.flatMap((c) => [c.body, `(${c.author}, ${longDate(c.at.slice(0, 10))})`, ""]));
   const about = overviewInShort(i.overview);
-  if (about) out.push("DISEASE OVERVIEW", ...[about.plain, ...about.treatments].filter(Boolean).flatMap((x) => [x, ""]));
+  if (about) out.push("DISEASE OVERVIEW", ...[about.plain, ...about.common, ...about.treatments].filter(Boolean).flatMap((x) => [x, ""]));
   const b = i.background;
   if (b) {
     out.push("PROJECT BACKGROUND", ...(b.headline ? [b.headline, ""] : []));

@@ -1,3 +1,5 @@
+import { isFormerPage } from "./search-steps";
+import { inWords } from "./disease-figures-model";
 import type { DiseaseOverviewAnswer } from "./disease-overview";
 import { forIt, type AgencyEntry } from "./disease-overview-model";
 import { findQuote } from "./protocol-check";
@@ -87,7 +89,7 @@ export function besideQueries(query: string): { queries: string[]; not: string[]
     if (countries.length) queries.push(with_({}));
     else not.push("Trial registries and study papers were not searched, because the saved search names no country.");
   }
-  if (kind === "sites" || kind === "epi" || kind === "studies") queries.push(with_({ mode: "rwd", cat: "all", go: "1" }));
+  if (kind === "sites" || isFormerPage(kind)) queries.push(with_({ mode: "rwd", cat: "all", go: "1" }));
   return { queries, not };
 }
 
@@ -133,6 +135,7 @@ export function backgroundGiven(i: GivenInput): string {
     customer: i.customer,
     comments: i.comments.map((c) => ({ date: c.at.slice(0, 10), text: c.body })),
     ...(text ? { disease: { plain: text.plain.map((s) => s.text), clinical: parts(text.clinical), treatment: parts(text.treatment) } } : {}),
+    ...(i.overview?.figures?.state === "ready" && i.overview.figures.data.figures.length ? { how_common: inWords(i.overview.figures.data) } : {}),
     ...(meds || care
       ? {
           treatments: {

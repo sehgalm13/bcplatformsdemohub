@@ -1,3 +1,4 @@
+import { inWords } from "./disease-figures-model";
 import tokens from "../../../../packages/tokens/tokens.json";
 import { barsOf, dashFor, mentions, NOTHING, onPartnerList, placesOf, ranking, type Bar, type Dash } from "./dashboard-model";
 import { forIt } from "./disease-overview-model";
@@ -226,12 +227,14 @@ function disease(i: SearchEmailInput): string {
     ...(practice.length ? [tile(practice.length, m?.treats.length ? "also used in practice" : "used in practice", "", practice)] : []),
     ...(developing.length ? [tile(developing.length, "in development", "", developing)] : []),
   ];
-  if (!text && !tiles.length) return "";
+  const common = o?.figures?.state === "ready" ? inWords(o.figures.data) : [];
+  if (!text && !tiles.length && !common.length) return "";
   const label = (t: string) => p(esc(t), f(13, C.brand, 700), "0 0 4px");
   return card(
     [
       cardHead("Disease overview"),
-      text ? p(esc(text.plain.map((x) => x.text).join(" ")), f(14), tiles.length ? "0 0 14px" : "0") : "",
+      text ? p(esc(text.plain.map((x) => x.text).join(" ")), f(14), tiles.length || common.length ? "0 0 14px" : "0") : "",
+      common.length ? `${label("How common it is")}${p(common.map(esc).join("<br>"), f(13), tiles.length ? "0 0 14px" : "0")}` : "",
       tiles.length ? `${label("Treatments")}<table ${BARE}>${tiles.join("")}</table>` : "",
     ].join(""),
   );

@@ -1051,118 +1051,51 @@ test("each page keeps to its own sources: studies and sites show no real-world d
   for (const id of ["si-rwd", "si-rwd-all", "si-ern", "si-ehden"]) await expect(page.getByTestId(id)).toHaveCount(0);
   await expect(page.locator("main")).not.toContainText(/Real-world data on lung cancer|EMA data source|biobank collection|Networks \(any condition\)/);
   // The pages of the search stand over its results; each keeps to its own sources.
-  await expect(page.getByTestId("sp-steps").locator(":scope > *")).toHaveText([/Studies and sites/, /Real-world data sources/, /Disease epidemiology/, /Published studies/, /Results/]);
+  await expect(page.getByTestId("sp-steps").locator(":scope > *")).toHaveText([/Studies and sites/, /Real-world data sources/, /Results/]);
   await openPage(page, "/sites?mode=rwd&cat=all&go=1&condition=lung+cancer&countries=Germany");
   await expect(page.getByTestId("ov-registries")).toHaveCount(0);
 });
 
-test("disease epidemiology: each source on its own card, chosen countries plus totals, failures and rare diseases, CSV", async ({ page }) => {
+test("all names of a disease: those gathered for a short form go with every search, whichever was typed", async ({ page }) => {
   await signIn(page);
-  await openPage(page, "/sites?mode=epi&condition=type+2+diabetes&countries=Germany&countries=France");
-  await expect(page.getByTestId("si-band")).toContainText("official prevalence and incidence statistics");
+  await page.goto("/sites?condition=EPCC&countries=Germany");
+  await expect(page.getByTestId("si-named-note")).toContainText("Looked for: melanoma, malignant melanoma, example pigment cell cancer.");
+  await page.goto("/sites?condition=melanoma&countries=Germany");
+  await expect(page.getByTestId("si-named-note")).toContainText("Looked for: melanoma, malignant melanoma, example pigment cell cancer.");
+  await openPage(page, "/sites?mode=rwd&cat=bbmri&go=1&condition=example+pigment+cell+cancer&countries=Germany");
+  await expect(page.getByTestId("names-looked")).toContainText("Looked for: melanoma, malignant melanoma, example pigment cell cancer.");
+});
 
-  await expect(page.getByTestId("si-searchbox").locator("summary").first()).toContainText("Type 2 diabetes");
-  await expect(page.getByTestId("epi-covers")).toContainText("No source separates type 1 and type 2");
-  // Eurostat: the chosen countries, then the EU total; each cell the latest year, flags in words.
-  const eu = page.getByTestId("epi-table-eurostat");
-  await expect(eu.getByTestId("epi-row")).toHaveCount(3);
-  await expect(eu.getByTestId("epi-row").nth(2)).toContainText("European Union (27 countries)");
-  const de = eu.getByTestId("epi-row").filter({ hasText: "Germany" });
-  await expect(de).toContainText("2019 · low reliability");
-  await expect(de).toContainText("7.7%");
-  // Prevalence only: no death figures, no OECD.
-  await expect(eu).not.toContainText("Deaths");
-  await expect(page.getByTestId("epi-sources").locator("input")).toHaveCount(3);
-  // WHO: countries and the world.
-  await expect(page.getByTestId("epi-table-who")).toContainText("Prevalence of diabetes, age-standardized (aged 18+)");
-  await expect(page.getByTestId("epi-table-who").getByTestId("epi-row").last()).toContainText("World");
-  await expect(page.getByTestId("epi-table-who")).toContainText("6.1 [4–8.2]");
-  // Not a rare disease name in Orphanet: said, with no figures.
-  await expect(page.getByTestId("epi-none-orpha")).toContainText("Not a rare disease name in Orphanet");
-  await expect(page.getByTestId("epi-attribution")).toContainText("Eurostat");
-  await expect(page.getByTestId("epi-attribution")).toContainText("World Health Organization");
-  await expect(page.getByTestId("si-limits")).toContainText("Never add figures up or compare them across sources");
-
-  // CSV: every figure with the source lines.
-  const csv = await (await page.request.get(await page.getByTestId("epi-csv").getAttribute("href") as string)).text();
-  expect(csv).toContain("Source: Eurostat");
-  expect(csv).toContain('"People aged 15+ reporting the condition (%, self-reported)",Germany,No,2014,7.1,%');
-  expect(csv).toContain("never on slides");
-
-  // A source that fails says so; the others stay. A condition a source has no code for says so.
-  await openPage(page, "/sites?mode=epi&condition=asthma&countries=Germany");
-  await expect(page.getByTestId("epi-failed-eurostat")).toContainText("could not be read");
-  await expect(page.getByTestId("epi-failed-link-eurostat").first()).toHaveAttribute("href", /ec\.europa\.eu/);
-  await expect(page.getByTestId("epi-none-who")).toContainText("no prevalence or incidence indicator");
-
-  // A rare disease by its exact Orphanet name: classes, a mean only inside its class, references; other countries left out.
-  await openPage(page, "/sites?mode=epi&condition=Example+rare+syndrome+(fictional)&countries=Germany&countries=France");
-  const orpha = page.getByTestId("epi-table-orpha");
-  await expect(orpha.getByTestId("epi-orpha-row")).toHaveCount(3);
-  const deRow = orpha.getByTestId("epi-orpha-row").filter({ hasText: "Germany" });
-  await expect(deRow).toContainText("4.4");
-  await expect(deRow.getByRole("link", { name: "PMID 11111111" })).toHaveAttribute("href", "https://pubmed.ncbi.nlm.nih.gov/11111111/");
-  // 99 per 100 000 lies outside "1-5 / 10 000": the mean is not shown.
-  await expect(orpha.getByTestId("epi-orpha-row").filter({ hasText: "France" })).toContainText("—");
-  await expect(page.getByTestId("epi-none-eurostat")).toBeVisible();
-  // A name that is not exact: Orphanet's closest term is offered as a link, never used.
-  await openPage(page, "/sites?mode=epi&condition=example+rare&countries=Germany");
-  await expect(page.getByTestId("epi-unmapped")).toContainText("No national statistic");
-  await expect(page.getByTestId("epi-closest")).toHaveAttribute("href", /condition=Example\+rare\+syndrome/);
-  await expect(page.getByTestId("epi-table-orpha")).toHaveCount(0);
-
-  // A condition without a national statistic (the common cancers) says so once, without empty cards; studies are searched in their own mode.
-  await openPage(page, "/sites?mode=epi&condition=lung+cancer&countries=Germany");
-  await expect(page.getByTestId("epi-unmapped")).toContainText("No national statistic for \"lung cancer\" here");
-  await expect(page.getByTestId("epi-unmapped")).toContainText("next page, Published studies");
-  await expect(page.locator('[data-testid^="epi-card-"]')).toHaveCount(0);
-
+test("how common a disease is: in its overview, each figure with its source; former pages lead on", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/sites?condition=lung+cancer&countries=Germany&countries=France&countries=Spain");
+  const line = page.getByTestId("dx-common");
+  await expect(line).toContainText("People living with it: Germany 75 per 100,000 (about 61,234 people, 2022)");
+  await expect(line).toContainText("New cases a year: Germany 56,690 people (2021)");
+  await expect(line.getByRole("link", { name: "75 per 100,000" })).toHaveAttribute("href", "https://pubmed.ncbi.nlm.nih.gov/99000201/");
+  await expect(line.getByRole("link", { name: "56,690 people" })).toHaveAttribute("title", /erkrankten 2021 insgesamt 56\.690 Menschen/);
+  // An invented passage, and a figure of other people, are left out; the countries without a figure are said.
+  await expect(line).not.toContainText("88.8");
+  await expect(line).not.toContainText("3%");
+  await expect(line).toContainText("No reliable figure found for France and Spain.");
+  await page.getByTestId("dx-about-i").click();
+  await expect(page.getByTestId("dx-about")).toContainText("official statistics first (Orphanet, WHO, Eurostat)");
+  await page.keyboard.press("Escape");
+  // Official statistics stand also where no overview is written.
+  await page.goto("/sites?condition=diabetes&countries=Germany&countries=France");
+  await expect(page.getByTestId("dx-common")).toContainText("Germany 6.1% (aged 18 and over, age-standardised, 2022)");
+  // They count all types together: none of them is shown for one type.
+  await page.goto("/sites?condition=type+1+diabetes&countries=Germany&countries=France");
+  await expect(page.getByTestId("dx-common")).toContainText("No reliable figure found for Germany and France.");
+  // The former pages lead to the results, or to the page still missing; their lists are gone.
+  await page.goto("/sites?mode=epi&condition=diabetes&countries=Germany&countries=France");
+  await expect(page).toHaveURL(/mode=rwd&cat=all/);
+  await page.goto("/sites?mode=studies&condition=diabetes&countries=Germany&countries=France");
+  await expect(page).toHaveURL(/mode=results/);
+  expect((await page.request.get("/sites/export?mode=epi&condition=asthma&countries=Germany")).status()).toBe(410);
   // Nothing ticked is refused in words; unknown values are refused by the server.
   await page.goto("/sites?condition=asthma&countries=Atlantis");
   await expect(page.getByTestId("si-error")).toContainText("Unknown country");
-  expect((await page.request.get("/sites/export?mode=epi")).status()).toBe(400);
-});
-
-test("published studies: their own mode; sentences quoted from abstracts and full articles, folded lists, CSV, failures", async ({ page }) => {
-  await signIn(page);
-  await openPage(page, "/sites?mode=studies&condition=lung+cancer&countries=Germany");
-  await expect(page.getByTestId("si-band")).toContainText("PubMed Central");
-  const pm = page.getByTestId("pm-summary");
-  const mainRows = pm.getByTestId("pm-main").getByTestId("pm-study");
-  await expect(mainRows).toHaveCount(3);
-  // The study of a chosen country first, its sentence word for word, the study linked.
-  await expect(mainRows.first()).toContainText("Germany");
-  await expect(mainRows.first()).toContainText("In 2020 the incidence was 61.2 per 100 000 (95% CI 60.1–62.3).");
-  await expect(mainRows.first().getByRole("link")).toHaveAttribute("href", "https://pubmed.ncbi.nlm.nih.gov/99000002/");
-  // No figure in the abstract: the full article's Results give it, with its licence and link.
-  await expect(mainRows.nth(1)).toContainText("Lung cancer incidence in Germany was 58.4 per 100 000 in 2021 (Table 2).");
-  await expect(mainRows.nth(1)).toContainText("From the full article (CC BY)");
-  await expect(mainRows.nth(1).getByRole("link", { name: "Free full article" })).toHaveAttribute("href", "https://pmc.ncbi.nlm.nih.gov/articles/PMC88000004/");
-  await expect(mainRows.nth(2)).toContainText("Global");
-  await expect(mainRows.nth(2)).toContainText("systematic review or meta-analysis");
-  // An article without a licence for commercial reuse is linked, never quoted.
-  await pm.getByTestId("pm-toopen").locator("summary").click();
-  await expect(pm.getByTestId("pm-toopen").getByRole("link")).toHaveAttribute("href", "https://pmc.ncbi.nlm.nih.gov/articles/PMC88000005/");
-  await expect(pm).not.toContainText("99% elsewhere");
-  // What is found among its patients is kept apart, folded.
-  await pm.getByTestId("pm-among-fold").locator("summary").click();
-  await expect(pm.getByTestId("pm-among")).toContainText("ABC1 was 14.5%");
-  await expect(pm.getByTestId("pm-link")).toHaveAttribute("href", /^https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/\?term=/);
-  // Author names and emails are never read.
-  expect(await page.content()).not.toMatch(/Neverwritten|never@example/);
-  const pmCsv = await (await page.request.get((await page.getByTestId("pm-csv").getAttribute("href")) as string)).text();
-  expect(pmCsv).toContain("61.2 per 100 000");
-  expect(pmCsv).toContain("Source: PubMed");
-  expect(pmCsv).toContain("Full article (CC BY)");
-  expect(pmCsv).not.toMatch(/Neverwritten|never@example|hidden table/);
-  expect(pmCsv).toContain("never on slides");
-  // No study, and PubMed failing: both said in words, the second with a link to the search itself.
-  await openPage(page, "/sites?mode=studies&condition=type+2+diabetes&countries=Germany");
-  await expect(page.getByTestId("pm-none")).toContainText("no study on this");
-  await openPage(page, "/sites?mode=studies&condition=hypertension&countries=Germany");
-  await expect(page.getByTestId("pm-failed")).toContainText("could not be read");
-  await expect(page.getByTestId("pm-failed").getByRole("link")).toHaveAttribute("href", /^https:\/\/pubmed\./);
-  expect((await page.request.get("/sites/export?mode=studies")).status()).toBe(400);
 });
 
 test("Site Intelligence marks our direct data partners and network members, filters to them, gives them their own colour on the map and in the CSV", async ({ page }) => {

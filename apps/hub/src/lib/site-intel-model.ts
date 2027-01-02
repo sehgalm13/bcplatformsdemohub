@@ -127,7 +127,7 @@ export function parseSiteQuery(q: Record<string, string | string[] | undefined>)
 const quoteArea = (v: string) => `"${v.replace(/"/g, "")}"`;
 
 /** The registry's search language (AND, brackets, quotes) typed by the user is passed on as it is. */
-const ctgovSyntax = (c: string) => /["()[\]]|\b(AND|OR|NOT)\b/.test(c);
+export const ctgovSyntax = (c: string) => /["()[\]]|\b(AND|OR|NOT)\b/.test(c);
 /** The names a search looks for: all of the disease's, so that "FNAIT" and its full name find the same studies. */
 export const namesOf = (q: SiteQuery): string[] => (q.names?.length ? q.names : [q.condition]);
 /** The search with all names of its disease; one written in a registry's own language stays as it is. */

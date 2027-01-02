@@ -4,6 +4,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import type { DiseaseOverviewAnswer, PartState } from "@/lib/disease-overview";
 import type { AgencyEntry, Medicine, MedicineList, OverviewSource, OverviewText, Part, Statement } from "@/lib/disease-overview-model";
 import { forIt } from "@/lib/disease-overview-model";
+import { aside, MEASURE_LABEL, MEASURES, type CommonFigures } from "@/lib/disease-figures-model";
 import { careLabel, careUrl, pipelineNames, practiceNames, type Care, type CareSource, type PipelineRow, type PracticeRow } from "@/lib/treatments-model";
 import { Info } from "./Info";
 
@@ -16,10 +17,11 @@ const ASK_AGAIN_MS = 3000;
 const FIRST = 10;
 
 /** `condition` empty: an overview kept with a saved search, shown as it was that day; nothing is asked for. */
-export function DiseasePanel({ condition, first }: { condition: string; first: DiseaseOverviewAnswer }) {
+export function DiseasePanel({ condition, countries = [], first }: { condition: string; countries?: string[]; first: DiseaseOverviewAnswer }) {
   const [a, setA] = useState(first);
   const [open, setOpen] = useState(leftOpen);
   const body = useId();
+  const where = countries.join("|");
   useEffect(() => {
     if (!condition) return;
     // Asked once even when all is there: the server then renews what has become old.
@@ -28,13 +30,13 @@ export function DiseasePanel({ condition, first }: { condition: string; first: D
     let failures = 0;
     const ask = async () => {
       try {
-        const res = await fetch(`/sites/overview?condition=${encodeURIComponent(condition)}`);
+        const res = await fetch(`/sites/overview?${new URLSearchParams([["condition", condition], ...where.split("|").filter(Boolean).map((c) => ["countries", c])])}`);
         if (!res.ok) throw new Error(String(res.status));
         const next = (await res.json()) as DiseaseOverviewAnswer;
         if (stop) return;
         failures = 0;
         setA(next);
-        if ([next.text, next.medicines, next.care].some((p) => p?.state === "working")) timer = setTimeout(ask, ASK_AGAIN_MS);
+        if ([next.text, next.medicines, next.care, next.figures].some((p) => p?.state === "working")) timer = setTimeout(ask, ASK_AGAIN_MS);
       } catch {
         if (!stop && ++failures < 10) timer = setTimeout(ask, ASK_AGAIN_MS * 2);
       }
@@ -44,7 +46,7 @@ export function DiseasePanel({ condition, first }: { condition: string; first: D
       stop = true;
       clearTimeout(timer);
     };
-  }, [condition]);
+  }, [condition, where]);
 
   const text = a.text.state === "ready" ? a.text.data : null;
   const meds = a.medicines.state === "ready" ? a.medicines.data : null;
@@ -65,7 +67,21 @@ export function DiseasePanel({ condition, first }: { condition: string; first: D
         )}
       </div>
       <div id={body}>
-        {text ? <Text t={text} /> : <Waiting part={a.text} what="The overview" testid="dx-text-state" />}
+        {text ? (
+          <Text t={text} common={a.figures} />
+        ) : (
+          <>
+            <Waiting part={a.text} what="The overview" testid="dx-text-state" />
+            {a.figures?.state === "ready" && (a.figures.data.figures.length > 0 || a.figures.data.none.length > 0) && (
+              <dl className="dx-alone">
+                <dt>{COMMON}</dt>
+                <dd>
+                  <Common part={a.figures} />
+                </dd>
+              </dl>
+            )}
+          </>
+        )}
         <Treatments text={text} a={a} open={open} />
       </div>
     </section>
@@ -84,7 +100,46 @@ function Waiting({ part, what, testid }: { part: PartState<unknown>; what: strin
 }
 
 const numbered = (t: OverviewText): Sources => ({ n: new Map(t.sources.map((s, i) => [s.id, i + 1])), by: new Map(t.sources.map((s) => [s.id, s])) });
-function Text({ t }: { t: OverviewText }) {
+const COMMON = "How common it is";
+/** How common the disease is in the searched countries, a line for each way of counting; pointing at a figure shows the words it stands on. */
+function Common({ part }: { part?: PartState<CommonFigures> }) {
+  if (part?.state === "working") return <Waiting part={part} what="In the searched countries" testid="dx-common-state" />;
+  if (part?.state !== "ready") return null;
+  const { figures, none, left } = part.data;
+  const nowhere = none.filter((c) => !figures.some((f) => f.area === c));
+  if (!figures.length && !nowhere.length) return null;
+  return (
+    <div className="dx-common" data-testid="dx-common">
+      {MEASURES.map((m) => {
+        const l = figures.filter((f) => f.measure === m);
+        return (
+          l.length > 0 && (
+            <p key={m}>
+              <b>{MEASURE_LABEL[m]}:</b>{" "}
+              {l.map((f, i) => (
+                <span key={f.area}>
+                  {f.area}{" "}
+                  <a href={f.source.url} target="_blank" rel="noreferrer" title={`${f.source.id ? `“${f.source.said}”` : f.source.said} (${[f.source.name, f.source.year].filter(Boolean).join(", ")})`}>
+                    {f.value}
+                  </a>
+                  {aside(f) && <small> ({aside(f)})</small>}
+                  {i < l.length - 1 && " · "}
+                </span>
+              ))}
+            </p>
+          )
+        );
+      })}
+      {(nowhere.length > 0 || (left > 0 && figures.length > 0)) && (
+        <p className="muted">
+          {nowhere.length > 0 && `No reliable figure found for ${nowhere.length > 1 ? `${nowhere.slice(0, -1).join(", ")} and ${nowhere.at(-1)}` : nowhere[0]}. `}
+          {left > 0 && `Looked up for the ${figures.length + nowhere.length > 1 ? "largest" : "first"} of the chosen countries only.`}
+        </p>
+      )}
+    </div>
+  );
+}
+function Text({ t, common }: { t: OverviewText; common?: PartState<CommonFigures> }) {
   const { n, by } = numbered(t);
   return (
     <div className="dx-cols">
@@ -98,13 +153,20 @@ function Text({ t }: { t: OverviewText }) {
       </section>
       <section data-testid="dx-clinical">
         <h3>Clinical summary</h3>
-        <Parts parts={t.clinical} n={n} by={by} />
+        <Parts parts={withCommon(t.clinical, common)} n={n} by={by} extra={{ [COMMON]: <Common part={common} /> }} />
       </section>
     </div>
   );
 }
 type Sources = { n: Map<string, number>; by: Map<string, OverviewSource> };
-const Parts = ({ parts, ...src }: { parts: Part[] } & Sources) => (
+/** The heading stands where it belongs also when the papers said nothing under it. */
+function withCommon(parts: Part[], common?: PartState<CommonFigures>): Part[] {
+  const has = common && common.state !== "failed" && common.state !== "none" && !(common.state === "ready" && !common.data.figures.length && !common.data.none.length);
+  if (!has || parts.some((p) => p.heading === COMMON)) return parts;
+  const at = parts.findIndex((p) => p.heading === "Course and outlook");
+  return at < 0 ? [...parts, { heading: COMMON, points: [] }] : [...parts.slice(0, at), { heading: COMMON, points: [] }, ...parts.slice(at)];
+}
+const Parts = ({ parts, extra, ...src }: { parts: Part[]; /** What else stands under a heading. */ extra?: Record<string, ReactNode> } & Sources) => (
   <dl>
     {parts.map((p) => (
       <div key={p.heading}>
@@ -113,6 +175,7 @@ const Parts = ({ parts, ...src }: { parts: Part[] } & Sources) => (
           {p.points.map((s) => (
             <Said key={s.text} s={s} {...src} />
           ))}
+          {extra?.[p.heading]}
         </dd>
       </div>
     ))}
@@ -440,7 +503,7 @@ export function PaperDisease({ a }: { a: DiseaseOverviewAnswer }) {
             ))}
           </p>
           <h3>Clinical summary</h3>
-          <Parts parts={text.clinical} {...src} />
+          <Parts parts={withCommon(text.clinical, a.figures)} {...src} extra={{ [COMMON]: <Common part={a.figures} /> }} />
         </>
       )}
       {(meds || care || how.length > 0) && <h3 className="pp-sub">Treatments</h3>}
@@ -509,8 +572,15 @@ function About({ a }: { a: DiseaseOverviewAnswer }) {
           {care && care.data.dropped > 0 ? ` (${care.data.dropped} left out here)` : ""}. Whether a medicine is on an agency&apos;s list comes from that list; so does what a candidate is approved for elsewhere, and phase, status and end date of a trial come from the registry. Company pages say what the company says.
         </p>
       )}
+      {a.figures?.state === "ready" && (
+        <p>
+          <strong>How common it is:</strong> official statistics first (Orphanet, WHO, Eurostat). For the rest Claude looks in PubMed, in free articles and on the websites of registers and institutes ({date(a.figures.at)}). Point at a figure to see the words it stands on, click to open its source. The
+          hub checks that the number, its unit and its year stand there, and a second reading leaves out what the words do not say. Rates are shown per 100,000, so that countries can be read side by side.
+        </p>
+      )}
       <h3>Read before using it</h3>
       <ul>
+        {a.figures?.state === "ready" && <li>Studies count in different years and ways (registers, insurance data, surveys): figures of two countries are not strictly comparable, and none says how many patients a hospital has.</li>}
         <li>What is in development and stopped is what was found, the most advanced first: not a complete list, above all for a common disease.</li>
         <li>&ldquo;Not on EMA&apos;s or FDA&apos;s list for it&rdquo; does not mean that it is approved nowhere: registers of single countries are not checked.</li>
         <li>EMA lists medicines authorised for the whole EU. Older ones authorised country by country (many generics, for example methotrexate tablets) are not on its list.</li>

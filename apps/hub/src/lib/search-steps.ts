@@ -6,12 +6,10 @@ import { ALL_COUNTRIES } from "./site-intel-model";
  * through every page in order, and then to the results. A page opens once the one before it was searched; nothing is searched
  * that the person has not seen. Pure; unit-tested.
  */
-export type StepId = "sites" | "rwd" | "epi" | "studies";
+export type StepId = "sites" | "rwd";
 export const STEPS: { id: StepId; label: string }[] = [
   { id: "sites", label: "Studies and sites" },
   { id: "rwd", label: "Real-world data sources" },
-  { id: "epi", label: "Disease epidemiology" },
-  { id: "studies", label: "Published studies" },
 ];
 export const stepLabel = (id: StepId) => STEPS.find((s) => s.id === id)!.label;
 export interface SearchStep {
@@ -20,6 +18,8 @@ export interface SearchStep {
 }
 type Params = Record<string, string | string[] | undefined>;
 
+/** Pages of the path until January 2027; searches saved with them still show them. */
+export const isFormerPage = (kind: unknown) => kind === "epi" || kind === "studies";
 /** What stays the same on every page. No country means all of them. */
 export interface Scope {
   condition: string;
@@ -48,7 +48,7 @@ export function listed<T extends Params>(sp: T): T {
 }
 export const runKey = (s: Scope) => `${s.condition.toLowerCase()}|${s.countries.join(",")}`;
 
-const ADDRESS: Record<StepId, Record<string, string>> = { sites: {}, rwd: { mode: "rwd", cat: "all", go: "1" }, epi: { mode: "epi" }, studies: { mode: "studies" } };
+const ADDRESS: Record<StepId, Record<string, string>> = { sites: {}, rwd: { mode: "rwd", cat: "all", go: "1" } };
 /** A page's address for a disease and countries; `from` is one with settings of its own (of a saved search), which stay. */
 export function stepQuery(step: StepId, s: Scope, from?: string): string {
   const p = new URLSearchParams(from);
@@ -65,7 +65,7 @@ export const resultsQuery = (s: Scope) => {
 };
 
 /** The page an address belongs to. The single real-world data sources are views of their page. */
-export const stepOf = (sp: Params): StepId => (sp.mode === "rwd" ? "rwd" : sp.mode === "epi" ? "epi" : sp.mode === "studies" ? "studies" : "sites");
+export const stepOf = (sp: Params): StepId => (sp.mode === "rwd" ? "rwd" : "sites");
 /** The first page not searched yet, before `upTo` (all of them for the results); null when the way is free. */
 export function firstMissing(done: readonly StepId[], upTo: StepId | "results"): StepId | null {
   const before = upTo === "results" ? STEPS : STEPS.slice(0, STEPS.findIndex((s) => s.id === upTo));
@@ -79,12 +79,14 @@ export const nextStep = (id: StepId): StepId | "results" => STEPS[STEPS.findInde
  * the registries: never searched worldwide unasked).
  */
 export function stepsOf(version: { query: string; steps?: unknown }): SearchStep[] | null {
-  if (Array.isArray(version.steps) && version.steps.length) return version.steps as SearchStep[];
+  // Pages that are no longer part of the path (how common a disease is stands in its overview since January 2027) are left out.
+  const kept = Array.isArray(version.steps) ? (version.steps as SearchStep[]).filter((x) => STEPS.some((s) => s.id === x.step)) : [];
+  if (kept.length) return kept;
   const p = paramsOf(version.query);
   const kind = kindOf(p);
-  const own: StepId | null = kind === "sites" || kind === "epi" || kind === "studies" ? kind : kind === "all" ? "rwd" : null;
+  const own: StepId | null = kind === "sites" ? "sites" : kind === "all" ? "rwd" : null;
   const scope = scopeOf(p);
-  if (!own || !scope || (own !== "sites" && !scope.countries.length)) return null;
+  if ((!own && !isFormerPage(kind)) || !scope || (own !== "sites" && !scope.countries.length)) return null;
   return STEPS.map((s) => ({ step: s.id, query: s.id === own ? version.query : stepQuery(s.id, scope) }));
 }
 

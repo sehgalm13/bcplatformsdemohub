@@ -3,7 +3,6 @@ import "server-only";
 import type { EpiCondition } from "@demo-hub/content";
 import { epiFile, epiFixture, getJson, NotFound, type EpiFixture } from "./epi-fetch";
 import {
-  EPI_SOURCES,
   eurostatGeo,
   foldText,
   fromEurostat,
@@ -22,7 +21,7 @@ import {
 } from "./epi-model";
 
 /**
- * Disease epidemiology: three open public APIs asked live (no key), for prevalence and incidence only (death
+ * Official statistics on how common a disease is, for its overview: three open public APIs asked live (no key), for prevalence and incidence only (death
  * figures and OECD were removed in December 2026: they do not help size a study population).
  *  - Eurostat (ec.europa.eu, dissemination API, JSON-stat): self-reported chronic conditions from the European
  *    Health Interview Survey.
@@ -199,18 +198,3 @@ export async function runEpiSearch(q: EpiQuery): Promise<EpiResult> {
 }
 
 export const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-
-/** The source lines for the page and the CSV: each source credited as its terms ask, with the date read. */
-export function epiSourceLines(r: EpiResult): string[] {
-  const lines: string[] = [];
-  const e = r.sources.eurostat;
-  if (e.status === "ok")
-    lines.push(
-      `Eurostat, ${e.datasets.map((d) => d.name).join("; ")} (ec.europa.eu/eurostat), read ${day(e.read)}${e.updated ? `, updated by Eurostat ${day(e.updated)}` : ""}. Reuse authorised with the source acknowledged; selected figures, regrouped (changes made); Eurostat is not responsible for this use.`,
-    );
-  const w = r.sources.who;
-  if (w.status === "ok") lines.push(`World Health Organization, Global Health Observatory (who.int/data/gho): ${w.datasets.map((d) => d.name).join("; ")}; read ${day(w.read)}. Figures as published by WHO for the countries; selected figures (changes made); no endorsement by WHO implied.`);
-  if (r.orpha.status === "ok" && r.orpha.disease)
-    lines.push(`Orphadata (orphadata.com), Orphanet epidemiological data for ${r.orpha.disease.term} (ORPHA:${r.orpha.disease.code})${r.orpha.version ? `, record of ${r.orpha.version.slice(0, 10)}` : ""}; read ${day(r.orpha.read)}. CC BY 4.0, © INSERM; selected fields (changes made).`);
-  return r.fixture ? lines.map((l) => `${l} (offline test data, fictional figures)`) : lines;
-}

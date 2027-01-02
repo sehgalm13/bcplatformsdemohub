@@ -1,7 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { STUDY_CAP } from "./ctgov";
-import { epiFile } from "./epi-fetch";
+import { nameGroups, resolved } from "./learned-names";
 import { AuthorBook, expertsFrom, guidelinesOf, guidelineTerm, LEAD_FIELDS, leadsIn, leadsOf, type Authorship, type Expert, type ExpertRow, type Lead } from "./experts-model";
 import { openalexGet } from "./openalex";
 import { nf, plan, say, sharedWork, step, type Track } from "./progress";
@@ -87,7 +87,7 @@ async function authors(q: SiteQuery, p: Publications): Promise<Expert[]> {
 
 async function guidelines(q: SiteQuery): Promise<{ wrote: Pick<Authorship, "paper" | "author" | "orcid">[]; total: number; read: number; url: string }> {
   const fx = await fixture();
-  const term = guidelineTerm([...new Set([q.condition, ...titleNames(q.condition, epiFile().title_names)])], new Date().getUTCFullYear());
+  const term = guidelineTerm([...new Set([q.condition, ...titleNames(resolved(q.condition), nameGroups())])], new Date().getUTCFullYear());
   const set = fx?.guidelines?.[q.condition.toLowerCase()] ?? [];
   const { total, ids } = fx ? { total: set.length, ids: set } : await search(term, GUIDELINES_READ);
   // Any country: a guideline's authors are matched to the experts by their number, whatever address they gave there.

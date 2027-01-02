@@ -5,6 +5,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { loadDiseasePrompts } from "@demo-hub/content";
 import { z } from "zod";
+import { findFigures, official } from "./disease-figures";
+import { checkFigure, FIGURE_RULES, figureCountries, firstOfEach, forSearch, WIDE, withFound, type CommonFigure, type CommonFigures, type FigureSource, type RawFigure, type StoredFigures } from "./disease-figures-model";
 import { emaMedicines, fdaMedicines } from "./approved-medicines";
 import { db } from "./db";
 import {
@@ -51,6 +53,8 @@ export interface DiseaseOverviewAnswer {
   medicines: PartState<MedicineList>;
   /** Used in practice, in development; missing in overviews kept with a saved search before that day. */
   care?: PartState<Care>;
+  /** How common it is in the searched countries; missing in overviews kept with a saved search before 2 January 2027. */
+  figures?: PartState<CommonFigures>;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -59,6 +63,7 @@ const TEXT_AGE = 120 * DAY;
 const MEDICINES_AGE = 14 * DAY;
 /** What is being developed changes faster than what is known. */
 const CARE_AGE = 60 * DAY;
+const FIGURES_AGE = 180 * DAY;
 /** Diseases written a day at most, whoever searches: a limit on what a day can cost. */
 const DISEASES_A_DAY = 60;
 const RETRY_MS = 10 * 60 * 1000;
@@ -70,10 +75,12 @@ interface Job {
   text?: { doing: string };
   medicines?: { doing: string };
   care?: { doing: string };
+  figures?: { doing: string };
   /** What did not work, and what is shown meanwhile (one agency's list, medicines nobody sorted). */
   textFailed?: { at: number; message: string; none?: true };
   medicinesFailed?: { at: number; message: string; data?: MedicineList };
   careFailed?: { at: number; message: string };
+  figuresFailed?: { at: number; message: string };
 }
 const jobs = shared("disease-overviews", () => new Map<string, Job>());
 const prompts = () => readOnce("disease-prompts", () => loadDiseasePrompts());
@@ -83,31 +90,39 @@ class Said extends Error {}
 class Nothing extends Error {}
 
 /** What there is for the disease; `start`: what is missing or old is written in the background. Null when the search names no single disease. */
-export async function diseaseOverview(condition: string, start: boolean): Promise<DiseaseOverviewAnswer | null> {
+export async function diseaseOverview(condition: string, start: boolean | "figures", countries: string[] = []): Promise<DiseaseOverviewAnswer | null> {
   const names = allNamesOf(condition);
   const key = overviewKey(condition, names);
   if (!key) return null;
-  if (process.env.CTGOV_FIXTURE) return fixture(key, names);
+  if (process.env.CTGOV_FIXTURE) return fixture(key, names, countries);
   const row = await db.diseaseOverview.findUnique({ where: { key } });
   const p = prompts();
   const job = jobs.get(key) ?? {};
   const old = (at: Date | null | undefined, age: number) => !at || Date.now() - at.getTime() > age;
   const rested = (f?: { at: number }) => !f || Date.now() - f.at > RETRY_MS;
+  // A newer version of the instructions looks for every country again.
+  const figures = row?.figuresVersion === figuresVersion(p) ? (row.figures as unknown as StoredFigures | null) : null;
+  const wanted = [...figureCountries(countries), ...WIDE].filter((c) => old(figures?.areas[c] ? new Date(figures.areas[c]) : null, FIGURES_AGE));
   if (start) {
     jobs.set(key, job);
-    if (!job.text && rested(job.textFailed) && (old(row?.textAt, TEXT_AGE) || row?.textVersion !== textVersion(p))) {
+    const all = start === true;
+    if (all && !job.text && rested(job.textFailed) && (old(row?.textAt, TEXT_AGE) || row?.textVersion !== textVersion(p))) {
       job.text = { doing: "Looking for reviews and guidelines in PubMed" };
       void writeText(key, names, job).finally(() => (job.text = undefined));
     }
-    if (!job.medicines && rested(job.medicinesFailed) && (old(row?.medicinesAt, MEDICINES_AGE) || row?.medVersion !== medVersion(p))) {
+    if (all && !job.medicines && rested(job.medicinesFailed) && (old(row?.medicinesAt, MEDICINES_AGE) || row?.medVersion !== medVersion(p))) {
       job.medicines = { doing: "Reading EMA's and FDA's lists of medicines" };
       void readMedicines(key, names, job).finally(() => (job.medicines = undefined));
     }
     // After the approved medicines: what is approved is not looked for again.
     const list = (row?.medicines as MedicineList | null | undefined) ?? job.medicinesFailed?.data;
-    if (!job.care && !job.medicines && list && rested(job.careFailed) && (old(row?.careAt, CARE_AGE) || row?.careVersion !== careVersion(p))) {
+    if (all && !job.care && !job.medicines && list && rested(job.careFailed) && (old(row?.careAt, CARE_AGE) || row?.careVersion !== careVersion(p))) {
       job.care = { doing: "Looking for guidelines on the treatment in PubMed" };
       void lookForCare(key, names, list, job).finally(() => (job.care = undefined));
+    }
+    if (!job.figures && wanted.length && rested(job.figuresFailed)) {
+      job.figures = { doing: "Reading official statistics on how common it is" };
+      void lookForFigures(key, names, wanted, job).finally(() => (job.figures = undefined));
     }
   }
   const stored = <T,>(data: unknown, at?: Date | null): PartState<T> | null => (data && at ? { state: "ready", data: data as T, at: at.toISOString() } : null);
@@ -126,20 +141,24 @@ export async function diseaseOverview(condition: string, start: boolean): Promis
         : job.medicinesFailed && !half?.data && !rested(job.medicinesFailed) && !job.medicines
           ? { state: "failed", message: "" }
           : waiting(job.care, job.careFailed),
+    // What is known already shows when a newer look fails.
+    // While the live server tries the figures (`search-trial.ts`), nobody is shown them.
+    figures: process.env.SEARCH_TRIAL && start !== "figures" ? { state: "none", message: "" } : figures && (!wanted.length || (!job.figures && !rested(job.figuresFailed))) ? { state: "ready", data: forSearch(figures, countries), at: row!.figuresAt!.toISOString() } : waiting(job.figures, job.figuresFailed),
   };
 }
 const careVersion = (p: ReturnType<typeof prompts>) => `${p.treatments.version}.${p.treatmentsCheck.version}.${CARE_RULES}`;
+const figuresVersion = (p: ReturnType<typeof prompts>) => `${p.figures.version}.${p.figuresCheck.version}.${FIGURE_RULES}`;
 const medVersion = (p: ReturnType<typeof prompts>) => `${p.medicines.version}.${MEDICINE_RULES}`;
-/** Every part, waited for (some minutes for a disease nobody has searched yet); null when the text or the medicines are not there in time or failed. The other treatments, which rest on a web search, may be missing. */
-export async function finishedOverview(condition: string, patience: number): Promise<DiseaseOverviewAnswer | null> {
+/** Every part, waited for (some minutes for a disease nobody has searched yet); null when the text or the medicines are not there in time or failed. The other treatments, which rest on a web search, and the figures on how common it is may be missing. */
+export async function finishedOverview(condition: string, countries: string[], patience: number): Promise<DiseaseOverviewAnswer | null> {
   const until = Date.now() + patience;
   for (;;) {
-    const a = await diseaseOverview(condition, true);
+    const a = await diseaseOverview(condition, true, countries);
     if (!a) return null;
     const states = [a.text.state, a.medicines.state];
     const there = !states.includes("working");
     if (there && (states.includes("failed") || !states.includes("ready"))) return null;
-    if (there && a.care?.state !== "working") return a;
+    if (there && a.care?.state !== "working" && a.figures?.state !== "working") return a;
     if (Date.now() > until) return there ? a : null;
     await new Promise((r) => setTimeout(r, 3000));
   }
@@ -333,15 +352,37 @@ async function lookForCare(key: string, names: string[], meds: MedicineList, job
   }
 }
 
+// ---------- how common it is ----------
+
+/** `areas`: the countries, Europe and the world that were never looked for, or long ago. */
+async function lookForFigures(key: string, names: string[], areas: string[], job: Job) {
+  try {
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    if ((await db.diseaseOverview.count({ where: { figuresAt: { gte: today } } })) >= DISEASES_A_DAY) throw new Said("Today's limit of new overviews is reached. How common it is is looked for tomorrow.");
+    const { figures: found, partly } = await findFigures({ names, areas, client: aiConfigured() ? claude() : null, ask, prompts: prompts(), say: (doing) => job.figures && (job.figures.doing = doing) });
+    const version = figuresVersion(prompts());
+    const row = await db.diseaseOverview.findUnique({ where: { key }, select: { figures: true, figuresVersion: true } });
+    const kept = withFound(row?.figuresVersion === version ? (row.figures as unknown as StoredFigures | null) : null, areas, found, new Date(Date.now() - (partly ? FIGURES_AGE - DAY : 0)).toISOString());
+    const data = { figures: JSON.parse(JSON.stringify(kept)), figuresAt: new Date(), figuresVersion: version };
+    await db.diseaseOverview.upsert({ where: { key }, create: { key, ...data }, update: data });
+    job.figuresFailed = undefined;
+  } catch (e) {
+    console.warn(`[overview] ${key}, figures: ${e instanceof Error ? e.message.slice(0, 500) : e}`);
+    job.figuresFailed = { at: Date.now(), message: e instanceof Said ? e.message : "" };
+  }
+}
+
 // ---------- the tests ----------
 
 /** The e2e server's fictional papers, products and answers, through the same checks: no request leaves the server, nothing is stored. */
-function fixture(key: string, names: string[]): DiseaseOverviewAnswer {
-  const given = (JSON.parse(readFileSync(process.env.CTGOV_FIXTURE!, "utf8")) as { overview?: Record<string, { papers: SourceText[]; products: Product[]; trials: CareTrial[]; pages: Page[] }> }).overview?.[key];
+async function fixture(key: string, names: string[], countries: string[]): Promise<DiseaseOverviewAnswer> {
+  const given = (JSON.parse(readFileSync(process.env.CTGOV_FIXTURE!, "utf8")) as { overview?: Record<string, { papers: SourceText[]; products: Product[]; trials: CareTrial[]; pages: Page[]; figureSources: FigureSource[] }> }).overview?.[key];
   const said = process.env.PROTOCOL_AI_FIXTURE
-    ? (JSON.parse(readFileSync(process.env.PROTOCOL_AI_FIXTURE, "utf8")) as { diseaseOverview?: Record<string, { overview: RawOverview; doubtful: number[]; verdicts: (Omit<Verdict, "id"> & { brand: string })[]; care: RawCare; careVerdicts: CareVerdict[] }> }).diseaseOverview?.[key]
+    ? (JSON.parse(readFileSync(process.env.PROTOCOL_AI_FIXTURE, "utf8")) as { diseaseOverview?: Record<string, { overview: RawOverview; doubtful: number[]; verdicts: (Omit<Verdict, "id"> & { brand: string })[]; care: RawCare; careVerdicts: CareVerdict[]; figures: RawFigure[]; doubtfulFigures: number[] }> }).diseaseOverview?.[key]
     : undefined;
-  if (!given || !said) return { text: { state: "none", message: "PubMed has no review or guideline with this name in its title, so no overview is written." }, medicines: { state: "none", message: "" } };
+  const line = (figures: CommonFigure[]): PartState<CommonFigures> => ({ state: "ready", data: forSearch({ areas: {}, figures: firstOfEach(figures) }, countries), at: "2026-12-01T09:00:00.000Z" });
+  if (!given || !said) return { figures: line((await official(names, countries)).figures), text: { state: "none", message: "PubMed has no review or guideline with this name in its title, so no overview is written." }, medicines: { state: "none", message: "" } };
   const at = "2026-12-01T09:00:00.000Z";
   const checked = checkOverview(said.overview, given.papers, names);
   const text = checked && afterSecondReading(checked, given.papers, names, new Map(said.doubtful.map((n) => [n, ""])));
@@ -353,5 +394,6 @@ function fixture(key: string, names: string[]): DiseaseOverviewAnswer {
     text: text ? { state: "ready", data: text, at } : { state: "failed", message: "too little of the overview passed the checks" },
     medicines: { state: "ready", data: list, at },
     care: { state: "ready", data: care, at },
+    figures: line(said.figures.map((f) => checkFigure(f, new Map(given.figureSources.map((s) => [s.id, s])), names, [...countries, ...WIDE])).flatMap((f) => (typeof f === "string" ? [] : [f])).filter((_, n) => !said.doubtfulFigures.includes(n))),
   };
 }

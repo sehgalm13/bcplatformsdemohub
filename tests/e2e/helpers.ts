@@ -51,8 +51,8 @@ export async function openPage(page: Page, url: string) {
   const u = new URL(url, "http://x");
   if (!u.searchParams.get("condition")) u.searchParams.set("condition", "lung cancer");
   const scope = new URLSearchParams([...u.searchParams].filter(([k]) => k === "condition" || k === "countries"));
-  const at = ["sites", "rwd", "epi", "studies", "results"].indexOf(u.searchParams.get("mode") ?? "sites");
-  for (const before of ["", "mode=rwd&cat=all&go=1&", "mode=epi&", "mode=studies&"].slice(0, at)) await page.request.get(`/sites?${before}${scope}`);
+  const at = ["sites", "rwd", "results"].indexOf(u.searchParams.get("mode") ?? "sites");
+  for (const before of ["", "mode=rwd&cat=all&go=1&"].slice(0, at)) await page.request.get(`/sites?${before}${scope}`);
   await page.goto(`/sites?${u.searchParams}`);
 }
 
@@ -60,7 +60,7 @@ export async function openPage(page: Page, url: string) {
 export async function openResults(page: Page, first: string) {
   await page.request.get(first);
   const scope = new URLSearchParams([...new URL(first, "http://x").searchParams].filter(([k]) => k === "condition" || k === "countries"));
-  for (const p of ["mode=rwd&cat=all&go=1&", "mode=epi&", "mode=studies&"]) await page.request.get(`/sites?${p}${scope}`);
+  await page.request.get(`/sites?mode=rwd&cat=all&go=1&${scope}`);
   await page.goto(`/sites?mode=results&${scope}`);
   await expect(page.getByTestId("sp-found")).toBeVisible({ timeout: 60_000 });
 }

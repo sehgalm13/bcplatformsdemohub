@@ -1,6 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { epiFile, getJson } from "./epi-fetch";
+import { getJson } from "./epi-fetch";
+import { nameGroups, resolved } from "./learned-names";
 import { confirmRorMatch } from "./hospital-match-model";
 import { doiKey, epmcQuery, epmcSearchUrl, MORE_READ, newPapers, parseEpmcPapers, parsePmcPapers, pmcTerm, type EpmcRecord, type MorePaper } from "./more-papers-model";
 import { EUTILS, inTurn, ncbiQuery } from "./ncbi";
@@ -390,7 +391,7 @@ export function runPublications(q: SiteQuery, ticked: string[] | null): Promise<
 async function read(q: SiteQuery, ticked: string[] | null): Promise<Publications> {
   releaseCopies();
   const fx = await fixture();
-  const group = titleNames(q.condition, epiFile().title_names);
+  const group = titleNames(resolved(q.condition), nameGroups());
   plan([
     { id: "mesh", label: "Finding the disease's names in PubMed's dictionary" },
     { id: "pubmed", label: "PubMed", weight: 4 },

@@ -3,12 +3,7 @@ import { test } from "node:test";
 import { loadSiteEpidemiology, SiteEpiFileSchema } from "@demo-hub/content";
 import {
   bySex,
-  emptyCountries,
-  epiCsv,
-  EpiQueryError,
-  epiTable,
   eurostatGeo,
-  formatValue,
   fromEurostat,
   fromGho,
   fromOrpha,
@@ -17,7 +12,6 @@ import {
   matchCondition,
   orphaClassRange,
   orphaCodeOf,
-  parseEpiQuery,
   TOTALS,
   type EpiFigure,
   type JsonStat,
@@ -44,26 +38,14 @@ test("the mapping file loads, and every condition says what its statistics count
 test("conditions are matched by name or spelling, case and accents ignored; ORPHAcodes are read", () => {
   const cs = loadSiteEpidemiology().conditions;
   assert.equal(matchCondition("NSCLC", cs), null, "no source here gives its incidence or prevalence");
-  assert.equal(matchCondition("  Type 2  Diabetes ", cs)?.id, "diabetes");
+  assert.equal(matchCondition("  Diabetes  Mellitus ", cs)?.id, "diabetes");
+  assert.equal(matchCondition("type 1 diabetes", cs), null, "no source separates the types");
   assert.equal(matchCondition("Chronic Obstructive Pulmonary Disease", cs)?.id, "copd");
   assert.equal(matchCondition("lung", cs), null);
   assert.equal(orphaCodeOf("ORPHA:586"), 586);
   assert.equal(orphaCodeOf("orpha 586"), 586);
   assert.equal(orphaCodeOf("586"), 586);
   assert.equal(orphaCodeOf("cystic fibrosis"), null);
-});
-
-test("a search names a condition; absent tick groups mean all; unknown values are refused", () => {
-  assert.equal(parseEpiQuery({}), null);
-  assert.equal(parseEpiQuery({ condition: ["asthma"] })?.condition, "asthma");
-  const q = parseEpiQuery({ condition: "asthma" })!;
-  assert.ok(q.countries.length > 40);
-  assert.deepEqual(q.sources, ["eurostat", "who", "orpha"]);
-  const q2 = parseEpiQuery({ condition: "asthma", countries: ["France", "Germany"], sources: ["who"] })!;
-  assert.deepEqual(q2.countries, ["France", "Germany"]);
-  assert.deepEqual(q2.sources, ["who"]);
-  assert.throws(() => parseEpiQuery({ condition: "asthma", countries: "Atlantis" }), EpiQueryError);
-  assert.throws(() => parseEpiQuery({ condition: "asthma", sources: "ihme" }), EpiQueryError);
 });
 
 test("Eurostat geo codes: ISO alpha-2 with Greece EL and the UK; nothing outside Europe", () => {
@@ -95,16 +77,10 @@ test("JSON-stat cells decode every dimension; missing values are skipped", () =>
   assert.equal(cells[1].flags, "p");
 });
 
-test("Eurostat figures: chosen countries and the EU total, flags in words; the table keeps the latest year", () => {
+test("Eurostat figures: chosen countries and the EU total, flags in words", () => {
   const figs = fromEurostat(js, { series: "asdr", label: "Deaths per 100 000", unit: "per 100 000" }, ["Germany", "France"]);
   assert.equal(figs.length, 5);
   assert.equal(figs.find((f) => f.area === TOTALS.eu && f.year === "2022")?.note, "estimated");
-  const t = epiTable(figs, ["Germany", "France", "Italy"]);
-  assert.deepEqual(t.rows.map((r) => r.area), ["Germany", "France", "Italy", TOTALS.eu]);
-  assert.equal(t.rows[0].cells.asdr?.year, "2023");
-  assert.equal(t.rows[0].cells.asdr?.note, "provisional");
-  assert.equal(t.rows[1].cells.asdr?.year, "2022");
-  assert.deepEqual(emptyCountries(t), ["Italy"]);
   // A country not chosen is left out.
   assert.equal(fromEurostat(js, { series: "x", label: "x", unit: "" }, ["Germany"]).some((f) => f.area === "France"), false);
 });
@@ -162,17 +138,4 @@ test("Orphanet: classes as ranges per 100 000; the mean is kept only inside its 
   assert.deepEqual(rows[0].refs, [{ text: "PMID 123", url: "https://pubmed.ncbi.nlm.nih.gov/123/" }]);
   // 40 per 100 000 is outside "1-9 / 100 000", so the mean is not shown.
   assert.equal(rows[1].per100k, null);
-});
-
-test("values are written plainly; the CSV states the source lines and is formula-safe", () => {
-  assert.equal(formatValue({ value: 45052, unit: "" }), "45,052");
-  assert.equal(formatValue({ value: 6.64, unit: "%", low: 4.1, high: 9.6 }), "6.6% [4.1–9.6]");
-  const csv = epiCsv(
-    { query: "condition \"x\"", condition: "Example", covers: "All of it", sourceLines: ["Eurostat, test"] },
-    [{ source: "eurostat", series: "s", label: "=Deaths", area: "Germany", total: false, year: "2023", value: 1, unit: "", sex: "T" }],
-    [],
-  );
-  assert.match(csv, /Source: Eurostat, test/);
-  assert.match(csv, /'=Deaths/);
-  assert.match(csv, /never on slides/);
 });

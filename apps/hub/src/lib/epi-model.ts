@@ -1,8 +1,8 @@
 import type { EpiCondition } from "@demo-hub/content";
-import { ALL_COUNTRIES, COUNTRY_GROUPS, csvCell, sameCountry } from "./site-intel-model";
+import { COUNTRY_GROUPS, sameCountry } from "./site-intel-model";
 
 /**
- * Site Intelligence, disease epidemiology mode (pure, unit-tested): what open public statistics publish
+ * Site Intelligence, official statistics on how common a disease is (pure, unit-tested): what open public statistics publish
  * about how many people have a condition in the chosen countries, plus the EU and world totals where a source gives them.
  * Each source keeps its own figures, definitions and years: nothing is added up, blended or compared
  * across sources. Which statistic belongs to a condition comes from the mapping file
@@ -13,39 +13,11 @@ import { ALL_COUNTRIES, COUNTRY_GROUPS, csvCell, sameCountry } from "./site-inte
 export type EpiSource = "eurostat" | "who" | "orpha";
 /** The order the sources are shown in. */
 export const EPI_SOURCES: EpiSource[] = ["eurostat", "who", "orpha"];
-export const EPI_SOURCE_NAME: Record<EpiSource, string> = {
-  eurostat: "Eurostat",
-  who: "WHO Global Health Observatory",
-  orpha: "Orphanet (Orphadata)",
-};
-export const EPI_SOURCE_HINT: Record<EpiSource, string> = {
-  eurostat: "health survey, European countries and the EU",
-  who: "countries, WHO Europe and the world",
-  orpha: "rare diseases",
-};
 
 export interface EpiQuery {
   condition: string;
   countries: string[];
   sources: EpiSource[];
-}
-export class EpiQueryError extends Error {}
-
-const list = (v: string | string[] | undefined): string[] => (Array.isArray(v) ? v : v ? [v] : []).map((x) => x.trim()).filter(Boolean);
-
-/** The search a request names, or null before a search (no condition). Absent tick groups mean all of them. */
-export function parseEpiQuery(sp: Record<string, string | string[] | undefined>): EpiQuery | null {
-  const condition = (list(sp.condition)[0] ?? "").slice(0, 120);
-  if (!condition) return null;
-  const countries = list(sp.countries);
-  for (const c of countries) if (!ALL_COUNTRIES.includes(c)) throw new EpiQueryError(`Unknown country "${c}".`);
-  const sources = list(sp.sources);
-  for (const s of sources) if (!EPI_SOURCES.includes(s as EpiSource)) throw new EpiQueryError(`Unknown source "${s}".`);
-  return {
-    condition,
-    countries: countries.length ? ALL_COUNTRIES.filter((c) => countries.includes(c)) : [...ALL_COUNTRIES],
-    sources: sources.length ? EPI_SOURCES.filter((s) => sources.includes(s)) : [...EPI_SOURCES],
-  };
 }
 
 // ---------- conditions ----------
@@ -380,62 +352,4 @@ export function fromOrpha(rec: OrphaRecord, countries: string[]): { rows: OrphaR
   const order = (r: OrphaRow) => (r.total ? countries.length + (r.area === TOTALS.world ? 0 : r.area === "Europe" ? 1 : 2) : countries.indexOf(r.area));
   rows.sort((a, b) => order(a) - order(b) || a.type.localeCompare(b.type));
   return { rows, elsewhere };
-}
-
-// ---------- tables ----------
-
-export interface EpiTable {
-  series: { key: string; label: string; unit: string }[];
-  rows: { area: string; total: boolean; cells: Record<string, EpiFigure | undefined> }[];
-}
-
-/** One row per chosen country (with or without figures), then the totals the source gave; each cell the latest year with a value. */
-export function epiTable(figs: EpiFigure[], countries: string[]): EpiTable {
-  const series: EpiTable["series"] = [];
-  for (const f of figs) if (!series.some((s) => s.key === f.series)) series.push({ key: f.series, label: f.label, unit: f.unit });
-  const latest = new Map<string, EpiFigure>();
-  for (const f of figs) {
-    const k = `${f.area}\u0000${f.series}`;
-    const was = latest.get(k);
-    if (!was || f.year > was.year) latest.set(k, f);
-  }
-  const areas: Area[] = [...countries.map((c) => ({ name: c, total: false }))];
-  for (const f of figs) if (f.total && !areas.some((a) => a.name === f.area)) areas.push({ name: f.area, total: true });
-  return {
-    series,
-    rows: areas.map((a) => ({ area: a.name, total: a.total, cells: Object.fromEntries(series.map((s) => [s.key, latest.get(`${a.name}\u0000${s.key}`)])) })),
-  };
-}
-
-/** The countries with no figure at all (rows left out of the table to keep it short, then named once). */
-export const emptyCountries = (t: EpiTable) => t.rows.filter((r) => !r.total && Object.values(r.cells).every((c) => !c)).map((r) => r.area);
-
-const nf1 = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
-const nf0 = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
-/** A value as written in the tables: counts without decimals, rates and shares to one decimal, with the interval when given. */
-export function formatValue(f: Pick<EpiFigure, "value" | "unit" | "low" | "high">): string {
-  const fmt = (x: number) => (Number.isInteger(x) && Math.abs(x) >= 100 ? nf0.format(x) : nf1.format(x));
-  const v = fmt(f.value);
-  const ci = f.low !== undefined && f.high !== undefined ? ` [${fmt(f.low)}–${fmt(f.high)}]` : "";
-  return `${v}${f.unit === "%" ? "%" : ""}${ci}`;
-}
-
-// ---------- CSV ----------
-
-export function epiCsv(meta: { query: string; condition: string; covers: string; sourceLines: string[] }, figs: EpiFigure[], orpha: OrphaRow[]): string {
-  const lines: (string | number)[][] = [
-    ["Real public aggregate statistics (no patient data), not the BC Platforms partner network. Internal use only; never on slides, decks, account pages or the home page."],
-    ...meta.sourceLines.map((l) => [`Source: ${l}`]),
-    [`Search: ${meta.query}`],
-    [`Statistics for: ${meta.condition}. What they count: ${meta.covers}`],
-    ["Each source keeps its own definitions, standardisation and years: do not add up or compare figures across sources. Selected fields; changes made: regrouped by area, latest years and older years both listed."],
-    [],
-    ["Source", "Statistic", "Area", "Total (not a country)", "Year", "Value", "Unit", "Lower bound", "Upper bound", "Sex", "Flags"],
-    ...figs.map((f) => [EPI_SOURCE_NAME[f.source], f.label, f.area, f.total ? "Yes" : "No", f.year, f.value, f.unit, f.low ?? "", f.high ?? "", f.sex === "T" ? "Both sexes" : f.sex === "F" ? "Women" : "Men", f.note ?? ""]),
-  ];
-  if (orpha.length) {
-    lines.push([], ["Orphanet", "Type", "Area", "Class", "Mean value per 100 000 (when inside its class)", "Qualification", "Validated", "References"]);
-    for (const r of orpha) lines.push(["Orphanet", r.type, r.area, r.cls, r.per100k ?? "", r.qualification, r.validated ? "Yes" : "No", r.refs.map((x) => (x.url ? `${x.text} ${x.url}` : x.text)).join("; ")]);
-  }
-  return lines.map((row) => (row.length === 1 ? String(row[0]) : row.map(csvCell).join(","))).join("\n") + "\n";
 }

@@ -2,6 +2,7 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import { nf, say } from "./progress";
 import { ctgovNames, ctgovOwnWords, ctgovParams, fromCtgov, namesOf, type CtStudy, type RegStudy, type SiteQuery } from "./site-intel-model";
+import { isGathered } from "./learned-names";
 import { KEEP_WEIGHT, shared, trimCache } from "./shared";
 
 /**
@@ -103,7 +104,7 @@ function onceEach() {
 
 /** The numbers of the studies whose own words name the disease, or null when the search is written in the registry's own language. */
 function ownWords(q: SiteQuery, params: URLSearchParams): Promise<Set<string>> | null {
-  const words = ctgovOwnWords(namesOf(q));
+  const words = ctgovOwnWords(namesOf(q).filter((n) => !isGathered(n)));
   if (!words) return null;
   return (async () => {
     const ids = new Set<string>();

@@ -103,7 +103,9 @@ export async function checkCtis(label: string, q: SiteQuery, merged: RegStudy[],
   if (hub instanceof Error) return r.note(`  ${label}: CTIS NOT CHECKED: ${hub.message}`);
   // The disease in the condition field, and anywhere in the record.
   const rows = new Map<string, Row>();
-  for (const n of new Set(fullNames(q.condition).flatMap((x) => [x, x.replace(/'/g, "’")])))
+  // Its short forms too: a title can say CLL only.
+  const short = diseaseNames(q.condition, epiFile().title_names).filter(isShortForm);
+  for (const n of new Set([...fullNames(q.condition), ...short].flatMap((x) => [x, x.replace(/'/g, "’")])))
     for (const field of ["medicalCondition", "containAll"]) {
       const got = await ctisRows({ [field]: n });
       if (!got) return r.note(`  ${label}: CTIS NOT CHECKED: it did not answer the check`);
