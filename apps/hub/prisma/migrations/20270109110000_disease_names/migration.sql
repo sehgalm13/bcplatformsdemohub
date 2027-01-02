@@ -4,6 +4,9 @@ CREATE TABLE "DiseaseNames" (
     "name" TEXT NOT NULL,
     "names" TEXT[],
     "short" TEXT[],
+    "french" TEXT[],
+    "dutch" TEXT[],
+    "icd10" TEXT[],
     "version" TEXT NOT NULL,
     "at" TIMESTAMP(3) NOT NULL,
 

@@ -495,6 +495,11 @@ model DiseaseNames {
   names   String[]
   /// Short forms: understood when typed, never looked for
   short   String[]
+  /// In French and Dutch, for the two national catalogues
+  french  String[]
+  dutch   String[]
+  /// ICD-10 categories that hold this disease and nothing else
+  icd10   String[]
   version String
   at      DateTime
 

@@ -5,7 +5,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { loadDiseasePrompts } from "@demo-hub/content";
 import { z } from "zod";
 import { db } from "./db";
-import { diseaseNames } from "./disease-names";
+import { diseaseNames, gathered, type Beside } from "./disease-names";
 import { searchable, standing, withLearned, type Learned } from "./learned-names-model";
 import { epiFile } from "./names-file";
 import { aiConfigured, MODEL } from "./protocol-ai";
@@ -39,7 +39,7 @@ const keep = (key: string, l: Learned | null) => {
 export const loadLearnedNames = (): Promise<void> =>
   (state.loaded ??= (async () => {
     if (process.env.CTGOV_FIXTURE) return;
-    for (const r of await db.diseaseNames.findMany({ where: { version: version() } })) keep(r.key, r.name ? { name: r.name, names: r.names, short: r.short } : null);
+    for (const r of await db.diseaseNames.findMany({ where: { version: version() } })) keep(r.key, r.name ? { name: r.name, names: r.names, short: r.short, french: r.french, dutch: r.dutch, icd10: r.icd10 } : null);
   })().catch((e) => {
     state.loaded = null;
     console.warn(`[names] not loaded: ${e instanceof Error ? e.message.slice(0, 200) : e}`);
@@ -63,7 +63,18 @@ export const resolved = (condition: string): string => {
 /** All names of a disease, the same whichever was typed; none for an empty search. */
 export const allNamesOf = (condition: string): string[] => (condition.trim() ? diseaseNames(resolved(condition), nameGroups()) : []);
 
-const Names = z.object({ single: z.boolean(), name: z.string(), names: z.array(z.string()), short: z.array(z.string()) });
+const NONE: Beside = { icd10: [], french: [], dutch: [] };
+let last: { names: string[]; beside: Beside } | null = null;
+// Asked for every record of a copy, always with the same list of names.
+gathered.of = (names) => {
+  if (last?.names === names) return last.beside;
+  const l = names.length ? state.rows.get(searchable.key(names[0])) : null;
+  const beside = l ? { icd10: l.icd10 ?? [], french: l.french ?? [], dutch: l.dutch ?? [] } : NONE;
+  if (l) last = { names, beside };
+  return beside;
+};
+
+const Names = z.object({ single: z.boolean(), name: z.string(), names: z.array(z.string()), short: z.array(z.string()), french: z.array(z.string()), dutch: z.array(z.string()), icd10: z.array(z.string()) });
 const Judged = z.object({ entries: z.array(z.object({ n: z.number().int(), same: z.boolean() })) });
 let client: Anthropic | null = null;
 async function ask<T extends z.ZodType>(schema: T, system: string, content: string): Promise<z.infer<T>> {
@@ -85,12 +96,17 @@ async function gather(typed: string, key: string) {
   if (said.single && said.name.trim()) {
     // What was typed is judged too: a wider name must not become the disease.
     const offered = standing(said, typed, epiFile().title_names);
-    const judged = offered.names.length ? await ask(Judged, prompts().namesCheck.text, `<disease>${JSON.stringify(offered.name)}</disease>\n<names>\n${JSON.stringify(offered.names.map((name, n) => ({ n, name })))}\n</names>`) : { entries: [] };
+    const { french = [], dutch = [], icd10 = [] } = offered;
+    const entries = [...offered.names, ...french, ...dutch, ...icd10.map((c) => `ICD-10 ${c}`)];
+    const judged = entries.length ? await ask(Judged, prompts().namesCheck.text, `<disease>${JSON.stringify(offered.name)}</disease>\n<names>\n${JSON.stringify(entries.map((name, n) => ({ n, name })))}\n</names>`) : { entries: [] };
     const same = new Set(judged.entries.filter((e) => e.same).map((e) => e.n));
-    found = { ...offered, names: offered.names.filter((_, n) => same.has(n)) };
-    console.log(`[names] ${typed} (${((Date.now() - at) / 1000).toFixed(1)} s): ${[found.name, ...found.names].join(" | ")}${found.short.length ? ` | ${found.short.join(", ")}` : ""}${same.size < offered.names.length ? `; left out: ${offered.names.filter((_, n) => !same.has(n)).join(" | ")}` : ""}`);
+    const kept = (l: string[], from: number) => l.filter((_, n) => same.has(from + n));
+    const at1 = offered.names.length;
+    const at2 = at1 + french.length;
+    found = { ...offered, names: kept(offered.names, 0), french: kept(french, at1), dutch: kept(dutch, at2), icd10: kept(icd10, at2 + dutch.length) };
+    console.log(`[names] ${typed} (${((Date.now() - at) / 1000).toFixed(1)} s): ${[found.name, ...found.names].join(" | ")}; short ${found.short.join(", ") || "none"}; French ${found.french!.join(", ") || "none"}; Dutch ${found.dutch!.join(", ") || "none"}; ICD-10 ${found.icd10!.join(", ") || "none"}${same.size < entries.length ? `; left out: ${entries.filter((_, n) => !same.has(n)).join(" | ")}` : ""}`);
   } else console.log(`[names] ${typed}: no single disease`);
-  const data = { name: found?.name ?? "", names: found?.names ?? [], short: found?.short ?? [], version: version(), at: new Date() };
+  const data = { name: found?.name ?? "", names: found?.names ?? [], short: found?.short ?? [], french: found?.french ?? [], dutch: found?.dutch ?? [], icd10: found?.icd10 ?? [], version: version(), at: new Date() };
   await db.diseaseNames.upsert({ where: { key }, create: { key, ...data }, update: data });
   keep(key, found);
 }

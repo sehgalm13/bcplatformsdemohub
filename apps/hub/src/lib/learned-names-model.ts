@@ -8,6 +8,10 @@ export interface Learned {
   names: string[];
   /** Usual short forms: understood when typed, never looked for in texts, where three letters mean many things. */
   short: string[];
+  /** The same disease in French and Dutch, for the two national catalogues, and its ICD-10 categories, for records that name it by code only. */
+  french?: string[];
+  dutch?: string[];
+  icd10?: string[];
 }
 const even = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['’´`]s\b/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 export const searchable = {
@@ -19,7 +23,7 @@ export const searchable = {
 export const MAX_NAMES = 8;
 
 /** Claude's answer with only names that can be searched: one spelling each, none the hub has, no short forms, commas or opposites. What was typed is among them when it is not the usual name. */
-export function standing(said: { name: string; names: string[]; short: string[] }, typed: string, team: string[][]): Learned {
+export function standing(said: Learned, typed: string, team: string[][]): Learned {
   const clean = (s: string) => s.replace(/\s+/g, " ").trim();
   const name = clean(said.name);
   // The team's own name of the disease stays the first.
@@ -33,7 +37,9 @@ export function standing(said: { name: string; names: string[]; short: string[] 
     names.push(n);
   }
   const short = [...new Set([...said.short, ...(typed === typed.toUpperCase() ? [typed] : [])].map(clean).filter((s) => /^[A-Z][A-Za-z0-9-]{1,9}$/.test(s) && /[A-Z].*[A-Z]/.test(s)))].slice(0, 4);
-  return { name: first, names: names.slice(0, MAX_NAMES), short };
+  const few = (l: string[] = []) => [...new Set(l.map(clean).filter((n) => n.length >= 3 && n.length <= 80 && !/[,;:()[\]{}"|]/.test(n)))].slice(0, 4);
+  const icd10 = [...new Set((said.icd10 ?? []).map((c) => c.trim().toUpperCase()).filter((c) => /^[A-TV-Z]\d{2}(?:\.\d)?$/.test(c)))].slice(0, 5);
+  return { name: first, names: names.slice(0, MAX_NAMES), short, french: few(said.french), dutch: few(said.dutch), icd10 };
 }
 
 /** The team's groups with what was gathered for them, and a group of its own for every other disease. */

@@ -8,7 +8,7 @@
  */
 import { acceptRorForPartner } from "./ehden-model";
 import { textWords } from "./hdruk-model";
-import { allWordsIn, naming, queryNames } from "./disease-names";
+import { allWordsIn, naming, queryNames, gathered, withForeign } from "./disease-names";
 import { csvCell, normaliseName, type RorCandidate, type RorMatch } from "./site-intel-model";
 
 export const HDH_CATALOGUE = "https://catalogue-metadonnees.health-data-hub.fr/";
@@ -198,7 +198,8 @@ const FRENCH: [RegExp, string[][]][] = [
   [/\bcopd\b|\bchronic obstructive pulmonary\b/i, [["bpco"]]],
 ];
 export function frenchTerms(condition: string | string[]): string[][] {
-  return FRENCH.filter(([re]) => [condition].flat().some((n) => re.test(n.trim()))).flatMap(([, t]) => t);
+  const names = [condition].flat();
+  return withForeign(FRENCH.filter(([re]) => names.some((n) => re.test(n.trim()))).flatMap(([, t]) => t), gathered.of(names).french);
 }
 
 export interface HdhQuery {
