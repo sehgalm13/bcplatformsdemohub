@@ -8,8 +8,8 @@ import { bareText } from "./treatments-model";
  * Site Intelligence, how common a disease is in the searched countries, one line in the disease overview (pure, unit-tested; the
  * user's decision, 2 January 2027, in place of the pages "Disease epidemiology" and "Published studies"). Official statistics come
  * first (Orphanet, WHO, Eurostat); for the rest Claude does the research in PubMed, PubMed Central and on the web, and decides what
- * fits. Here every figure is only checked: its words, number, unit and year stand in the source it names. Nothing is estimated,
- * averaged or added up.
+ * fits. Here every figure is only checked: its words, number, unit and year stand in the source it names. Nothing is estimated or
+ * averaged; only men and women, where a register counts them apart, are added up, and the line says so.
  */
 /** Raise it with every change to the checks or the research: every disease is then looked for again. */
 export const FIGURE_RULES = 1;
@@ -130,6 +130,14 @@ export function near(text: string, value: string): string {
 
 /** Why a figure cannot stand, or the figure as it is shown. What a passage means is judged by the second reading, not here. */
 export function checkFigure(raw: RawFigure, sources: Map<string, FigureSource>, names: string[], areas: string[]): CommonFigure | string {
+  // "4.130 + 3.220": a register's men and women, each checked as a figure of its own.
+  const both = raw.per === "people" ? raw.value.split("+").map((v) => v.trim()) : [];
+  if (both.length === 2) {
+    const [a, b] = both.map((value) => checkFigure({ ...raw, value, who: "" }, sources, names, areas));
+    if (typeof a === "string" || typeof b === "string") return typeof a === "string" ? a : (b as string);
+    if (/million/.test(a.value + b.value)) return "the numbers cannot be added up";
+    return { ...a, value: `${thousands(num(a.value) + num(b.value))} people`, who: [raw.who.replace(/\s+/g, " ").trim().slice(0, 80), "men and women added up"].filter(Boolean).join(", ") };
+  }
   if (!areas.includes(raw.area)) return "an area nobody asked for";
   const src = sources.get(raw.refs[0]?.id ?? "");
   if (!src) return "a source that was not read";
@@ -241,14 +249,15 @@ export function withFound(old: StoredFigures | null, areas: string[], found: Com
   const again = new Set([...areas, UNSTATED]);
   return { areas: { ...old?.areas, ...Object.fromEntries(areas.map((a) => [a, at])) }, figures: [...(old?.figures.filter((f) => !again.has(f.area)) ?? []), ...firstOfEach(found)] };
 }
-/** A search's line: its countries; Europe and the world only where a country has no figure; a figure without a region only when there is nothing else. */
+/** A search's line: its countries; Europe and the world only where a country has no figure; one without a region only where these have none either. */
 export function forSearch(s: StoredFigures, countries: string[]): CommonFigures {
   const asked = figureCountries(countries);
   const here = asked.flatMap((c) => s.figures.filter((f) => f.area === c));
   const none = asked.filter((c) => !here.some((f) => f.area === c));
   const wide = none.length || !asked.length ? WIDE.flatMap((w) => s.figures.filter((f) => f.area === w)) : [];
-  const some = [...here, ...wide];
-  return { figures: some.length ? some : s.figures.filter((f) => f.area === UNSTATED), none, left: countries.length - asked.length };
+  // One without a region helps where a country has none and nothing wider was found.
+  const unstated = wide.length || (here.length && !none.length) ? [] : s.figures.filter((f) => f.area === UNSTATED);
+  return { figures: [...here, ...wide, ...unstated], none, left: countries.length - asked.length };
 }
 export const MEASURE_LABEL: Record<Measure, string> = { prevalence: "People living with it", incidence: "New cases a year", birth: "At birth" };
 /** What stands in brackets after a figure. */

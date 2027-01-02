@@ -47,6 +47,14 @@ test("millions, letters written in two parts, and what a source says near a numb
   assert.equal(near("124.850 Frauen", "24.850"), "");
 });
 
+test("a register's men and women are added up, each checked", () => {
+  const reg = new Map([["2", { ...page, id: "2", text: "Im Jahr 2023 erkrankten 24.850 Frauen und 33.490 Männer neu." }]]);
+  const both = (value: string) => checkFigure(raw({ measure: "incidence", value, per: "people", year: "2023", refs: [{ id: "2", quote: "Im Jahr 2023 erkrankten 24.850 Frauen und 33.490 Männer neu" }] }), reg, ["asthma"], ["Germany"]);
+  const f = both("24.850 + 33.490") as CommonFigure;
+  assert.deepEqual([f.value, f.who, f.year], ["58,340 people", "men and women added up", "2023"]);
+  assert.equal(both("24.850 + 33.491"), "the number is not in the passage");
+});
+
 test("rates are shown per 100,000, exactly", () => {
   assert.equal(shownValue("31.5", "per_10000"), "315 per 100,000");
   assert.equal(shownValue("0.7", "per_million"), "0.07 per 100,000");
@@ -79,6 +87,8 @@ test("a search shows its countries; Europe and the world only where a country ha
   const both = forSearch(kept, ["France", "Italy"]);
   assert.deepEqual([both.figures.map((x) => x.area), both.none, both.left], [["France", "Europe"], ["Italy"], 0]);
   assert.deepEqual(forSearch(withFound(null, ["Italy"], [f(UNSTATED)], ""), ["Italy"]).figures.map((x) => x.area), [UNSTATED]);
+  assert.deepEqual(forSearch(withFound(null, ["Italy", "France"], [f(UNSTATED), f("Italy")], ""), ["Italy", "France"]).figures.map((x) => x.area), ["Italy", UNSTATED]);
+  assert.deepEqual(forSearch(withFound(null, ["Italy"], [f(UNSTATED), f("Italy")], ""), ["Italy"]).figures.map((x) => x.area), ["Italy"]);
   const again = withFound(kept, ["France"], [f("France", { value: "3%" })], "2027-02-02");
   assert.deepEqual(firstOfEach(again.figures).map((x) => [x.area, x.value]), [["Europe", "1%"], ["France", "3%"]]);
   assert.equal(figureCountries(["Malta", "Germany", "Cyprus", "Estonia", "Latvia", "Lithuania", "Iceland", "Slovenia", "France", "Italy"]).slice(0, 3).join(), "Germany,France,Italy");

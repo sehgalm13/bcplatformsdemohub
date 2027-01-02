@@ -24,7 +24,8 @@ const FOUND = 12;
 const ARTICLES = 4;
 const WEB_SEARCHES = 5;
 const PAGES = 5;
-const PAGE_TOKENS = 7_000;
+/** Registers' pages begin with long menus: cut at 7,000, two lacked the number that stood further down. */
+const PAGE_TOKENS = 14_000;
 const TURNS = 16;
 /** Of an abstract, and of an article's results. */
 const LENGTH = 1800;
@@ -174,7 +175,8 @@ export async function findFigures(o: { names: string[]; areas: string[]; client:
       if (typeof r !== "string") return [r];
       const src = sources.get(f.refs[0]?.id ?? "");
       const there = /passage/.test(r) && src ? near(src.text, f.value) : "";
-      wrong.push(`${f.area}, ${f.measure}, ${f.value} ${f.per}, ${f.refs[0]?.id ?? "no source"}: ${r}.${there ? ` The source says: "${there}"` : ""}`);
+      wrong.push(`${f.area}, ${f.measure}, ${f.value} ${f.per}, ${f.refs[0]?.id ?? "no source"}: ${r}.${there ? ` The source says: "${there}"` : /passage/.test(r) && src?.page ? " The number is not in the part of the page that was opened; what a search result showed is no source." : ""}`);
+      if (/passage/.test(r) && !there && src) console.log(`[overview] ${names[0]}: ${src.id} was read with ${src.text.length} characters, ending "${src.text.slice(-120)}"`);
       return [];
     });
     if (!stands.length) return { good: [], wrong };
