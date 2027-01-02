@@ -112,10 +112,6 @@ export interface EpiFixture {
   gho?: Record<string, GhoRow[]>;
   eurostat?: Record<string, JsonStat>;
   orpha?: { names?: Record<string, { ORPHAcode: number; "Preferred term": string }>; epi?: Record<string, OrphaRecord> };
-  /** PubMed's XML answer and count per search (the first name, folded). */
-  pubmed?: Record<string, { count: number; xml: string }>;
-  /** PubMed Central's XML answer per search, the same key. */
-  pmc?: Record<string, string>;
   /** Sources that fail, per condition (folded), so the tests can show a failure. */
   failFor?: Record<string, Asked[]>;
   fail?: Asked[];

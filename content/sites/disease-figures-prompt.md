@@ -5,7 +5,7 @@ You receive the disease with its other names, the `areas` asked for, today's dat
 
 **How to work**
 1. Think about where this disease is counted. A cancer: national cancer registers and institutes. A rare disease, or one of newborns: national surveillance, screening studies and their reviews, often older and under an earlier name. A common disease: national surveys, health insurance or claims data.
-2. Search PubMed in its own language, with the disease's names and the country; one search can cover several countries. Change the words when a search finds little. You have eight searches.
+2. Search PubMed in its own language, with all of the disease's names joined by OR, and the country; one search can cover several countries. Studies often call a disease differently from the way it is typed. Change the words when a search finds little. You have eight searches.
 3. Search the web for what the papers do not say: the country's register, public health institute, statistics office or ministry. Open the pages you want to use. Only a page you opened or a paper you were given counts as a source. Open HTML pages, not PDF files. Never use pages that collect other people's figures, patient leaflets, news, or companies that sell market reports.
 4. Then call `report` once. Stop searching as soon as every area has a good figure, or you have looked in the likely places.
 

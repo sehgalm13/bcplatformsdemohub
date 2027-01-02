@@ -5,8 +5,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { loadDiseasePrompts } from "@demo-hub/content";
 import { z } from "zod";
-import { findFigures } from "./disease-figures";
-import { FIGURE_RULES, figureCountries, forSearch, WIDE, withFound, type CommonFigure, type CommonFigures, type StoredFigures } from "./disease-figures-model";
+import { findFigures, official } from "./disease-figures";
+import { checkFigure, FIGURE_RULES, figureCountries, firstOfEach, forSearch, WIDE, withFound, type CommonFigure, type CommonFigures, type FigureSource, type RawFigure, type StoredFigures } from "./disease-figures-model";
 import { emaMedicines, fdaMedicines } from "./approved-medicines";
 import { db } from "./db";
 import {
@@ -122,7 +122,7 @@ export async function diseaseOverview(condition: string, start: boolean | "figur
     }
     if (!job.figures && wanted.length && rested(job.figuresFailed)) {
       job.figures = { doing: "Reading official statistics on how common it is" };
-      void lookForFigures(key, names, wanted.filter((c) => !WIDE.includes(c)), job).finally(() => (job.figures = undefined));
+      void lookForFigures(key, names, wanted, job).finally(() => (job.figures = undefined));
     }
   }
   const stored = <T,>(data: unknown, at?: Date | null): PartState<T> | null => (data && at ? { state: "ready", data: data as T, at: at.toISOString() } : null);
@@ -354,15 +354,16 @@ async function lookForCare(key: string, names: string[], meds: MedicineList, job
 
 // ---------- how common it is ----------
 
-async function lookForFigures(key: string, names: string[], countries: string[], job: Job) {
+/** `areas`: the countries, Europe and the world that were never looked for, or long ago. */
+async function lookForFigures(key: string, names: string[], areas: string[], job: Job) {
   try {
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
     if ((await db.diseaseOverview.count({ where: { figuresAt: { gte: today } } })) >= DISEASES_A_DAY) throw new Said("Today's limit of new overviews is reached. How common it is is looked for tomorrow.");
-    const { figures: found, partly } = await findFigures({ names, countries, client: aiConfigured() ? claude() : null, ask, prompts: prompts(), say: (doing) => job.figures && (job.figures.doing = doing) });
+    const { figures: found, partly } = await findFigures({ names, areas, client: aiConfigured() ? claude() : null, ask, prompts: prompts(), say: (doing) => job.figures && (job.figures.doing = doing) });
     const version = figuresVersion(prompts());
     const row = await db.diseaseOverview.findUnique({ where: { key }, select: { figures: true, figuresVersion: true } });
-    const kept = withFound(row?.figuresVersion === version ? (row.figures as unknown as StoredFigures | null) : null, [...countries, ...WIDE], found, new Date(Date.now() - (partly ? FIGURES_AGE - DAY : 0)).toISOString());
+    const kept = withFound(row?.figuresVersion === version ? (row.figures as unknown as StoredFigures | null) : null, areas, found, new Date(Date.now() - (partly ? FIGURES_AGE - DAY : 0)).toISOString());
     const data = { figures: JSON.parse(JSON.stringify(kept)), figuresAt: new Date(), figuresVersion: version };
     await db.diseaseOverview.upsert({ where: { key }, create: { key, ...data }, update: data });
     job.figuresFailed = undefined;
@@ -375,12 +376,13 @@ async function lookForFigures(key: string, names: string[], countries: string[],
 // ---------- the tests ----------
 
 /** The e2e server's fictional papers, products and answers, through the same checks: no request leaves the server, nothing is stored. */
-function fixture(key: string, names: string[], countries: string[]): DiseaseOverviewAnswer {
-  const given = (JSON.parse(readFileSync(process.env.CTGOV_FIXTURE!, "utf8")) as { overview?: Record<string, { papers: SourceText[]; products: Product[]; trials: CareTrial[]; pages: Page[]; figures?: CommonFigure[] }> }).overview?.[key];
+async function fixture(key: string, names: string[], countries: string[]): Promise<DiseaseOverviewAnswer> {
+  const given = (JSON.parse(readFileSync(process.env.CTGOV_FIXTURE!, "utf8")) as { overview?: Record<string, { papers: SourceText[]; products: Product[]; trials: CareTrial[]; pages: Page[]; figureSources: FigureSource[] }> }).overview?.[key];
   const said = process.env.PROTOCOL_AI_FIXTURE
-    ? (JSON.parse(readFileSync(process.env.PROTOCOL_AI_FIXTURE, "utf8")) as { diseaseOverview?: Record<string, { overview: RawOverview; doubtful: number[]; verdicts: (Omit<Verdict, "id"> & { brand: string })[]; care: RawCare; careVerdicts: CareVerdict[] }> }).diseaseOverview?.[key]
+    ? (JSON.parse(readFileSync(process.env.PROTOCOL_AI_FIXTURE, "utf8")) as { diseaseOverview?: Record<string, { overview: RawOverview; doubtful: number[]; verdicts: (Omit<Verdict, "id"> & { brand: string })[]; care: RawCare; careVerdicts: CareVerdict[]; figures: RawFigure[]; doubtfulFigures: number[] }> }).diseaseOverview?.[key]
     : undefined;
-  if (!given || !said) return { text: { state: "none", message: "PubMed has no review or guideline with this name in its title, so no overview is written." }, medicines: { state: "none", message: "" } };
+  const line = (figures: CommonFigure[]): PartState<CommonFigures> => ({ state: "ready", data: forSearch({ areas: {}, figures: firstOfEach(figures) }, countries), at: "2026-12-01T09:00:00.000Z" });
+  if (!given || !said) return { figures: line((await official(names, countries)).figures), text: { state: "none", message: "PubMed has no review or guideline with this name in its title, so no overview is written." }, medicines: { state: "none", message: "" } };
   const at = "2026-12-01T09:00:00.000Z";
   const checked = checkOverview(said.overview, given.papers, names);
   const text = checked && afterSecondReading(checked, given.papers, names, new Map(said.doubtful.map((n) => [n, ""])));
@@ -392,6 +394,6 @@ function fixture(key: string, names: string[], countries: string[]): DiseaseOver
     text: text ? { state: "ready", data: text, at } : { state: "failed", message: "too little of the overview passed the checks" },
     medicines: { state: "ready", data: list, at },
     care: { state: "ready", data: care, at },
-    figures: { state: "ready", data: forSearch({ areas: {}, figures: given.figures ?? [] }, countries), at },
+    figures: line(said.figures.map((f) => checkFigure(f, new Map(given.figureSources.map((s) => [s.id, s])), names, [...countries, ...WIDE])).flatMap((f) => (typeof f === "string" ? [] : [f])).filter((_, n) => !said.doubtfulFigures.includes(n))),
   };
 }

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { articlesToRead, parsePmcXml, publishedStudiesCsv, resultSentences, reusable, statesLevel, withArticles } from "../src/lib/pmc-model";
-import { parsePubmedXml, pubmedStudies } from "../src/lib/pubmed-model";
+import { parsePmcXml, reusable } from "../src/lib/pmc-model";
 
 // Studies and figures below are made up for the tests.
 

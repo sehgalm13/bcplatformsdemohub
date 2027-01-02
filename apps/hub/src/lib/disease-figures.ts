@@ -39,7 +39,7 @@ function toolSchema(): Anthropic.Beta.BetaTool.InputSchema {
   return rest as Anthropic.Beta.BetaTool.InputSchema;
 }
 
-async function official(names: string[], countries: string[]): Promise<{ figures: CommonFigure[]; failed: boolean }> {
+export async function official(names: string[], countries: string[]): Promise<{ figures: CommonFigure[]; failed: boolean }> {
   const typed = names.find((n) => matchCondition(n, epiFile().conditions)) ?? names[0];
   const r = await runEpiSearch({ condition: typed, countries, sources: [...EPI_SOURCES] });
   const failed = [r.orpha, r.sources.who, r.sources.eurostat].some((s) => s.status === "failed");
@@ -59,7 +59,7 @@ async function research(client: Anthropic, prompt: string, names: string[], area
   const sources = new Map<string, FigureSource>();
   const articles = new Map<string, string>();
   const did = { papers: 0, articles: 0, web: 0, pages: 0 };
-  const tell = () => say(`Claude is looking up how common it is (${sources.size - did.pages} papers, ${did.pages} web pages read)`);
+  const tell = () => say(`Claude is looking up how common it is (${sources.size - did.pages} ${sources.size - did.pages === 1 ? "paper" : "papers"}, ${did.pages} web ${did.pages === 1 ? "page" : "pages"} read)`);
   const run = async (name: string, input: unknown): Promise<string> => {
     try {
       if (name === "search_pubmed") {
@@ -148,13 +148,13 @@ async function research(client: Anthropic, prompt: string, names: string[], area
   throw new Error("Claude gave no report of how common it is");
 }
 
-/** The figures of some countries, with Europe, the world and pooled studies: official ones first. No client: no key for Claude, official ones only. */
-export async function findFigures(o: { names: string[]; countries: string[]; client: Anthropic | null; ask: Asker; prompts: { figures: { text: string }; figuresCheck: { text: string } }; say: (doing: string) => void }): Promise<{ figures: CommonFigure[]; /** Something did not answer: asked again soon. */ partly: boolean }> {
-  const { names, countries, say } = o;
+/** The figures of some countries and wider areas: official ones first. No client: no key for Claude, official ones only. */
+export async function findFigures(o: { names: string[]; areas: string[]; client: Anthropic | null; ask: Asker; prompts: { figures: { text: string }; figuresCheck: { text: string } }; say: (doing: string) => void }): Promise<{ figures: CommonFigure[]; /** Something did not answer: asked again soon. */ partly: boolean }> {
+  const { names, areas, say } = o;
+  const countries = areas.filter((a) => !WIDE.includes(a));
   say("Reading official statistics on how common it is");
   const { figures: stated, failed } = await official(names, countries);
   if (!o.client) return { figures: stated, partly: true };
-  const areas = [...countries, ...WIDE];
   say("Claude is looking up how common it is");
   const known = inWords({ figures: stated, none: [], left: 0 });
   const { figures, sources } = await research(o.client, o.prompts.figures.text, names, areas, known, say);
@@ -175,6 +175,6 @@ export async function findFigures(o: { names: string[]; countries: string[]; cli
   }
   // A figure evened out for age does not say how many people have it: what was counted in the country goes before it.
   const all = firstOfEach([...stated.filter((f) => !f.standardised), ...good, ...stated.filter((f) => f.standardised)]);
-  console.log(`[overview] ${names[0]}, how common, for ${countries.join(", ") || "no country"}: ${inWords({ figures: all, none: [], left: 0 }).join(" ") || "nothing found"}`);
+  console.log(`[overview] ${names[0]}, how common, for ${areas.join(", ")}: ${inWords({ figures: all, none: [], left: 0 }).join(" ") || "nothing found"}`);
   return { figures: all, partly: failed };
 }

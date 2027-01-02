@@ -137,6 +137,8 @@ export function checkFigure(raw: RawFigure, sources: Map<string, FigureSource>, 
   if (digits(value).length !== 1 || !have.has(digits(value)[0])) return "the number is not in the passage";
   // A page in another language has its own word for patients; its unit and sense are judged by the second reading.
   if (!(src.page && raw.per === "people") && !UNIT[raw.per].test(words)) return "the unit is not in the passage";
+  // "1,234 je 100.000": a comma that may be a decimal one.
+  if (!count && /^\d{1,3},\d{3}$/.test(value.trim()) && /\d\.000\b/.test(words)) return "a number that can be read in two ways";
   const n = num(value);
   if (!(n > 0) || (raw.per === "percent" && n > 70) || (count && (n < 20 || !Number.isInteger(n)))) return "not a plausible level";
   const whole = `${src.title} ${src.text}`;

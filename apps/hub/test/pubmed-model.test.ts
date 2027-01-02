@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadSiteEpidemiology, SiteEpiFileSchema } from "@demo-hub/content";
-import { figureSentences, parsePubmedXml, plain, pubmedStudies, pubmedTerm, statesFigure, titleIsAbout, titleNames } from "../src/lib/pubmed-model";
-import { ALL_COUNTRIES } from "../src/lib/site-intel-model";
+import { parsePubmedXml, plain, titleNames } from "../src/lib/pubmed-model";
 
 // Studies and figures below are made up for the tests.
 
@@ -12,6 +11,9 @@ test("a condition's names in titles: its group in the mapping file, else as type
   assert.deepEqual(titleNames("Example syndrome", g), ["Example syndrome"]);
   assert.throws(() => SiteEpiFileSchema.parse({ conditions: [], title_names: [["a1", "b1"], ["b1", "c1"]] }));
 });
+
+const art = (pmid: string, title: string, abstract: string) =>
+  `<PubmedArticle><MedlineCitation><PMID Version="1">${pmid}</PMID><Article><Journal><JournalIssue><PubDate><MedlineDate>2023 Nov-Dec</MedlineDate></PubDate></JournalIssue><ISOAbbreviation>Fict J</ISOAbbreviation></Journal><ArticleTitle>${title}</ArticleTitle><Abstract>${abstract}</Abstract><AuthorList><Author><LastName>Hidden</LastName><Affiliation>a@b.example</Affiliation></Author></AuthorList></Article></MedlineCitation><PubmedData><ReferenceList><Reference><ArticleIdList><ArticleId IdType="doi">10.9/cited</ArticleId></ArticleIdList></Reference></ReferenceList></PubmedData></PubmedArticle>`;
 
 test("PubMed's XML: markup and entities made plain; authors, emails and cited references never read", () => {
   const [r] = parsePubmedXml(art("1", "[Prevalence of <i>X</i> disease in Germany].", '<AbstractText Label="RESULTS">It was &lt;5&#xb7;2% &amp; stable.</AbstractText>'));

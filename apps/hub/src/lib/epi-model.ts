@@ -1,5 +1,5 @@
 import type { EpiCondition } from "@demo-hub/content";
-import { ALL_COUNTRIES, COUNTRY_GROUPS, sameCountry } from "./site-intel-model";
+import { COUNTRY_GROUPS, sameCountry } from "./site-intel-model";
 
 /**
  * Site Intelligence, disease epidemiology mode (pure, unit-tested): what open public statistics publish

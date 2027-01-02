@@ -28,9 +28,7 @@ import { PartnerBadges } from "@/components/partners/PartnerBadges";
 import { getContent } from "@/lib/content";
 import { currentPresenter, requirePresenter } from "@/lib/session";
 import {
-  ALL_COUNTRIES,
   ctgovSearchUrl,
-  EU27,
   openalexWorksUrl,
   parseSiteQuery,
   shortlistKey,
@@ -60,7 +58,6 @@ import {
   sortSites,
   STATUS_SETS,
   type SiteQuery,
-  shownTitle,
   type SiteResult,
   type SiteSort,
 } from "@/lib/site-intel-model";
@@ -166,8 +163,8 @@ export default async function SiteIntelligencePage({ searchParams }: { searchPar
       // The waiting screen follows the search step by step (`/sites/progress`).
       ({ fetched, result, ror, papers, topic, names } = await tracked(sp, async () => {
         await findNames(query.condition);
-        // Read while the registries are searched, so that it is there with the results.
-        void diseaseOverview(query.condition, true, query.countries).catch((e: unknown) => console.error("[overview] ahead", e));
+        // Written while the registries are searched, so that it is there sooner; not beside the largest searches, which need all of the server's memory.
+        if (query.countries.length && query.countries.length <= 12 && !query.countries.includes("United States")) void diseaseOverview(query.condition, true, query.countries).catch((e: unknown) => console.error("[overview] ahead", e));
         const search = runSiteSearch(query, { refresh: sp.refresh === "1" });
         // After the search, not beside it: together they are more than the server's memory for a large one.
         plan([PARTNERS_STEP]);

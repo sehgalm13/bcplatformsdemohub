@@ -3,12 +3,7 @@ import { test } from "node:test";
 import { loadSiteEpidemiology, SiteEpiFileSchema } from "@demo-hub/content";
 import {
   bySex,
-  emptyCountries,
-  epiCsv,
-  EpiQueryError,
-  epiTable,
   eurostatGeo,
-  formatValue,
   fromEurostat,
   fromGho,
   fromOrpha,
@@ -17,7 +12,6 @@ import {
   matchCondition,
   orphaClassRange,
   orphaCodeOf,
-  parseEpiQuery,
   TOTALS,
   type EpiFigure,
   type JsonStat,
@@ -53,19 +47,6 @@ test("conditions are matched by name or spelling, case and accents ignored; ORPH
   assert.equal(orphaCodeOf("cystic fibrosis"), null);
 });
 
-test("a search names a condition; absent tick groups mean all; unknown values are refused", () => {
-  assert.equal(parseEpiQuery({}), null);
-  assert.equal(parseEpiQuery({ condition: ["asthma"] })?.condition, "asthma");
-  const q = parseEpiQuery({ condition: "asthma" })!;
-  assert.ok(q.countries.length > 40);
-  assert.deepEqual(q.sources, ["eurostat", "who", "orpha"]);
-  const q2 = parseEpiQuery({ condition: "asthma", countries: ["France", "Germany"], sources: ["who"] })!;
-  assert.deepEqual(q2.countries, ["France", "Germany"]);
-  assert.deepEqual(q2.sources, ["who"]);
-  assert.throws(() => parseEpiQuery({ condition: "asthma", countries: "Atlantis" }), EpiQueryError);
-  assert.throws(() => parseEpiQuery({ condition: "asthma", sources: "ihme" }), EpiQueryError);
-});
-
 test("Eurostat geo codes: ISO alpha-2 with Greece EL and the UK; nothing outside Europe", () => {
   assert.equal(eurostatGeo("Germany"), "DE");
   assert.equal(eurostatGeo("Greece"), "EL");
@@ -95,16 +76,10 @@ test("JSON-stat cells decode every dimension; missing values are skipped", () =>
   assert.equal(cells[1].flags, "p");
 });
 
-test("Eurostat figures: chosen countries and the EU total, flags in words; the table keeps the latest year", () => {
+test("Eurostat figures: chosen countries and the EU total, flags in words", () => {
   const figs = fromEurostat(js, { series: "asdr", label: "Deaths per 100 000", unit: "per 100 000" }, ["Germany", "France"]);
   assert.equal(figs.length, 5);
   assert.equal(figs.find((f) => f.area === TOTALS.eu && f.year === "2022")?.note, "estimated");
-  const t = epiTable(figs, ["Germany", "France", "Italy"]);
-  assert.deepEqual(t.rows.map((r) => r.area), ["Germany", "France", "Italy", TOTALS.eu]);
-  assert.equal(t.rows[0].cells.asdr?.year, "2023");
-  assert.equal(t.rows[0].cells.asdr?.note, "provisional");
-  assert.equal(t.rows[1].cells.asdr?.year, "2022");
-  assert.deepEqual(emptyCountries(t), ["Italy"]);
   // A country not chosen is left out.
   assert.equal(fromEurostat(js, { series: "x", label: "x", unit: "" }, ["Germany"]).some((f) => f.area === "France"), false);
 });
